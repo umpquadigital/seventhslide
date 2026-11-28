@@ -82,13 +82,24 @@ QtObject {
             || !state.sameFades(state.fadesSet(), state.saved.audioFades)
     }
 
-    /// ``text`` as ``HH:mm``: "7:30", "19:30", "7:30 pm", "730pm", "7pm",
-    /// "19:30:00" (seconds dropped). "" for nothing typed; null for what is
-    /// not a time.
+    /// ``HH:mm`` for hour ``h`` and minute ``min``.
+    function hhmm(h, min) {
+        const pad = function (n) { return (n < 10 ? "0" : "") + n }
+        return pad(h) + ":" + pad(min)
+    }
+
+    /// ``text`` as ``HH:mm``: as the locale writes a time ("오후 7:30",
+    /// "19 h 30"), or as people type one: "7:30", "19:30", "7:30 pm",
+    /// "730pm", "7pm", "19:30:00" (seconds dropped). "" for nothing typed;
+    /// null for what is not a time.
     function parseTime(text) {
-        const t = String(text || "").trim().toLowerCase().replace(/\s+|\./g, "")
-        if (!t.length)
+        const typed = String(text || "").trim()
+        if (!typed.length)
             return ""
+        const local = Date.fromLocaleTimeString(Qt.locale(), typed, Locale.ShortFormat)
+        if (!isNaN(local.getTime()))
+            return state.hhmm(local.getHours(), local.getMinutes())
+        const t = typed.toLowerCase().replace(/\s+|\./g, "")
         const m = /^(\d{1,2})(?::?(\d{2})(?::\d{2})?)?(am|pm|a|p)?$/.exec(t)
         if (!m)
             return null
@@ -104,8 +115,12 @@ QtObject {
         }
         if (h > 23 || min > 59)
             return null
-        const pad = function (n) { return (n < 10 ? "0" : "") + n }
-        return pad(h) + ":" + pad(min)
+        return state.hhmm(h, min)
+    }
+
+    /// Time ``h``:``min`` as the locale writes it, for a field's example.
+    function timeExample(h, min) {
+        return Qt.locale().toString(new Date(2000, 0, 1, h, min), Locale.ShortFormat)
     }
 
     /// When the service is held, as setServiceDateTime takes it: "" for no
@@ -142,7 +157,8 @@ QtObject {
         const time = state.draftTimeText === state.saved.timeLabel ? (state.saved.time || "")
                                                                    : state.parseTime(state.draftTimeText)
         if (state.draftDate.length && time === null)
-            return qsTr("“%1” is not a time. Try 9:30 or 7:00 PM.").arg(state.draftTimeText.trim())
+            return qsTr("“%1” is not a time. Try %2.").arg(state.draftTimeText.trim())
+                                                      .arg(state.timeExample(19, 0))
         let err = ""
         if (state.draftName.trim() !== state.saved.name)
             err = library.renameService(id, state.draftName)
