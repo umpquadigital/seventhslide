@@ -348,8 +348,9 @@ artifact of the run.
 
 `windows.yml` runs on every push and pull request, on Windows Server 2025
 with MSYS2's UCRT64 packages, as the release builds the installer with. It
-builds with the `windows-ci` preset and runs `ctest --preset windows-ci`.
-The browser tests skip there, as it has no Node.
+builds with the `windows-ci` preset and runs `ctest --preset windows-ci`,
+four tests at a time, each given five minutes. The browser tests are not
+among them: CMake finds no Node there, so it leaves them out.
 
 `release.yml` runs when a tag is pushed, or when you start it by hand. It
 builds the five packages (see [Releases](#releases)), each from its packaging

@@ -59,9 +59,14 @@ jobs:
           if not reports:
               print("No test program crashed.")
           for path in reports:
-              with open(path) as f:
-                  f.readline()  # the report's header
-                  body = json.loads(f.read())
+              # One half written, or of another kind, leaves the rest to print.
+              try:
+                  with open(path) as f:
+                      f.readline()  # the report's header
+                      body = json.loads(f.read())
+              except (OSError, ValueError) as e:
+                  print("==", os.path.basename(path), "unreadable:", e)
+                  continue
               images = body.get("usedImages", [])
               print("==", os.path.basename(path), body.get("exception", {}))
               for thread in body.get("threads", []):
