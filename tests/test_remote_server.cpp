@@ -758,7 +758,7 @@ TEST_CASE("RemoteServer: a message or frame over 64 KiB closes the socket", "[re
     // Over it: closed. Just over, so the client has sent it all by then; even
     // so, a close while bytes are still arriving may reset the connection,
     // and a reset drops the close frame unread (macOS does). The code on the
-    // wire is the next test's, read off a raw socket.
+    // wire is the next two tests', read off a raw socket.
     client.sendTextMessage(padded(65 * 1024));
     REQUIRE(wait_until([&client] { return client.state() == QAbstractSocket::UnconnectedState; }));
     INFO("close code " << client.closeCode() << ", socket error " << client.error());
@@ -770,39 +770,130 @@ TEST_CASE("RemoteServer: a message or frame over 64 KiB closes the socket", "[re
 
 namespace {
 
-/// The server's close code, from the frames it sent: 0 until a close frame
-/// arrives. The server's frames are not masked.
-int close_code_in(const QByteArray& frames)
+/// A frame the server sent: its opcode and payload.
+struct ServerFrame {
+    int opcode = 0;
+    QByteArray payload;
+};
+
+/// The whole frames in ``bytes``, as the server sent them (its frames are not
+/// masked); a frame not all there yet is left out.
+std::vector<ServerFrame> frames_in(const QByteArray& bytes)
 {
+    std::vector<ServerFrame> out;
     qsizetype at = 0;
-    while (at + 2 <= frames.size()) {
-        const auto opcode = static_cast<quint8>(frames[at]) & 0x0F;
-        quint64 length = static_cast<quint8>(frames[at + 1]) & 0x7F;
+    while (at + 2 <= bytes.size()) {
+        const int opcode = static_cast<quint8>(bytes[at]) & 0x0F;
+        quint64 length = static_cast<quint8>(bytes[at + 1]) & 0x7F;
         qsizetype header = 2;
         const int extra = length == 126 ? 2 : length == 127 ? 8 : 0;
-        if (at + header + extra > frames.size()) {
-            return 0;
+        if (at + header + extra > bytes.size()) {
+            break;
         }
         if (extra > 0) {
             length = 0;
             for (int i = 0; i < extra; ++i) {
-                length = (length << 8) | static_cast<quint8>(frames[at + header + i]);
+                length = (length << 8) | static_cast<quint8>(bytes[at + header + i]);
             }
             header += extra;
         }
-        if (at + header + static_cast<qsizetype>(length) > frames.size()) {
-            return 0;
+        if (at + header + static_cast<qsizetype>(length) > bytes.size()) {
+            break;
         }
-        if (opcode == 0x8 && length >= 2) {
-            return (static_cast<quint8>(frames[at + header]) << 8)
-                   | static_cast<quint8>(frames[at + header + 1]);
-        }
+        out.push_back({opcode, bytes.mid(at + header, static_cast<qsizetype>(length))});
         at += header + static_cast<qsizetype>(length);
+    }
+    return out;
+}
+
+/// The server's close code, from the frames it sent: 0 until a close frame
+/// arrives.
+int close_code_in(const QByteArray& bytes)
+{
+    for (const auto& f : frames_in(bytes)) {
+        if (f.opcode == 0x8 && f.payload.size() >= 2) {
+            return (static_cast<quint8>(f.payload[0]) << 8) | static_cast<quint8>(f.payload[1]);
+        }
     }
     return 0;
 }
 
+/// A frame as a client sends it: ``first`` its first byte (FIN and opcode),
+/// masked with zeros, which leaves ``payload`` as it is.
+QByteArray client_frame(char first, const QByteArray& payload)
+{
+    QByteArray frame(1, first);
+    const auto length = static_cast<quint64>(payload.size());
+    if (length < 126) {
+        frame += static_cast<char>(0x80 | length);
+    } else if (length <= 0xFFFF) {
+        frame += static_cast<char>(0x80 | 126);
+        frame += static_cast<char>((length >> 8) & 0xFF);
+        frame += static_cast<char>(length & 0xFF);
+    } else {
+        frame += static_cast<char>(0x80 | 127);
+        for (int shift = 56; shift >= 0; shift -= 8) {
+            frame += static_cast<char>((length >> shift) & 0xFF);
+        }
+    }
+    frame += QByteArray(4, '\0');
+    return frame + payload;
+}
+
+/// ``raw`` connected to ``fx``'s WebSocket and past its handshake, with what
+/// the server sends from then on gathered in ``in``.
+void open_raw(QTcpSocket& raw, QByteArray& in, Fixture& fx)
+{
+    raw.connectToHost(QHostAddress::LocalHost, fx.server.port());
+    REQUIRE(raw.waitForConnected(4000));
+    const QByteArray host = "127.0.0.1:" + QByteArray::number(fx.server.port());
+    raw.write("GET /ws HTTP/1.1\r\nHost: " + host + "\r\nOrigin: http://" + host
+              + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n");
+    QObject::connect(&raw, &QTcpSocket::readyRead, [&raw, &in] { in += raw.readAll(); });
+    REQUIRE(wait_until([&in] { return in.contains("\r\n\r\n"); }));
+    REQUIRE(in.startsWith("HTTP/1.1 101"));
+    REQUIRE(wait_until([&fx] { return fx.server.client_count() == 1; }));
+    in.remove(0, in.indexOf("\r\n\r\n") + 4);
+}
+
 }  // namespace
+
+TEST_CASE("RemoteServer: a message over 64 KiB in frames under it closes with 1009",
+          "[remote][limits]")
+{
+    // Read off a raw socket, so that no reset can drop the close frame: the
+    // server has taken in all but the last frame before it is sent.
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen());
+    QTcpSocket raw;
+    QByteArray in;
+    open_raw(raw, in, fx);
+
+    // 64 KiB of a text message in four frames, the first a text frame and the
+    // rest continuations, none of them final.
+    raw.write(client_frame('\x01', QByteArray(16 * 1024, 'x')));
+    for (int i = 0; i < 3; ++i) {
+        raw.write(client_frame('\x00', QByteArray(16 * 1024, 'x')));
+    }
+    // A ping between frames is answered once the server has read them all.
+    raw.write(client_frame('\x89', "read"));
+    REQUIRE(wait_until([&in] {
+        const auto frames = frames_in(in);
+        return std::any_of(frames.begin(), frames.end(), [](const ServerFrame& f) {
+            return f.opcode == 0xA && f.payload == "read";
+        });
+    }));
+    CHECK(close_code_in(in) == 0);
+
+    // The final frame takes the message past the cap.
+    raw.write(client_frame('\x80', QByteArray(1024, 'x')));
+    REQUIRE(wait_until([&in] { return close_code_in(in) != 0; }));
+    CHECK(close_code_in(in) == QWebSocketProtocol::CloseCodeTooMuchData);
+    CHECK(wait_until([&fx] { return fx.server.client_count() == 0; }));
+}
 
 TEST_CASE("RemoteServer: a frame announced over 64 KiB closes the socket before it is read",
           "[remote][limits]")
@@ -812,21 +903,9 @@ TEST_CASE("RemoteServer: a frame announced over 64 KiB closes the socket before 
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.listen());
-
     QTcpSocket raw;
-    raw.connectToHost(QHostAddress::LocalHost, fx.server.port());
-    REQUIRE(raw.waitForConnected(4000));
-    const QByteArray host = "127.0.0.1:" + QByteArray::number(fx.server.port());
-    raw.write("GET /ws HTTP/1.1\r\nHost: " + host + "\r\nOrigin: http://" + host
-              + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
-                "Sec-WebSocket-Version: 13\r\n\r\n");
     QByteArray in;
-    QObject::connect(&raw, &QTcpSocket::readyRead, [&raw, &in] { in += raw.readAll(); });
-    REQUIRE(wait_until([&in] { return in.contains("\r\n\r\n"); }));
-    REQUIRE(in.startsWith("HTTP/1.1 101"));
-    REQUIRE(wait_until([&fx] { return fx.server.client_count() == 1; }));
-    in.remove(0, in.indexOf("\r\n\r\n") + 4);
+    open_raw(raw, in, fx);
 
     // A final text frame of 1 MiB, masked as a client's are, and 1 KiB of it.
     QByteArray frame("\x81\xff", 2);
@@ -1151,9 +1230,11 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
     RemoteServer::Config cfg;
     cfg.render_burst = 1;
     cfg.render_interval = std::chrono::milliseconds(1000);
+    REQUIRE(fx.start(cfg));
+    // Started once the server has, whose budget counts from its start: a time
+    // on this clock is at least as long on the budget's.
     QElapsedTimer clock;
     clock.start();
-    REQUIRE(fx.start(cfg));
 
     const auto slide = [&fx](int i) {
         return std::make_unique<PendingGet>(
