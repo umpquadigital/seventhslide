@@ -1014,11 +1014,14 @@ TEST_CASE("faux bold keeps weight under preview-scale transforms", "[render][bol
     REQUIRE(full_ratio > 1.0);
     REQUIRE(prev_ratio > 1.0);
     // Faux bold is a design-space thicken (~3% of the font size), so the
-    // preview must gain the same share of ink the output screen gains - not a
+    // preview must gain about the share of ink the output screen gains: not a
     // halo, and not a stem that vanished because it fell below a device pixel.
-    // Within 15%: Qt 6.12 antialiases the small text a little differently and
-    // comes to 12.3% here, where 6.8 comes to 11.9%.
-    REQUIRE(std::abs(prev_ratio - full_ratio) < 0.15 * full_ratio);
+    // Antialiasing at the small size gains it more (about 1.6 times as much,
+    // in Qt 6.8 and 6.12), so the bounds are on the gain, apart.
+    const double gain = (prev_ratio - 1.0) / (full_ratio - 1.0);
+    INFO("the preview's gain over the full size's: " << gain);
+    REQUIRE(gain > 0.8);
+    REQUIRE(gain < 1.8);
 }
 
 TEST_CASE("preview-scale bold matches the downscaled output", "[render][bold][preview]")
