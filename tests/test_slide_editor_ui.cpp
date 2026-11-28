@@ -592,18 +592,19 @@ TEST_CASE("The stage reads a slide's picture at the size it shows, off the windo
     auto* picture = w.dialog->findChild<QQuickItem*>(QStringLiteral("stageBackgroundImage"));
     REQUIRE(picture != nullptr);
     const auto status = [&] { return picture->property("status").toInt(); };
-    // Read, and if not, what it was given and how far it got (0 none,
-    // 2 loading, 3 an error), for the check after to say.
-    const auto ready = [&] {
-        const bool read = QTest::qWaitFor([&] { return status() == k_ready; }, 10000);
-        UNSCOPED_INFO("picture status " << status() << ", source '"
-                      << picture->property("source").toUrl().toString().toStdString() << "', "
+    const auto source = [&] { return picture->property("source").toUrl().toString(); };
+    // ``file`` read, and if not, what it was given and how far it got (0
+    // none, 2 loading, 3 an error), for the check after to say.
+    const auto ready = [&](const char* file) {
+        const bool read = QTest::qWaitFor(
+            [&] { return status() == k_ready && source().contains(QLatin1String(file)); }, 10000);
+        UNSCOPED_INFO("picture status " << status() << ", source '" << source().toStdString() << "', "
                       << picture->width() << "x" << picture->height());
         return read;
     };
     REQUIRE(w.edit()->slides()->setBackground(QStringLiteral("image"), QStringLiteral("big.png")).isEmpty());
     CHECK(picture->property("asynchronous").toBool());
-    REQUIRE(ready());
+    REQUIRE(ready("big.png"));
     CHECK(picture->isVisible());
     // Read to cover the stage, not at its own 4000 x 3000.
     const qreal dpr = picture->window()->devicePixelRatio();
@@ -614,19 +615,19 @@ TEST_CASE("The stage reads a slide's picture at the size it shows, off the windo
     w.state->setProperty("zoom", 2.0);
     CHECK(status() == k_loading);
     CHECK(picture->isVisible());
-    REQUIRE(ready());
+    REQUIRE(ready("big.png"));
     CHECK(picture->implicitWidth() > std::ceil(picture->width() * dpr / 2) + 1);
 
     // Another slide's picture: none shows until it is read.
     REQUIRE(w.edit()->slides()->insert().isEmpty());
     REQUIRE(w.edit()->slides()->setBackground(QStringLiteral("image"), QStringLiteral("other.png")).isEmpty());
-    REQUIRE(ready());
+    REQUIRE(ready("other.png"));
     w.state->setProperty("zoom", 1.5);
-    REQUIRE(ready());
+    REQUIRE(ready("other.png"));
     w.edit()->slides()->select(0);
     CHECK(status() == k_loading);
     CHECK_FALSE(picture->isVisible());
-    REQUIRE(ready());
+    REQUIRE(ready("big.png"));
     CHECK(picture->isVisible());
 }
 

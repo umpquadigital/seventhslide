@@ -502,9 +502,12 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
     QImage frame(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
     frame.fill(Qt::green);
     sink.set_source_frames(video_picture(frame));
-    run_events_for(80);
+    // A corner, clear of the words in the middle.
+    const auto shows = [&](int r, int g, int b) {
+        return !sink.last().isNull() && seventhslide::test::nearly_rgb(sink.last().pixel(2, 2), r, g, b);
+    };
+    REQUIRE(seventhslide::test::wait_until([&] { return shows(0, 255, 0); }, 5000));
     const int changed_after_first = sink.changed_deliveries();
-    REQUIRE(changed_after_first > 0);
 
     // Several ticks holding the same frame: keepalives still go out (the
     // transport must not starve), but none of them counts as a changed picture.
@@ -513,14 +516,15 @@ TEST_CASE("a repeat video frame does not re-deliver to a destination", "[render]
         sink.set_source_frames(video_picture(frame));
         run_events_for(40);
     }
-    REQUIRE(sink.deliveries() > deliveries_before);
+    REQUIRE(seventhslide::test::wait_until([&] { return sink.deliveries() > deliveries_before; }, 5000));
     REQUIRE(sink.changed_deliveries() == changed_after_first);
 
     // ...and the clip advancing is still seen.
     QImage next(k_canvas_w, k_canvas_h, QImage::Format_ARGB32_Premultiplied);
     next.fill(Qt::blue);
     sink.set_source_frames(video_picture(next));
-    REQUIRE(seventhslide::test::wait_until([&] { return sink.changed_deliveries() > changed_after_first; }, 5000));
+    REQUIRE(seventhslide::test::wait_until([&] { return shows(0, 0, 255); }, 5000));
+    CHECK(sink.changed_deliveries() > changed_after_first);
 }
 
 TEST_CASE("destinations sharing an output are given a video frame once", "[render][offscreen][video]")
