@@ -192,7 +192,8 @@ FocusScope {
         session: root.session
         picker: themePicker
         scope: "song"
-        inheritShort: songEditState.themeInheritShort
+        inheritChoices: songEditState.themeInheritChoices
+        previousMap: songEditState.previousThemeMap
         editable: songEditState.selectedThemeCode.length > 0
         onEdited: songEditState.flushSelectedChipMap()
     }

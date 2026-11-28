@@ -224,7 +224,8 @@ Item {
         session: root.session
         picker: themePicker
         scope: "service"
-        inheritShort: qsTr("Output Default")
+        inheritChoices: [{ id: "", slotName: qsTr("Output Default"),
+                           caption: qsTr("Output Default"), label: "", previous: false }]
     }
 
     Keys.onEscapePressed: function (event) {
