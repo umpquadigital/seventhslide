@@ -476,7 +476,19 @@ std::vector<Scene> scenes()
     s.push_back({"main_live_on", [](F& facade, OperatorUi&, const L&) {
                      facade.destinations()->setLiveOn(true);
                  }});
-    s.push_back({"main_songs_selected", [](F&, OperatorUi& ui, const L& lib) {
+    // A newer release on GitHub, from the saved reply: Update available on
+    // the bar.
+    s.push_back({"main_update_available", [](F& facade, OperatorUi&, const L&) {
+                     seventhslide::app::AppUpdater& updates = *facade.updates();
+                     updates.set_build(*seventhslide::update::parse_version("1.3.0"),
+                                       "seventhslide-ubuntu-24.04-amd64.deb");
+                     updates.set_releases_url(QUrl::fromLocalFile(QString::fromStdString(
+                         (fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json")
+                             .string())));
+                     updates.checkNow();
+                     REQUIRE(QTest::qWaitFor([&updates] { return updates.available(); }, 5000));
+                 }});
+    s.push_back({"main_songs_selected",[](F&, OperatorUi& ui, const L& lib) {
                      QObject* songs = component(ui, "SongsTab");
                      const QVariant first = QVariant::fromValue<qint64>(lib.first_song);
                      const QVariantList both{first, QVariant::fromValue<qint64>(lib.first_song + 1)};

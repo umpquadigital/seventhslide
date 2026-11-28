@@ -428,7 +428,7 @@ Rectangle {
         // during a service.
         BarButton {
             objectName: "updateButton"
-            icon: "import"
+            icon: "download"
             dot: true
             visible: !!bar.session && bar.session.updates.available
                      && !bar.session.updates.installed
