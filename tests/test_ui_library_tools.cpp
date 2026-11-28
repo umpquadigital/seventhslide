@@ -24,6 +24,7 @@
 #include <QCoreApplication>
 #include <QDeadlineTimer>
 #include <QMouseEvent>
+#include <QPointer>
 #include <QQuickItem>
 #include <QSet>
 #include <QSettings>
@@ -1994,7 +1995,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     // A double-click shows it live; the Controller shows its picture. The
     // rows stay the rows they were (the list is not made again, which would
     // scroll it to its top).
-    QQuickItem* first_row = row_of(list, 0);
+    const QPointer<QQuickItem> first_row = row_of(list, 0);
     QTest::mouseDClick(w, Qt::LeftButton, {}, centre_of(row_of(list, 1)));
     QTest::qWait(20);
     REQUIRE(facade.program()->liveSourceMode());
@@ -2007,7 +2008,8 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     REQUIRE(dot2 != nullptr);
     CHECK(dot1->isVisible());
     CHECK(dot2->isVisible());
-    CHECK(row_of(list, 0) == first_row);
+    REQUIRE(first_row != nullptr);
+    CHECK(row_of(list, 0) == first_row.data());
     // Each a still, its preview stream closed once it gave one.
     CHECK(facade.liveLibrary()->previews() == 0);
     CHECK_FALSE(facade.liveLibrary()->thumbnail(QStringLiteral("ndi:STAGE (Camera 1)")).isNull());
