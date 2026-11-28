@@ -160,13 +160,12 @@ struct RawPeer {
     /// whether it came.
     bool run_until(const std::string& type, int ms = 5000)
     {
-        QElapsedTimer timer;
-        timer.start();
-        while (first(type) == nullptr && timer.elapsed() < ms) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-            read();
-        }
-        return first(type) != nullptr;
+        return seventhslide::test::wait_until(
+            [&] {
+                read();
+                return first(type) != nullptr;
+            },
+            ms);
     }
     /// Take in what has arrived.
     void read()
@@ -1513,16 +1512,17 @@ TEST_CASE("A part not of the size its snapshot names is blamed on its sender", "
     REQUIRE(sent.contains(lied));
     // The laptop reads the part through and checks it before it refuses,
     // which on a busy computer can take longer than a moment.
-    QElapsedTimer checking;
-    checking.start();
-    while (s.laptop.refused.empty() && checking.elapsed() < 10000) {
-        raw.run({&s.laptop}, 50);
-    }
-    REQUIRE_FALSE(s.laptop.refused.empty());
+    REQUIRE(seventhslide::test::wait_until(
+        [&] {
+            raw.read();
+            return !s.laptop.refused.empty();
+        },
+        10000));
     CHECK_THAT(s.laptop.refused.back().toStdString(), ContainsSubstring("not of the size its snapshot names"));
+    // Nor kept a while after.
+    raw.run({&s.laptop}, 1000);
     const auto here = parts_in(s.laptop.store);
     CHECK(std::ranges::find(here, lied) == here.end());
-    raw.run({&s.laptop}, 1000);
     CHECK_FALSE(s.stored());
 }
 
@@ -3929,16 +3929,23 @@ TEST_CASE("The outbox reads no store file while one it read waits to go", "[link
     });
     out.part("lib", sha256);
     out.pump();
-    out.message({{"type", "filler"}, {"text", std::string(24 * 1024 * 1024, 'f')}});
+    // Far more than a connection holds unread: Windows takes in some 26 MB
+    // on a loopback connection whose far end reads nothing.
+    for (int i = 0; i < 3; ++i) {
+        out.message({{"type", "filler"}, {"text", std::string(24 * 1024 * 1024, 'f')}});
+    }
     go = true;
     shared.files.waitForDone();
     run_events_for(200);
-    // Windows lets a loopback connection take in all it is given, a far end
-    // that reads nothing or not, and small buffers or not: the outbox never
-    // backs up there, and what this tests cannot happen.
+    INFO("unsent: " << out.unsent() << " bytes");
+#ifdef _WIN32
+    // Should Windows take in even that, what this tests cannot happen there.
     if (out.unsent() <= 2 * 1024 * 1024) {
         SKIP("this system's loopback took in what was written: the outbox never backed up");
     }
+#else
+    REQUIRE(out.unsent() > 2 * 1024 * 1024);
+#endif
     // A change file asked for then, which goes before parts when neither is
     // read yet.
     out.file("lib", StoreFile::Change, "church", 1);
