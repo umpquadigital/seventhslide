@@ -158,7 +158,6 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/RibbonSwatch.qml
         controls/AppMenu.qml
         controls/ChecklistField.qml
-        controls/DateField.qml
         controls/FadeField.qml
         controls/NumberField.qml
         controls/FormRow.qml
