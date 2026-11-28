@@ -106,15 +106,23 @@ long waits_so_far()
 #endif
 }
 
-/// The longest a call may take. Where waits are told apart, a wait of 50 ms
-/// is one too long. Elsewhere a call set aside on a busy computer counts as
-/// well (53 ms for a load on CI's Windows runner), so it is given twice that,
-/// still well short of a wait on mpv's start (350 ms on macOS, once).
-#ifdef __linux__
+/// The longest a call may take: a wait of 50 ms is one too long.
 constexpr double k_longest_ms = 50.0;
+
+/// The longest the first load of a player may take. It makes the player's
+/// mpv core on the calling thread (53 to 64 ms on CI's Windows runner), and
+/// where waits cannot be told apart (all but Linux) it counts as one.
+#ifdef __linux__
+constexpr double k_longest_first_load_ms = 50.0;
 #else
-constexpr double k_longest_ms = 100.0;
+constexpr double k_longest_first_load_ms = 100.0;
 #endif
+
+/// The slowest call timed: which, and how long it took.
+struct Slowest {
+    double ms = 0.0;
+    std::string call;
+};
 
 }  // namespace
 
@@ -132,20 +140,20 @@ TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[
         REQUIRE(first.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
     }
     MpvMediaPlayer p;
-    double slowest = 0.0;
-    std::string slowest_call;
+    Slowest first_load;
+    Slowest slowest;
     // A call counts only if it stopped to wait: on a busy computer one that
     // was set aside for other work can take as long without waiting at all.
-    const auto timed = [&](const char* call, auto&& fn) {
+    const auto timed_into = [&](Slowest& into, const char* call, auto&& fn) {
         const long waits = waits_so_far();
         const double ms = ms_taken(fn);
-        if (waits_so_far() != waits && ms > slowest) {
-            slowest = ms;
-            slowest_call = call;
+        if (waits_so_far() != waits && ms > into.ms) {
+            into = {ms, call};
         }
     };
+    const auto timed = [&](const char* call, auto&& fn) { timed_into(slowest, call, fn); };
     // 3 s long, looping: it goes round once in the 4 s below.
-    timed("load", [&] {
+    timed_into(first_load, "load", [&] {
         REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4", true));
     });
     timed("play", [&] { p.play(); });
@@ -172,8 +180,15 @@ TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[
     }
     timed("pause", [&] { p.pause(); });
     timed("unload", [&] { p.unload(); });
-    INFO("slowest: " << slowest_call << ", " << slowest << " ms");
-    CHECK(slowest < k_longest_ms);
+    INFO("first load: " << first_load.ms << " ms");
+    CHECK(first_load.ms < k_longest_first_load_ms);
+    // A second file, as a looping cue gives way to the next.
+    timed("load again", [&] {
+        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
+    });
+    timed("unload again", [&] { p.unload(); });
+    INFO("slowest other: " << slowest.call << ", " << slowest.ms << " ms");
+    CHECK(slowest.ms < k_longest_ms);
 }
 
 TEST_CASE("A player loaded at a place starts there, and loops round to the file's start",
