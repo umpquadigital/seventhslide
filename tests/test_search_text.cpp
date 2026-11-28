@@ -23,8 +23,10 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QLocale>
 #include <QStringList>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <vector>
@@ -33,6 +35,7 @@ using seventhslide::app::FolderLibrary;
 using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::db::name_collator_for;
 using seventhslide::db::SearchQuery;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -115,6 +118,19 @@ TEST_CASE("One search rule: case, accents and punctuation aside", "[search]")
         }
         return out;
     });
+}
+
+TEST_CASE("Names sort case aside and numbers by value, on a computer with no language too",
+          "[search]")
+{
+    seventhslide::test::ensure_qt_application();
+    for (const QLocale& locale : {QLocale(QLocale::English, QLocale::UnitedStates),
+                                  QLocale(QLocale::German, QLocale::Germany), QLocale::c()}) {
+        CAPTURE(locale.name().toStdString());
+        QStringList names{"Week 10", "week 2", "Week 1"};
+        std::ranges::sort(names, name_collator_for(locale));
+        CHECK(names == QStringList{"Week 1", "week 2", "Week 10"});
+    }
 }
 
 TEST_CASE("Every library tab and the remote search by the one rule", "[search][app]")

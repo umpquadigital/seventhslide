@@ -10,6 +10,7 @@
 // Seam: QtCore (Unicode normalization and collation).
 
 #include <QCollator>
+#include <QLocale>
 #include <QString>
 
 #include <string_view>
@@ -41,8 +42,13 @@ private:
     QString folded_;
 };
 
-/// Names as people read them: case aside, numbers by value ("Hymn 2" before
-/// "Hymn 10").
+/// Names as people read them in ``locale``: case aside, numbers by value
+/// ("Hymn 2" before "Hymn 10"). The C locale, which a computer with no
+/// language set has (C.UTF-8), compares character codes and nothing else:
+/// there, English's order.
+[[nodiscard]] QCollator name_collator_for(const QLocale& locale);
+
+/// name_collator_for the locale the app reads in, made on first use.
 [[nodiscard]] const QCollator& name_collator();
 
 }  // namespace seventhslide::db

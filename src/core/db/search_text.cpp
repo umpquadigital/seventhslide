@@ -59,14 +59,17 @@ bool SearchQuery::matches(const QString& text, const QString& folded) const
            || (!folded_.isEmpty() && folded.contains(folded_));
 }
 
+QCollator name_collator_for(const QLocale& locale)
+{
+    QCollator made(locale.language() == QLocale::C ? QLocale(QLocale::English) : locale);
+    made.setCaseSensitivity(Qt::CaseInsensitive);
+    made.setNumericMode(true);
+    return made;
+}
+
 const QCollator& name_collator()
 {
-    static const QCollator c = [] {
-        QCollator made;
-        made.setCaseSensitivity(Qt::CaseInsensitive);
-        made.setNumericMode(true);
-        return made;
-    }();
+    static const QCollator c = name_collator_for(QLocale());
     return c;
 }
 
