@@ -3938,14 +3938,7 @@ TEST_CASE("The outbox reads no store file while one it read waits to go", "[link
     shared.files.waitForDone();
     run_events_for(200);
     INFO("unsent: " << out.unsent() << " bytes");
-#ifdef _WIN32
-    // Should Windows take in even that, what this tests cannot happen there.
-    if (out.unsent() <= 2 * 1024 * 1024) {
-        SKIP("this system's loopback took in what was written: the outbox never backed up");
-    }
-#else
     REQUIRE(out.unsent() > 2 * 1024 * 1024);
-#endif
     // A change file asked for then, which goes before parts when neither is
     // read yet.
     out.file("lib", StoreFile::Change, "church", 1);
