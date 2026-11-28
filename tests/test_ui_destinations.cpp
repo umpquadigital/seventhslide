@@ -628,7 +628,9 @@ TEST_CASE("The destinations list selects one to show and switches each on or off
     REQUIRE_FALSE(ids.contains(QString()));
     QTest::qWait(50);
 
+    // Looked up once the list is laid out: it makes and lets go of rows then.
     const auto row_of = [&](const QString& title) -> QQuickItem* {
+        seventhslide::test::laid_out(tab.panel->window());
         QStringList titles;
         for (auto* item : visible_qml_items_of(tab.panel, "PickRow")) {
             if (item->property("title").toString() == title) {

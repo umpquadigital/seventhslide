@@ -14,9 +14,12 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSizeF>
 #include <QString>
 #include <QTest>
 #include <QtQuickTest/quicktest.h>
+
+#include <functional>
 
 namespace seventhslide::test {
 
@@ -136,11 +139,13 @@ inline QQuickItem* list_view_of(QObject* root, const QObject* model)
 /// Layout places its items on the window's next frame, not as they change:
 /// until then an item just shown stands where it last was, perhaps over
 /// another, and a click sent there reaches the wrong one. On a busy
-/// computer that frame can come well after a short wait.
+/// computer that frame can come well after a short wait. Only what is set
+/// to be laid out is waited for: not what a Timer, a Qt.callLater or a
+/// queued signal is yet to change.
 inline void laid_out(const QQuickWindow* window)
 {
-    if (window != nullptr) {
-        (void)QQuickTest::qWaitForPolish(window, 2000);
+    if (window != nullptr && !QQuickTest::qWaitForPolish(window, 2000)) {
+        WARN("the window still had items to lay out after 2 s: what is read of it may be stale");
     }
 }
 
@@ -159,31 +164,46 @@ inline QQuickItem* row_of(QQuickItem* view, int index)
     return item;
 }
 
-/// The middle of ``item`` in its window's scene, once the window is laid out.
+/// The point of ``item`` that ``where`` gives for its size, in its window's
+/// scene, once the window is laid out: the size is read after the layout.
 /// An item a view can let go of (a row) is looked up after the layout, with
 /// row_of, or it may be gone by the time this reads it.
-inline QPoint centre_of(QQuickItem* item)
+inline QPoint point_in(QQuickItem* item, const std::function<QPointF(QSizeF)>& where)
 {
     const QPointer<QQuickItem> alive(item);
     laid_out(item->window());
     INFO("an item went away as its window was laid out: look it up after the change, with row_of");
     REQUIRE(alive != nullptr);
-    return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+    return item->mapToScene(where(item->size())).toPoint();
 }
 
-/// Click at ``at`` with ``modifiers`` held, once the window is laid out.
+/// Point ``local`` of ``item`` in its window's scene, once the window is laid
+/// out (as point_in for a point by the item's size).
+inline QPoint point_in(QQuickItem* item, QPointF local)
+{
+    return point_in(item, [local](QSizeF) { return local; });
+}
+
+/// The middle of ``item`` in its window's scene, once the window is laid out.
+inline QPoint centre_of(QQuickItem* item)
+{
+    return point_in(item, [](QSizeF size) { return QPointF(size.width() / 2, size.height() / 2); });
+}
+
+/// Click at ``at`` with ``modifiers`` held. The window is not laid out first:
+/// ``at`` was read off the window as it stood (point_in and centre_of lay it
+/// out before they read), and the click lands on what stood there.
 inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifiers = {})
 {
-    laid_out(window);
     QTest::mouseClick(window, Qt::LeftButton, modifiers, at);
     QTest::qWait(10);
 }
 
-/// Press at ``from``, move to ``to`` in steps as a hand would, release.
+/// Press at ``from``, move to ``to`` in steps as a hand would, release. As
+/// with click, both points are read off the window as it stands.
 inline void drag(QQuickWindow* window, QPoint from, QPoint to,
                  Qt::KeyboardModifiers modifiers = {})
 {
-    laid_out(window);
     QTest::mousePress(window, Qt::LeftButton, modifiers, from);
     constexpr int steps = 8;
     for (int i = 1; i <= steps; ++i) {

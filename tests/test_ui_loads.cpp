@@ -64,6 +64,7 @@ Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
 using seventhslide::app::SessionFacade;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::point_in;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::qml_object;
@@ -1456,15 +1457,12 @@ TEST_CASE("The song editor's verse pane shows its scrollbar only for a long vers
     REQUIRE(bar != nullptr);
     QTest::qWait(50);
 
-    // Whether the verse overflows is known once the pane is laid out, which
-    // on a busy computer can be well after a short wait.
     const auto select = [&](int verse) {
         REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, verse)));
         QTest::qWait(50);
-        if (auto* item = qobject_cast<QQuickItem*>(pane)) {
-            seventhslide::test::laid_out(item->window());
-        }
     };
+    // The bar follows the verse's height a moment after it changes, which on
+    // a busy computer can be well after a short wait.
     const auto shown = [&] { return bar->property("barShown").toBool(); };
     select(0);
     CHECK_FALSE(shown());
@@ -2853,7 +2851,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Its face's corner, clear of the thumbnails.
     auto* face = preview_well->findChild<QQuickItem*>(QStringLiteral("wellFace"));
     REQUIRE(face != nullptr);
-    click(window, face->mapToScene(QPointF(3, 3)).toPoint());
+    click(window, point_in(face, QPointF(3, 3)));
     CHECK(preview_well->property("keyed").toBool());
     CHECK_FALSE(program_well->property("keyed").toBool());
     CHECK(next_thumbs(preview_well) == 1);
@@ -2880,7 +2878,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     REQUIRE(was_live > 0);
     REQUIRE(take->isEnabled());
     const auto open_take_menu = [&] {
-        click(window, take->mapToScene(QPointF(take->width() - 6, take->height() / 2)).toPoint());
+        click(window, point_in(take, [](QSizeF s) { return QPointF(s.width() - 6, s.height() / 2); }));
         QTest::qWait(20);
     };
     const auto content_transition = [&facade] {
@@ -2890,7 +2888,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     // Its + (the top of the field's right edge) adds a tenth of a second.
     auto* length = shown(QStringLiteral("takeFadeLength"));
     REQUIRE(length != nullptr);
-    click(window, length->mapToScene(QPointF(length->width() - 6, length->height() / 4)).toPoint());
+    click(window, point_in(length, [](QSizeF s) { return QPointF(s.width() - 6, s.height() / 4); }));
     QTest::qWait(20);
     CHECK(facade.stacks()->takeFadeMs() == 600);
     auto* fade = shown(QStringLiteral("takeFade"));
@@ -2949,7 +2947,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
 
     // Cleared in its own well: what is live stays, the keys go back to it,
     // and T has nothing to take.
-    click(window, face->mapToScene(QPointF(3, 3)).toPoint());
+    click(window, point_in(face, QPointF(3, 3)));
     auto* clear = shown(QStringLiteral("transport_clear"));
     REQUIRE(clear != nullptr);
     click(window, centre_of(clear));

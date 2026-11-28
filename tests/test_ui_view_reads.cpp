@@ -59,6 +59,7 @@ using seventhslide::app::SessionFacade;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
+using seventhslide::test::point_in;
 using seventhslide::test::list_view_of;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
@@ -1007,7 +1008,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     REQUIRE(chipText != nullptr);
     // The chip, by its own ``text``, or the label in it.
     QQuickItem* chip = chipText->property("removable").isValid() ? chipText : chipText->parentItem();
-    click(ui.window(), chip->mapToScene(QPointF(chip->width() - 9, chip->height() / 2)).toPoint());
+    click(ui.window(), point_in(chip, [](QSizeF s) { return QPointF(s.width() - 9, s.height() / 2); }));
     QTest::qWait(30);
     CHECK(state->property("filterTags").toStringList().isEmpty());
     CHECK(menu->property("visible").toBool());
