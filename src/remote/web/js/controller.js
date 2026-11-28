@@ -36,13 +36,14 @@ function toggleFreeze() {
   send('toggleGlobalFreeze');
 }
 
-/* Shift+B / Shift+F: this device's stack, on every output, while something
-   is on it. Whether that is live is the server's to say (it refuses, and
-   says why, when nothing is): the page hears of a take a moment after its
-   words, and a key pressed just after one is meant for what was taken. */
+/* Shift+B / Shift+F: this device's stack, on every output. Whether anything
+   is live on it is the server's to say (it refuses, and says why, when
+   nothing is): the page hears of a take a moment after its words, even on a
+   stack that held nothing before, and a key pressed just after one is meant
+   for what was taken. */
 function toggleStack(command) {
-  const stack = focusedEntry();
-  if (stack) send(command, { stackId: stack.id });
+  const id = focusedStackId();
+  if (id) send(command, { stackId: id });
 }
 
 /* A snapshot redraws everything: place the views again, without animating. */
