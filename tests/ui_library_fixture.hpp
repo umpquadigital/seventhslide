@@ -9,6 +9,7 @@
 #include "media_controller.hpp"
 #include "service_item_model.hpp"
 #include "facade_all.hpp"
+#include "ui_test_helpers.hpp"
 
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
@@ -104,10 +105,12 @@ inline QSet<qint64> ids(std::initializer_list<qint64> list)
     return QSet<qint64>(list.begin(), list.end());
 }
 
-/// A point inside ``view`` below its last row: empty space, where a marquee starts.
+/// A point inside ``view`` below its last row: empty space, where a marquee
+/// starts. Read once the window is laid out (point_in).
 inline QPoint below_rows(QQuickItem* view)
 {
-    return view->mapToScene(QPointF(view->width() / 2, view->height() - 6)).toPoint();
+    return seventhslide::test::point_in(
+        view, [](QSizeF size) { return QPointF(size.width() / 2, size.height() - 6); });
 }
 
 
