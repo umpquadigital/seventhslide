@@ -1156,19 +1156,20 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("Service Settings: General keeps the time it opened with, however the locale writes it",
+TEST_CASE("Service Settings: General keeps a time written as the locale writes it",
           "[ui][services]")
 {
-    // The field opens on the locale's own way of writing the time, which the
-    // field's reading of what is typed need not take: Korean puts the
-    // afternoon before the hour ("오후 7:00"), the C locale adds seconds.
-    const auto language = GENERATE(QLocale::Korean, QLocale::C);
-    CAPTURE(QLocale::languageToString(language).toStdString());
+    // The field opens on the locale's own way of writing the time, which need
+    // not be the way people type one: Korean and Chinese put the afternoon
+    // before the hour ("오후 7:00", "下午7:00"), Canadian French writes
+    // "19 h 00", Arabic its own digits, the C locale adds seconds.
+    const auto name = GENERATE(as<QString>{}, "ko_KR", "zh_CN", "fr_CA", "ar_EG", "C");
+    CAPTURE(name.toStdString());
     struct DefaultLocale {
         QLocale was;
         ~DefaultLocale() { QLocale::setDefault(was); }
     } const restore{QLocale()};
-    QLocale::setDefault(QLocale(language));
+    QLocale::setDefault(QLocale(name));
 
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
@@ -1180,20 +1181,32 @@ TEST_CASE("Service Settings: General keeps the time it opened with, however the 
     REQUIRE(settings != nullptr);
     QObject* general = qml_object(settings, "ServiceGeneralState");
     REQUIRE(general != nullptr);
+    const auto id = QVariant::fromValue<qint64>(lib.other_service);
     const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
 
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
-    QTest::qWait(30);
+    // Left as it opened, it is the time stored.
+    call(settings, "openFor", id, false);
     CAPTURE(general->property("draftTimeText").toString().toStdString());
     CHECK(general->property("draftTimeText").toString()
           == QLocale().toString(QTime(19, 0), QLocale::ShortFormat));
-    // Only the title changes; the time, as it opened, is the one stored.
     REQUIRE(general->setProperty("draftName", QStringLiteral("Good Friday Vespers")));
     call(settings, "save");
     CHECK(settings->property("errorText").toString().isEmpty());
     CHECK_FALSE(settings->property("open").toBool());
     CHECK(stored().name == "Good Friday Vespers");
     CHECK(stored().service_at == "2026-04-03T19:00:00");
+
+    // Changed, but still written the locale's way, it is read the same way.
+    call(settings, "openFor", id, false);
+    const QString later = QLocale().toString(QTime(20, 15), QLocale::ShortFormat);
+    CAPTURE(later.toStdString());
+    REQUIRE(general->setProperty("draftTimeText", later));
+    call(settings, "save");
+    CHECK(settings->property("errorText").toString().isEmpty());
+    CHECK_FALSE(settings->property("open").toBool());
+    CHECK(stored().service_at == "2026-04-03T20:15:00");
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
 }
 
 namespace {
