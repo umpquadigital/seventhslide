@@ -226,6 +226,12 @@ Item {
         const overOrder = op.x >= 0 && op.y >= 0
                 && op.x <= titleOrder.strip.width && op.y <= titleOrder.strip.height
         panel.dialog.orderDropHover = overOrder
+        if (overOrder)
+            panel.scrollOrderStrip(item, localX, localY)
+        const hit = overOrder ? panel.chipHitAt(item, localX, localY, true)
+                              : { hover: -1, before: false }
+        panel.dialog.chipDropHover = hit.hover
+        panel.dialog.chipDropBefore = hit.before
         let insert = -1
         if (!overOrder) {
             const lp = item.mapToItem(verseListPane.list, localX, localY)
@@ -240,7 +246,10 @@ Item {
         panel.dialog.verseDropInsert = insert
     }
 
-    function chipHitAt(item, localX, localY) {
+    /// The chip a drop at the point lands beside. `anyHeight` leaves out the
+    /// check that the point is level with the chips, for a verse, whose
+    /// caller has already found the point on the strip.
+    function chipHitAt(item, localX, localY, anyHeight) {
         const n = panel.dialog.orderChips.length
         if (!item || n <= 0)
             return { hover: -1, before: false }
@@ -254,7 +263,7 @@ Item {
             const idx = child.index
             if (idx === panel.dialog.chipDragFrom)
                 continue
-            if (pt.y < child.y - 3 || pt.y > child.y + child.height + 3)
+            if (!anyHeight && (pt.y < child.y - 3 || pt.y > child.y + child.height + 3))
                 continue
             if (pt.x < child.x + child.width / 2)
                 return { hover: idx, before: true }
@@ -269,9 +278,20 @@ Item {
         if (!panel.dialog.chipDragActive || !item)
             return
         panel.trackOrderGhost(item, localX, localY)
+        panel.scrollOrderStrip(item, localX, localY)
         const hit = panel.chipHitAt(item, localX, localY)
         panel.dialog.chipDropHover = hit.hover
         panel.dialog.chipDropBefore = hit.before
+    }
+
+    // Scroll a long order a step each time a drag moves near either end of
+    // the strip. Called before the hit test, so the drop lands by the chips
+    // as they now sit.
+    function scrollOrderStrip(item, localX, localY) {
+        const flick = titleOrder.stripFlick
+        const fp = item.mapToItem(flick, localX, localY)
+        if (fp.y >= 0 && fp.y <= flick.height)
+            MultiSelect.autoScrollView(flick, fp.x, 28, 14, true)
     }
 
     // Bring a verse row into view. Deferred so the list has laid out the new

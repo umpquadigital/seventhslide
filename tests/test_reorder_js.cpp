@@ -49,7 +49,16 @@ QtObject {
             ownSlot: Reorder.landing(1, 1, 3),
             slotBelowSelf: Reorder.landing(1, 2, 3),
             pastEnd: Reorder.landing(0, 4, 3),
-            moved: Reorder.moved(["a", "b", "c"], 0, 2).join(",")
+            moved: Reorder.moved(["a", "b", "c"], 0, 2).join(","),
+            // a b c d, b moved to 3: a c d b.
+            followsRight: Reorder.indexAfterMove(1, 1, 3),
+            betweenRight: Reorder.indexAfterMove(2, 1, 3),
+            lastRight: Reorder.indexAfterMove(3, 1, 3),
+            beforeRight: Reorder.indexAfterMove(0, 1, 3),
+            // a b c d, d moved to 1: a d b c.
+            followsLeft: Reorder.indexAfterMove(3, 3, 1),
+            betweenLeft: Reorder.indexAfterMove(1, 3, 1),
+            beforeLeft: Reorder.indexAfterMove(0, 3, 1)
         }
     }
 }
@@ -69,6 +78,13 @@ QtObject {
     CHECK(num("slotBelowSelf") == -1); // just below itself is still where it is
     CHECK(num("pastEnd") == -1);
     CHECK(r.value(QStringLiteral("moved")).toString() == QStringLiteral("b,c,a"));
+    CHECK(num("followsRight") == 3);
+    CHECK(num("betweenRight") == 1);
+    CHECK(num("lastRight") == 2);
+    CHECK(num("beforeRight") == 0);
+    CHECK(num("followsLeft") == 1);
+    CHECK(num("betweenLeft") == 2);
+    CHECK(num("beforeLeft") == 0);
 }
 
 TEST_CASE("Reorder.js: the slot under the pointer in a spaced list", "[ui][reorder]")

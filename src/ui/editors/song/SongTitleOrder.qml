@@ -124,7 +124,8 @@ GroupList {
             }
         }
 
-        // The order, as chips that drag; a verse dragged here joins it.
+        // The order, as chips that drag; a verse dragged here joins it where it
+        // is dropped.
         Rectangle {
             id: orderStrip
             Layout.fillWidth: true
@@ -189,14 +190,18 @@ GroupList {
                             readonly property bool themeChip: SongText.isThemeCode(modelData)
                             readonly property bool selected:
                                 group.dialog.selectedOrderIndex === index
+                                || (group.dialog.selectedOrderVerse.length > 0
+                                    && modelData.toUpperCase() === group.dialog.selectedOrderVerse)
                             readonly property bool isDragging:
                                 group.dialog.chipDragActive && group.dialog.chipDragFrom === index
-                            readonly property bool dropBefore:
-                                group.dialog.chipDragActive && group.dialog.chipDropHover === index
-                                && group.dialog.chipDropBefore
-                            readonly property bool dropAfter:
-                                group.dialog.chipDragActive && group.dialog.chipDropHover === index
-                                && !group.dialog.chipDropBefore
+                            // A dragged chip, or a verse dragged onto the
+                            // strip, lands beside this chip.
+                            readonly property bool dropHere:
+                                (group.dialog.chipDragActive
+                                 || (group.dialog.verseDragActive && group.dialog.orderDropHover))
+                                && group.dialog.chipDropHover === index
+                            readonly property bool dropBefore: chip.dropHere && group.dialog.chipDropBefore
+                            readonly property bool dropAfter: chip.dropHere && !group.dialog.chipDropBefore
 
                             height: 20
                             width: chipRow.implicitWidth + 10

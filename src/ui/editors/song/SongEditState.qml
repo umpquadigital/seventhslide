@@ -51,6 +51,13 @@ QtObject {
     property string rawLyrics: ""
     property string rawOrder: ""
     property int selectedOrderIndex: -1
+    /// The verse the picked chip plays, or "" when the pick is a title, a
+    /// theme change or nothing. Every chip of that verse shows as picked, so
+    /// picking a verse shows each place it plays.
+    readonly property string selectedOrderVerse: {
+        const code = String(state.orderChips[state.selectedOrderIndex] || "").toUpperCase()
+        return SongText.isTitleCode(code) || SongText.isThemeCode(code) ? "" : code
+    }
     property string titleText: ""
     property bool verseBreakSnapping: false
 
@@ -88,6 +95,8 @@ QtObject {
     // Drag chips within the play-order strip to reorder
     property int chipDragFrom: -1
     property bool chipDragActive: false
+    // The chip a drop on the strip lands beside, for a dragged chip or a
+    // dragged verse, or -1 when the pointer is over no chip (chipDropSlot).
     property int chipDropHover: -1
     property bool chipDropBefore: false
     property string chipDragCode: ""
@@ -835,20 +844,31 @@ QtObject {
         state.commitDraft()
         state.selectedVerse = index
         state.draftContent = nextContent
-        const code = state.verseCodeAt(index)
-        for (let i = 0; i < state.orderChips.length; ++i) {
-            if (String(state.orderChips[i] || "").toUpperCase() === code) {
-                state.selectedOrderIndex = i
-                break
-            }
-        }
+        state.pickVerseInOrder(index)
     }
 
-    function addToVerseOrder(index) {
+    /// Move the order's pick to verse ``index``'s first chip, which marks
+    /// every place it plays, or to nothing when it is not in the order.
+    function pickVerseInOrder(index) {
+        state.selectedOrderIndex = state.orderChips.map(function (c) {
+            return String(c || "").toUpperCase()
+        }).indexOf(state.verseCodeAt(index))
+    }
+
+    /// Add verse `index` to the order before chip `at`, or at the end when
+    /// `at` is left out or -1.
+    function addToVerseOrder(index, at) {
         if (index < 0 || index >= state.verses.length)
             return
-        const code = SongText.baseVerseCode(SongText.labelToCode(state.verses[index].label)).toUpperCase()
-        state.orderChips = state.orderChips.concat([code])
+        const code = state.verseCodeAt(index)
+        const next = state.orderChips.slice()
+        const pos = at === undefined || at < 0 || at > next.length ? next.length : at
+        next.splice(pos, 0, code)
+        state.orderChips = next
+        if (state.selectedOrderIndex >= pos)
+            state.selectedOrderIndex += 1
+        if (state.selectedThemeIndex >= pos)
+            state.selectedThemeIndex += 1
     }
 
     function verseCodeAt(index) {
@@ -874,9 +894,10 @@ QtObject {
         const from = state.verseDragFrom
         const dropOrder = state.orderDropHover
         const insertAt = state.verseDropInsert
+        const orderAt = state.chipDropSlot()
         state.cancelVerseOrderDrag()
         if (dropOrder && from >= 0) {
-            state.addToVerseOrder(from)
+            state.addToVerseOrder(from, orderAt)
             return
         }
         if (insertAt >= 0 && from >= 0)
@@ -889,12 +910,30 @@ QtObject {
         state.verseDragCode = ""
         state.orderDropHover = false
         state.verseDropInsert = -1
+        state.chipDropHover = -1
+        state.chipDropBefore = false
     }
 
+    /// The place in the order a drop on the strip lands, as the index it is
+    /// put before, or -1 when it is over no chip: a verse then goes at the
+    /// end, and a chip stays where it is.
+    function chipDropSlot() {
+        if (state.chipDropHover < 0)
+            return -1
+        return state.chipDropBefore ? state.chipDropHover : state.chipDropHover + 1
+    }
+
+    /// Move chip ``from`` to slot ``insertBefore``. What is picked in the
+    /// order, and the theme change picked, move with their chips.
     function moveOrderChip(from, insertBefore) {
         const to = Reorder.landing(from, insertBefore, state.orderChips.length)
-        if (to >= 0)
-            state.orderChips = Reorder.moved(state.orderChips, from, to)
+        if (to < 0)
+            return
+        state.orderChips = Reorder.moved(state.orderChips, from, to)
+        if (state.selectedOrderIndex >= 0)
+            state.selectedOrderIndex = Reorder.indexAfterMove(state.selectedOrderIndex, from, to)
+        if (state.selectedThemeIndex >= 0)
+            state.selectedThemeIndex = Reorder.indexAfterMove(state.selectedThemeIndex, from, to)
     }
 
     function beginChipOrderDrag(index) {
@@ -915,14 +954,10 @@ QtObject {
         if (!state.chipDragActive)
             return
         const from = state.chipDragFrom
-        let insertAt = state.chipDropHover
-        const before = state.chipDropBefore
+        const insertAt = state.chipDropSlot()
         state.cancelChipOrderDrag()
-        if (insertAt < 0)
-            return
-        if (!before)
-            insertAt += 1
-        state.moveOrderChip(from, insertAt)
+        if (insertAt >= 0)
+            state.moveOrderChip(from, insertAt)
     }
 
     function cancelChipOrderDrag() {
@@ -1099,6 +1134,7 @@ QtObject {
         state.verses = state.verses.concat([{ label: label, content: "" }])
         state.selectedVerse = state.verses.length - 1
         state.draftContent = ""
+        state.pickVerseInOrder(state.selectedVerse)
         state.verseShown(state.selectedVerse)
     }
 
@@ -1125,6 +1161,7 @@ QtObject {
         state.verses = next
         state.selectedVerse = from + 1
         state.draftContent = copy.content || ""
+        state.pickVerseInOrder(state.selectedVerse)
         state.verseShown(state.selectedVerse)
     }
 
@@ -1146,6 +1183,7 @@ QtObject {
         if (index < 0 || index >= state.verses.length)
             return
         state.commitDraft()
+        const wasSelected = state.selectedVerse === index
         const next = state.verses.slice()
         next.splice(index, 1)
         state.verses = next
@@ -1160,6 +1198,8 @@ QtObject {
         } else if (state.selectedVerse > index) {
             state.selectedVerse -= 1
         }
+        if (wasSelected)
+            state.pickVerseInOrder(state.selectedVerse)
     }
 
     function moveVerse(from, insertBefore) {
