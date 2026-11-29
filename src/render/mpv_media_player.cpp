@@ -369,15 +369,15 @@ void use_c_numeric_locale()
 /// Makes the players' mpv cores, one at a time and in order, on a thread of
 /// its own: the window's thread, which loads the players, paints every
 /// output. It only makes cores and destroys ones that were never used, so no
-/// job waits on a file. At the program's end it finishes the job in hand and
-/// drops the rest (no player is left to want them); an unused core one of
-/// them holds is destroyed there, on the exiting thread.
+/// job waits on a file. It is never destroyed: the program's end stops its
+/// thread, wherever it is. Waiting for it there, inside mpv, hung a Windows
+/// test program for five minutes.
 class CoreMaker {
 public:
     static CoreMaker& instance()
     {
-        static CoreMaker maker;
-        return maker;
+        static auto* const maker = new CoreMaker;
+        return *maker;
     }
 
     CoreMaker(const CoreMaker&) = delete;
@@ -392,17 +392,7 @@ public:
         wake_.notify_one();
     }
 
-    ~CoreMaker()
-    {
-        std::deque<std::function<void()>> dropped;
-        {
-            const std::lock_guard lock(mu_);
-            stop_ = true;
-            dropped.swap(jobs_);
-        }
-        wake_.notify_one();
-        thread_.join();
-    }
+    ~CoreMaker() = delete;
 
 private:
     CoreMaker()
@@ -410,14 +400,11 @@ private:
     {
     }
 
-    void run()
+    [[noreturn]] void run()
     {
         std::unique_lock lock(mu_);
         for (;;) {
-            wake_.wait(lock, [this] { return stop_ || !jobs_.empty(); });
-            if (stop_) {
-                return;
-            }
+            wake_.wait(lock, [this] { return !jobs_.empty(); });
             auto job = std::move(jobs_.front());
             jobs_.pop_front();
             lock.unlock();
@@ -431,7 +418,6 @@ private:
     std::mutex mu_;
     std::condition_variable wake_;
     std::deque<std::function<void()>> jobs_;
-    bool stop_ = false;
     std::thread thread_;
 };
 
