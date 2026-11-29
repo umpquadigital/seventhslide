@@ -21,7 +21,6 @@
 #include <seventhslide/parse/song_import.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
-#include <seventhslide/util/strings.hpp>
 
 #include <QCollator>
 #include <QDateTime>
@@ -155,6 +154,7 @@ struct SongText {
 
 void LibraryController::attach(db::Database& db)
 {
+    stop_taking_bibles();
     db_ = &db;
     song_repo_ = std::make_unique<db::SongRepository>(db);
     service_repo_ = std::make_unique<db::ServiceRepository>(db);
@@ -174,6 +174,7 @@ void LibraryController::attach(db::Database& db)
 
 void LibraryController::detach()
 {
+    stop_taking_bibles();
     ++generation_;
     bible_repo_.reset();
     service_repo_.reset();
@@ -206,7 +207,8 @@ LibraryController::LibraryController(session::Session& session, QObject* parent)
 
 LibraryController::~LibraryController()
 {
-    // A read still running posts to this object: it is done before it goes.
+    // A copy still running posts to this object: it is done before it goes.
+    stop_taking_bibles();
     workers_.waitForDone();
 }
 
@@ -303,7 +305,8 @@ void LibraryController::refresh_bibles()
 
 void LibraryController::take_shipped_bibles()
 {
-    if (!bible_repo_ || !may_write() || !may_take_shipped()
+    if (!bible_repo_ || db_ == nullptr || db_->is_memory() || !may_write() || !may_take_shipped()
+        || (bible_take_ && !bible_take_->closed())
         || shipped_bible_abbreviations(shipped_bibles_dir_).empty()) {
         return;
     }
@@ -316,49 +319,46 @@ void LibraryController::take_shipped_bibles()
                  ex.what());
         return;
     }
-    workers_.start([this, dir = shipped_bibles_dir_, generation = generation_] {
-        auto bibles = read_shipped_bibles(dir);
-        QMetaObject::invokeMethod(
-            this,
-            [this, generation, bibles = std::move(bibles)] {
-                finish_taking_bibles(generation, bibles);
-            },
-            Qt::QueuedConnection);
+    auto take = std::make_shared<ShippedBiblesTake>();
+    bible_take_ = take;
+    // The checks above hold while the take is open: attach and detach stop
+    // it, and so does recheck_taking_bibles once they no longer hold.
+    workers_.start([this, take, database = db_->path(), dir = shipped_bibles_dir_,
+                    generation = generation_] {
+        const auto took = [this, generation] {
+            QMetaObject::invokeMethod(
+                this, [this, generation] { took_shipped_bible(generation); },
+                Qt::QueuedConnection);
+        };
+        if (!take->closed()) {
+            (void)take_shipped_bibles_into(database, read_shipped_bibles(dir), *take, took);
+        }
+        took();
     });
 }
 
-void LibraryController::finish_taking_bibles(std::uint64_t generation,
-                                             const std::vector<ShippedBible>& bibles)
+void LibraryController::recheck_taking_bibles()
 {
-    // For a library that has gone, or turned view only here: it is copied in
-    // the next time it opens where it may be.
-    if (generation != generation_ || !bible_repo_ || !may_write() || !may_take_shipped()) {
+    if (bible_take_ && !bible_take_->closed() && (!may_write() || !may_take_shipped())) {
+        stop_taking_bibles();
+    }
+}
+
+void LibraryController::stop_taking_bibles()
+{
+    if (bible_take_) {
+        bible_take_->stop();
+    }
+}
+
+void LibraryController::took_shipped_bible(std::uint64_t generation)
+{
+    // For a library that has gone: the next one reads its own.
+    if (generation != generation_) {
         return;
     }
-    try {
-        // A sync may have brought the note since the read began.
-        if (bible_repo_->bundled_taken()) {
-            return;
-        }
-        std::set<std::string> held;
-        for (const auto& bible : bible_repo_->list_all()) {
-            held.insert(util::to_lower(bible.name));
-        }
-        for (const auto& shipped : bibles) {
-            if (held.contains(util::to_lower(shipped.bible.name))) {
-                continue;
-            }
-            const auto id = bible_repo_->import_bible(shipped.bible.name, shipped.bible.copyright,
-                                                      shipped.bible.verses);
-            (void)bible_repo_->set_abbreviation(id, shipped.abbreviation);
-        }
-        bible_repo_->note_bundled_taken();
-    } catch (const std::exception& ex) {
-        // Those taken stay, and are not taken again; the rest are tried the
-        // next time the library opens.
-        qWarning("SeventhSlide: could not copy the shipped Bibles in: %s", ex.what());
-    }
     refresh_bibles();
+    recheck_taking_bibles();
 }
 
 void LibraryController::refresh_songs()

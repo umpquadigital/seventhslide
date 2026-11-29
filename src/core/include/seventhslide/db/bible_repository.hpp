@@ -8,7 +8,9 @@
 #include "seventhslide/model/library.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -16,16 +18,25 @@
 
 namespace seventhslide::db {
 
+/// ``BibleRepository::import_bible`` was told to stop, and added nothing.
+class ImportStopped : public std::runtime_error {
+public:
+    ImportStopped() : std::runtime_error("The Bible import was stopped.") {}
+};
+
 class BibleRepository {
 public:
     explicit BibleRepository(Database& db) : db_(db) {}
 
     /// Create bible + verses atomically. Returns bible id. Throws
     /// ``std::runtime_error``, adding nothing, for one too large to sync
-    /// (``k_largest_record``).
+    /// (``k_largest_record``). ``keep_going``, when set, is asked every
+    /// thousand verses and before that check; once it says no, the import
+    /// throws ``ImportStopped``, adding nothing.
     [[nodiscard]] std::int64_t import_bible(std::string_view name,
                                             std::string_view copyright,
-                                            const std::vector<model::BibleVerse>& verses);
+                                            const std::vector<model::BibleVerse>& verses,
+                                            const std::function<bool()>& keep_going = {});
 
     [[nodiscard]] std::optional<model::Bible> get(std::int64_t id);
     [[nodiscard]] std::vector<model::Bible> list_all();

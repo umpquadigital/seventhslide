@@ -593,6 +593,8 @@ void SessionFacade::close_library()
     if (!open_library_.is_open()) {
         return;
     }
+    // Its own writes, from here on, would wait for a shipped Bible's.
+    library_->stop_taking_bibles();
     // A desktop window moved a moment ago is saved with this library's
     // destinations, before another's are loaded over them.
     if (host_ != nullptr) {
@@ -658,6 +660,11 @@ void SessionFacade::set_read_only(bool read_only)
         return;
     }
     open_library_.set_read_only(read_only);
+    // Query-only is this connection's; the shipped Bibles are written through
+    // another.
+    if (read_only) {
+        library_->recheck_taking_bibles();
+    }
     if (!read_only && ready_) {
         write_open_repairs();
     }
