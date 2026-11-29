@@ -146,6 +146,13 @@ Rectangle {
     radius: Style.radiusLarge
     color: Style.panelBg
 
+    // Under the window, when it is stacked over another.
+    ModalShadow {
+        anchors.fill: parent
+        z: -1
+        radius: shell.radius
+    }
+
     // A click on the window's own surface goes no further (not to the scrim).
     MouseArea {
         anchors.fill: parent

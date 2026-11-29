@@ -2662,6 +2662,16 @@ std::vector<Scene> scenes()
                      call(state_of(ui, "MediaBrowser", "AppPromptDialog"), "ask",
                           QStringLiteral("Sunday Service"));
                  }});
+
+    // --- windows stacked over windows: each set apart by its shadow ---
+    // A confirm over the song editor, as closing it with changes asks.
+    s.push_back({"stacked_confirm_over_song", [](F&, OperatorUi& ui, const L& lib) {
+                     QObject* song = component(ui, "SongEditDialog");
+                     call(song, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
+                     QObject* confirm = song->findChild<QObject*>(QStringLiteral("songDiscardConfirm"));
+                     REQUIRE(confirm != nullptr);
+                     set(confirm, "open", true);
+                 }});
     return s;
 }
 

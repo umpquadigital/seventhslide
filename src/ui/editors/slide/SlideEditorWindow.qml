@@ -155,6 +155,12 @@ Item {
         onClicked: root.closeOverlays()
     }
 
+    // Beside the box rather than in it: the box clips what it holds.
+    ModalShadow {
+        anchors.fill: box
+        radius: box.radius
+    }
+
     Rectangle {
         id: box
         objectName: "slideEditorBox"
