@@ -9,8 +9,7 @@
         "roles": []
       }
     ],
-    "songbook_name": "OS Book",
-    "songbook_entry": "12",
+    "songbooks": [{"name": "OS Book", "entry": "12", "tune": ""}],
     "key": "D",
     "copyright": "",
     "ccli_song_number": ""

@@ -10,6 +10,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -21,6 +22,7 @@ using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
 using seventhslide::model::plain_text;
 using seventhslide::layout::SlideGroup;
+using seventhslide::layout::song_template_vars;
 using seventhslide::layout::song_token_values;
 using seventhslide::layout::assign_overlay_to_title_slides;
 using seventhslide::layout::build_overlay_scene;
@@ -142,11 +144,67 @@ TEST_CASE("substitute_variables matches the golden fixture", "[layout][overlay]"
 
 TEST_CASE("A stray brace does not hide a required token", "[layout][overlay]")
 {
-    const std::map<std::string, std::string> values{{"key", ""}, {"songbook", "Hymns"}};
+    const std::map<std::string, std::string> values{{"key", ""}, {"songbooks", "Hymns"}};
     // Substitution already saw past the stray '{'; the drop check must too.
-    REQUIRE(substitute_variables("Key {a {-key}\n{songbook}", values) == "Hymns");
-    REQUIRE(substitute_variables("x {a {songbook}", values) == "x {a Hymns");
+    REQUIRE(substitute_variables("Key {a {-key}\n{songbooks}", values) == "Hymns");
+    REQUIRE(substitute_variables("x {a {songbooks}", values) == "x {a Hymns");
     REQUIRE(substitute_variables("{unknown} and {", values) == "{unknown} and {");
+}
+
+TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
+{
+    seventhslide::model::Song song;
+    song.title = "Amazing Grace";
+    song.meter = "CM";
+    song.songbooks = {{"Seventh-day Adventist Hymnal", "108", "Amazing Grace"},
+                      {"The United Methodist Hymnal", "378", "New Britain"},
+                      {"Seventh-day Adventist Hymnal", "999", "Wrong"},
+                      {{}, {}, "Tune alone"}};
+    const auto values = song_token_values(song_template_vars(song));
+    CHECK(values.at("songbooks")
+          == "Seventh-day Adventist Hymnal #108, The United Methodist Hymnal #378, "
+             "Seventh-day Adventist Hymnal #999");
+    CHECK(values.at("meter") == "CM");
+    // A book named twice gives the first's number and tune.
+    CHECK(substitute_variables("{songbook-number:Seventh-day Adventist Hymnal} "
+                               "{TUNE:the united methodist hymnal}",
+                               values)
+          == "108 New Britain");
+    CHECK(substitute_variables("{tune:\u201cSeventh-day Adventist Hymnal\u201d}", values)
+          == "Amazing Grace");
+    // A book the song is not in: empty, and a line that asks for it goes.
+    CHECK(substitute_variables("Hymn #{songbook-number:Psalter}", values) == "Hymn #");
+    CHECK(substitute_variables("{song-title}\nHymn #{-songbook-number:Psalter}", values)
+          == "Amazing Grace");
+
+    // In no songbook: {songbooks} is there, empty, so its line can go too.
+    song.songbooks.clear();
+    const auto none = song_token_values(song_template_vars(song));
+    CHECK(none.at("songbooks").empty());
+    CHECK(substitute_variables("{-songbooks}\n{song-title}", none) == "Amazing Grace");
+}
+
+TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][overlay]")
+{
+    const auto names =
+        seventhslide::layout::template_token_names({"Hymnal", "Odd {book}", "Psalter"});
+    const std::vector<std::string> expected{
+        "song-title",
+        "songbooks",
+        "songbook-number:Hymnal",
+        "tune:Hymnal",
+        "songbook-number:Psalter",
+        "tune:Psalter",
+        "authors",
+        "key",
+        "meter",
+        "copyright",
+        "ccli-number",
+        "ccli-license",
+    };
+    CHECK(names == expected);
+    CHECK(seventhslide::layout::template_token_names({}).size()
+          == std::size(seventhslide::layout::k_template_variables));
 }
 
 TEST_CASE("build_title_overlay_scene matches the golden fixture", "[layout][overlay]")

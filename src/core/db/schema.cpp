@@ -127,8 +127,6 @@ CREATE TABLE songs (
     lyrics TEXT NOT NULL,
     verse_order TEXT,
     authors TEXT,
-    songbook_name TEXT,
-    songbook_entry TEXT,
     theme_map TEXT,
     copyright TEXT,
     ccli_song_number TEXT,
@@ -136,7 +134,9 @@ CREATE TABLE songs (
     key TEXT,
     topics TEXT NOT NULL DEFAULT '[]',
     comments TEXT NOT NULL DEFAULT '',
-    uid TEXT
+    uid TEXT,
+    songbooks TEXT NOT NULL DEFAULT '[]',
+    meter TEXT NOT NULL DEFAULT ''
 )
 )SQL");
     db.exec("CREATE INDEX idx_songs_title ON songs(title COLLATE NOCASE)");

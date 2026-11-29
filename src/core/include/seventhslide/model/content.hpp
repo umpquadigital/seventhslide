@@ -5,6 +5,7 @@
 
 #include "seventhslide/model/author.hpp"
 #include "seventhslide/model/content_kind.hpp"
+#include "seventhslide/model/songbook.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -32,13 +33,15 @@ struct Song {
     std::string lyrics;
     std::string verse_order;
     std::vector<Author> authors;
-    std::string songbook_name;
-    std::string songbook_entry;
+    /// The hymnals it is in, the one a theme shows first.
+    std::vector<SongbookEntry> songbooks;
     nlohmann::json theme_map = nlohmann::json::object();
     std::string copyright;
     std::string ccli_song_number;
     bool show_copyright = false;
     std::string key;
+    /// The hymn meter (``10.10.10.10``, ``CM``, ``8.7.8.7 D``), as typed.
+    std::string meter;
     /// Words that group songs (Christmas, Communion, Second Coming), as typed
     /// and tidied by normalize_song_topics.
     std::vector<std::string> topics;

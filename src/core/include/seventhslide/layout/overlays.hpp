@@ -19,17 +19,41 @@
 
 namespace seventhslide::layout {
 
-/// Built-in template token names.
+/// Built-in template token names. ``songbooks`` lists every book a song is
+/// in, with its number there ("Hymnal #45, Psalter #12").
 inline constexpr std::string_view k_template_variables[] = {
     "song-title",
-    "songbook",
-    "songbook-number",
+    "songbooks",
     "authors",
     "key",
+    "meter",
     "copyright",
     "ccli-number",
     "ccli-license",
 };
+
+/// Tokens of one songbook, which the token names after a colon:
+/// ``{songbook-number:Seventh-day Adventist Hymnal}`` is the song's number in
+/// that book, ``{tune:...}`` the tune it sets the words to there. The name
+/// matches whatever its case, and may be quoted. A song not in the book, or
+/// with no number or tune there, has the token empty, so
+/// ``{-songbook-number:...}`` drops its line.
+inline constexpr std::string_view k_songbook_variables[] = {
+    "songbook-number",
+    "tune",
+};
+
+/// ``{token:book}`` as written in a theme: ``token`` (one of
+/// ``k_songbook_variables``) of songbook ``book``.
+[[nodiscard]] std::string songbook_token(std::string_view token, std::string_view book);
+
+/// Every token a theme can use for a song, in the order a picker lists them:
+/// ``k_template_variables``, with each of ``songbooks`` (book names, as the
+/// library has them) giving its ``k_songbook_variables`` after ``songbooks``.
+/// A book whose name holds a brace cannot be named in a token: it is left
+/// out.
+[[nodiscard]] std::vector<std::string> template_token_names(
+    const std::vector<std::string>& songbooks);
 
 /// One run of an overlay row, placed: drawn in the box font with ``style``
 /// on top (see ``span_font_style``).
@@ -138,7 +162,10 @@ struct OverlayScene {
     [[nodiscard]] bool operator==(const OverlayScene&) const noexcept = default;
 };
 
-/// Token lookup key: trimmed and ASCII-lowercased.
+/// Token lookup key: trimmed and ASCII-lowercased. A songbook's token keeps
+/// the book after its colon, trimmed and lowercased too, without the quotes
+/// (straight or curly) it may be written in: ``Tune : "SDA Hymnal"`` is
+/// ``tune:sda hymnal``.
 [[nodiscard]] std::string token_key(std::string_view name);
 
 /// The widest gap a box may set between its lines, in canvas pixels.
@@ -151,10 +178,11 @@ inline constexpr int k_max_line_gap = 300;
 /**
  * Fill ``{token}`` / ``{-token}`` placeholders.
  *
- * Empty known tokens substitute to nothing by default (literal neighbors stay).
- * A leading ``-`` inside the braces (``{-songbook-number}``) opts that token
+ * Empty known tokens substitute to nothing by default (literal neighbors stay);
+ * so does a songbook's token for a book ``values`` has not got. A leading
+ * ``-`` inside the braces (``{-songbook-number:Hymnal}``) opts that token
  * into whole-line hide when its value is empty, for decoration lines that
- * mean nothing without their value.
+ * mean nothing without their value. A token not known stays as written.
  */
 [[nodiscard]] std::string substitute_variables(
     std::string_view text,
@@ -165,9 +193,10 @@ inline constexpr int k_max_line_gap = 300;
 [[nodiscard]] std::map<std::string, std::string> song_token_values(
     const std::map<std::string, std::string>& song_vars);
 
-/// Song -> built-in token map (keys from ``k_template_variables``).
+/// Song -> built-in token map (keys from ``k_template_variables``, and each
+/// of the song's songbooks' ``k_songbook_variables`` by ``songbook_token``).
 /// ``ccli_licence`` fills ``ccli-license`` (church licence); ``ccli-number`` is
-/// the song's CCLI catalog number.
+/// the song's CCLI catalog number. A book named twice gives the first's.
 [[nodiscard]] std::map<std::string, std::string> song_template_vars(
     const model::Song& song,
     std::string_view ccli_licence = {});

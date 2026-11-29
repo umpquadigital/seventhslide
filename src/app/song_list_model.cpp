@@ -24,18 +24,14 @@ QString authors_joined(const model::Song& song)
     return QString::fromStdString(model::join_author_names(song.authors));
 }
 
-QString songbook_label(const model::Song& song)
+/// What the search reads of songbook ``book``: its label and its tune.
+QString songbook_searched(const model::SongbookEntry& book)
 {
-    QString sb = QString::fromStdString(song.songbook_name).trimmed();
-    const auto entry = QString::fromStdString(song.songbook_entry).trimmed();
-    if (!entry.isEmpty()) {
-        if (sb.isEmpty()) {
-            sb = QStringLiteral("#%1").arg(entry);
-        } else {
-            sb += QStringLiteral(" #%1").arg(entry);
-        }
+    auto text = QString::fromStdString(model::songbook_label(book));
+    if (!book.tune.empty()) {
+        text += QLatin1Char(' ') + QString::fromStdString(book.tune);
     }
-    return sb;
+    return text;
 }
 
 /// The lines of ``lyrics`` as the operator reads them: no section headers,
@@ -133,8 +129,6 @@ QVariant SongListModel::data(const QModelIndex& index, int role) const
         return entry->title;
     case AuthorsRole:
         return entry->authors;
-    case SongbookRole:
-        return entry->songbook;
     case MatchedLineRole: {
         const int line = visible_[static_cast<std::size_t>(index.row())].line;
         return line >= 0 ? entry->lyric_lines.at(line) : QString();
@@ -150,7 +144,6 @@ QHash<int, QByteArray> SongListModel::roleNames() const
         {SongIdRole, "songId"},
         {TitleRole, "title"},
         {AuthorsRole, "authors"},
-        {SongbookRole, "songbook"},
         {MatchedLineRole, "matchedLine"},
     };
 }
@@ -178,7 +171,7 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const std::vector<En
     static const QRegularExpression key_shape(QStringLiteral("^[a-g][#b]?m?$"));
     const bool key_search = key_shape.match(key_query).hasMatch();
 
-    // tier: 0 title, 1 authors / songbook / topics / key, 2 lyrics only;
+    // tier: 0 title, 1 authors / songbooks / topics / key, 2 lyrics only;
     // -1 the key, when the search reads as one.
     struct Ranked {
         Hit hit;
@@ -201,8 +194,10 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const std::vector<En
             in_topics = has(e.topics.at(t), e.topics_folded.at(t));
         }
         // A songbook number whole: "45" is not hymn 145.
-        if (in_topics || has(e.authors, e.authors_folded)
-            || contains_whole_numbers(e.songbook_folded, folded_query)
+        const bool in_songbooks = std::ranges::any_of(e.songbooks_folded, [&](const QString& book) {
+            return contains_whole_numbers(book, folded_query);
+        });
+        if (in_topics || in_songbooks || has(e.authors, e.authors_folded)
             || (!e.key.isEmpty() && e.key == key_query)) {
             ranked.push_back({{i, -1}, 1});
             continue;
@@ -265,20 +260,41 @@ std::vector<qint64> SongListModel::row_ids(const std::vector<Entry>& entries,
     return ids;
 }
 
+QStringList SongListModel::songbookNames() const
+{
+    // One spelling of each, whatever its case, in the library's name order.
+    QStringList names;
+    std::unordered_set<QString> seen;
+    for (const auto& entry : songs_) {
+        for (const auto& name : entry.songbook_names) {
+            if (seen.insert(name.toCaseFolded()).second) {
+                names.push_back(name);
+            }
+        }
+    }
+    const QCollator& c = db::name_collator();
+    std::ranges::sort(names, [&](const QString& a, const QString& b) { return c.compare(a, b) < 0; });
+    return names;
+}
+
 SongListModel::Entry SongListModel::make_entry(const model::Song& song)
 {
     Entry entry;
     entry.id = song.id;
     entry.title = QString::fromStdString(song.title);
     entry.authors = authors_joined(song);
-    entry.songbook = songbook_label(song);
+    for (const auto& book : song.songbooks) {
+        entry.songbooks_folded.push_back(db::search_fold(songbook_searched(book)));
+        if (!book.name.empty()) {
+            entry.songbook_names.push_back(QString::fromStdString(book.name));
+        }
+    }
     for (const auto& topic : song.topics) {
         entry.topics.push_back(QString::fromStdString(topic));
         entry.topics_folded.push_back(db::search_fold(entry.topics.back()));
     }
     entry.title_folded = db::search_fold(entry.title);
     entry.authors_folded = db::search_fold(entry.authors);
-    entry.songbook_folded = db::search_fold(entry.songbook);
     entry.key = key_form(QString::fromStdString(song.key).trimmed());
     entry.lyric_lines = lyric_lines(song.lyrics);
     for (const auto& line : entry.lyric_lines) {

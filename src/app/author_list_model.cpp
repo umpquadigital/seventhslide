@@ -1,19 +1,19 @@
 #include "author_list_model.hpp"
+#include "list_model_replace.hpp"
 
 #include <QVariantMap>
+
+#include <algorithm>
 
 namespace seventhslide::app {
 namespace {
 
 const QString k_type = QStringLiteral("type");
-const QString k_label = QStringLiteral("label");
 const QString k_lang = QStringLiteral("lang");
-const QString k_other = QStringLiteral("other");
 
-[[nodiscard]] QVariantMap credit(const QString& type, const QString& label = {},
-                                 const QString& lang = {})
+[[nodiscard]] QVariantMap credit(const QString& type, const QString& lang = {})
 {
-    return {{k_type, type}, {k_label, label}, {k_lang, lang}};
+    return {{k_type, type}, {k_lang, lang}};
 }
 
 } // namespace
@@ -58,8 +58,7 @@ void AuthorListModel::load(const QVariantList& authors)
             const auto r = raw.toMap();
             const auto type = r.value(k_type).toString();
             if (!type.isEmpty()) {
-                row.credits.push_back(
-                    credit(type, r.value(k_label).toString(), r.value(k_lang).toString()));
+                row.credits.push_back(credit(type, r.value(k_lang).toString()));
             }
         }
         rows_.push_back(std::move(row));
@@ -92,6 +91,16 @@ void AuthorListModel::remove(int row)
     emit countChanged();
 }
 
+void AuthorListModel::move(int from, int to)
+{
+    if (!has_row(from) || !has_row(to) || from == to) {
+        return;
+    }
+    beginMoveRows({}, from, from, {}, move_destination(from, to));
+    move_element(rows_, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
+    endMoveRows();
+}
+
 QString AuthorListModel::nameAt(int row) const
 {
     return has_row(row) ? rows_[static_cast<std::size_t>(row)].name : QString();
@@ -112,18 +121,6 @@ QVariantList AuthorListModel::credits_at(int row) const
     return has_row(row) ? rows_[static_cast<std::size_t>(row)].credits : QVariantList();
 }
 
-template <class Match>
-int AuthorListModel::find_credit(int row, Match matches) const
-{
-    const auto& credits = rows_[static_cast<std::size_t>(row)].credits;
-    for (qsizetype i = 0; i < credits.size(); ++i) {
-        if (matches(credits[i].toMap())) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
-}
-
 void AuthorListModel::set_credits(int row, QVariantList credits)
 {
     rows_[static_cast<std::size_t>(row)].credits = std::move(credits);
@@ -137,46 +134,12 @@ void AuthorListModel::toggleCredit(int row, const QString& type)
         return;
     }
     auto credits = credits_at(row);
-    const int found = find_credit(row, [&](const QVariantMap& c) { return c.value(k_type) == type; });
-    if (found >= 0) {
-        credits.removeAt(found);
+    const auto found = std::ranges::find_if(
+        credits, [&](const QVariant& c) { return c.toMap().value(k_type) == type; });
+    if (found != credits.end()) {
+        credits.erase(found);
     } else {
         credits.push_back(credit(type));
-    }
-    set_credits(row, std::move(credits));
-}
-
-void AuthorListModel::addCustomCredit(int row, const QString& label)
-{
-    const auto text = label.trimmed();
-    if (!has_row(row) || text.isEmpty()) {
-        return;
-    }
-    const auto same = [&](const QVariantMap& c) {
-        return c.value(k_type) == k_other && c.value(k_label) == text;
-    };
-    if (find_credit(row, same) >= 0) {
-        return;
-    }
-    auto credits = credits_at(row);
-    credits.push_back(credit(k_other, text));
-    set_credits(row, std::move(credits));
-}
-
-void AuthorListModel::toggleCustomCredit(int row, const QString& label)
-{
-    const auto text = label.trimmed();
-    if (!has_row(row) || text.isEmpty()) {
-        return;
-    }
-    auto credits = credits_at(row);
-    const int found = find_credit(row, [&](const QVariantMap& c) {
-        return c.value(k_type) == k_other && c.value(k_label) == text;
-    });
-    if (found >= 0) {
-        credits.removeAt(found);
-    } else {
-        credits.push_back(credit(k_other, text));
     }
     set_credits(row, std::move(credits));
 }

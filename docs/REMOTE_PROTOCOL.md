@@ -167,9 +167,10 @@ For the folder-based kinds, `folderId` names the folder whose contents are
 listed.
 
 Songs are searched the same way the console's song list searches them: by
-title, authors, songbook, topics, key and lyrics. They come back in the
-console's order. `matchedLine` is the lyric line that matched, and is present
-only when a song was found by its lyrics and by no other field.
+title, authors, songbooks (name, number and tune), topics, key and lyrics.
+They come back in the console's order. `matchedLine` is the lyric line that
+matched, and is present only when a song was found by its lyrics and by no
+other field.
 
 For `web` pages, `thumb` identifies the page's current still. Pass it as `r`
 when requesting the page's thumbnail.

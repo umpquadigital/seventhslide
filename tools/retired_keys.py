@@ -23,19 +23,18 @@ RETIRED = {
     "service_groups": "a service's tags",
     "text_themes": "an output's song_themes, bible_themes and media_themes",
     "quick_transitions": "a take's Fade length, take_fade_ms",
+    "songbook_name": "a song's songbooks",
+    "songbook_entry": "a song's songbooks",
 }
 
 DIRS = ("src", "tests", "fixtures")
-# A one-off conversion's test writes the old names on purpose: the library it
-# converts from. Each goes with its tool.
-CONVERSION_TESTS = {"tests/test_convert_schema_14.cpp"}
 SUFFIXES = {".cpp", ".hpp", ".h", ".qml", ".js", ".json", ".txt", ".py"}
 QUOTED = re.compile(r'"(' + "|".join(map(re.escape, RETIRED)) + r')"')
 
 
 def main() -> int:
     problems = []
-    for rel, text in source_files(DIRS, SUFFIXES, skip=CONVERSION_TESTS):
+    for rel, text in source_files(DIRS, SUFFIXES):
         for n, line in enumerate(text.split("\n"), 1):
             for m in QUOTED.finditer(line):
                 name = m.group(1)

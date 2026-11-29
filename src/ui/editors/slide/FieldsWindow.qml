@@ -10,7 +10,8 @@ import SeventhSlide
 // form that hides the line when the field is empty), and From selection,
 // which makes a field of the text selected and puts its token in its place.
 // A theme has no fields of its own: the same window lists the tokens a
-// service fills in, name only, with the same + column.
+// service fills in, name only, with the same + column; a songbook's tokens
+// come once for each book in the library (``tune:Hymnal``).
 Item {
     id: root
     required property SlideEditState dialog
@@ -53,9 +54,13 @@ Item {
     readonly property bool hasTextSelection: root.typing && root.stage
                                              && String(root.stage.selectedText() || "").length > 0
                                              && root.dialog.editSelTick >= 0
-    /// A theme's tokens as the table's rows.
+    /// A theme's tokens as the table's rows: with each songbook's own, for
+    /// the books the library's songs are in, read again as the window opens.
     readonly property var tokenRows: {
-        const names = root.tokensOnly && root.edit ? (root.edit.fields.tokenNames() || []) : []
+        if (!root.tokensOnly || !root.edit || !card.open)
+            return []
+        const songs = root.dialog.session ? root.dialog.session.library.songs : null
+        const names = root.edit.fields.tokenNames(songs ? songs.songbookNames() : []) || []
         const rows = []
         for (let i = 0; i < names.length; ++i)
             rows.push({ name: names[i], value: "", unused: false, token: "{" + names[i] + "}" })

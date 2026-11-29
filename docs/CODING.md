@@ -119,11 +119,10 @@ Only `crypto` includes OpenSSL.
   The schema is checked in as `fixtures/schema/library.txt`, so any change to
   the schema also changes that file. To update it, run the schema tests with
   `SEVENTHSLIDE_UPDATE_SCHEMA=1` and review the diff.
-- There are no migrations, because no released build has created a library
-  yet. When the schema changes, a one-off script converts the libraries
-  created so far (`tools/convert_library_schema_<version>.py`, tested by
-  `tests/test_convert_schema_<version>.cpp`). A library at any other version
-  is refused.
+- There are no migrations or conversion scripts, because no released build
+  has created a library yet. When the schema changes, `k_schema_version` goes
+  up and a library at any other version is refused; libraries made by
+  development builds are updated by hand or made anew.
 
 ### Retired names and unused fixtures
 

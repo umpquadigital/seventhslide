@@ -8,9 +8,9 @@ import "../../js/Reorder.js" as Reorder
 // around it and its panels show it.
 //
 // What only the view can do is asked for: the verse editor reloads on
-// ``verseEditorReloadRequested`` and scrolls on ``verseShown``; the
-// dialog opens its "Other credit" prompt on ``customRoleAsked``, and the
-// Details page puts the cursor in a new author's name on ``authorAdded``.
+// ``verseEditorReloadRequested`` and scrolls on ``verseShown``, and the
+// Details page puts the cursor in a new author's name on ``authorAdded`` and
+// a new songbook's on ``songbookAdded``.
 QtObject {
     id: state
 
@@ -19,6 +19,7 @@ QtObject {
     /// selected theme chip's per-output overrides, { outputId: { text?, bg? } }.
     property ThemeMapEditor themeMapEditor
     readonly property AuthorListModel authorModel: AuthorListModel {}
+    readonly property SongbookListModel songbookModel: SongbookListModel {}
 
     /// The verse editor should reload from ``draftContent``.
     signal verseEditorReloadRequested()
@@ -26,22 +27,21 @@ QtObject {
     signal verseShown(int index)
     /// A chip was added at the end of the play order.
     signal orderChipAdded()
-    /// The operator wants to type a free-text author credit; pass it to
-    /// addSelectedAuthorCustomRole.
-    signal customRoleAsked()
     /// A name is needed for an arrangement, ``mode`` "new" or "rename",
     /// starting from ``initial``; pass it to submitArrangementName.
     signal arrangementNameAsked(string mode, string initial)
     /// Author ``index`` was just added, open and unnamed.
     signal authorAdded(int index)
+    /// Songbook ``index`` was just added, open and empty.
+    signal songbookAdded(int index)
 
 
-    // Authors & Copyright (library songs only)
-    property string songbookName: ""
-    property string songbookEntry: ""
+    // Details (library songs only): the authors and songbooks are in their
+    // models above.
     property string copyrightText: ""
     property string ccliSongNumber: ""
     property string keyText: ""
+    property string meterText: ""
     property bool showCopyright: false
     // Topics & Comments (library songs only)
     /// The song's topics, as typed (core tidies them when it saves).
@@ -96,6 +96,8 @@ QtObject {
     readonly property bool orderGhostActive: state.verseDragActive || state.chipDragActive
     /// The author picked in the Details table, or -1.
     property int selectedAuthorIndex: -1
+    /// The songbook picked in the Details table, or -1.
+    property int selectedSongbookIndex: -1
     property var chipMaps: ({})          // { TH1: { outputId: { text?, bg? } } }
     property var arrangements: []        // [{id, name, order, chips}]
     property string activeArrangementId: ""
@@ -140,14 +142,17 @@ QtObject {
         state.chipMapsAsEdited(), state.orderChips.map(String), state.selectedThemePlace)
     readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
                                                && state.selectedAuthorIndex < state.authorModel.count
-    /// Display wording for the roles the menu offers, in menu order. Mirrors
-    /// ``model::k_author_role_*``; core still validates what is saved, so this
-    /// list only decides what can be picked, never what is legal.
+    readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
+                                                 && state.selectedSongbookIndex < state.songbookModel.count
+    /// The credits an author can be given, one column each, in column order.
+    /// Mirrors ``model::k_author_role_types``; core still validates what is
+    /// saved, so this list only decides what can be picked, never what is legal.
     readonly property var authorRoleOptions: [
         { key: "words", label: qsTr("Words") },
         { key: "music", label: qsTr("Music") },
         { key: "translation", label: qsTr("Translation") },
-        { key: "arrangement", label: qsTr("Arrangement") }
+        { key: "arrangement", label: qsTr("Arrangement") },
+        { key: "other", label: qsTr("Other") }
     ]
 
     function verseBreakLabel() {
@@ -170,7 +175,7 @@ QtObject {
         state.songId = -1
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadThemeMap(data)
-        state.clearAuthorFields()
+        state.clearDetails()
         state.errorText = ""
         state.tab = "lyrics"
         state.loadedForm = state.savedForm()
@@ -188,7 +193,7 @@ QtObject {
         state.itemId = -1
         state.songId = data.songId
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
-        state.loadAuthorFields(data)
+        state.loadDetails(data)
         state.loadThemeMap(data)
         state.errorText = ""
         state.tab = "lyrics"
@@ -204,7 +209,7 @@ QtObject {
         state.itemId = -1
         state.songId = -1
         state.loadFields("", "", "")
-        state.clearAuthorFields()
+        state.clearDetails()
         state.loadThemeMap(null)
         state.errorText = ""
         state.tab = "lyrics"
@@ -224,28 +229,29 @@ QtObject {
         state.syncRawToGuided()
     }
 
-    function clearAuthorFields() {
+    function clearDetails() {
         state.selectedAuthorIndex = -1
         state.authorModel.clear()
-        state.songbookName = ""
-        state.songbookEntry = ""
+        state.selectedSongbookIndex = -1
+        state.songbookModel.clear()
         state.copyrightText = ""
         state.ccliSongNumber = ""
         state.keyText = ""
+        state.meterText = ""
         state.showCopyright = false
         state.topics = []
         state.commentsText = ""
     }
 
-    function loadAuthorFields(data) {
+    function loadDetails(data) {
         state.selectedAuthorIndex = -1
-        state.authorModel.clear()
         state.authorModel.load((data && data.authors) ? data.authors : [])
-        state.songbookName = (data && data.songbookName) ? String(data.songbookName) : ""
-        state.songbookEntry = (data && data.songbookEntry) ? String(data.songbookEntry) : ""
+        state.selectedSongbookIndex = -1
+        state.songbookModel.load((data && data.songbooks) ? data.songbooks : [])
         state.copyrightText = (data && data.copyright) ? String(data.copyright) : ""
         state.ccliSongNumber = (data && data.ccliSongNumber) ? String(data.ccliSongNumber) : ""
         state.keyText = (data && data.key) ? String(data.key) : ""
+        state.meterText = (data && data.meter) ? String(data.meter) : ""
         state.showCopyright = !!(data && data.showCopyright)
         state.topics = (data && data.topics) ? data.topics.map(String) : []
         state.commentsText = (data && data.comments) ? String(data.comments) : ""
@@ -449,37 +455,36 @@ QtObject {
         }
     }
 
-    /// Credits are a set - one person can be words *and* arrangement - so the
-    /// menu toggles and stays open instead of picking one and closing.
-    function toggleSelectedAuthorRole(type) {
-        if (!state.hasAuthorSelection)
+    /// Credit author ``index`` with ``type`` (``words``, ``music``, ...), or
+    /// take the credit away: credits are a set, so one person can be words
+    /// *and* arrangement. The author is picked too.
+    function toggleAuthorRole(index, type) {
+        if (index < 0 || index >= state.authorModel.count)
             return
-        state.authorModel.toggleCredit(state.selectedAuthorIndex, type)
+        // Picking it can let go of an unnamed author above it, which goes:
+        // the credit is for the row picked, wherever it now is.
+        state.selectAuthor(index)
+        state.authorModel.toggleCredit(state.selectedAuthorIndex, String(type))
     }
 
-    /// Add a free-text credit; typing one that is already there is a no-op
-    /// rather than the toggle the menu row does.
-    function addSelectedAuthorCustomRole(label) {
-        if (!state.hasAuthorSelection)
-            return
-        state.authorModel.addCustomCredit(state.selectedAuthorIndex, String(label || ""))
+    /// Whether author ``credits`` (as the model holds them) include ``type``.
+    function hasRole(credits, type) {
+        return (credits || []).some(function (c) { return c.type === type })
     }
 
-    /// Free-text credits (an imported "Paraphrase", or one typed here) are told
-    /// apart by their wording, so that is what toggles them.
-    function toggleSelectedAuthorCustomRole(label) {
-        if (!state.hasAuthorSelection)
-            return
-        state.authorModel.toggleCustomCredit(state.selectedAuthorIndex, String(label || ""))
-    }
-
-    /// Pick author ``index`` (letting go of the one picked before).
+    /// Pick author ``index`` (letting go of the one picked before). One let
+    /// go of above it, unnamed, goes, and the rows below move up one.
     function selectAuthor(index) {
         if (index < 0 || index >= state.authorModel.count)
             return
-        if (index !== state.selectedAuthorIndex)
+        if (index !== state.selectedAuthorIndex) {
+            const before = state.authorModel.count
+            const closing = state.selectedAuthorIndex
             state.closeAuthor()
-        state.selectedAuthorIndex = Math.min(index, state.authorModel.count - 1)
+            if (state.authorModel.count < before && closing < index)
+                index -= 1
+        }
+        state.selectedAuthorIndex = index
     }
 
     /// Let go of the author picked. One added and left without a name goes.
@@ -508,19 +513,19 @@ QtObject {
             state.removeAuthor(index)
     }
 
-    function authorMeta() {
-        return Object.assign(state.authorFields(), { themeMap: state.packedThemeMap() })
+    function detailMeta() {
+        return Object.assign(state.detailFields(), { themeMap: state.packedThemeMap() })
     }
 
     /// Details as Save keeps them, the theme map aside.
-    function authorFields() {
+    function detailFields() {
         return {
             authors: state.authorModel.authors(),
-            songbookName: state.songbookName,
-            songbookEntry: state.songbookEntry,
+            songbooks: state.songbookModel.songbooks(),
             copyright: state.copyrightText,
             ccliSongNumber: state.ccliSongNumber,
             key: state.keyText,
+            meter: state.meterText,
             showCopyright: state.showCopyright,
             topics: state.topics,
             comments: state.commentsText
@@ -551,9 +556,80 @@ QtObject {
             state.selectedAuthorIndex -= 1
     }
 
+    /// Whether the picked author can move ``delta`` places (-1 up, 1 down).
+    function canMoveAuthor(delta) {
+        const to = state.selectedAuthorIndex + delta
+        return state.hasAuthorSelection && to >= 0 && to < state.authorModel.count
+    }
+
+    /// Move the picked author ``delta`` places: the order the song credits
+    /// its authors in.
+    function moveAuthor(delta) {
+        if (!state.canMoveAuthor(delta))
+            return
+        const from = state.selectedAuthorIndex
+        state.authorModel.move(from, from + delta)
+        state.selectedAuthorIndex = from + delta
+    }
+
+    /// Pick songbook ``index`` (letting go of the one picked before). One
+    /// let go of above it, empty, goes, and the rows below move up one.
+    function selectSongbook(index) {
+        if (index < 0 || index >= state.songbookModel.count)
+            return
+        if (index !== state.selectedSongbookIndex) {
+            const before = state.songbookModel.count
+            const closing = state.selectedSongbookIndex
+            state.closeSongbook()
+            if (state.songbookModel.count < before && closing < index)
+                index -= 1
+        }
+        state.selectedSongbookIndex = index
+    }
+
+    /// Let go of the songbook picked. One added and left empty goes.
+    function closeSongbook() {
+        const index = state.selectedSongbookIndex
+        state.selectedSongbookIndex = -1
+        if (state.songbookModel.isEmptyAt(index))
+            state.removeSongbook(index)
+    }
+
+    /// A new, empty songbook, open for its name.
+    function addSongbook() {
+        state.closeSongbook()
+        state.songbookModel.append()
+        state.selectedSongbookIndex = state.songbookModel.count - 1
+        state.songbookAdded(state.selectedSongbookIndex)
+    }
+
+    function removeSongbook(index) {
+        if (index < 0 || index >= state.songbookModel.count)
+            return
+        state.songbookModel.remove(index)
+        if (state.selectedSongbookIndex === index)
+            state.selectedSongbookIndex = -1
+        else if (state.selectedSongbookIndex > index)
+            state.selectedSongbookIndex -= 1
+    }
+
+    /// Set ``field`` (``name``, ``entry`` or ``tune``) of songbook ``index``.
+    function setSongbookField(index, field, value) {
+        state.songbookModel.setField(index, field, String(value || ""))
+    }
+
+    /// Songbook ``index``'s ``field`` edit ended with ``value``: kept, and a
+    /// songbook still with nothing in it (one just added) goes.
+    function finishSongbookField(index, field, value) {
+        state.setSongbookField(index, field, value)
+        if (state.songbookModel.isEmptyAt(index))
+            state.removeSongbook(index)
+    }
+
     /// Back to closed, with nothing half-done.
     function close() {
         state.selectedAuthorIndex = -1
+        state.selectedSongbookIndex = -1
         state.cancelVerseOrderDrag()
         state.cancelChipOrderDrag()
         state.open = false
@@ -1115,7 +1191,7 @@ QtObject {
         const lyrics = guided ? SongText.lyrics(state.versesWithDraft()) : state.rawLyrics
         const order = guided ? state.orderChips.join(" ") : state.rawOrder
         const themes = SongText.packThemeMap(state.arrangementsAsEdited(), state.activeArrangementId)
-        const rest = state.libraryMode ? Object.assign(state.authorFields(), { themeMap: themes })
+        const rest = state.libraryMode ? Object.assign(state.detailFields(), { themeMap: themes })
                                        : themes
         return JSON.stringify([state.titleText, lyrics, order, rest])
     }
@@ -1133,7 +1209,7 @@ QtObject {
         if (state.lyricsMode === "guided")
             state.syncGuidedToRaw()
         if (state.libraryMode) {
-            const meta = state.authorMeta()
+            const meta = state.detailMeta()
             if (state.songId >= 0) {
                 const err = state.session.library.updateSong(
                             state.songId, state.titleText, state.rawLyrics, state.rawOrder, meta)
@@ -1159,9 +1235,5 @@ QtObject {
             return false
         }
         return true
-    }
-
-    function askCustomRole() {
-        state.customRoleAsked()
     }
 }

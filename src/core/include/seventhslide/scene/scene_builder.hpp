@@ -81,8 +81,9 @@ struct SceneFrameRequest {
  * Every ``{token}`` a themed text element can fill on this frame.
  *
  * Seeded empty for every built-in name, so a template line asking for something
- * the current item has not got (``{-authors}`` on a passage, ``{-songbook}`` on
- * a song with no songbook) drops that line.
+ * the current item has not got (``{-authors}`` on a passage, ``{-songbooks}``
+ * on a song with no songbook) drops that line. A songbook's token for a book
+ * the song is not in is empty too (``layout::k_songbook_variables``).
  *
  * The per-song copyright toggle is *not* expressed here: it hides whole
  * elements (``theme::ShowWhen``), so the tokens stay filled for everything else

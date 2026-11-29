@@ -369,11 +369,19 @@ void write_properties(pugi::xml_node song_node, const model::Song& song)
         append_text_child(properties, "ccliNo", song.ccli_song_number);
     }
     // A songbook needs a name; an entry alone says nothing to another program.
-    if (!song.songbook_name.empty()) {
-        auto book = properties.append_child("songbooks").append_child("songbook");
-        book.append_attribute("name") = song.songbook_name.c_str();
-        if (!song.songbook_entry.empty()) {
-            book.append_attribute("entry") = song.songbook_entry.c_str();
+    // OpenLyrics has no tune, so a book's tune stays here.
+    pugi::xml_node books;
+    for (const auto& songbook : song.songbooks) {
+        if (songbook.name.empty()) {
+            continue;
+        }
+        if (!books) {
+            books = properties.append_child("songbooks");
+        }
+        auto book = books.append_child("songbook");
+        book.append_attribute("name") = songbook.name.c_str();
+        if (!songbook.entry.empty()) {
+            book.append_attribute("entry") = songbook.entry.c_str();
         }
     }
     append_text_child(properties, "key", song.key);

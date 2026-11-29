@@ -3,6 +3,7 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -40,9 +41,55 @@ model::RichLine styled_line(const model::RichLine& parsed, bool bold, bool itali
 
 namespace {
 
-[[nodiscard]] bool value_nonempty(const std::string& v) noexcept
+[[nodiscard]] bool value_nonempty(std::string_view v) noexcept
 {
     return !util::trim_view(v).empty();
+}
+
+/// The quotes a songbook's name may be written in, straight or curly.
+constexpr std::array<std::string_view, 5> k_quotes{"\"", "\u201C", "\u201D", "\u2018", "\u2019"};
+
+/// ``text`` without one quote at its start and one at its end.
+[[nodiscard]] std::string_view unquoted(std::string_view text) noexcept
+{
+    for (const auto q : k_quotes) {
+        if (text.starts_with(q)) {
+            text.remove_prefix(q.size());
+            break;
+        }
+    }
+    for (const auto q : k_quotes) {
+        if (text.ends_with(q)) {
+            text.remove_suffix(q.size());
+            break;
+        }
+    }
+    return util::trim_view(text);
+}
+
+/// Whether ``key`` is a songbook's token (``tune:hymnal``).
+[[nodiscard]] bool is_songbook_key(std::string_view key) noexcept
+{
+    const auto colon = key.find(':');
+    if (colon == std::string_view::npos) {
+        return false;
+    }
+    const auto name = key.substr(0, colon);
+    return std::ranges::find(k_songbook_variables, name) != std::end(k_songbook_variables);
+}
+
+/// ``key``'s value in ``values``: none for a token not known, empty for a
+/// songbook's token of a book the song is not in.
+[[nodiscard]] std::optional<std::string_view> token_value(
+    const std::map<std::string, std::string>& values, const std::string& key)
+{
+    if (const auto it = values.find(key); it != values.end()) {
+        return std::string_view(it->second);
+    }
+    if (is_songbook_key(key)) {
+        return std::string_view();
+    }
+    return std::nullopt;
 }
 
 /// One ``{name}`` or ``{-name}`` (required: its line drops when the value is
@@ -81,8 +128,8 @@ struct Token {
         if (!t->required) {
             continue;
         }
-        const auto it = values.find(t->key);
-        if (it != values.end() && !value_nonempty(it->second)) {
+        const auto value = token_value(values, t->key);
+        if (value && !value_nonempty(*value)) {
             return true;
         }
     }
@@ -93,7 +140,40 @@ struct Token {
 
 std::string token_key(std::string_view name)
 {
-    return util::to_lower(util::trim_view(name));
+    const auto colon = name.find(':');
+    if (colon == std::string_view::npos) {
+        return util::to_lower(util::trim_view(name));
+    }
+    return util::to_lower(util::trim_view(name.substr(0, colon))) + ':'
+           + util::to_lower(unquoted(util::trim_view(name.substr(colon + 1))));
+}
+
+std::string songbook_token(std::string_view token, std::string_view book)
+{
+    std::string out(token);
+    out += ':';
+    out += book;
+    return out;
+}
+
+std::vector<std::string> template_token_names(const std::vector<std::string>& songbooks)
+{
+    std::vector<std::string> out;
+    for (const auto name : k_template_variables) {
+        out.emplace_back(name);
+        if (name != "songbooks") {
+            continue;
+        }
+        for (const auto& book : songbooks) {
+            if (book.find_first_of("{}") != std::string::npos) {
+                continue;
+            }
+            for (const auto token : k_songbook_variables) {
+                out.push_back(songbook_token(token, book));
+            }
+        }
+    }
+    return out;
 }
 
 double clamp_overlay_line_height(double raw) noexcept
@@ -137,8 +217,8 @@ std::string substitute_variables(
         std::size_t pos = 0;
         for (auto t = next_token(line, 0); t; t = next_token(line, pos)) {
             out_line.append(line.substr(pos, t->begin - pos));
-            if (const auto it = values.find(t->key); it != values.end()) {
-                out_line += util::trim_view(it->second);
+            if (const auto value = token_value(values, t->key)) {
+                out_line += util::trim_view(*value);
             } else {
                 out_line.append(line.substr(t->begin, t->end - t->begin));
             }
@@ -172,10 +252,25 @@ std::map<std::string, std::string> song_template_vars(const model::Song& song,
 {
     std::map<std::string, std::string> vars;
     vars["song-title"] = song.title;
-    vars["songbook"] = song.songbook_name;
-    vars["songbook-number"] = song.songbook_entry;
+    std::string books;
+    for (const auto& book : song.songbooks) {
+        const auto label = model::songbook_label(book);
+        if (label.empty()) {
+            continue;
+        }
+        if (!books.empty()) {
+            books += ", ";
+        }
+        books += label;
+        if (!book.name.empty()) {
+            vars.try_emplace(token_key(songbook_token("songbook-number", book.name)), book.entry);
+            vars.try_emplace(token_key(songbook_token("tune", book.name)), book.tune);
+        }
+    }
+    vars["songbooks"] = books;
     vars["authors"] = model::join_author_names(song.authors);
     vars["key"] = song.key;
+    vars["meter"] = song.meter;
     vars["copyright"] = song.copyright;
     vars["ccli-number"] = song.ccli_song_number;
     vars["ccli-license"] = std::string(ccli_licence);

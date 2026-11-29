@@ -21,6 +21,7 @@
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/layout/chords.hpp>
+#include <seventhslide/layout/overlays.hpp>
 
 #include <QElapsedTimer>
 #include <QImage>
@@ -37,6 +38,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -940,7 +942,9 @@ TEST_CASE("A theme's Fields window lists the service's tokens, read-only", "[ui]
     CHECK_FALSE(w.control("fieldsNew")->property("visible").toBool());
 
     QObject* list = w.control("fieldsList");
-    REQUIRE(list->property("count").toInt() == 8);
+    // One row per built-in token.
+    REQUIRE(list->property("count").toInt()
+            == static_cast<int>(std::size(seventhslide::layout::k_template_variables)));
     QQuickItem* row = nullptr;
     REQUIRE(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)));
     REQUIRE(row != nullptr);

@@ -83,6 +83,7 @@ add_library(seventhslide_core STATIC
     model/rich_text.cpp
     model/rich_text_edit.cpp
     model/rich_text_import.cpp
+    model/songbook.cpp
     model/stack.cpp
     model/static_media.cpp
     model/transition.cpp

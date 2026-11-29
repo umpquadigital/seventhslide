@@ -1,7 +1,7 @@
 #pragma once
 
 // A song's authors as the song editor edits them: one row per author, with
-// the name and the credits (``[{type, label, lang}]``) it carries. The song
+// the name and the credits (``[{type, lang}]``) it carries. The song
 // editor's state creates one (``AuthorListModel {}``) and saves ``authors()``;
 // core validates what is saved, so these rules only shape the editing.
 
@@ -25,7 +25,7 @@ class AuthorListModel : public QAbstractListModel {
 public:
     enum Roles {
         NameRole = Qt::UserRole + 1,
-        /// The author's credits, ``[{type, label, lang}]``.
+        /// The author's credits, ``[{type, lang}]``.
         CreditsRole,
     };
     Q_ENUM(Roles)
@@ -45,6 +45,8 @@ public:
     /// A new row named ``name``, with no credits.
     Q_INVOKABLE void append(const QString& name);
     Q_INVOKABLE void remove(int row);
+    /// Move row ``from`` to ``to``: the order the song credits its authors in.
+    Q_INVOKABLE void move(int from, int to);
 
     Q_INVOKABLE [[nodiscard]] QString nameAt(int row) const;
     Q_INVOKABLE void setName(int row, const QString& name);
@@ -53,10 +55,6 @@ public:
     // Credits are a set: one person can be words *and* arrangement.
     /// Credit ``type`` (``words``, ``music``, ...), or take it away again.
     Q_INVOKABLE void toggleCredit(int row, const QString& type);
-    /// A free-text credit (``other`` with ``label``), unless it is there already.
-    Q_INVOKABLE void addCustomCredit(int row, const QString& label);
-    /// A free-text credit is told apart by its wording, so that is what toggles.
-    Q_INVOKABLE void toggleCustomCredit(int row, const QString& label);
 
     /// What Save stores: ``[{name, roles}]``, names trimmed, unnamed rows left out.
     Q_INVOKABLE [[nodiscard]] QVariantList authors() const;
@@ -74,9 +72,6 @@ private:
     {
         return row >= 0 && row < count();
     }
-    /// The first credit ``matches`` picks, or -1.
-    template <class Match>
-    [[nodiscard]] int find_credit(int row, Match matches) const;
     void set_credits(int row, QVariantList credits);
 
     std::vector<Row> rows_;

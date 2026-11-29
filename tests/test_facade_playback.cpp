@@ -694,8 +694,7 @@ TEST_CASE("SessionFacade playSong standalone from library", "[app]")
     lib.lyrics = "[V1]\nPraise Him\nAll ye saints\n\n[V2]\nLift your voice";
     lib.verse_order = "v1 v2";
     lib.authors = {"Ada Habershon"};
-    lib.songbook_name = "Hymnal";
-    lib.songbook_entry = "42";
+    lib.songbooks = {{"Hymnal", "42", {}}};
     const auto song_id = facade.song_repo()->insert(lib);
     facade.library()->refresh_songs();
 

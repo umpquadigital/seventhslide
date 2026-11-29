@@ -9,7 +9,9 @@ import SeventhSlide
 // whose name is wanted first) takes the keyboard at once. ``escapeKeeps``
 // makes Escape keep the text as Enter does, the song editor's rule for every
 // field. ``dim`` fades the words (a Bible that is off); ``centered`` sets
-// them in the middle of the cell (a row's place in an Order column).
+// them in the middle of the cell (a row's place in an Order column). In a row
+// of several cells that open, ``tabMoves`` makes Tab and Shift+Tab hand the
+// text over with ``tabbed`` instead, for the table to open the next cell.
 Item {
     id: cell
     property string text: ""
@@ -18,11 +20,14 @@ Item {
     property bool dim: false
     property bool bold: false
     property bool centered: false
+    property bool tabMoves: false
     property color ink: Style.text
     property int leftInset: 10
     property int maxLength: 32767
     signal committed(string text)
     signal canceled()
+    /// Tab (``backward`` for Shift+Tab) in a ``tabMoves`` cell, with its text.
+    signal tabbed(string text, bool backward)
 
     Layout.fillHeight: true
 
@@ -81,6 +86,16 @@ Item {
             Keys.onEnterPressed: function (event) {
                 event.accepted = true
                 cell.committed(input.text)
+            }
+            Keys.onTabPressed: function (event) {
+                event.accepted = cell.tabMoves
+                if (cell.tabMoves)
+                    cell.tabbed(input.text, false)
+            }
+            Keys.onBacktabPressed: function (event) {
+                event.accepted = cell.tabMoves
+                if (cell.tabMoves)
+                    cell.tabbed(input.text, true)
             }
             Keys.onEscapePressed: function (event) {
                 event.accepted = true

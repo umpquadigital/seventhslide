@@ -18,5 +18,5 @@ AppButton {
     toggledKind: "on"
     splitMenu: button.menu
     // Out of any field first, so what it holds lands on what it was typed for.
-    onPressed: button.forceActiveFocus()
+    takesFocus: true
 }

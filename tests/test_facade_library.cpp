@@ -449,8 +449,12 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
                                   {QStringLiteral("roles"),
                                    QVariantList{QVariantMap{{QStringLiteral("type"),
                                                              QStringLiteral("words")}}}}}}},
-        {QStringLiteral("songbookName"), QStringLiteral(" SDA Hymnal ")},
-        {QStringLiteral("songbookEntry"), QStringLiteral(" 12 ")},
+        {QStringLiteral("songbooks"),
+         QVariantList{QVariantMap{{QStringLiteral("name"), QStringLiteral(" SDA Hymnal ")},
+                                  {QStringLiteral("entry"), QStringLiteral(" 12 ")},
+                                  {QStringLiteral("tune"), QStringLiteral(" Nicaea ")}},
+                      QVariantMap{{QStringLiteral("name"), QStringLiteral("  ")}}}},
+        {QStringLiteral("meter"), QStringLiteral(" 11.12.12.10 ")},
         {QStringLiteral("copyright"), QStringLiteral(" Public domain ")},
         {QStringLiteral("ccliSongNumber"), QStringLiteral(" 7201044 ")},
         {QStringLiteral("key"), QStringLiteral(" G ")},
@@ -466,8 +470,12 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
     CHECK(loaded.value(QStringLiteral("songId")).toLongLong() == song_id);
     CHECK(loaded.value(QStringLiteral("title")).toString() == QStringLiteral("Credited"));
     CHECK(loaded.value(QStringLiteral("verseOrder")).toString() == QStringLiteral("v1"));
-    CHECK(loaded.value(QStringLiteral("songbookName")).toString() == QStringLiteral("SDA Hymnal"));
-    CHECK(loaded.value(QStringLiteral("songbookEntry")).toString() == QStringLiteral("12"));
+    // Trimmed, and a songbook with nothing in it left out.
+    const QVariantList songbooks{QVariantMap{{QStringLiteral("name"), QStringLiteral("SDA Hymnal")},
+                                             {QStringLiteral("entry"), QStringLiteral("12")},
+                                             {QStringLiteral("tune"), QStringLiteral("Nicaea")}}};
+    CHECK(loaded.value(QStringLiteral("songbooks")).toList() == songbooks);
+    CHECK(loaded.value(QStringLiteral("meter")).toString() == QStringLiteral("11.12.12.10"));
     CHECK(loaded.value(QStringLiteral("copyright")).toString() == QStringLiteral("Public domain"));
     CHECK(loaded.value(QStringLiteral("ccliSongNumber")).toString() == QStringLiteral("7201044"));
     CHECK(loaded.value(QStringLiteral("key")).toString() == QStringLiteral("G"));
@@ -484,7 +492,8 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
                 .isEmpty());
     loaded = facade.library()->getSong(song_id);
     CHECK(loaded.value(QStringLiteral("key")).toString() == QStringLiteral("A"));
-    CHECK(loaded.value(QStringLiteral("songbookName")).toString() == QStringLiteral("SDA Hymnal"));
+    CHECK(loaded.value(QStringLiteral("songbooks")).toList() == songbooks);
+    CHECK(loaded.value(QStringLiteral("meter")).toString() == QStringLiteral("11.12.12.10"));
     CHECK(loaded.value(QStringLiteral("authors")).toList().size() == 1);
     CHECK(loaded.value(QStringLiteral("showCopyright")).toBool());
 }
@@ -690,12 +699,10 @@ TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    // Exactly the shape SongEditDialog hands back: {name, roles: [{type,label,lang}]}.
-    const auto role = [](const QString& type, const QString& label = {},
-                         const QString& lang = {}) {
+    // Exactly the shape SongEditDialog hands back: {name, roles: [{type,lang}]}.
+    const auto role = [](const QString& type, const QString& lang = {}) {
         QVariantMap m;
         m.insert(QStringLiteral("type"), type);
-        m.insert(QStringLiteral("label"), label);
         m.insert(QStringLiteral("lang"), lang);
         return QVariant::fromValue(m);
     };
@@ -713,11 +720,9 @@ TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
                            QVariantList{role(QStringLiteral("words")),
                                         role(QStringLiteral("arrangement"))}),
                     author(QStringLiteral("Bo"),
-                           QVariantList{role(QStringLiteral("translation"), {},
+                           QVariantList{role(QStringLiteral("translation"),
                                              QStringLiteral("es"))}),
-                    author(QStringLiteral("Cy"),
-                           QVariantList{role(QStringLiteral("other"),
-                                             QStringLiteral("Paraphrase"))}),
+                    author(QStringLiteral("Cy"), QVariantList{role(QStringLiteral("other"))}),
                     author(QStringLiteral("Di"), QVariantList{}),
                 });
 
@@ -745,8 +750,8 @@ TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
     REQUIRE(roles_of(1)[0].toMap().value(QStringLiteral("lang")).toString()
             == QStringLiteral("es"));
     REQUIRE(type_at(2, 0) == QStringLiteral("other"));
-    REQUIRE(roles_of(2)[0].toMap().value(QStringLiteral("label")).toString()
-            == QStringLiteral("Paraphrase"));
+    // A credit is its type: Other says no more.
+    REQUIRE(roles_of(2)[0].toMap().keys() == QStringList{QStringLiteral("type")});
     // An author with no credits still comes back with an empty roles list, so the
     // editor never has to tell "no roles" from "no roles key".
     REQUIRE(roles_of(3).isEmpty());
@@ -756,7 +761,7 @@ TEST_CASE("SessionFacade round-trips author roles for the editor", "[app]")
     bad.insert(QStringLiteral("authors"),
                QVariantList{author(QStringLiteral("Ed"),
                                    QVariantList{role(QStringLiteral("")),
-                                                role(QStringLiteral("other"))})});
+                                                role(QStringLiteral("descant"))})});
     REQUIRE(facade.library()->updateSong(song_id, QStringLiteral("Credited"),
                                      QStringLiteral("---[Verse:1]---\nA line\n"),
                                      QStringLiteral("v1"), bad)

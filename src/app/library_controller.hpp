@@ -176,12 +176,13 @@ public:
     Q_INVOKABLE bool reorderServiceItems(const QVariantList& ordered_item_ids);
 
     /// Library song fields for the editor; empty map if missing.
-    /// Includes authors, songbook, copyright, ccli, key, showCopyright, themeMap,
-    /// topics and comments.
+    /// Includes authors, songbooks, copyright, ccli, key, meter, showCopyright,
+    /// themeMap, topics and comments.
     Q_INVOKABLE QVariantMap getSong(qint64 song_id);
 
-    /// Create library song. Optional ``meta``: authors (list), songbookName,
-    /// songbookEntry, copyright, ccliSongNumber, key, showCopyright, themeMap
+    /// Create library song. Optional ``meta``: authors (list), songbooks
+    /// (``[{name, entry, tune}]``), copyright, ccliSongNumber, key, meter,
+    /// showCopyright, themeMap
     /// (``{outputId: {text?, bg?}}``; empty ids omitted), topics (list) and
     /// comments.
     /// Returns {songId} or {error}.

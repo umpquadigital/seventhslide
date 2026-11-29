@@ -5,11 +5,17 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 
-// Details page of the song editor (library songs only): the authors, a table
-// in a dark well laid out as Settings > Bibles and Stacks are (Name and
-// Credit; Remove and Add over it; a double click on a name edits it in place,
-// the credits are picked in their cell); then the songbook, and the
-// copyright, CCLI number and key. The song is SongEditState (`dialog`).
+// Details page of the song editor (library songs only): two tables in dark
+// wells laid out as Settings > Bibles and Stacks are, with Remove and Add
+// over each (and Move over the authors, whose order is how they read). The
+// authors: a name, then a column of check boxes for each
+// credit (Words, Music, Translation, Arrangement, Other); a double click on a
+// name edits it in place. Then the key and meter. The songbooks: a book, the
+// song's number in it and the tune it is set to there, each edited in place
+// (a double click, Tab to the next), in the order they were added. Then
+// the copyright and CCLI number. Each well keeps its height, however many
+// rows it holds, and scrolls those past it. The song is SongEditState
+// (`dialog`).
 ScrollPage {
     id: panel
 
@@ -18,33 +24,58 @@ ScrollPage {
     required property SongEditState dialog
     /// The author whose name is open for editing, or -1.
     property int editingIndex: -1
-    /// The Credit column, header and rows alike, padding and all.
-    readonly property int creditW: 220
+    /// The songbook with a cell open for editing, or -1, and which cell
+    /// ("name", "entry" or "tune").
+    property int editingSongbook: -1
+    property string editingField: ""
+    /// A credit's column, header and rows alike: all as wide as the widest
+    /// name (with a column head's padding), and no narrower than 98, so the
+    /// check marks stay evenly spaced in any language.
+    readonly property int roleW: {
+        let widest = 0
+        for (const option of panel.dialog.authorRoleOptions)
+            widest = Math.max(widest, Math.ceil(roleHeadMetrics.advanceWidth(option.label)))
+        return Math.max(98, widest + 20)
+    }
+    /// The songbooks' Number and Tune columns.
+    readonly property int numberW: 96
+    readonly property int tuneW: 190
+    /// A songbook's cells, in Tab order.
+    readonly property var songbookFields: ["name", "entry", "tune"]
+    /// How many rows each well shows. The wells keep that height whatever
+    /// they hold, so the page below them stays put: fewer rows leave room,
+    /// more scroll within the well.
+    readonly property int authorRows: 4
+    readonly property int songbookRows: 3
 
-    /// The credits an author can be given, for the checklist: the usual ones
-    /// and any free-text credit the author already has.
-    function creditChoices(credits) {
-        const out = panel.dialog.authorRoleOptions.map(function (o) {
-            return { id: o.key, label: o.label }
-        })
-        for (const c of credits || []) {
-            if (c.type === "other" && String(c.label || "").length)
-                out.push({ id: "other:" + c.label, label: String(c.label) })
-        }
-        return out
+    /// The height of ``well`` showing ``rows`` of ``list``'s rows: its edges,
+    /// the column heads (``head``), the rows' inset above and below, and the
+    /// rows with the gaps between.
+    function wellHeight(well, head, list, rows) {
+        return 2 * well.edge + head.implicitHeight + list.topMargin + list.bottomMargin
+                + rows * Style.groupRowH + (rows - 1) * list.spacing
     }
 
-    /// The checklist ids of ``credits``.
-    function creditIds(credits) {
-        return (credits || []).map(function (c) {
-            return c.type === "other" ? "other:" + c.label : String(c.type)
-        })
+    /// Where row ``index`` is after rows ``first``..``last`` moved to before
+    /// row ``to`` (as a model's ``rowsMoved`` says), or -1 for -1.
+    function movedRow(index, first, last, to) {
+        const span = last - first + 1
+        if (index < 0)
+            return index
+        if (index >= first && index <= last)
+            return to > last ? index + to - last - 1 : index - (first - to)
+        if (to > last && index > last && index < to)
+            return index - span
+        if (to < first && index >= to && index < first)
+            return index + span
+        return index
     }
 
-    /// Open author ``index``'s name.
+    /// Open author ``index``'s name. Picking it can let go of a row above it
+    /// (one added and left empty), so the row opened is the one picked.
     function beginEdit(index) {
         panel.dialog.selectAuthor(index)
-        panel.editingIndex = index
+        panel.editingIndex = panel.dialog.selectedAuthorIndex
     }
 
     /// Author ``index``'s name closes with ``text``. The model notifies a
@@ -57,18 +88,69 @@ ScrollPage {
         panel.dialog.finishAuthorName(index, text)
     }
 
-    // A new author opens with the cursor in its name.
+    /// Open songbook ``index``'s ``field``.
+    function beginSongbookEdit(index, field) {
+        panel.dialog.selectSongbook(index)
+        panel.editingSongbook = panel.dialog.selectedSongbookIndex
+        panel.editingField = field
+    }
+
+    /// Songbook ``index``'s ``field`` closes with ``text``; a songbook left
+    /// with nothing in it goes.
+    function endSongbookEdit(index, field, text) {
+        if (panel.editingSongbook !== index || panel.editingField !== field)
+            return
+        panel.editingSongbook = -1
+        panel.editingField = ""
+        panel.dialog.finishSongbookField(index, field, text)
+    }
+
+    /// Tab in songbook ``index``'s ``field``: keep ``text`` and open the next
+    /// cell of the row (the one before, ``backward``), or close at its ends.
+    function tabSongbook(index, field, text, backward) {
+        const at = panel.songbookFields.indexOf(field) + (backward ? -1 : 1)
+        if (at < 0 || at >= panel.songbookFields.length) {
+            panel.endSongbookEdit(index, field, text)
+            return
+        }
+        panel.dialog.setSongbookField(index, field, text)
+        panel.editingField = panel.songbookFields[at]
+    }
+
+    // A new author opens with the cursor in its name, a new songbook in its
+    // book's.
     Connections {
         target: panel.dialog
         function onAuthorAdded(index) {
             panel.editingIndex = index
             authorList.positionViewAtIndex(index, ListView.End)
         }
+        function onSongbookAdded(index) {
+            panel.editingSongbook = index
+            panel.editingField = "name"
+            songbookList.positionViewAtIndex(index, ListView.End)
+        }
+        // The row picked stays in view, picked from outside the well or
+        // moved up or down past its edge.
+        function onSelectedAuthorIndexChanged() {
+            if (panel.dialog.selectedAuthorIndex >= 0)
+                authorList.positionViewAtIndex(panel.dialog.selectedAuthorIndex, ListView.Contain)
+        }
+        function onSelectedSongbookIndexChanged() {
+            if (panel.dialog.selectedSongbookIndex >= 0)
+                songbookList.positionViewAtIndex(panel.dialog.selectedSongbookIndex,
+                                                 ListView.Contain)
+        }
     }
-    // A name open for editing follows its author when rows above go, and
-    // closes with its author.
+    // A cell open for editing follows its row when rows above go or rows
+    // move, and closes with its row. A move reopens it with the row's text:
+    // the wells' buttons take the keyboard first, so what was typed is kept
+    // before they move a row.
     Connections {
         target: panel.dialog.authorModel
+        function onRowsMoved(parent, first, last, destination, row) {
+            panel.editingIndex = panel.movedRow(panel.editingIndex, first, last, row)
+        }
         function onRowsRemoved(parent, first, last) {
             if (panel.editingIndex > last)
                 panel.editingIndex -= last - first + 1
@@ -76,26 +158,65 @@ ScrollPage {
                 panel.editingIndex = -1
         }
     }
+    Connections {
+        target: panel.dialog.songbookModel
+        function onRowsRemoved(parent, first, last) {
+            if (panel.editingSongbook > last) {
+                panel.editingSongbook -= last - first + 1
+            } else if (panel.editingSongbook >= first) {
+                panel.editingSongbook = -1
+                panel.editingField = ""
+            }
+        }
+    }
+
+    // A column head's type (TableColumnHead), to measure the credits' names.
+    FontMetrics {
+        id: roleHeadMetrics
+        font.pixelSize: Style.fontBody
+        font.bold: true
+    }
 
     PageHeader {
         width: panel.columnWidth
         title: qsTr("Details")
-        text: qsTr("Who wrote the song, the copyright line and CCLI number that can show on "
-                   + "screen, and its songbook number and key.")
+        text: qsTr("Who wrote the song and what for, its key and meter, the hymnals it is in, "
+                   + "and the copyright line and CCLI number that can show on screen.")
     }
 
-    // Remove for the author picked, and Add, over the well.
+    // Move, Remove for the author picked, and Add, over the well. Each takes
+    // the keyboard on press, so a name being typed is kept before it acts.
     GroupHeading {
         text: qsTr("Authors")
         tools: [
             AppButton {
+                objectName: "authorUp"
                 size: "control"
+                takesFocus: true
+                iconSource: Icons.url("up", ink)
+                enabled: panel.dialog.canMoveAuthor(-1)
+                onClicked: panel.dialog.moveAuthor(-1)
+            },
+            AppButton {
+                objectName: "authorDown"
+                size: "control"
+                takesFocus: true
+                iconSource: Icons.url("down", ink)
+                enabled: panel.dialog.canMoveAuthor(1)
+                onClicked: panel.dialog.moveAuthor(1)
+            },
+            AppButton {
+                objectName: "authorRemove"
+                size: "control"
+                takesFocus: true
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dialog.hasAuthorSelection
                 onClicked: panel.dialog.removeAuthor(panel.dialog.selectedAuthorIndex)
             },
             AppButton {
+                objectName: "authorAdd"
                 size: "control"
+                takesFocus: true
                 primary: true
                 label: qsTr("Add")
                 iconSource: Icons.url("plus", ink)
@@ -106,12 +227,7 @@ ScrollPage {
     ListWell {
         id: authorWell
         width: panel.columnWidth
-        // On a page that scrolls the well cannot take the height left, so it
-        // grows with the authors: two rows' worth (the empty words fit) to
-        // five, then the table scrolls.
-        readonly property int shownRows: Math.max(2, Math.min(panel.dialog.authorModel.count, 5))
-        height: 2 + 30 + 12 + authorWell.shownRows * Style.groupRowH
-                + (authorWell.shownRows - 1) * 3
+        height: panel.wellHeight(authorWell, authorHead, authorList, panel.authorRows)
 
         WellPane {
             Layout.fillWidth: true
@@ -120,16 +236,31 @@ ScrollPage {
             showHeader: false
 
             TableHeaderBar {
+                id: authorHead
                 rightInset: Style.scrollGutter(authorList)
 
                 TableColumnHead {
                     Layout.fillWidth: true
                     label: qsTr("Name")
                 }
-                TableGroove {}
-                TableColumnHead {
-                    Layout.preferredWidth: panel.creditW + 6
-                    label: qsTr("Credit")
+                Repeater {
+                    model: panel.dialog.authorRoleOptions
+                    delegate: RowLayout {
+                        id: roleHead
+                        required property int index
+                        required property var modelData
+                        Layout.fillHeight: true
+                        spacing: 0
+                        TableGroove {}
+                        // The last column reaches the well's edge past the
+                        // rows' inset.
+                        TableColumnHead {
+                            Layout.preferredWidth: panel.roleW
+                                                   + (roleHead.index === panel.dialog.authorRoleOptions.length - 1 ? 6 : 0)
+                            label: roleHead.modelData.label
+                            centered: true
+                        }
+                    }
                 }
             }
 
@@ -170,57 +301,50 @@ ScrollPage {
                             panel.beginEdit(author.index)
                     }
 
-                    // A person, then the name.
                     TableTextCell {
                         id: nameCell
                         Layout.fillWidth: true
-                        leftInset: 6 + Style.tileSize + 10
                         text: author.name
                         open: panel.editingIndex === author.index
                         escapeKeeps: true
                         ink: Style.textBright
                         bold: true
                         onCommitted: function (text) { panel.endEdit(author.index, text) }
-
-                        HandleTile {
-                            anchors.left: parent.left
-                            anchors.leftMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            iconSource: Icons.url("person", Style.textSoft, 2)
-                        }
                     }
-                    TableGroove {}
-                    Item {
-                        Layout.preferredWidth: panel.creditW
-                        Layout.fillHeight: true
-                        ChecklistField {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            noneText: qsTr("Not credited")
-                            manyText: qsTr("%1 credits")
-                            actionLabel: qsTr("Other…")
-                            model: panel.creditChoices(author.credits)
-                            checkedIds: panel.creditIds(author.credits)
-                            onToggled: function (id) {
-                                panel.dialog.selectAuthor(author.index)
-                                if (id.startsWith("other:"))
-                                    panel.dialog.toggleSelectedAuthorCustomRole(id.slice(6))
-                                else
-                                    panel.dialog.toggleSelectedAuthorRole(id)
-                            }
-                            onActionTriggered: {
-                                panel.dialog.selectAuthor(author.index)
-                                panel.dialog.askCustomRole()
+                    // A check box for each credit, the whole cell its target.
+                    Repeater {
+                        model: panel.dialog.authorRoleOptions
+                        delegate: RowLayout {
+                            id: roleCell
+                            required property var modelData
+                            Layout.fillHeight: true
+                            spacing: 0
+                            TableGroove {}
+                            Item {
+                                Layout.preferredWidth: panel.roleW
+                                Layout.fillHeight: true
+                                CheckMark {
+                                    anchors.centerIn: parent
+                                    checked: panel.dialog.hasRole(author.credits,
+                                                                  roleCell.modelData.key)
+                                }
+                                MouseArea {
+                                    id: roleArea
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    // Takes the focus from a name open for
+                                    // editing, which keeps its edit.
+                                    onPressed: roleArea.forceActiveFocus()
+                                    onClicked: panel.dialog.toggleAuthorRole(author.index,
+                                                                             roleCell.modelData.key)
+                                }
                             }
                         }
                     }
                 }
 
-                // Nothing to list.
-                Column {
+                // A short well: the note sits close under the bar.
+                EmptyListNote {
                     visible: authorList.count === 0
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -228,30 +352,15 @@ ScrollPage {
                     anchors.margins: 14
                     topPadding: 10
                     spacing: 4
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: qsTr("No authors yet")
-                        color: Style.text
-                        font.pixelSize: Style.fontUi
-                        font.bold: true
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: qsTr("Use Add to credit who wrote the words or music.")
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontBody
-                    }
+                    title: qsTr("No authors yet")
+                    hint: qsTr("Use Add to credit who wrote the words or music.")
                 }
             }
         }
     }
 
     GroupHeading {
-        text: qsTr("Songbook")
+        text: qsTr("Music")
     }
     GroupList {
         width: panel.columnWidth
@@ -259,26 +368,169 @@ ScrollPage {
         GroupRow {
             FormRow {
                 Layout.fillWidth: true
-                label: qsTr("Songbook")
+                label: qsTr("Key")
                 DialogField {
-                    implicitWidth: Style.fieldLongW
+                    implicitWidth: Style.fieldShortW
                     escapeClearsFocus: true
-                    text: panel.dialog.songbookName
-                    placeholder: qsTr("Hymnal")
-                    onEdited: function (v) { panel.dialog.songbookName = v }
+                    text: panel.dialog.keyText
+                    placeholder: qsTr("G")
+                    onEdited: function (v) { panel.dialog.keyText = v }
                 }
             }
         }
         GroupRow {
             FormRow {
                 Layout.fillWidth: true
-                label: qsTr("Number")
+                label: qsTr("Meter")
                 DialogField {
-                    implicitWidth: Style.fieldShortW
+                    implicitWidth: Style.fieldMediumW
                     escapeClearsFocus: true
-                    text: panel.dialog.songbookEntry
-                    placeholder: qsTr("123")
-                    onEdited: function (v) { panel.dialog.songbookEntry = v }
+                    text: panel.dialog.meterText
+                    placeholder: qsTr("8.7.8.7 D")
+                    onEdited: function (v) { panel.dialog.meterText = v }
+                }
+            }
+        }
+    }
+
+    GroupHeading {
+        text: qsTr("Songbooks")
+        tools: [
+            AppButton {
+                objectName: "songbookRemove"
+                size: "control"
+                takesFocus: true
+                iconSource: Icons.url("trash", ink)
+                enabled: panel.dialog.hasSongbookSelection
+                onClicked: panel.dialog.removeSongbook(panel.dialog.selectedSongbookIndex)
+            },
+            AppButton {
+                objectName: "songbookAdd"
+                size: "control"
+                takesFocus: true
+                primary: true
+                label: qsTr("Add")
+                iconSource: Icons.url("plus", ink)
+                onClicked: panel.dialog.addSongbook()
+            }
+        ]
+    }
+    ListWell {
+        id: songbookWell
+        width: panel.columnWidth
+        height: panel.wellHeight(songbookWell, songbookHead, songbookList, panel.songbookRows)
+
+        WellPane {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            showHeader: false
+
+            TableHeaderBar {
+                id: songbookHead
+                rightInset: Style.scrollGutter(songbookList)
+
+                TableColumnHead {
+                    Layout.fillWidth: true
+                    label: qsTr("Songbook")
+                }
+                TableGroove {}
+                TableColumnHead {
+                    Layout.preferredWidth: panel.numberW
+                    label: qsTr("Number")
+                }
+                TableGroove {}
+                TableColumnHead {
+                    Layout.preferredWidth: panel.tuneW + 6
+                    label: qsTr("Tune")
+                }
+            }
+
+            ListView {
+                id: songbookList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.rightMargin: Style.scrollGap
+                topMargin: 6
+                bottomMargin: 6
+                leftMargin: 6
+                rightMargin: Style.scrollGutter(songbookList)
+                spacing: 3
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height
+                // As the authors' list: a new row is built once.
+                currentIndex: -1
+                model: panel.dialog.songbookModel
+                ScrollBar.vertical: AppScrollBar {}
+
+                delegate: TableRow {
+                    id: book
+                    required property int index
+                    required property string name
+                    required property string entry
+                    required property string tune
+
+                    implicitHeight: Style.groupRowH
+                    selected: panel.dialog.selectedSongbookIndex === book.index
+                    onClicked: panel.dialog.selectSongbook(book.index)
+                    onDoubleClicked: function (x) {
+                        const field = x < entryCell.x ? "name" : x < tuneCell.x ? "entry" : "tune"
+                        panel.beginSongbookEdit(book.index, field)
+                    }
+
+                    TableTextCell {
+                        id: bookCell
+                        Layout.fillWidth: true
+                        text: book.name
+                        open: panel.editingSongbook === book.index && panel.editingField === "name"
+                        escapeKeeps: true
+                        tabMoves: true
+                        ink: Style.textBright
+                        bold: true
+                        onCommitted: function (text) { panel.endSongbookEdit(book.index, "name", text) }
+                        onTabbed: function (text, backward) {
+                            panel.tabSongbook(book.index, "name", text, backward)
+                        }
+                    }
+                    TableGroove {}
+                    TableTextCell {
+                        id: entryCell
+                        Layout.preferredWidth: panel.numberW
+                        text: book.entry
+                        open: panel.editingSongbook === book.index && panel.editingField === "entry"
+                        escapeKeeps: true
+                        tabMoves: true
+                        onCommitted: function (text) { panel.endSongbookEdit(book.index, "entry", text) }
+                        onTabbed: function (text, backward) {
+                            panel.tabSongbook(book.index, "entry", text, backward)
+                        }
+                    }
+                    TableGroove {}
+                    TableTextCell {
+                        id: tuneCell
+                        Layout.preferredWidth: panel.tuneW
+                        text: book.tune
+                        open: panel.editingSongbook === book.index && panel.editingField === "tune"
+                        escapeKeeps: true
+                        tabMoves: true
+                        onCommitted: function (text) { panel.endSongbookEdit(book.index, "tune", text) }
+                        onTabbed: function (text, backward) {
+                            panel.tabSongbook(book.index, "tune", text, backward)
+                        }
+                    }
+                }
+
+                // A short well: the note sits close under the bar.
+                EmptyListNote {
+                    visible: songbookList.count === 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 14
+                    topPadding: 10
+                    spacing: 4
+                    title: qsTr("In no songbooks yet")
+                    hint: qsTr("Use Add for each hymnal the song is in.")
                 }
             }
         }
@@ -319,21 +571,7 @@ ScrollPage {
         GroupRow {
             FormRow {
                 Layout.fillWidth: true
-                label: qsTr("Key")
-                DialogField {
-                    implicitWidth: Style.fieldShortW
-                    escapeClearsFocus: true
-                    text: panel.dialog.keyText
-                    placeholder: qsTr("G")
-                    onEdited: function (v) { panel.dialog.keyText = v }
-                }
-            }
-        }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Show on screen")
-                hint: qsTr("The copyright line, where the song theme has a place for it.")
+                label: qsTr("Show on screen via token")
                 ToggleSwitch {
                     checked: panel.dialog.showCopyright
                     onToggled: panel.dialog.showCopyright = !panel.dialog.showCopyright
