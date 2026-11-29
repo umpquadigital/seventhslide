@@ -152,6 +152,48 @@ bool Peer::coming(const std::string& uid)
     return false;
 }
 
+bool Peer::lacks_own(const std::string& uid)
+{
+    const auto* lib = library(uid);
+    // Not heard from yet, it may never be: a library let go of there is let
+    // go of without a word.
+    if (closed_ || their_pause_ || lib == nullptr || !told(uid)) {
+        return false;
+    }
+    // Two folders listed, as ``coming`` lists them: a few names.
+    const auto& me = me_.machine;
+    const auto own_members = lib->store->sequences(sync::Numbered::Members, me);
+    const auto own_changes = lib->store->sequences(sync::Numbered::Changes, me);
+    const bool members_behind = !own_members.empty() && own_members.back() > their_last(uid, sync::Numbered::Members, me);
+    // A change file applied there may have been let go of as old: no longer
+    // among what it has, it is among what it applied.
+    auto changes_there = their_last(uid, sync::Numbered::Changes, me);
+    const auto& their_have = state_.at(uid).their_have;
+    if (const auto applied = their_have.find("applied"); applied != their_have.end() && applied->is_object()) {
+        if (const auto n = applied->find(me); n != applied->end() && n->is_number_integer()) {
+            changes_there = std::max(changes_there, n->get<std::int64_t>());
+        }
+    }
+    const bool changes_behind = !own_changes.empty() && own_changes.back() > changes_there;
+    if (!members_behind && !changes_behind) {
+        return false;
+    }
+    const auto files_gate = gate(*lib);
+    if (const auto* them = key_ ? files_gate.members().with_key(*key_) : nullptr; them != nullptr && them->removed) {
+        return false;
+    }
+    if (members_behind) {
+        return true;
+    }
+    // As ``want_more`` asks: the first it lacks, if it counts.
+    for (const auto n : own_changes) {
+        if (n > changes_there) {
+            return files_gate.may_count(me, n);
+        }
+    }
+    return false;
+}
+
 void Peer::fetch_more(const std::string& uid)
 {
     if (ready_ && !closed_ && allowed_.contains(uid)) {

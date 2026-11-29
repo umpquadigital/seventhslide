@@ -205,6 +205,16 @@ public:
     /// last here. What was refused, what they said they have not got, and
     /// what waits for more to be known here are not coming.
     [[nodiscard]] bool coming(const std::string& library);
+    /// Whether the other end has yet to say it holds a change file or member
+    /// list entry of ``library`` that this computer made: it shares the
+    /// library, has said what it has, and has not paused. Its ``have`` says so
+    /// once it has stored one (``Link::stored``), or applied one and let it go
+    /// as old. A change file it would not ask for, as this computer's list
+    /// would not count it (written as a viewer), is not waited for, nor is a
+    /// computer this one's list has removed. What only the other end knows it
+    /// will not take (a file its gate refused, a writer its list does not
+    /// count yet) is lacking until it is taken.
+    [[nodiscard]] bool lacks_own(const std::string& library);
     /// Whether anything of ``library`` is going over this connection now,
     /// either way: asked for and not come yet, held back for its media or
     /// parts, arriving, or being sent.
@@ -605,6 +615,9 @@ private:
     std::list<Arrived> arrived_;
     /// One of them is being checked (``check_next``).
     bool checking_file_ = false;
+    /// Reading is held back (``PeerShared::hold_reading``): it is tried again
+    /// in a moment.
+    bool reading_held_ = false;
     std::unique_ptr<Incoming> incoming_;
     std::set<std::string> changed_;
     /// The libraries shared log entries came for, since last told.

@@ -150,6 +150,9 @@ public:
         int sync_now_quiet_ms = 3000;
         /// ... once it has looked this long for the computers not connected.
         int sync_now_reach_ms = 20000;
+        /// ... and once the computers connected have fetched what this one
+        /// made, or this long has gone by since it had anything to do.
+        int sync_now_answer_ms = 30000;
         /// Files arriving for the open library are told to the window this
         /// long after the first of them.
         int arrived_ms = 250;

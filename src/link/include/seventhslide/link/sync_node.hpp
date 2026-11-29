@@ -149,6 +149,13 @@ public:
         /// ... once it has looked this long for the computers not connected:
         /// long enough for one that answers to be reached.
         int sync_now_reach_ms = 20000;
+        /// ... and once each computer connected has said it holds what this
+        /// one made (``Link::others_lack_own``), or this long has gone by
+        /// since this computer last had work of its own (a sync, a join, a
+        /// file going or coming): one may never fetch it, and one holding
+        /// this computer's change file for media from elsewhere is not waited
+        /// for past this.
+        int sync_now_answer_ms = 30000;
         /// Announce itself on the church network and hear the others.
         bool discovery = true;
         Discovery::Options discovery_options;
@@ -242,9 +249,10 @@ public:
     }
     /// Sync every library now, and look for the computers not connected. Not
     /// syncing automatically, it goes on until everything has moved, with a
-    /// while to reach those not connected and for as long as a library is being
-    /// joined, then waits again; held back by its host, it does so once that
-    /// ends.
+    /// while to reach those not connected, for as long as a library is being
+    /// joined, and until the computers connected have fetched what this one
+    /// made (for a while at most), then waits again; held back by its host,
+    /// it does so once that ends.
     void sync_now();
     /// Whether anything is on its way: over a connection, a sync, admin work.
     [[nodiscard]] bool busy() const;
@@ -314,6 +322,9 @@ private:
     QElapsedTimer sync_now_quiet_;
     /// Since when it has been free to look for computers.
     QElapsedTimer sync_now_looking_;
+    /// Since this computer last had work of its own, or was held back: how
+    /// long the others have been waited for (``sync_now_answer_ms``).
+    QElapsedTimer sync_now_answer_;
     QTimer disk_check_;
     bool disk_full_ = false;
     /// Messages are written here, one at a time.

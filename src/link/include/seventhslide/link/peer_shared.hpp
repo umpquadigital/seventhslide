@@ -141,6 +141,10 @@ struct PeerShared {
     /// before a snapshot's parts are fetched; -1 when it cannot be told.
     /// ``std::filesystem::space`` unless given (tests fake a full disk).
     std::function<std::int64_t(const std::filesystem::path& path)> free_space;
+    /// While this says so, no connection reads what has come: it waits
+    /// unread, as at a computer slow to answer, though what was read before
+    /// goes on. None when not given (tests hold one back).
+    std::function<bool()> hold_reading;
     /// The files too large to pass between computers that were logged: by
     /// the computer that sent one (empty for this one), library and name.
     /// Each is asked for again at every sync, and said once. A library let go

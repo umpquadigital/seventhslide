@@ -211,6 +211,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     node.picture = settings_.picture;
     node.sync_now_quiet_ms = options_.sync_now_quiet_ms;
     node.sync_now_reach_ms = options_.sync_now_reach_ms;
+    node.sync_now_answer_ms = options_.sync_now_answer_ms;
     node.watch_edits = true;  // the window's
     node.box_params = options_.box_params;
     node_ = std::make_unique<link::SyncNode>(

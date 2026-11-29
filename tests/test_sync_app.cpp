@@ -75,6 +75,10 @@ struct AppComputer {
     int live_grace_ms = 0;
     /// How long Sync Now looks for computers not connected.
     int sync_now_reach_ms = 300;
+    /// How long Sync Now waits, at most, for the others to fetch what this
+    /// computer made: longer than any test holds one back, unless it is about
+    /// that.
+    int sync_now_answer_ms = 20000;
 
     /// Started as SeventhSlide starts (main.cpp): the libraries listed, then
     /// sync, then the active library opened.
@@ -102,6 +106,7 @@ struct AppComputer {
         o.live_grace_ms = live_grace_ms;
         o.sync_now_quiet_ms = 300;
         o.sync_now_reach_ms = sync_now_reach_ms;
+        o.sync_now_answer_ms = sync_now_answer_ms;
         return o;
     }
 
@@ -822,6 +827,171 @@ TEST_CASE("Not syncing automatically, a computer syncs at Sync Now, then waits a
     CHECK(laptop.sync->paused_now());
     REQUIRE(laptop.sync->setSyncAutomatically(true).isEmpty());
     CHECK_FALSE(laptop.sync->paused_now());
+}
+
+namespace {
+
+/// ``laptop`` waits for Sync Now with an edit of its own in its open library
+/// that ``church`` has not got.
+void edit_waiting_for_sync_now(AppComputer& church, AppComputer& laptop)
+{
+    REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
+    laptop.db().exec("UPDATE services SET name = 'Evensong'");
+    // Past the look for edits and the moment one settles.
+    run_events_for(3000);
+    settle(church, laptop);
+    REQUIRE(church.text("SELECT name FROM services") == "Sabbath");
+    // Connected, and told what the church has: one not heard from yet is not
+    // waited for.
+    const auto uid = laptop.library_uid();
+    REQUIRE(wait_until([&] {
+        return std::ranges::any_of(laptop.sync->link().peers(), [&](const seventhslide::link::Peer* peer) {
+            return peer->ready() && peer->told(uid);
+        });
+    }));
+}
+
+/// While it lives, ``computer`` reads nothing that comes over its
+/// connections while ``held`` says so.
+auto hold_reading(AppComputer& computer, bool& held)
+{
+    computer.sync->link().shared().hold_reading = [&held] { return held; };
+    return qScopeGuard([&computer, &held] {
+        held = false;
+        if (computer.sync) {
+            computer.sync->link().shared().hold_reading = nullptr;
+        }
+    });
+}
+
+}  // namespace
+
+TEST_CASE("Sync Now waits for the other computer to fetch the edit, though it is slow to ask", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    edit_waiting_for_sync_now(church, laptop);
+
+    // The church reads nothing for a while: it hears what the laptop has, and
+    // asks for it, only well past the laptop's quiet time.
+    bool held = true;
+    const auto release = hold_reading(church, held);
+    laptop.sync->syncNow();
+    REQUIRE(wait_until([&] { return laptop.sync->link().others_lack_own(); }));
+    run_events_for(1500);
+    CHECK_FALSE(laptop.sync->paused_now());
+    CHECK(laptop.sync->link().others_lack_own());
+    held = false;
+    REQUIRE(wait_until([&] { return church.text("SELECT name FROM services") == "Evensong"; }, 10000));
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }));
+    CHECK_FALSE(laptop.sync->link().others_lack_own());
+}
+
+TEST_CASE("Sync Now waits only so long for a computer that never fetches the edit", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    laptop.sync_now_answer_ms = 1500;
+    laptop.start();
+    edit_waiting_for_sync_now(church, laptop);
+
+    bool held = true;
+    const auto release = hold_reading(church, held);
+    QElapsedTimer since;
+    since.start();
+    laptop.sync->syncNow();
+    run_events_for(1000);
+    CHECK_FALSE(laptop.sync->paused_now());
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 10000));
+    CHECK(since.elapsed() >= 1500);
+    CHECK(laptop.sync->link().others_lack_own());
+
+    // What the church asks for once it reads again, the laptop paused, comes
+    // at the next Sync Now.
+    const auto uid = laptop.library_uid();
+    const auto machine = q_machine(laptop).toStdString();
+    const auto edit = laptop.sync->open_sync()->store().sequences(seventhslide::sync::Numbered::Changes, machine);
+    REQUIRE_FALSE(edit.empty());
+    held = false;
+    REQUIRE(wait_until([&] {
+        const auto& peers = church.sync->link().peers();
+        return !peers.empty() && peers.front()->their_last(uid, seventhslide::sync::Numbered::Changes, machine) >= edit.back();
+    }));
+    settle(church, laptop);
+    CHECK(church.text("SELECT name FROM services") == "Sabbath");
+    laptop.sync->syncNow();
+    REQUIRE(wait_until([&] { return church.text("SELECT name FROM services") == "Evensong"; }));
+}
+
+TEST_CASE("Sync Now waits no more for a computer that goes meanwhile", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    edit_waiting_for_sync_now(church, laptop);
+
+    bool held = true;
+    const auto release = hold_reading(church, held);
+    laptop.sync->syncNow();
+    run_events_for(1000);
+    CHECK_FALSE(laptop.sync->paused_now());
+    church.sync.reset();
+    // Well before the twenty seconds it would wait for the church.
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 5000));
+}
+
+TEST_CASE("Sync Now waits no more for a computer that is itself waiting for Sync Now", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    REQUIRE(church.sync->setSyncAutomatically(false).isEmpty());
+    REQUIRE(wait_until([&] { return church.sync->paused_now(); }, 3000));
+    edit_waiting_for_sync_now(church, laptop);
+
+    // The church fetches nothing while it waits: the laptop is done once
+    // quiet, not at the end of the twenty seconds it would wait for it.
+    laptop.sync->syncNow();
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 5000));
+    CHECK_FALSE(laptop.sync->link().others_lack_own());
+    CHECK(church.text("SELECT name FROM services") == "Sabbath");
+}
+
+TEST_CASE("Sync Now waits no more for an edit the others do not count", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    REQUIRE(laptop.sync->setSyncAutomatically(false).isEmpty());
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
+    const auto machine = q_machine(laptop);
+    REQUIRE(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password).isEmpty());
+    REQUIRE(church.await(QStringLiteral("role")).value(QStringLiteral("ok")).toBool());
+    laptop.sync->syncNow();
+    REQUIRE(wait_until([&] { return laptop.facade.readOnly(); }));
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 5000));
+
+    // An edit it had not sent, made a viewer: on a connection of its own, as
+    // the window's is read-only now. The church does not ask for it.
+    auto* open = laptop.sync->open_sync();
+    {
+        auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(open->root()));
+        db.exec("UPDATE services SET name = 'Made while away'");
+    }
+    laptop.sync->syncNow();
+    REQUIRE(wait_until([&] { return !open->store().sequences(seventhslide::sync::Numbered::Changes, machine.toStdString()).empty(); }));
+    // Done once quiet, not at the end of the twenty seconds it would wait.
+    REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 5000));
+    CHECK_FALSE(laptop.sync->link().others_lack_own());
+    CHECK(church.text("SELECT name FROM services") != "Made while away");
 }
 
 TEST_CASE("Sync Now looks for a while for a computer not connected, then waits again", "[syncapp]")

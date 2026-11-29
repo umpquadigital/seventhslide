@@ -687,6 +687,15 @@ void Link::set_paused(bool paused)
     }
 }
 
+bool Link::others_lack_own()
+{
+    return std::ranges::any_of(peers_, [this](Peer* peer) {
+        return peer->ready() && std::ranges::any_of(libraries_, [peer](const SyncedLibrary& lib) {
+                   return peer->lacks_own(lib.uid);
+               });
+    });
+}
+
 bool Link::has_all_of(const std::string& library)
 {
     bool told = false;
