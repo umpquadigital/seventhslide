@@ -420,6 +420,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     auto* library = facade.library();
+    auto* rundown = facade.rundown();
     auto* thumbs = facade.serviceThumbs();
     const QSize size(128, 72);
     const auto key_of = [](const QString& url) {
@@ -430,7 +431,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     const qint64 service = library->createService(QStringLiteral("Vespers"));
     REQUIRE(service > 0);
     CHECK(thumbs->thumbUrl(service).isEmpty());
-    REQUIRE(library->addDividerToService(QStringLiteral("Welcome")));
+    REQUIRE(rundown->addDivider(QStringLiteral("Welcome")));
     CHECK(thumbs->thumbUrl(service).isEmpty());
     CHECK_FALSE(thumbs->prepare(service, size).lay_out);
     CHECK(thumbs->thumbUrl(-1).isEmpty());
@@ -439,7 +440,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     // drawn away from the GUI thread and kept under the URL's key.
     auto song = demo_song();
     const auto song_id = library->song_repo()->insert(song);
-    REQUIRE(library->addSongToService(song_id));
+    REQUIRE(rundown->addSong(song_id));
     const QString url = thumbs->thumbUrl(service);
     REQUIRE(url.startsWith(QStringLiteral("image://servicethumb/")));
     const QString key = key_of(url);
@@ -463,7 +464,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     // A new name draws the same; a new row, or an edited theme, does not.
     REQUIRE(library->updateService(service, {{QStringLiteral("name"), QStringLiteral("Evening Vespers")}}).isEmpty());
     CHECK(thumbs->thumbUrl(service) == url);
-    REQUIRE(library->addSongToService(song_id, 0));
+    REQUIRE(rundown->addSong(song_id, 0));
     const QString moved = thumbs->thumbUrl(service);
     CHECK(key_of(moved) != key);
     facade.previews().bump_theme_revision();

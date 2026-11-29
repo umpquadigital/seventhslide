@@ -5,7 +5,6 @@
 
 #include "freeform_library_controller.hpp"
 
-#include "rundown.hpp"
 
 #include "entry_error.hpp"
 #include "refusals.hpp"
@@ -149,15 +148,15 @@ constexpr std::string_view k_drawn_without = "+missing";
 }  // namespace
 
 FreeformLibraryController::FreeformLibraryController(OpenLibrary& library,
-                                                     session::Session& session,
+                                                     const session::Session& show,
                                                      PreviewResources& previews,
-                                                     IRundown& rundown,
+                                                     LiveDocuments live_documents,
                                                      QObject* parent)
     : FolderLibrary(parent)
     , library_(library)
-    , session_(session)
+    , show_(show)
     , previews_(previews)
-    , rundown_(rundown)
+    , live_documents_(std::move(live_documents))
 {
 }
 
@@ -203,10 +202,7 @@ try {
     // Stacks playing this library item show the saved version in place. The
     // saved item is never sent anywhere it was not already live, and rundown
     // rows keep their own snapshot.
-    // What they show is what was stored: the document naming its own files.
-    if (session_.refresh_freeform(live_content(id, owned))) {
-        emit liveChanged(true);
-    }
+    emit documentSaved(id, owned);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -330,13 +326,8 @@ void FreeformLibraryController::prune_own_media(const std::vector<std::string>& 
     auto named = db::own_media_named(*db);
     // What a stack shows is named too: an item deleted while it is live keeps
     // its files until it leaves the screen (and goes at the next opening).
-    for (const auto& stack : session_.stacks()) {
-        for (const auto side : {session::StackSide::Program, session::StackSide::Preview}) {
-            const auto* runtime = stack.side(side);
-            if (runtime != nullptr && runtime->content_kind() == model::ContentKind::Freeform) {
-                freeform::note_own_media(runtime->freeform().document.to_json(), named);
-            }
-        }
+    for (const auto& doc : live_documents_()) {
+        freeform::note_own_media(doc, named);
     }
     for (const auto& owner : which) {
         (void)freeform::remove_unnamed_own_media(root, owner, named);
@@ -363,7 +354,7 @@ try {
         return -1;
     }
     std::vector<std::string> outputs;
-    for (const auto& oc : session_.outputs()) {
+    for (const auto& oc : show_.outputs()) {
         outputs.push_back(oc.id);
     }
     const auto trimmed = name.trimmed();
@@ -455,7 +446,7 @@ void FreeformLibraryController::rebuild_freeform_browser()
     std::erase_if(folders, [&](const model::Folder& f) { return !name_matches(f.name); });
     auto entries = folders_.folder_entries(folders, repo_->folder_item_counts());
 
-    const auto themes = theme_identity(session_);
+    const auto themes = theme_identity(show_);
     for (const auto& item : repo_->list_browser_rows(folders_.folder())) {
         if (!name_matches(item.name)) {
             continue;
@@ -466,7 +457,7 @@ void FreeformLibraryController::rebuild_freeform_browser()
         e.name = item.name;
         // The URL only. The image provider renders the thumb when the browser
         // asks for it (see render_freeform_library_thumb).
-        e.thumb_url = browser_thumb_url(session_.outputs(), themes, previews_.pictures_revision(), item.id,
+        e.thumb_url = browser_thumb_url(show_.outputs(), themes, previews_.pictures_revision(), item.id,
                                         item.thumb_output_id, item.thumb_key)
                           .toStdString();
         entries.push_back(std::move(e));
@@ -511,40 +502,30 @@ bool FreeformLibraryController::reorder_items(std::optional<std::int64_t> folder
     return true;
 }
 
-bool FreeformLibraryController::addFreeformToService(qint64 freeform_id, int at_index)
-try {
+std::optional<nlohmann::json> FreeformLibraryController::item_data(qint64 freeform_id) const
+{
     if (!repo_ || freeform_id < 0) {
-        return false;
+        return std::nullopt;
     }
     const auto item = repo_->get_item(freeform_id);
     if (!item) {
-        return false;
+        return std::nullopt;
     }
-    const auto idx = optional_index(at_index);
-    return rundown_.append_service_item(model::k_item_type_freeform,
-                                        model::freeform_item_data(*item),
-                                        std::nullopt, idx);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
+    return model::freeform_item_data(*item);
 }
 
-bool FreeformLibraryController::addFreeformFolderToService(qint64 folder_id, int at_index)
-try {
-    if (!repo_ || folder_id < 0) {
-        return false;
-    }
+std::vector<nlohmann::json> FreeformLibraryController::folder_items_data(qint64 folder_id) const
+{
     std::vector<nlohmann::json> items;
-    for (const auto& item :
-         repo_->list_items_in_folder(folder_id)) {
+    if (!repo_ || folder_id < 0) {
+        return items;
+    }
+    for (const auto& item : repo_->list_items_in_folder(folder_id)) {
         if (item.id) {
             items.push_back(model::freeform_item_data(item));
         }
     }
-    return rundown_.append_service_items(model::k_item_type_freeform, items, optional_index(at_index));
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
+    return items;
 }
 
 void FreeformLibraryController::remove_freeform_library_thumbs(std::int64_t freeform_id)
@@ -594,14 +575,14 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     if (!ref) {
         return {.then = from_disk};
     }
-    const auto [cw, ch] = model::output_canvas(session_.outputs(), ref->output_id);
+    const auto [cw, ch] = model::output_canvas(show_.outputs(), ref->output_id);
     auto key = library_thumb_identity(ref->preview_key, cw, ch);
-    auto themes = theme_identity(session_);
+    auto themes = theme_identity(show_);
     if (freeform_thumb_fresh(root, id, key, themes)) {
         return {.then = from_disk};
     }
     // A deck for an output that is gone draws on the first output instead.
-    const auto& outputs = session_.outputs();
+    const auto& outputs = show_.outputs();
     const auto* oc = model::find_output_by_id(outputs, ref->output_id);
     if (oc == nullptr && !outputs.empty()) {
         oc = &outputs.front();
@@ -617,7 +598,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     // again; another preview missing one at the same moment only costs that.
     const auto misses_before = std::make_shared<std::uint64_t>(0);
     return {
-        .lay_out = [doc = *loaded, oc = *oc, priority = session_.theme_priority(),
+        .lay_out = [doc = *loaded, oc = *oc, priority = show_.theme_priority(),
                     previews = &previews_, misses_before] {
             if (const auto* cache = previews->image_cache()) {
                 *misses_before = cache->misses();

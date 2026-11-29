@@ -3,11 +3,8 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "ffmpeg_live_input.hpp"
-#include "rundown.hpp"
-#include "send_target.hpp"
 #include "live_sources.hpp"
 #include "open_library.hpp"
-#include "qml_ids.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/search_text.hpp>
@@ -57,11 +54,8 @@ QString quality_of(QSize size)
 
 } // namespace
 
-LiveLibraryController::LiveLibraryController(session::Session& session, IRundown& rundown,
-                                             OpenLibrary& library, QObject* parent)
+LiveLibraryController::LiveLibraryController(OpenLibrary& library, QObject* parent)
     : QObject(parent)
-    , session_(session)
-    , rundown_(rundown)
     , library_(library)
 {
     connect(this, &LiveLibraryController::sourcesChanged, this, &LiveLibraryController::update_rows);
@@ -686,39 +680,14 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
-bool LiveLibraryController::playSource(const QString& kind,
-                                       const QString& name,
-                                       bool live,
-                                       const QString& stack_id)
-try {
-    const auto stack = send_target(session_, stack_id);
-    const auto source = source_from(kind, name);
-    if (!stack || source.empty()) {
-        return false;
-    }
-    session::LiveMediaContent media;
-    media.kind = model::ContentKind::Live;
-    media.data = model::live_item_data(source);
-    session_.play_media(std::move(media), *stack,
-                        live ? session::Land::Live : session::Land::Cue);
-    emit liveChanged(true);
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool LiveLibraryController::addSourceToService(const QString& kind, const QString& name, int at_index)
-try {
+std::optional<nlohmann::json> LiveLibraryController::item_data(const QString& kind,
+                                                               const QString& name) const
+{
     const auto source = source_from(kind, name);
     if (source.empty()) {
-        return false;
+        return std::nullopt;
     }
-    return rundown_.append_service_item(model::k_item_type_live, model::live_item_data(source),
-                                        std::nullopt, optional_index(at_index));
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
+    return model::live_item_data(source);
 }
 
 } // namespace seventhslide::app

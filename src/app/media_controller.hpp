@@ -4,10 +4,12 @@
 //
 // Owns the media repository, a library tab per media kind (db::MediaKind; a
 // MediaLibrary: its folders, browser and folder calls), and the thumbnail
-// cache. Where the files live is the
-// open library's; rows are added to the rundown through IRundown; a
-// playlist goes live through the session, and liveChanged tells the
-// application to follow.
+// cache. Where the files live is the open library's. It makes what a
+// rundown row or a live item playing its files carries (``item_data``,
+// ``image_folder_data``, ``folder_items_data``); the rundown controller adds
+// the rows and LiveController plays them. It touches no show: what follows
+// from its files, the shows hear through the application
+// (``audioFileFadesChanged``, ``filesReplaced``).
 //
 // SessionFacade owns one and exposes it as `session.media`.
 
@@ -21,7 +23,6 @@
 
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/freeform/own_media.hpp>
-#include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
@@ -47,8 +48,6 @@
 #include <vector>
 
 namespace seventhslide::app {
-
-class IRundown;
 
 /// What sync knows of a file of the open library that is not here yet.
 struct FileArrival {
@@ -97,11 +96,7 @@ class MediaController : public QObject {
     Q_PROPERTY(bool syncPaused READ syncPaused NOTIFY arrivalsChanged)
 
 public:
-    /// ``rundown`` adds the rows "add to service" creates.
-    MediaController(OpenLibrary& library,
-                    session::Session& session,
-                    IRundown& rundown,
-                    QObject* parent = nullptr);
+    explicit MediaController(OpenLibrary& library, QObject* parent = nullptr);
     /// Stops thumbnail warming: queued jobs are dropped and a running one
     /// stops after its current file, so teardown never waits on a backlog.
     /// Imports stop the same way (see FileImporter).
@@ -147,29 +142,6 @@ public:
 
     void setMediaViewMode(const QString& mode);
 
-    Q_INVOKABLE bool addImageToService(const QString& filename, int at_index = -1);
-
-    Q_INVOKABLE bool addImageFolderToService(qint64 folder_id, int at_index = -1);
-
-    Q_INVOKABLE bool addVideoToService(const QString& filename, int at_index = -1);
-
-    /// Expand a video folder into one service item per file.
-    Q_INVOKABLE bool addVideoFolderToService(qint64 folder_id, int at_index = -1);
-
-    Q_INVOKABLE bool addAudioToService(const QString& filename, int at_index = -1);
-
-    /// Expand an audio folder into one service item per file.
-    Q_INVOKABLE bool addAudioFolderToService(qint64 folder_id, int at_index = -1);
-
-    /// Show image folder ``folder_id`` from picture ``start_index`` on its
-    /// stack (``stack_id``, else the one pictures play on): cued in its
-    /// Preview when it has one, unless ``live``. A stack the session does
-    /// not have refuses.
-    Q_INVOKABLE bool playImageFolder(qint64 folder_id,
-                                     int start_index = 0,
-                                     bool live = false,
-                                     const QString& stack_id = QString());
-
     /// Retitle a library file. ``new_stem`` is the title without extension
     /// (the extension is kept). The file keeps its name on disk, and service
     /// items already made keep the title they were made with. Returns
@@ -186,6 +158,9 @@ public:
     /// hold follows the open service's, then each output's. Wherever the
     /// file plays, it fades so from its next change on. Empty = ok.
     Q_INVOKABLE QString setAudioFileFades(const QString& filename, const QVariantMap& fades);
+    /// Each audio file's own fades, by filename (``audioFileFades``'s, for
+    /// every file that sets any); none without a library.
+    [[nodiscard]] std::map<std::string, nlohmann::json, std::less<>> audio_file_fades() const;
 
     /// ``file://`` URL for a library file (full-res; not for UI thumbs).
     /// ``revision`` (``filesRevision``) is only there for a binding to follow.
@@ -286,7 +261,7 @@ public:
     /// that file's place instead: its folder links and every use
     /// (MediaRepository::retarget_file) move to it in the same transaction
     /// that registers it and drops the original's row; the original's bytes
-    /// go only once that has committed, and the open rundown is read again.
+    /// go only once that has committed, and ``filesReplaced`` says so.
     ///
     /// Returns the new filename, or nullopt with ``error`` set. Either way
     /// ``staged`` is gone afterwards.
@@ -318,7 +293,8 @@ public:
     /// listings of their kinds, and the size note.
     void announce_adopted(const std::vector<StagedMedia>& files, const std::vector<std::string>& filenames);
     /// The data an image-folder live item or rundown row carries: the folder's
-    /// name and its images in order. Nullopt when there is no such folder.
+    /// name and its images in order. Nullopt when there is no such folder,
+    /// or no library.
     [[nodiscard]] std::optional<nlohmann::json> image_folder_data(std::int64_t folder_id) const;
     /// The listing of ``kind``'s folders, read again (a folder made elsewhere).
     void refresh_folders(db::MediaKind kind);
@@ -342,6 +318,10 @@ public:
     [[nodiscard]] nlohmann::json item_data(db::MediaKind kind,
                                            const std::string& filename,
                                            bool loop = false) const;
+    /// ``item_data`` for each file of video or audio folder ``folder_id``, in
+    /// its order: a rundown row each. Empty when there is no such folder.
+    [[nodiscard]] std::vector<nlohmann::json> folder_items_data(db::MediaKind kind,
+                                                               std::int64_t folder_id) const;
 
     /// Re-read the image registry and every media browser. Used when a library
     /// is opened, switched, or a profile is applied. One folder edit uses
@@ -379,9 +359,12 @@ signals:
     /// A library file arrived (``files_arrived``).
     void filesArrived();
     void arrivalsChanged();
-    /// A playlist went live: the application reloads what follows live
-    /// content and repaints (see LibraryController::liveChanged).
-    void liveChanged(bool rebuildModels);
+    /// What ``audio_file_fades`` says changed (an edit, or another library).
+    void audioFileFadesChanged();
+    /// A file took another's place (``adopt_staged``): every row that played
+    /// the one replaced plays it now, and whatever shows such rows reads
+    /// them again.
+    void filesReplaced();
 
 private:
     /// Each kind's library tab asks this for what only it can do.
@@ -416,15 +399,6 @@ private:
     /// refuses the whole delete, and nothing changes.
     QString delete_folder(db::MediaKind kind, std::int64_t folder_id);
 
-    // --- Service items that play a library file by name (video, audio). ---
-    // A service item keeps the filename it plays, so deleting the file would
-    // break the item.
-
-    /// One service item per file of ``filenames`` (empty names skipped), at
-    /// ``at_index`` or the end. ``kind`` is Video or Audio.
-    bool add_playback_items(db::MediaKind kind, std::vector<std::string> filenames, int at_index);
-    /// Every file of video or audio folder ``folder_id``, as service rows.
-    bool add_playback_folder(db::MediaKind kind, qint64 folder_id, int at_index);
     /// An import that cannot start: a new request id whose ``importFinished``
     /// reports ``why`` from the event loop.
     qint64 refuse_import(const QString& why);
@@ -472,8 +446,6 @@ private:
 
     /// Rebuild one browser, after reading ``what`` again.
     void refresh_listing(db::MediaKind kind, Reread what);
-    /// Tell the session each audio file's own fades (none with no library).
-    void push_audio_fades();
 
 
     [[nodiscard]] QString file_url_for_media(db::MediaKind kind,
@@ -483,8 +455,6 @@ private:
                                               const std::string& filename) const;
 
     OpenLibrary& library_;
-    session::Session& session_;
-    IRundown& rundown_;
     /// Every image-provider URL carries this, so same-named media in a new
     /// library cannot be served from the previous one's caches.
     int library_revision_ = 0;

@@ -665,7 +665,7 @@ LibraryTab {
         }
         if (kind === "folder") {
             if (shiftHeld && root.isImage && root.session) {
-                root.session.media.playImageFolder(entryId, 0)
+                root.session.live.playImageFolder(entryId, 0)
                 return
             }
             root.enterFolder(entryId)
@@ -676,7 +676,7 @@ LibraryTab {
             if (root.isFreeform && entryId >= 0)
                 root.session.live.playFreeform(entryId, live)
             else if (root.isWeb && entryId >= 0)
-                root.session.webLibrary.playPage(entryId, live)
+                root.session.live.playWebPage(entryId, live)
             else if (filename && filename.length) {
                 if (root.isImage)
                     root.session.live.playImage(filename, live)

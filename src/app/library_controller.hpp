@@ -3,14 +3,16 @@
 // The song, Bible and service library.
 //
 // Owns the repositories over the open database and the list models QML binds
-// to. The service the operator currently has OPEN - the live rundown - lives
-// in the session, so edits to it reach the session as well as the database,
-// and liveChanged tells the application to follow.
+// to: the songs, the Bibles and the list of services. It touches no show. The
+// service open in a show is that show's rundown (RundownController). A
+// service made here, or an edit of one a show may have open, says so
+// (``serviceCreated``, ``serviceChanged``, ``serviceDeleted``), and the
+// application passes that on.
 //
 // SessionFacade owns one and exposes it as `session.library`.
 
 #include "library_models.hpp"
-#include "rundown.hpp"
+#include "rundown_rows.hpp"
 #include "service_list_model.hpp"
 #include "shipped_bibles.hpp"
 #include "song_list_model.hpp"
@@ -20,7 +22,6 @@
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
-#include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
@@ -42,7 +43,7 @@
 
 namespace seventhslide::app {
 
-class LibraryController : public QObject, public IRundown {
+class LibraryController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
@@ -60,7 +61,6 @@ class LibraryController : public QObject, public IRundown {
                    NOTIFY bibleBrowseChanged)
     Q_PROPERTY(QString selectedBibleBook READ selectedBibleBook NOTIFY bibleBrowseChanged)
     Q_PROPERTY(int selectedBibleChapter READ selectedBibleChapter NOTIFY bibleBrowseChanged)
-    Q_PROPERTY(QString openServiceName READ openServiceName NOTIFY changed)
     /// The Library panel's tab showing (its id: ``songs``, ``browser``, ...).
     /// Kept per computer, like the Audio Mixer's: it is how this operator
     /// works at this screen, not part of the library.
@@ -74,7 +74,7 @@ class LibraryController : public QObject, public IRundown {
     Q_PROPERTY(int tabsShown READ tabsShown WRITE setTabsShown NOTIFY tabLayoutChanged)
 
 public:
-    explicit LibraryController(session::Session& session, QObject* parent = nullptr);
+    explicit LibraryController(QObject* parent = nullptr);
     ~LibraryController() override;
 
     /// Point the library at a newly opened database, or let go of one that is
@@ -111,8 +111,11 @@ public:
     [[nodiscard]] bool taking_bibles() const { return bible_take_ && bible_take_->holding(); }
     [[nodiscard]] bool attached() const noexcept { return service_repo_ != nullptr; }
 
-    // --- Service panel ---
+    // --- The list of services ---
     void refresh_services();
+    /// Mark service ``service_id`` (none: no service) in the list as the one
+    /// open.
+    void set_open_service(std::optional<std::int64_t> service_id);
 
     /// Re-read every song.
     void refresh_songs();
@@ -123,16 +126,10 @@ public:
     /// is switched on.
     void refresh_bibles();
 
-    Q_INVOKABLE bool openService(qint64 service_id);
-    /// Close the open service: no service open, so no rundown, and every
-    /// stack cleared, as opening another service clears them. The service
-    /// stays in the library. Empty = ok.
-    Q_INVOKABLE QString closeService();
-
-    /// Create a service dated now, and open it. Its id once it is made, even
-    /// if it could not then be opened; -1 when it could not be made: no
-    /// library, a blank name, or a failure, which ``errorOccurred`` reports
-    /// (as it does one to open it).
+    /// Create a service dated now, which opens (``serviceCreated``). Its id
+    /// once it is made, even if it could not then be opened; -1 when it could
+    /// not be made: no library, a blank name, or a failure, which
+    /// ``errorOccurred`` reports.
     Q_INVOKABLE qint64 createService(const QString& name);
 
     /// Change service ``service_id``: ``change`` holds any of ``name`` (not
@@ -146,7 +143,7 @@ public:
     /// service's name, fades and themes take effect at once. Empty = ok.
     Q_INVOKABLE QString updateService(qint64 service_id, const QVariantMap& change);
 
-    /// Delete service (and items). Empty = ok. Clears session if it was open.
+    /// Delete a service and its items. Empty = ok.
     Q_INVOKABLE QString deleteService(qint64 service_id);
 
     /// Service ``service_id``'s details, for Service Settings: ``{name, date,
@@ -162,27 +159,6 @@ public:
 
     /// Per-output service theme overrides (``{outputId: {text?, bg?}}``). Empty map if missing.
     Q_INVOKABLE QVariantMap getServiceThemeMap(qint64 service_id);
-
-    /// ``at_index`` < 0 appends (toolbar Add); >= 0 inserts at that service order.
-    Q_INVOKABLE bool addSongToService(qint64 song_id, int at_index = -1);
-
-    /// Insert a labelled section divider (``item_type = divider``). Empty title -> "Section".
-    Q_INVOKABLE bool addDividerToService(const QString& title = QString(), int at_index = -1);
-
-    /// Rename a divider's label. Empty return = ok.
-    Q_INVOKABLE QString renameServiceDivider(qint64 item_id, const QString& title);
-
-    /// Take row ``item_id`` out of the open service: the web remote's. A view
-    /// takes rows out with removeServiceItems.
-    bool remove_service_item(qint64 item_id);
-    /// Take these rows out of the open service, all or none. Empty return = ok.
-    Q_INVOKABLE QString removeServiceItems(const QVariantList& item_ids);
-
-    /// Move item from ``from_index`` to ``to_index`` (absolute, for drag-drop).
-    Q_INVOKABLE bool moveServiceItemTo(int from_index, int to_index);
-
-    /// Full reorder by durable item ids (must list every item).
-    Q_INVOKABLE bool reorderServiceItems(const QVariantList& ordered_item_ids);
 
     /// Library song fields for the editor; empty map if missing.
     /// Includes authors, songbooks, copyright, ccli, key, transpose, capo,
@@ -214,17 +190,6 @@ public:
 
     Q_INVOKABLE bool selectBible(qint64 bible_id);
 
-    /// Snapshot a passage (loads verse texts) into the open service.
-    Q_INVOKABLE bool addBibleToService(int verse_start, int verse_end, int at_index = -1);
-
-    /// Rundown counterpart of play_bible_ref.
-    bool add_bible_ref_to_service(qint64 bible_id,
-                                          const QString& book_name,
-                                          int chapter,
-                                          int verse_start,
-                                          int verse_end,
-                                          int at_index = -1);
-
     /// Resolve free-text ref (``John 3:16``) against the selected bible. On
     /// success: updates browse selection + verse
     /// list and returns {success, book, chapter, verse_start, verse_end, ref, ...}.
@@ -246,44 +211,6 @@ public:
 
     /// Delete a bible (+ verses). Empty return = ok.
     Q_INVOKABLE QString deleteBible(qint64 bible_id);
-
-    // --- Song editor mid-service ---
-    /// Song service-item fields for the editor; empty map if missing / not a song.
-    /// Includes ``themeMap`` (``{outputId: {text?, bg?}}``), and
-    /// ``libraryPlay``: how the library song is played (``transpose``,
-    /// ``capo``, ``playSpelling``), {} when it has none or it has gone.
-    Q_INVOKABLE QVariantMap getServiceSongItem(qint64 item_id);
-
-    /// Persist title/lyrics/verse_order onto the service snapshot (not the library).
-    /// Optional ``themeMap`` (valid QVariantMap, including {}) replaces overrides;
-    /// omitted / invalid leaves the prior snapshot map. Optional ``play``
-    /// (``{transpose?, capo?, playSpelling?}``) sets how this service plays
-    /// it; omitted / invalid leaves those as they were. Empty return = ok.
-    Q_INVOKABLE QString updateServiceSongItem(qint64 item_id,
-                                             const QString& title,
-                                             const QString& lyrics,
-                                             const QString& verse_order,
-                                             const QVariant& theme_map = QVariant(),
-                                             const QVariant& play = QVariant());
-
-    /// Pin row ``item_id`` to stack ``stack_id`` (empty: its type's). Empty
-    /// return = ok. The web remote's; a view pins rows with setServiceItemsStack.
-    QString set_service_item_stack(qint64 item_id, const QString& stack_id);
-    /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
-    /// none. Empty return = ok.
-    Q_INVOKABLE QString setServiceItemsStack(const QVariantList& item_ids, const QString& stack_id);
-
-    /// Replace the Also-play companion list on a rundown row. Empty list
-    /// clears. The web remote's; the console links rows with linkServiceItems.
-    QString set_service_item_also_play(qint64 item_id, const QVariantList& companion_ids);
-
-    /// Make these rows play together. A row that is already linked brings its
-    /// whole set along, so the result is one set. Empty return = ok.
-    Q_INVOKABLE QString linkServiceItems(const QVariantList& item_ids);
-
-    /// Take this one row out of its Also-play set, whichever row holds the
-    /// link. A set left with a single row is dissolved. Empty return = ok.
-    Q_INVOKABLE QString unlinkServiceItem(qint64 item_id);
 
     // --- Library import ---
     /// Import song files of any kind parse::read_song_file reads (OpenLyrics,
@@ -307,17 +234,6 @@ public:
     /// Import one Zefania/OSIS/OpenSong bible XML. Returns {id, name} or {error}.
     Q_INVOKABLE QVariantMap importBible(const QString& local_path);
 
-    // The rundown, as the library tabs add to it (IRundown). The defaults
-    // are the interface's alone.
-    [[nodiscard]] bool append_service_item(std::string_view item_type,
-                                           const nlohmann::json& data,
-                                           std::optional<std::int64_t> song_id,
-                                           std::optional<int> at_index) override;
-    bool append_service_items(std::string_view item_type,
-                              const std::vector<nlohmann::json>& items,
-                              std::optional<int> at_index) override;
-    bool sync_open_service_items(std::optional<std::int64_t> edited_item_id) override;
-
     [[nodiscard]] ServiceListModel* services() noexcept { return &services_model_; }
     [[nodiscard]] SongListModel* songs() noexcept { return &songs_model_; }
     [[nodiscard]] BibleListModel* bibles() noexcept { return &bible_model_; }
@@ -335,7 +251,6 @@ public:
     }
     [[nodiscard]] QString selectedBibleBook() const { return selected_bible_book_; }
     [[nodiscard]] int selectedBibleChapter() const noexcept { return selected_bible_chapter_; }
-    [[nodiscard]] QString openServiceName() const { return open_service_name_; }
     [[nodiscard]] QString shownTab() const { return shown_tab_; }
     void setShownTab(const QString& tab);
     [[nodiscard]] QStringList tabOrder() const { return tab_order_; }
@@ -345,8 +260,16 @@ public:
     [[nodiscard]] int tabsShown() const noexcept { return tabs_shown_; }
     void setTabsShown(int count);
 
-    /// C++ access for the rest of the application (profile capture reads songs;
-    /// media and the Freeform library append rundown rows).
+    /// Song ``song_id``; nullopt without a library or such a song.
+    [[nodiscard]] std::optional<model::Song> song(qint64 song_id) const;
+    /// Service ``service_id``; nullopt without a library or such a service.
+    [[nodiscard]] std::optional<model::Service> service(qint64 service_id) const;
+    /// The rows of service ``service_id``, for a rundown to open; null
+    /// without a library or such a service.
+    [[nodiscard]] std::unique_ptr<IRundownRows> service_rows(qint64 service_id) const;
+
+    /// C++ access for the rest of the application (profile capture reads
+    /// songs; exports and imports read and write services).
     [[nodiscard]] db::SongRepository* song_repo() noexcept { return song_repo_.get(); }
     [[nodiscard]] db::ServiceRepository* service_repo() noexcept { return service_repo_.get(); }
     [[nodiscard]] db::BibleRepository* bible_repo() noexcept { return bible_repo_.get(); }
@@ -356,18 +279,15 @@ public:
                                                                  const QString& book_name,
                                                                  int chapter,
                                                                  int verse_start,
-                                                                 int verse_end);
-
-    /// Make ``items`` the live rundown of service ``service_id`` (none: close
-    /// it), with ``service_theme_map`` its theme picks as stored. The rundown
-    /// is named from the database.
-    void open_rundown(std::optional<std::int64_t> service_id,
-                      nlohmann::json service_theme_map,
-                      std::vector<model::ServiceItem> items);
+                                                                 int verse_end) const;
 
 signals:
-    /// The library's own lists changed.
-    void changed();
+    /// Service ``serviceId`` was created here, to be opened.
+    void serviceCreated(qint64 serviceId);
+    /// Service ``serviceId``'s name, theme picks or audio fades changed.
+    void serviceChanged(qint64 serviceId);
+    /// Service ``serviceId`` was deleted.
+    void serviceDeleted(qint64 serviceId);
     /// The Bible browse selection moved.
     void bibleBrowseChanged();
     void shownTabChanged();
@@ -375,30 +295,17 @@ signals:
     /// An entry point failed and has no return value to carry the reason:
     /// the shell shows ``message`` to the operator (see entry_error.hpp).
     void errorOccurred(const QString& message);
-    /// Live content or the rundown around it changed: the application reloads
-    /// what follows it and repaints. ``rebuildModels`` is false for a change
-    /// that only moved a value inside a row.
-    void liveChanged(bool rebuildModels);
 
 private:
     /// Song ``song_id`` was saved or deleted here: its row read again, or
     /// let go of, and no other song read.
     void song_changed(std::int64_t song_id);
-    QString persist_service_item_data(qint64 item_id, nlohmann::json data);
-    /// Store each row's new Also-play list in one transaction.
-    QString write_also_play_lists(
-        const std::vector<std::pair<std::int64_t, std::vector<std::int64_t>>>& lists);
-
-    void set_open_service_name(QString name);
-    /// Mark the open service in the service list.
-    void sync_service_list_selection();
 
     [[nodiscard]] bool may_write() const { return !may_write_ || may_write_(); }
     [[nodiscard]] bool may_take_shipped() const { return !may_take_shipped_ || may_take_shipped_(); }
     /// A shipped Bible is in the library ``generation`` was, or all are.
     void took_shipped_bible(std::uint64_t generation);
 
-    session::Session& session_;
     db::Database* db_ = nullptr;
     std::unique_ptr<db::SongRepository> song_repo_;
     /// Songs ``readSongFiles`` read, until they are saved or let go.
@@ -421,7 +328,9 @@ private:
     QString selected_bible_abbreviation_;
     QString selected_bible_book_;
     int selected_bible_chapter_ = 0;
-    QString open_service_name_;
+    /// The service marked open in the list: the one open in the library
+    /// show (``set_open_service``).
+    std::optional<std::int64_t> open_service_id_;
 
     std::function<bool()> may_write_;
     std::function<bool()> may_take_shipped_;

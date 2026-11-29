@@ -237,36 +237,6 @@ void ServiceRepository::space_out(std::int64_t service_id)
     }
 }
 
-std::optional<std::int64_t> ServiceRepository::add_song_to_service(
-    std::int64_t service_id,
-    std::int64_t song_id,
-    std::optional<int> at_index)
-{
-    SongRepository songs(db_);
-    auto song = songs.get(song_id);
-    if (!song) {
-        return std::nullopt;
-    }
-
-    Transaction tx(db_);
-    const auto orders = open_insert_orders(service_id, at_index, 1);
-    const auto snap = song_to_service_snapshot(*song, false);
-
-    const auto sql = QStringLiteral(
-        "INSERT INTO service_items (service_id, song_id, order_num, item_type, data) "
-        "VALUES (?, ?, ?, 'song', ?)");
-    exec(db_, sql,
-         {static_cast<qint64>(service_id),
-          static_cast<qint64>(song_id),
-          static_cast<qint64>(orders.front()),
-          json_to_qstring(snap)},
-         "add song item");
-    const auto id = db_.last_insert_id();
-    tx.commit();
-    return id;
-
-}
-
 std::int64_t ServiceRepository::add_item(std::int64_t service_id,
                                          std::string_view item_type,
                                          const nlohmann::json& data,

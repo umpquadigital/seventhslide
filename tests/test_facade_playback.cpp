@@ -1,6 +1,7 @@
 // Playing, outputs, destinations and stacks through the facade (playback, output and stack controllers).
 
 #include "session_facade_fixture.hpp"
+#include "memory_rundown_rows.hpp"
 #include "freeform_picture_item.hpp"
 #include "output_preview_item.hpp"
 #include "overlay_text_item.hpp"
@@ -86,26 +87,26 @@ TEST_CASE("SessionFacade service select updates selected role", "[app]")
     items.push_back(make_song_item("First", "[V1]\nOne\nTwo"));
     items.push_back(make_song_item("Second", "[V1]\nThree\nFour"));
 
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
-    REQUIRE(facade.serviceItems()->rowCount() == 2);
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    REQUIRE(facade.rundown()->items()->rowCount() == 2);
     REQUIRE(facade.live()->service_item_index() == -1);
 
     REQUIRE(facade.live()->selectServiceItem(0));
     REQUIRE(facade.live()->service_item_index() == 0);
-    REQUIRE(facade.serviceItems()
-                ->data(facade.serviceItems()->index(0),
+    REQUIRE(facade.rundown()->items()
+                ->data(facade.rundown()->items()->index(0),
                        seventhslide::app::ServiceItemModel::SelectedRole)
                 .toBool());
-    REQUIRE_FALSE(facade.serviceItems()
-                       ->data(facade.serviceItems()->index(1),
+    REQUIRE_FALSE(facade.rundown()->items()
+                       ->data(facade.rundown()->items()->index(1),
                               seventhslide::app::ServiceItemModel::SelectedRole)
                        .toBool());
     REQUIRE(facade.live()->current_title() == QStringLiteral("First"));
 
     REQUIRE(facade.live()->selectServiceItem(1));
     REQUIRE(facade.live()->service_item_index() == 1);
-    REQUIRE(facade.serviceItems()
-                ->data(facade.serviceItems()->index(1),
+    REQUIRE(facade.rundown()->items()
+                ->data(facade.rundown()->items()->index(1),
                        seventhslide::app::ServiceItemModel::SelectedRole)
                 .toBool());
     REQUIRE(facade.live()->current_title() == QStringLiteral("Second"));
@@ -132,8 +133,8 @@ TEST_CASE("SessionFacade live row follows the focused stack", "[app][stacks][als
     other.item_id = 3;
 
     std::vector<ServiceItem> items{song, notice, other};
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
-    auto* model = facade.serviceItems();
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    auto* model = facade.rundown()->items();
     const auto selected = [&](int row) {
         return model->data(model->index(row), seventhslide::app::ServiceItemModel::SelectedRole)
             .toBool();
@@ -272,8 +273,9 @@ TEST_CASE("SessionFacade Blank and Freeze keep their target as stacks go live",
     const auto pinned_song = [](std::int64_t id, const char* title, const QString& stack) {
         return seventhslide::test::song_item_on_stack(id, title, stack.toStdString());
     };
-    facade.library()->open_rundown(1, nlohmann::json::object(),
-                                   {pinned_song(1, "Hymn", main), pinned_song(2, "Notice", lobby)});
+    facade.rundown()->open_rundown(
+        1, seventhslide::test::memory_rows({pinned_song(1, "Hymn", main),
+                                            pinned_song(2, "Notice", lobby)}));
     REQUIRE(facade.live()->selectServiceItem(0));
     const auto out = first_output_id(facade).toStdString();
 
@@ -331,7 +333,7 @@ TEST_CASE("SessionFacade Blank never pauses media", "[app][stacks]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Vid svc")) > 0);
-    REQUIRE(facade.media()->addVideoToService(QStringLiteral("clip.mp4")));
+    REQUIRE(facade.rundown()->addVideo(QStringLiteral("clip.mp4")));
     REQUIRE(facade.live()->selectServiceItem(0));
     REQUIRE(facade.program()->mediaPlay());
     REQUIRE(facade.program()->mediaPlaying());
@@ -356,7 +358,7 @@ TEST_CASE("SessionFacade video play/pause via mpv backend", "[app]")
     REQUIRE(facade.open_memory_database());
 
     REQUIRE(facade.library()->createService(QStringLiteral("Vid svc")) > 0);
-    REQUIRE(facade.media()->addVideoToService(QStringLiteral("clip.mp4")));
+    REQUIRE(facade.rundown()->addVideo(QStringLiteral("clip.mp4")));
     REQUIRE(facade.live()->selectServiceItem(0));
     REQUIRE(facade.program()->videoMode());
     // Missing on-disk file: play updates session flags without libmpv init.
@@ -1348,7 +1350,7 @@ TEST_CASE("SessionFacade focus switch refreshes only the controller", "[app][sig
     QObject::connect(facade.stacks(), &seventhslide::app::StackController::occupiedStacksChanged, [&] { ++occupied; });
     QObject::connect(facade.outputs(), &QAbstractItemModel::modelReset, [&] { ++output_resets; });
     QObject::connect(facade.program()->lines(), &QAbstractItemModel::modelReset, [&] { ++line_resets; });
-    QObject::connect(facade.serviceItems(), &QAbstractItemModel::dataChanged,
+    QObject::connect(facade.rundown()->items(), &QAbstractItemModel::dataChanged,
                      [&](const QModelIndex&, const QModelIndex&, const QList<int>&) {
                          ++service_updates;
                      });
@@ -1521,8 +1523,8 @@ TEST_CASE("Playing a library song keeps the open service's name", "[app][service
     REQUIRE(facade.open_memory_database());
 
     const auto service_id = facade.service_repo()->create_service("Sunday AM");
-    REQUIRE(facade.library()->openService(static_cast<qint64>(service_id)));
-    REQUIRE(facade.library()->openServiceName() == QStringLiteral("Sunday AM"));
+    REQUIRE(facade.rundown()->openService(static_cast<qint64>(service_id)));
+    REQUIRE(facade.rundown()->name() == QStringLiteral("Sunday AM"));
 
     seventhslide::model::Song song;
     song.title = "Hymn";
@@ -1531,7 +1533,7 @@ TEST_CASE("Playing a library song keeps the open service's name", "[app][service
     REQUIRE(facade.live()->playSong(static_cast<qint64>(song_id)));
 
     REQUIRE(facade.openServiceId() == static_cast<qint64>(service_id));
-    REQUIRE(facade.library()->openServiceName() == QStringLiteral("Sunday AM"));
+    REQUIRE(facade.rundown()->name() == QStringLiteral("Sunday AM"));
 }
 
 TEST_CASE("Renaming a blanked or frozen output keeps it blanked or frozen", "[app][outputs]")
@@ -1992,13 +1994,13 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
     auto& media = *facade.media();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
-    REQUIRE(media.addAudioToService(QStringLiteral("bed.wav")));
+    REQUIRE(facade.rundown()->addAudio(QStringLiteral("bed.wav")));
     const auto folder = media.library(MediaKindQml::Audio)->createFolder(QStringLiteral("Preludes"));
     REQUIRE(folder >= 0);
     REQUIRE(media.library(MediaKindQml::Audio)->moveItems({QStringLiteral("lobby.wav"), QStringLiteral("prelude.wav")}, folder)
                 .isEmpty());
     // A folder adds one item per file, in the folder's order.
-    REQUIRE(media.addAudioFolderToService(folder));
+    REQUIRE(facade.rundown()->addAudioFolder(folder));
     const auto& items = facade.session().service_items();
     REQUIRE(items.size() == 3);
     for (const auto& item : items) {
@@ -2014,7 +2016,7 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
     REQUIRE(renamed.value(QStringLiteral("filename")).toString() == QStringLiteral("bed.wav"));
     REQUIRE(facade.session().service_items()[0].data.value("filename", "") == "bed.wav");
     // An item added now is titled by the new title.
-    REQUIRE(media.addAudioToService(QStringLiteral("bed.wav")));
+    REQUIRE(facade.rundown()->addAudio(QStringLiteral("bed.wav")));
     REQUIRE(facade.session().service_items().back().title() == "Gathering.wav");
 
     // A file or folder in use cannot be deleted, and nothing goes.
@@ -2784,7 +2786,7 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     auto* media = facade.media();
     const auto service = library->createService(QStringLiteral("Sunday"));
     REQUIRE(service > 0);
-    REQUIRE(media->addAudioToService(QStringLiteral("long.wav")));
+    REQUIRE(facade.rundown()->addAudio(QStringLiteral("long.wav")));
     REQUIRE(facade.live()->selectServiceItem(0));
     CHECK(on().at(main_id) == AudioFades{});
     CHECK(on().at(stage_id) == AudioFades{0, 900, 0});

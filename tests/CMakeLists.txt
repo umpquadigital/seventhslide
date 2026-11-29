@@ -337,6 +337,7 @@ seventhslide_add_tests(app APP
         test_session_facade.cpp
         test_shape_path.cpp
         test_shipped_bibles.cpp
+        test_show_setup.cpp
         test_slide_edit_session.cpp
         test_song_list_model.cpp
         test_song_keys.cpp

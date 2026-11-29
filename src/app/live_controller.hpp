@@ -2,14 +2,15 @@
 
 // What goes live. QML: ``session.live``.
 //
-// Putting content on the stacks (playSong, playBible, playImage, playVideo,
-// playAudio, playFreeform, selectServiceItem): each lands in its stack's
-// Preview when it has one, or with ``live`` straight on the outputs (the
-// operator's Shift+double-click). Each also takes a ``stack_id`` (a row
-// dropped on a stack's tab): empty, the content's own stack; one the session
-// does not have refuses. Moving a stack named by id
-// (the web remote's), and blank / freeze of the outputs (a stack's own are
-// StackController's). What a well shows of the focused stack, and moving
+// Putting content on the stacks (playSong, playBible, playImage,
+// playImageFolder, playVideo, playAudio, playFreeform, playWebPage,
+// playLiveSource, selectServiceItem): each lands in its stack's Preview when
+// it has one, or with ``live`` straight on the outputs (the operator's
+// Shift+double-click). Each also takes a ``stack_id`` (a row dropped on a
+// stack's tab): empty, the content's own stack; one the session does not
+// have refuses. The library tabs make what plays; this plays it. Moving a
+// stack named by id (the web remote's), and blank / freeze of the outputs (a
+// stack's own are StackController's). What a well shows of the focused stack, and moving
 // within it, is SideView's (``session.program``). Each change announces
 // liveChanged; the application reloads what follows and repaints. The web
 // remote drives the same calls (session_remote_bridge.cpp), inside
@@ -31,7 +32,9 @@ namespace seventhslide::app {
 
 class FreeformLibraryController;
 class LibraryController;
+class LiveLibraryController;
 class MediaController;
+class WebLibraryController;
 
 class LiveController : public QObject {
     Q_OBJECT
@@ -39,9 +42,11 @@ class LiveController : public QObject {
 
 public:
     LiveController(session::Session& session,
-                   LibraryController& library,
+                   const LibraryController& library,
                    FreeformLibraryController& freeform_library,
                    const MediaController& media,
+                   const WebLibraryController& web_library,
+                   const LiveLibraryController& live_library,
                    QObject* parent = nullptr);
 
     /// "song", "bible", "service", "freeform", "video", "audio", "image" or
@@ -92,6 +97,12 @@ public:
     Q_INVOKABLE bool playImage(const QString& filename,
                                bool live = false,
                                const QString& stack_id = QString());
+    /// Image folder ``folder_id`` from the library, from picture
+    /// ``start_index`` (0: its first).
+    Q_INVOKABLE bool playImageFolder(qint64 folder_id,
+                                     int start_index = 0,
+                                     bool live = false,
+                                     const QString& stack_id = QString());
     /// Play a library video live. No open service required.
     Q_INVOKABLE bool playVideo(const QString& filename,
                                bool loop = false,
@@ -102,6 +113,13 @@ public:
                                bool loop = false,
                                bool live = false,
                                const QString& stack_id = QString());
+    /// Web page ``page_id`` from the library.
+    Q_INVOKABLE bool playWebPage(qint64 page_id, bool live = false, const QString& stack_id = QString());
+    /// Live source ``name`` of ``kind``; a stream's ``name`` is its address.
+    Q_INVOKABLE bool playLiveSource(const QString& kind,
+                                    const QString& name,
+                                    bool live = false,
+                                    const QString& stack_id = QString());
     /// Standalone live bible from the current browse selection.
     Q_INVOKABLE bool playBible(int verse_start,
                                int verse_end,
@@ -142,10 +160,12 @@ private:
     void changed(bool rebuild_models) { emit liveChanged(rebuild_models); }
 
     session::Session& session_;
-    LibraryController& library_;
+    const LibraryController& library_;
     FreeformLibraryController& freeform_library_;
     /// Titles the library files played from it.
     const MediaController& media_;
+    const WebLibraryController& web_library_;
+    const LiveLibraryController& live_library_;
 };
 
 }  // namespace seventhslide::app

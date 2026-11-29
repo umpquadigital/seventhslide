@@ -13,11 +13,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
+#include "memory_rundown_rows.hpp"
 #include "fake_live_receiver.hpp"
 #include "fake_web_renderer.hpp"
 #include "freeform_thumb_cache.hpp"
 #include "glyphs.hpp"
 #include "live_library_controller.hpp"
+#include "rundown_controller.hpp"
 #include "media_thumb_cache.hpp"
 #include "refusals.hpp"
 #include "sample_library.hpp"
@@ -27,6 +29,7 @@
 #include "web_library_controller.hpp"
 
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -269,7 +272,7 @@ TEST_CASE("Bridge: an image row names its file, not its title", "[app][remote][b
     song.item_id = 2;
     song.item_type = "song";
     song.data = {{"title", "Hymn"}, {"lyrics", "[V1]\nOne"}, {"verse_order", "v1"}};
-    facade.library()->open_rundown(1, nlohmann::json::object(), {image, song});
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows({image, song}));
 
     const nlohmann::json items = bridge.section(Section::Service)["items"];
     REQUIRE(items.size() == 2);
@@ -289,7 +292,7 @@ TEST_CASE("Bridge: a rundown row sends exactly its wire fields", "[app][remote][
     Song song = demo_song();
     const auto song_id = facade.song_repo()->insert(song);
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library()->addSongToService(song_id));
+    REQUIRE(facade.rundown()->addSong(song_id));
 
     const nlohmann::json items = bridge.section(Section::Service)["items"];
     REQUIRE(items.size() == 1);
@@ -513,8 +516,9 @@ TEST_CASE("Bridge: the remote and the console keep their own stack tabs", "[app]
     const auto pinned_song = [](std::int64_t id, const char* title, const QString& stack) {
         return seventhslide::test::song_item_on_stack(id, title, stack.toStdString());
     };
-    facade.library()->open_rundown(1, nlohmann::json::object(),
-                                   {pinned_song(1, "Hymn", main), pinned_song(2, "Notice", lobby)});
+    facade.rundown()->open_rundown(
+        1, seventhslide::test::memory_rows({pinned_song(1, "Hymn", main),
+                                            pinned_song(2, "Notice", lobby)}));
     REQUIRE(facade.live()->selectServiceItem(0));
     REQUIRE(facade.live()->selectServiceItem(1));
     REQUIRE(facade.stacks()->focusedStackId() == lobby);
@@ -1265,6 +1269,40 @@ TEST_CASE("Bridge: closeService leaves no service open, and refuses when none is
     CHECK(fx.facade.openServiceId() == fx.lib.other_service);
 }
 
+TEST_CASE("Bridge: the remote adds to the library's service, and another rundown keeps its own rows",
+          "[app][remote][bridge][rundown]")
+{
+    SampleFixture fx;
+    const auto library_service = fx.facade.openServiceId();
+    REQUIRE(library_service >= 0);
+    const auto rows_before = fx.items().size();
+
+    // Another rundown over the same library, with a service of its own open
+    // and worked from the console: the two share nothing but the library.
+    seventhslide::layout::ApproxTextMeasurer measurer;
+    seventhslide::session::Session other_session(measurer);
+    seventhslide::app::RundownController other(other_session, *fx.facade.library(),
+                                               *fx.facade.media(), *fx.facade.freeformLibrary(),
+                                               *fx.facade.webLibrary(), *fx.facade.liveLibrary());
+    const auto other_service = fx.facade.service_repo()->create_service("Rehearsal");
+    REQUIRE(other.openService(other_service));
+    REQUIRE(other.addDivider(QStringLiteral("From the console")));
+
+    REQUIRE(fx.run(Command::AddDividerToService, {{"title", "From the phone"}}));
+    REQUIRE(fx.run(Command::AddSongToService, {{"songId", fx.lib.first_song}}));
+
+    // The library's service has the remote's rows; the other rundown has its
+    // own alone, in the session and in the library.
+    CHECK(fx.facade.openServiceId() == library_service);
+    const auto titles = fx.titles();
+    REQUIRE(titles.size() == rows_before + 2);
+    CHECK(titles[rows_before] == "From the phone");
+    CHECK(titles[rows_before + 1] == "Amazing Grace");
+    REQUIRE(other_session.service_items().size() == 1);
+    CHECK(other_session.service_items().front().title() == "From the console");
+    CHECK(fx.facade.service_repo()->list_items(other_service).size() == 1);
+}
+
 TEST_CASE("Bridge: the add commands put library content in the open service",
           "[app][remote][bridge][other-clients]")
 {
@@ -1800,7 +1838,7 @@ TEST_CASE("Bridge: a side names the Preview for moving through it and its media"
 
     // Video cued: its transport drives the Preview's, and the Program has none.
     REQUIRE(fx.facade.library()->createService(QStringLiteral("Media")) > 0);
-    REQUIRE(fx.facade.media()->addVideoToService(QStringLiteral("clip.mp4")));
+    REQUIRE(fx.facade.rundown()->addVideo(QStringLiteral("clip.mp4")));
     REQUIRE(fx.facade.live()->selectServiceItem(0));
     REQUIRE(fx.preview().has_transport());
     CHECK_FALSE(bridge.invoke(Command::VideoPlay, nlohmann::json::object()).ok);

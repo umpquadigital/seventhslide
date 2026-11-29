@@ -7,10 +7,6 @@
 #include "store_problems.hpp"
 #include "qvariant_json.hpp"
 
-#include <seventhslide/db/config_repository.hpp>
-#include <seventhslide/db/database.hpp>
-#include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -32,10 +28,12 @@
 namespace seventhslide::app {
 
 OutputSettingsController::OutputSettingsController(session::Session& session,
+                                                   IShowSetup& setup,
                                                    OpenLibrary& library,
                                                    QObject* parent)
     : QObject(parent)
     , session_(session)
+    , setup_(setup)
     , library_(library)
 {
 }
@@ -131,18 +129,12 @@ try {
     }
     QString fitted;
     try {
-        // The decks keyed to the output and the outputs, saved once, in one
-        // transaction: a failure part-way leaves the library as it was.
-        std::optional<db::Transaction> tx;
-        if (auto* db = library_.database()) {
-            tx.emplace(*db);
-        }
+        // Saved once: an output whose canvas changed goes with what is laid
+        // out on it, or neither does.
         if (model::output_canvas(outputs[index]) != model::output_canvas(before[index])) {
             fitted = fit_to_canvas(outputs, index);
-        }
-        save_outputs();
-        if (tx) {
-            tx->commit();
+        } else {
+            save_outputs();
         }
     } catch (const std::exception&) {
         outputs = std::move(before);
@@ -161,9 +153,7 @@ try {
 
 void OutputSettingsController::save_outputs() const
 {
-    if (save_outputs_) {
-        save_outputs_();
-    }
+    setup_.save_outputs(session_.outputs());
 }
 
 QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>& outputs,
@@ -182,23 +172,9 @@ QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>
             }
         }
     }
-    // Every deck keyed to the output, in the caller's transaction.
-    int items = 0;
-    if (auto* db = library_.database()) {
-        db::FreeformRepository repo(*db);
-        for (auto& item : repo.list_items()) {
-            if (!freeform::document_has_deck(item.document, oc.id)) {
-                continue;
-            }
-            auto doc = freeform::load_document(item.document, item.name);
-            if (!doc || !freeform::resize_output_deck(*doc, oc.id, canvas)) {
-                continue;
-            }
-            item.document = doc->to_json();
-            repo.update_item(item);
-            ++items;
-        }
-    }
+    // What the show keeps laid out for the output goes with the outputs, or
+    // neither does.
+    const int items = setup_.save_outputs_fitted(outputs, oc.id, canvas);
     if (themes == 0 && items == 0) {
         return {};
     }
@@ -266,9 +242,16 @@ try {
         return {{QStringLiteral("error"),
                  tr("A library may have at most %1 outputs.").arg(model::k_max_outputs)}};
     }
+    auto before = outputs;
     outputs.push_back(theme::new_output(name.toStdString(), outputs));
     const auto created = QString::fromStdString(outputs.back().name);
-    save_outputs();
+    try {
+        save_outputs();
+    } catch (const std::exception& ex) {
+        // Not kept: the outputs stay as they were.
+        outputs = std::move(before);
+        return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+    }
     emit outputsEdited();
     return {{QStringLiteral("name"), created}};
 } catch (const std::exception& ex) {
@@ -315,7 +298,7 @@ try {
         windows_->remove_output(QString::fromStdString(output_id));
     }
     auto* destinations = library_.destination_store();
-    const auto& library_id = library_.destinations_library_id();
+    const auto library_id = setup_.store_key();
     if (destinations != nullptr && !library_id.empty()
         && !destinations->remove_output(library_id, output_id)) {
         if (const auto why = store_write_failure(
@@ -364,7 +347,7 @@ try {
         return tr("One output is always on");
     }
     auto* store = library_.destination_store();
-    const auto& library_id = library_.destinations_library_id();
+    const auto library_id = setup_.store_key();
     if (store != nullptr && !library_id.empty()
         && !store->set_output_on(library_id, output_id, on)) {
         if (const auto why = store_write_failure(

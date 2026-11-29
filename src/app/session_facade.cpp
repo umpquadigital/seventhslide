@@ -36,6 +36,7 @@
 #include "pointer_confinement.hpp"
 #include "profile_controller.hpp"
 #include "qvariant_json.hpp"
+#include "rundown_controller.hpp"
 #include "service_item_model.hpp"
 #include "service_thumbs.hpp"
 #include "stack_controller.hpp"
@@ -92,32 +93,35 @@ SessionFacade::SessionFacade(QObject* parent)
           this))
     , updates_(std::make_unique<AppUpdater>(this))
     , fonts_(std::make_unique<FontController>(open_library_, previews_, this))
-    , service_items_(std::make_unique<ServiceItemModel>(session_, this))
     , outputs_model_(std::make_unique<OutputListModel>(session_, false, this))
     , outputs_on_model_(std::make_unique<OutputListModel>(session_, true, this))
     , program_(std::make_unique<SideView>(session_, session::StackSide::Program, this))
     , preview_(std::make_unique<SideView>(session_, session::StackSide::Preview, this))
-    , themes_(std::make_unique<ThemeController>(session_, open_library_, previews_, this))
+    , themes_(std::make_unique<ThemeController>(session_, library_setup_, open_library_, previews_,
+                                                this))
     , destinations_(std::make_unique<DestinationsController>(session_, this))
-    , library_(std::make_unique<LibraryController>(session_, this))
-    , media_(std::make_unique<MediaController>(open_library_, session_, *library_, this))
-    , freeform_library_(std::make_unique<FreeformLibraryController>(open_library_, session_,
-                                                                    previews_, *library_, this))
-    , web_library_(std::make_unique<WebLibraryController>(session_, *library_, open_library_, this))
+    , library_(std::make_unique<LibraryController>(this))
+    , media_(std::make_unique<MediaController>(open_library_, this))
+    , freeform_library_(std::make_unique<FreeformLibraryController>(
+          open_library_, session_, previews_, [this] { return live_freeform_documents(); }, this))
+    , web_library_(std::make_unique<WebLibraryController>(open_library_, this))
     , web_sources_(std::make_unique<WebSources>(session_, &mixer_->engine().mixer(), this))
-    , live_library_(std::make_unique<LiveLibraryController>(session_, *library_, open_library_, this))
+    , live_library_(std::make_unique<LiveLibraryController>(open_library_, this))
     , live_sources_(std::make_unique<LiveSources>(session_, &mixer_->engine().mixer(), this))
+    , rundown_(std::make_unique<RundownController>(session_, *library_, *media_, *freeform_library_,
+                                                   *web_library_, *live_library_, this))
     , slide_edit_(std::make_unique<SlideEditSession>(session_, previews_, *freeform_library_,
                                                      *themes_, this))
-    , stack_ctl_(std::make_unique<StackController>(session_, open_library_, this))
+    , stack_ctl_(std::make_unique<StackController>(session_, library_setup_, open_library_, this))
     , profile_ctl_(std::make_unique<ProfileController>(open_library_, this))
     , library_reg_(std::make_unique<LibraryRegistryController>(open_library_, *this, this))
-    , output_settings_(std::make_unique<OutputSettingsController>(session_, open_library_, this))
+    , output_settings_(std::make_unique<OutputSettingsController>(session_, library_setup_,
+                                                                  open_library_, this))
     , playback_(std::make_unique<PlaybackController>(session_, open_library_,
                                                      mixer_->engine().mixer(),
                                                      this))
     , live_(std::make_unique<LiveController>(session_, *library_, *freeform_library_, *media_,
-                                             this))
+                                             *web_library_, *live_library_, this))
     , output_previews_(std::make_unique<OutputPreviewController>(session_, *playback_,
                                                                  open_library_, previews_,
                                                                  this))
@@ -186,9 +190,18 @@ db::MediaRepository* SessionFacade::media_repo() noexcept
     return media_->media_repo();
 }
 
-model::OutputConfig SessionFacade::make_default_main()
+std::vector<nlohmann::json> SessionFacade::live_freeform_documents() const
 {
-    return theme::new_output("Main", {});
+    std::vector<nlohmann::json> documents;
+    for (const auto& stack : session_.stacks()) {
+        for (const auto side : {session::StackSide::Program, session::StackSide::Preview}) {
+            const auto* runtime = stack.side(side);
+            if (runtime != nullptr && runtime->content_kind() == model::ContentKind::Freeform) {
+                documents.push_back(runtime->freeform().document.to_json());
+            }
+        }
+    }
+    return documents;
 }
 
 void SessionFacade::wire_side(SideView& side)
@@ -216,11 +229,7 @@ void SessionFacade::wire_controllers()
         using Controller = std::remove_reference_t<decltype(controller)>;
         connect(&controller, &Controller::liveChanged, this, &SessionFacade::after_mutation);
     };
-    follow_live(*library_);
-    follow_live(*media_);
-    follow_live(*freeform_library_);
-    follow_live(*web_library_);
-    follow_live(*live_library_);
+    follow_live(*rundown_);
     follow_live(*stack_ctl_);
     follow_live(*live_);
     // A take traded a stack's sides; after_mutation says so for the focused
@@ -235,11 +244,10 @@ void SessionFacade::wire_controllers()
             &SessionFacade::apply_profile_switch);
 
     // The outputs were edited in place (a theme, a name, the order): the
-    // controllers save them through this, and once saved, what is live is
-    // rebuilt. Switching one on or off is this computer's alone, and the
-    // session has rebuilt for it. Destinations change only how they are shown.
-    themes_->set_save_outputs([this] { save_outputs(); });
-    output_settings_->set_save_outputs([this] { save_outputs(); });
+    // controllers keep them through the library show's setup, and once kept,
+    // what is live is rebuilt. Switching one on or off is this computer's
+    // alone, and the session has rebuilt for it. Destinations change only how
+    // they are shown.
     connect(themes_.get(), &ThemeController::outputsEdited, this,
             &SessionFacade::rebuild_after_outputs_edited);
     connect(output_settings_.get(), &OutputSettingsController::outputsEdited, this,
@@ -261,6 +269,7 @@ void SessionFacade::wire_controllers()
         connect(&controller, &Controller::errorOccurred, this, &SessionFacade::errorOccurred);
     };
     report_errors(*library_);
+    report_errors(*rundown_);
     report_errors(*media_);
     report_errors(*freeform_library_);
     report_errors(*web_library_);
@@ -305,7 +314,7 @@ void SessionFacade::wire_controllers()
         for (auto* side : sides()) {
             side->reload_lines();
         }
-        service_items_->notify_selection_changed();
+        rundown_->items()->notify_selection_changed();
         emit focusedStackChanged();
     });
 
@@ -323,6 +332,28 @@ void SessionFacade::wire_controllers()
     // let go of the outgoing library's files.
     connect(library_reg_.get(), &LibraryRegistryController::profilesChanged, profile_ctl_.get(),
             &ProfileController::profilesChanged);
+    // The library tabs touch no show. What changes in the library that a
+    // show holds a copy of, or plays, reaches the show from here.
+    // A service made in the library opens in the library show.
+    connect(library_.get(), &LibraryController::serviceCreated, this,
+            [this](qint64 service_id) { (void)rundown_->openService(service_id); });
+    connect(library_.get(), &LibraryController::serviceChanged, this,
+            [this](qint64 service_id) { rundown_->service_changed(service_id); });
+    connect(library_.get(), &LibraryController::serviceDeleted, this,
+            [this](qint64 service_id) { rundown_->service_deleted(service_id); });
+    connect(rundown_.get(), &RundownController::serviceOpened, this,
+            [this] { library_->set_open_service(rundown_->service_id()); });
+    connect(media_.get(), &MediaController::audioFileFadesChanged, this,
+            [this] { session_.set_audio_file_fades(media_->audio_file_fades()); });
+    connect(media_.get(), &MediaController::filesReplaced, this, [this] { (void)rundown_->reload(); });
+    connect(freeform_library_.get(), &FreeformLibraryController::documentSaved, this,
+            [this](qint64 freeform_id, const freeform::Document& stored) {
+                // What shows the item live shows what was stored, in place.
+                if (session_.refresh_freeform(
+                        FreeformLibraryController::live_content(freeform_id, stored))) {
+                    after_mutation(true);
+                }
+            });
     // What is live says what of it is still on its way, as that changes.
     connect(media_.get(), &MediaController::arrivalsChanged, this, &SessionFacade::follow_live_arrivals);
     connect(library_reg_.get(), &LibraryRegistryController::librarySwitching, media_.get(),
@@ -483,11 +514,11 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     open_library_.set_last_error({});
 
     auto& database = open_library_.open(std::move(db));
-    // The outputs this computer keeps for it are kept by the library opening,
+    // What this computer keeps for it is kept under the library opening,
     // not the active one, which a switch may be changing. One opened without
     // its entry (tests) is taken as the active one.
     const auto* registry = open_library_.registry();
-    open_library_.set_destinations_library_id(
+    library_setup_.set_store_key(
         !library_id.empty() || registry == nullptr ? library_id : registry->active_id());
     // Before anything is written to it: a library this computer only views
     // takes no write, the repairs below included.
@@ -504,7 +535,7 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     freeform_library_->prune_own_media();
 
     // Outputs first: the profile service keys its first snapshot by output id.
-    session_.set_outputs(load_library_outputs(made_now));
+    session_.set_outputs(library_setup_.load_outputs(made_now));
     load_outputs_off();
     open_library_.start_profiles(*song_repo(), session_.outputs());
 
@@ -512,9 +543,9 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     load_app_settings();
     library_->refresh_services();
     refresh_library();
-    // The stacks and outputs are the library's now. A database not in the
-    // registry (tests) has no id, and its mixer is not kept.
-    mixer_->open_library(library_id);
+    // The stacks and outputs are the library's now. A database opened with no
+    // registry (tests) has no key, and its mixer is not kept.
+    mixer_->open_library(library_setup_.store_key());
     after_mutation(true);
     load_output_destinations();
     restore_output_windows();
@@ -664,7 +695,7 @@ void SessionFacade::close_library()
 
     // Drop live content first - mpv still holds files under the outgoing media root.
     session_.clear_all_stacks();
-    session_.open_service(std::nullopt, {}, {});
+    rundown_->clear();
     playback_->sync_backends();
     playback_->sync_background_video({});
     web_sources_->sync();
@@ -677,6 +708,8 @@ void SessionFacade::close_library()
 void SessionFacade::release_library()
 {
     const bool was_read_only = open_library_.read_only();
+    // Its rows are the closing database's.
+    rundown_->clear();
     open_library_.stop_profiles();
     library_->detach();
     media_->detach();
@@ -720,10 +753,7 @@ void SessionFacade::set_read_only(bool read_only)
 void SessionFacade::write_open_repairs()
 {
     try {
-        if (outputs_unwritten_) {
-            save_outputs();
-            outputs_unwritten_ = false;
-        }
+        library_setup_.write_repairs(session_.outputs());
         open_library_.seed_profiles();
         profile_ctl_->refresh();
     } catch (const std::exception& ex) {
@@ -750,7 +780,7 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
     const bool themes_changed = touched({"outputs", "app_settings", "style_profiles"});
     if (themes_changed) {
         // Held here and written back whole: read again before any save.
-        session_.set_outputs(load_library_outputs(false));
+        session_.set_outputs(library_setup_.load_outputs());
         load_outputs_off();
         load_app_settings();
         themes_->library_changed();
@@ -786,7 +816,7 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         library_->refresh_services();
         // The rundown open, as it is now (unless it went).
         if (const auto open = openServiceId(); open >= 0) {
-            library_->openService(open);
+            rundown_->openService(open);
         }
     }
     after_mutation(true);
@@ -871,38 +901,6 @@ void SessionFacade::apply_profile_switch()
     themes_->library_changed();
     after_mutation(true);
     profile_ctl_->refresh();
-}
-
-std::vector<model::OutputConfig> SessionFacade::load_library_outputs(bool made_now)
-{
-    auto* config = open_library_.config();
-    auto outputs = config->load_outputs();
-    // Only a library made here from nothing starts with an output. One that
-    // has none keeps none: a library joined from another computer gets the
-    // others' outputs as they arrive, and one made here would go to them all.
-    bool changed = false;
-    if (made_now && outputs.empty()) {
-        outputs.push_back(make_default_main());
-        changed = true;
-    }
-    // A library this computer only views is put right here and not written:
-    // the computers that edit it write it.
-    changed = prepare_outputs(outputs) || changed;
-    outputs_unwritten_ = changed && open_library_.read_only();
-    if (changed && !outputs_unwritten_) {
-        config->save_outputs(outputs);
-    }
-    return outputs;
-}
-
-bool SessionFacade::prepare_outputs(std::vector<model::OutputConfig>& outputs)
-{
-    bool changed = model::trim_outputs(outputs);
-    changed = model::ensure_output_ids(outputs) || changed;
-    for (auto& oc : outputs) {
-        changed = theme::seed_default_themes(oc) || changed;
-    }
-    return changed;
 }
 
 namespace {
@@ -1016,7 +1014,7 @@ void SessionFacade::apply_app_settings_live(bool rebuild)
 {
     const auto& settings = open_library_.settings();
     session_.set_ccli_licence_number(settings.ccli_licence_number);
-    session_.set_theme_priority(settings.theme_priority);
+    session_.set_theme_priority(library_setup_.theme_priority());
     stack_ctl_->apply_settings();
     if (rebuild) {
         session_.rebuild();

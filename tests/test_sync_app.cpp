@@ -3066,8 +3066,8 @@ TEST_CASE("A sync leaves the lists where they are scrolled", "[syncapp]")
 
     // The same for the rundown open.
     const auto service = std::stoll(laptop.text("SELECT id FROM services"));
-    REQUIRE(laptop.facade.library()->openService(service));
-    auto* items = laptop.facade.serviceItems();
+    REQUIRE(laptop.facade.rundown()->openService(service));
+    auto* items = laptop.facade.rundown()->items();
     const auto item_rows = items->rowCount();
     QSignalSpy item_resets(items, &QAbstractItemModel::modelReset);
     church.db().exec("INSERT INTO service_items (service_id, order_num, item_type) "

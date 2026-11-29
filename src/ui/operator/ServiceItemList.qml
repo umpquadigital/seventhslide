@@ -24,7 +24,7 @@ ListView {
         anchors.fill: parent
         anchors.margins: 6
         clip: true
-        model: itemList.panel.session ? itemList.panel.session.serviceItems : null
+        model: itemList.panel.session ? itemList.panel.session.rundown.items : null
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
         interactive: !itemList.panel.itemSelection.marqueeActive && !itemList.dragActive

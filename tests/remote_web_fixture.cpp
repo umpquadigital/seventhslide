@@ -131,7 +131,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
 
     // Scripture on the second stack, as a lower third: playing the song and
     // then the reading puts something on both.
-    auto* library = facade.library();
+    auto* rundown = facade.rundown();
     qint64 reading = -1;
     for (const auto& item : facade.service_repo()->list_items(lib.service)) {
         if (item.item_type == seventhslide::model::k_item_type_bible) {
@@ -139,15 +139,15 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
         }
     }
     REQUIRE(reading > 0);
-    REQUIRE(library->set_service_item_stack(reading, QString::fromStdString(second_stack))
+    REQUIRE(rundown->set_item_stack(reading, QString::fromStdString(second_stack))
                 .isEmpty());
 
     // Audio and video in a service of their own, so the sample's rundown stays
     // as it is.
-    const auto media_service = library->createService(QStringLiteral("Media"));
+    const auto media_service = facade.library()->createService(QStringLiteral("Media"));
     REQUIRE(media_service > 0);
-    REQUIRE(facade.media()->addAudioToService(QStringLiteral("Tone.wav")));
-    REQUIRE(facade.media()->addVideoToService(QStringLiteral("clip.mp4")));
+    REQUIRE(rundown->addAudio(QStringLiteral("Tone.wav")));
+    REQUIRE(rundown->addVideo(QStringLiteral("clip.mp4")));
 
     // A stream on the Live tab: kept by the library, so it is listed with no
     // network to look on. (The sample library has the Browser tab's pages.)

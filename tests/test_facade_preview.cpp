@@ -171,10 +171,10 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.rundown()->addImageFolder(static_cast<qint64>(folder_id)));
     REQUIRE(facade.stacks()->setStackPreview(facade.stacks()->focusedStackId(), true).isEmpty());
 
-    auto* rows = facade.serviceItems();
+    auto* rows = facade.rundown()->items();
     const auto role = [rows](int r) { return rows->data(rows->index(0), r).toBool(); };
 
     // Cued at its third picture: in the Preview, and marked so.

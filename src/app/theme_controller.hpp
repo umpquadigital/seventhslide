@@ -7,9 +7,9 @@
 // showing them - the designer's draft frame, the gallery thumbnail cache, and
 // the revisions QML binds to so thumbs refresh.
 //
-// Themes live on the session's outputs. Edits change them in place, save them
-// through the hook the application gives (set_save_outputs), and then emit
-// outputsEdited, on which the application rebuilds what is live. A file a theme
+// Themes live on the session's outputs. Edits change them in place, keep them
+// as the show's through its setup (IShowSetup), and then emit outputsEdited,
+// on which the application rebuilds what is live. A file a theme
 // no longer names is deleted only once the outputs without it are saved. Owned
 // theme assets go under the open library's media folder; previews render with
 // the shared PreviewResources.
@@ -19,6 +19,7 @@
 #include "preview_job.hpp"
 #include "open_library.hpp"
 #include "preview_resources.hpp"
+#include "show_setup.hpp"
 
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -67,7 +68,10 @@ class ThemeController : public QObject {
     Q_PROPERTY(double assetCopyProgress READ assetCopyProgress NOTIFY assetCopyChanged)
 
 public:
+    /// The themes of ``session``'s outputs, kept through ``setup``. Their
+    /// files are under ``library``'s media folder.
     ThemeController(session::Session& session,
+                    IShowSetup& setup,
                     OpenLibrary& library,
                     PreviewResources& previews,
                     QObject* parent = nullptr);
@@ -209,11 +213,6 @@ public:
         on_its_way_ = std::move(on_its_way);
     }
 
-    /// Saves the session's outputs, as they are now, to the open library;
-    /// throws when it cannot. Every edit saves through it before
-    /// ``outputsEdited``.
-    void set_save_outputs(std::function<void()> save) { save_outputs_ = std::move(save); }
-
     /// A theme library changed underneath - here, or by a profile switch.
     /// Drops the cached thumbs and bumps ``libraryRevision``.
     void library_changed();
@@ -248,7 +247,9 @@ private:
     [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size) const;
     [[nodiscard]] const model::OutputConfig* find_output(const QString& name) const;
     [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& name);
-    /// Save the outputs through ``save_outputs_``; throws when that fails.
+    /// Keep the session's outputs, as they are now, as the show's; throws
+    /// when they cannot be kept. Every edit saves through it before
+    /// ``outputsEdited``.
     void save_outputs() const;
     /// ``save_outputs`` after an edit of ``oc``. Empty when saved; otherwise
     /// why not, with ``oc`` put back as ``before``.
@@ -279,10 +280,10 @@ private:
                                            const std::vector<std::string>& held) const;
 
     session::Session& session_;
+    IShowSetup& setup_;
     OpenLibrary& library_;
     PreviewResources& previews_;
     std::function<bool(const std::string& path)> on_its_way_;
-    std::function<void()> save_outputs_;
     void apply_designer_elements(nlohmann::json& style) const;
 
     std::vector<const ElementDraftSource*> designers_;

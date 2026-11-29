@@ -70,32 +70,31 @@ QVariantMap stack_def_map(const model::StackDef& s, bool preview)
 
 } // namespace
 
-StackController::StackController(session::Session& session, OpenLibrary& library, QObject* parent)
+StackController::StackController(session::Session& session,
+                                 IShowSetup& setup,
+                                 OpenLibrary& library,
+                                 QObject* parent)
     : QObject(parent)
     , session_(session)
+    , setup_(setup)
     , library_(library)
 {
 }
 
-QString StackController::commit(const model::StackMutationResult& result)
+QString StackController::commit(const model::StackMutationResult& result, const ShowStacks& stacks)
 {
     if (!result.ok) {
         return QString::fromStdString(result.message);
     }
-    return persist();
+    return persist(stacks);
 }
 
-QString StackController::persist()
+QString StackController::persist(const ShowStacks& stacks)
 {
-    if (auto* repo = library_.config()) {
-        try {
-            repo->set_setting(std::string(model::k_setting_stacks),
-                              nlohmann::json(library_.settings().stacks));
-            repo->set_setting(std::string(model::k_setting_stack_type_defaults),
-                              library_.settings().stack_type_defaults.to_json());
-        } catch (const std::exception& ex) {
-            return report_entry_error(__func__, ex);
-        }
+    try {
+        setup_.save_stacks(stacks);
+    } catch (const std::exception& ex) {
+        return report_entry_error(__func__, ex);
     }
     apply_settings();
     emit appSettingsChanged();
@@ -135,8 +134,8 @@ void StackController::refresh_state()
 
 void StackController::apply_settings()
 {
-    session_.set_stacks(library_.settings().stacks,
-                        library_.settings().stack_type_defaults);
+    const auto stacks = setup_.stacks();
+    session_.set_stacks(stacks.defs, stacks.type_defaults);
     apply_previews();
     // A removed stack must not leave a timer running against an id that is gone.
     if (session_.prune_auto_advance()) {
@@ -148,7 +147,7 @@ void StackController::apply_settings()
 void StackController::apply_previews()
 {
     auto* store = library_.console_store();
-    const auto library_id = console_library_id();
+    const auto library_id = console_key();
     if (store == nullptr || library_id.empty()) {
         return;
     }
@@ -162,11 +161,9 @@ void StackController::apply_previews()
     (void)session_.set_preview_stacks(store->preview_stacks(library_id));
 }
 
-std::string StackController::console_library_id() const
+std::string StackController::console_key() const
 {
-    const auto* registry = library_.registry();
-    return registry != nullptr && library_.console_store() != nullptr ? registry->active_id()
-                                                                      : std::string{};
+    return library_.console_store() != nullptr ? setup_.store_key() : std::string{};
 }
 
 QVariantList StackController::stacks() const
@@ -304,42 +301,48 @@ bool StackController::toggleStackFreeze(const QString& stack_id)
 
 QString StackController::addStack(const QString& name, const QString& icon)
 try {
-    return commit(model::add_stack(library_.settings().stacks,
-                                   name.isEmpty() ? "Stack" : name.toStdString(),
-                                   icon.toStdString()));
+    auto stacks = setup_.stacks();
+    const auto result = model::add_stack(stacks.defs, name.isEmpty() ? "Stack" : name.toStdString(),
+                                         icon.toStdString());
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::removeStack(const QString& stack_id)
 try {
-    if (!model::find_stack(library_.settings().stacks, stack_id.toStdString())) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
-    return commit(model::remove_stack(library_.settings().stacks, stack_id.toStdString(),
-                                      library_.settings().stack_type_defaults));
+    const auto result =
+        model::remove_stack(stacks.defs, stack_id.toStdString(), stacks.type_defaults);
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::renameStack(const QString& stack_id, const QString& name)
 try {
-    if (!model::find_stack(library_.settings().stacks, stack_id.toStdString())) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
-    return commit(model::rename_stack(library_.settings().stacks, stack_id.toStdString(),
-                                      name.toStdString()));
+    const auto result = model::rename_stack(stacks.defs, stack_id.toStdString(), name.toStdString());
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::setStackIcon(const QString& stack_id, const QString& icon)
 try {
-    if (!model::find_stack(library_.settings().stacks, stack_id.toStdString())) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
-    return commit(model::set_stack_icon(library_.settings().stacks, stack_id.toStdString(),
-                                        icon.toStdString()));
+    const auto result =
+        model::set_stack_icon(stacks.defs, stack_id.toStdString(), icon.toStdString());
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -347,12 +350,14 @@ try {
 QString StackController::reorderStacks(const QVariantList& ordered_ids)
 try {
     const auto ids = ids_from_list(ordered_ids);
+    auto stacks = setup_.stacks();
     for (const auto& id : ids) {
-        if (!model::find_stack(library_.settings().stacks, id)) {
+        if (!model::find_stack(stacks.defs, id)) {
             return refusal::stack_gone();
         }
     }
-    return commit(model::reorder_stacks(library_.settings().stacks, ids));
+    const auto result = model::reorder_stacks(stacks.defs, ids);
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -367,7 +372,7 @@ try {
     if (stack->preview.has_value() == on) {
         return {};
     }
-    if (const auto library_id = console_library_id(); !library_id.empty()) {
+    if (const auto library_id = console_key(); !library_id.empty()) {
         auto* store = library_.console_store();
         if (!store->set_stack_preview(library_id, id, on)) {
             if (!store->store_file().refusing()) {
@@ -405,9 +410,10 @@ bool StackController::previewCued(const QString& stack_id) const
 QVariantMap StackController::stackTypeDefaults() const
 {
     QVariantMap out;
+    const auto stacks = setup_.stacks();
     for (const auto key : model::k_stack_type_keys) {
         out.insert(QString::fromUtf8(key),
-                   QString::fromStdString(library_.settings().stack_type_defaults.for_type(key)));
+                   QString::fromStdString(stacks.type_defaults.for_type(key)));
     }
     return out;
 }
@@ -419,33 +425,34 @@ try {
         return tr("That is not a kind of content a stack receives.");
     }
     const auto id = stack_id.trimmed().toStdString();
-    if (!model::find_stack(library_.settings().stacks, id)) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, id)) {
         return refusal::stack_gone();
     }
-    if (library_.settings().stack_type_defaults.for_type(key) == id) {
+    if (stacks.type_defaults.for_type(key) == id) {
         return {};
     }
-    library_.settings().stack_type_defaults.for_type(key) = id;
-    return persist();
+    stacks.type_defaults.for_type(key) = id;
+    return persist(stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::fallbackStackId() const
 {
-    return QString::fromStdString(model::fallback_stack_id(library_.settings().stacks));
+    return QString::fromStdString(model::fallback_stack_id(setup_.stacks().defs));
 }
 
 QString StackController::releaseStackTypeDefault(const QString& type_key, const QString& stack_id)
 try {
-    auto& settings = library_.settings();
-    const auto r = model::release_type_default(settings.stack_type_defaults, settings.stacks,
+    auto stacks = setup_.stacks();
+    const auto r = model::release_type_default(stacks.type_defaults, stacks.defs,
                                                type_key.trimmed().toStdString(),
                                                stack_id.trimmed().toStdString());
     if (!r.ok) {
         return QString::fromStdString(r.message);
     }
-    return persist();
+    return persist(stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
