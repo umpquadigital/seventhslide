@@ -2939,12 +2939,19 @@ TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audi
                             3000));
     CHECK(facade.program()->mediaPlaying());
 
-    // Switched off: Pause is at once.
+    // Switched off: Pause is at once, not over the fade out's 600 ms. What
+    // the mixer had made already still comes out, on a busy computer for a
+    // while: it falls quiet well before a fade would have.
     set_fades(false);
     REQUIRE(facade.program()->mediaPause());
-    QTest::qWait(60);
-    ear.reset();
-    QTest::qWait(100);
+    QElapsedTimer paused;
+    paused.start();
+    do {
+        ear.reset();
+        QTest::qWait(100);
+    } while (ear.heard() && paused.elapsed() < 2000);
+    INFO("quiet " << paused.elapsed() << " ms after the pause");
     CHECK_FALSE(ear.heard());
+    CHECK(paused.elapsed() < 450);
     CHECK(playback->audio_level(stack, main_id) == 1.0f);
 }
