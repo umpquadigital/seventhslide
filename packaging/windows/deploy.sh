@@ -34,6 +34,11 @@ fi
 "$windeployqt" --release --no-compiler-runtime \
     --qmldir "$source_dir/src/ui" --qmldir "$source_dir/src/app" \
     "$out/seventhslide.exe"
+# The library is SQLite: windeployqt brings every SQL driver MSYS2 has
+# (Firebird, MariaDB, PostgreSQL, ODBC), whose client libraries it has not.
+if [ -d "$out/sqldrivers" ]; then
+    find "$out/sqldrivers" -type f -iname '*.dll' ! -iname 'qsqlite.dll' -delete
+fi
 
 # What ldd finds in MSYS2's folder, beside the program, until a pass finds
 # nothing new: a plugin's DLLs are looked for there too.
@@ -52,9 +57,12 @@ while :; do
     [ "$added" -eq 0 ] && break
 done
 
-# Anything still named but missing would stop the program at start.
+# Anything still named but missing would stop the program at start. The
+# Universal C Runtime's API sets (api-ms-win-*, ext-ms-win-*) are Windows'
+# own, there since Windows 10, and resolved by its loader, not ldd.
 missing=$(find "$out" -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0 \
-    | xargs -0 -n 1 ldd 2>/dev/null | grep -i 'not found' | sort -u || true)
+    | xargs -0 -n 1 ldd 2>/dev/null | grep -i 'not found' \
+    | grep -viE '^[[:space:]]*(api|ext)-ms-win-' | sort -u || true)
 if [ -n "$missing" ]; then
     echo "deploy.sh: these are still missing:" >&2
     echo "$missing" >&2
