@@ -76,6 +76,9 @@
 // makes the copy, as a record it sends: the one whose change here wins over
 // an arriving one it had not seen (it copies the arriving version), or the
 // one whose sent change loses to such an arriving one (it copies its own).
+// A field changed on both that is no reason for a copy (a song's playing
+// key and capo, ``k_sync_latest_wins``) takes the later change, as in other
+// tables; a copy is made only when another field differs too.
 //
 // A list of words (a service's or Freeform document's tags, a song's topics)
 // changed on two computers at once keeps both changes: a change carries the

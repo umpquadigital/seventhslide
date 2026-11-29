@@ -2,6 +2,7 @@
 
 #include "seventhslide/json/read.hpp"
 #include <seventhslide/model/rich_text.hpp>
+#include "seventhslide/music/transpose.hpp"
 #include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/word_list.hpp"
 
@@ -46,6 +47,9 @@ nlohmann::json Song::to_json() const
         {"ccli_song_number", ccli_song_number},
         {"show_copyright", show_copyright},
         {"key", key},
+        {"transpose", transpose},
+        {"capo", capo},
+        {"play_spelling", music::spelling_name(play_spelling)},
         {"meter", meter},
         {"topics", topics},
         {"comments", comments},
@@ -73,6 +77,9 @@ Song Song::from_json(const nlohmann::json& j)
     s.ccli_song_number = util::trim(str_or(j, "ccli_song_number"));
     s.show_copyright = bool_or(j, "show_copyright", false);
     s.key = util::trim(str_or(j, "key"));
+    s.transpose = music::transpose_amount(int_or(j, "transpose", 0));
+    s.capo = music::capo_fret(int_or(j, "capo", 0));
+    s.play_spelling = music::spelling_named(str_or(j, "play_spelling"));
     s.meter = util::trim(str_or(j, "meter"));
     s.topics = normalize_song_topics(json::strings_or_empty(j, "topics"));
     s.comments = str_or(j, "comments");

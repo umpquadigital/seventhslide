@@ -449,10 +449,11 @@ void plan_parts(SongStep& step,
  * slide on one, two on another). An output with room shows a split line whole
  * and holds it across the parts' rows. A line only some outputs show (chords
  * with no words, where chords are hidden) keeps its row; the others stay on
- * their slide for it.
+ * their slide for it. Every chord is moved as ``chords`` says.
  */
 [[nodiscard]] std::vector<SongStep> read_song(const parse::LyricsBlocks& blocks,
-                                              const std::vector<LineLayoutCtx>& lays)
+                                              const std::vector<LineLayoutCtx>& lays,
+                                              const music::Transposition& chords)
 {
     std::vector<SongStep> steps;
     for (std::size_t v = 0; v < blocks.verses.size(); ++v) {
@@ -479,7 +480,10 @@ void plan_parts(SongStep& step,
                 lyric.words = layout::StyledWords::marked(lyric.text);
                 lyric.has_chord_markers = layout::has_chords(raw);
                 if (lyric.has_chord_markers) {
-                    lyric.chord_text = layout::lyric_with_chords(raw);
+                    // Moved before anything is measured: what is measured is
+                    // what is drawn.
+                    lyric.chord_text =
+                        layout::lyric_with_chords(layout::transpose_chord_marks(raw, chords));
                     lyric.chords = layout::parse_chord_line(lyric.chord_text);
                     lyric.word_items = chord_word_items(lyric.chords, lyric.words.size());
                 }
@@ -736,7 +740,8 @@ std::vector<LayoutResult> compute_song_layouts(
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles)
+    bool suppress_titles,
+    const music::Transposition& chords)
 {
     std::vector<LineLayoutCtx> lays;
     lays.reserve(themes.size());
@@ -744,7 +749,7 @@ std::vector<LayoutResult> compute_song_layouts(
         lays.emplace_back(*theme, measurer);
     }
     const auto blocks = parse::parse_verses(lyrics, verse_order, suppress_titles);
-    const auto steps = read_song(blocks, lays);
+    const auto steps = read_song(blocks, lays, chords);
 
     std::vector<LayoutResult> out;
     out.reserve(lays.size());
@@ -759,10 +764,11 @@ LayoutResult compute_song_layout(
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles)
+    bool suppress_titles,
+    const music::Transposition& chords)
 {
-    return std::move(compute_song_layouts({&theme}, measurer, lyrics, verse_order, suppress_titles)
-                         .front());
+    return std::move(
+        compute_song_layouts({&theme}, measurer, lyrics, verse_order, suppress_titles, chords).front());
 }
 
 std::vector<int> row_to_slide(const LayoutResult& layout)

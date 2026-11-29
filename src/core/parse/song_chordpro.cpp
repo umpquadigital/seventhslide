@@ -11,6 +11,7 @@
 
 #include <seventhslide/model/author.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -310,7 +311,29 @@ private:
             for (auto& topic : split_names(value, true)) {
                 topics_.push_back(std::move(topic));
             }
-        } else if (is_any(name, {"tempo", "time", "capo", "album", "year", "duration"})) {
+        } else if (name == "capo") {
+            // "{capo: 3}", or "3rd fret"; what names no fret is kept as a note.
+            const auto fret = util::parse_leading_int(value);
+            if (fret && *fret >= 0 && *fret <= music::k_max_capo) {
+                song.capo = *fret;
+            } else {
+                info_.push_back("Capo: " + value);
+            }
+        } else if (name == "transpose") {
+            // It moves the chords after it. Before the words, that is every
+            // chord, as the song's own move; part way through, the song is
+            // played as written and the import says so.
+            const auto semitones = util::parse_leading_int(value);
+            if (!semitones) {
+                return;
+            }
+            if (builder_.empty()) {
+                song.transpose = music::transpose_amount(*semitones);
+            } else if (!warned_transpose_) {
+                imported_.warnings.emplace_back("Played as written: a {transpose} part way through");
+                warned_transpose_ = true;
+            }
+        } else if (is_any(name, {"tempo", "time", "album", "year", "duration"})) {
             std::string label = name;
             label.front() = util::to_upper(label.front());
             info_.push_back(label + ": " + value);
@@ -322,13 +345,14 @@ private:
     ImportedSong imported_;
     SongBuilder builder_;
     std::vector<std::string> topics_;
-    /// Facts with no field (tempo, capo), then notes from {comment}s.
+    /// Facts with no field (tempo, time), then notes from {comment}s.
     std::vector<std::string> info_;
     std::vector<std::string> notes_;
     std::string first_line_;
     bool in_environment_ = false;
     bool in_skipped_block_ = false;
     bool warned_block_ = false;
+    bool warned_transpose_ = false;
 };
 
 [[nodiscard]] bool is_footer_line(std::string_view line)

@@ -6,6 +6,7 @@
 #include "seventhslide/model/author.hpp"
 #include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/model/songbook.hpp"
+#include "seventhslide/music/key.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -39,7 +40,20 @@ struct Song {
     std::string copyright;
     std::string ccli_song_number;
     bool show_copyright = false;
+    /// The key the chords in ``lyrics`` are written in, as typed. The chords
+    /// themselves stay as written: a song is played in another key by
+    /// ``transpose``, not by rewriting them.
     std::string key;
+    /// How many semitones up (down when negative) the chords are played from
+    /// how they are written, within ``music::k_max_transpose`` either way.
+    int transpose = 0;
+    /// The fret a guitarist puts a capo on, 0 for none: the shapes they play
+    /// are that many semitones below the chords that sound. At most
+    /// ``music::k_max_capo``.
+    int capo = 0;
+    /// How to name the key the song is played in when it has two common
+    /// names (F# or Gb major), and so how its chords are spelled.
+    music::Spelling play_spelling = music::Spelling::Auto;
     /// The hymn meter (``10.10.10.10``, ``CM``, ``8.7.8.7 D``), as typed.
     std::string meter;
     /// Words that group songs (Christmas, Communion, Second Coming), as typed

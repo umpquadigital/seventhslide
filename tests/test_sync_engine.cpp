@@ -1397,6 +1397,66 @@ TEST_CASE("A song changed differently on two computers keeps both versions", "[s
     seventhslide::test::check_same_records(office.db, s.church.db);
 }
 
+TEST_CASE("A song played in different keys on two computers takes the later key", "[sync]")
+{
+    Shared s;
+    s.church.db.exec("UPDATE songs SET transpose = 2, capo = 1 WHERE id = 1");
+    s.laptop.db.exec("UPDATE songs SET transpose = -3, play_spelling = 'flats' "
+                     "WHERE title = 'Amazing Grace'");
+    int winner = 0;
+    SECTION("the church sends first: the laptop's, sent last, wins")
+    {
+        s.sync(s.church);
+        s.sync(s.laptop);
+        s.sync(s.church);
+        winner = -3;
+    }
+    SECTION("the laptop sends first: the church's, sent last, wins")
+    {
+        s.sync(s.laptop);
+        s.sync(s.church);
+        s.sync(s.laptop);
+        winner = 2;
+    }
+    SECTION("both send before seeing the other's: the later version wins")
+    {
+        s.link.hidden = "church";
+        s.sync(s.church);
+        s.sync(s.laptop);  // sends without the church's
+        s.link.hidden.clear();
+        s.sync(s.church);
+        s.sync(s.laptop);
+        // Same counter on both; "laptop" sorts after "church".
+        winner = -3;
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    CHECK(s.church.count("SELECT transpose FROM songs WHERE title = 'Amazing Grace'") == winner);
+    // What only one of them changed is kept as it changed it.
+    CHECK(s.church.count("SELECT capo FROM songs WHERE title = 'Amazing Grace'") == 1);
+    CHECK(s.church.text("SELECT play_spelling FROM songs WHERE title = 'Amazing Grace'") == "flats");
+    // One song, not a copy of it in another key.
+    CHECK(s.church.count("SELECT COUNT(*) FROM songs") == 2);
+    CHECK(s.church.count("SELECT COUNT(*) FROM songs WHERE title LIKE '%(from %'") == 0);
+}
+
+TEST_CASE("A song whose words differ too keeps both, each in its own key", "[sync]")
+{
+    Shared s;
+    s.church.db.exec("UPDATE songs SET lyrics = '[V1]\nchurch words', transpose = 2 WHERE id = 1");
+    s.laptop.db.exec("UPDATE songs SET lyrics = '[V1]\nlaptop words', transpose = -3 "
+                     "WHERE title = 'Amazing Grace'");
+    s.sync(s.church);
+    s.sync(s.laptop);
+    s.sync(s.church);
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    CHECK(s.church.text("SELECT lyrics || '|' || transpose FROM songs WHERE title = 'Amazing Grace'")
+          == "[V1]\nlaptop words|-3");
+    CHECK(s.church.text("SELECT lyrics || '|' || transpose FROM songs "
+                        "WHERE title = 'Amazing Grace (from Church PC)'")
+          == "[V1]\nchurch words|2");
+    CHECK(s.church.count("SELECT COUNT(*) FROM songs") == 3);
+}
+
 TEST_CASE("The same change made on two computers is no disagreement", "[sync]")
 {
     Shared s;

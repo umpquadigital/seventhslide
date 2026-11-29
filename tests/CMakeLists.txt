@@ -178,6 +178,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_library_registry.cpp
         test_lyrics_blocks.cpp
         test_media_listing.cpp
+        test_music.cpp
         test_object_properties.cpp
         test_output_config.cpp
         test_output_display.cpp
@@ -198,6 +199,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_slide_builder.cpp
         test_song_chord_rows.cpp
         test_song_import.cpp
+        test_song_key.cpp
         test_song_layout.cpp
         test_song_theme_pack.cpp
         test_song_xml.cpp

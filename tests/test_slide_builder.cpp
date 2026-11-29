@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
@@ -173,6 +174,43 @@ TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
     REQUIRE(built.outputs[0].theme.background.color == "#112233");
     REQUIRE(in.outputs[0].song_themes[0].style.at("font_size") == 72);
     REQUIRE(built.player.total_lines >= 1);
+}
+
+TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[session][chords]")
+{
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    oc.canvas_width = 1920;
+    oc.canvas_height = 1080;
+    seventhslide::test::set_look(oc, {{"font_size", 20}, {"show_chords", true}});
+
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.key = "G";
+    in.song.transpose = 2;
+    in.song.lyrics = "---[Verse:1]---\n[G]Amazing [D/F#]grace\n[Em]how [break]sweet\n";
+    in.song.verse_order = "v1";
+    in.outputs = {oc};
+
+    ApproxTextMeasurer measurer;
+    const auto built = build_slides(in, measurer);
+    REQUIRE(built.outputs.size() == 1);
+    CHECK(built.player.all_line_chords
+          == std::vector<std::string>{"[A]Amazing [E/G#]grace", "[F#m]how [break]sweet"});
+    const auto& lines = built.outputs[0].layout.lines;
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[0].chord_text == "[A]Amazing [E/G#]grace");
+    // The chords as written stay as they are.
+    CHECK(in.song.lyrics.find("[G]Amazing [D/F#]grace") != std::string::npos);
+
+    // Written with no key: moved from the key its chords suggest.
+    in.song.key.clear();
+    in.song.transpose = -2;
+    const auto unkeyed = build_slides(in, measurer);
+    CHECK(unkeyed.player.all_line_chords
+          == std::vector<std::string>{"[F]Amazing [C/E]grace", "[Dm]how [break]sweet"});
 }
 
 TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")

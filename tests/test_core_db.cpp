@@ -7,6 +7,7 @@
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/music/key.hpp>
 
 #include "test_qt_app.hpp"
 
@@ -153,6 +154,53 @@ TEST_CASE("SongRepository CRUD round-trip", "[db][core][songs]")
 
     REQUIRE(songs.remove(id));
     REQUIRE_FALSE(songs.get(id));
+}
+
+TEST_CASE("A song keeps the key it is played in and its capo", "[db][core][songs]")
+{
+    using seventhslide::music::Spelling;
+    Database db = open_core_db();
+    SongRepository songs(db);
+
+    Song s = make_song("It Is Well");
+    s.key = "C";
+    s.transpose = 6;
+    s.capo = 3;
+    s.play_spelling = Spelling::Flats;
+    const auto id = songs.insert(s);
+    const auto loaded = songs.get(id);
+    REQUIRE(loaded);
+    CHECK(loaded->transpose == 6);
+    CHECK(loaded->capo == 3);
+    CHECK(loaded->play_spelling == Spelling::Flats);
+    const auto summaries = songs.list_summaries();
+    REQUIRE(summaries.size() == 1);
+    CHECK(summaries[0].transpose == 6);
+    CHECK(summaries[0].capo == 3);
+    CHECK(summaries[0].play_spelling == Spelling::Flats);
+
+    // A service plays the song as the library does, from its own copy.
+    const auto snapshot = song_to_service_snapshot(*loaded, false);
+    CHECK(Song::from_json(snapshot).transpose == 6);
+    CHECK(Song::from_json(snapshot).capo == 3);
+
+    Song changed = *loaded;
+    changed.transpose = -2;
+    changed.capo = 0;
+    changed.play_spelling = Spelling::Auto;
+    songs.update(changed);
+    CHECK(songs.get(id)->transpose == -2);
+    CHECK(songs.get(id)->capo == 0);
+    CHECK(songs.get(id)->play_spelling == Spelling::Auto);
+
+    // Whatever another computer wrote, a song reads as one it can keep.
+    seventhslide::db::exec(db,
+                           QStringLiteral("UPDATE songs SET transpose = 15, capo = 40, "
+                                          "play_spelling = 'Flats' WHERE id = ?"),
+                           {static_cast<qint64>(id)}, "write odd values");
+    CHECK(songs.get(id)->transpose == 3);
+    CHECK(songs.get(id)->capo == 11);
+    CHECK(songs.get(id)->play_spelling == Spelling::Auto);
 }
 
 TEST_CASE("service song snapshots are independent of library edits", "[db][core][snapshots]")

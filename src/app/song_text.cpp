@@ -5,6 +5,7 @@
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/chord.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -175,6 +176,11 @@ bool SongText::firstLineHasChord(const QString& lyrics)
         first.erase(at, model::k_forced_split.size());
     }
     return layout::has_chords(first);
+}
+
+QString SongText::chordLabel(const QString& chord)
+{
+    return QString::fromStdString(music::chord_label(chord.toStdString()));
 }
 
 QStringList SongText::withTopic(const QStringList& topics, const QString& topic)

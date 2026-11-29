@@ -16,6 +16,8 @@
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/key.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 
@@ -141,6 +143,33 @@ TEST_CASE("Chords that widen a line wrap it, though its words alone would fit",
         CHECK(row.metrics->width <= theme.song.width);
     }
     CHECK(painted_height(text) == layout.lines[0].base_height_px);
+}
+
+TEST_CASE("Chords moved into a key are measured as they are shown", "[song][chords][layout]")
+{
+    // Over "a b" (60 px), Cmaj7 is 75 px and a chord space 15 px, so b sits at
+    // 90 px and its Dm7 ends the row at 135 px: one row in a 150 px box. Up a
+    // semitone, Dbmaj7 (90 px) moves b to 105 px and Ebm7 ends at 165 px.
+    ApproxTextMeasurer measurer;
+    const auto theme = resolved_from_flat(chord_look(150, 1000));
+    constexpr const char* k_lyrics = "---[Verse:1]---\n[Cmaj7]a [Dm7]b\n";
+    const auto written = seventhslide::build::compute_song_layout(theme, measurer, k_lyrics, "v1");
+    REQUIRE(written.lines.size() == 1);
+    CHECK(first_slide(written, theme, measurer).lines.size() == 1);
+
+    const seventhslide::music::Transposition up{1, seventhslide::music::parse_key("C"),
+                                                seventhslide::music::Spelling::Auto};
+    const auto moved =
+        seventhslide::build::compute_song_layout(theme, measurer, k_lyrics, "v1", false, up);
+    REQUIRE(moved.lines.size() == 1);
+    CHECK(moved.lines[0].chord_text == "[Dbmaj7]a [Ebm7]b");
+    const auto text = first_slide(moved, theme, measurer);
+    REQUIRE(text.lines.size() == 2);
+    for (const auto& row : text.lines) {
+        CHECK(row.metrics->width <= theme.song.width);
+    }
+    CHECK(painted_height(text) == moved.lines[0].base_height_px);
+    CHECK(chord_names(text) == std::vector<std::string>{"D♭maj7", "E♭m7"});
 }
 
 TEST_CASE("The active chord line wraps at its highlight size, as tall as planned",

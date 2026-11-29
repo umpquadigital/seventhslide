@@ -6,6 +6,8 @@
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/rich_text.hpp"
+#include "seventhslide/music/chord.hpp"
+#include "seventhslide/music/transpose.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -51,8 +53,9 @@ struct ChordStyle {
 
 /// One chord-over-lyric cell.
 struct ChordCell {
-    /// Display glyph with typographic accidentals. ``nullopt`` = no chord (ZWSP row).
-    /// Empty string = ``[]`` marker present with no name.
+    /// What the chord shows (``music::chord_label``: ``F♯m7``, or text in
+    /// brackets that is no chord name as written). ``nullopt`` = no chord
+    /// (ZWSP row). Empty string = ``[]`` marker present with no name.
     std::optional<std::string> chord;
     /// Lyric syllable under the chord (may be empty).
     std::string syllable;
@@ -177,6 +180,14 @@ struct ChordRows {
 /// Remove ``[chord]`` markers; lyric text (incl. markup) remains.
 [[nodiscard]] std::string strip_chords(std::string_view text);
 
+/// Every chord marker in ``text`` that reads as a chord name, in order.
+[[nodiscard]] std::vector<music::Chord> chords_in(std::string_view text);
+
+/// ``text`` with the chord in each of its markers moved as ``t`` says
+/// (``music::transpose_chord_text``). Text in brackets that is no chord name
+/// stays as it was, and so does all of ``text`` when ``t`` moves nothing.
+[[nodiscard]] std::string transpose_chord_marks(std::string_view text, const music::Transposition& t);
+
 /// The lyric of a line as layout measures and shows it: ``strip_chords``, runs
 /// of ASCII spaces collapsed, trimmed. Still markup (inline tags are kept).
 [[nodiscard]] std::string lyric_without_chords(std::string_view raw_line);
@@ -213,9 +224,6 @@ struct ChordMarks {
 /// end goes after the text. Markup with no marks to put comes back as it was.
 [[nodiscard]] std::string put_chord_marks(std::string_view markup,
                                           const std::vector<ChordMark>& marks);
-
-/// ``b`` -> ♭, ``#`` -> ♯ (case-sensitive: only lowercase ``b`` is a flat).
-[[nodiscard]] std::string format_chord_accidentals(std::string_view chord);
 
 /// Parse a lyric line into structured chord cells (no HTML).
 /// Leading/trailing spaces are dropped.

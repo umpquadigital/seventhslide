@@ -8,6 +8,7 @@
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/chord.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 
 #include <QSet>
@@ -188,7 +189,7 @@ bool FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
                         row.cue_chords.push_back(QVariantMap{
                             {QStringLiteral("at"), utf16_offset(plain, mark.at)},
                             {QStringLiteral("label"), QString::fromStdString(
-                                                          layout::format_chord_accidentals(mark.chord))},
+                                                          music::chord_label(mark.chord))},
                         });
                     }
                     row.cue_indicator = QString::fromStdString(

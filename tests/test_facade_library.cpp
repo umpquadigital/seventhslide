@@ -458,6 +458,9 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
         {QStringLiteral("copyright"), QStringLiteral(" Public domain ")},
         {QStringLiteral("ccliSongNumber"), QStringLiteral(" 7201044 ")},
         {QStringLiteral("key"), QStringLiteral(" G ")},
+        {QStringLiteral("transpose"), 14},
+        {QStringLiteral("capo"), 3},
+        {QStringLiteral("playSpelling"), QStringLiteral("flats")},
         {QStringLiteral("showCopyright"), true},
     };
     const auto created = facade.library()->createSong(
@@ -479,6 +482,10 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
     CHECK(loaded.value(QStringLiteral("copyright")).toString() == QStringLiteral("Public domain"));
     CHECK(loaded.value(QStringLiteral("ccliSongNumber")).toString() == QStringLiteral("7201044"));
     CHECK(loaded.value(QStringLiteral("key")).toString() == QStringLiteral("G"));
+    // A move of 14 plays the chords a move of 2 does.
+    CHECK(loaded.value(QStringLiteral("transpose")).toInt() == 2);
+    CHECK(loaded.value(QStringLiteral("capo")).toInt() == 3);
+    CHECK(loaded.value(QStringLiteral("playSpelling")).toString() == QStringLiteral("flats"));
     CHECK(loaded.value(QStringLiteral("showCopyright")).toBool());
     const auto authors = loaded.value(QStringLiteral("authors")).toList();
     REQUIRE(authors.size() == 1);
@@ -492,6 +499,9 @@ TEST_CASE("Song credits round-trip through the song editor", "[app]")
                 .isEmpty());
     loaded = facade.library()->getSong(song_id);
     CHECK(loaded.value(QStringLiteral("key")).toString() == QStringLiteral("A"));
+    CHECK(loaded.value(QStringLiteral("transpose")).toInt() == 2);
+    CHECK(loaded.value(QStringLiteral("capo")).toInt() == 3);
+    CHECK(loaded.value(QStringLiteral("playSpelling")).toString() == QStringLiteral("flats"));
     CHECK(loaded.value(QStringLiteral("songbooks")).toList() == songbooks);
     CHECK(loaded.value(QStringLiteral("meter")).toString() == QStringLiteral("11.12.12.10"));
     CHECK(loaded.value(QStringLiteral("authors")).toList().size() == 1);

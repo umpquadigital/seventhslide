@@ -33,6 +33,13 @@ TEST_CASE("SongText: a chord on the first line, and a forced break that is not o
     CHECK_FALSE(SongText::firstLineHasChord(QString()));
 }
 
+TEST_CASE("SongText: a chord's label shows the signs of its notes only", "[app][songtext]")
+{
+    CHECK(SongText::chordLabel(QStringLiteral("F#m7/C#")) == QStringLiteral("F♯m7/C♯"));
+    CHECK(SongText::chordLabel(QStringLiteral("Bb")) == QStringLiteral("B♭"));
+    CHECK(SongText::chordLabel(QStringLiteral("break")) == QStringLiteral("break"));
+}
+
 TEST_CASE("SongText: a topic is added as a save would store it", "[app][songtext]")
 {
     const QStringList topics{QStringLiteral("Grace"), QStringLiteral("Easter")};

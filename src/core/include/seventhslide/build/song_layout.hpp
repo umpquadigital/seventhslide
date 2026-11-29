@@ -6,6 +6,7 @@
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/slide_grouper.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
+#include "seventhslide/music/transpose.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
 
 #include <string>
@@ -80,13 +81,19 @@ struct LayoutResult {
  * Applies ``balance_wrapped_lines`` when enabled. Theme title prepend remains a
  * separate post-pass. Virtual ``t1`` from ``suppress_titles`` is included.
  * ``measurer`` supplies advance widths; line-height uses ``css_line_height_px``.
+ *
+ * Every chord in ``lyrics`` is moved as ``chords`` says before any line is
+ * measured, so a line's chord rows, its wrapping and its slide are those of
+ * the chords it shows; ``chord_text`` holds them too. ``lyrics`` itself, the
+ * chords as written, is left as it is.
  */
 [[nodiscard]] std::vector<LayoutResult> compute_song_layouts(
     const std::vector<const theme::ResolvedTheme*>& themes,
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order = {},
-    bool suppress_titles = false);
+    bool suppress_titles = false,
+    const music::Transposition& chords = {});
 
 /// ``compute_song_layouts`` for one output.
 [[nodiscard]] LayoutResult compute_song_layout(
@@ -94,7 +101,8 @@ struct LayoutResult {
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order = {},
-    bool suppress_titles = false);
+    bool suppress_titles = false,
+    const music::Transposition& chords = {});
 
 /**
  * True when ``line_index`` follows ``prev_line_index`` across a verse boundary

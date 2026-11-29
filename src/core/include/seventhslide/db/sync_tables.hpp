@@ -269,6 +269,22 @@ inline constexpr std::array k_sync_keep_both = {
     SyncKeepBoth{"freeform_items", "name"},
 };
 
+/// A field of a table that keeps both versions (``k_sync_keep_both``) that is
+/// no reason to: changed on two computers at once, the later change wins, as
+/// in other tables, and no copy is made for it. A song's playing key and capo
+/// are set for whoever plays it next; two songs that differ only there would
+/// be one song twice.
+struct SyncLatestWins {
+    std::string_view table;
+    std::string_view field;
+};
+
+inline constexpr std::array k_sync_latest_wins = {
+    SyncLatestWins{"songs", "transpose"},
+    SyncLatestWins{"songs", "capo"},
+    SyncLatestWins{"songs", "play_spelling"},
+};
+
 // What the lists say of one table, asked by its name. Code that needs to
 // know how a table syncs asks here rather than searching the lists itself.
 
@@ -454,6 +470,18 @@ inline constexpr auto k_sync_parts = [] {
 {
     for (const auto& w : k_sync_word_lists) {
         if (w.table == table && w.field == field) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Whether ``table``'s ``field``, changed on two computers at once, takes the
+/// later change and makes no copy (``k_sync_latest_wins``).
+[[nodiscard]] constexpr bool latest_wins(std::string_view table, std::string_view field)
+{
+    for (const auto& l : k_sync_latest_wins) {
+        if (l.table == table && l.field == field) {
             return true;
         }
     }

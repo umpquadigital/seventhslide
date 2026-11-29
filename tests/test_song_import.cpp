@@ -114,9 +114,16 @@ TEST_CASE("chord lines are told from words and set into them", "[parse][song_imp
     CHECK(is_chord_line("  Ebmaj7  C#m7/G#  Gsus4  N.C.  "));
     CHECK(is_chord_line("| G | Am |"));
     CHECK(is_chord_line("Bb  F/A  Gm7  E\xE2\x99\xAD"));
+    CHECK(is_chord_line("C6/9  (G)  Cmi7  Dsus4add9"));
     CHECK_FALSE(is_chord_line("Amazing grace"));
     CHECK_FALSE(is_chord_line("A band of angels"));
     CHECK_FALSE(is_chord_line("Be"));
+    CHECK_FALSE(is_chord_line("C/  G"));
+    CHECK(is_chord_line("CMaj7  Bbo7  Ebma7  Cmaj7(#11,13)"));
+    // Words that look like chord names, with a comma, or a lone o, are words.
+    CHECK_FALSE(is_chord_line("G, C, D"));
+    CHECK_FALSE(is_chord_line("Go go go"));
+    CHECK_FALSE(is_chord_line("Do"));
     CHECK_FALSE(is_chord_line("|  |"));
 
     CHECK(chords_over_words("D       G  D", "Be Thou my Vision") == "[D]Be Thou [G]my [D]Vision");
@@ -305,6 +312,30 @@ TEST_CASE("ChordPro sections, repeats and metadata", "[parse][song_import]")
     CHECK(song.topics == std::vector<std::string>{"Heaven", "Hope"});
     CHECK(song.comments == "Tempo: 72\nSlowly");
     CHECK(imported.warnings == std::vector<std::string>{"Dropped tabs and chord grids"});
+}
+
+TEST_CASE("ChordPro's capo and transpose set how the song is played", "[parse][song_import]")
+{
+    const auto file = read_song_bytes(
+        "x.cho", "{t: Moved}\n{key: G}\n{capo: 3rd fret}\n{transpose: 14}\n[G]Words\n"
+                 "{transpose: 1}\n[C]More\n");
+    REQUIRE(file.songs.size() == 1);
+    const auto& imported = file.songs[0];
+    CHECK(imported.song.capo == 3);
+    CHECK(imported.song.transpose == 2);
+    // The chords stay as written, and a move part way through is not made.
+    CHECK(imported.song.lyrics.find("[G]Words") != std::string::npos);
+    CHECK(imported.song.lyrics.find("[C]More") != std::string::npos);
+    CHECK(imported.song.comments.empty());
+    CHECK(imported.warnings == std::vector<std::string>{"Played as written: a {transpose} part way through"});
+
+    // A capo that names no fret is kept as a note.
+    const auto odd = read_song_bytes("x.cho", "{t: Odd}\n{capo: none}\n{transpose: up}\nWords\n");
+    REQUIRE(odd.songs.size() == 1);
+    CHECK(odd.songs[0].song.capo == 0);
+    CHECK(odd.songs[0].song.transpose == 0);
+    CHECK(odd.songs[0].song.comments == "Capo: none");
+    CHECK(odd.songs[0].warnings.empty());
 }
 
 TEST_CASE("ChordPro without a title takes the first line of words", "[parse][song_import]")

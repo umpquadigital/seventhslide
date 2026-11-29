@@ -28,7 +28,7 @@
 namespace seventhslide::db {
 
 /// Schema version this build creates and reads.
-inline constexpr int k_schema_version = 16;
+inline constexpr int k_schema_version = 17;
 
 /// ``library_meta``'s key for the library's own uid.
 inline constexpr std::string_view k_library_uid_key = "library_uid";

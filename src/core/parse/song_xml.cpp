@@ -3,6 +3,7 @@
 #include "song_readers.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/xml_safe.hpp>
@@ -734,6 +735,10 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
     }
 
     song.key = util::trim(find_text_local(s, "key"));
+    // Semitones the chords are played from as written: the song's own move.
+    if (const auto semitones = util::parse_leading_int(find_text_local(s, "transposition"))) {
+        song.transpose = music::transpose_amount(*semitones);
+    }
     song.copyright = util::trim(find_text_local(s, "copyright"));
     song.ccli_song_number = util::trim(find_text_local(s, "ccliNo"));
 

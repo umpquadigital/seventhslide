@@ -227,6 +227,8 @@ TEST_CASE("write_song_xml round trips a song through parse_song_xml", "[parse][s
     song.ccli_song_number = "22025";
     song.songbooks = {{"Hymnal", "45", "Slane"}, {"Psalter", "12a", {}}, {{}, "7", {}}};
     song.key = "G";
+    song.transpose = -3;
+    song.capo = 2;
     song.meter = "10.10.9.10";
     song.topics = {"Grace", "Hope"};
     song.comments = "Line one\nLine two";
@@ -262,6 +264,10 @@ TEST_CASE("write_song_xml round trips a song through parse_song_xml", "[parse][s
                                                              {"Psalter", "12a", {}}});
     CHECK(back.meter.empty());
     CHECK(back.key == song.key);
+    // The chords as written, and how far they are moved; OpenLyrics has no capo.
+    CHECK(xml.find("<transposition>-3</transposition>") != std::string::npos);
+    CHECK(back.transpose == -3);
+    CHECK(back.capo == 0);
     CHECK(back.topics == song.topics);
     CHECK(back.comments == song.comments);
 }
