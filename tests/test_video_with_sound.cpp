@@ -161,6 +161,45 @@ TEST_CASE("A looping video's picture keeps up with its sound across the restart"
     REQUIRE(rig.sound.position_sec() < 4.0);  // it went round
 }
 
+// As the app plays a video it has just loaded: play at once, while the
+// picture's mpv core is still being made. The sound waits for the picture,
+// however long the core takes, and the two start together.
+TEST_CASE("A video played as soon as it loads starts its sound with its picture",
+          "[app][video][audio][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::render::MpvMediaPlayer picture;
+    audio::AudioFilePlayer sound;
+    VideoWithSound video(picture, sound);
+    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
+    engine.mixer().set_routing({{"main"}, {}});
+    engine.mixer().add_source("main", &sound);
+    engine.start();
+
+    REQUIRE(video.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_8s.mp4", false));
+    CHECK(picture.making_core());
+    video.play();
+    REQUIRE(video.sound_waiting());
+    bool picture_moving = false;
+    QElapsedTimer clock;
+    clock.start();
+    while (video.sound_waiting() && clock.elapsed() < 10000) {
+        (void)picture.current_frame();
+        video.keep_in_step();
+        // Read as the wait ends: a wait that ran out started the sound
+        // with the picture still.
+        picture_moving = picture.clock_running();
+        QTest::qWait(33);
+    }
+    REQUIRE_FALSE(video.sound_waiting());
+    INFO("the sound waited " << clock.elapsed() << " ms");
+    CHECK(picture_moving);
+    CHECK(sound.is_playing());
+
+    engine.stop();
+    engine.mixer().remove_source(&sound);
+}
+
 TEST_CASE("A video without a sound track plays its picture alone", "[app][video][audio][mpv]")
 {
     seventhslide::test::ensure_qt_application();

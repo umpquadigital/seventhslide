@@ -5,6 +5,7 @@
 
 #include <QCoreApplication>
 #include <QMetaObject>
+#include <QtGlobal>
 
 #include <algorithm>
 #include <array>
@@ -18,6 +19,7 @@
 #include <cstring>
 #include <deque>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -40,6 +42,8 @@ namespace {
 // last said (its property changes, as events) and answers from that, and it
 // sends every change as an asynchronous request, one at a time and in order
 // (client.h: requests in flight together "may be reordered arbitrarily").
+// Nor is a player's mpv core made on the caller's thread: ``CoreMaker``
+// makes it, and until the player takes it up its requests wait for it.
 
 /// The properties the player keeps, each by the number its change events
 /// carry.
@@ -270,30 +274,203 @@ private:
     return std::string(buf.data(), end);
 }
 
+/// One mpv core, ready to play: its client handle, its render context and the
+/// thread that renders its frames. Made by ``make_core``.
+struct Core {
+    mpv_handle* mpv = nullptr;
+    mpv_render_context* render = nullptr;
+    /// Made with ``render``, and gone before it is freed.
+    std::unique_ptr<FrameRenderer> frames;
+
+    Core() = default;
+    Core(const Core&) = delete;
+    Core& operator=(const Core&) = delete;
+
+    ~Core()
+    {
+        // Its thread makes the last call on the render context, which goes
+        // before the core (render.h).
+        frames.reset();
+        if (render) {
+            mpv_render_context_free(render);
+        }
+        if (mpv) {
+            mpv_destroy(mpv);
+        }
+    }
+};
+
+/// ``MpvMediaPlayer::fail_cores_for_tests``.
+std::atomic<bool> g_fail_cores{false};
+
+/// A new core, set up as every player's is; null, said in the log, if mpv
+/// cannot start. Run on the core maker's thread: it takes 50-60 ms on CI's
+/// Windows runner, and the first in a program up to a third of a second on
+/// macOS.
+[[nodiscard]] std::unique_ptr<Core> make_core()
+{
+    if (g_fail_cores) {
+        qWarning("SeventhSlide: mpv was not started (a test asked)");
+        return nullptr;
+    }
+    auto core = std::make_unique<Core>();
+    core->mpv = mpv_create();
+    if (!core->mpv) {
+        qWarning("SeventhSlide: mpv could not be created");
+        return nullptr;
+    }
+    mpv_handle* mpv = core->mpv;
+    mpv_set_option_string(mpv, "vo", "libmpv");
+    // Hardware decode with copy-back: the software render API needs frames
+    // in system memory. "-safe" limits it to methods mpv trusts and falls
+    // back to software decoding when none is available.
+    mpv_set_option_string(mpv, "hwdec", "auto-copy-safe");
+    mpv_set_option_string(mpv, "terminal", "no");
+    mpv_set_option_string(mpv, "msg-level", "all=error");
+    mpv_set_option_string(mpv, "idle", "yes");
+    mpv_set_option_string(mpv, "keep-open", "yes");
+    mpv_set_option_string(mpv, "video-timing-offset", "0");
+    // The picture only: the sound is decoded and mixed by the app, and
+    // without an audio track mpv times the frames by the system clock.
+    mpv_set_option_string(mpv, "aid", "no");
+    if (const int error = mpv_initialize(mpv); error < 0) {
+        qWarning("SeventhSlide: mpv could not start: %s", mpv_error_string(error));
+        return nullptr;
+    }
+    // Observed for the player's life: they carry over from file to file.
+    for (const auto& p : k_observed) {
+        mpv_observe_property(mpv, p.id, p.name, p.format);
+    }
+    // Before any file loads: without it mpv cannot start a file's video.
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_SW)},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    if (const int error = mpv_render_context_create(&core->render, mpv, params); error < 0) {
+        core->render = nullptr;
+        qWarning("SeventhSlide: mpv could not render: %s", mpv_error_string(error));
+        return nullptr;
+    }
+    core->frames = std::make_unique<FrameRenderer>(core->render);
+    return core;
+}
+
+/// mpv needs the C numeric locale. Tests and other entry points may skip
+/// main()'s; set only when it is not, because the locale is the program's
+/// and the cores' threads read it.
+void use_c_numeric_locale()
+{
+    const char* now = std::setlocale(LC_NUMERIC, nullptr);
+    if (now == nullptr || std::strcmp(now, "C") != 0) {
+        std::setlocale(LC_NUMERIC, "C");
+    }
+}
+
+/// Makes the players' mpv cores, one at a time and in order, on a thread of
+/// its own: the window's thread, which loads the players, paints every
+/// output. It only makes cores and destroys ones that were never used, so no
+/// job waits on a file. At the program's end it finishes the job in hand and
+/// drops the rest (no player is left to want them); an unused core one of
+/// them holds is destroyed there, on the exiting thread.
+class CoreMaker {
+public:
+    static CoreMaker& instance()
+    {
+        static CoreMaker maker;
+        return maker;
+    }
+
+    CoreMaker(const CoreMaker&) = delete;
+    CoreMaker& operator=(const CoreMaker&) = delete;
+
+    void post(std::function<void()> job)
+    {
+        {
+            const std::lock_guard lock(mu_);
+            jobs_.push_back(std::move(job));
+        }
+        wake_.notify_one();
+    }
+
+    ~CoreMaker()
+    {
+        std::deque<std::function<void()>> dropped;
+        {
+            const std::lock_guard lock(mu_);
+            stop_ = true;
+            dropped.swap(jobs_);
+        }
+        wake_.notify_one();
+        thread_.join();
+    }
+
+private:
+    CoreMaker()
+        : thread_([this] { run(); })
+    {
+    }
+
+    void run()
+    {
+        std::unique_lock lock(mu_);
+        for (;;) {
+            wake_.wait(lock, [this] { return stop_ || !jobs_.empty(); });
+            if (stop_) {
+                return;
+            }
+            auto job = std::move(jobs_.front());
+            jobs_.pop_front();
+            lock.unlock();
+            job();
+            // What it holds goes now, not under the lock.
+            job = nullptr;
+            lock.lock();
+        }
+    }
+
+    std::mutex mu_;
+    std::condition_variable wake_;
+    std::deque<std::function<void()>> jobs_;
+    bool stop_ = false;
+    std::thread thread_;
+};
+
+/// A core on its way to a player: the core maker's job fills it, and the
+/// player takes the core from it on the window's thread.
+struct Making {
+    std::mutex mu;
+    /// The job is over: ``core`` is the core, or null if mpv did not start.
+    bool done = false;
+    /// The player went first: the job does not make the core, or destroys it.
+    bool abandoned = false;
+    std::unique_ptr<Core> core;
+};
+
 } // namespace
 
 struct MpvMediaPlayer::Impl {
-    /// What mpv's wakeup callback reaches: it may only post a call to the
-    /// window's thread (client.h forbids anything more, and it can run on
-    /// any thread, even inside one of our own calls). Cleared before the
-    /// player goes.
+    /// What mpv's wakeup callback and the core maker reach: they may only
+    /// post a call to the window's thread (client.h forbids anything more
+    /// in the callback, which can run on any thread, even inside one of our
+    /// own calls). Cleared before the player goes.
     struct Wakeup : std::enable_shared_from_this<Wakeup> {
         std::mutex mu;
         Impl* impl = nullptr;
         std::atomic<bool> posted{false};
     };
 
-    mpv_handle* mpv = nullptr;
-    mpv_render_context* render = nullptr;
+    /// The player's core, once it has taken it up; until then what it is
+    /// asked waits in ``requests``.
+    std::unique_ptr<Core> core;
+    /// The core on its way, from the first load until it is taken up.
+    std::shared_ptr<Making> making;
     bool loop = false;
     /// Written under ``mu``; atomic because has_media() reads it without the lock.
     std::atomic<bool> has{false};
     std::string path;
     mutable std::mutex mu;
-    /// Made with ``render``, and gone before it is freed.
-    std::unique_ptr<FrameRenderer> frames;
     State state;
-    std::shared_ptr<Wakeup> wakeup;
+    std::shared_ptr<Wakeup> wakeup = std::make_shared<Wakeup>();
 
     /// Changes not sent yet, in order, and the one mpv has not answered.
     std::deque<Request> requests;
@@ -308,6 +485,7 @@ struct MpvMediaPlayer::Impl {
     /// from before.
     std::uint64_t restart_request = 0;
     bool restart_begun = false;
+    /// When it began; once the core is taken up, if that was later.
     std::chrono::steady_clock::time_point restart_sent;
     /// What mpv said of these once it had begun, applied when it restarts:
     /// where it really landed, which a paused seek says only once.
@@ -331,6 +509,12 @@ struct MpvMediaPlayer::Impl {
     bool start_set = false;
     /// mpv has answered the last load: a playback restart now is the file's.
     bool load_answered = false;
+
+    Impl() { wakeup->impl = this; }
+    Impl(const Impl&) = delete;
+    Impl& operator=(const Impl&) = delete;
+
+    [[nodiscard]] mpv_handle* handle() const { return core ? core->mpv : nullptr; }
 
     void expect_restart(std::uint64_t request)
     {
@@ -417,6 +601,7 @@ struct MpvMediaPlayer::Impl {
     /// Send the next change once mpv has answered the last.
     void send_next()
     {
+        mpv_handle* mpv = handle();
         while (mpv && !sent && !requests.empty()) {
             Request r = std::move(requests.front());
             requests.pop_front();
@@ -508,6 +693,104 @@ struct MpvMediaPlayer::Impl {
         }
     }
 
+    /// The last load waits to be sent with the place it starts at (the core
+    /// is being made, or mpv has not answered what went before it): that
+    /// place can still change. Null once the load has gone.
+    [[nodiscard]] Request* waiting_start()
+    {
+        const auto load = std::ranges::find_if(
+            requests, [this](const Request& r) { return r.id == load_request; });
+        if (load == requests.end()) {
+            return nullptr;
+        }
+        const auto start = std::find_if(requests.begin(), load, [](const Request& r) {
+            return r.property == "start";
+        });
+        if (start != load) {
+            return &*start;
+        }
+        // The load's own went already: another goes just before the file.
+        Request r;
+        r.id = next_request++;
+        r.property = "start";
+        r.format = MPV_FORMAT_STRING;
+        return &*requests.insert(load, std::move(r));
+    }
+
+    /// Forget what was asked about the file: a core still being made has
+    /// opened nothing. The speed stays, as it does from file to file, and
+    /// for the next core when this one did not start.
+    void drop_file_requests()
+    {
+        std::erase_if(requests, [](const Request& r) { return r.property != "speed"; });
+    }
+
+    /// Start making the core, unless the player has one or one is coming.
+    void begin_core()
+    {
+        if (core || making) {
+            return;
+        }
+        use_c_numeric_locale();
+        making = std::make_shared<Making>();
+        CoreMaker::instance().post([making = making, wakeup = wakeup] {
+            {
+                const std::lock_guard lock(making->mu);
+                if (making->abandoned) {
+                    return;
+                }
+            }
+            auto made = make_core();
+            {
+                const std::lock_guard lock(making->mu);
+                if (!making->abandoned) {
+                    making->core = std::move(made);
+                    making->done = true;
+                }
+            }
+            // A core abandoned while it was made goes here, unused.
+            made.reset();
+            // Then the player hears, on the window's thread. Posted only
+            // while there is a player: it goes before the application does.
+            const std::lock_guard hold(wakeup->mu);
+            if (wakeup->impl != nullptr) {
+                on_wakeup(wakeup.get());
+            }
+        });
+    }
+
+    /// Take the core up once it is made, and send it what waited for it.
+    void adopt()
+    {
+        if (!making) {
+            return;
+        }
+        std::unique_ptr<Core> made;
+        {
+            const std::lock_guard lock(making->mu);
+            if (!making->done) {
+                return;
+            }
+            made = std::move(making->core);
+        }
+        making.reset();
+        if (!made) {
+            // mpv did not start: what was asked cannot happen, as with a
+            // file mpv cannot open. The next load tries again.
+            drop_file_requests();
+            has = false;
+            restarted();
+            return;
+        }
+        core = std::move(made);
+        mpv_set_wakeup_callback(core->mpv, &Impl::on_wakeup, wakeup.get());
+        if (restarting) {
+            // Making the core was not mpv's to answer for.
+            restart_sent = std::chrono::steady_clock::now();
+        }
+        send_next();
+    }
+
     /// A pause or play is asked for and mpv has not answered it yet.
     [[nodiscard]] bool pause_waiting() const
     {
@@ -523,11 +806,13 @@ struct MpvMediaPlayer::Impl {
     /// instead of waiting on frames forever.
     void pump_events()
     {
+        // First: a call posted for a core that did not start must not hold
+        // off the next core's.
+        wakeup->posted = false;
+        adopt();
+        mpv_handle* mpv = handle();
         if (!mpv) {
             return;
-        }
-        if (wakeup) {
-            wakeup->posted = false;
         }
         for (;;) {
             mpv_event* ev = mpv_wait_event(mpv, 0.0);
@@ -608,78 +893,33 @@ struct MpvMediaPlayer::Impl {
             Qt::QueuedConnection);
     }
 
-    [[nodiscard]] bool ensure()
-    {
-        if (mpv) {
-            return render != nullptr;
-        }
-        // Defense in depth: tests / alternate entry points may skip main()'s setlocale.
-        setlocale(LC_NUMERIC, "C");
-
-        mpv = mpv_create();
-        if (!mpv) {
-            return false;
-        }
-        mpv_set_option_string(mpv, "vo", "libmpv");
-        // Hardware decode with copy-back: the software render API needs frames
-        // in system memory. "-safe" limits it to methods mpv trusts and falls
-        // back to software decoding when none is available.
-        mpv_set_option_string(mpv, "hwdec", "auto-copy-safe");
-        mpv_set_option_string(mpv, "terminal", "no");
-        mpv_set_option_string(mpv, "msg-level", "all=error");
-        mpv_set_option_string(mpv, "idle", "yes");
-        mpv_set_option_string(mpv, "keep-open", "yes");
-        mpv_set_option_string(mpv, "video-timing-offset", "0");
-        // The picture only: the sound is decoded and mixed by the app, and
-        // without an audio track mpv times the frames by the system clock.
-        mpv_set_option_string(mpv, "aid", "no");
-        if (mpv_initialize(mpv) < 0) {
-            mpv_destroy(mpv);
-            mpv = nullptr;
-            return false;
-        }
-        // Observed for the player's life: they carry over from file to file.
-        for (const auto& p : k_observed) {
-            mpv_observe_property(mpv, p.id, p.name, p.format);
-        }
-        mpv_render_param params[] = {
-            {MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_SW)},
-            {MPV_RENDER_PARAM_INVALID, nullptr},
-        };
-        if (mpv_render_context_create(&render, mpv, params) < 0) {
-            render = nullptr;
-            mpv_destroy(mpv);
-            mpv = nullptr;
-            return false;
-        }
-        frames = std::make_unique<FrameRenderer>(render);
-        wakeup = std::make_shared<Wakeup>();
-        wakeup->impl = this;
-        mpv_set_wakeup_callback(mpv, &Impl::on_wakeup, wakeup.get());
-        return true;
-    }
-
     ~Impl()
     {
-        if (mpv) {
+        if (core) {
             // No callback runs once this returns; a call it posted finds no
             // player.
-            mpv_set_wakeup_callback(mpv, nullptr, nullptr);
+            mpv_set_wakeup_callback(core->mpv, nullptr, nullptr);
         }
-        if (wakeup) {
+        {
             const std::lock_guard hold(wakeup->mu);
             wakeup->impl = nullptr;
         }
-        // Its thread makes the last call on the render context.
-        frames.reset();
-        if (render) {
-            mpv_render_context_free(render);
-            render = nullptr;
+        if (making) {
+            // Not taken up: it opened no file, and the core maker destroys
+            // it, or does not make it.
+            std::shared_ptr<Core> made;
+            {
+                const std::lock_guard lock(making->mu);
+                making->abandoned = true;
+                made = std::move(making->core);
+            }
+            if (made) {
+                CoreMaker::instance().post([made = std::move(made)] {});
+            }
         }
-        if (mpv) {
-            mpv_destroy(mpv);
-            mpv = nullptr;
-        }
+        // A core taken up goes here, as the player does, and its file with
+        // it.
+        core.reset();
     }
 
     /// No file: what a new player says.
@@ -699,13 +939,15 @@ struct MpvMediaPlayer::Impl {
 
     void clear_media()
     {
-        if (mpv && has) {
+        if (!core) {
+            drop_file_requests();
+        } else if (has) {
             (void)run({"stop"});
         }
         has = false;
         path.clear();
-        if (frames) {
-            frames->clear();
+        if (core) {
+            core->frames->clear();
         }
         forget_file();
     }
@@ -717,6 +959,19 @@ MpvMediaPlayer::MpvMediaPlayer()
 }
 
 MpvMediaPlayer::~MpvMediaPlayer() = default;
+
+void MpvMediaPlayer::warm_up()
+{
+    use_c_numeric_locale();
+    // The first core in a program readies mpv's libraries, which takes the
+    // longest; this one is never used.
+    CoreMaker::instance().post([] { (void)make_core(); });
+}
+
+void MpvMediaPlayer::fail_cores_for_tests(bool fail)
+{
+    g_fail_cores = fail;
+}
 
 bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
 {
@@ -731,15 +986,22 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
         impl_->clear_media();
         return false;
     }
-    if (!impl_->ensure()) {
-        impl_->clear_media();
-        return false;
-    }
+    // First what mpv said, a core that did not start included; then the core
+    // is made off this thread, and until it is, what follows waits for it
+    // in order.
     impl_->pump_events();
+    impl_->begin_core();
     impl_->loop = loop;
     impl_->path = path_str;
-    impl_->frames->clear();
+    if (impl_->core) {
+        impl_->core->frames->clear();
+    }
     impl_->forget_file();
+    // A load or stop not sent yet gives way to this load: a core made late
+    // opens only the last file asked for.
+    std::erase_if(impl_->requests, [](const Request& r) {
+        return !r.command.empty() && (r.command.front() == "loadfile" || r.command.front() == "stop");
+    });
     if (!std::isfinite(start_sec) || start_sec < 0.0) {
         start_sec = 0.0;
     }
@@ -748,7 +1010,8 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
 
     // Paused, looped and placed before it opens, so it never plays a moment
     // on its own nor shows a frame from elsewhere; then the file. All
-    // answered later: this returns at once.
+    // answered later: this returns at once. A play asked for before the
+    // pause has gone takes its place, and the file opens playing.
     (void)impl_->set_flag("pause", true);
     (void)impl_->set_string("loop-file", loop ? "inf" : "no");
     impl_->start_set = start_sec > 0.0;
@@ -763,7 +1026,7 @@ bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)
 void MpvMediaPlayer::play()
 {
     std::lock_guard lock(impl_->mu);
-    if (!impl_->mpv || !impl_->has) {
+    if (!impl_->has) {
         return;
     }
     impl_->pump_events();
@@ -777,7 +1040,7 @@ void MpvMediaPlayer::play()
 void MpvMediaPlayer::pause()
 {
     std::lock_guard lock(impl_->mu);
-    if (!impl_->mpv || !impl_->has) {
+    if (!impl_->has) {
         return;
     }
     impl_->pump_events();
@@ -788,14 +1051,21 @@ void MpvMediaPlayer::pause()
 void MpvMediaPlayer::seek(double position_sec)
 {
     std::lock_guard lock(impl_->mu);
-    if (!impl_->mpv || !impl_->has) {
+    if (!impl_->has) {
         return;
     }
     if (position_sec < 0.0) {
         position_sec = 0.0;
     }
     impl_->pump_events();
-    impl_->expect_restart(impl_->set_double("time-pos", position_sec));
+    if (auto* start = impl_->waiting_start()) {
+        // mpv takes no seek until the file has started: the place it starts
+        // at moves instead, and the load's own start is what the clock waits for.
+        impl_->start_set = position_sec > 0.0;
+        start->text = impl_->start_set ? seconds_text(position_sec) : "none";
+    } else {
+        impl_->expect_restart(impl_->set_double("time-pos", position_sec));
+    }
     impl_->state.time_pos = position_sec;
     impl_->state.eof = false;
 }
@@ -803,11 +1073,17 @@ void MpvMediaPlayer::seek(double position_sec)
 void MpvMediaPlayer::restart()
 {
     std::lock_guard lock(impl_->mu);
-    if (!impl_->mpv || !impl_->has) {
+    if (!impl_->has) {
         return;
     }
     impl_->pump_events();
-    impl_->expect_restart(impl_->set_double("time-pos", 0.0));
+    if (auto* start = impl_->waiting_start()) {
+        // As seek: the file is to start at its start.
+        impl_->start_set = false;
+        start->text = "none";
+    } else {
+        impl_->expect_restart(impl_->set_double("time-pos", 0.0));
+    }
     (void)impl_->set_flag("pause", false);
     impl_->state.time_pos = 0.0;
     impl_->state.paused = false;
@@ -825,6 +1101,12 @@ bool MpvMediaPlayer::has_media() const
     return impl_->has.load();
 }
 
+bool MpvMediaPlayer::making_core() const
+{
+    std::lock_guard lock(impl_->mu);
+    return impl_->making != nullptr;
+}
+
 bool MpvMediaPlayer::is_playing() const
 {
     std::lock_guard lock(impl_->mu);
@@ -832,7 +1114,7 @@ bool MpvMediaPlayer::is_playing() const
     // frames nobody pulls would never learn that mpv could not open its file,
     // and would report playing forever.
     impl_->pump_events();
-    if (!impl_->mpv || !impl_->has) {
+    if (!impl_->has) {
         return false;
     }
     return !impl_->state.paused && !impl_->state.eof;
@@ -842,7 +1124,7 @@ bool MpvMediaPlayer::ended() const
 {
     std::lock_guard lock(impl_->mu);
     impl_->pump_events();
-    return impl_->mpv && impl_->has && impl_->state.eof;
+    return impl_->has && impl_->state.eof;
 }
 
 double MpvMediaPlayer::position_sec() const
@@ -880,7 +1162,7 @@ double MpvMediaPlayer::frame_rate() const
 bool MpvMediaPlayer::clock_running() const
 {
     std::lock_guard lock(impl_->mu);
-    if (!impl_->mpv || !impl_->has) {
+    if (!impl_->has) {
         return false;
     }
     impl_->pump_events();
@@ -891,7 +1173,9 @@ bool MpvMediaPlayer::clock_running() const
 void MpvMediaPlayer::set_speed(double speed)
 {
     std::lock_guard lock(impl_->mu);
-    if (!impl_->mpv) {
+    // A core not asked for yet starts at real time; one being made takes it
+    // when it comes.
+    if (!impl_->core && !impl_->making) {
         return;
     }
     impl_->pump_events();
@@ -901,11 +1185,15 @@ void MpvMediaPlayer::set_speed(double speed)
 QImage MpvMediaPlayer::current_frame(int max_w, int max_h) const
 {
     std::lock_guard lock(impl_->mu);
-    if (!impl_->mpv || !impl_->frames || !impl_->has) {
+    if (!impl_->has) {
         return {};
     }
     impl_->pump_events();
+    if (!impl_->core || !impl_->has) {
+        return {};
+    }
     const auto& s = impl_->state;
+    auto& frames = *impl_->core->frames;
     int64_t w = s.dwidth;
     int64_t h = s.dheight;
     if (w <= 0 || h <= 0) {
@@ -913,7 +1201,7 @@ QImage MpvMediaPlayer::current_frame(int max_w, int max_h) const
         h = s.params_h;
     }
     if (w <= 0 || h <= 0) {
-        return impl_->frames->latest();
+        return frames.latest();
     }
     if (w > max_w) {
         h = h * max_w / w;
@@ -925,7 +1213,7 @@ QImage MpvMediaPlayer::current_frame(int max_w, int max_h) const
     }
     // Rendered on the renderer's thread as mpv makes each frame; this takes
     // the newest, and nothing else is done here.
-    return impl_->frames->take(QSize(static_cast<int>(w), static_cast<int>(h)));
+    return frames.take(QSize(static_cast<int>(w), static_cast<int>(h)));
 }
 
 } // namespace seventhslide::render
