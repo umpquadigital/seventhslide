@@ -1217,9 +1217,10 @@ TEST_CASE("RemoteServer draws no new revision past its budget, and answers 503 p
 
 TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[remote][thumbs]")
 {
-    // One draw a second. The first is drawn at once and the second waits;
-    // a third asked once the budget has earned a draw, but before the queue's
-    // timer has run, is drawn after the second, not ahead of it.
+    // One draw every three seconds. The first is drawn at once and the
+    // second waits; a third asked once the budget has earned a draw, but
+    // before the queue's timer has run, is drawn after the second, not
+    // ahead of it.
     seventhslide::test::ensure_qt_application();
     std::vector<int> drawn;
     Fixture fx;
@@ -1227,9 +1228,10 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
         drawn.push_back(r.slide_index);
         return ready_thumb(r);
     };
+    constexpr int k_interval_ms = 3000;
     RemoteServer::Config cfg;
     cfg.render_burst = 1;
-    cfg.render_interval = std::chrono::milliseconds(1000);
+    cfg.render_interval = std::chrono::milliseconds(k_interval_ms);
     REQUIRE(fx.start(cfg));
     // Started once the server has, whose budget counts from its start: a time
     // on this clock is at least as long on the budget's.
@@ -1243,15 +1245,21 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
     std::vector<std::unique_ptr<PendingGet>> gets;
     gets.push_back(slide(0));
     REQUIRE(wait_until([&drawn] { return drawn.size() == 1; }));
-    // The budget earns its next draw a second from the start; the second
-    // slide's timer runs a second after it is asked for. Asked at 0.6 s, it
-    // leaves half a second between the two for the third, which a busy
-    // computer's event loop can be late into.
-    wait_until([&clock] { return clock.elapsed() >= 600; }, 2000);
-    gets.push_back(slide(1));  // waits; its timer runs at about 1.6 s
-    wait_until([&clock] { return clock.elapsed() >= 1100; }, 2000);
-    INFO("the third asked at " << clock.elapsed() << " ms");
+    // The budget earns its next draw an interval from the start, and the
+    // second slide's timer runs an interval after it is asked for: asked at
+    // half an interval, it leaves half an interval between the two for the
+    // third. A busy computer's event loop can be late into either by far
+    // less than that; how late it was is said, should it be too late.
+    wait_until([&clock] { return clock.elapsed() >= k_interval_ms / 2; }, k_interval_ms);
+    const qint64 second_at = clock.elapsed();
+    INFO("the first drawn and the second asked at " << second_at << " ms");
+    REQUIRE(second_at < k_interval_ms - 500);
+    gets.push_back(slide(1));  // waits; its timer runs an interval from now
+    wait_until([&clock] { return clock.elapsed() >= k_interval_ms + 100; }, 2 * k_interval_ms);
+    const qint64 third_at = clock.elapsed();
+    INFO("the third asked at " << third_at << " ms");
     REQUIRE(drawn.size() == 1);
+    REQUIRE(third_at < second_at + k_interval_ms - 200);
     gets.push_back(slide(2));
     for (const auto& get : gets) {
         REQUIRE(get->finish());
