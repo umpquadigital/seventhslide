@@ -131,6 +131,7 @@ Item {
             }
 
             Rectangle {
+                id: card
                 anchors.centerIn: parent
                 width: Math.max(0, Math.min(parent.width - 80, root.cardWidth))
                 height: {
@@ -141,6 +142,12 @@ Item {
                 radius: Style.modalRadius
                 color: Style.dialogBg
                 border.color: Style.dialogEdge
+
+                ModalShadow {
+                    anchors.fill: parent
+                    z: -1
+                    radius: card.radius
+                }
 
                 // Swallow clicks so the scrim handler does not close the card.
                 MouseArea { anchors.fill: parent }

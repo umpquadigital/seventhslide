@@ -203,6 +203,12 @@ QtObject {
     readonly property int modalGap: 10
     readonly property int modalRadius: radiusLarge
     readonly property int modalWidth: 420
+    /// The shadow round a window or dialog stacked over another (ModalShadow):
+    /// how soft it is and how dark it is at the surface's edge (its colour is
+    /// ``shadow``). It is what sets the window apart from the one below, since
+    /// the screen dims only once; it is meant to be seen, not noticed.
+    readonly property real shadowSoftness: 11
+    readonly property real shadowStrength: 0.33
     /// Overlay stacking, bottom to top. A settings sheet (Output, Song, App,
     /// Services) sits under the freeform editor, which can open over one; a
     /// theme picker opens from either; a modal confirms over all of them.

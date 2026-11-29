@@ -330,6 +330,12 @@ Item {
                     color: Style.dialogBg
                     border.color: Style.dialogEdge
 
+                    ModalShadow {
+                        anchors.fill: parent
+                        z: -1
+                        radius: cardFace.radius
+                    }
+
                     MouseArea { anchors.fill: parent }
 
                     Column {
