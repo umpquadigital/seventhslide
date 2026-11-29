@@ -1,7 +1,10 @@
 #pragma once
 
 // libmpv backend for IMediaPlayer: a video's picture, its frames rendered in
-// software to QImage for QPainter outputs, on a thread of the player's own. mpv plays no sound: a video's
+// software to QImage for QPainter outputs, on a thread of the player's own.
+// No call waits for mpv: a player's core is made on another thread, and every
+// call is answered from what mpv last said. A player that goes takes its core
+// with it, so its file is closed once the destructor returns. mpv plays no sound: a video's
 // sound plays through the Audio Mixer (audio::AudioFilePlayer), and the app
 // keeps the picture in step with it (set_speed).
 // Seam: Qt Gui + libmpv.
@@ -53,11 +56,24 @@ public:
     /// position has moved since (mpv stops being idle a moment before its
     /// first frame moves).
     [[nodiscard]] bool clock_running() const;
+    /// The player's mpv core is still being made (from its first load until
+    /// a call takes the core up). Nothing has started until it is. As of
+    /// the last call: this one reads nothing new from mpv.
+    [[nodiscard]] bool making_core() const;
+
+    /// Make and drop one mpv core on the thread that makes them, so the
+    /// first video of the program does not wait while mpv readies its
+    /// libraries (up to a third of a second on macOS). Returns at once.
+    static void warm_up();
+    /// While on, no mpv core starts, as if mpv could not.
+    static void fail_cores_for_tests(bool fail);
 
 private:
     /// Starts opening ``path`` and returns at once, its first frame the one
-    /// at ``start_sec``. ``current_frame`` stays null until that frame
-    /// decodes; ``has_media`` turns false if mpv cannot open it.
+    /// at ``start_sec``. The player's first load makes its mpv core on a
+    /// thread of its own, and what the player is told meanwhile waits for
+    /// it, in order. ``current_frame`` stays null until that frame decodes;
+    /// ``has_media`` turns false if mpv cannot open it, or cannot start.
     bool do_load(std::string_view path, bool loop, double start_sec) override;
 
     struct Impl;

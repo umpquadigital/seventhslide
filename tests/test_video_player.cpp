@@ -106,17 +106,11 @@ long waits_so_far()
 #endif
 }
 
-/// The longest a call may take: a wait of 50 ms is one too long.
+/// The longest a call may take: a wait of 50 ms is one too long. A
+/// player's first load is held to it too: it makes the player's mpv core on
+/// another thread (making one took 53 to 64 ms on CI's Windows runner, and
+/// the first in a program up to 350 ms on macOS).
 constexpr double k_longest_ms = 50.0;
-
-/// The longest the first load of a player may take. It makes the player's
-/// mpv core on the calling thread (53 to 64 ms on CI's Windows runner), and
-/// where waits cannot be told apart (all but Linux) it counts as one.
-#ifdef __linux__
-constexpr double k_longest_first_load_ms = 50.0;
-#else
-constexpr double k_longest_first_load_ms = 100.0;
-#endif
 
 /// The slowest call timed: which, and how long it took.
 struct Slowest {
@@ -132,13 +126,8 @@ struct Slowest {
 TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[media][mpv]")
 {
     seventhslide::test::ensure_qt_application();
-    // The first mpv in a program loads and readies its libraries: once, and
-    // on macOS a tenth of a second or more (measured on CI's runners, where
-    // later ones start in a hundredth). Not what this times.
-    {
-        MpvMediaPlayer first;
-        REQUIRE(first.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
-    }
+    // No mpv warmed up first: run alone, this player's core is the program's
+    // first, which takes mpv longest to make.
     MpvMediaPlayer p;
     Slowest first_load;
     Slowest slowest;
@@ -152,7 +141,8 @@ TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[
         }
     };
     const auto timed = [&](const char* call, auto&& fn) { timed_into(slowest, call, fn); };
-    // 3 s long, looping: it goes round once in the 4 s below.
+    // 3 s long, looping: it goes round once in the 4 s below. Timed apart,
+    // so the message says which was slow.
     timed_into(first_load, "load", [&] {
         REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4", true));
     });
@@ -181,7 +171,7 @@ TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[
     timed("pause", [&] { p.pause(); });
     timed("unload", [&] { p.unload(); });
     INFO("first load: " << first_load.ms << " ms");
-    CHECK(first_load.ms < k_longest_first_load_ms);
+    CHECK(first_load.ms < k_longest_ms);
     // A second file, as a looping cue gives way to the next.
     timed("load again", [&] {
         REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
@@ -280,6 +270,209 @@ TEST_CASE("A file mpv cannot open is not media", "[media][mpv]")
     REQUIRE(QTest::qWaitFor([&] { return !p.is_playing() && !p.has_media(); }, 10000));
     CHECK(p.current_frame().isNull());
     CHECK(p.duration_sec() == 0.0);
+}
+
+namespace {
+
+/// Pulls frames, as the playback tick does, until ``done`` or ``ms`` pass.
+template <typename Fn>
+bool plays_until(const MpvMediaPlayer& p, Fn&& done, int ms = 10000)
+{
+    return QTest::qWaitFor([&] {
+        (void)p.current_frame();
+        return done();
+    }, ms);
+}
+
+/// While it lives, no mpv core starts.
+struct CoresFail {
+    CoresFail() { MpvMediaPlayer::fail_cores_for_tests(true); }
+    ~CoresFail() { MpvMediaPlayer::fail_cores_for_tests(false); }
+    CoresFail(const CoresFail&) = delete;
+    CoresFail& operator=(const CoresFail&) = delete;
+};
+
+}  // namespace
+
+// A player's first load returns before its mpv core is made: what it is told
+// in the meantime is done, in order, once the core comes.
+TEST_CASE("A player told things before its core is made does them in order", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer p;
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", true, 8.0));
+    CHECK(p.making_core());
+    CHECK(p.has_media());
+    CHECK(p.loop());
+    CHECK(p.position_sec() == Catch::Approx(8.0).margin(0.05));
+    p.play();
+    CHECK(p.is_playing());
+    CHECK_FALSE(p.clock_running());
+    // Sought before the file opened: it starts there instead.
+    p.seek(12.0);
+    p.set_speed(2.0);
+    CHECK(p.position_sec() == Catch::Approx(12.0).margin(0.05));
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 12.2; }));
+    CHECK(p.position_sec() < 14.0);
+    CHECK_FALSE(p.making_core());
+    CHECK(p.duration_sec() == Catch::Approx(20.0).margin(0.1));
+    // At twice real time: a second and a half of the file in well under that.
+    const double from = p.position_sec();
+    QElapsedTimer clock;
+    clock.start();
+    REQUIRE(plays_until(p, [&] { return p.position_sec() >= from + 1.5; }, 5000));
+    CHECK(clock.elapsed() < 1200);
+}
+
+TEST_CASE("A player restarted before its core is made plays from the file's start",
+          "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer p;
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false, 8.0));
+    p.restart();
+    CHECK(p.is_playing());
+    CHECK(p.position_sec() == 0.0);
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 0.2; }));
+    CHECK(p.position_sec() < 3.0);
+}
+
+// Nothing need call the player for it to take up its core: mpv's answers
+// reach it through the event loop.
+TEST_CASE("A player takes up its core with no call to it", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer p;
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false, 2.0));
+    REQUIRE(QTest::qWaitFor([&] { return !p.making_core(); }, 10000));
+    // And what waited for it went on: the file opened, paused, at its place.
+    REQUIRE(QTest::qWaitFor([&] { return p.duration_sec() > 0.0; }, 10000));
+    CHECK(p.duration_sec() == Catch::Approx(20.0).margin(0.1));
+    CHECK(p.position_sec() == Catch::Approx(2.0).margin(0.05));
+    CHECK_FALSE(p.is_playing());
+}
+
+TEST_CASE("A load replaced before the core is made opens only the last file", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer p;
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false, 8.0));
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4", true,
+                   1.0));
+    CHECK(p.loop());
+    CHECK(p.position_sec() == Catch::Approx(1.0).margin(0.05));
+    p.play();
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 1.2; }));
+    CHECK(p.duration_sec() == Catch::Approx(3.0).margin(0.1));
+    CHECK(p.position_sec() < 3.0);
+}
+
+TEST_CASE("A player unloaded before its core is made plays nothing", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer p;
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
+    p.play();
+    p.unload();
+    CHECK_FALSE(p.has_media());
+    CHECK_FALSE(p.is_playing());
+    REQUIRE(QTest::qWaitFor([&] { return !p.making_core(); }, 10000));
+    CHECK_FALSE(p.has_media());
+    CHECK_FALSE(p.is_playing());
+    CHECK(p.current_frame().isNull());
+    CHECK(p.duration_sec() == 0.0);
+    // Its core is there for the next file, and only that file opens.
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4",
+                   false));
+    p.play();
+    REQUIRE(plays_until(p, [&] {
+        const QImage frame = p.current_frame();
+        return !frame.isNull() && nearly_rgb(frame.pixel(0, 0), 0x33, 0x66, 0xcc);
+    }));
+    CHECK(p.duration_sec() == Catch::Approx(3.0).margin(0.1));
+}
+
+// The core maker says at once that mpv did not start; the player hears of it
+// only at its next call, which is the next load.
+TEST_CASE("A load after a core that did not start makes another", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer p;
+    {
+        const CoresFail fail;
+        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
+        // No call and no events: the failure waits for the player.
+        QThread::msleep(100);
+    }
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
+    CHECK(p.has_media());
+    p.play();
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 0.2; }));
+}
+
+TEST_CASE("A player loads and plays after mpv is warmed up", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer::warm_up();
+    MpvMediaPlayer p;
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
+    p.play();
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 0.2; }));
+}
+
+TEST_CASE("A player whose mpv cannot start is not media, and its next load tries again",
+          "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    MpvMediaPlayer p;
+    {
+        const CoresFail fail;
+        // The file is there, so loading starts; the core fails later.
+        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
+        p.play();
+        p.set_speed(1.05);
+        REQUIRE(QTest::qWaitFor([&] { return !p.has_media(); }, 10000));
+        CHECK_FALSE(p.is_playing());
+        CHECK_FALSE(p.clock_running());
+        CHECK(p.current_frame().isNull());
+    }
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
+    p.play();
+    REQUIRE(plays_until(p, [&] { return p.clock_running(); }));
+    CHECK(p.has_media());
+}
+
+// A player can go at any moment, its core still being made among them; the
+// next is not held up by it. The program ends with cores still to be made
+// for players already gone.
+TEST_CASE("A player destroyed while its core is being made goes quietly", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto make_and_drop = [](int count) {
+        for (int i = 0; i < count; ++i) {
+            MpvMediaPlayer gone;
+            REQUIRE(gone.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", true));
+            if (i % 3 == 1) {
+                gone.play();
+            } else if (i % 3 == 2) {
+                gone.unload();
+            }
+        }
+    };
+    make_and_drop(12);
+    {
+        // Its core made (as a rule) and not taken up: no call, no events.
+        MpvMediaPlayer gone;
+        REQUIRE(gone.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", true));
+        gone.play();
+        QThread::msleep(100);
+    }
+    // Calls posted for players gone find none, as this one plays.
+    MpvMediaPlayer p;
+    REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
+    p.play();
+    REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 0.2; }));
+    make_and_drop(12);
 }
 
 TEST_CASE("video_area_rect zero size fills canvas", "[render]")

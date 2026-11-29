@@ -19,6 +19,7 @@
 #include <seventhslide/link/tls.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/render/device_catalog.hpp>
+#include <seventhslide/render/mpv_media_player.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/server/command_line.hpp>
 #include <seventhslide/server/run.hpp>
@@ -86,6 +87,9 @@ int main(int argc, char* argv[])
     QGuiApplication app(argc, argv);
     // Qt may reset locales during construction - force C numeric again for mpv.
     std::setlocale(LC_NUMERIC, "C");
+    // mpv readies its libraries on the thread that makes its cores, so the
+    // first video starts as soon as later ones do.
+    seventhslide::render::MpvMediaPlayer::warm_up();
 
     // gtk3/GNOME platform theme stamps Cantarell/Adwaita onto the app font
     // during QGuiApplication construction. Pin chrome to a compact stack so

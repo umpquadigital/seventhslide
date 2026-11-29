@@ -5,8 +5,9 @@
 // the picture follows:
 //
 // - mpv takes a moment to start its clock after a play or a seek, so the
-//   sound waits for it (at most a second) and then starts from the picture's
-//   place. Nothing is heard twice or skipped: the sound was silent until then.
+//   sound waits for it (at most a second, once the picture's mpv core is
+//   made) and then starts from the picture's place. Nothing is heard twice
+//   or skipped: the sound was silent until then.
 // - Every tick, keep_in_step() plays the picture a little faster or slower to
 //   close any gap, and jumps it to the sound when the two are far apart. mpv
 //   plays no sound, so a change in its speed is never heard. A jump aims

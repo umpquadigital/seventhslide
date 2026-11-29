@@ -158,6 +158,11 @@ void VideoWithSound::keep_in_step(Clock::time_point now)
         return;
     }
     if (waiting_) {
+        if (picture_.making_core()) {
+            // Nothing has started yet: the wait starts once mpv's core is made.
+            wait_since_ = now;
+            return;
+        }
         // mpv's clock starts once it has finished starting or seeking, which
         // can take from nothing to a few hundred milliseconds.
         const bool started = picture_.clock_running();
