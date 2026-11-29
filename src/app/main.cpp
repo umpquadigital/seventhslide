@@ -1,6 +1,7 @@
 #include "app_updater.hpp"
 #include "gui_thread.hpp"
 #include "image_providers.hpp"
+#include "library_controller.hpp"
 #include "library_registry_controller.hpp"
 #include "pointer_confinement.hpp"
 #include "profile_controller.hpp"
@@ -181,6 +182,8 @@ int main(int argc, char* argv[])
     }
     // The active style profile mirrors the live assignment tables - flush on exit.
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &session, [&session]() {
+        // That write would wait for a shipped Bible's.
+        session.library()->stop_taking_bibles();
         session.profiles()->capture_active_profile();
     });
     // Release image-provider workers blocked on the GUI thread before the

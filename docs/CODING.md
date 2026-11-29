@@ -201,6 +201,25 @@ same way, through `LibraryController::take_shipped_bibles`. The Bibles are in
 the program's own resources, not in applib's, so a library that a test
 creates takes none.
 
+Several full Bibles take seconds to write, so the window's thread does not
+write them. A worker reads them and writes them through a database
+connection of its own (`take_shipped_bibles_into`), one Bible to a
+transaction, like the sync's connection. The window's thread and the worker
+share a `ShippedBiblesTake`, and every commit goes through it. The window's
+thread closes it once the library may no longer take the Bibles: when the
+library closes or switches, when it turns view only or joined here, and when
+the app quits. After that the worker commits nothing more and soon lets go of
+the file. A library that is held only in memory takes none.
+
+Two things are left as they are:
+
+- A Bible goes in whole or not at all, so a write from the window waits for
+  the Bible being written, about half a second on a fast computer.
+- Whether the library is view only or joined here is not looked up at each
+  commit. The window's thread is told of a change by the sync
+  (`SyncController::follow_open_library`), so one more Bible may go in
+  before the copy stops.
+
 ### Stacks: Program and Preview
 
 A stack in the session is a `session::Stack`. It has a Program, which is what

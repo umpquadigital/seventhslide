@@ -93,8 +93,22 @@ public:
     void set_shipped_bibles_dir(QString dir) { shipped_bibles_dir_ = std::move(dir); }
     /// Copy the shipped Bibles into the library, the first time only, so one
     /// removed stays removed. One the library has a Bible of that name for
-    /// keeps its own. They are read off this thread, then imported.
+    /// keeps its own. They are read and written off this thread, through a
+    /// connection of the worker's own (take_shipped_bibles_into), so a
+    /// library held only in memory takes none. The lists gain each as it
+    /// lands. Nothing if a copy is already under way.
     void take_shipped_bibles();
+    /// Whether the library may still take the shipped Bibles here (it may be
+    /// written, and was made here): if not, stop a copy under way.
+    void recheck_taking_bibles();
+    /// Stop a copy of the shipped Bibles under way: nothing more is written,
+    /// and the worker has let go of the library's file when this returns.
+    /// Before the library closes, or the app quits, so their own writes do
+    /// not wait on it.
+    void stop_taking_bibles();
+    /// A copy of the shipped Bibles has the library open, to write them or
+    /// wait to.
+    [[nodiscard]] bool taking_bibles() const { return bible_take_ && bible_take_->holding(); }
     [[nodiscard]] bool attached() const noexcept { return service_repo_ != nullptr; }
 
     // --- Service panel ---
@@ -380,8 +394,8 @@ private:
 
     [[nodiscard]] bool may_write() const { return !may_write_ || may_write_(); }
     [[nodiscard]] bool may_take_shipped() const { return !may_take_shipped_ || may_take_shipped_(); }
-    /// The shipped Bibles, read, into the library ``generation`` was.
-    void finish_taking_bibles(std::uint64_t generation, const std::vector<ShippedBible>& bibles);
+    /// A shipped Bible is in the library ``generation`` was, or all are.
+    void took_shipped_bible(std::uint64_t generation);
 
     session::Session& session_;
     db::Database* db_ = nullptr;
@@ -411,10 +425,12 @@ private:
     std::function<bool()> may_write_;
     std::function<bool()> may_take_shipped_;
     QString shipped_bibles_dir_ = QLatin1String(k_shipped_bibles_dir);
-    /// Counts each database attached or let go: the shipped Bibles read for
-    /// one are not imported into another.
+    /// Counts each database attached or let go: what a copy of the shipped
+    /// Bibles into one says is not taken for another.
     std::uint64_t generation_ = 0;
-    /// Reads the shipped Bibles, one job at a time.
+    /// The latest copy of the shipped Bibles; closed once over or stopped.
+    std::shared_ptr<ShippedBiblesTake> bible_take_;
+    /// Copies the shipped Bibles in, one job at a time.
     QThreadPool workers_;
 };
 

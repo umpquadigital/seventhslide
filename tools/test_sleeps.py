@@ -58,7 +58,8 @@ ALLOWED = {
     "test_ndi_output.cpp": (1, "the keepalive ticks of a real NDI sender, which say nothing"),
     "test_remote_server.cpp": (7, "a patch that must not reach another device, a token's two seconds, "
                                   "a request held while another arrives, and one not drawn before its time"),
-    "test_shipped_bibles.cpp": (1, "a copy of the shipped Bibles that must not be taken"),
+    "test_shipped_bibles.cpp": (2, "a copy of the shipped Bibles that must not be taken, and a "
+                                   "second copy that must not begin"),
     "test_server.cpp": (2, "a starting server polled, and a pause that must not come"),
     "test_sync_app.cpp": (20, "the holds and pauses the sync waits out, an edit nothing says was seen, "
                               "what is refused without a word, the window let draw, and the hidden "

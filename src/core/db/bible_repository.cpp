@@ -8,6 +8,7 @@
 #include <QSqlQuery>
 #include <QVariant>
 
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 
@@ -37,7 +38,8 @@ model::Bible bible_from_row(QSqlQuery& q)
 
 std::int64_t BibleRepository::import_bible(std::string_view name,
                                            std::string_view copyright,
-                                           const std::vector<model::BibleVerse>& verses)
+                                           const std::vector<model::BibleVerse>& verses,
+                                           const std::function<bool()>& keep_going)
 {
     // One transaction and one prepared insert: a bible is ~31k verses, and a
     // statement per verse would be most of an import.
@@ -51,11 +53,24 @@ std::int64_t BibleRepository::import_bible(std::string_view name,
     const auto sql = QStringLiteral(
         "INSERT INTO verses (bible_id, book, chapter, verse_num, text) VALUES (?, ?, ?, ?, ?)");
     auto iq = prepare(db_, sql, "import verse");
+    // Often enough that one told to stop lets go of the write lock at once.
+    constexpr std::size_t k_verses_between_asks = 1000;
+    std::size_t since_asked = 0;
     for (const auto& v : verses) {
+        if (keep_going && ++since_asked == k_verses_between_asks) {
+            since_asked = 0;
+            if (!keep_going()) {
+                throw ImportStopped();
+            }
+        }
         exec(iq,
              {static_cast<qint64>(id), QString::fromStdString(v.book), v.chapter, v.verse_num,
               QString::fromStdString(v.text)},
              "import verse");
+    }
+    // The size check reads the whole Bible back.
+    if (keep_going && !keep_going()) {
+        throw ImportStopped();
     }
     // Measured as sync sends it: a Bible too large to sync would stay on this
     // computer alone.

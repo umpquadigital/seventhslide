@@ -800,6 +800,9 @@ bool SyncController::views_only(const std::string& id) const
 void SyncController::follow_open_library()
 {
     facade_.set_read_only(views_only(open_id()));
+    // Joined here now, perhaps: the shipped Bibles are not this computer's to
+    // copy in.
+    facade_.library()->recheck_taking_bibles();
     follow_live();
     follow_arrivals();
     changed();

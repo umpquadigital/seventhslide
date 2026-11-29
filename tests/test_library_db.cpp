@@ -304,6 +304,30 @@ TEST_CASE("A Bible too large to sync is refused at import, adding nothing", "[db
     CHECK(bibles.import_bible("Shorter Bible", "", verses) > 0);
 }
 
+TEST_CASE("A Bible import told to stop adds nothing", "[db][library][bible]")
+{
+    Database db = open_library_db();
+    BibleRepository bibles(db);
+    std::vector<BibleVerse> verses;
+    for (int i = 0; i < 2500; ++i) {
+        verses.push_back({.book = "Psalms", .chapter = i / 100 + 1, .verse_num = i % 100 + 1,
+                          .text = "Praise."});
+    }
+    // Asked every thousand verses: it stops at the second ask.
+    int asked = 0;
+    CHECK_THROWS_AS(bibles.import_bible("Stopped", "", verses, [&asked] { return ++asked < 2; }),
+                    seventhslide::db::ImportStopped);
+    CHECK(asked == 2);
+    CHECK(bibles.list_all().empty());
+    CHECK(db.query_int("SELECT COUNT(*) FROM verses", -1) == 0);
+
+    asked = 0;
+    CHECK(bibles.import_bible("Went on", "", verses, [&asked] { return ++asked > 0; }) > 0);
+    // Twice in the verses, and once before the size is checked.
+    CHECK(asked == 3);
+    CHECK(db.query_int("SELECT COUNT(*) FROM verses", -1) == 2500);
+}
+
 TEST_CASE("A Bible keeps its abbreviation and whether it is offered", "[db][library][bible]")
 {
     Database db = open_library_db();
