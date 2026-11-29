@@ -2272,7 +2272,9 @@ TEST_CASE("The Sync page's address controls and Edit card do what they say", "[s
             }
         }
         REQUIRE(bar != nullptr);
-        CHECK_FALSE(bar->property("barShown").toBool());
+        // The bar follows what the page holds a moment after the card is laid
+        // out, which on a busy computer can be well after it opens.
+        CHECK(wait_until([&] { return !bar->property("barShown").toBool(); }, 5000));
         QStringList many;
         for (int i = 0; i < 60; ++i) {
             many.push_back(QStringLiteral("host%1.example.org:8766").arg(i));
