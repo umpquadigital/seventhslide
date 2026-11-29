@@ -15,6 +15,7 @@
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
 
+#include <QElapsedTimer>
 #include <QQuickWindow>
 #include <QTest>
 
@@ -2900,8 +2901,21 @@ TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audi
     CHECK(playback->audio_level(stack, main_id) > 0.0f);
     CHECK_FALSE(facade.program()->mediaPlaying());
     REQUIRE(QTest::qWaitFor([&] { return playback->audio_level(stack, main_id) == 0.0f; }, 3000));
-    QTest::qWait(100);
-    const double held = facade.program()->mediaPositionSec();
+    // Silent, it is paused on the next tick, and the transport reads the
+    // place on a tick after that: on a busy computer, after a while. Once
+    // two reads a tenth of a second apart agree, it holds there.
+    double held = -1.0;
+    QElapsedTimer resting;
+    resting.start();
+    while (resting.elapsed() < 3000) {
+        const double was = facade.program()->mediaPositionSec();
+        QTest::qWait(100);
+        held = facade.program()->mediaPositionSec();
+        if (held == was) {
+            break;
+        }
+    }
+    INFO("came to rest at " << held << " s after " << resting.elapsed() << " ms");
     QTest::qWait(150);
     CHECK(facade.program()->mediaPositionSec() == held);
 
