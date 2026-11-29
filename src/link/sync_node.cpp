@@ -499,11 +499,38 @@ void SyncNode::watch_sync_now()
     }
     const bool looking = options_.network && sync_now_looking_.elapsed() < options_.sync_now_reach_ms
                          && !reach_->all_reached();
-    if (paused() || busy() || looking || joining()) {
+    const bool joining_now = joining();
+    // The others are waited for from when this computer last had work of its
+    // own: a sync, a join, or a file going or coming. A ping, a connection
+    // being made, or the look for computers not connected is none.
+    const bool working = std::ranges::any_of(held_, [this](const auto& entry) {
+        return entry.second.sync->busy() || link_->moving(entry.first);
+    });
+    if (paused() || joining_now || working) {
+        sync_now_answer_.restart();
+    }
+    if (paused() || busy() || looking || joining_now) {
+        sync_now_quiet_.restart();
+        return;
+    }
+    // Told what is new here, the others ask for it, and say they have it once
+    // they do. Until then nothing moves here, but it is not synced; and the
+    // connection paused, what they asked for would not go.
+    const bool waited_long = sync_now_answer_.elapsed() >= options_.sync_now_answer_ms;
+    if (!waited_long && link_->others_lack_own()) {
         sync_now_quiet_.restart();
         return;
     }
     if (sync_now_quiet_.elapsed() >= options_.sync_now_quiet_ms) {
+        for (auto* peer : link_->peers()) {
+            if (waited_long && peer->ready()
+                && std::ranges::any_of(held_, [peer](const auto& entry) { return peer->lacks_own(entry.first); })) {
+                qCInfo(lc_node).noquote()
+                    << QStringLiteral("Sync Now ends before %1 has fetched this computer's edits: they go at the next "
+                                      "Sync Now")
+                           .arg(q(peer->name()));
+            }
+        }
         sync_now_ = false;
         sync_now_watch_.stop();
         follow_pause();
@@ -530,6 +557,7 @@ void SyncNode::sync_now()
         sync_now_ = true;
         sync_now_quiet_.restart();
         sync_now_looking_.restart();
+        sync_now_answer_.restart();
         sync_now_watch_.start();
         follow_pause();
         emit changed();

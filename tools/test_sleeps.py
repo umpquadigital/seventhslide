@@ -60,9 +60,9 @@ ALLOWED = {
                                   "a request held while another arrives, and one not drawn before its time"),
     "test_shipped_bibles.cpp": (1, "a copy of the shipped Bibles that must not be taken"),
     "test_server.cpp": (2, "a starting server polled, and a pause that must not come"),
-    "test_sync_app.cpp": (20, "the holds and pauses the sync waits out, an edit nothing says was seen, "
-                              "what is refused without a word, the window let draw, and the hidden "
-                              "screenshots"),
+    "test_sync_app.cpp": (24, "the holds and pauses the sync waits out, an edit nothing says was seen, "
+                              "what is refused without a word, a Sync Now that must not end yet, the "
+                              "window let draw, and the hidden screenshots"),
     "test_throttle.cpp": (2, "a call that must not come, and a rate over a second"),
     "test_video_player.cpp": (2, "a paused clock that must not move, and four seconds of play, each call "
                                  "timed"),

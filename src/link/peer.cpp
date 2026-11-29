@@ -238,6 +238,16 @@ void Peer::read_frames()
     if (closed_ || !media_in_.has_room()) {
         return;
     }
+    if (shared_.hold_reading && shared_.hold_reading()) {
+        // Nothing more may come to say it is let go of.
+        if (!std::exchange(reading_held_, true)) {
+            QTimer::singleShot(10, this, [this] {
+                reading_held_ = false;
+                read_frames();
+            });
+        }
+        return;
+    }
     heard_.restart();
     reader_.feed(socket_->readAll());
     try {

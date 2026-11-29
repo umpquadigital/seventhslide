@@ -324,6 +324,73 @@ TEST_CASE("A computer says what it has applied, and old files let go of are not 
     CHECK(laptop.store.snapshots().size() == 1);
 }
 
+TEST_CASE("A computer connected lacks an edit made here until it says it has it, or has applied it",
+          "[link][housekeeping]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    join_through(laptop, church.uid, code, church.key(), church.port());
+    REQUIRE(settle({&church, &laptop}));
+    laptop.engine.join(church.uid);
+    laptop.sync();
+    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(laptop.link.peers().size() == 1);
+    auto* church_there = laptop.link.peers().front();
+    CHECK_FALSE(church_there->lacks_own(church.uid));
+    CHECK_FALSE(laptop.link.others_lack_own());
+
+    // The church hears of the laptop's edit, and fetches it, only once it
+    // reads again.
+    bool held = true;
+    church.link.shared().hold_reading = [&held] { return held; };
+    const auto release = qScopeGuard([&] {
+        held = false;
+        church.link.shared().hold_reading = nullptr;
+    });
+    laptop.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+    REQUIRE(laptop.sync().changes_sent == 1);
+    REQUIRE(settle({&laptop}));
+    CHECK(church_there->lacks_own(church.uid));
+    CHECK(laptop.link.others_lack_own());
+
+    // Paused there, it fetches nothing: not waited for.
+    church.link.set_paused(true);
+    REQUIRE(seventhslide::test::wait_until([&] { return church_there->paused_there(); }));
+    CHECK_FALSE(church_there->lacks_own(church.uid));
+    church.link.set_paused(false);
+    REQUIRE(seventhslide::test::wait_until([&] { return !church_there->paused_there(); }));
+    CHECK(church_there->lacks_own(church.uid));
+
+    held = false;
+    REQUIRE(settle({&church, &laptop}));
+    CHECK(church.store.sequences(Numbered::Changes, "laptop") == std::vector<std::int64_t>{1});
+    CHECK_FALSE(church_there->lacks_own(church.uid));
+
+    // So with a member list entry of its own: a new name.
+    held = true;
+    laptop.members().rename("Laptop in the hall");
+    laptop.link.library_changed(church.uid);
+    REQUIRE(settle({&laptop}));
+    CHECK(church_there->lacks_own(church.uid));
+    held = false;
+    REQUIRE(settle({&church, &laptop}));
+    CHECK(church.list().find("laptop")->name == "Laptop in the hall");
+    CHECK_FALSE(church_there->lacks_own(church.uid));
+
+    // Applied there and let go of as old, it is not among what the church
+    // has, but among what it applied.
+    CHECK(church.sync().files_applied == 1);
+    church.store.drop_changes_through("laptop", 1);
+    REQUIRE(church.store.sequences(Numbered::Changes, "laptop").empty());
+    church.link.library_changed(church.uid);
+    REQUIRE(settle({&church, &laptop}));
+    CHECK(church_there->their_last(church.uid, Numbered::Changes, "laptop") == 0);
+    CHECK_FALSE(church_there->lacks_own(church.uid));
+    CHECK_FALSE(laptop.link.others_lack_own());
+}
+
 TEST_CASE("Two computers join at once through the same computer, and all three stay in step",
           "[link][hardening]")
 {

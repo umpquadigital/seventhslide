@@ -128,6 +128,9 @@ public:
     [[nodiscard]] Peer* peer_with(const crypto::PublicKey& key) const;
     /// Whether any peer still has something on its way.
     [[nodiscard]] bool busy() const;
+    /// Whether a computer connected has yet to say it holds what this
+    /// computer made of a library (``Peer::lacks_own``).
+    [[nodiscard]] bool others_lack_own();
     /// Whether this computer has all of ``library`` the connected computers
     /// have: one of them at least has said what it has, and nothing of it is
     /// still to come from any (``Peer::coming``). A library joined here may
