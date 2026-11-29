@@ -76,6 +76,7 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
     // A computer on this network is not held to the upload speed cap: the cap
     // keeps room on the uplink, which it does not use.
     outbox_.set_capped([this] { return !(shared_.close_by && shared_.close_by(*this)); });
+    outbox_.set_media_gone([this](const std::string& uid) { emit media_gone(uid); });
     socket_->setParent(this);
     socket_->setReadBufferSize(k_read_ahead);
     opened_.start();

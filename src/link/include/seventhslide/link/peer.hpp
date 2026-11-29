@@ -323,6 +323,9 @@ signals:
     void let_go(const std::string& library);
     /// A media file of ``library`` came through this connection.
     void media_done(const std::string& library, const std::string& path);
+    /// A media file of ``library`` is no longer going out over this
+    /// connection (``media_going``): sent, missing, or not wanted.
+    void media_gone(const std::string& library);
     /// The other end asked to be introduced to the others of ``library``, or
     /// stopped asking.
     void introductions_asked(const std::string& library);

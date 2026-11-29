@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <exception>
 #include <optional>
+#include <set>
+#include <string>
 #include <utility>
 
 namespace seventhslide::link {
@@ -109,6 +111,13 @@ void Outbox::missing_media(const std::string& library, const std::string& path)
     message({{"type", "missing"}, {"library", library}, {"kind", "media"}, {"path", path}});
 }
 
+void Outbox::media_left(const std::string& library) const
+{
+    if (media_gone_ && !closed_) {
+        media_gone_(library);
+    }
+}
+
 void Outbox::media(const SyncedLibrary& lib, const std::string& path, std::int64_t offset)
 {
     const auto key = lib.uid + "/" + path;
@@ -143,6 +152,7 @@ void Outbox::media(const SyncedLibrary& lib, const std::string& path, std::int64
             if (!hashes || static_cast<std::int64_t>(hashes->size())
                                != sync::piece_count(size) * static_cast<std::int64_t>(sync::k_piece_hash_bytes)) {
                 missing_media(uid, path);
+                media_left(uid);
                 return;
             }
             // The hashes go ahead of the bytes: messages are written first.
@@ -156,22 +166,40 @@ void Outbox::media(const SyncedLibrary& lib, const std::string& path, std::int64
 
 void Outbox::cancel_media(const std::string& library, const std::string& path)
 {
-    hashing_.erase(library + "/" + path);
-    std::erase_if(media_jobs_, [&](const MediaJob& job) { return job.library == library && job.path == path; });
+    const auto hashed = hashing_.erase(library + "/" + path);
+    const auto jobs =
+        std::erase_if(media_jobs_, [&](const MediaJob& job) { return job.library == library && job.path == path; });
+    if (hashed + jobs > 0) {
+        media_left(library);
+    }
 }
 
 void Outbox::drop_library(const std::string& library)
 {
-    std::erase_if(media_jobs_, [&](const MediaJob& job) { return job.library == library; });
-    std::erase_if(hashing_, [&](const auto& entry) { return entry.first.starts_with(library + "/"); });
+    const auto jobs = std::erase_if(media_jobs_, [&](const MediaJob& job) { return job.library == library; });
+    const auto hashed =
+        std::erase_if(hashing_, [&](const auto& entry) { return entry.first.starts_with(library + "/"); });
+    if (jobs + hashed > 0) {
+        media_left(library);
+    }
 }
 
 void Outbox::drop_files()
 {
+    std::set<std::string> left;
+    for (const auto& job : media_jobs_) {
+        left.insert(job.library);
+    }
+    for (const auto& [key, ask] : hashing_) {
+        left.insert(key.substr(0, key.find('/')));
+    }
     file_jobs_.clear();
     part_jobs_.clear();
     media_jobs_.clear();
     hashing_.clear();
+    for (const auto& library : left) {
+        media_left(library);
+    }
 }
 
 qint64 Outbox::unsent() const
@@ -266,6 +294,7 @@ bool Outbox::write_media_job()
         if (lib == nullptr || !file.open(QIODevice::ReadOnly) || !file.seek(job.offset)) {
             messages_.push_back(encode_message(
                 {{"type", "missing"}, {"library", job.library}, {"kind", "media"}, {"path", job.path}}));
+            media_left(job.library);
             return true;  // the message goes next
         }
         const QByteArray piece = file.read(next_frame(job));
@@ -273,6 +302,7 @@ bool Outbox::write_media_job()
             // Shorter than it was when asked for.
             messages_.push_back(encode_message(
                 {{"type", "missing"}, {"library", job.library}, {"kind", "media"}, {"path", job.path}}));
+            media_left(job.library);
             return true;
         }
         const bool last = job.offset + piece.size() >= job.size;
@@ -293,6 +323,8 @@ bool Outbox::write_media_job()
             } else {
                 media_jobs_.push_front(job);
             }
+        } else {
+            media_left(job.library);
         }
         return true;
     }

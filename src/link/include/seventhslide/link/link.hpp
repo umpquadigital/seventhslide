@@ -211,6 +211,9 @@ signals:
     /// A media file of ``library`` came through a peer, checked, and is on
     /// the disk at ``path`` (under the library's media folder).
     void media_stored(const std::string& library, const std::string& path);
+    /// A media file of ``library`` is no longer going out to a peer
+    /// (``media_going``): sent, missing, or not wanted.
+    void media_gone(const std::string& library);
     /// Member ``machine`` of ``library``, connected, said what it has applied
     /// (``Peer::progress``).
     void progress(const std::string& library, const std::string& machine,

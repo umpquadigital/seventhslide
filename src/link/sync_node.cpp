@@ -153,6 +153,9 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
     connect(link_.get(), &Link::refused, this,
             [](const QString& why) { qCInfo(lc_node).noquote() << "Refused:" << why; });
     connect(link_.get(), &Link::not_there, this, [this](const std::string&) { emit changed(); });
+    // What is sending is told by what is going: once a file has gone, that
+    // changes, though nothing comes back to say so.
+    connect(link_.get(), &Link::media_gone, this, [this](const std::string&) { emit changed(); });
 
     load_heard();
     // Nothing is heard without announcing, so nothing is waited for.
