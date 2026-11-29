@@ -2,8 +2,8 @@
 
 // Song library summaries for the Songs tab.
 // Filter is applied in the model so ListView spacing only exists between hits.
-// The search finds a song by its title, authors, songbook or songbook number,
-// one of its topics, its key, or a line of its lyrics; titles that match come
+// The search finds a song by its title, authors, a songbook's name, number or
+// tune, one of its topics, its key, or a line of its lyrics; titles that match come
 // first, then the other fields, then lyrics, each by title (a search that
 // reads as a key, "G" or "key Bb", lists the songs in that key before all of
 // them). A song found only by its lyrics names the line in ``matchedLine``.
@@ -36,7 +36,6 @@ public:
         SongIdRole = Qt::UserRole + 1,
         TitleRole,
         AuthorsRole,
-        SongbookRole,
         /// The lyric line the search found, when nothing else matched; else "".
         MatchedLineRole,
     };
@@ -74,6 +73,11 @@ public:
     /// searches with this).
     [[nodiscard]] std::vector<Found> search(const QString& query) const;
 
+    /// The name of every songbook a song is in, each once whatever its case
+    /// (as the first song held spells it), in alphabetical order: what a
+    /// theme's tokens can name.
+    Q_INVOKABLE QStringList songbookNames() const;
+
 signals:
     void filterChanged();
 
@@ -83,16 +87,18 @@ private:
         std::optional<std::int64_t> id;
         QString title;
         QString authors;
-        /// The songbook and its number: searched, not shown.
-        QString songbook;
         /// The song's topics: searched, not shown.
         QStringList topics;
         /// The fields above folded for the search; a topic at a time, so a
         /// search cannot match across two of them.
         QString title_folded;
         QString authors_folded;
-        QString songbook_folded;
         QStringList topics_folded;
+        /// Each songbook's name, number and tune, folded (one at a time, as
+        /// the topics are): searched, not shown.
+        QStringList songbooks_folded;
+        /// The names of the songbooks it is in, as written.
+        QStringList songbook_names;
         /// The key as the search compares it (``Bb``, ``f#m``), or "".
         QString key;
         /// The lyric lines as shown (no section headers, chords or markup).

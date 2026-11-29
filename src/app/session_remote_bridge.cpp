@@ -866,7 +866,7 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
     const db::SearchQuery search(std::string_view(q.query));
 
     if (q.kind == "songs") {
-        // The console's own search: title, authors, songbook, topics, key
+        // The console's own search: title, authors, songbooks, topics, key
         // and lyrics, ranked as its list ranks them; a song found by its
         // lyrics names the line.
         const QString query = QString::fromStdString(q.query);

@@ -48,6 +48,8 @@ public:
  * plainly: an author credited for neither words, music nor a translation
  * into a language is credited without a role; a CCLI number that is not
  * digits is a comment ("CCLI: ..."); a songbook without a name is left out.
+ * OpenLyrics has no place for a songbook's tune or the hymn meter, so neither
+ * is written.
  * ``created_in`` names the program in ``createdIn`` and ``modifiedIn``
  * ("SeventhSlide" when empty), and ``modified_date`` (ISO 8601) is
  * ``modifiedDate``, now when empty.

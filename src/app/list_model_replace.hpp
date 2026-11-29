@@ -10,6 +10,7 @@
 // repeat. So is another view of the rows, as a search: the model says which.
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <iterator>
 #include <map>
@@ -19,6 +20,29 @@
 #include <vector>
 
 namespace seventhslide::app {
+
+/// Move ``rows[from]`` to ``to`` (both in range), the others keeping their
+/// order. A model brackets it with ``beginMoveRows(..., move_destination(from,
+/// to))``.
+template<typename T>
+void move_element(std::vector<T>& rows, std::size_t from, std::size_t to)
+{
+    const auto at = rows.begin();
+    const auto f = static_cast<std::ptrdiff_t>(from);
+    const auto t = static_cast<std::ptrdiff_t>(to);
+    if (f < t) {
+        std::rotate(at + f, at + f + 1, at + t + 1);
+    } else if (t < f) {
+        std::rotate(at + t, at + f, at + f + 1);
+    }
+}
+
+/// Where Qt's ``beginMoveRows`` is told row ``from`` lands when it moves to
+/// ``to``: the row before which it goes, counted before it moves.
+[[nodiscard]] constexpr int move_destination(int from, int to) noexcept
+{
+    return to > from ? to + 1 : to;
+}
 
 enum class ListReplace { Noop, DataChanged, Reset };
 

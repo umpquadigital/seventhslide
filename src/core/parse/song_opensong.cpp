@@ -190,12 +190,14 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
     if (const auto hymn = child_text(root, "hymn_number"); !hymn.empty()) {
         const auto space = hymn.find_last_of(' ');
         const auto last = space == std::string::npos ? hymn : hymn.substr(space + 1);
+        model::SongbookEntry book;
         if (!last.empty() && std::all_of(last.begin(), last.end(), util::is_digit)) {
-            song.songbook_entry = last;
-            song.songbook_name = space == std::string::npos ? std::string() : util::trim(hymn.substr(0, space));
+            book.entry = last;
+            book.name = space == std::string::npos ? std::string() : util::trim(hymn.substr(0, space));
         } else {
-            song.songbook_name = hymn;
+            book.name = hymn;
         }
+        song.songbooks.push_back(std::move(book));
     }
     std::vector<std::string> comments;
     if (const auto aka = child_text(root, "aka"); !aka.empty()) {

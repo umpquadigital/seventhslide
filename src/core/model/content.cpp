@@ -40,13 +40,13 @@ nlohmann::json Song::to_json() const
         {"lyrics", lyrics},
         {"verse_order", verse_order},
         {"authors", authors_to_json(authors)},
-        {"songbook_name", songbook_name},
-        {"songbook_entry", songbook_entry},
+        {"songbooks", songbooks_to_json(songbooks)},
         {"theme_map", theme_map.is_object() ? theme_map : nlohmann::json::object()},
         {"copyright", copyright},
         {"ccli_song_number", ccli_song_number},
         {"show_copyright", show_copyright},
         {"key", key},
+        {"meter", meter},
         {"topics", topics},
         {"comments", comments},
     };
@@ -64,14 +64,16 @@ Song Song::from_json(const nlohmann::json& j)
     if (const auto* authors = json::find(j, "authors")) {
         s.authors = authors_from_json(*authors);
     }
-    // Credits are names and numbers: surrounding whitespace is never meant.
-    s.songbook_name = util::trim(str_or(j, "songbook_name"));
-    s.songbook_entry = util::trim(str_or(j, "songbook_entry"));
+    if (const auto* songbooks = json::find(j, "songbooks")) {
+        s.songbooks = songbooks_from_json(*songbooks);
+    }
     s.theme_map = object_or_empty(j, "theme_map");
+    // Credits are names and numbers: surrounding whitespace is never meant.
     s.copyright = util::trim(str_or(j, "copyright"));
     s.ccli_song_number = util::trim(str_or(j, "ccli_song_number"));
     s.show_copyright = bool_or(j, "show_copyright", false);
     s.key = util::trim(str_or(j, "key"));
+    s.meter = util::trim(str_or(j, "meter"));
     s.topics = normalize_song_topics(json::strings_or_empty(j, "topics"));
     s.comments = str_or(j, "comments");
     return s;

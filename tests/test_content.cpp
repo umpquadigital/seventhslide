@@ -32,13 +32,13 @@ namespace {
     s.lyrics = "---[Verse:1]---\nLine\n";
     s.verse_order = "v1";
     s.authors = {"A", "B"};
-    s.songbook_name = "SDA";
-    s.songbook_entry = "1";
+    s.songbooks = {{"SDA Hymnal", "1", "Nicaea"}, {"Baptist Hymnal", "2", {}}};
     s.theme_map = {{"Main", {{"song", {{"theme", "tid"}}}}}};
     s.copyright = "©";
     s.ccli_song_number = "123";
     s.show_copyright = true;
     s.key = "G";
+    s.meter = "11.12.12.10";
     s.topics = {"Christmas", "Second Coming"};
     s.comments = "Slow the last chorus.";
     return s;

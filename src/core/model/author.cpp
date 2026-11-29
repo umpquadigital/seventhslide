@@ -38,20 +38,10 @@ void Author::add_role(AuthorRole role)
     if (role.type.empty()) {
         return;
     }
-    if (role.type != k_author_role_other) {
-        role.label.clear();
-    } else if (role.label.empty()) {
-        return;  // "other" says nothing without its wording.
-    }
     if (role.type != k_author_role_translation) {
         role.lang.clear();
     }
-    const auto same = [&role](const AuthorRole& existing) {
-        // One credit per type, except ``other``, which is distinguished by its
-        // wording (a song may credit both an adapter and a paraphraser).
-        return existing.type == role.type
-            && (role.type != k_author_role_other || existing.label == role.label);
-    };
+    const auto same = [&role](const AuthorRole& existing) { return existing.type == role.type; };
     if (std::any_of(roles.begin(), roles.end(), same)) {
         return;
     }
@@ -91,15 +81,14 @@ std::vector<AuthorRole> author_roles_from_type_string(std::string_view raw)
         return {};
     }
     if (key == "wordsmusic" || key == "wordsandmusic") {
-        return {AuthorRole{std::string(k_author_role_words), {}, {}},
-                AuthorRole{std::string(k_author_role_music), {}, {}}};
+        return {AuthorRole{std::string(k_author_role_words), {}},
+                AuthorRole{std::string(k_author_role_music), {}}};
     }
     if (auto type = normalize_author_role_type(raw); !type.empty()) {
-        return {AuthorRole{std::move(type), {}, {}}};
+        return {AuthorRole{std::move(type), {}}};
     }
-    // Unknown vocabulary from another program: keep the wording rather than the
-    // credit being silently lost.
-    return {AuthorRole{std::string(k_author_role_other), util::trim(raw), {}}};
+    // Unknown vocabulary from another program is still a credit.
+    return {AuthorRole{std::string(k_author_role_other), {}}};
 }
 
 std::vector<Author> authors_from_json(const nlohmann::json& value)
@@ -116,8 +105,7 @@ std::vector<Author> authors_from_json(const nlohmann::json& value)
         Author author(std::move(name));
         if (const auto roles = el.find("roles"); roles != el.end() && roles->is_array()) {
             for (const auto& role : *roles) {
-                author.add_role(AuthorRole{
-                    str_field(role, "type"), str_field(role, "label"), str_field(role, "lang")});
+                author.add_role(AuthorRole{str_field(role, "type"), str_field(role, "lang")});
             }
         }
         out.push_back(std::move(author));
@@ -135,9 +123,6 @@ nlohmann::json authors_to_json(const std::vector<Author>& authors)
         nlohmann::json roles = nlohmann::json::array();
         for (const auto& role : author.roles) {
             nlohmann::json role_j{{"type", role.type}};
-            if (!role.label.empty()) {
-                role_j["label"] = role.label;
-            }
             if (!role.lang.empty()) {
                 role_j["lang"] = role.lang;
             }

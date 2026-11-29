@@ -718,19 +718,18 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
         }
     }
 
-    // First songbook only.
+    // Every songbook, in the file's order.
     for (auto songbooks : find_all_local(s, "songbooks")) {
-        for (pugi::xml_node sb = songbooks.first_child(); sb;
-             sb = sb.next_sibling()) {
+        for (pugi::xml_node sb = songbooks.first_child(); sb; sb = sb.next_sibling()) {
             if (!local_name_is(sb, "songbook")) {
                 continue;
             }
-            song.songbook_name = util::trim(sb.attribute("name").value());
-            song.songbook_entry = util::trim(sb.attribute("entry").value());
-            break;
-        }
-        if (!song.songbook_name.empty() || !song.songbook_entry.empty()) {
-            break;
+            model::SongbookEntry book{util::trim(sb.attribute("name").value()),
+                                      util::trim(sb.attribute("entry").value()),
+                                      {}};
+            if (!book.empty()) {
+                song.songbooks.push_back(std::move(book));
+            }
         }
     }
 

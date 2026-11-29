@@ -30,6 +30,9 @@ Rectangle {
 
     // Split variant: divider + caret zone on the trailing edge that opens a menu.
     property bool splitMenu: false
+    /// Pressing it takes the keyboard, out of any field being edited, so the
+    /// field keeps what it holds before the button acts on it.
+    property bool takesFocus: false
     property bool menuOpen: false
 
     readonly property bool hovered: (pressArea.containsMouse || splitArea.containsMouse
@@ -274,7 +277,11 @@ Rectangle {
             enabled: root.enabled
             hoverEnabled: true
             cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: root.pressed()
+            onPressed: {
+                if (root.takesFocus)
+                    root.forceActiveFocus()
+                root.pressed()
+            }
             onClicked: root.clicked()
         }
     }

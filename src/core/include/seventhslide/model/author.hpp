@@ -19,12 +19,12 @@ namespace seventhslide::model {
 
 /// Canonical role slugs. ``words`` / ``music`` / ``translation`` are the
 /// OpenLyrics ``<author type>`` vocabulary, so import/export round-trips; the
-/// rest extend it for what churches actually credit.
+/// rest extend it for what churches actually credit. ``other`` is any credit
+/// none of those names (a paraphrase, a descant), and says no more than that.
 inline constexpr std::string_view k_author_role_words = "words";
 inline constexpr std::string_view k_author_role_music = "music";
 inline constexpr std::string_view k_author_role_translation = "translation";
 inline constexpr std::string_view k_author_role_arrangement = "arrangement";
-/// Free-text escape hatch: the credit is whatever ``AuthorRole::label`` says.
 inline constexpr std::string_view k_author_role_other = "other";
 
 inline constexpr std::string_view k_author_role_types[] = {
@@ -35,12 +35,11 @@ inline constexpr std::string_view k_author_role_types[] = {
     k_author_role_other,
 };
 
-/// One credit. ``label`` carries the wording for ``other``; ``lang`` carries the
-/// OpenLyrics ``lang`` attribute for ``translation``. Both stay empty otherwise
-/// and are preserved untouched so a foreign file survives a round trip.
+/// One credit. ``lang`` carries the OpenLyrics ``lang`` attribute for
+/// ``translation``, so a foreign file survives a round trip; it stays empty on
+/// every other type.
 struct AuthorRole {
     std::string type;
-    std::string label;
     std::string lang;
 
     [[nodiscard]] bool operator==(const AuthorRole&) const noexcept = default;
@@ -65,8 +64,8 @@ struct Author {
 
     [[nodiscard]] bool operator==(const Author&) const noexcept = default;
 
-    /// Append ``role`` unless an equivalent one is already there. Roles with no
-    /// type, and ``other`` roles with no label, say nothing and are dropped.
+    /// Append ``role`` unless one of its type is already there. A role with no
+    /// known type says nothing and is dropped.
     void add_role(AuthorRole role);
 };
 
@@ -76,8 +75,8 @@ struct Author {
 [[nodiscard]] std::string normalize_author_role_type(std::string_view raw);
 
 /// Roles an imported song file names with one ``type`` string. ``wordsMusic``
-/// expands to both roles; an unrecognised non-empty string is kept verbatim as
-/// an ``other`` role rather than thrown away.
+/// expands to both roles; an unrecognised non-empty string is an ``other``
+/// credit rather than none.
 [[nodiscard]] std::vector<AuthorRole> author_roles_from_type_string(std::string_view raw);
 
 /// Read ``authors_to_json``'s shape. Never throws; unusable entries are skipped

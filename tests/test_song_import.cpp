@@ -340,8 +340,7 @@ TEST_CASE("OpenSong lyrics, chords and properties", "[parse][song_import]")
     CHECK(song.ccli_song_number == "30639");
     CHECK(song.key == "D");
     CHECK(song.topics == std::vector<std::string>{"Light", "Guidance", "Lord"});
-    CHECK(song.songbook_name == "Hymnal");
-    CHECK(song.songbook_entry == "452");
+    CHECK(song.songbooks == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "452", {}}});
     CHECK(song.comments == "Also known as: Slane");
 }
 
@@ -460,13 +459,13 @@ TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][s
     song.title = "Strict";
     song.lyrics = "---[Verse:1]---\nOne\n\n---[Zed!]---\nTwo";
     song.authors = {
-        {"Ada", {AuthorRole{"words", {}, {}}, AuthorRole{"arrangement", {}, {}}}},
-        {"Bo", {AuthorRole{"translation", {}, {}}}},  // no language: not a translation credit
-        {"Cy", {AuthorRole{"other", "Arranger", {}}}},
-        {"Di", {AuthorRole{"translation", {}, "pt-BR"}}},
+        {"Ada", {AuthorRole{"words", {}}, AuthorRole{"arrangement", {}}}},
+        {"Bo", {AuthorRole{"translation", {}}}},  // no language: not a translation credit
+        {"Cy", {AuthorRole{"other", {}}}},
+        {"Di", {AuthorRole{"translation", "pt-BR"}}},
     };
     song.ccli_song_number = "CCLI-22025";
-    song.songbook_entry = "45";  // no songbook name
+    song.songbooks = {{{}, "45", "Slane"}};  // no songbook name
 
     const auto xml = seventhslide::parse::write_song_xml(song, "SeventhSlide test", "2026-11-01T00:00:00Z");
     INFO(xml);
@@ -475,13 +474,14 @@ TEST_CASE("write_song_xml writes what OpenLyrics 0.8's schema takes", "[parse][s
     CHECK(xml.find("modifiedDate=\"2026-11-01T00:00:00Z\"") != std::string::npos);
     CHECK(xml.find("<author type=\"words\">Ada</author>") != std::string::npos);
     CHECK(xml.find("arrangement") == std::string::npos);
-    CHECK(xml.find("Arranger") == std::string::npos);
+    CHECK(xml.find("other") == std::string::npos);
     CHECK(xml.find("<author>Bo</author>") != std::string::npos);
     CHECK(xml.find("<author>Cy</author>") != std::string::npos);
     CHECK(xml.find("<author type=\"translation\" lang=\"pt-BR\">Di</author>") != std::string::npos);
     CHECK(xml.find("<ccliNo>") == std::string::npos);
     CHECK(xml.find("<comment>CCLI: CCLI-22025</comment>") != std::string::npos);
     CHECK(xml.find("<songbook") == std::string::npos);
+    CHECK(xml.find("Slane") == std::string::npos);
     CHECK(xml.find("<verse name=\"Zed\">") != std::string::npos);
 
     // Without a date, now (UTC).

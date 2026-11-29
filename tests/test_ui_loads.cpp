@@ -3,6 +3,7 @@
 
 #include "author_list_model.hpp"
 #include "slide_edit_session.hpp"
+#include "songbook_list_model.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
 #include "library_models.hpp"
@@ -1802,8 +1803,9 @@ TEST_CASE("Every name prompt is the one prompt, its button saying what it does",
     CHECK(ui.warnings().empty());
 }
 
-// Credits load from the song, toggle as a set from the role menu, take free
-// text once, show on the author's row, and save as they read.
+// Credits load from the song as check marks in their columns, toggle as a set
+// by a click there (which picks the author), move with their author, and save
+// as they read.
 TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
 {
     seventhslide::test::ensure_qt_application();
@@ -1813,7 +1815,7 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     seventhslide::model::Song song;
     song.title = "Credits";
     song.lyrics = "---[Verse:1]---\nOne";
-    song.authors = {seventhslide::model::Author("John Newton", {{"words", "", ""}}),
+    song.authors = {seventhslide::model::Author("John Newton", {{"words", ""}}),
                     seventhslide::model::Author("Anon")};
     const auto id = facade.song_repo()->insert(song);
 
@@ -1824,51 +1826,323 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
                                       Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
     QObject* state = qml_object(dialog, "SongEditState");
     REQUIRE(state != nullptr);
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
     QTest::qWait(20);
-    const auto call = [&](const char* fn, const QVariant& arg) {
-        return QMetaObject::invokeMethod(state, fn, Q_ARG(QVariant, arg));
-    };
     auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
         state->property("authorModel").value<QObject*>());
     REQUIRE(authors != nullptr);
-    const auto selected_types = [&] {
+    const auto types_at = [&](int row) {
         QStringList out;
-        for (const auto& r : authors->credits_at(state->property("selectedAuthorIndex").toInt())) {
-            const auto m = r.toMap();
-            out.push_back(m.value(QStringLiteral("type")).toString() + QLatin1Char(':')
-                          + m.value(QStringLiteral("label")).toString());
+        for (const auto& r : authors->credits_at(row)) {
+            out.push_back(r.toMap().value(QStringLiteral("type")).toString());
         }
         return out;
     };
+    QQuickItem* view = seventhslide::test::list_view_of(dialog, authors);
+    REQUIRE(view != nullptr);
+    // A row's check marks, in column order: Words, Music, Translation,
+    // Arrangement, Other.
+    const auto marks_of = [&](int row) {
+        QQuickItem* item = seventhslide::test::row_of(view, row);
+        REQUIRE(item != nullptr);
+        return seventhslide::test::visible_qml_items_of(item, "CheckMark");
+    };
+    const auto checked_at = [&](int row) {
+        QList<bool> out;
+        for (QQuickItem* mark : marks_of(row)) {
+            out.push_back(mark->property("checked").toBool());
+        }
+        return out;
+    };
+    const auto click_credit = [&](int row, int column) {
+        const auto marks = marks_of(row);
+        REQUIRE(marks.size() == 5);
+        seventhslide::test::click(ui.window(), seventhslide::test::centre_of(marks.at(column)));
+        QTest::qWait(10);
+    };
 
-    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
-    REQUIRE(call("selectAuthor", 0));
-    CHECK(selected_types() == QStringList{QStringLiteral("words:")});
-    REQUIRE(call("toggleSelectedAuthorRole", QStringLiteral("music")));
-    REQUIRE(call("addSelectedAuthorCustomRole", QStringLiteral(" Descant ")));
-    REQUIRE(call("addSelectedAuthorCustomRole", QStringLiteral("Descant")));
-    CHECK(selected_types() == QStringList{QStringLiteral("words:"), QStringLiteral("music:"),
-                                          QStringLiteral("other:Descant")});
-    REQUIRE(call("toggleSelectedAuthorRole", QStringLiteral("words")));
-    CHECK(selected_types() == QStringList{QStringLiteral("music:"), QStringLiteral("other:Descant")});
+    CHECK(checked_at(0) == QList<bool>{true, false, false, false, false});
+    CHECK(checked_at(1) == QList<bool>{false, false, false, false, false});
+
+    click_credit(0, 1);  // Music
+    click_credit(0, 4);  // Other
+    click_credit(0, 0);  // Words, off
+    CHECK(types_at(0) == QStringList{QStringLiteral("music"), QStringLiteral("other")});
+    CHECK(checked_at(0) == QList<bool>{false, true, false, false, true});
+    CHECK(state->property("selectedAuthorIndex").toInt() == 0);
+
+    // A credit clicked on another row picks that author.
+    click_credit(1, 3);  // Arrangement
+    CHECK(state->property("selectedAuthorIndex").toInt() == 1);
+    CHECK(types_at(1) == QStringList{QStringLiteral("arrangement")});
+
+    // Up the list, credits and all: the order the song credits them in.
+    REQUIRE(QMetaObject::invokeMethod(state, "moveAuthor", Q_ARG(QVariant, -1)));
+    CHECK(state->property("selectedAuthorIndex").toInt() == 0);
+    CHECK(authors->nameAt(0) == QStringLiteral("Anon"));
     QTest::qWait(20);
-    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
-    REQUIRE(root != nullptr);
-    // The row's Credit cell says them.
-    CHECK(visible_text_under(root, QStringLiteral("Music, Descant")) != nullptr);
-
-    REQUIRE(call("selectAuthor", 1));
-    CHECK(selected_types().isEmpty());
+    CHECK(checked_at(0) == QList<bool>{false, false, false, true, false});
 
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
     INFO("error: " << state->property("errorText").toString().toStdString());
     const auto saved = facade.song_repo()->get(id);
     REQUIRE(saved);
     REQUIRE(saved->authors.size() == 2);
-    CHECK(saved->authors[0].name == "John Newton");
-    CHECK(saved->authors[0].roles
-          == std::vector<seventhslide::model::AuthorRole>{{"music", "", ""}, {"other", "Descant", ""}});
-    CHECK(saved->authors[1].roles.empty());
+    CHECK(saved->authors[0].name == "Anon");
+    CHECK(saved->authors[0].roles == std::vector<seventhslide::model::AuthorRole>{{"arrangement", ""}});
+    CHECK(saved->authors[1].name == "John Newton");
+    CHECK(saved->authors[1].roles
+          == std::vector<seventhslide::model::AuthorRole>{{"music", ""}, {"other", ""}});
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The wells are as tall with one row as with many: more than they show
+// scroll within them, and the row picked is scrolled to.
+TEST_CASE("The song editor's wells keep their size", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Wells";
+    song.lyrics = "---[Verse:1]---\nOne";
+    song.authors = {seventhslide::model::Author("Ada")};
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
+    QTest::qWait(20);
+    auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
+        state->property("authorModel").value<QObject*>());
+    auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
+        state->property("songbookModel").value<QObject*>());
+    REQUIRE(authors != nullptr);
+    REQUIRE(books != nullptr);
+    QQuickItem* author_view = seventhslide::test::list_view_of(dialog, authors);
+    QQuickItem* book_view = seventhslide::test::list_view_of(dialog, books);
+    REQUIRE(author_view != nullptr);
+    REQUIRE(book_view != nullptr);
+    const qreal author_height = author_view->height();
+    const qreal book_height = book_view->height();
+    CHECK(author_height > 0);
+    CHECK(book_height > 0);
+
+    for (int i = 0; i < 9; ++i) {
+        authors->append(QStringLiteral("Author %1").arg(i));
+    }
+    for (int i = 0; i < 8; ++i) {
+        books->append();
+        books->setField(i, QStringLiteral("name"), QStringLiteral("Hymnal %1").arg(i));
+    }
+    QTest::qWait(20);
+    CHECK(author_view->height() == author_height);
+    CHECK(book_view->height() == book_height);
+    CHECK(author_view->property("contentHeight").toReal() > author_height);
+    CHECK(book_view->property("contentHeight").toReal() > book_height);
+
+    // Whether row ``row`` of ``view`` is wholly within the well's view.
+    const auto in_view = [](QQuickItem* view, int row) {
+        QQuickItem* item = seventhslide::test::row_of(view, row);
+        REQUIRE(item != nullptr);
+        const qreal top = view->property("contentY").toReal();
+        return item->y() >= top - 0.5
+               && item->y() + item->height() <= top + view->height() + 0.5;
+    };
+    REQUIRE(QMetaObject::invokeMethod(state, "selectAuthor", Q_ARG(QVariant, 9)));
+    REQUIRE(QMetaObject::invokeMethod(state, "selectSongbook", Q_ARG(QVariant, 7)));
+    QTest::qWait(20);
+    CHECK(in_view(author_view, 9));
+    CHECK(in_view(book_view, 7));
+    REQUIRE(QMetaObject::invokeMethod(state, "selectAuthor", Q_ARG(QVariant, 0)));
+    QTest::qWait(20);
+    CHECK(in_view(author_view, 0));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A song's songbooks, driven by real keys: a new one opens on its book, Tab
+// goes on to the number and the tune, Return keeps the row. One added and
+// left empty goes. The order is the operator's, and Save keeps it with the
+// meter.
+TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto type_text = [](QWindow* window, const QString& text) {
+        for (const QChar c : text) {
+            QTest::keyClick(window, c.toLatin1());
+        }
+    };
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Hymnals";
+    song.lyrics = "---[Verse:1]---\nOne";
+    song.songbooks = {{"Hymnal", "45", "Slane"}};
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
+    QTest::qWait(20);
+    auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
+        state->property("songbookModel").value<QObject*>());
+    REQUIRE(books != nullptr);
+    REQUIRE(books->count() == 1);
+    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
+    REQUIRE(root != nullptr);
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Slane")) != nullptr);
+
+    REQUIRE(QMetaObject::invokeMethod(state, "addSongbook"));
+    QTest::qWait(20);
+    type_text(ui.window(), QStringLiteral("Psalter"));
+    QTest::keyClick(ui.window(), Qt::Key_Tab);
+    QTest::qWait(10);
+    type_text(ui.window(), QStringLiteral("12"));
+    QTest::keyClick(ui.window(), Qt::Key_Tab);
+    QTest::qWait(10);
+    type_text(ui.window(), QStringLiteral("Old 100th"));
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    QTest::qWait(10);
+    REQUIRE(books->count() == 2);
+    CHECK(books->songbooks().at(1).toMap()
+          == QVariantMap{{QStringLiteral("name"), QStringLiteral("Psalter")},
+                         {QStringLiteral("entry"), QStringLiteral("12")},
+                         {QStringLiteral("tune"), QStringLiteral("Old 100th")}});
+
+    // One added and left empty goes when its row closes.
+    REQUIRE(QMetaObject::invokeMethod(state, "addSongbook"));
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    QTest::qWait(10);
+    CHECK(books->count() == 2);
+
+    REQUIRE(state->setProperty("meterText", QStringLiteral("8.7.8.7 D")));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    INFO("error: " << state->property("errorText").toString().toStdString());
+    const auto saved = facade.song_repo()->get(id);
+    REQUIRE(saved);
+    CHECK(saved->songbooks
+          == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "45", "Slane"},
+                                                             {"Psalter", "12", "Old 100th"}});
+    CHECK(saved->meter == "8.7.8.7 D");
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// What is typed in a cell is kept when a well's button is pressed, before the
+// button acts; a cell open for editing stays with its row. One added and left empty
+// goes when another row is picked, and the row picked is still the one
+// clicked.
+TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto type_text = [](QWindow* window, const QString& text) {
+        for (const QChar c : text) {
+            QTest::keyClick(window, c.toLatin1());
+        }
+    };
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Rows";
+    song.lyrics = "---[Verse:1]---\nOne";
+    song.authors = {seventhslide::model::Author("Ada"), seventhslide::model::Author("Bo"),
+                    seventhslide::model::Author("Cy")};
+    song.songbooks = {{"Hymnal", "1", ""}, {"Psalter", "2", ""}};
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
+    QTest::qWait(20);
+    QObject* panel = qml_object(dialog, "SongDetailsPanel");
+    REQUIRE(panel != nullptr);
+    auto* authors = qobject_cast<seventhslide::app::AuthorListModel*>(
+        state->property("authorModel").value<QObject*>());
+    auto* books = qobject_cast<seventhslide::app::SongbookListModel*>(
+        state->property("songbookModel").value<QObject*>());
+    REQUIRE(authors != nullptr);
+    REQUIRE(books != nullptr);
+    const auto author_names = [&] {
+        QStringList out;
+        for (int row = 0; row < authors->count(); ++row) {
+            out.push_back(authors->nameAt(row));
+        }
+        return out;
+    };
+    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
+    REQUIRE(root != nullptr);
+    QQuickItem* up = seventhslide::test::visible_button_under(root, QStringLiteral("authorUp"));
+    REQUIRE(up != nullptr);
+
+    // A name being typed is kept when Up is pressed, and goes up with it.
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    QTest::qWait(20);
+    type_text(ui.window(), QStringLiteral("Dee"));
+    seventhslide::test::click(ui.window(), seventhslide::test::centre_of(up));
+    QTest::qWait(20);
+    CHECK(author_names()
+          == QStringList{QStringLiteral("Ada"), QStringLiteral("Bo"), QStringLiteral("Dee"),
+                         QStringLiteral("Cy")});
+    CHECK(state->property("selectedAuthorIndex").toInt() == 2);
+    CHECK(panel->property("editingIndex").toInt() == -1);
+
+    // A new author moved up, still open for its name, keeps it open.
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    QTest::qWait(20);
+    REQUIRE(QMetaObject::invokeMethod(state, "moveAuthor", Q_ARG(QVariant, -1)));
+    REQUIRE(QMetaObject::invokeMethod(state, "moveAuthor", Q_ARG(QVariant, -1)));
+    QTest::qWait(20);
+    CHECK(state->property("selectedAuthorIndex").toInt() == 2);
+    CHECK(panel->property("editingIndex").toInt() == 2);
+    // Crediting a row below it lets the unnamed one go: the credit is still
+    // Cy's, now a row up, not the row that moved up into Cy's place.
+    REQUIRE(QMetaObject::invokeMethod(state, "toggleAuthorRole", Q_ARG(QVariant, 4),
+                                      Q_ARG(QVariant, QStringLiteral("words"))));
+    QTest::qWait(20);
+    CHECK(author_names()
+          == QStringList{QStringLiteral("Ada"), QStringLiteral("Bo"), QStringLiteral("Dee"),
+                         QStringLiteral("Cy")});
+    CHECK(state->property("selectedAuthorIndex").toInt() == 3);
+    CHECK(authors->credits_at(3).size() == 1);
+    CHECK(authors->credits_at(2).isEmpty());
+    CHECK(panel->property("editingIndex").toInt() == -1);
+
+    // A songbook's name being typed is kept when Add is pressed for the
+    // next, which opens in its turn.
+    QQuickItem* book_add = seventhslide::test::visible_button_under(root, QStringLiteral("songbookAdd"));
+    REQUIRE(book_add != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(state, "addSongbook"));
+    QTest::qWait(20);
+    type_text(ui.window(), QStringLiteral("Zed"));
+    const QPoint at = seventhslide::test::centre_of(book_add);
+    REQUIRE(QRect(QPoint(), ui.window()->size()).contains(at));
+    seventhslide::test::click(ui.window(), at);
+    QTest::qWait(20);
+    REQUIRE(books->count() == 4);
+    CHECK(books->data(books->index(2), seventhslide::app::SongbookListModel::NameRole).toString()
+          == QStringLiteral("Zed"));
+    CHECK(books->isEmptyAt(3));
+    CHECK(panel->property("editingSongbook").toInt() == 3);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

@@ -1,4 +1,4 @@
-user_version 15
+user_version 16
 
 table app_settings
   key TEXT pk1
@@ -121,8 +121,6 @@ table songs autoincrement
   lyrics TEXT not-null
   verse_order TEXT
   authors TEXT
-  songbook_name TEXT
-  songbook_entry TEXT
   theme_map TEXT
   copyright TEXT
   ccli_song_number TEXT
@@ -131,6 +129,8 @@ table songs autoincrement
   topics TEXT not-null default '[]'
   comments TEXT not-null default ''
   uid TEXT
+  songbooks TEXT not-null default '[]'
+  meter TEXT not-null default ''
 
 table style_profiles autoincrement
   id INTEGER pk1

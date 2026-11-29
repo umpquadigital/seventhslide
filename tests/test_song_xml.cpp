@@ -33,8 +33,7 @@ nlohmann::json song_to_cmp(const Song& s)
         {"verse_order", s.verse_order.empty() ? nlohmann::json(nullptr)
                                               : nlohmann::json(s.verse_order)},
         {"authors", seventhslide::model::authors_to_json(s.authors)},
-        {"songbook_name", s.songbook_name},
-        {"songbook_entry", s.songbook_entry},
+        {"songbooks", seventhslide::model::songbooks_to_json(s.songbooks)},
         {"key", s.key},
         {"copyright", s.copyright},
         {"ccli_song_number", s.ccli_song_number},
@@ -157,9 +156,8 @@ TEST_CASE("parse_song_xml keeps OpenLyrics author types", "[parse][song_xml]")
     REQUIRE(authors[1].roles[0].type == seventhslide::model::k_author_role_translation);
     REQUIRE(authors[1].roles[0].lang == "es");
     REQUIRE(authors[2].roles.at(0).type == seventhslide::model::k_author_role_arrangement);
-    // A type this app has no slug for survives as its own wording.
+    // A type this app has no slug for is still a credit: Other.
     REQUIRE(authors[3].roles[0].type == seventhslide::model::k_author_role_other);
-    REQUIRE(authors[3].roles[0].label == "paraphrase");
     REQUIRE(authors[4].name == "Ed");
     REQUIRE(authors[4].roles.empty());
 }
@@ -220,16 +218,16 @@ TEST_CASE("write_song_xml round trips a song through parse_song_xml", "[parse][s
         "<b>[D]All bold</b>";
     song.verse_order = "v1 c1 th1 b2 c1";
     song.authors = {
-        {"Ada", {AuthorRole{"words", {}, {}}, AuthorRole{"music", {}, {}}}},
-        {"Bo", {AuthorRole{"translation", {}, "es"}}},
-        {"Cy", {AuthorRole{"other", "paraphrase", {}}}},
+        {"Ada", {AuthorRole{"words", {}}, AuthorRole{"music", {}}}},
+        {"Bo", {AuthorRole{"translation", "es"}}},
+        {"Cy", {AuthorRole{"other", {}}}},
         {"Ed"},
     };
     song.copyright = "Public Domain";
     song.ccli_song_number = "22025";
-    song.songbook_name = "Hymnal";
-    song.songbook_entry = "45";
+    song.songbooks = {{"Hymnal", "45", "Slane"}, {"Psalter", "12a", {}}, {{}, "7", {}}};
     song.key = "G";
+    song.meter = "10.10.9.10";
     song.topics = {"Grace", "Hope"};
     song.comments = "Line one\nLine two";
     song.show_copyright = true;
@@ -252,15 +250,17 @@ TEST_CASE("write_song_xml round trips a song through parse_song_xml", "[parse][s
     CHECK(back.lyrics == song.lyrics);
     // A theme chip names this library's themes, which stay here.
     CHECK(back.verse_order == "v1 c1 b2 c1");
-    // OpenLyrics 0.8 has no wording of its own for a role: Cy is credited
-    // plainly.
+    // OpenLyrics 0.8 has no Other credit: Cy is credited plainly.
     auto authors = song.authors;
     authors[2].roles.clear();
     CHECK(back.authors == authors);
     CHECK(back.copyright == song.copyright);
     CHECK(back.ccli_song_number == song.ccli_song_number);
-    CHECK(back.songbook_name == song.songbook_name);
-    CHECK(back.songbook_entry == song.songbook_entry);
+    // Every songbook with a name, in order. OpenLyrics has no tune or meter.
+    CHECK(back.songbooks
+          == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "45", {}},
+                                                             {"Psalter", "12a", {}}});
+    CHECK(back.meter.empty());
     CHECK(back.key == song.key);
     CHECK(back.topics == song.topics);
     CHECK(back.comments == song.comments);

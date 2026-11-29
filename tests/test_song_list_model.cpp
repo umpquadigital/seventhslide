@@ -21,14 +21,13 @@ namespace {
 
 Song make_song(std::int64_t id, std::string title,
                std::vector<seventhslide::model::Author> authors = {},
-               std::string songbook = {}, std::string entry = {})
+               std::vector<seventhslide::model::SongbookEntry> songbooks = {})
 {
     Song s;
     s.id = id;
     s.title = std::move(title);
     s.authors = std::move(authors);
-    s.songbook_name = std::move(songbook);
-    s.songbook_entry = std::move(entry);
+    s.songbooks = std::move(songbooks);
     return s;
 }
 
@@ -44,9 +43,9 @@ TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
     seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({
-        make_song(1, "Amazing Grace", {"Newton"}, "Hymnal", "45"),
+        make_song(1, "Amazing Grace", {"Newton"}, {{"Hymnal", "45", {}}}),
         make_song(2, "How Great Thou Art", {"Hine"}),
-        make_song(3, "Holy Holy Holy", {}, "Grace Hymns"),
+        make_song(3, "Holy Holy Holy", {}, {{"Grace Hymns", {}, {}}}),
     });
     REQUIRE(model.rowCount() == 3);
 
@@ -73,9 +72,9 @@ TEST_CASE("SongListModel filter exposes only matching rows", "[app][songs]")
 
     model.setFilter(QStringLiteral("holy"));
     model.set_songs({
-        make_song(1, "Amazing Grace", {"Newton"}, "Hymnal", "45"),
+        make_song(1, "Amazing Grace", {"Newton"}, {{"Hymnal", "45", {}}}),
         make_song(2, "How Great Thou Art", {"Hine"}),
-        make_song(3, "Holy Holy Holy", {}, "Grace Hymns"),
+        make_song(3, "Holy Holy Holy", {}, {{"Grace Hymns", {}, {}}}),
     });
     REQUIRE(model.filter() == QStringLiteral("holy"));
     REQUIRE(model.rowCount() == 1);
@@ -306,10 +305,10 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
     seventhslide::test::ensure_qt_application();
     SongListModel model;
     model.set_songs({
-        with(make_song(1, "Joy to the World", {}, "Hymnal", "45"), "", {"Christmas"}, "D"),
-        with(make_song(2, "Silent Night", {}, "Hymnal", "145"), "", {"Christmas"}, "Bb"),
-        with(make_song(3, "Be Thou My Vision", {}, "Psalter", "450"), "", {"Devotion"}, "Eb"),
-        with(make_song(4, "Here I Am Lord", {}, "Hymnal", "45a"), "", {}, "F#m"),
+        with(make_song(1, "Joy to the World", {}, {{"Hymnal", "45", {}}}), "", {"Christmas"}, "D"),
+        with(make_song(2, "Silent Night", {}, {{"Hymnal", "145", {}}}), "", {"Christmas"}, "Bb"),
+        with(make_song(3, "Be Thou My Vision", {}, {{"Psalter", "450", {}}}), "", {"Devotion"}, "Eb"),
+        with(make_song(4, "Here I Am Lord", {}, {{"Hymnal", "45a", {}}}), "", {}, "F#m"),
     });
     const auto titles = [&] {
         QStringList out;
@@ -341,6 +340,38 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
     // No song is in E: E-flat is not E.
     model.setFilter(QStringLiteral("key e"));
     CHECK(model.rowCount() == 0);
+}
+
+TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "[app][songs]")
+{
+    seventhslide::test::ensure_qt_application();
+    SongListModel model;
+    model.set_songs({
+        make_song(1, "Be Thou My Vision", {},
+                  {{"Hymnal", "12", "Slane"}, {"Psalter", "450", "Old 100th"}}),
+        make_song(2, "Crown Him", {}, {{"Hymnal", "450", "Diadem"}}),
+    });
+    const auto titles = [&] {
+        QStringList out;
+        for (int r = 0; r < model.rowCount(); ++r) {
+            out.push_back(title_at(model, r));
+        }
+        return out;
+    };
+
+    // The second book's number finds the song as the first's does.
+    model.setFilter(QStringLiteral("12"));
+    CHECK(titles() == QStringList{"Be Thou My Vision"});
+    model.setFilter(QStringLiteral("450"));
+    CHECK(titles() == QStringList{"Be Thou My Vision", "Crown Him"});
+    // So does a tune.
+    model.setFilter(QStringLiteral("slane"));
+    CHECK(titles() == QStringList{"Be Thou My Vision"});
+    model.setFilter(QStringLiteral("diadem"));
+    CHECK(titles() == QStringList{"Crown Him"});
+    // A book and a number match within one songbook, not across two.
+    model.setFilter(QStringLiteral("hymnal 450"));
+    CHECK(titles() == QStringList{"Crown Him"});
 }
 
 TEST_CASE("SongListModel changes only the rows of the songs that changed", "[app][songs]")

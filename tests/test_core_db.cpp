@@ -359,8 +359,8 @@ TEST_CASE("service snapshots carry author roles", "[db][core][snapshots]")
     using seventhslide::model::k_author_role_words;
 
     Song s = make_song("Credited");
-    s.authors = {Author{"Ada", {AuthorRole{std::string(k_author_role_words), {}, {}}}},
-                 Author{"Bo", {AuthorRole{std::string(k_author_role_arrangement), {}, {}}}}};
+    s.authors = {Author{"Ada", {AuthorRole{std::string(k_author_role_words), {}}}},
+                 Author{"Bo", {AuthorRole{std::string(k_author_role_arrangement), {}}}}};
 
     seventhslide::model::ServiceItem item;
     item.item_type = std::string{seventhslide::model::k_item_type_song};

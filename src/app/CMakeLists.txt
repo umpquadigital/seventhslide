@@ -105,6 +105,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     preview_resources.cpp
     song_text.cpp
     author_list_model.cpp
+    songbook_list_model.cpp
     clipboard.cpp
     platform_qml.cpp
     search_text_qml.cpp

@@ -1108,8 +1108,64 @@ std::vector<Scene> scenes()
                      set(dialog, "tab", QStringLiteral("authors"));
                      QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
                      REQUIRE(state != nullptr);
-                     call(state, "selectAuthor", 0);
-                     call(state, "toggleSelectedAuthorRole", QStringLiteral("words"));
+                     call(state, "toggleAuthorRole", 0, QStringLiteral("words"));
+                 }});
+    // The Details page of a hymn credited in full: authors in their credit
+    // columns, three hymnals with their numbers and tunes, the meter. The page
+    // at its top, then at its end.
+    for (const bool end : {false, true}) {
+        s.push_back({end ? "song_edit_details_end" : "song_edit_details",
+                     [end](F& facade, OperatorUi& ui, const L&) {
+                         using seventhslide::model::Author;
+                         seventhslide::model::Song song;
+                         song.title = "Amazing Grace";
+                         song.lyrics = "---[Verse:1]---\nAmazing grace, how sweet the sound";
+                         song.authors = {Author("John Newton", {{"words", ""}}),
+                                         Author("John P. Rees", {{"words", ""}}),
+                                         Author("Traditional American melody", {{"music", ""}}),
+                                         Author("Edwin O. Excell", {{"arrangement", ""}, {"other", ""}})};
+                         song.songbooks = {{"Seventh-day Adventist Hymnal", "108", "Amazing Grace"},
+                                           {"The United Methodist Hymnal", "378", "New Britain"},
+                                           {"Lutheran Service Book", "744", "New Britain"}};
+                         song.key = "G";
+                         song.meter = "CM";
+                         song.copyright = "Public domain";
+                         const auto id = facade.song_repo()->insert(song);
+                         QObject* dialog = component(ui, "SongEditDialog");
+                         call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+                         set(dialog, "tab", QStringLiteral("authors"));
+                         QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
+                         REQUIRE(state != nullptr);
+                         call(state, "selectSongbook", 0);
+                         if (end) {
+                             Shooter::settle(*ui.window());
+                             QObject* page = seventhslide::test::qml_object(dialog, "SongDetailsPanel");
+                             REQUIRE(page != nullptr);
+                             set(page, "contentY",
+                                 std::max(0.0, page->property("contentHeight").toReal()
+                                                   - page->property("height").toReal()));
+                         }
+                     }});
+    }
+    // A new songbook, its tune being typed after Tab from its number.
+    s.push_back({"song_edit_songbook_open", [](F&, OperatorUi& ui, const L& lib) {
+                     QObject* dialog = component(ui, "SongEditDialog");
+                     call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
+                     set(dialog, "tab", QStringLiteral("authors"));
+                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
+                     REQUIRE(state != nullptr);
+                     call(state, "addSongbook");
+                     Shooter::settle(*ui.window());
+                     const auto type = [&ui](const char* text) {
+                         for (const char* c = text; *c != '\0'; ++c) {
+                             QTest::keyClick(ui.window(), *c);
+                         }
+                     };
+                     type("Hymnal");
+                     QTest::keyClick(ui.window(), Qt::Key_Tab);
+                     type("12");
+                     QTest::keyClick(ui.window(), Qt::Key_Tab);
+                     type("New Britain");
                  }});
     s.push_back({"song_edit_theme_change", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "SongEditDialog");
@@ -2507,8 +2563,16 @@ std::vector<Scene> scenes()
                      set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "ribbonTab",
                          QStringLiteral("cues"));
                  }, 1600, 1000});
-    // A theme's: the tokens a service fills in, name only.
+    // A theme's: the tokens a service fills in, name only, with each of the
+    // library's songbooks' own.
     s.push_back({"designer_tokens", [open_theme](F& facade, OperatorUi& ui, const L&) {
+                     seventhslide::model::Song song;
+                     song.title = "Amazing Grace";
+                     song.lyrics = "---[Verse:1]---\nAmazing grace, how sweet the sound";
+                     song.songbooks = {{"Seventh-day Adventist Hymnal", "108", "Amazing Grace"},
+                                       {"The United Methodist Hymnal", "378", "New Britain"}};
+                     REQUIRE(facade.song_repo()->insert(song) > 0);
+                     facade.library()->refresh_songs();
                      open_theme(facade, ui, "song");
                      call(state_of(ui, "SlideEditorWindow", "FieldsWindow"), "show");
                  }});

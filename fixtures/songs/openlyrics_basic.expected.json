@@ -13,8 +13,10 @@
         "roles": []
       }
     ],
-    "songbook_name": "Hymnal",
-    "songbook_entry": "45",
+    "songbooks": [
+      {"name": "Hymnal", "entry": "45", "tune": ""},
+      {"name": "Other", "entry": "9", "tune": ""}
+    ],
     "key": "G",
     "copyright": "",
     "ccli_song_number": ""

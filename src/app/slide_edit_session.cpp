@@ -1360,14 +1360,19 @@ int SlideFieldsSession::usage(const QString& name) const
     return freeform::count_field_usage(owner_.freeform_.document(), name.toStdString());
 }
 
-QStringList SlideFieldsSession::tokenNames() const
+QStringList SlideFieldsSession::tokenNames(const QStringList& songbooks) const
 {
     QStringList out;
     if (!owner_.text_theme_mode()) {
         return out;
     }
-    for (const auto name : layout::k_template_variables) {
-        out.push_back(QString::fromUtf8(name));
+    std::vector<std::string> books;
+    books.reserve(static_cast<std::size_t>(songbooks.size()));
+    for (const auto& book : songbooks) {
+        books.push_back(book.toStdString());
+    }
+    for (const auto& name : layout::template_token_names(books)) {
+        out.push_back(QString::fromStdString(name));
     }
     return out;
 }

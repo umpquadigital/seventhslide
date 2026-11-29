@@ -266,7 +266,7 @@ private:
                                             [&](const model::Author& a) { return a.name == name; });
             model::Author& author = match != song.authors.end() ? *match : song.authors.emplace_back(std::move(name));
             if (!role.empty()) {
-                author.add_role(model::AuthorRole{std::string(role), {}, {}});
+                author.add_role(model::AuthorRole{std::string(role), {}});
             }
         }
     }

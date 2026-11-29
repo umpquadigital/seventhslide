@@ -115,8 +115,9 @@ QString field_words(std::string_view kind, std::string_view field)
         if (field == "authors") return say("authors");
         if (field == "copyright" || field == "show_copyright") return say("copyright");
         if (field == "ccli_song_number") return say("CCLI number");
-        if (field == "songbook_name" || field == "songbook_entry") return say("songbook");
+        if (field == "songbooks") return say("songbooks");
         if (field == "key") return say("key");
+        if (field == "meter") return say("meter");
         if (field == "topics") return say("topics");
         if (field == "comments") return say("comments");
     }

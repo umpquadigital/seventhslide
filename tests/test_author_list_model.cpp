@@ -9,11 +9,9 @@ using seventhslide::app::AuthorListModel;
 
 namespace {
 
-QVariantMap credit(const QString& type, const QString& label = {})
+QVariantMap credit(const QString& type, const QString& lang = {})
 {
-    return {{QStringLiteral("type"), type},
-            {QStringLiteral("label"), label},
-            {QStringLiteral("lang"), QString()}};
+    return {{QStringLiteral("type"), type}, {QStringLiteral("lang"), lang}};
 }
 
 QVariantMap author(const QString& name, const QVariantList& roles = {})
@@ -27,7 +25,16 @@ QStringList credit_types(const AuthorListModel& model, int row)
     for (const auto& c : model.credits_at(row)) {
         const auto m = c.toMap();
         out.push_back(m.value(QStringLiteral("type")).toString() + QLatin1Char(':')
-                      + m.value(QStringLiteral("label")).toString());
+                      + m.value(QStringLiteral("lang")).toString());
+    }
+    return out;
+}
+
+QStringList names(const AuthorListModel& model)
+{
+    QStringList out;
+    for (int row = 0; row < model.count(); ++row) {
+        out.push_back(model.nameAt(row));
     }
     return out;
 }
@@ -38,14 +45,15 @@ TEST_CASE("AuthorListModel loads a song's authors as the editor shows them", "[a
 {
     AuthorListModel model;
     model.load({author(QStringLiteral("  John Newton "),
-                       {credit(QStringLiteral("words")), QVariantMap{{QStringLiteral("label"), QStringLiteral("x")}},
-                        credit(QStringLiteral("other"), QStringLiteral("Paraphrase"))}),
+                       {credit(QStringLiteral("words")), QVariantMap{{QStringLiteral("lang"), QStringLiteral("x")}},
+                        credit(QStringLiteral("translation"), QStringLiteral("es"))}),
                 author(QStringLiteral("   ")),
                 author(QStringLiteral("Anon"))});
 
     REQUIRE(model.count() == 2);
     CHECK(model.nameAt(0) == QStringLiteral("John Newton"));
-    CHECK(credit_types(model, 0) == QStringList{QStringLiteral("words:"), QStringLiteral("other:Paraphrase")});
+    // A credit with no type is left out; a translation keeps its language.
+    CHECK(credit_types(model, 0) == QStringList{QStringLiteral("words:"), QStringLiteral("translation:es")});
     CHECK(model.data(model.index(1), AuthorListModel::NameRole).toString() == QStringLiteral("Anon"));
     CHECK(model.data(model.index(0), AuthorListModel::CreditsRole).toList().size() == 2);
     CHECK(model.nameAt(5).isEmpty());
@@ -60,20 +68,41 @@ TEST_CASE("AuthorListModel credits toggle as a set", "[app][authors]")
 
     model.toggleCredit(0, QStringLiteral("music"));
     model.toggleCredit(0, QStringLiteral("words"));
-    CHECK(credit_types(model, 0) == QStringList{QStringLiteral("music:"), QStringLiteral("words:")});
+    model.toggleCredit(0, QStringLiteral("other"));
+    CHECK(credit_types(model, 0)
+          == QStringList{QStringLiteral("music:"), QStringLiteral("words:"), QStringLiteral("other:")});
     model.toggleCredit(0, QStringLiteral("music"));
+    model.toggleCredit(0, QStringLiteral("other"));
     CHECK(credit_types(model, 0) == QStringList{QStringLiteral("words:")});
-    CHECK(changed.count() == 3);
+    CHECK(changed.count() == 5);
+    model.toggleCredit(3, QStringLiteral("words"));
+    CHECK(changed.count() == 5);
+}
 
-    // Typing a free-text credit twice adds it once; the menu row toggles it.
-    model.addCustomCredit(0, QStringLiteral(" Descant "));
-    model.addCustomCredit(0, QStringLiteral("Descant"));
-    model.addCustomCredit(0, QStringLiteral("  "));
-    CHECK(credit_types(model, 0) == QStringList{QStringLiteral("words:"), QStringLiteral("other:Descant")});
-    model.toggleCustomCredit(0, QStringLiteral("Descant"));
-    CHECK(credit_types(model, 0) == QStringList{QStringLiteral("words:")});
-    model.toggleCustomCredit(0, QStringLiteral("Descant"));
-    CHECK(credit_types(model, 0) == QStringList{QStringLiteral("words:"), QStringLiteral("other:Descant")});
+TEST_CASE("AuthorListModel moves an author up and down the credits", "[app][authors]")
+{
+    AuthorListModel model;
+    model.load({author(QStringLiteral("A"), {credit(QStringLiteral("words"))}), author(QStringLiteral("B")),
+                author(QStringLiteral("C"))});
+    QSignalSpy moved(&model, &AuthorListModel::rowsMoved);
+
+    model.move(0, 2);
+    CHECK(names(model) == QStringList{QStringLiteral("B"), QStringLiteral("C"), QStringLiteral("A")});
+    CHECK(credit_types(model, 2) == QStringList{QStringLiteral("words:")});
+    // Down past more than one row: a view is told the row goes before the
+    // row after where it lands (Qt's rule for a move down).
+    REQUIRE(moved.count() == 1);
+    CHECK(moved.at(0).at(1).toInt() == 0);
+    CHECK(moved.at(0).at(4).toInt() == 3);
+    model.move(2, 1);
+    CHECK(names(model) == QStringList{QStringLiteral("B"), QStringLiteral("A"), QStringLiteral("C")});
+    CHECK(moved.count() == 2);
+
+    // Nowhere to go: nothing moves.
+    model.move(1, 1);
+    model.move(0, 3);
+    model.move(-1, 0);
+    CHECK(moved.count() == 2);
 }
 
 TEST_CASE("AuthorListModel saves named rows only", "[app][authors]")

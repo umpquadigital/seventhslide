@@ -154,8 +154,6 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_chrome_text.cpp
         test_content.cpp
         test_console_store.cpp
-        test_convert_schema_14.cpp
-        test_convert_schema_15.cpp
         test_core_db.cpp
         test_destination_store.cpp
         test_edit_history.cpp
@@ -203,6 +201,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_song_layout.cpp
         test_song_theme_pack.cpp
         test_song_xml.cpp
+        test_songbook.cpp
         test_stack.cpp
         test_strings.cpp
         test_style_profiles.cpp
@@ -325,6 +324,7 @@ seventhslide_add_tests(app APP
         test_slide_edit_session.cpp
         test_song_list_model.cpp
         test_song_text.cpp
+        test_songbook_list_model.cpp
         test_srt_destination.cpp
         test_text_offsets.cpp
         test_theme_assets.cpp

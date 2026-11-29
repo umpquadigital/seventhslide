@@ -459,8 +459,10 @@ public:
     Q_INVOKABLE int usage(const QString& name) const;
     /// A text theme's tokens: what a service fills in (``song-title``,
     /// ``authors``, ``copyright``, ...), which the Fields window lists in place
-    /// of fields. Empty for a Freeform item, whose fields are its own.
-    Q_INVOKABLE QStringList tokenNames() const;
+    /// of fields, with each of ``songbooks``' own (``tune:Hymnal``; see
+    /// ``layout::template_token_names``). Empty for a Freeform item, whose
+    /// fields are its own.
+    Q_INVOKABLE QStringList tokenNames(const QStringList& songbooks = {}) const;
 
     [[nodiscard]] FreeformFieldListModel* list() noexcept { return &list_; }
 

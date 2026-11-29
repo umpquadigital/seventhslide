@@ -11,6 +11,14 @@
     {
       "in": "CCLI-Number",
       "out": "ccli-number"
+    },
+    {
+      "in": " Tune : \u201cSDA Hymnal\u201d ",
+      "out": "tune:sda hymnal"
+    },
+    {
+      "in": "Songbook-Number:\"Hymnal\"",
+      "out": "songbook-number:hymnal"
     }
   ],
   "substitute": [
@@ -39,7 +47,7 @@
       "out": "Amazing Grace — Newton"
     },
     {
-      "text": "{songbook} - #{songbook-number}",
+      "text": "{songbooks} - #{songbook-number:Hymnal}",
       "song_vars": {
         "song-title": "Amazing Grace",
         "authors": "Newton"
@@ -47,7 +55,7 @@
       "out": " - #"
     },
     {
-      "text": "Hymn #{songbook-number}",
+      "text": "Hymn #{songbook-number:Hymnal}",
       "song_vars": {
         "song-title": "Amazing Grace",
         "authors": "Newton"
@@ -55,7 +63,7 @@
       "out": "Hymn #"
     },
     {
-      "text": "Hymn #{-songbook-number}",
+      "text": "Hymn #{-songbook-number:Hymnal}",
       "song_vars": {
         "song-title": "Amazing Grace",
         "authors": "Newton"
@@ -63,7 +71,7 @@
       "out": ""
     },
     {
-      "text": "{song-title}\nHymn #{songbook-number}",
+      "text": "{song-title}\nHymn #{songbook-number:Hymnal}",
       "song_vars": {
         "song-title": "Amazing Grace",
         "authors": "Newton"
@@ -71,7 +79,7 @@
       "out": "Amazing Grace\nHymn #"
     },
     {
-      "text": "{song-title}\nHymn #{-songbook-number}",
+      "text": "{song-title}\nHymn #{-songbook-number:Hymnal}",
       "song_vars": {
         "song-title": "Amazing Grace",
         "authors": "Newton"
@@ -85,6 +93,21 @@
         "authors": "Newton"
       },
       "out": "literal and {unknown}"
+    },
+    {
+      "text": "Hymn #{songbook-number: \u201cHymnal\u201d} in {Songbooks}",
+      "song_vars": {
+        "songbook-number:Hymnal": "45",
+        "songbooks": "Hymnal #45, Psalter #12"
+      },
+      "out": "Hymn #45 in Hymnal #45, Psalter #12"
+    },
+    {
+      "text": "{songbook} #{songbook-number}",
+      "song_vars": {
+        "songbook-number:Hymnal": "45"
+      },
+      "out": "{songbook} #{songbook-number}"
     },
     {
       "text": "{song-title}\n{authors}",
@@ -175,7 +198,7 @@
             "color": "#cccccc"
           },
           {
-            "text": "{songbook} - #{songbook-number}",
+            "text": "{songbooks} - #{songbook-number:Hymnal}",
             "scale": 40,
             "bold": false,
             "italic": false,
@@ -209,8 +232,7 @@
     "song_vars": {
       "song-title": "Be Thou My Vision",
       "authors": "Irish traditional",
-      "songbook": "",
-      "songbook-number": ""
+      "songbooks": ""
     },
     "scene": {
       "boxes": [

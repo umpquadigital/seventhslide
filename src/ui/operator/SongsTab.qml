@@ -7,7 +7,7 @@ import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
 
 // The library's Songs tab: the song list, searched by title, author,
-// songbook and number, topic, key or lyric, selected with the usual list
+// songbook name, number or tune, topic, key or lyric, selected with the usual list
 // rules and dragged (or added) onto the service.
 LibraryTab {
     id: tab

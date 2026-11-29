@@ -11,6 +11,8 @@ import SeventhSlide
 Rectangle {
     id: well
     default property alias panes: row.data
+    /// The edge around the panes, each side.
+    readonly property int edge: 1
 
     radius: Style.radiusLarge
     color: Style.wellBg
@@ -20,7 +22,7 @@ Rectangle {
     RowLayout {
         id: row
         anchors.fill: parent
-        anchors.margins: 1
+        anchors.margins: well.edge
         spacing: 0
     }
 }

@@ -614,7 +614,7 @@ void StackRuntime::sync_copyright_base(const StackBuildContext& ctx)
         return;
     }
     // The song's tokens are published whatever the copyright toggle says: they
-    // are the whole built-in set (``song-title``, ``key``, ``songbook``...), and a
+    // are the whole built-in set (``song-title``, ``key``, ``songbooks``...), and a
     // title design is entitled to use them without opting into a copyright
     // notice. The toggle only decides whether the elements that declare
     // themselves part of the notice paint - see ``theme::ShowWhen``.

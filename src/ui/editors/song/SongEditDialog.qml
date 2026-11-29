@@ -29,7 +29,6 @@ FocusScope {
         id: songEditState
         session: root.session
         themeMapEditor: mapEditor
-        onCustomRoleAsked: authorCustomRoleDialog.ask("")
         onArrangementNameAsked: function (mode, initial) {
             arrangementNamePrompt.mode = mode
             arrangementNamePrompt.ask(initial)
@@ -203,15 +202,6 @@ FocusScope {
         objectName: "songDiscardConfirm"
         onOpenChanged: if (!open && root.open) root.forceActiveFocus()
         onAccepted: root.close()
-    }
-
-    AppPromptDialog {
-        id: authorCustomRoleDialog
-        title: qsTr("Other credit")
-        label: qsTr("How should this credit read?")
-        placeholder: qsTr("Paraphrase")
-        acceptLabel: qsTr("Add")
-        onAccepted: songEditState.addSelectedAuthorCustomRole(authorCustomRoleDialog.value)
     }
 
     AppPromptDialog {
