@@ -110,9 +110,12 @@ else()
         /usr/share/applications
         /usr/share/icons
         /usr/share/icons/hicolor
-        /usr/share/icons/hicolor/1024x1024
-        /usr/share/icons/hicolor/1024x1024/apps
     )
+    foreach(_ss_size IN LISTS SEVENTHSLIDE_ICON_SIZES)
+        list(APPEND CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
+            /usr/share/icons/hicolor/${_ss_size}x${_ss_size}
+            /usr/share/icons/hicolor/${_ss_size}x${_ss_size}/apps)
+    endforeach()
 endif()
 
 include(CPack)

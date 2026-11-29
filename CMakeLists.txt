@@ -45,6 +45,9 @@ endif()
 # Ubuntu's is new enough, and its deb uses it, in /usr.
 set(SEVENTHSLIDE_DEB_FOR "" CACHE STRING "The Ubuntu a deb is for, as its file names it (ubuntu-26.04)")
 option(SEVENTHSLIDE_BUNDLE_QT "The deb carries its own Qt, in /opt/seventhslide" OFF)
+# The sizes the Linux icon is installed at (packaging/icons/hicolor): those
+# the hicolor icon theme lists.
+set(SEVENTHSLIDE_ICON_SIZES 16 22 24 32 48 64 128 256 512)
 if(SEVENTHSLIDE_PACKAGE STREQUAL "deb" AND NOT SEVENTHSLIDE_DEB_FOR MATCHES "^ubuntu-[0-9]+\\.[0-9]+$")
     message(FATAL_ERROR "A deb needs SEVENTHSLIDE_DEB_FOR, the Ubuntu it is for (ubuntu-26.04), "
         "not \"${SEVENTHSLIDE_DEB_FOR}\"")
@@ -271,22 +274,23 @@ if(SEVENTHSLIDE_BUILD_APP)
             COMPONENT seventhslide)
     endif()
 
-    # Linux desktop launcher + hicolor icon. With its own Qt, the deb's are
+    # Linux desktop launcher + hicolor icons. With its own Qt, the deb's are
     # where the desktop looks, outside its prefix (/opt/seventhslide), as is
-    # the seventhslide the launcher starts.
+    # the seventhslide the launcher starts. The icon goes at each size the
+    # hicolor theme lists (packaging/icons/hicolor, made from
+    # seventhslide-icon.png): a menu, a panel or a taskbar looks only there,
+    # and finds nothing at a size the theme does not list, as 1024x1024.
     if(UNIX AND NOT APPLE)
         set(_ss_share "${CMAKE_INSTALL_DATAROOTDIR}")
         if(SEVENTHSLIDE_BUNDLE_QT)
             set(_ss_share "/usr/share")
         endif()
-        set(_ss_icon_png "${CMAKE_SOURCE_DIR}/packaging/icons/seventhslide-icon.png")
-        if(EXISTS "${_ss_icon_png}")
-            install(FILES "${_ss_icon_png}"
-                DESTINATION "${_ss_share}/icons/hicolor/1024x1024/apps"
-                RENAME seventhslide.png
+        foreach(_ss_size IN LISTS SEVENTHSLIDE_ICON_SIZES)
+            install(FILES "${CMAKE_SOURCE_DIR}/packaging/icons/hicolor/${_ss_size}x${_ss_size}/seventhslide.png"
+                DESTINATION "${_ss_share}/icons/hicolor/${_ss_size}x${_ss_size}/apps"
                 COMPONENT seventhslide
             )
-        endif()
+        endforeach()
         install(FILES "${CMAKE_SOURCE_DIR}/packaging/seventhslide.desktop"
             DESTINATION "${_ss_share}/applications"
             COMPONENT seventhslide
