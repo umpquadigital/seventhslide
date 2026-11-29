@@ -206,6 +206,7 @@ Window {
                         id: servicePanel
                         anchors.fill: parent
                         session: root.session
+                        controllerColumn: controller
                         onInteracted: root.blurFields()
                         onFailed: message => operationErrorDialog.ask(message)
                         onDropIncoming: dockLayout.setCollapsed("service", false)

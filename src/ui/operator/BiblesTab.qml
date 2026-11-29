@@ -375,7 +375,7 @@ LibraryTab {
                 libraryTab: tab
                 selection: tab.verseSelection
                 key: verseRow.verseNum
-                canDrag: tab.serviceOpen
+                canDrag: tab.canDragOut
                 onDragStarted: function (x, y) {
                     tab.beginLibAdd(tab.dragPayload(), tab.dragLabel(), verseHover, x, y)
                 }

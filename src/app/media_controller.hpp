@@ -161,8 +161,14 @@ public:
     /// Expand an audio folder into one service item per file.
     Q_INVOKABLE bool addAudioFolderToService(qint64 folder_id, int at_index = -1);
 
-    /// Standalone live image folder from the library.
-    Q_INVOKABLE bool playImageFolder(qint64 folder_id, int start_index = 0);
+    /// Show image folder ``folder_id`` from picture ``start_index`` on its
+    /// stack (``stack_id``, else the one pictures play on): cued in its
+    /// Preview when it has one, unless ``live``. A stack the session does
+    /// not have refuses.
+    Q_INVOKABLE bool playImageFolder(qint64 folder_id,
+                                     int start_index = 0,
+                                     bool live = false,
+                                     const QString& stack_id = QString());
 
     /// Retitle a library file. ``new_stem`` is the title without extension
     /// (the extension is kept). The file keeps its name on disk, and service

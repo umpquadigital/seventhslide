@@ -144,6 +144,16 @@ Rectangle {
         return root.keyedWell.navigatePrev()
     }
 
+    /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for
+    /// none. The Service panel's row and Library drags drop there.
+    function stackTabAt(mapItem, mx, my) {
+        return stackStrip.stackAt(mapItem, mx, my)
+    }
+    /// Light stack ``stackId``'s tab as where a drag would drop; "" for none.
+    function lightStackTab(stackId) {
+        stackStrip.dropHoverId = stackId
+    }
+
     /// Give up the keys: the address bars show where the pages are again.
     function clearFieldFocus() {
         programWell.clearFieldFocus()
@@ -185,6 +195,7 @@ Rectangle {
             // reads width and order only, never focus, so focusing a tab restyles
             // it without moving anything.
             ControllerStackStrip {
+                id: stackStrip
                 column: root
             }
 

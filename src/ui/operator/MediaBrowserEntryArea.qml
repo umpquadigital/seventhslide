@@ -71,7 +71,7 @@ MouseArea {
         }
         if (!area.browser.dragging)
             area.browser.collapsePressSelection()
-        area.browser.finishDrag(area, mouse.x, mouse.y)
+        area.browser.finishDrag(area, mouse.x, mouse.y, !!(mouse.modifiers & Qt.ShiftModifier))
     }
     onCanceled: area.browser.clearDrag()
 }

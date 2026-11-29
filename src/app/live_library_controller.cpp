@@ -4,6 +4,7 @@
 #include "refusals.hpp"
 #include "ffmpeg_live_input.hpp"
 #include "rundown.hpp"
+#include "send_target.hpp"
 #include "live_sources.hpp"
 #include "open_library.hpp"
 #include "qml_ids.hpp"
@@ -685,16 +686,20 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
-bool LiveLibraryController::playSource(const QString& kind, const QString& name, bool live)
+bool LiveLibraryController::playSource(const QString& kind,
+                                       const QString& name,
+                                       bool live,
+                                       const QString& stack_id)
 try {
+    const auto stack = send_target(session_, stack_id);
     const auto source = source_from(kind, name);
-    if (source.empty()) {
+    if (!stack || source.empty()) {
         return false;
     }
     session::LiveMediaContent media;
     media.kind = model::ContentKind::Live;
     media.data = model::live_item_data(source);
-    session_.play_media(std::move(media), {},
+    session_.play_media(std::move(media), *stack,
                         live ? session::Land::Live : session::Land::Cue);
     emit liveChanged(true);
     return true;

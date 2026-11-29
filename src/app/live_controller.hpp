@@ -5,7 +5,9 @@
 // Putting content on the stacks (playSong, playBible, playImage, playVideo,
 // playAudio, playFreeform, selectServiceItem): each lands in its stack's
 // Preview when it has one, or with ``live`` straight on the outputs (the
-// operator's Shift+double-click). Moving a stack named by id
+// operator's Shift+double-click). Each also takes a ``stack_id`` (a row
+// dropped on a stack's tab): empty, the content's own stack; one the session
+// does not have refuses. Moving a stack named by id
 // (the web remote's), and blank / freeze of the outputs (a stack's own are
 // StackController's). What a well shows of the focused stack, and moving
 // within it, is SideView's (``session.program``). Each change announces
@@ -21,6 +23,8 @@
 
 #include <QObject>
 #include <QString>
+
+#include <string>
 
 
 namespace seventhslide::app {
@@ -58,7 +62,9 @@ public:
         return title_of_stack(session_.focused_stack().program);
     }
 
-    Q_INVOKABLE bool selectServiceItem(int index, bool live = false);
+    Q_INVOKABLE bool selectServiceItem(int index,
+                                       bool live = false,
+                                       const QString& stack_id = QString());
     /// Select a service item and, for ``image_folder``, start at ``image_index``.
     Q_INVOKABLE bool selectServiceItemAtImage(int index, int image_index, bool live = false);
     bool next_slide_on_stack(const QString& stack_id);
@@ -77,17 +83,30 @@ public:
     Q_INVOKABLE void clearBlankFreeze();
 
     /// Standalone live Freeform from the library (Play).
-    Q_INVOKABLE bool playFreeform(qint64 freeform_id, bool live = false);
+    Q_INVOKABLE bool playFreeform(qint64 freeform_id,
+                                  bool live = false,
+                                  const QString& stack_id = QString());
     /// Standalone live song from the library.
-    Q_INVOKABLE bool playSong(qint64 song_id, bool live = false);
+    Q_INVOKABLE bool playSong(qint64 song_id, bool live = false, const QString& stack_id = QString());
     /// Standalone live image from the library.
-    Q_INVOKABLE bool playImage(const QString& filename, bool live = false);
+    Q_INVOKABLE bool playImage(const QString& filename,
+                               bool live = false,
+                               const QString& stack_id = QString());
     /// Play a library video live. No open service required.
-    Q_INVOKABLE bool playVideo(const QString& filename, bool loop = false, bool live = false);
+    Q_INVOKABLE bool playVideo(const QString& filename,
+                               bool loop = false,
+                               bool live = false,
+                               const QString& stack_id = QString());
     /// Play a library audio file live, on the audio stack. No open service required.
-    Q_INVOKABLE bool playAudio(const QString& filename, bool loop = false, bool live = false);
+    Q_INVOKABLE bool playAudio(const QString& filename,
+                               bool loop = false,
+                               bool live = false,
+                               const QString& stack_id = QString());
     /// Standalone live bible from the current browse selection.
-    Q_INVOKABLE bool playBible(int verse_start, int verse_end, bool live = false);
+    Q_INVOKABLE bool playBible(int verse_start,
+                               int verse_end,
+                               bool live = false,
+                               const QString& stack_id = QString());
     /// Live bible from explicit coordinates, independent of the browse
     /// selection. playBible() forwards here; the web remote calls it directly so
     /// a phone picking a passage cannot move the operator's browse state.
@@ -96,9 +115,12 @@ public:
                         int chapter,
                         int verse_start,
                         int verse_end,
-                        session::Land land = session::Land::Cue);
+                        session::Land land = session::Land::Cue,
+                        std::string stack_id = {});
     /// C++ / tests: play a standalone song (not exposed to QML).
-    void play_song(model::Song song, session::Land land = session::Land::Cue);
+    void play_song(model::Song song,
+                   session::Land land = session::Land::Cue,
+                   std::string stack_id = {});
 
 signals:
     /// Live content moved. ``rebuildModels``: rows were added or removed.
@@ -114,7 +136,8 @@ private:
                          db::MediaKind kind,
                          const QString& filename,
                          bool loop,
-                         bool live);
+                         bool live,
+                         const QString& stack_id);
     /// Announce a change of what is live.
     void changed(bool rebuild_models) { emit liveChanged(rebuild_models); }
 

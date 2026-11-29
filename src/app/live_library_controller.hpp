@@ -125,9 +125,13 @@ public:
     /// Look again now (the tab's refresh, and the poll). The list changes
     /// when what is found comes back.
     Q_INVOKABLE void refresh();
-    /// Show source ``name`` of ``kind`` on the stack live sources play on:
-    /// cued in its Preview when it has one, unless ``live``.
-    Q_INVOKABLE bool playSource(const QString& kind, const QString& name, bool live = false);
+    /// Show source ``name`` of ``kind`` on its stack (``stack_id``, else the
+    /// one live sources play on): cued in its Preview when it has one, unless
+    /// ``live``. A stack the session does not have refuses.
+    Q_INVOKABLE bool playSource(const QString& kind,
+                                const QString& name,
+                                bool live = false,
+                                const QString& stack_id = QString());
     /// Add it to the open service, at ``at_index`` (< 0: the end). A
     /// stream's ``name`` is its address.
     Q_INVOKABLE bool addSourceToService(const QString& kind, const QString& name, int at_index = -1);

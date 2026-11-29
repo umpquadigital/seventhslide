@@ -68,6 +68,10 @@ Item {
     /// Something is selected that can be exported.
     property bool canExport: false
     readonly property bool serviceOpen: !!tab.session && tab.session.openServiceId >= 0
+    /// A row dragged out has somewhere to go: the open service, or a stack's
+    /// tab in the Controller.
+    readonly property bool canDragOut: tab.serviceOpen
+                                       || (!!tab.serviceHost && tab.serviceHost.stackTabsShown)
     readonly property bool canAdd: tab.serviceOpen && tab.addableSelectionCount > 0
 
     /// A press in the tab: the panel ends a search-field edit.
@@ -225,7 +229,7 @@ Item {
         }
     }
 
-    // Library -> service drags, through the service column.
+    // Library -> service (or a stack's tab) drags, through the service column.
 
     /// Add ``payload`` at the end of the open service. False without a host.
     function applyLibraryPayload(payload) {
@@ -235,7 +239,7 @@ Item {
     }
 
     function beginLibAdd(payload, label, mapItem, mx, my) {
-        if (!tab.serviceHost || !tab.serviceOpen || !payload)
+        if (!tab.serviceHost || !tab.serviceHost.libAddDroppable(payload))
             return false
         const gx = mapItem ? mx : 16
         const gy = mapItem ? my : 16
@@ -248,10 +252,11 @@ Item {
         tab.serviceHost.updateLibAddDragFrom(mapItem, mx, my)
     }
 
-    function finishLibAdd(mapItem, mx, my) {
+    /// ``live``: Shift was held at the drop (a stack's tab takes it live).
+    function finishLibAdd(mapItem, mx, my, live) {
         if (!tab.serviceHost || !tab.serviceHost.libAddDragActive)
             return false
-        return tab.serviceHost.finishLibAddDragFrom(mapItem, mx, my)
+        return tab.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)
     }
 
     function cancelLibAdd() {

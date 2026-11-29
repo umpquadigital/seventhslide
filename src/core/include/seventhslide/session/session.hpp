@@ -174,6 +174,14 @@ public:
     std::optional<Slot> select_service_item(int index,
                                             bool focus_target = true,
                                             Land land = Land::Cue);
+    /// Send rundown row ``index`` to stack ``stack_id`` once, as
+    /// select_service_item does, and focus it. On a stack the row does not
+    /// plan to play on, it goes alone (not its Also play set) and the rundown
+    /// keeps its place: the row is not made the selected one, live or at the
+    /// take. None when either names nothing.
+    std::optional<Slot> send_service_item_to(int index,
+                                             std::string_view stack_id,
+                                             Land land = Land::Cue);
     /// Patch a rundown row's snapshot blob without clearing live stacks.
     bool patch_service_item_data(std::int64_t item_id, nlohmann::json data);
     /// Swap in the open service's rows after an add / remove / reorder / edit.
@@ -493,6 +501,9 @@ private:
     /// Where library content of ``item_type`` goes: ``stack_id`` when given,
     /// else ``resolve_target_stack``; the focused stack if that names none.
     [[nodiscard]] Stack& library_target(std::string_view item_type, std::string stack_id);
+    /// Land rundown row ``index`` (in range) on ``stack``: select_service_item
+    /// and send_service_item_to.
+    std::optional<Slot> land_service_item(int index, Stack& stack, bool focus_target, Land land);
     [[nodiscard]] const model::ServiceItem* find_service_item(std::int64_t item_id) const noexcept;
     /// The stack ``item`` plays on by plan (its pin, else its type default).
     [[nodiscard]] std::string planned_stack_of(const model::ServiceItem& item) const;

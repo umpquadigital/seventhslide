@@ -7,6 +7,7 @@
 #include "media_library.hpp"
 
 #include "rundown.hpp"
+#include "send_target.hpp"
 
 #include "entry_error.hpp"
 #include "refusals.hpp"
@@ -270,9 +271,13 @@ MediaController::~MediaController()
     warm_thumbs_pool_.waitForDone();
 }
 
-bool MediaController::playImageFolder(qint64 folder_id, int start_index)
+bool MediaController::playImageFolder(qint64 folder_id,
+                                      int start_index,
+                                      bool live,
+                                      const QString& stack_id)
 try {
-    if (!media_repo_ || folder_id < 0) {
+    const auto stack = send_target(session_, stack_id);
+    if (!stack || !media_repo_ || folder_id < 0) {
         return false;
     }
     auto data = image_folder_data(folder_id);
@@ -282,7 +287,8 @@ try {
     session::LiveMediaContent media;
     media.kind = model::ContentKind::ImageFolder;
     media.data = std::move(*data);
-    const auto landed = session_.play_media(std::move(media));
+    const auto landed = session_.play_media(std::move(media), *stack,
+                                            live ? session::Land::Live : session::Land::Cue);
     if (start_index > 0) {
         (void)session_.runtime(landed)->set_image_index(start_index);
     }

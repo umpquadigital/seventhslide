@@ -497,8 +497,21 @@ std::optional<Slot> Session::select_service_item(int index, bool focus_target, L
         return std::nullopt;
     }
     const auto& item = service_items_[static_cast<std::size_t>(index)];
-    const auto target = resolve_planned_stack(item.item_type, model::service_item_stack_id(item));
-    auto& stack = stack_or_focused(target);
+    return land_service_item(index, stack_or_focused(planned_stack_of(item)), focus_target, land);
+}
+
+std::optional<Slot> Session::send_service_item_to(int index, std::string_view stack_id, Land land)
+{
+    auto* stack = find_stack(stack_id);
+    if (stack == nullptr || index < 0 || index >= static_cast<int>(service_items_.size())) {
+        return std::nullopt;
+    }
+    return land_service_item(index, *stack, true, land);
+}
+
+std::optional<Slot> Session::land_service_item(int index, Stack& stack, bool focus_target, Land land)
+{
+    const auto& item = service_items_[static_cast<std::size_t>(index)];
     const auto side = landing_side(stack, land);
     auto& landed = landed_on(stack, side);
     landed.apply_live_from_service_item(item, build_context());
@@ -510,6 +523,13 @@ std::optional<Slot> Session::select_service_item(int index, bool focus_target, L
         // Also play set goes live with it at the take.
         arrive_cued(landed);
         lift_preview_blank(stack.id());
+        return Slot{stack.id(), side};
+    }
+    if (planned_stack_of(item) != stack.id()) {
+        // Sent off its plan, once: the row alone, and the rundown keeps its
+        // place, as it does for a library send, unless this stack held its
+        // selected row.
+        drop_selected_row(stack.id());
         return Slot{stack.id(), side};
     }
     service_item_index_ = index;
@@ -635,11 +655,15 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     // it; a companion already showing carries on, as the item itself does.
     const auto item_id = live.service_item_id();
     const auto* item = item_id ? find_service_item(*item_id) : nullptr;
-    if (item != nullptr) {
+    // Where it plans to play is asked now, at the take: a row whose stack
+    // is changed while it waits cued is taken by its plan as it then is.
+    if (item != nullptr && planned_stack_of(*item) == stack->id()) {
         service_item_index_ = static_cast<int>(item - service_items_.data());
         service_stack_id_ = stack->id();
         fire_also_play(*item, stack->id(), Companions::KeepShowing);
     } else {
+        // Content, or a row sent here off its plan (send_service_item_to),
+        // which goes alone and leaves the rundown where it was.
         drop_selected_row(stack->id());
     }
     return true;
