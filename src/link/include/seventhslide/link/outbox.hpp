@@ -113,6 +113,13 @@ public:
     /// Whether what goes over this connection is held to the upload speed cap,
     /// asked as media goes: by default, it is.
     void set_capped(std::function<bool()> capped) { capped_ = std::move(capped); }
+    /// ``gone`` is told the library each time a media file of it leaves
+    /// media_going: its last bytes written, said to be missing, or no longer
+    /// wanted. Not once the connection is closed, as then none is going.
+    void set_media_gone(std::function<void(const std::string& library)> gone)
+    {
+        media_gone_ = std::move(gone);
+    }
 
     /// Write what is next, while the write-ahead has room.
     void pump();
@@ -151,6 +158,8 @@ private:
 
     [[nodiscard]] const SyncedLibrary* library(const std::string& uid) const;
     void missing_media(const std::string& library, const std::string& path);
+    /// A media file of ``library`` left media_going (``set_media_gone``).
+    void media_left(const std::string& library) const;
     /// ``file`` of ``library``, ``size`` bytes, is too large to send: logged,
     /// once.
     void too_large(const std::string& library, const QString& file, std::int64_t size);
@@ -173,6 +182,7 @@ private:
     QElapsedTimer said_;
     bool closed_ = false;
     std::function<bool()> capped_;
+    std::function<void(const std::string& library)> media_gone_;
     /// Pumps again once the upload speed cap lets media go.
     QTimer wake_;
     std::deque<QByteArray> messages_;

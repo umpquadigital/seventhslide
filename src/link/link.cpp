@@ -295,6 +295,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
                           std::move(joining), outgoing, this);
     peers_.push_back(peer);
     connect(peer, &Peer::stored, this, &Link::stored);
+    connect(peer, &Peer::media_gone, this, &Link::media_gone);
     connect(peer, &Peer::logged, this, [this](const std::string& uid) {
         // As for any file: every peer hears what we have now.
         for (auto* each : peers_) {

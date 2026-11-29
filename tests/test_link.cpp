@@ -3969,3 +3969,71 @@ TEST_CASE("The outbox reads no store file while one it read waits to go", "[link
     REQUIRE(run_until([&] { return came.size() == 2 && !out.busy(); }));
     CHECK(came == std::vector<std::string>{"part", "change"});
 }
+
+TEST_CASE("The outbox says when a media file is no longer going", "[link]")
+{
+    // What says "Sending" is what is going: each time a file leaves it, the
+    // outbox says so, as nothing from the other end does.
+    seventhslide::test::QtBootstrap qt;
+    REQUIRE(seventhslide::link::use_openssl_tls());
+    seventhslide::test::TempDir dir;
+    const auto store = std::make_shared<FolderStore>(dir.path / "sync");
+    std::filesystem::create_directories(dir.path / "media" / "audio");
+    std::ofstream(dir.path / "media" / "audio" / "a.mp3", std::ios::binary) << std::string(300 * 1000, 'a');
+
+    TlsListener listener;
+    listener.config = seventhslide::link::tls_configuration({"laptop", "Laptop", SigningKey::generate()});
+    REQUIRE(listener.listen(QHostAddress::LocalHost, 0));
+    QSslSocket near;
+    near.setSslConfiguration(seventhslide::link::tls_configuration({"church", "Church PC", SigningKey::generate()}));
+    QObject::connect(&near, &QSslSocket::sslErrors, [](const QList<QSslError>&) {});
+    near.connectToHostEncrypted(QStringLiteral("127.0.0.1"), listener.serverPort());
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return near.isEncrypted() && listener.accepted && listener.accepted->isEncrypted(); }, 10000));
+    // The far end reads all that comes, so nothing waits on it.
+    QObject::connect(listener.accepted.get(), &QSslSocket::readyRead, [&] { (void)listener.accepted->readAll(); });
+
+    seventhslide::link::PeerShared shared;
+    const std::vector<seventhslide::link::SyncedLibrary> libraries{
+        {.uid = "lib", .store = store, .media = dir.path / "media"}};
+    seventhslide::link::Outbox out(near, shared, libraries);
+    QObject::connect(&near, &QSslSocket::bytesWritten, [&](qint64) { out.pump(); });
+    QObject::connect(&near, &QSslSocket::encryptedBytesWritten, [&](qint64) { out.pump(); });
+    std::vector<std::set<std::string>> going_when_told;
+    out.set_media_gone([&](const std::string& library) {
+        CHECK(library == "lib");
+        going_when_told.push_back(out.media_going("lib"));
+    });
+
+    SECTION("sent")
+    {
+        out.media(libraries.front(), "audio/a.mp3", 0);
+        CHECK(out.media_going("lib") == std::set<std::string>{"audio/a.mp3"});
+        REQUIRE(seventhslide::test::wait_until([&] { return !going_when_told.empty(); }, 10000));
+        CHECK(going_when_told.front().empty());
+    }
+    SECTION("no longer wanted, its hashes still being worked out")
+    {
+        std::atomic<bool> go = false;
+        shared.checks.start([&go] {
+            while (!go) {
+                QThread::msleep(5);
+            }
+        });
+        const auto release = qScopeGuard([&] {
+            go = true;
+            shared.checks.waitForDone();
+        });
+        out.media(libraries.front(), "audio/a.mp3", 0);
+        out.cancel_media("lib", "audio/a.mp3");
+        REQUIRE(going_when_told.size() == 1);
+        CHECK(going_when_told.front().empty());
+    }
+    SECTION("not there")
+    {
+        std::filesystem::remove(dir.path / "media" / "audio" / "a.mp3");
+        out.media(libraries.front(), "audio/a.mp3", 0);
+        CHECK(going_when_told.empty());  // never going
+        CHECK(out.media_going("lib").empty());
+    }
+}
