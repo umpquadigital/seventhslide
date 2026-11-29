@@ -1267,6 +1267,84 @@ TEST_CASE("Session library play honors armed send-to; rundown pins do not", "[se
     REQUIRE(session.resolve_target_stack("song") == added.id);
 }
 
+TEST_CASE("Session sends a rundown row to a stack once, and the rundown keeps its place",
+          "[session][stacks]")
+{
+    using seventhslide::session::Land;
+    using seventhslide::session::StackSide;
+    const std::string main_id(seventhslide::model::k_default_stack_id);
+
+    ApproxTextMeasurer measurer;
+    Session session(measurer);
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    session.set_outputs({oc});
+    auto stacks = session.stack_defs();
+    auto lobby = seventhslide::model::add_stack(stacks, "Lobby", "info");
+    REQUIRE(lobby.ok);
+    session.set_stacks(stacks, session.type_defaults());
+
+    // Three songs, each planned for the main stack; the third plays a
+    // picture with it.
+    std::vector<ServiceItem> rows;
+    for (int i = 1; i <= 3; ++i) {
+        ServiceItem song;
+        song.item_id = i;
+        song.item_type = "song";
+        song.data = {{"title", "Hymn " + std::to_string(i)},
+                     {"lyrics", "---[Verse:1]---\nOne\n"},
+                     {"verse_order", "v1"},
+                     {"stack_id", main_id}};
+        rows.push_back(song);
+    }
+    rows[2].data["also_play"] = json::array({4});
+    ServiceItem picture;
+    picture.item_id = 4;
+    picture.item_type = "image";
+    picture.data = {{"filename", "loop.jpg"}};
+    rows.push_back(picture);
+    session.open_service(1, {}, rows);
+    REQUIRE(session.select_service_item(0));
+    REQUIRE(session.service_item_index() == 0);
+
+    // Off its plan: it goes to the Lobby alone, without its Also play set,
+    // and takes the focus; the rundown stays on the first row.
+    const auto landed = session.send_service_item_to(2, lobby.id);
+    REQUIRE(landed);
+    CHECK(landed->stack_id == lobby.id);
+    CHECK(landed->side == StackSide::Program);
+    CHECK(session.runtime({lobby.id})->service_item_id() == 3);
+    CHECK(session.focused_stack_id() == lobby.id);
+    CHECK(session.service_item_index() == 0);
+    CHECK(session.runtime({main_id})->service_item_id() == 1);
+
+    // On its plan, it is the selected row, as a double-click makes it.
+    REQUIRE(session.send_service_item_to(1, main_id));
+    CHECK(session.service_item_index() == 1);
+
+    // Cued in the Lobby's Preview, the take leaves the rundown alone too,
+    // and the row's Also play set stays where it is.
+    REQUIRE(session.set_preview_stacks({lobby.id}));
+    const auto cued = session.send_service_item_to(2, lobby.id);
+    REQUIRE(cued);
+    CHECK(cued->side == StackSide::Preview);
+    CHECK(session.service_item_index() == 1);
+    REQUIRE(session.transition(lobby.id));
+    CHECK(session.runtime({lobby.id})->service_item_id() == 3);
+    CHECK(session.runtime({main_id})->service_item_id() == 2);
+    CHECK(session.service_item_index() == 1);
+
+    // Straight live past the Preview, when asked.
+    const auto live = session.send_service_item_to(2, lobby.id, Land::Live);
+    REQUIRE(live);
+    CHECK(live->side == StackSide::Program);
+
+    // A stack or a row that is not there is refused.
+    CHECK_FALSE(session.send_service_item_to(0, "no such stack"));
+    CHECK_FALSE(session.send_service_item_to(9, lobby.id));
+}
+
 TEST_CASE("Session also-play fires a companion onto another stack", "[session][stacks]")
 {
     ApproxTextMeasurer measurer;

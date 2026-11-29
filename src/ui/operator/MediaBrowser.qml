@@ -964,30 +964,35 @@ LibraryTab {
         return qsTr("Add to service")
     }
 
-    /// Arm library -> service drop only while the pointer is over the service
-    /// list (or collapsed header). Clicks and in-library reorders must not
-    /// flash a service ghost.
+    /// Arm the drop out of the library (to the service, or to a stack's tab)
+    /// only while the pointer is over the service list (or collapsed header)
+    /// or a stack's tab. Clicks and in-library reorders must not flash a
+    /// service ghost.
     function hoverServiceAddFrom(mapItem, mx, my, label) {
-        if (!root.serviceHost || !root.session || root.session.openServiceId < 0)
+        if (!root.serviceHost || !root.session)
             return false
-        const at = root.serviceHost.serviceDropIndexAt
+        // Where first, then what: the payload walks every row.
+        const overStack = root.serviceHost.stackTabAt(mapItem, mx, my).length > 0
+        const at = !overStack && root.session.openServiceId >= 0
                  ? root.serviceHost.serviceDropIndexAt(mapItem, mx, my) : -1
-        if (at < 0) {
+        const payload = overStack || at >= 0 ? root.serviceAddPayload() : null
+        if (!payload || (overStack && !root.serviceHost.stackSendable(payload))) {
             if (root.serviceHost.libAddDragActive)
                 root.serviceHost.cancelLibAddDrag()
             return false
         }
-        const payload = root.serviceAddPayload()
-        if (!payload)
-            return false
         const text = (label && String(label).length) ? label
                    : (root.dragGhostLabel.length ? root.dragGhostLabel
                       : root.serviceAddLabel(payload))
+        // Over a tab, a collapsed Service panel stays shut: opening it
+        // would move the tabs from under the pointer.
         if (!root.serviceHost.libAddDragActive)
-            root.serviceHost.beginLibAddDrag(payload, text, 16, 16)
+            root.serviceHost.beginLibAddDrag(payload, text, 16, 16, !overStack)
         else {
             root.serviceHost.libAddPayload = payload
             root.serviceHost.libAddLabel = text
+            if (!overStack)
+                root.serviceHost.requestServiceDrop()
         }
         root.serviceHost.updateLibAddDragFrom(mapItem, mx, my)
         return true
@@ -1346,16 +1351,18 @@ LibraryTab {
         root.clearSelection()
     }
 
-    function finishDrag(mapItem, mx, my) {
+    /// ``live``: Shift was held at the drop (a stack's tab takes it live).
+    function finishDrag(mapItem, mx, my, live) {
         root.captureBrowserScroll()
         if (!root.dragging) {
             root.clearDrag()
             root.releaseBrowserScrollCapture()
             return
         }
-        // Library -> service takes priority when the drop is over the service list.
+        // Library -> service (or a stack's tab) takes priority when the drop
+        // is over the service list or the tab.
         if (root.serviceHost && root.serviceHost.libAddDragActive) {
-            if (root.serviceHost.finishLibAddDragFrom(mapItem, mx, my)) {
+            if (root.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)) {
                 root.pendingMove = null
                 root.dropHighlightId = null
                 root.dropInsertKey = ""

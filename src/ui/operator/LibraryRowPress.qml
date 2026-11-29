@@ -2,19 +2,20 @@ import QtQuick
 import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
 
-// A library list row under the pointer (Songs, Bibles): a press selects by the
-// tab's ``selection`` rules, a drag past the threshold carries the selection
-// to the service column (``dragStarted``: the tab begins it with what it
-// carries), a drag that began as a marquee widens it, and a double-click is
-// ``activated`` with the row selected alone: with Shift, ``live``, straight
-// past a stack's Preview.
+// A library list row under the pointer (Songs, Bibles, Live): a press selects
+// by the tab's ``selection`` rules, a drag past the threshold carries the
+// selection to the service column or a stack's tab (``dragStarted``: the tab
+// begins it with what it carries; Shift held at a tab's drop sends it live), a
+// drag that began as a marquee widens it, and a double-click is ``activated``
+// with the row selected alone: with Shift, ``live``, straight past a stack's
+// Preview.
 MouseArea {
     id: press
     required property LibraryTab libraryTab
     required property ListSelection selection
     /// The row's key in ``selection``.
     required property var key
-    /// A drag may start (Bibles: only while a service is open).
+    /// A drag may start (Bibles: only while it has somewhere to go).
     property bool canDrag: true
     /// The drag begins at ``x``, ``y`` here: the tab calls ``beginLibAdd``.
     signal dragStarted(real x, real y)
@@ -60,7 +61,8 @@ MouseArea {
             press.selection.updateMarquee(press, mouse.x, mouse.y)
             press.selection.endMarquee()
         } else if (press.libraryTab.libDragging) {
-            press.libraryTab.finishLibAdd(press, mouse.x, mouse.y)
+            press.libraryTab.finishLibAdd(press, mouse.x, mouse.y,
+                                          !!(mouse.modifiers & Qt.ShiftModifier))
         } else {
             press.selection.release()
         }

@@ -408,6 +408,7 @@ seventhslide_add_tests(ui QML SOURCES
         test_ui_mixer.cpp
         test_ui_output_general.cpp
         test_ui_selection.cpp
+        test_ui_stack_drop.cpp
         test_ui_unified_controls.cpp
         test_ui_view_reads.cpp
 )

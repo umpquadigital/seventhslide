@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "rundown.hpp"
+#include "send_target.hpp"
 #include "media_thumb_cache.hpp"
 #include "open_library.hpp"
 #include "qvariant_json.hpp"
@@ -189,9 +190,10 @@ try {
     return refused(app::report_entry_error(__func__, ex));
 }
 
-bool WebLibraryController::playPage(qint64 page_id, bool live)
+bool WebLibraryController::playPage(qint64 page_id, bool live, const QString& stack_id)
 try {
-    if (!repo_ || page_id < 0) {
+    const auto stack = send_target(session_, stack_id);
+    if (!stack || !repo_ || page_id < 0) {
         return false;
     }
     const auto page = repo_->get_item(page_id);
@@ -201,7 +203,7 @@ try {
     session::LiveMediaContent media;
     media.kind = model::ContentKind::Web;
     media.data = model::web_item_data(*page);
-    session_.play_media(std::move(media), {},
+    session_.play_media(std::move(media), *stack,
                         live ? session::Land::Live : session::Land::Cue);
     emit liveChanged(true);
     return true;

@@ -69,9 +69,10 @@ public:
     /// The URL ``text`` stands for, as it would be saved; empty when it is not
     /// one a page can show.
     Q_INVOKABLE QString urlFromText(const QString& text) const;
-    /// Show page ``page_id`` on the stack web pages play on: cued in its
-    /// Preview when it has one, unless ``live``.
-    Q_INVOKABLE bool playPage(qint64 page_id, bool live = false);
+    /// Show page ``page_id`` on its stack (``stack_id``, else the one web
+    /// pages play on): cued in its Preview when it has one, unless ``live``.
+    /// A stack the session does not have refuses.
+    Q_INVOKABLE bool playPage(qint64 page_id, bool live = false, const QString& stack_id = QString());
     /// Add page ``page_id`` to the open service, at ``at_index`` (< 0: the end).
     Q_INVOKABLE bool addPageToService(qint64 page_id, int at_index = -1);
     /// Add each page of folder ``folder_id`` to the open service, in order.

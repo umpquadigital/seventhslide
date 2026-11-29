@@ -11,12 +11,17 @@ import "../js/Reorder.js" as Reorder
 
 // The Service panel: the open service's toolbar and its rundown, which items
 // are selected, and the drop target the Library drags into (LibraryPanel's
-// ``serviceHost``). The panel's frame and title are DockPanel's.
+// ``serviceHost``). A Library row or a rundown row dragged onto one of the
+// Controller's stack tabs is sent to that stack instead, once, as a
+// double-click would send it (with Shift held at the drop: live). The panel's
+// frame and title are DockPanel's.
 Rectangle {
     id: root
     color: Style.panelBg
 
     required property SessionFacade session
+    /// Whose stack tabs a dragged row can be dropped on; null for none.
+    property ControllerColumn controllerColumn: null
 
     /// A press in the panel: the window ends a search being typed elsewhere.
     signal interacted()
@@ -306,6 +311,16 @@ Rectangle {
     property string libAddLabel: ""
     property real libAddGrabX: 16
     property real libAddGrabY: 16
+    /// This drag has asked the window to open the panel (requestServiceDrop).
+    property bool libAddServiceAsked: false
+    /// The stack whose tab a dragged row (Library or rundown) is over; "" for none.
+    property string stackDropId: ""
+    readonly property string stackDropName: root.stackDropId.length && root.session
+            ? Stacks.displayName(Stacks.findById(root.session.stacks.occupied, root.stackDropId))
+            : ""
+    /// Some stack has a tab a row could be dropped on.
+    readonly property bool stackTabsShown: !!(root.controllerColumn && root.session
+                                              && root.session.stacks.occupied.length > 0)
 
     function isFolderExpanded(itemId) {
         return !!root.expandedFolders[String(itemId)]
@@ -321,10 +336,24 @@ Rectangle {
         root.expandedFolders = next
     }
 
-    function beginLibAddDrag(payload, label, grabX, grabY) {
-        if (!root.session || root.session.openServiceId < 0 || !payload)
+    /// Whether a Library drag of ``payload`` can land somewhere: the open
+    /// service, or a stack's tab when it is one item a stack can take.
+    function libAddDroppable(payload) {
+        if (!root.session || !payload)
             return false
-        root.dropIncoming()
+        return root.serviceOpen || (root.stackTabsShown && root.stackSendable(payload))
+    }
+
+    /// Begin a Library drag of ``payload``. ``toService`` (the default): it
+    /// is headed for the service, so a collapsed panel opens for it; false
+    /// for one that begins over a stack's tab (requestServiceDrop later).
+    function beginLibAddDrag(payload, label, grabX, grabY, toService) {
+        if (!root.libAddDroppable(payload))
+            return false
+        root.libAddServiceAsked = false
+        if (toService === undefined || toService)
+            root.requestServiceDrop()
+        root.stackDropId = ""
         root.libAddDragActive = true
         root.libAddPayload = payload
         root.libAddLabel = label || qsTr("Add to service")
@@ -352,20 +381,63 @@ Rectangle {
         return Reorder.slotInView(itemList, cy)
     }
 
+    /// The drag is headed for the service: the window opens the panel if it
+    /// is collapsed, once a drag.
+    function requestServiceDrop() {
+        if (!root.serviceOpen || root.libAddServiceAsked)
+            return
+        root.libAddServiceAsked = true
+        root.dropIncoming()
+    }
+
     function libAddInsertAt(mapItem, mx, my) {
-        if (!root.libAddDragActive)
+        if (!root.libAddDragActive || !root.serviceOpen)
             return -1
         return root.serviceDropIndexAt(mapItem, mx, my)
+    }
+
+    /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for none.
+    function stackTabAt(mapItem, mx, my) {
+        if (!root.stackTabsShown || !mapItem)
+            return ""
+        return root.controllerColumn.stackTabAt(mapItem, mx, my)
+    }
+
+    /// The same, when ``payload`` is one item a stack can take; "" otherwise.
+    function stackDropFor(payload, mapItem, mx, my) {
+        return root.stackSendable(payload) ? root.stackTabAt(mapItem, mx, my) : ""
+    }
+
+    /// Remember stack ``stackId`` as where the drag would drop, and light its
+    /// tab; "" for none.
+    function setStackDrop(stackId) {
+        root.stackDropId = stackId
+        if (root.controllerColumn)
+            root.controllerColumn.lightStackTab(stackId)
+        return stackId
+    }
+
+    /// Light the tab under a drag of ``payload`` (or none) and remember it.
+    function trackStackDrop(payload, mapItem, mx, my) {
+        return root.setStackDrop(root.stackDropFor(payload, mapItem, mx, my))
+    }
+
+    function endStackDrop() {
+        root.setStackDrop("")
     }
 
     function updateLibAddDragFrom(mapItem, mx, my) {
         if (!root.libAddDragActive || !mapItem)
             return
-        const at = root.libAddInsertAt(mapItem, mx, my)
-        itemList.dropInsertIndex = at
         const gp = mapItem.mapToItem(dragGhost.parent, mx, my)
         dragGhost.x = gp.x - root.libAddGrabX
         dragGhost.y = gp.y - root.libAddGrabY
+        if (root.trackStackDrop(root.libAddPayload, mapItem, mx, my).length) {
+            itemList.dropInsertIndex = -1
+            return
+        }
+        const at = root.libAddInsertAt(mapItem, mx, my)
+        itemList.dropInsertIndex = at
         if (at >= 0) {
             const viewY = mapItem.mapToItem(itemList, mx, my).y
             MultiSelect.autoScrollView(itemList, viewY, 28, 12)
@@ -376,9 +448,70 @@ Rectangle {
         root.libAddDragActive = false
         root.libAddPayload = null
         root.libAddLabel = ""
+        root.endStackDrop()
         itemList.dropInsertIndex = -1
         dragGhost.x = -10000
         dragGhost.y = -10000
+    }
+
+    /// Whether ``payload`` (a Library drag's) is one item a stack can take:
+    /// one song, one passage (a run of verses), one source, one file, page
+    /// or Freeform item, or one picture folder. Other folders and batches
+    /// are not.
+    function stackSendable(payload) {
+        if (!payload)
+            return false
+        const one = list => !!list && list.length === 1
+        switch (String(payload.kind || "")) {
+        case "songs":
+            return one(payload.songIds)
+        case "bible":
+            return !payload.ranges
+        case "freeform":
+            return payload.freeformId !== undefined
+        case "image":
+        case "video":
+        case "audio":
+            return one(payload.filenames)
+        case "image_folder":
+            return one(payload.folderIds)
+        case "web":
+            return one(payload.pageIds)
+        case "live":
+            return one(payload.sources)
+        }
+        return false
+    }
+
+    /// Send ``payload`` (one item: stackSendable) to stack ``stackId``, as a
+    /// double-click sends it: cued in its Preview where it has one, unless
+    /// ``live``. False when it was not taken.
+    function sendPayloadTo(payload, stackId, live) {
+        if (!root.session || !root.stackSendable(payload) || !stackId)
+            return false
+        const s = root.session
+        switch (String(payload.kind)) {
+        case "songs":
+            return s.live.playSong(payload.songIds[0], live, stackId)
+        case "bible":
+            return s.live.playBible(payload.verseStart, payload.verseEnd, live, stackId)
+        case "freeform":
+            return s.live.playFreeform(payload.freeformId, live, stackId)
+        case "image":
+            return s.live.playImage(payload.filenames[0], live, stackId)
+        case "video":
+            return s.live.playVideo(payload.filenames[0], false, live, stackId)
+        case "audio":
+            return s.live.playAudio(payload.filenames[0], false, live, stackId)
+        case "image_folder":
+            return s.media.playImageFolder(payload.folderIds[0], 0, live, stackId)
+        case "web":
+            return s.webLibrary.playPage(payload.pageIds[0], live, stackId)
+        case "live":
+            return s.liveLibrary.playSource(payload.sources[0].kind, payload.sources[0].name,
+                                            live, stackId)
+        }
+        return false
     }
 
     /// Add each entry of ``list`` with ``add(entry, at)``, in order from ``at``
@@ -453,19 +586,60 @@ Rectangle {
         return false
     }
 
-    /// Returns true when the drop landed on the service list and was applied.
-    function finishLibAddDragFrom(mapItem, mx, my) {
+    /// Returns true when the drop landed on a stack's tab or the service list
+    /// and was applied. ``live``: Shift was held at the drop.
+    function finishLibAddDragFrom(mapItem, mx, my, live) {
         if (!root.libAddDragActive)
             return false
-        const at = root.libAddInsertAt(mapItem, mx, my)
         const payload = root.libAddPayload
+        const stackId = root.stackDropFor(payload, mapItem, mx, my)
+        const at = stackId.length ? -1 : root.libAddInsertAt(mapItem, mx, my)
         root.cancelLibAddDrag()
-        if (at < 0 || !payload)
+        if (!payload)
+            return false
+        if (stackId.length)
+            return root.sendPayloadTo(payload, stackId, !!live)
+        if (at < 0)
             return false
         return root.applyLibAddPayload(payload, at)
     }
 
-    function finishItemDrag() {
+    /// The stack whose tab a rundown row dragged from row ``from`` is over
+    /// at ``mx``, ``my`` of ``mapItem``; "" for none. Only a single row that
+    /// is not a divider can go there: its tab is lit and finishItemDrag sends
+    /// it. Any other drag over a tab drops nowhere.
+    function trackRowStackDrop(from, mapItem, mx, my) {
+        const tabId = root.stackTabAt(mapItem, mx, my)
+        const id = root.serviceItemIdAtRow(from)
+        const sel = root.selectedItemIds
+        const group = sel.length > 1 && MultiSelect.containsId(sel, id)
+        const sendable = from >= 0 && !group && root.itemTypeForId(id) !== "divider"
+        root.setStackDrop(sendable ? tabId : "")
+        return tabId
+    }
+
+    /// End a rundown row's drag, let go at ``mx``, ``my`` of ``mapItem``:
+    /// sent to the stack whose tab it is over then (``live``: Shift held at
+    /// the drop), else moved to where it was dropped.
+    function finishItemDrag(live, mapItem, mx, my) {
+        // Where it is let go, not where it last moved: the tabs may have
+        // moved since.
+        const overTab = mapItem
+                ? root.trackRowStackDrop(itemList.dragFromIndex, mapItem, mx, my) : ""
+        const stackId = root.stackDropId
+        root.endStackDrop()
+        if (overTab.length && !stackId.length) {
+            // Over a tab that cannot take it: it drops nowhere.
+            itemList.dropInsertIndex = -1
+        }
+        if (stackId.length && root.session && itemList.dragFromIndex >= 0) {
+            const row = itemList.dragFromIndex
+            itemList.dragFromIndex = -1
+            itemList.dropInsertIndex = -1
+            itemList.hideDragGhost()
+            root.session.live.selectServiceItem(row, !!live, stackId)
+            return
+        }
         const from = itemList.dragFromIndex
         let insertBefore = itemList.dropInsertIndex
         itemList.dragFromIndex = -1
@@ -607,7 +781,9 @@ Rectangle {
         x: -10000
         y: -10000
         z: 2000
-        width: itemList.width
+        // A Library row has a width of its own, for a Service panel that is
+        // collapsed or narrow while it goes to a stack's tab.
+        width: itemList.dragActive ? itemList.width : Math.max(itemList.width, 220)
         height: itemList.dragActive
                 ? (itemList.dragIsDivider ? 26 : Style.listRowH)
                 : Style.listRowH
@@ -665,7 +841,8 @@ Rectangle {
             Text {
                 visible: root.libAddDragActive || !(itemList.dragActive && itemList.dragIsDivider)
                 Layout.fillWidth: true
-                text: root.libAddDragActive ? root.libAddLabel : itemList.dragTitle
+                text: root.stackDropName.length ? qsTr("Send to %1").arg(root.stackDropName)
+                      : (root.libAddDragActive ? root.libAddLabel : itemList.dragTitle)
                 color: itemList.dragActive && itemList.dragIsLive ? Style.textStrong : Style.text
                 font.pixelSize: Style.fontUi
                 elide: Text.ElideRight

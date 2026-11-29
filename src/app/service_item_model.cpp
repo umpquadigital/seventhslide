@@ -51,11 +51,16 @@ QVariant ServiceItemModel::data(const QModelIndex& index, int role) const
         // Blue marks what the focused stack is showing. Other stacks may be
         // live with linked items, but they are not the one being driven.
         // A row with no id cannot be matched to a stack, so it keeps the
-        // plain last-selected rule.
+        // plain last-selected rule. A row sent once to a stack it does not
+        // plan to play on (dropped on that stack's tab) is not the
+        // rundown's: it is not marked there.
         if (!item.item_id) {
             return index.row() == session_.service_item_index();
         }
-        return item.item_id == session_.focused_stack().program.service_item_id();
+        const auto& focused = session_.focused_stack();
+        return item.item_id == focused.program.service_item_id()
+               && session_.resolve_planned_stack(item.item_type, model::service_item_stack_id(item))
+                      == focused.id();
     }
     case CuedRole: {
         const auto& preview = session_.focused_stack().preview;

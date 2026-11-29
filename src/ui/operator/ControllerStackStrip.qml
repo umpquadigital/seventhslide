@@ -7,7 +7,9 @@ import SeventhSlide
 import "../js/Stacks.js" as Stacks
 
 // The controller's stack tabs: one per stack with something live or cued, the
-// focused one raised, scrolling sideways when they do not fit.
+// focused one raised, scrolling sideways when they do not fit. A row dragged
+// from the Library or the Service can be dropped on a tab (stackAt), which
+// lights while the drag is over it (dropHoverId).
 Item {
     id: stripWrap
     /// Untyped, since ControllerColumn makes this type and Qt refuses the cycle;
@@ -20,6 +22,28 @@ Item {
     /// Longest name a tab shows before eliding.
     readonly property int nameCap: 132
     readonly property var stacks: stripWrap.column.session ? stripWrap.column.session.stacks.occupied : []
+    /// The stack whose tab a drag is over, lit as where it would drop; "" for none.
+    property string dropHoverId: ""
+
+    /// The stack whose tab is under ``mx``, ``my`` of ``mapItem``; "" for
+    /// none. Only tabs shown count: not the stacks behind "+N more".
+    function stackAt(mapItem, mx, my) {
+        if (!mapItem || !stripWrap.visible)
+            return ""
+        const inStrip = mapItem.mapToItem(stripWrap, mx, my)
+        if (inStrip.x < 0 || inStrip.y < 0
+                || inStrip.x >= stripWrap.width || inStrip.y >= stripWrap.height)
+            return ""
+        for (let i = 0; i < stripWrap.shownCount && i < tabRepeater.count; ++i) {
+            const tab = tabRepeater.itemAt(i)
+            if (!tab)
+                continue
+            const p = mapItem.mapToItem(tab, mx, my)
+            if (p.x >= 0 && p.y >= 0 && p.x < tab.width && p.y < tab.height)
+                return stripWrap.stacks[i].id
+        }
+        return ""
+    }
 
     /// Name width reserved at DemiBold, so the weight change on focus
     /// can't widen a tab and nudge its neighbours.
@@ -115,6 +139,7 @@ Item {
         spacing: stripWrap.tabGap
 
         Repeater {
+            id: tabRepeater
             model: stripWrap.stacks
 
             delegate: Rectangle {
@@ -124,6 +149,8 @@ Item {
                 readonly property bool active: !!(stripWrap.column.session
                         && stripWrap.column.session.stacks.focusedId === modelData.id)
                 readonly property bool hovered: tabPress.containsMouse
+                /// A dragged row would drop here.
+                readonly property bool dropTarget: stripWrap.dropHoverId === modelData.id
                 readonly property bool advancing:
                     stripWrap.column.advancingStackIds.indexOf(modelData.id) >= 0
 
@@ -133,11 +160,13 @@ Item {
                 radius: Style.btnRadius
                 opacity: modelData.blank ? 0.55 : 1
                 // Focused: neutral button face. Idle: bare until hovered.
+                // Under a drag: the hover face, edged in the accent.
                 gradient: stackTab.active ? tabFace : null
-                color: (!stackTab.active && stackTab.hovered)
+                color: (!stackTab.active && (stackTab.hovered || stackTab.dropTarget))
                        ? Style.ghostHover : "transparent"
                 border.width: 1
-                border.color: stackTab.active ? Style.btnEdge : "transparent"
+                border.color: stackTab.dropTarget ? Style.accent
+                              : (stackTab.active ? Style.btnEdge : "transparent")
 
                 Gradient {
                     id: tabFace

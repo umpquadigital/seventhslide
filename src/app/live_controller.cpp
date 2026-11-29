@@ -6,6 +6,7 @@
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
 #include "media_controller.hpp"
+#include "send_target.hpp"
 
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -73,10 +74,20 @@ QString LiveController::mode() const
     return mode_string(session_.mode());
 }
 
-bool LiveController::selectServiceItem(int index, bool live)
+bool LiveController::selectServiceItem(int index, bool live, const QString& stack_id)
 {
+    const auto stack = send_target(session_, stack_id);
+    if (!stack) {
+        return false;
+    }
     return guarded_change(*this, __func__,
-                          [&] { return session_.select_service_item(index, true, land_of(live)); },
+                          [&] {
+                              const auto landed =
+                                  stack->empty()
+                                      ? session_.select_service_item(index, true, land_of(live))
+                                      : session_.send_service_item_to(index, *stack, land_of(live));
+                              return landed.has_value();
+                          },
                           [this] { changed(true); });
 }
 
@@ -158,13 +169,14 @@ try {
     emit errorOccurred(report_entry_error(__func__, ex));
 }
 
-bool LiveController::playFreeform(qint64 freeform_id, bool live)
+bool LiveController::playFreeform(qint64 freeform_id, bool live, const QString& stack_id)
 try {
-    auto content = freeform_library_.live_content(freeform_id);
+    const auto stack = send_target(session_, stack_id);
+    auto content = stack ? freeform_library_.live_content(freeform_id) : std::nullopt;
     if (!content) {
         return false;
     }
-    session_.play_freeform(std::move(*content), {}, land_of(live));
+    session_.play_freeform(std::move(*content), *stack, land_of(live));
     changed(true);
     return true;
 } catch (const std::exception& ex) {
@@ -172,10 +184,11 @@ try {
     return false;
 }
 
-bool LiveController::playSong(qint64 song_id, bool live)
+bool LiveController::playSong(qint64 song_id, bool live, const QString& stack_id)
 try {
+    const auto stack = send_target(session_, stack_id);
     auto* repo = library_.song_repo();
-    if (!repo || song_id < 0) {
+    if (!stack || !repo || song_id < 0) {
         return false;
     }
     const auto song = repo->get(song_id);
@@ -183,44 +196,52 @@ try {
         return false;
     }
 
-    play_song(*song, land_of(live));
+    play_song(*song, land_of(live), *stack);
     return true;
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
     return false;
 }
 
-void LiveController::play_song(model::Song song, session::Land land)
+void LiveController::play_song(model::Song song, session::Land land, std::string stack_id)
 {
-    session_.play_song(std::move(song), {}, land);
+    session_.play_song(std::move(song), std::move(stack_id), land);
     // A library song goes live on a stack; the open service stays open, so
     // its name and list selection are left alone (as every other play path does).
     changed(true);
 }
 
-bool LiveController::playImage(const QString& filename, bool live)
+bool LiveController::playImage(const QString& filename, bool live, const QString& stack_id)
 {
-    return play_media_file(__func__, db::MediaKind::Image, filename, false, live);
+    return play_media_file(__func__, db::MediaKind::Image, filename, false, live, stack_id);
 }
 
-bool LiveController::playVideo(const QString& filename, bool loop, bool live)
+bool LiveController::playVideo(const QString& filename,
+                               bool loop,
+                               bool live,
+                               const QString& stack_id)
 {
-    return play_media_file(__func__, db::MediaKind::Video, filename, loop, live);
+    return play_media_file(__func__, db::MediaKind::Video, filename, loop, live, stack_id);
 }
 
-bool LiveController::playAudio(const QString& filename, bool loop, bool live)
+bool LiveController::playAudio(const QString& filename,
+                               bool loop,
+                               bool live,
+                               const QString& stack_id)
 {
-    return play_media_file(__func__, db::MediaKind::Audio, filename, loop, live);
+    return play_media_file(__func__, db::MediaKind::Audio, filename, loop, live, stack_id);
 }
 
 bool LiveController::play_media_file(const char* entry,
                                      db::MediaKind kind,
                                      const QString& filename,
                                      bool loop,
-                                     bool live)
+                                     bool live,
+                                     const QString& stack_id)
 try {
+    const auto stack = send_target(session_, stack_id);
     const auto fn = filename.trimmed().toStdString();
-    if (fn.empty()) {
+    if (!stack || fn.empty()) {
         return false;
     }
     session::LiveMediaContent media;
@@ -236,7 +257,7 @@ try {
         break;
     }
     media.data = media_.item_data(kind, fn, loop);
-    session_.play_media(std::move(media), {}, land_of(live));
+    session_.play_media(std::move(media), *stack, land_of(live));
     changed(true);
     return true;
 } catch (const std::exception& ex) {
@@ -244,16 +265,20 @@ try {
     return false;
 }
 
-bool LiveController::playBible(int verse_start, int verse_end, bool live)
+bool LiveController::playBible(int verse_start,
+                               int verse_end,
+                               bool live,
+                               const QString& stack_id)
 {
     // See addBibleToService: the browse selection is resolved here and the work
     // happens in the explicit-coordinate overload.
-    if (library_.selectedBibleId() < 0) {
+    const auto stack = send_target(session_, stack_id);
+    if (!stack || library_.selectedBibleId() < 0) {
         return false;
     }
     return play_bible_ref(library_.selectedBibleId(), library_.selectedBibleBook(),
                           library_.selectedBibleChapter(), verse_start, verse_end,
-                          land_of(live));
+                          land_of(live), *stack);
 }
 
 bool LiveController::play_bible_ref(qint64 bible_id,
@@ -261,13 +286,14 @@ bool LiveController::play_bible_ref(qint64 bible_id,
                                     int chapter,
                                     int verse_start,
                                     int verse_end,
-                                    session::Land land)
+                                    session::Land land,
+                                    std::string stack_id)
 try {
     auto passage = library_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
     if (!passage) {
         return false;
     }
-    session_.play_bible(std::move(*passage), {}, land);
+    session_.play_bible(std::move(*passage), std::move(stack_id), land);
     changed(true);
     return true;
 } catch (const std::exception& ex) {

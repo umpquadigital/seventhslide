@@ -199,19 +199,37 @@ inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifie
     QTest::qWait(10);
 }
 
-/// Press at ``from``, move to ``to`` in steps as a hand would, release. As
-/// with click, both points are read off the window as it stands.
-inline void drag(QQuickWindow* window, QPoint from, QPoint to,
-                 Qt::KeyboardModifiers modifiers = {})
+/// Press at ``from`` with ``press_modifiers`` held, move to ``to`` in steps
+/// as a hand would, release with ``release_modifiers`` held. As with click,
+/// both points are read off the window as it stands.
+inline void drag_with(QQuickWindow* window, QPoint from, QPoint to,
+                      Qt::KeyboardModifiers press_modifiers,
+                      Qt::KeyboardModifiers release_modifiers)
 {
-    QTest::mousePress(window, Qt::LeftButton, modifiers, from);
+    QTest::mousePress(window, Qt::LeftButton, press_modifiers, from);
     constexpr int steps = 8;
     for (int i = 1; i <= steps; ++i) {
         QTest::mouseMove(window, from + (to - from) * i / steps);
         QTest::qWait(10);
     }
-    QTest::mouseRelease(window, Qt::LeftButton, modifiers, to);
+    QTest::mouseRelease(window, Qt::LeftButton, release_modifiers, to);
     QTest::qWait(20);
+}
+
+/// Press at ``from``, move to ``to`` in steps, release, with ``modifiers``
+/// held throughout.
+inline void drag(QQuickWindow* window, QPoint from, QPoint to,
+                 Qt::KeyboardModifiers modifiers = {})
+{
+    drag_with(window, from, to, modifiers, modifiers);
+}
+
+/// The same, with ``modifiers`` held only at the release: held from the
+/// press, Shift would pick a range of rows instead of dragging one.
+inline void drag_released_with(QQuickWindow* window, QPoint from, QPoint to,
+                               Qt::KeyboardModifiers modifiers)
+{
+    drag_with(window, from, to, {}, modifiers);
 }
 
 }  // namespace seventhslide::test

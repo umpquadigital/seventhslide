@@ -11,7 +11,9 @@ import "../js/Reorder.js" as Reorder
 // taking drops from the library. The row live on the focused stack is blue;
 // one cued in its Preview is not marked here (the Preview's well shows it).
 // A double-click sends a row to its stack (cued, where the stack has a
-// Preview); Shift+double-click sends it straight live.
+// Preview); Shift+double-click sends it straight live. A row dragged onto one
+// of the Controller's stack tabs is sent there instead, once (the panel's
+// trackRowStackDrop and finishItemDrag), with Shift held at the drop: live.
 ListView {
         id: itemList
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
@@ -336,16 +338,28 @@ ListView {
                             return
                         }
                         const cy = rowDrag.mapToItem(itemList.contentItem, mouse.x, mouse.y).y
+                        // Sideways too: the stack tabs may be beside the list.
+                        const threshold = itemList.panel.itemDragThreshold
+                        // Not sideways from a chevron press (no row to drag).
+                        const sideways = itemList.dragFromIndex >= 0
+                                && Math.abs(mouse.x - rowDrag.pressLocalX) > threshold
                         if (!rowDrag.dragging
-                                && Math.abs(cy - rowDrag.pressContentY) > itemList.panel.itemDragThreshold) {
+                                && (Math.abs(cy - rowDrag.pressContentY) > threshold || sideways)) {
                             rowDrag.dragging = true
                             itemList.panel.itemSelection.keepOnRelease()
                             itemList.showDragGhost(row, rowDrag.pressLocalX, rowDrag.pressLocalY)
                             itemList.moveDragGhostFrom(rowDrag, mouse.x, mouse.y)
                         }
                         if (rowDrag.dragging) {
-                            itemList.dropInsertIndex = Reorder.slotInView(itemList, cy)
                             itemList.moveDragGhostFrom(rowDrag, mouse.x, mouse.y)
+                            // Over a stack's tab it goes there, or nowhere: no
+                            // place in the list.
+                            if (itemList.panel.trackRowStackDrop(itemList.dragFromIndex, rowDrag,
+                                                                 mouse.x, mouse.y).length) {
+                                itemList.dropInsertIndex = -1
+                                return
+                            }
+                            itemList.dropInsertIndex = Reorder.slotInView(itemList, cy)
                             const viewY = rowDrag.mapToItem(itemList, mouse.x, mouse.y).y
                             MultiSelect.autoScrollView(itemList, viewY, 28, 12)
                         }
@@ -355,7 +369,8 @@ ListView {
                             itemList.panel.itemSelection.updateMarquee(rowDrag, mouse.x, mouse.y)
                             itemList.panel.itemSelection.endMarquee()
                         } else if (rowDrag.dragging) {
-                            itemList.panel.finishItemDrag()
+                            itemList.panel.finishItemDrag(!!(mouse.modifiers & Qt.ShiftModifier),
+                                                          rowDrag, mouse.x, mouse.y)
                         } else {
                             itemList.dragFromIndex = -1
                             itemList.dropInsertIndex = -1
@@ -367,6 +382,7 @@ ListView {
                     onCanceled: {
                         if (itemList.panel.itemSelection.marqueeActive)
                             itemList.panel.itemSelection.endMarquee()
+                        itemList.panel.endStackDrop()
                         itemList.dragFromIndex = -1
                         itemList.dropInsertIndex = -1
                         itemList.hideDragGhost()
