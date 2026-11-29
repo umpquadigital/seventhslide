@@ -423,26 +423,42 @@ facade. They know about each other only where `tools/controller_deps.py`
 (which CI runs) allows it.
 
 - Controllers borrow shared state by reference: `session::Session`,
-  `OpenLibrary` (the open library's database, settings, media folder and the
-  registry) and `PreviewResources` (fonts, measurer, image cache and theme
-  revision).
+  `OpenLibrary` (the open library's database, settings, media folder, the
+  registry and this computer's own stores) and `PreviewResources` (fonts,
+  measurer, image cache and theme revision).
+- A show's setup is reached through `IShowSetup` (`show_setup.hpp`): its
+  outputs and stacks are read and kept through it, its theme priority read,
+  and its `store_key` names what this computer's stores keep its
+  destinations, outputs off, Preview stacks and mixer under. `LibrarySetup`
+  is the library's. The controllers that edit a show's outputs, themes and
+  stacks (`ThemeController`, `OutputSettingsController`, `StackController`)
+  go through it, never through the library's tables or settings.
+- A rundown's rows are read and kept through `IRundownRows`
+  (`rundown_rows.hpp`). `ServiceRows` is a service's, which
+  `LibraryController::service_rows` makes for the rundown that opens it.
 - Controllers announce changes with signals (`liveChanged`, `outputsEdited`,
   ...). `SessionFacade::wire_controllers` is the one place that decides what
   happens in response.
-- The library tabs add to the open service through `IRundown`
-  (`rundown.hpp`), which `LibraryController` implements. They know nothing
-  else about the service.
+- The library tabs touch no show and hold no writable `session::Session`
+  (the Freeform library reads the library show's outputs). Each makes
+  what a row or a live item of its content carries; `RundownController`
+  (`session.rundown`) adds the rows and `LiveController` (`session.live`)
+  plays them. What changes in the library that a show plays, or holds a copy
+  of, the tab announces (`serviceChanged`, `audioFileFadesChanged`,
+  `documentSaved`, ...), and `wire_controllers` passes it to the show.
 - Where a controller needs an answer from the application, an interface
-  stands in: `ILibrarySwitcher` (open another library) and
-  `IFreeformDocumentStore` (the Freeform editor's documents, faked in tests).
+  stands in: `ILibrarySwitcher` (open another library),
+  `IFreeformDocumentStore` (the Freeform editor's documents, faked in tests)
+  and `IShowSetup` (a show's setup; `MemoryShowSetup` in tests).
 - A few controllers hold another controller because of what they are. The
   list of which ones, and why, is `ALLOWED` in `tools/controller_deps.py`.
   Add any new one there, with the reason.
 
 ### Live output
 
-`LiveController` (`session.live`) owns what goes live: the play commands, the
-service selection, and the outputs' blank and freeze.
+`LiveController` (`session.live`) owns what goes live: every play command,
+the service selection, and the outputs' blank and freeze. The open service's
+rows, and every edit of them, are `RundownController`'s (`session.rundown`).
 
 What one well of the Controller shows of one side of the focused stack is a
 `SideView`: `session.program`, and `session.preview` for a stack with Preview

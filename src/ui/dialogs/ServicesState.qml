@@ -138,7 +138,7 @@ QtObject {
     function openService(id) {
         if (!state.session || id < 0)
             return
-        if (state.session.library.openService(id))
+        if (state.session.rundown.openService(id))
             state.opened()
     }
 

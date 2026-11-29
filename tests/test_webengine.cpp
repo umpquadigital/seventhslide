@@ -89,7 +89,7 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
              {QStringLiteral("width"), 640},
              {QStringLiteral("height"), 360}});
     REQUIRE(saved.contains(QStringLiteral("id")));
-    REQUIRE(facade.webLibrary()->playPage(saved.value(QStringLiteral("id")).toLongLong()));
+    REQUIRE(facade.live()->playWebPage(saved.value(QStringLiteral("id")).toLongLong()));
     const auto out_id = QString::fromStdString(facade.session().primary_output()->id);
     QDeadlineTimer live_deadline(20000);
     QImage preview;

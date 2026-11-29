@@ -65,7 +65,7 @@ namespace {
 QStringList rundown_titles(SessionFacade& facade)
 {
     QStringList out;
-    auto* m = facade.serviceItems();
+    auto* m = facade.rundown()->items();
     for (int r = 0; r < m->rowCount(); ++r) {
         out.push_back(m->data(m->index(r, 0), seventhslide::app::ServiceItemModel::TitleRole)
                           .toString());
@@ -144,7 +144,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 2)), k_ctrl);
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.serviceItems()->rowCount();
+    const int before = facade.rundown()->items()->rowCount();
     call(panel, "toolAdd");
     const QStringList titles = rundown_titles(facade);
     REQUIRE(titles.size() == before + 2);
@@ -308,9 +308,9 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 3)), k_ctrl);
     CHECK(active_tab(panel)->property("addItemCount").toInt() == 2);
     CHECK_FALSE(panel->property("canConvert").toBool());
-    const int before = facade.serviceItems()->rowCount();
+    const int before = facade.rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    CHECK(facade.serviceItems()->rowCount() == before + 2);
+    CHECK(facade.rundown()->items()->rowCount() == before + 2);
 
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 1)), k_shift);
@@ -620,7 +620,7 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
 
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 1)), k_ctrl);
-    const int before = facade.serviceItems()->rowCount();
+    const int before = facade.rundown()->items()->rowCount();
     call(panel, "toolAdd");
     const QStringList titles = rundown_titles(facade);
     REQUIRE(titles.size() > before);
@@ -732,13 +732,13 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
 
     // The Service button adds the file as an audio item.
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.serviceItems()->rowCount();
+    const int before = facade.rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(facade.serviceItems()->rowCount() == before + 1);
-    const auto added = facade.serviceItems()->index(before, 0);
-    CHECK(facade.serviceItems()->data(added, seventhslide::app::ServiceItemModel::TitleRole).toString()
+    REQUIRE(facade.rundown()->items()->rowCount() == before + 1);
+    const auto added = facade.rundown()->items()->index(before, 0);
+    CHECK(facade.rundown()->items()->data(added, seventhslide::app::ServiceItemModel::TitleRole).toString()
           == QStringLiteral("hymn.mp3"));
-    CHECK(facade.serviceItems()->data(added, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
+    CHECK(facade.rundown()->items()->data(added, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
           == QStringLiteral("audio"));
 
     // Opening a file plays it on the audio stack, sound only.
@@ -1521,7 +1521,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     // service under its name.
     REQUIRE(panel->property("canEdit").toBool());
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.serviceItems()->rowCount();
+    const int before = facade.rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("Countdown"));
@@ -1894,7 +1894,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     auto* w = ui.window();
     w->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(w));
-    REQUIRE(facade.webLibrary()->playPage(countdown));
+    REQUIRE(facade.live()->playWebPage(countdown));
     QTest::qWait(20);
     auto* live_page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
         facade.web_sources()->renderer(facade.program()->webSource().toStdString()));
@@ -2047,7 +2047,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
     type_text(QStringLiteral("example.org"));
-    REQUIRE(facade.webLibrary()->playPage(welcome));
+    REQUIRE(facade.live()->playWebPage(welcome));
     QTest::qWait(20);
     CHECK_FALSE(address->hasActiveFocus());
     CHECK(text() == QStringLiteral("https://example.com/welcome"));
@@ -2078,8 +2078,8 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     auto* w = ui.window();
     w->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(w));
-    REQUIRE(facade.webLibrary()->playPage(live_id, /*live=*/true));
-    REQUIRE(facade.webLibrary()->playPage(cued_id));
+    REQUIRE(facade.live()->playWebPage(live_id, /*live=*/true));
+    REQUIRE(facade.live()->playWebPage(cued_id));
     QTest::qWait(20);
     const auto page_of = [&](const seventhslide::app::SideView* view) {
         return dynamic_cast<seventhslide::test::FakeWebRenderer*>(
@@ -2162,7 +2162,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     click(w, centre_of(row_of(list, 0)));
     CHECK(tab->property("selectedName").toString() == QStringLiteral("STAGE (Camera 1)"));
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.serviceItems()->rowCount();
+    const int before = facade.rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("STAGE (Camera 1)"));
@@ -2286,7 +2286,7 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
           == QVariantList{QStringLiteral("ndi:STAGE (Camera 1)")});
     CHECK(tab->property("selectedName").toString() == QStringLiteral("STAGE (Camera 1)"));
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.serviceItems()->rowCount();
+    const int before = facade.rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("STAGE (Camera 1)"));

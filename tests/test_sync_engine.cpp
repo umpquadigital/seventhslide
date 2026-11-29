@@ -6305,8 +6305,11 @@ TEST_CASE("An item held for its service, coming back in a file that deletes the 
     REQUIRE(laptop.delete_service(id_of(s.laptop, "services", "Vespers")));
     s.laptop.engine.sync();
     seventhslide::db::ServiceRepository annexed(annex.db);
-    REQUIRE(annexed.add_song_to_service(id_of(annex, "services", "Vespers"),
-                                        annex.count("SELECT id FROM songs WHERE title = 'It Is Well'")));
+    const auto song = seventhslide::db::SongRepository(annex.db).get(
+        annex.count("SELECT id FROM songs WHERE title = 'It Is Well'"));
+    REQUIRE(song);
+    (void)annexed.add_item(id_of(annex, "services", "Vespers"), "song",
+                           seventhslide::db::song_to_service_snapshot(*song, false), song->id);
     annex.engine.sync();
     seventhslide::db::ServiceRepository(s.church.db).rename_service(id_of(s.church, "services", "Vespers"), "Evening");
     REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(2));

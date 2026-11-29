@@ -32,7 +32,7 @@ Rectangle {
     signal dropIncoming()
     /// The selected rundown items (by item id), and the one last picked.
     readonly property ListSelection itemSelection: ListSelection {
-        model: root.session ? root.session.serviceItems : null
+        model: root.session ? root.session.rundown.items : null
         keyRole: ServiceItemModel.ItemIdRole
         view: itemList
         onChanged: root.syncItemType()
@@ -65,7 +65,7 @@ Rectangle {
     readonly property bool canSetItemStack: root.serviceOpen && root.stacksActive
                                             && root.selectionLinkableCount > 0
     readonly property bool selectionIsLinked: {
-        const model = root.session ? root.session.serviceItems : null
+        const model = root.session ? root.session.rundown.items : null
         const ids = root.selectionLinkableIds()
         return !!model && ids.length === 1 && model.linkedIds.indexOf(Number(ids[0])) >= 0
     }
@@ -85,7 +85,7 @@ Rectangle {
     /// as they do when another service is opened.
     function closeService() {
         if (root.session)
-            root.report(root.session.library.closeService())
+            root.report(root.session.rundown.closeService())
     }
 
     function toolEditItem() {
@@ -101,7 +101,7 @@ Rectangle {
     function toolDeleteItem() {
         if (!root.hasItemSelection || !root.session)
             return
-        const err = root.session.library.removeServiceItems(root.selectedItemIds.slice())
+        const err = root.session.rundown.removeItems(root.selectedItemIds.slice())
         if (!err.length)
             root.itemSelection.clear()
         root.report(err)
@@ -140,9 +140,9 @@ Rectangle {
     }
 
     function selectedItemTitle() {
-        if (!root.session || !root.session.serviceItems || root.selectedItemId < 0)
+        if (!root.session || root.selectedItemId < 0)
             return qsTr("Section")
-        const model = root.session.serviceItems
+        const model = root.session.rundown.items
         for (let i = 0; i < model.rowCount(); ++i) {
             if (root.serviceItemIdAtRow(i) === Number(root.selectedItemId))
                 return String(MultiSelect.modelValue(model, i, ServiceItemModel.TitleRole)
@@ -158,11 +158,11 @@ Rectangle {
         if (dividerDialogMode === "rename") {
             if (root.selectedItemId < 0)
                 return
-            root.report(root.session.library.renameServiceDivider(root.selectedItemId, title))
+            root.report(root.session.rundown.renameDivider(root.selectedItemId, title))
         } else {
             if (!root.serviceOpen)
                 return
-            root.session.library.addDividerToService(title)
+            root.session.rundown.addDivider(title)
         }
     }
 
@@ -234,11 +234,11 @@ Rectangle {
             return
         const ids = root.selectionLinkableIds()
         if (ids.length >= 2) {
-            root.report(root.session.library.linkServiceItems(ids))
+            root.report(root.session.rundown.linkItems(ids))
             return
         }
         if (ids.length === 1)
-            root.report(root.session.library.unlinkServiceItem(ids[0]))
+            root.report(root.session.rundown.unlinkItem(ids[0]))
     }
 
     function selectionStackPin() {
@@ -274,7 +274,7 @@ Rectangle {
     function applyStackToMenuIds(stackId) {
         if (!root.session)
             return
-        root.report(root.session.library.setServiceItemsStack(root.stackMenuIds || [], stackId))
+        root.report(root.session.rundown.setItemsStack(root.stackMenuIds || [], stackId))
     }
 
     function openStackMenu(anchor) {
@@ -504,12 +504,12 @@ Rectangle {
         case "audio":
             return s.live.playAudio(payload.filenames[0], false, live, stackId)
         case "image_folder":
-            return s.media.playImageFolder(payload.folderIds[0], 0, live, stackId)
+            return s.live.playImageFolder(payload.folderIds[0], 0, live, stackId)
         case "web":
-            return s.webLibrary.playPage(payload.pageIds[0], live, stackId)
+            return s.live.playWebPage(payload.pageIds[0], live, stackId)
         case "live":
-            return s.liveLibrary.playSource(payload.sources[0].kind, payload.sources[0].name,
-                                            live, stackId)
+            return s.live.playLiveSource(payload.sources[0].kind, payload.sources[0].name,
+                                         live, stackId)
         }
         return false
     }
@@ -518,7 +518,7 @@ Rectangle {
     /// (-1: the end). One entry may add several rows (a folder, a batch), so
     /// the next lands after however many the last one added.
     function addEach(list, at, add) {
-        const rows = root.session.serviceItems
+        const rows = root.session.rundown.items
         let ok = false
         let insert = at
         for (let i = 0; i < list.length; ++i) {
@@ -536,10 +536,7 @@ Rectangle {
         if (!root.session || !payload || root.session.openServiceId < 0)
             return false
         const at = (atIndex === undefined || atIndex === null) ? -1 : atIndex
-        const library = root.session.library
-        const freeform = root.session.freeformLibrary
-        const web = root.session.webLibrary
-        const media = root.session.media
+        const rundown = root.session.rundown
         const files = payload.filenames || []
         const folders = payload.folderIds || []
         switch (String(payload.kind || "")) {
@@ -550,38 +547,38 @@ Rectangle {
         case "songs":
             return root.addEach((payload.songIds && payload.songIds.length)
                                 ? payload.songIds : [payload.songId],
-                                at, (id, i) => library.addSongToService(id, i))
+                                at, (id, i) => rundown.addSong(id, i))
         case "freeform":
-            return freeform.addFreeformToService(payload.freeformId, at)
+            return rundown.addFreeform(payload.freeformId, at)
         case "freeform_items":
             return root.addEach(payload.freeformIds || [], at,
-                                (id, i) => freeform.addFreeformToService(id, i))
+                                (id, i) => rundown.addFreeform(id, i))
         case "freeform_folder":
-            return root.addEach(folders, at, (id, i) => freeform.addFreeformFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addFreeformFolder(id, i))
         case "bible":
             return root.addEach((payload.ranges && payload.ranges.length)
                                 ? payload.ranges
                                 : [{ verseStart: payload.verseStart, verseEnd: payload.verseEnd }],
-                                at, (r, i) => library.addBibleToService(r.verseStart, r.verseEnd, i))
+                                at, (r, i) => rundown.addBible(r.verseStart, r.verseEnd, i))
         case "image":
-            return root.addEach(files, at, (f, i) => media.addImageToService(f, i))
+            return root.addEach(files, at, (f, i) => rundown.addImage(f, i))
         case "image_folder":
-            return root.addEach(folders, at, (id, i) => media.addImageFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addImageFolder(id, i))
         case "video":
-            return root.addEach(files, at, (f, i) => media.addVideoToService(f, i))
+            return root.addEach(files, at, (f, i) => rundown.addVideo(f, i))
         case "video_folder":
-            return root.addEach(folders, at, (id, i) => media.addVideoFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addVideoFolder(id, i))
         case "audio":
-            return root.addEach(files, at, (f, i) => media.addAudioToService(f, i))
+            return root.addEach(files, at, (f, i) => rundown.addAudio(f, i))
         case "audio_folder":
-            return root.addEach(folders, at, (id, i) => media.addAudioFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addAudioFolder(id, i))
         case "web":
-            return root.addEach(payload.pageIds || [], at, (id, i) => web.addPageToService(id, i))
+            return root.addEach(payload.pageIds || [], at, (id, i) => rundown.addWebPage(id, i))
         case "web_folder":
-            return root.addEach(folders, at, (id, i) => web.addFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addWebFolder(id, i))
         case "live":
             return root.addEach(payload.sources || [], at,
-                                (s, i) => root.session.liveLibrary.addSourceToService(s.kind, s.name, i))
+                                (s, i) => rundown.addLiveSource(s.kind, s.name, i))
         }
         return false
     }
@@ -668,7 +665,7 @@ Rectangle {
         if (movingIds.length === 1) {
             const to = Reorder.landing(from, insertBefore, n)
             if (to >= 0)
-                root.session.library.moveServiceItemTo(from, to)
+                root.session.rundown.moveItemTo(from, to)
             return
         }
         const movingSet = {}
@@ -698,7 +695,7 @@ Rectangle {
         }
         if (unchanged)
             return
-        root.session.library.reorderServiceItems(next)
+        root.session.rundown.reorderItems(next)
     }
 
     ColumnLayout {

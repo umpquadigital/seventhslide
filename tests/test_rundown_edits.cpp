@@ -29,8 +29,8 @@ std::int64_t add_library_song(SessionFacade& facade, const char* title)
 
 qint64 item_id_at(SessionFacade& facade, int row)
 {
-    return facade.serviceItems()
-        ->data(facade.serviceItems()->index(row), ServiceItemModel::ItemIdRole)
+    return facade.rundown()->items()
+        ->data(facade.rundown()->items()->index(row), ServiceItemModel::ItemIdRole)
         .toLongLong();
 }
 
@@ -53,8 +53,8 @@ struct LiveService {
         const auto beta = add_library_song(facade, "Beta");
         gamma_song = add_library_song(facade, "Gamma");
         REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-        REQUIRE(facade.library()->addSongToService(static_cast<qint64>(alpha)));
-        REQUIRE(facade.library()->addSongToService(static_cast<qint64>(beta)));
+        REQUIRE(facade.rundown()->addSong(static_cast<qint64>(alpha)));
+        REQUIRE(facade.rundown()->addSong(static_cast<qint64>(beta)));
         alpha_id = item_id_at(facade, 0);
         beta_id = item_id_at(facade, 1);
 
@@ -83,9 +83,9 @@ TEST_CASE("Adding to a service with nothing live sends nothing live", "[app][run
     const auto song = add_library_song(facade, "Alpha");
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
 
-    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song)));
-    REQUIRE(facade.library()->addDividerToService(QStringLiteral("Word")));
-    REQUIRE(facade.serviceItems()->rowCount() == 2);
+    REQUIRE(facade.rundown()->addSong(static_cast<qint64>(song)));
+    REQUIRE(facade.rundown()->addDivider(QStringLiteral("Word")));
+    REQUIRE(facade.rundown()->items()->rowCount() == 2);
     REQUIRE(facade.live()->service_item_index() == -1);
     REQUIRE(facade.live()->current_title().isEmpty());
     REQUIRE(facade.stacks()->occupiedStacks().isEmpty());
@@ -98,46 +98,46 @@ TEST_CASE("Rundown edits leave the live item where it is", "[app][rundown]")
 
     SECTION("append")
     {
-        REQUIRE(facade.library()->addSongToService(static_cast<qint64>(s.gamma_song)));
-        REQUIRE(facade.serviceItems()->rowCount() == 3);
+        REQUIRE(facade.rundown()->addSong(static_cast<qint64>(s.gamma_song)));
+        REQUIRE(facade.rundown()->items()->rowCount() == 3);
         s.require_alpha_still_live(0);
     }
     SECTION("insert above the live row shifts its index, not what is live")
     {
-        REQUIRE(facade.library()->addSongToService(static_cast<qint64>(s.gamma_song), 0));
+        REQUIRE(facade.rundown()->addSong(static_cast<qint64>(s.gamma_song), 0));
         s.require_alpha_still_live(1);
     }
     SECTION("divider, image and video adds")
     {
-        REQUIRE(facade.library()->addDividerToService(QStringLiteral("Word"), 0));
-        REQUIRE(facade.media()->addImageToService(QStringLiteral("slide.png")));
-        REQUIRE(facade.media()->addVideoToService(QStringLiteral("clip.mp4")));
+        REQUIRE(facade.rundown()->addDivider(QStringLiteral("Word"), 0));
+        REQUIRE(facade.rundown()->addImage(QStringLiteral("slide.png")));
+        REQUIRE(facade.rundown()->addVideo(QStringLiteral("clip.mp4")));
         REQUIRE_FALSE(facade.program()->videoMode());
         s.require_alpha_still_live(1);
     }
     SECTION("reorder moves the highlight with the item")
     {
-        REQUIRE(facade.library()->moveServiceItemTo(0, 1));
+        REQUIRE(facade.rundown()->moveItemTo(0, 1));
         s.require_alpha_still_live(1);
-        REQUIRE(facade.library()->reorderServiceItems({s.alpha_id, s.beta_id}));
+        REQUIRE(facade.rundown()->reorderItems({s.alpha_id, s.beta_id}));
         s.require_alpha_still_live(0);
     }
     SECTION("removing another item")
     {
-        REQUIRE(facade.library()->remove_service_item(s.beta_id));
+        REQUIRE(facade.rundown()->remove_item(s.beta_id));
         s.require_alpha_still_live(0);
     }
     SECTION("removing the live item keeps it on screen and clears the highlight")
     {
-        REQUIRE(facade.library()->remove_service_item(s.alpha_id));
+        REQUIRE(facade.rundown()->remove_item(s.alpha_id));
         REQUIRE(facade.live()->current_title() == QStringLiteral("Alpha"));
         REQUIRE(facade.program()->lineCursor() == 2);
         REQUIRE(facade.live()->service_item_index() == -1);
     }
     SECTION("renaming a divider")
     {
-        REQUIRE(facade.library()->addDividerToService(QStringLiteral("Word")));
-        REQUIRE(facade.library()->renameServiceDivider(item_id_at(facade, 2), QStringLiteral("Sermon"))
+        REQUIRE(facade.rundown()->addDivider(QStringLiteral("Word")));
+        REQUIRE(facade.rundown()->renameDivider(item_id_at(facade, 2), QStringLiteral("Sermon"))
                     .isEmpty());
         s.require_alpha_still_live(0);
     }
@@ -148,8 +148,8 @@ TEST_CASE("Rundown edits leave the live item where it is", "[app][rundown]")
     }
     SECTION("editing a different song item")
     {
-        REQUIRE(facade.library()
-                    ->updateServiceSongItem(s.beta_id, QStringLiteral("Beta 2"),
+        REQUIRE(facade.rundown()
+                    ->updateSongItem(s.beta_id, QStringLiteral("Beta 2"),
                                            QString::fromUtf8(k_lyrics),
                                            QStringLiteral("v1 v2"))
                     .isEmpty());
@@ -162,8 +162,8 @@ TEST_CASE("Editing the live song re-shows it in place", "[app][rundown]")
     LiveService s;
     auto& facade = s.facade;
 
-    REQUIRE(facade.library()
-                ->updateServiceSongItem(s.alpha_id, QStringLiteral("Alpha (new)"),
+    REQUIRE(facade.rundown()
+                ->updateSongItem(s.alpha_id, QStringLiteral("Alpha (new)"),
                                        QString::fromUtf8(k_lyrics), QStringLiteral("v1 v2"))
                 .isEmpty());
     REQUIRE(facade.live()->current_title() == QStringLiteral("Alpha (new)"));
@@ -171,8 +171,8 @@ TEST_CASE("Editing the live song re-shows it in place", "[app][rundown]")
     REQUIRE(facade.live()->service_item_index() == 0);
 
     // Shorter lyrics: the cursor clamps to the new last line.
-    REQUIRE(facade.library()
-                ->updateServiceSongItem(s.alpha_id, QStringLiteral("Alpha (short)"),
+    REQUIRE(facade.rundown()
+                ->updateSongItem(s.alpha_id, QStringLiteral("Alpha (short)"),
                                        QStringLiteral("[V1]\nOnly line"), QStringLiteral("v1"))
                 .isEmpty());
     REQUIRE(facade.live()->current_title() == QStringLiteral("Alpha (short)"));
@@ -194,9 +194,9 @@ TEST_CASE("Rundown edits leave other stacks alone", "[app][rundown][stacks]")
     REQUIRE(facade.stacks()->occupiedStacks().size() == 2);
 
     facade.stacks()->setFocusedStackId(QStringLiteral("main"));
-    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(s.gamma_song)));
-    REQUIRE(facade.library()->moveServiceItemTo(2, 0));
-    REQUIRE(facade.library()->remove_service_item(s.beta_id));
+    REQUIRE(facade.rundown()->addSong(static_cast<qint64>(s.gamma_song)));
+    REQUIRE(facade.rundown()->moveItemTo(2, 0));
+    REQUIRE(facade.rundown()->remove_item(s.beta_id));
     REQUIRE(facade.stacks()->occupiedStacks().size() == 2);
 }
 
@@ -217,28 +217,28 @@ TEST_CASE("Settings and theme changes keep the live line", "[app][rundown]")
 TEST_CASE("Rows removed or pinned together change all of them or none", "[app][rundown]")
 {
     LiveService s;
-    auto& library = *s.facade.library();
-    REQUIRE(library.addSongToService(static_cast<qint64>(s.gamma_song)));
+    auto& rundown = *s.facade.rundown();
+    REQUIRE(rundown.addSong(static_cast<qint64>(s.gamma_song)));
     const qint64 gamma_id = item_id_at(s.facade, 2);
     const auto stack_of = [&](int row) {
-        return s.facade.serviceItems()
-            ->data(s.facade.serviceItems()->index(row), ServiceItemModel::StackIdRole)
+        return s.facade.rundown()->items()
+            ->data(s.facade.rundown()->items()->index(row), ServiceItemModel::StackIdRole)
             .toString();
     };
 
     // An id not in the service: nothing changes, and it says why.
-    CHECK_FALSE(library.setServiceItemsStack({s.beta_id, 9999}, QStringLiteral("main")).isEmpty());
+    CHECK_FALSE(rundown.setItemsStack({s.beta_id, 9999}, QStringLiteral("main")).isEmpty());
     CHECK(stack_of(1).isEmpty());
-    CHECK_FALSE(library.removeServiceItems({s.beta_id, 9999}).isEmpty());
-    CHECK(s.facade.serviceItems()->rowCount() == 3);
+    CHECK_FALSE(rundown.removeItems({s.beta_id, 9999}).isEmpty());
+    CHECK(s.facade.rundown()->items()->rowCount() == 3);
 
-    CHECK(library.setServiceItemsStack({s.beta_id, gamma_id}, QStringLiteral("main")).isEmpty());
+    CHECK(rundown.setItemsStack({s.beta_id, gamma_id}, QStringLiteral("main")).isEmpty());
     CHECK(stack_of(1) == QStringLiteral("main"));
     CHECK(stack_of(2) == QStringLiteral("main"));
-    CHECK(library.setServiceItemsStack({s.beta_id, gamma_id}, QString()).isEmpty());
+    CHECK(rundown.setItemsStack({s.beta_id, gamma_id}, QString()).isEmpty());
     CHECK(stack_of(1).isEmpty());
 
-    CHECK(library.removeServiceItems({s.beta_id, gamma_id}).isEmpty());
-    CHECK(s.facade.serviceItems()->rowCount() == 1);
+    CHECK(rundown.removeItems({s.beta_id, gamma_id}).isEmpty());
+    CHECK(s.facade.rundown()->items()->rowCount() == 1);
     s.require_alpha_still_live(0);
 }

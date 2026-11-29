@@ -31,8 +31,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Style.controlH
             Layout.maximumWidth: 10000
-            text: svcToolbar.panel.session && svcToolbar.panel.session.library.openServiceName.length
-                  ? svcToolbar.panel.session.library.openServiceName
+            text: svcToolbar.panel.session && svcToolbar.panel.session.rundown.name.length
+                  ? svcToolbar.panel.session.rundown.name
                   : qsTr("Select service…")
             placeholder: !(svcToolbar.panel.session && svcToolbar.panel.session.openServiceId >= 0)
             open: svcToolbar.panel.pickerOpen

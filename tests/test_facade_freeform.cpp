@@ -121,10 +121,10 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
 
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.freeformLibrary()->addFreeformToService(dup));
-    REQUIRE(facade.serviceItems()->rowCount() == 1);
-    REQUIRE(facade.serviceItems()
-                ->data(facade.serviceItems()->index(0),
+    REQUIRE(facade.rundown()->addFreeform(dup));
+    REQUIRE(facade.rundown()->items()->rowCount() == 1);
+    REQUIRE(facade.rundown()->items()
+                ->data(facade.rundown()->items()->index(0),
                        seventhslide::app::ServiceItemModel::ItemTypeRole)
                 .toString()
             == QStringLiteral("freeform"));
@@ -265,8 +265,8 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
     facade.freeformLibrary()->setSearch(QString());
 
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.freeformLibrary()->addFreeformFolderToService(folder));
-    REQUIRE(facade.serviceItems()->rowCount() == 1);
+    REQUIRE(facade.rundown()->addFreeformFolder(folder));
+    REQUIRE(facade.rundown()->items()->rowCount() == 1);
 
     REQUIRE(facade.freeformLibrary()->deleteFolder(folder).isEmpty());
     REQUIRE_FALSE(facade.freeform_repo()->get_item(static_cast<std::int64_t>(nested)));
@@ -360,8 +360,8 @@ TEST_CASE("Saving a library Freeform does not touch a rundown copy of it", "[app
     const auto id = add_library_freeform(facade, "Announcements", 1);
 
     const auto service_id = facade.service_repo()->create_service("Sunday");
-    REQUIRE(facade.library()->openService(static_cast<qint64>(service_id)));
-    REQUIRE(facade.freeformLibrary()->addFreeformToService(id));
+    REQUIRE(facade.rundown()->openService(static_cast<qint64>(service_id)));
+    REQUIRE(facade.rundown()->addFreeform(id));
     REQUIRE(facade.live()->selectServiceItem(0));
     REQUIRE(facade.live()->service_item_index() == 0);
 

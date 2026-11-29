@@ -5,8 +5,10 @@
 #include "entry_error.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
+#include "live_library_controller.hpp"
 #include "media_controller.hpp"
 #include "send_target.hpp"
+#include "web_library_controller.hpp"
 
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -47,15 +49,19 @@ QString mode_string(session::SessionMode mode)
 }  // namespace
 
 LiveController::LiveController(session::Session& session,
-                               LibraryController& library,
+                               const LibraryController& library,
                                FreeformLibraryController& freeform_library,
                                const MediaController& media,
+                               const WebLibraryController& web_library,
+                               const LiveLibraryController& live_library,
                                QObject* parent)
     : QObject(parent)
     , session_(session)
     , library_(library)
     , freeform_library_(freeform_library)
     , media_(media)
+    , web_library_(web_library)
+    , live_library_(live_library)
 {
 }
 
@@ -187,16 +193,11 @@ try {
 bool LiveController::playSong(qint64 song_id, bool live, const QString& stack_id)
 try {
     const auto stack = send_target(session_, stack_id);
-    auto* repo = library_.song_repo();
-    if (!stack || !repo || song_id < 0) {
-        return false;
-    }
-    const auto song = repo->get(song_id);
+    auto song = stack ? library_.song(song_id) : std::nullopt;
     if (!song) {
         return false;
     }
-
-    play_song(*song, land_of(live), *stack);
+    play_song(std::move(*song), land_of(live), *stack);
     return true;
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
@@ -214,6 +215,69 @@ void LiveController::play_song(model::Song song, session::Land land, std::string
 bool LiveController::playImage(const QString& filename, bool live, const QString& stack_id)
 {
     return play_media_file(__func__, db::MediaKind::Image, filename, false, live, stack_id);
+}
+
+bool LiveController::playImageFolder(qint64 folder_id,
+                                     int start_index,
+                                     bool live,
+                                     const QString& stack_id)
+try {
+    const auto stack = send_target(session_, stack_id);
+    auto data = stack ? media_.image_folder_data(folder_id) : std::nullopt;
+    if (!data) {
+        return false;
+    }
+    session::LiveMediaContent media;
+    media.kind = model::ContentKind::ImageFolder;
+    media.data = std::move(*data);
+    const auto landed = session_.play_media(std::move(media), *stack, land_of(live));
+    if (start_index > 0) {
+        (void)session_.runtime(landed)->set_image_index(start_index);
+    }
+    changed(true);
+    return true;
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+    return false;
+}
+
+bool LiveController::playWebPage(qint64 page_id, bool live, const QString& stack_id)
+try {
+    const auto stack = send_target(session_, stack_id);
+    auto data = stack ? web_library_.item_data(page_id) : std::nullopt;
+    if (!data) {
+        return false;
+    }
+    session::LiveMediaContent media;
+    media.kind = model::ContentKind::Web;
+    media.data = std::move(*data);
+    session_.play_media(std::move(media), *stack, land_of(live));
+    changed(true);
+    return true;
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+    return false;
+}
+
+bool LiveController::playLiveSource(const QString& kind,
+                                    const QString& name,
+                                    bool live,
+                                    const QString& stack_id)
+try {
+    const auto stack = send_target(session_, stack_id);
+    auto data = stack ? live_library_.item_data(kind, name) : std::nullopt;
+    if (!data) {
+        return false;
+    }
+    session::LiveMediaContent media;
+    media.kind = model::ContentKind::Live;
+    media.data = std::move(*data);
+    session_.play_media(std::move(media), *stack, land_of(live));
+    changed(true);
+    return true;
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+    return false;
 }
 
 bool LiveController::playVideo(const QString& filename,
@@ -270,8 +334,8 @@ bool LiveController::playBible(int verse_start,
                                bool live,
                                const QString& stack_id)
 {
-    // See addBibleToService: the browse selection is resolved here and the work
-    // happens in the explicit-coordinate overload.
+    // As RundownController::addBible: the browse selection is resolved here
+    // and the work happens in the explicit-coordinate overload.
     const auto stack = send_target(session_, stack_id);
     if (!stack || library_.selectedBibleId() < 0) {
         return false;

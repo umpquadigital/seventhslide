@@ -100,7 +100,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     const Library lib = build(facade, dir.path);
     const auto& it = lib.items;
     using seventhslide::app::ServiceItemModel;
-    const auto* items = facade.serviceItems();
+    const auto* items = facade.rundown()->items();
     // A companion has to play on another stack.
     REQUIRE(facade.stacks()->addStack(QStringLiteral("Lower"), QStringLiteral("layers")).isEmpty());
     QString lower;
@@ -111,8 +111,8 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         }
     }
     REQUIRE_FALSE(lower.isEmpty());
-    REQUIRE(facade.library()->set_service_item_stack(it[1], lower).isEmpty());
-    const QString linked = facade.library()->set_service_item_also_play(it[0], QVariantList{it[1]});
+    REQUIRE(facade.rundown()->set_item_stack(it[1], lower).isEmpty());
+    const QString linked = facade.rundown()->set_item_also_play(it[0], QVariantList{it[1]});
     INFO(linked.toStdString());
     REQUIRE(linked.isEmpty());
 
@@ -150,7 +150,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(model_value(items, 0, ServiceItemModel::LinkSetRole).toInt() == -1);
         CHECK_FALSE(column->property("selectionIsLinked").toBool());
         // And linking it again shows it.
-        REQUIRE(facade.library()->set_service_item_also_play(it[0], QVariantList{it[1]}).isEmpty());
+        REQUIRE(facade.rundown()->set_item_also_play(it[0], QVariantList{it[1]}).isEmpty());
         QTest::qWait(20);
         CHECK(column->property("selectionIsLinked").toBool());
     }
@@ -227,7 +227,7 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    REQUIRE(facade.media()->addImageToService(QStringLiteral("a.png")));
+    REQUIRE(facade.rundown()->addImage(QStringLiteral("a.png")));
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
@@ -272,7 +272,7 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    REQUIRE(facade.media()->addImageToService(QStringLiteral("a.png")));
+    REQUIRE(facade.rundown()->addImage(QStringLiteral("a.png")));
     OperatorUi ui(facade);
     QTest::qWait(50);
     const auto notes = [&] { return visible_qml_items_of(ui.window()->contentItem(), "ControllerArrivalNote"); };
@@ -280,7 +280,7 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
 
     using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{"images/a.png", {FileArrival::State::Downloading, 250, 1000}}});
-    const int row = facade.serviceItems()->rowCount() - 1;
+    const int row = facade.rundown()->items()->rowCount() - 1;
     REQUIRE(facade.live()->selectServiceItem(row));
     REQUIRE(QTest::qWaitFor([&] { return notes().size() == 1; }, 2000));
     auto* note = notes().front();
@@ -2504,12 +2504,12 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     for (const char* title : {"One", "Two", "Three", "Four"}) {
-        REQUIRE(facade.library()->addDividerToService(QString::fromLatin1(title)));
+        REQUIRE(facade.rundown()->addDivider(QString::fromLatin1(title)));
     }
     const auto ids = [&] {
         QVariantList out;
-        for (int r = 0; r < facade.serviceItems()->rowCount(); ++r) {
-            out.push_back(facade.serviceItems()->data(facade.serviceItems()->index(r),
+        for (int r = 0; r < facade.rundown()->items()->rowCount(); ++r) {
+            out.push_back(facade.rundown()->items()->data(facade.rundown()->items()->index(r),
                                                       seventhslide::app::ServiceItemModel::ItemIdRole));
         }
         return out;
@@ -2517,14 +2517,14 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");
     REQUIRE(panel != nullptr);
-    QSignalSpy reloads(facade.library(), &seventhslide::app::LibraryController::liveChanged);
+    QSignalSpy reloads(facade.rundown(), &seventhslide::app::RundownController::liveChanged);
 
     const QVariantList three = ids().mid(0, 3);
     REQUIRE(panel->setProperty("stackMenuIds", three));
     REQUIRE(QMetaObject::invokeMethod(panel, "applyStackToMenuIds", Q_ARG(QVariant, QStringLiteral("main"))));
     CHECK(reloads.size() == 1);
     for (int r = 0; r < 3; ++r) {
-        CHECK(facade.serviceItems()->data(facade.serviceItems()->index(r), seventhslide::app::ServiceItemModel::StackIdRole)
+        CHECK(facade.rundown()->items()->data(facade.rundown()->items()->index(r), seventhslide::app::ServiceItemModel::StackIdRole)
                   .toString() == QStringLiteral("main"));
     }
 
@@ -2535,7 +2535,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
                                       Q_ARG(QVariant, three.front()), Q_ARG(QVariant, three.front())));
     REQUIRE(QMetaObject::invokeMethod(panel, "toolDeleteItem"));
     CHECK(reloads.size() == 1);
-    CHECK(facade.serviceItems()->rowCount() == 1);
+    CHECK(facade.rundown()->items()->rowCount() == 1);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

@@ -36,8 +36,8 @@ TEST_CASE("SessionFacade image folder add + nav", "[app]")
     facade.refresh_library();
     REQUIRE(facade.media_repo()->folders(MediaKind::Image).list().size() == 1);
 
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
-    REQUIRE(facade.serviceItems()->rowCount() == 1);
+    REQUIRE(facade.rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.rundown()->items()->rowCount() == 1);
     REQUIRE(facade.live()->selectServiceItem(0));
     REQUIRE(facade.program()->imageMode());
     REQUIRE(facade.program()->totalLines() == 2);
@@ -54,8 +54,8 @@ TEST_CASE("SessionFacade image folder add + nav", "[app]")
     REQUIRE(frames[0].image->url == "/static/images/a.png");
 
     const auto folder_images =
-        facade.serviceItems()
-            ->data(facade.serviceItems()->index(0),
+        facade.rundown()->items()
+            ->data(facade.rundown()->items()->index(0),
                    seventhslide::app::ServiceItemModel::FolderImagesRole)
             .toStringList();
     REQUIRE(folder_images.size() == 2);
@@ -79,7 +79,7 @@ TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "y.png");
     facade.refresh_library();
 
-    REQUIRE(facade.media()->playImageFolder(static_cast<qint64>(folder_id), 1));
+    REQUIRE(facade.live()->playImageFolder(static_cast<qint64>(folder_id), 1));
     REQUIRE(facade.program()->imageMode());
     REQUIRE(facade.program()->totalLines() == 2);
     REQUIRE(facade.program()->lineCursor() == 1);
@@ -302,8 +302,8 @@ TEST_CASE("SessionFacade video folder browser + addVideoFolderToService", "[app]
         REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, "gone.mp4"));
     }
 
-    REQUIRE(facade.media()->addVideoFolderToService(static_cast<qint64>(folder_id)));
-    REQUIRE(facade.serviceItems()->rowCount() == 2);
+    REQUIRE(facade.rundown()->addVideoFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.rundown()->items()->rowCount() == 2);
 }
 
 TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[app][media-browser][audio]")
@@ -430,8 +430,8 @@ TEST_CASE("A video or an audio file a service plays is not deleted, and the refu
     facade.media_repo()->upsert_file(MediaKind::Video, "clip.mp4", "Clip");
     facade.media_repo()->upsert_file(MediaKind::Audio, "hymn.mp3", "Hymn");
     facade.refresh_library();
-    REQUIRE(facade.media()->addVideoToService(QStringLiteral("clip.mp4")));
-    REQUIRE(facade.media()->addAudioToService(QStringLiteral("hymn.mp3")));
+    REQUIRE(facade.rundown()->addVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(facade.rundown()->addAudio(QStringLiteral("hymn.mp3")));
 
     auto* videos = facade.media()->library(MediaKindQml::Video);
     auto* sounds = facade.media()->library(MediaKindQml::Audio);
@@ -740,12 +740,12 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Names")) > 0);
 
-    REQUIRE(facade.media()->addImageToService(QStringLiteral("../../slide.png")));
-    REQUIRE(facade.media()->addVideoToService(QStringLiteral("sub/clip.mp4")));
-    REQUIRE(facade.media()->addAudioToService(QStringLiteral("/tmp/bed.mp3")));
+    REQUIRE(facade.rundown()->addImage(QStringLiteral("../../slide.png")));
+    REQUIRE(facade.rundown()->addVideo(QStringLiteral("sub/clip.mp4")));
+    REQUIRE(facade.rundown()->addAudio(QStringLiteral("/tmp/bed.mp3")));
     // A name that is no file name adds nothing.
-    REQUIRE_FALSE(facade.media()->addImageToService(QStringLiteral("..")));
-    REQUIRE_FALSE(facade.media()->addVideoToService(QStringLiteral(".")));
+    REQUIRE_FALSE(facade.rundown()->addImage(QStringLiteral("..")));
+    REQUIRE_FALSE(facade.rundown()->addVideo(QStringLiteral(".")));
 
     const auto& items = facade.session().service_items();
     REQUIRE(items.size() == 3);
@@ -755,7 +755,7 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
 
     // Each row names its file and kind, for what it shows of a file not here.
     using seventhslide::app::ServiceItemModel;
-    auto* rows = facade.serviceItems();
+    auto* rows = facade.rundown()->items();
     REQUIRE(rows->rowCount() == 3);
     const auto at = [rows](int row, int role) { return rows->data(rows->index(row, 0), role); };
     CHECK(at(0, ServiceItemModel::MediaFileRole).toString() == QStringLiteral("slide.png"));
@@ -879,7 +879,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, pack, "b.png");
     facade.refresh_library();
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(pack)));
+    REQUIRE(facade.rundown()->addImageFolder(static_cast<qint64>(pack)));
 
     using seventhslide::app::FileArrival;
     auto* media = facade.media();

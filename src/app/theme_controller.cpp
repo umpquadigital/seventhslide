@@ -132,11 +132,13 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t)
 }  // namespace
 
 ThemeController::ThemeController(session::Session& session,
+                                 IShowSetup& setup,
                                  OpenLibrary& library,
                                  PreviewResources& previews,
                                  QObject* parent)
     : QObject(parent)
     , session_(session)
+    , setup_(setup)
     , library_(library)
     , previews_(previews)
     , asset_copier_([this] { emit assetCopyChanged(); })
@@ -169,9 +171,7 @@ model::OutputConfig* ThemeController::find_output_mutable(const QString& name)
 
 void ThemeController::save_outputs() const
 {
-    if (save_outputs_) {
-        save_outputs_();
-    }
+    setup_.save_outputs(session_.outputs());
 }
 
 QString ThemeController::save_or_put_back(model::OutputConfig& oc, model::OutputConfig before)

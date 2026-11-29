@@ -15,6 +15,10 @@ set(SEVENTHSLIDE_APP_SOURCES
     video_with_sound.cpp
     session_facade_present.cpp
     library_controller.cpp
+    library_setup.cpp
+    rundown_controller.cpp
+    service_rows.cpp
+    song_editor_fields.cpp
     shipped_bibles.cpp
     live_controller.cpp
     side_view.cpp
