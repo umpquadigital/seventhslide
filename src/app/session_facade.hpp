@@ -7,10 +7,12 @@
 // controller through a property below and calls it directly.
 //
 // The controllers borrow what they share - the session, the open library
-// (OpenLibrary) and the preview resources (PreviewResources) - and announce
-// what changed with signals. wire_controllers() is the one place that decides
-// what follows: reloading the models after live content moved, saving the
-// outputs after an edit, repainting. Only switching libraries is a request
+// (OpenLibrary), the library show's setup (LibrarySetup) and the preview
+// resources (PreviewResources) - and announce what changed with signals.
+// wire_controllers() is the one place that decides what follows: reloading
+// the models after live content moved, rebuilding after the outputs were
+// edited, passing what changed in the library to the show that holds it,
+// repainting. Only switching libraries is a request
 // back to this object (ILibrarySwitcher), because only it can rebuild
 // everything that belongs to one library.
 //
@@ -20,6 +22,7 @@
 // previews, and app settings. The web remote drives the same objects
 // (session_remote_bridge.cpp).
 
+#include "library_setup.hpp"
 #include "library_switcher.hpp"
 #include "open_library.hpp"
 #include "output_preview_controller.hpp"
@@ -70,6 +73,7 @@ Q_MOC_INCLUDE("export_controller.hpp")
 Q_MOC_INCLUDE("output_list_model.hpp")
 Q_MOC_INCLUDE("output_settings_controller.hpp")
 Q_MOC_INCLUDE("profile_controller.hpp")
+Q_MOC_INCLUDE("rundown_controller.hpp")
 Q_MOC_INCLUDE("service_item_model.hpp")
 Q_MOC_INCLUDE("service_thumbs.hpp")
 Q_MOC_INCLUDE("stack_controller.hpp")
@@ -128,6 +132,7 @@ class OutputSettingsController;
 class PlaybackController;
 class PointerConfinement;
 class ProfileController;
+class RundownController;
 class ServiceItemModel;
 class StackController;
 class SideView;
@@ -166,7 +171,6 @@ class SessionFacade : public QObject,
     /// True while ``ndiTransport`` waits for the app to start again: the NDI
     /// runtime, once loaded, keeps what it loaded with.
     Q_PROPERTY(bool ndiTransportPending READ ndiTransportPending NOTIFY appSettingsChanged)
-    Q_PROPERTY(seventhslide::app::ServiceItemModel* serviceItems READ serviceItems CONSTANT)
     /// Every output, on or off (Settings, and anything that configures them).
     Q_PROPERTY(seventhslide::app::OutputListModel* outputs READ outputs CONSTANT)
     /// The outputs switched on: the operator's previews.
@@ -185,6 +189,9 @@ class SessionFacade : public QObject,
     Q_PROPERTY(seventhslide::app::SlideEditSession* slideEdit READ slideEdit CONSTANT)
     /// The song, Bible and service library (see library_controller.hpp).
     Q_PROPERTY(seventhslide::app::LibraryController* library READ library CONSTANT)
+    /// The open service's rows, and every edit of them (see
+    /// rundown_controller.hpp).
+    Q_PROPERTY(seventhslide::app::RundownController* rundown READ rundown CONSTANT)
     /// The image, video and audio library (see media_controller.hpp).
     Q_PROPERTY(seventhslide::app::MediaController* media READ media CONSTANT)
     /// The open library's fonts.
@@ -312,7 +319,6 @@ public:
         return QString::fromStdString(open_library_.machine_settings().remote_pin);
     }
 
-    [[nodiscard]] ServiceItemModel* serviceItems() noexcept { return service_items_.get(); }
     [[nodiscard]] OutputListModel* outputs() noexcept { return outputs_model_.get(); }
     [[nodiscard]] OutputListModel* outputsOn() noexcept { return outputs_on_model_.get(); }
     [[nodiscard]] SideView* program() noexcept { return program_.get(); }
@@ -329,6 +335,10 @@ public:
     /// The open library's database, settings and media folder (C++ callers).
     [[nodiscard]] OpenLibrary& open_library() noexcept { return open_library_; }
     [[nodiscard]] const OpenLibrary& open_library() const noexcept { return open_library_; }
+    /// The library show's setup: its outputs, stacks and theme priority, and
+    /// the key this computer keeps its own things under.
+    [[nodiscard]] LibrarySetup& library_setup() noexcept { return library_setup_; }
+    [[nodiscard]] const LibrarySetup& library_setup() const noexcept { return library_setup_; }
     [[nodiscard]] db::SongRepository* song_repo() noexcept;
     [[nodiscard]] db::ServiceRepository* service_repo() noexcept;
     [[nodiscard]] db::BibleRepository* bible_repo() noexcept;
@@ -349,6 +359,8 @@ public:
     [[nodiscard]] const SlideEditSession* slideEdit() const noexcept { return slide_edit_.get(); }
     [[nodiscard]] LibraryController* library() noexcept { return library_.get(); }
     [[nodiscard]] const LibraryController* library() const noexcept { return library_.get(); }
+    [[nodiscard]] RundownController* rundown() noexcept { return rundown_.get(); }
+    [[nodiscard]] const RundownController* rundown() const noexcept { return rundown_.get(); }
     [[nodiscard]] MediaController* media() noexcept { return media_.get(); }
     [[nodiscard]] FreeformLibraryController* freeformLibrary() noexcept
     {
@@ -479,6 +491,8 @@ private:
     {
         return {program_.get(), preview_.get()};
     }
+    /// The Freeform documents live or cued on any stack.
+    [[nodiscard]] std::vector<nlohmann::json> live_freeform_documents() const;
     /// Remove the staging files an interrupted copy left in the media root.
     void sweep_import_staging() const;
     /// Tell the operator, in one message, of every store of this computer's
@@ -517,23 +531,9 @@ private:
     [[nodiscard]] bool open_library(const library::LibraryEntry& entry) override;
     /// Re-read everything a profile switch just rewrote and repaint.
     void apply_profile_switch();
-    /// The open library's outputs, repaired by ``prepare_outputs`` and written
-    /// back when that changed anything (a read-only library is repaired here
-    /// only). A library ``made_now`` (its database created by this open)
-    /// starts with Main; any other may have none.
-    [[nodiscard]] std::vector<model::OutputConfig> load_library_outputs(bool made_now);
     /// Write what opening the library put right while it was read-only: the
     /// outputs and a profile made active. Failures go to ``errorOccurred``.
     void write_open_repairs();
-    /// Bring ``outputs`` to what the app relies on: no more than a library
-    /// has, a stable unique id on each, and Base themes + category defaults.
-    /// Returns true when anything changed.
-    static bool prepare_outputs(std::vector<model::OutputConfig>& outputs);
-    /// The output a library made from nothing starts with.
-    [[nodiscard]] static model::OutputConfig make_default_main();
-    /// Save the session's outputs to the open library (the controllers' save
-    /// hook); throws when that fails.
-    void save_outputs();
     /// The outputs were edited in place and saved: rebuild what is live.
     void rebuild_after_outputs_edited();
     /// Switch off, in the session, the outputs this computer keeps off for
@@ -591,6 +591,8 @@ private:
     /// below borrow both.
     PreviewResources previews_;
     OpenLibrary open_library_;
+    /// The library show's setup: the open library's outputs and stacks.
+    LibrarySetup library_setup_{open_library_};
     session::Session session_;
     /// The Audio Mixer and its engine. Before the other controllers: the
     /// playback controller's audio players are the engine's sources, and go
@@ -600,7 +602,6 @@ private:
     std::unique_ptr<AppUpdater> updates_;
     std::unique_ptr<FontController> fonts_;
 
-    std::unique_ptr<ServiceItemModel> service_items_;
     std::unique_ptr<OutputListModel> outputs_model_;
     std::unique_ptr<OutputListModel> outputs_on_model_;
     std::unique_ptr<SideView> program_;
@@ -616,6 +617,8 @@ private:
     std::unique_ptr<WebSources> web_sources_;
     std::unique_ptr<LiveLibraryController> live_library_;
     std::unique_ptr<LiveSources> live_sources_;
+    /// After the library tabs, which make its rows.
+    std::unique_ptr<RundownController> rundown_;
     std::unique_ptr<PointerConfinement> pointer_confinement_;
     /// After the Freeform library, which stores the documents it edits.
     std::unique_ptr<SlideEditSession> slide_edit_;
@@ -648,9 +651,6 @@ private:
     QVariantList live_arrivals_;
     bool ready_ = false;
     ReadOnlyCheck read_only_check_;
-    /// The session's outputs were put right and not written: the library
-    /// is read-only.
-    bool outputs_unwritten_ = false;
 
     /// Set while ``run_in_view`` runs a command for another view.
     struct ViewScope {

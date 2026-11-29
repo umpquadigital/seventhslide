@@ -51,7 +51,7 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     facade.set_web_renderer_factory(renderers.factory());
     const auto id = save_page(facade, QStringLiteral("example.com/clock"), 1280, 720, 1.25);
 
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     CHECK(facade.program()->webMode());
     CHECK(facade.live()->mode() == QStringLiteral("web"));
     REQUIRE(renderers.running() == 1);
@@ -107,12 +107,12 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
                                                {QStringLiteral("name"), QStringLiteral("Welcome")}})
                 .contains(QStringLiteral("id")));
 
-    REQUIRE(facade.webLibrary()->addPageToService(id));
-    REQUIRE(facade.serviceItems()->rowCount() == 1);
-    const auto row = facade.serviceItems()->index(0);
-    CHECK(facade.serviceItems()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
+    REQUIRE(facade.rundown()->addWebPage(id));
+    REQUIRE(facade.rundown()->items()->rowCount() == 1);
+    const auto row = facade.rundown()->items()->index(0);
+    CHECK(facade.rundown()->items()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
           == QStringLiteral("Welcome"));
-    CHECK(facade.serviceItems()->data(row, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
+    CHECK(facade.rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
           == QStringLiteral("web"));
 
     // The library's page changes; the service keeps what it added.
@@ -129,9 +129,9 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
     const auto a = save_page(facade, QStringLiteral("a.example.com"));
     const auto b = save_page(facade, QStringLiteral("b.example.com"));
     REQUIRE(facade.webLibrary()->moveItems({QVariant(a), QVariant(b)}, folder).isEmpty());
-    REQUIRE(facade.webLibrary()->addFolderToService(folder));
-    REQUIRE(facade.serviceItems()->rowCount() == 3);
-    CHECK(facade.serviceItems()->data(facade.serviceItems()->index(2),
+    REQUIRE(facade.rundown()->addWebFolder(folder));
+    REQUIRE(facade.rundown()->items()->rowCount() == 3);
+    CHECK(facade.rundown()->items()->data(facade.rundown()->items()->index(2),
                                       seventhslide::app::ServiceItemModel::TitleRole)
               .toString()
           == QStringLiteral("b.example.com"));
@@ -145,7 +145,7 @@ TEST_CASE("The controller says why a live page is not showing", "[app][web]")
     const auto id = save_page(facade, QStringLiteral("example.com"));
 
     // No renderer in this build: the plate stays black, and the controller says why.
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     CHECK(facade.program()->webProblem().contains(QStringLiteral("cannot be shown")));
     CHECK_FALSE(facade.program()->reloadWeb());
 
@@ -178,7 +178,7 @@ TEST_CASE("The controller sends the live page to an address typed", "[app][web]"
     CHECK_FALSE(facade.program()->webGoTo(QStringLiteral("example.org")).isEmpty());
 
     // No renderer in this build: it says why.
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     CHECK(facade.program()->webGoTo(QStringLiteral("example.org"))
               .contains(QStringLiteral("cannot be shown")));
 
@@ -257,9 +257,9 @@ TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[ap
     const auto second = facade.session().stack_defs().back().id;
 
     facade.stacks()->armSendTo(QString::fromStdString(first));
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     facade.stacks()->armSendTo(QString::fromStdString(second));
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     CHECK(facade.session().occupied_stacks().size() == 2);
     REQUIRE(renderers.running() == 2);
 
@@ -292,13 +292,13 @@ TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
     const auto id = save_page(facade, QStringLiteral("example.com"));
     const auto other = save_page(facade, QStringLiteral("example.org"));
 
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     const auto source = facade.program()->webSource();
     auto* page = renderers.last();
     page->follow(QUrl(QStringLiteral("https://example.com/next")));
 
     // Again: the same tab, not loaded again, still where the link took it.
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     CHECK(facade.program()->webSource() == source);
     CHECK(renderers.made.size() == 1);
     CHECK(renderers.last() == page);
@@ -306,9 +306,9 @@ TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
 
     // Another page in between: a tab of its own, and the first one again
     // later is a new one.
-    REQUIRE(facade.webLibrary()->playPage(other));
+    REQUIRE(facade.live()->playWebPage(other));
     CHECK(facade.program()->webSource() != source);
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     CHECK(facade.program()->webSource() != source);
     CHECK(renderers.made.size() == 3);
     CHECK(renderers.running() == 1);
@@ -330,9 +330,9 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     const auto main_stack = main.toStdString();
 
     // The same page live and cued beside it: two tabs.
-    REQUIRE(facade.webLibrary()->playPage(live_id, /*live=*/true));
+    REQUIRE(facade.live()->playWebPage(live_id, /*live=*/true));
     const auto live = facade.program()->webSource().toStdString();
-    REQUIRE(facade.webLibrary()->playPage(live_id));
+    REQUIRE(facade.live()->playWebPage(live_id));
     REQUIRE(facade.preview()->webMode());
     CHECK(facade.preview()->webSource().toStdString() != live);
     CHECK(renderers.running() == 2);
@@ -341,7 +341,7 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
 
     // Cued: drawn at the size it will show, for the previews alone, its sound
     // on the cue strip.
-    REQUIRE(facade.webLibrary()->playPage(cued_id));
+    REQUIRE(facade.live()->playWebPage(cued_id));
     const auto cued = facade.preview()->webSource().toStdString();
     auto* page = renderers.last();
     REQUIRE(page != nullptr);
@@ -389,7 +389,7 @@ TEST_CASE("A page replaced on the air keeps its last picture for the change", "[
     const auto main = facade.stacks()->focusedStackId();
     REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
     const auto id = save_page(facade, QStringLiteral("example.com"));
-    REQUIRE(facade.webLibrary()->playPage(id, /*live=*/true));
+    REQUIRE(facade.live()->playWebPage(id, /*live=*/true));
     const auto source = facade.program()->webSource().toStdString();
     auto* web = facade.web_sources();
 
@@ -414,7 +414,7 @@ TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][we
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     const auto id = save_page(facade, QStringLiteral("example.com"));
-    REQUIRE(facade.webLibrary()->playPage(id));
+    REQUIRE(facade.live()->playWebPage(id));
     const auto stack = facade.session().focused_stack().id();
 
     // Its own mixer, run by hand, and its own WebSources over the session.

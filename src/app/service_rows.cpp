@@ -1,0 +1,56 @@
+// The rows of a service in the library (see the header).
+
+#include "service_rows.hpp"
+
+namespace seventhslide::app {
+
+std::vector<model::ServiceItem> ServiceRows::list()
+{
+    return repo_.list_items(service_id_);
+}
+
+std::optional<model::ServiceItem> ServiceRows::get(std::int64_t item_id)
+{
+    return repo_.get_item(item_id);
+}
+
+void ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
+{
+    db::Transaction tx(db_);
+    auto insert_at = at_index;
+    for (const auto& row : rows) {
+        (void)repo_.add_item(service_id_, row.item_type, row.data, row.song_id, insert_at);
+        if (insert_at) {
+            ++*insert_at;
+        }
+    }
+    tx.commit();
+}
+
+bool ServiceRows::remove(const std::vector<std::int64_t>& item_ids)
+{
+    db::Transaction tx(db_);
+    for (const auto id : item_ids) {
+        if (!repo_.remove_item(id)) {
+            return false;
+        }
+    }
+    tx.commit();
+    return true;
+}
+
+void ServiceRows::reorder(const std::vector<std::int64_t>& item_ids)
+{
+    repo_.reorder_items(service_id_, item_ids);
+}
+
+void ServiceRows::replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows)
+{
+    db::Transaction tx(db_);
+    for (const auto& [id, data] : rows) {
+        repo_.replace_item_data(id, data);
+    }
+    tx.commit();
+}
+
+}  // namespace seventhslide::app

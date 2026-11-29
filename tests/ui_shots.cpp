@@ -779,8 +779,8 @@ std::vector<Scene> scenes()
                      set(component(ui, "LibraryPanel"), "tabIndex", 5);
                  }});
     s.push_back({"main_service_item_selected",[](F& facade, OperatorUi& ui, const L&) {
-                     const auto id = facade.serviceItems()->data(
-                         facade.serviceItems()->index(1, 0),
+                     const auto id = facade.rundown()->items()->data(
+                         facade.rundown()->items()->index(1, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      REQUIRE(QMetaObject::invokeMethod(
                          component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(),
@@ -998,7 +998,7 @@ std::vector<Scene> scenes()
                      for (int r = 0; r < pages->rowCount(); ++r) {
                          if (pages->data(pages->index(r), MediaBrowserModel::KindRole).toString()
                              == QStringLiteral("file")) {
-                             REQUIRE(facade.webLibrary()->playPage(
+                             REQUIRE(facade.live()->playWebPage(
                                  pages->data(pages->index(r), MediaBrowserModel::IdRole)
                                      .toLongLong()));
                              break;
@@ -1037,7 +1037,7 @@ std::vector<Scene> scenes()
                                               QStringLiteral("srt://overflow.local:9000"))
                                  .contains(QStringLiteral("key")));
                      set(component(ui, "LibraryPanel"), "tabIndex", 7);
-                     REQUIRE(facade.liveLibrary()->playSource(QStringLiteral("ndi"),
+                     REQUIRE(facade.live()->playLiveSource(QStringLiteral("ndi"),
                                                               QStringLiteral("STAGE-PC (Camera 1)")));
                      QTest::qWait(50);
                  }});
@@ -1178,12 +1178,12 @@ std::vector<Scene> scenes()
     // A library of a season's services, the one open (and so picked)
     // heading the list.
     s.push_back({"service_picker_many", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library()->openService(add_season_services(facade)));
+                     REQUIRE(facade.rundown()->openService(add_season_services(facade)));
                      call(component(ui, "ServicePickerDialog"), "show");
                  }});
     // The same, by name, A to Z from a click on Name.
     s.push_back({"service_picker_by_name", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library()->openService(add_season_services(facade)));
+                     REQUIRE(facade.rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
                      QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
@@ -1192,7 +1192,7 @@ std::vector<Scene> scenes()
                  }});
     // The tag menu, its search narrowing the tags to those with "ve".
     s.push_back({"service_picker_tag_search", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library()->openService(add_season_services(facade)));
+                     REQUIRE(facade.rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
                      call(dialog, "toggleTagMenu");
@@ -1202,7 +1202,7 @@ std::vector<Scene> scenes()
                  }});
     // Two tags picked: the services with both, the menu open on their chips.
     s.push_back({"service_picker_two_tags", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library()->openService(add_season_services(facade)));
+                     REQUIRE(facade.rundown()->openService(add_season_services(facade)));
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
                      QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
@@ -1213,7 +1213,7 @@ std::vector<Scene> scenes()
                  }});
     // Dozens of tags: the tag menu scrolls.
     s.push_back({"service_picker_many_tags", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library()->openService(add_season_services(facade)));
+                     REQUIRE(facade.rundown()->openService(add_season_services(facade)));
                      auto* library = facade.library();
                      const QStringList names = {
                          "Advent", "Anniversary", "Baby Dedication", "Baptism", "Camp Meeting",
@@ -1233,7 +1233,7 @@ std::vector<Scene> scenes()
     // Dozens of tags, several picked: the chips wrap, and the list scrolls
     // with the keys on one.
     s.push_back({"service_picker_many_tags_picked", [](F& facade, OperatorUi& ui, const L&) {
-                     REQUIRE(facade.library()->openService(add_season_services(facade)));
+                     REQUIRE(facade.rundown()->openService(add_season_services(facade)));
                      auto* library = facade.library();
                      const QStringList names = {
                          "Advent", "Anniversary", "Baby Dedication", "Baptism", "Camp Meeting",
@@ -1549,14 +1549,14 @@ std::vector<Scene> scenes()
                      call(panel, "applyVerseChord", QStringLiteral("N.C."));
                  }});
     s.push_back({"song_edit_rundown_item", [](F& facade, OperatorUi& ui, const L&) {
-                     const auto id = facade.serviceItems()->data(
-                         facade.serviceItems()->index(0, 0),
+                     const auto id = facade.rundown()->items()->data(
+                         facade.rundown()->items()->index(0, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      call(component(ui, "SongEditDialog"), "openItem", id);
                  }});
     s.push_back({"song_edit_rundown_item_moved", [](F& facade, OperatorUi& ui, const L&) {
-                     const auto id = facade.serviceItems()->data(
-                         facade.serviceItems()->index(0, 0),
+                     const auto id = facade.rundown()->items()->data(
+                         facade.rundown()->items()->index(0, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openItem", id);
@@ -2996,8 +2996,8 @@ std::vector<Scene> scenes()
     // over a new theme change in the order.
     s.push_back({"theme_picker", [](F& facade, OperatorUi& ui, const L&) {
                      QObject* song = component(ui, "SongEditDialog");
-                     const auto id = facade.serviceItems()->data(
-                         facade.serviceItems()->index(0, 0),
+                     const auto id = facade.rundown()->items()->data(
+                         facade.rundown()->items()->index(0, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      call(song, "openItem", id);
                      call(seventhslide::test::qml_object(song, "SongEditState"), "addThemeChip");

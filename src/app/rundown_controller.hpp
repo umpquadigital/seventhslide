@@ -1,0 +1,228 @@
+#pragma once
+
+// A show's rundown: the rows it plays through, and every edit of them.
+//
+// Its rows are kept where IRundownRows keeps them, and its session plays
+// them: each edit is kept there and the session reads the rows again. What
+// is live stays live through an edit; only an edited row that is live is
+// shown again in place. The library show's rundown is the service open in it
+// (ServiceRows): opening, closing and following a service's name, theme
+// picks and audio fades are that form's.
+//
+// Each row carries a copy of what it plays, made by the library tab that
+// holds it: a song or Bible passage (LibraryController), a picture, video,
+// sound or image folder (MediaController), a Freeform item
+// (FreeformLibraryController), a web page (WebLibraryController) or a live
+// source (LiveLibraryController). The rundown adds the row; the tab only
+// makes its data. Each change announces liveChanged, and the application
+// reloads what follows the rundown and repaints.
+//
+// SessionFacade owns the library show's and exposes it as `session.rundown`.
+
+#include "rundown_rows.hpp"
+#include "service_item_model.hpp"
+
+#include <seventhslide/session/session.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <QtQml/qqmlregistration.h>
+#include <QObject>
+#include <QString>
+#include <QVariant>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace seventhslide::app {
+
+class FreeformLibraryController;
+class LibraryController;
+class LiveLibraryController;
+class MediaController;
+class WebLibraryController;
+
+class RundownController : public QObject {
+    Q_OBJECT
+    QML_ANONYMOUS
+
+    /// The rows, as the service panel lists them.
+    Q_PROPERTY(seventhslide::app::ServiceItemModel* items READ items CONSTANT)
+    /// The open service's name; empty when none is open.
+    Q_PROPERTY(QString name READ name NOTIFY nameChanged)
+
+public:
+    /// The rundown ``session`` plays, of ``library``'s services, its rows
+    /// made by the library tabs.
+    RundownController(session::Session& session,
+                      const LibraryController& library,
+                      const MediaController& media,
+                      const FreeformLibraryController& freeform,
+                      const WebLibraryController& web,
+                      const LiveLibraryController& live,
+                      QObject* parent = nullptr);
+
+    [[nodiscard]] ServiceItemModel* items() noexcept { return &items_; }
+    [[nodiscard]] QString name() const { return name_; }
+    /// The service open; none when none is.
+    [[nodiscard]] std::optional<std::int64_t> service_id() const noexcept
+    {
+        return session_.service_id();
+    }
+
+    // --- the service open ---
+    Q_INVOKABLE bool openService(qint64 service_id);
+    /// Close the open service: no service open, so no rundown, and every
+    /// stack cleared, as opening another service clears them. The service
+    /// stays in the library. Empty = ok.
+    Q_INVOKABLE QString closeService();
+    /// Service ``service_id`` changed in the library (its name, theme picks
+    /// or audio fades): when it is the one open, what shows them follows.
+    void service_changed(std::int64_t service_id);
+    /// Service ``service_id`` was deleted: when it is the one open, it closes.
+    void service_deleted(std::int64_t service_id);
+    /// The library is closing: no service is open, and the stacks are
+    /// cleared. What follows is the closing's to announce.
+    void clear();
+    /// Make ``rows`` the rundown of service ``service_id`` (none, and no
+    /// rows: close it), with the service's name, theme picks and audio fades
+    /// as the library keeps them. ``openService`` opens the service's own
+    /// rows.
+    void open_rundown(std::optional<std::int64_t> service_id, std::unique_ptr<IRundownRows> rows);
+    /// Read the rows again after a change to what they show. Nothing goes
+    /// live and live stacks stay where they are; ``edited_item_id``, if it is
+    /// live, is shown again in place. False when no rundown is open.
+    bool reload(std::optional<std::int64_t> edited_item_id = std::nullopt);
+
+    // --- adding rows ---
+    // ``at_index`` < 0 adds at the end; >= 0 inserts at that place. Each
+    // returns false when no rundown is open or the item is gone.
+
+    Q_INVOKABLE bool addSong(qint64 song_id, int at_index = -1);
+    /// A passage of the Bible browse selection, its verses copied in.
+    Q_INVOKABLE bool addBible(int verse_start, int verse_end, int at_index = -1);
+    /// The same from explicit coordinates, apart from the browse selection
+    /// (the web remote's).
+    bool add_bible_ref(qint64 bible_id,
+                       const QString& book_name,
+                       int chapter,
+                       int verse_start,
+                       int verse_end,
+                       int at_index = -1);
+    /// A labelled section divider. Empty title -> "Section".
+    Q_INVOKABLE bool addDivider(const QString& title = QString(), int at_index = -1);
+    Q_INVOKABLE bool addImage(const QString& filename, int at_index = -1);
+    Q_INVOKABLE bool addImageFolder(qint64 folder_id, int at_index = -1);
+    Q_INVOKABLE bool addVideo(const QString& filename, int at_index = -1);
+    /// A row for each file of the folder.
+    Q_INVOKABLE bool addVideoFolder(qint64 folder_id, int at_index = -1);
+    Q_INVOKABLE bool addAudio(const QString& filename, int at_index = -1);
+    /// A row for each file of the folder.
+    Q_INVOKABLE bool addAudioFolder(qint64 folder_id, int at_index = -1);
+    Q_INVOKABLE bool addFreeform(qint64 freeform_id, int at_index = -1);
+    /// A row for each item directly in the folder.
+    Q_INVOKABLE bool addFreeformFolder(qint64 folder_id, int at_index = -1);
+    Q_INVOKABLE bool addWebPage(qint64 page_id, int at_index = -1);
+    /// A row for each page of the folder, in order.
+    Q_INVOKABLE bool addWebFolder(qint64 folder_id, int at_index = -1);
+    /// Live source ``name`` of ``kind``; a stream's ``name`` is its address.
+    Q_INVOKABLE bool addLiveSource(const QString& kind, const QString& name, int at_index = -1);
+
+    // --- editing rows ---
+    /// Rename a divider's label. Empty return = ok.
+    Q_INVOKABLE QString renameDivider(qint64 item_id, const QString& title);
+    /// Take row ``item_id`` out: the web remote's. A view takes rows out
+    /// with removeItems.
+    bool remove_item(qint64 item_id);
+    /// Take these rows out, all or none. Empty return = ok.
+    Q_INVOKABLE QString removeItems(const QVariantList& item_ids);
+    /// Move the row at ``from_index`` to ``to_index`` (absolute, for drag-drop).
+    Q_INVOKABLE bool moveItemTo(int from_index, int to_index);
+    /// Full reorder by durable item ids (must list every row).
+    Q_INVOKABLE bool reorderItems(const QVariantList& ordered_item_ids);
+    /// Song row ``item_id``'s copy for the song editor, with ``themeMap``
+    /// (``{outputId: {text?, bg?}}``) and ``libraryPlay``: how the library
+    /// song is played (``transpose``, ``capo``, ``playSpelling``), {} when it
+    /// has none or it has gone. Empty when the row is gone or no song.
+    Q_INVOKABLE QVariantMap songItem(qint64 item_id);
+    /// Keep title, lyrics and verse order on song row ``item_id``'s copy
+    /// (never the library's song). A valid ``theme_map`` (``{}`` included)
+    /// replaces its theme picks; an invalid one leaves them. A valid
+    /// ``play`` (``{transpose?, capo?, playSpelling?}``) sets how this row
+    /// plays it; an invalid one leaves that. Empty = ok.
+    Q_INVOKABLE QString updateSongItem(qint64 item_id,
+                                       const QString& title,
+                                       const QString& lyrics,
+                                       const QString& verse_order,
+                                       const QVariant& theme_map = QVariant(),
+                                       const QVariant& play = QVariant());
+    /// Pin row ``item_id`` to stack ``stack_id`` (empty: its type's). Empty
+    /// return = ok. The web remote's; a view pins rows with setItemsStack.
+    QString set_item_stack(qint64 item_id, const QString& stack_id);
+    /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
+    /// none. Empty return = ok.
+    Q_INVOKABLE QString setItemsStack(const QVariantList& item_ids, const QString& stack_id);
+    /// Replace row ``item_id``'s Also-play list. An empty list clears it. The
+    /// web remote's; the console links rows with linkItems.
+    QString set_item_also_play(qint64 item_id, const QVariantList& companion_ids);
+    /// Make these rows play together. A row that is already linked brings its
+    /// whole set along, so the result is one set. Empty return = ok.
+    Q_INVOKABLE QString linkItems(const QVariantList& item_ids);
+    /// Take this one row out of its Also-play set, whichever row holds the
+    /// link. A set left with a single row is dissolved. Empty return = ok.
+    Q_INVOKABLE QString unlinkItem(qint64 item_id);
+
+signals:
+    void nameChanged();
+    /// A service opened or closed.
+    void serviceOpened();
+    /// The rundown or what is live around it changed: the application
+    /// reloads what follows it and repaints. ``rebuildModels`` is false for
+    /// a change that only moved a value inside a row.
+    void liveChanged(bool rebuildModels);
+    /// An entry point failed and has no return value to carry the reason:
+    /// the shell shows ``message`` to the operator (see entry_error.hpp).
+    void errorOccurred(const QString& message);
+
+private:
+    /// Add one row of ``item_type``, ``data`` as the type keeps it.
+    [[nodiscard]] bool append_item(std::string_view item_type,
+                                   nlohmann::json data,
+                                   std::optional<std::int64_t> song_id,
+                                   int at_index);
+    /// Add a row of ``item_type`` for each of ``items``, all or none, and
+    /// read the rows again once.
+    [[nodiscard]] bool append_items(std::string_view item_type,
+                                    const std::vector<nlohmann::json>& items,
+                                    int at_index);
+    /// Keep each row's new data and patch it in the session.
+    QString persist_item_data(std::vector<std::pair<std::int64_t, nlohmann::json>> changed);
+    /// Keep each row's new Also-play list, all or none.
+    QString write_also_play_lists(
+        const std::vector<std::pair<std::int64_t, std::vector<std::int64_t>>>& lists);
+    void set_name(QString name);
+
+    session::Session& session_;
+    const LibraryController& library_;
+    const MediaController& media_;
+    const FreeformLibraryController& freeform_;
+    const WebLibraryController& web_;
+    const LiveLibraryController& live_;
+    ServiceItemModel items_;
+    /// Where the open rundown's rows are kept; null when none is open.
+    std::unique_ptr<IRundownRows> rows_;
+    QString name_;
+    /// The open service's theme picks and audio fades as the session has
+    /// them, as the library kept them: ``service_changed`` passes on only a
+    /// change.
+    nlohmann::json applied_theme_map_ = nlohmann::json::object();
+    nlohmann::json applied_audio_fades_ = nlohmann::json::object();
+};
+
+}  // namespace seventhslide::app

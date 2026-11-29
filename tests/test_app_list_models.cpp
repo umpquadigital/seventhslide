@@ -18,6 +18,7 @@
 #include "service_list_model.hpp"
 #include "service_item_model.hpp"
 #include "facade_all.hpp"
+#include "memory_rundown_rows.hpp"
 
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/model/content.hpp>
@@ -360,7 +361,7 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, "three.png");
     facade.refresh_library();
 
-    REQUIRE(facade.media()->playImageFolder(static_cast<qint64>(folder), 1));
+    REQUIRE(facade.live()->playImageFolder(static_cast<qint64>(folder), 1));
     REQUIRE(facade.program()->imageMode());
 
     auto* map = facade.program()->lines();
@@ -420,9 +421,9 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
     items.push_back(make_song_item("Second"));
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->rowCount() == 2);
     REQUIRE(model->data(model->index(1), ServiceItemModel::DisplayNumberRole).toInt() == 2);
 
@@ -439,7 +440,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     // A different set of rows still resets.
     std::vector<ServiceItem> shorter;
     shorter.push_back(make_song_item("First"));
-    facade.library()->open_rundown(2, nlohmann::json::object(), std::move(shorter));
+    facade.rundown()->open_rundown(2, seventhslide::test::memory_rows(std::move(shorter)));
     REQUIRE(resets >= 1);
     REQUIRE(model->rowCount() == 1);
 }
@@ -452,9 +453,9 @@ TEST_CASE("ServiceItemModel: stackId is empty until a row is pinned", "[app][ser
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->rowCount() == 1);
 
     // No explicit pin: stackId is blank, and the icon falls through to the
@@ -481,9 +482,9 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
 
@@ -515,9 +516,9 @@ TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][
     std::vector<ServiceItem> items;
     items.push_back(pinned);
     items.push_back(make_song_item("Unpinned"));
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
             == lower);
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
@@ -544,9 +545,9 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
 
     std::vector<ServiceItem> items;
     items.push_back(orphan);
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
             == QStringLiteral("deleted-stack-id"));
 
@@ -569,9 +570,9 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
 
@@ -601,9 +602,9 @@ TEST_CASE("ServiceItemModel: alsoPlayIds and alsoPlayWith", "[app][service_items
     std::vector<ServiceItem> items;
     items.push_back(parent);
     items.push_back(child);
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     const QVariantList ids =
         model->data(model->index(0), ServiceItemModel::AlsoPlayIdsRole).toList();
     REQUIRE(ids.size() == 1);
@@ -628,9 +629,9 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
     items.push_back(make_song_item("Two"));
     items.push_back(make_divider("Message"));
     items.push_back(make_song_item("Three"));
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->rowCount() == 5);
 
     const auto number = [&](int row) {
@@ -657,9 +658,9 @@ TEST_CASE("ServiceItemModel: folderImages is empty for non-folder rows", "[app][
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("A song"));
     items.push_back(folder);
-    facade.library()->open_rundown(1, nlohmann::json::object(), std::move(items));
+    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.serviceItems();
+    auto* model = facade.rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::FolderImagesRole)
                 .toStringList()
                 .isEmpty());

@@ -11,6 +11,7 @@
 #include "mixer_controller.hpp"
 #include "output_list_model.hpp"
 #include "playback_controller.hpp"
+#include "rundown_controller.hpp"
 #include "service_item_model.hpp"
 #include "stack_controller.hpp"
 #include "side_view.hpp"
@@ -99,7 +100,7 @@ void SessionFacade::leave_view()
         for (auto* side : sides()) {
             side->reload_lines();
         }
-        service_items_->notify_selection_changed();
+        rundown_->items()->notify_selection_changed();
         stack_ctl_->refresh_state();
         emit focusedStackChanged();
         emit sessionChanged();
@@ -137,7 +138,7 @@ void SessionFacade::after_mutation(bool rebuild_models)
     live_sources_->sync();
     bump_preview_revision();
     if (rebuild_models) {
-        service_items_->reload();
+        rundown_->items()->reload();
         for (auto* side : sides()) {
             side->reload_lines();
         }

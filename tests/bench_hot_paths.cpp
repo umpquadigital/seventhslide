@@ -910,9 +910,9 @@ TEST_CASE("bench: remote", "[.bench]")
     }
     facade.library()->refresh_songs();
     const auto service = facade.library()->createService(QStringLiteral("Sunday"));
-    REQUIRE(facade.library()->openService(service));
+    REQUIRE(facade.rundown()->openService(service));
     for (qint64 id = 1; id <= 20; ++id) {
-        REQUIRE(facade.library()->addSongToService(id));
+        REQUIRE(facade.rundown()->addSong(id));
     }
     REQUIRE(facade.live()->selectServiceItem(3));
 

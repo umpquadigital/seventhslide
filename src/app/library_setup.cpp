@@ -1,0 +1,132 @@
+// The library show's setup (see the header).
+
+#include "library_setup.hpp"
+
+#include <seventhslide/db/config_repository.hpp>
+#include <seventhslide/db/database.hpp>
+#include <seventhslide/db/freeform_repository.hpp>
+#include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/app_settings.hpp>
+#include <seventhslide/model/output_library.hpp>
+#include <seventhslide/theme/theme_library.hpp>
+
+#include <nlohmann/json.hpp>
+
+namespace seventhslide::app {
+
+namespace {
+
+/// Bring ``outputs`` to what the app relies on: no more than a library has, a
+/// stable unique id on each, and Base themes and category defaults. True when
+/// anything changed.
+bool prepare_outputs(std::vector<model::OutputConfig>& outputs)
+{
+    bool changed = model::trim_outputs(outputs);
+    changed = model::ensure_output_ids(outputs) || changed;
+    for (auto& oc : outputs) {
+        changed = theme::seed_default_themes(oc) || changed;
+    }
+    return changed;
+}
+
+}  // namespace
+
+std::vector<model::OutputConfig> LibrarySetup::load_outputs()
+{
+    return load_outputs(false);
+}
+
+std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
+{
+    auto* config = library_.config();
+    if (config == nullptr) {
+        outputs_unwritten_ = false;
+        return {};
+    }
+    auto outputs = config->load_outputs();
+    bool changed = false;
+    if (made_now && outputs.empty()) {
+        outputs.push_back(theme::new_output("Main", {}));
+        changed = true;
+    }
+    changed = prepare_outputs(outputs) || changed;
+    outputs_unwritten_ = changed && library_.read_only();
+    if (changed && !outputs_unwritten_) {
+        config->save_outputs(outputs);
+    }
+    return outputs;
+}
+
+void LibrarySetup::save_outputs(const std::vector<model::OutputConfig>& outputs)
+{
+    if (auto* config = library_.config()) {
+        config->save_outputs(outputs);
+    }
+}
+
+int LibrarySetup::save_outputs_fitted(const std::vector<model::OutputConfig>& outputs,
+                                      const std::string& output_id,
+                                      geom::CanvasSize canvas)
+{
+    auto* db = library_.database();
+    if (db == nullptr) {
+        return 0;
+    }
+    // Every deck keyed to the output, in one transaction with the outputs:
+    // a failure part-way leaves the library as it was.
+    int items = 0;
+    db::Transaction tx(*db);
+    db::FreeformRepository repo(*db);
+    for (auto& item : repo.list_items()) {
+        if (!freeform::document_has_deck(item.document, output_id)) {
+            continue;
+        }
+        auto doc = freeform::load_document(item.document, item.name);
+        if (!doc || !freeform::resize_output_deck(*doc, output_id, canvas)) {
+            continue;
+        }
+        item.document = doc->to_json();
+        repo.update_item(item);
+        ++items;
+    }
+    save_outputs(outputs);
+    tx.commit();
+    return items;
+}
+
+void LibrarySetup::write_repairs(const std::vector<model::OutputConfig>& outputs)
+{
+    if (!outputs_unwritten_) {
+        return;
+    }
+    save_outputs(outputs);
+    outputs_unwritten_ = false;
+}
+
+ShowStacks LibrarySetup::stacks() const
+{
+    const auto& settings = library_.settings();
+    return {settings.stacks, settings.stack_type_defaults};
+}
+
+void LibrarySetup::save_stacks(const ShowStacks& stacks)
+{
+    if (auto* config = library_.config()) {
+        // Both settings or neither.
+        db::Transaction tx(*library_.database());
+        config->set_setting(std::string(model::k_setting_stacks), nlohmann::json(stacks.defs));
+        config->set_setting(std::string(model::k_setting_stack_type_defaults),
+                            stacks.type_defaults.to_json());
+        tx.commit();
+    }
+    auto& settings = library_.settings();
+    settings.stacks = stacks.defs;
+    settings.stack_type_defaults = stacks.type_defaults;
+}
+
+std::vector<std::string> LibrarySetup::theme_priority() const
+{
+    return library_.settings().theme_priority;
+}
+
+}  // namespace seventhslide::app

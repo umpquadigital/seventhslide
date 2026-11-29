@@ -133,7 +133,7 @@ LibraryTab {
                            ? payload.ranges
                            : [{ verseStart: payload.verseStart, verseEnd: payload.verseEnd }]
             for (let i = 0; i < ranges.length; ++i)
-                tab.session.library.addBibleToService(ranges[i].verseStart, ranges[i].verseEnd)
+                tab.session.rundown.addBible(ranges[i].verseStart, ranges[i].verseEnd)
         }
     }
 

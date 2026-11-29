@@ -156,7 +156,7 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.rundown()->addImageFolder(static_cast<qint64>(folder_id)));
     REQUIRE(facade.live()->selectServiceItem(0));
     REQUIRE(facade.program()->totalLines() == 3);
 
@@ -2877,10 +2877,10 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song_id)));
-    const auto row = facade.serviceItems()->index(0);
+    REQUIRE(facade.rundown()->addSong(static_cast<qint64>(song_id)));
+    const auto row = facade.rundown()->items()->index(0);
     const auto item_id =
-        facade.serviceItems()->data(row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
+        facade.rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SongEditDialog");
@@ -2926,8 +2926,8 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     CHECK(item->song().transpose == 3);
     CHECK(item->song().capo == 3);
     CHECK(item->song().lyrics == song.lyrics);
-    CHECK(facade.serviceItems()
-              ->data(facade.serviceItems()->index(0),
+    CHECK(facade.rundown()->items()
+              ->data(facade.rundown()->items()->index(0),
                      seventhslide::app::ServiceItemModel::HasOverridesRole)
               .toBool());
     const auto library = facade.song_repo()->get(song_id);
@@ -3713,9 +3713,9 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song_id)));
-    const auto item_id = facade.serviceItems()
-                             ->data(facade.serviceItems()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole)
+    REQUIRE(facade.rundown()->addSong(static_cast<qint64>(song_id)));
+    const auto item_id = facade.rundown()->items()
+                             ->data(facade.rundown()->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
 
     OperatorUi ui(facade);
@@ -4015,7 +4015,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.rundown()->addImageFolder(static_cast<qint64>(folder_id)));
     const auto main = facade.stacks()->focusedStackId();
 
     OperatorUi ui(facade);
@@ -4432,7 +4432,7 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
             (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
         }
         facade.refresh_library();
-        REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
+        REQUIRE(facade.rundown()->addImageFolder(static_cast<qint64>(folder_id)));
     }
     const auto main = facade.stacks()->focusedStackId();
     REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());

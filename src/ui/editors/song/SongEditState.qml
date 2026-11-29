@@ -245,7 +245,7 @@ QtObject {
     function openItem(id) {
         if (!state.session || id < 0)
             return
-        const data = state.session.library.getServiceSongItem(id)
+        const data = state.session.rundown.songItem(id)
         if (!data || data.itemId === undefined)
             return
         state.libraryMode = false
@@ -1434,7 +1434,7 @@ QtObject {
             }
             return true
         }
-        const err = state.session.library.updateServiceSongItem(
+        const err = state.session.rundown.updateSongItem(
                     state.itemId, state.titleText, state.rawLyrics, state.rawOrder,
                     state.packedThemeMap(), state.playFields())
         if (err.length) {

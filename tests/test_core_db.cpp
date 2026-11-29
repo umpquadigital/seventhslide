@@ -8,6 +8,7 @@
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/music/key.hpp>
+#include <seventhslide/model/content.hpp>
 
 #include "test_qt_app.hpp"
 
@@ -27,6 +28,22 @@ using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
 
 namespace {
+
+/// Library song ``song_id`` copied into service ``service_id``, as a rundown
+/// adds one; nullopt when there is no such song.
+std::optional<std::int64_t> add_song(ServiceRepository& services,
+                                     SongRepository& songs,
+                                     std::int64_t service_id,
+                                     std::int64_t song_id,
+                                     std::optional<int> at_index = std::nullopt)
+{
+    const auto song = songs.get(song_id);
+    if (!song) {
+        return std::nullopt;
+    }
+    return services.add_item(service_id, seventhslide::model::k_item_type_song,
+                             song_to_service_snapshot(*song, false), song_id, at_index);
+}
 
 void ensure_qcore_application()
 {
@@ -213,7 +230,7 @@ TEST_CASE("service song snapshots are independent of library edits", "[db][core]
     const auto song_id = songs.insert(s);
     const auto service_id = services.create_service("Sunday");
 
-    const auto item_id = services.add_song_to_service(service_id, song_id);
+    const auto item_id = add_song(services, songs, service_id, song_id);
     REQUIRE(item_id);
 
     s.lyrics = "library changed";
@@ -246,7 +263,7 @@ TEST_CASE("deleting a song detaches snapshots and keeps service items", "[db][co
     Song s = make_song("Detach Me", "keep me");
     const auto song_id = songs.insert(s);
     const auto service_id = services.create_service("AM");
-    const auto item_id = services.add_song_to_service(service_id, song_id);
+    const auto item_id = add_song(services, songs, service_id, song_id);
     REQUIRE(item_id);
 
     REQUIRE(songs.remove(song_id));
@@ -275,9 +292,9 @@ TEST_CASE("service items reorder, and go with their service", "[db][core][servic
     const auto bid = songs.insert(b);
     const auto cid = songs.insert(c);
 
-    const auto i1 = services.add_song_to_service(sid, aid);
-    const auto i2 = services.add_song_to_service(sid, bid);
-    const auto i3 = services.add_song_to_service(sid, cid, /*at_index=*/0);
+    const auto i1 = add_song(services, songs, sid, aid);
+    const auto i2 = add_song(services, songs, sid, bid);
+    const auto i3 = add_song(services, songs, sid, cid, /*at_index=*/0);
     REQUIRE(i1);
     REQUIRE(i2);
     REQUIRE(i3);

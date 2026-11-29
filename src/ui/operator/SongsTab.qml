@@ -146,7 +146,7 @@ LibraryTab {
         if (!tab.applyLibraryPayload(payload)) {
             const ids = payload.songIds || []
             for (let i = 0; i < ids.length; ++i)
-                tab.session.library.addSongToService(ids[i])
+                tab.session.rundown.addSong(ids[i])
         }
     }
 

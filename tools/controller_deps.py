@@ -20,9 +20,15 @@ import sys
 
 # Header -> the controllers it may hold. Keep in step with docs/CODING.md.
 ALLOWED = {
-    # The use cases that reach across areas by what they are.
+    # The use cases that reach across areas by what they are. What plays and
+    # what a rundown row carries are made by the library tab that holds it;
+    # these two play it and add it.
     "live_controller.hpp": {"LibraryController", "FreeformLibraryController",
-                            "MediaController"},
+                            "MediaController", "WebLibraryController",
+                            "LiveLibraryController"},
+    "rundown_controller.hpp": {"LibraryController", "FreeformLibraryController",
+                               "MediaController", "WebLibraryController",
+                               "LiveLibraryController"},
     "export_controller.hpp": {"LibraryController", "FreeformLibraryController",
                               "MediaController"},
     # An import adds to every library a file can hold: Freeform, media,

@@ -10,10 +10,12 @@
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/library/console_store.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/machine_settings.hpp>
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/session/auto_advance.hpp>
 #include <seventhslide/sync/changed.hpp>
 
@@ -807,7 +809,32 @@ TEST_CASE("A library opened while another is active keeps its own outputs' setti
     switcher.close_library();
     REQUIRE(facade.open_library().registry()->active_id() == "default");
     REQUIRE(switcher.open_library(*facade.open_library().registry()->find("kids")));
-    CHECK(facade.open_library().destinations_library_id() == "kids");
+    REQUIRE(facade.library_setup().store_key() == "kids");
+
+    // What this computer keeps for it is kept under it, not the active one.
+    const auto main = facade.stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
+    REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
+    const auto* console = facade.open_library().console_store();
+    CHECK(console->preview_stacks("kids").contains(main.toStdString()));
+    CHECK_FALSE(console->preview_stacks("default").contains(main.toStdString()));
+
+    const auto side = facade.outputSettings()->createOutput(QStringLiteral("Side"));
+    REQUIRE_FALSE(side.contains(QStringLiteral("error")));
+    REQUIRE(facade.outputSettings()->setOutputOn(QStringLiteral("Side"), false).isEmpty());
+    const auto* side_output =
+        seventhslide::model::find_output_by_name(facade.session().outputs(), "Side");
+    REQUIRE(side_output != nullptr);
+    const auto* destinations = facade.open_library().destination_store();
+    CHECK(destinations->outputs_off("kids").contains(side_output->id));
+    CHECK_FALSE(destinations->outputs_off("default").contains(side_output->id));
+
+    REQUIRE(facade.mixer()->setGainDb(QStringLiteral("stack"), main, -12.0).isEmpty());
+    CHECK(QTest::qWaitFor(
+        [&] {
+            const auto mix = seventhslide::library::AudioMixStore(tmp.path).load("kids");
+            return mix && mix->stack(main.toStdString()).gain_db == -12.0;
+        },
+        3000));
 }
 
 TEST_CASE("Profile commands refuse bad input and announce what changed", "[app][library]")
@@ -978,7 +1005,7 @@ TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]
     QSqlDatabase::removeDatabase(QStringLiteral("facade-breaker"));
 
     REQUIRE(facade.library()->createService(QStringLiteral("Evening")) == -1);
-    REQUIRE_FALSE(facade.library()->openService(service_id));
+    REQUIRE_FALSE(facade.rundown()->openService(service_id));
     REQUIRE_FALSE(facade.library()->updateService(service_id, {{QStringLiteral("name"), QStringLiteral("Renamed")}}).isEmpty());
 }
 
@@ -1085,7 +1112,7 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
 
     SECTION("a controller's entry point")
     {
-        REQUIRE_FALSE(facade.media()->playImageFolder(1, 0));
+        REQUIRE_FALSE(facade.live()->playImageFolder(1, 0));
         REQUIRE(errors.size() == 1);
         // In words for the operator: SQLite's own ("no such table:
         // image_folders") stay in the log.
@@ -1154,12 +1181,23 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
 
     SECTION("live content changed: the models follow")
     {
-        emit facade.library()->liveChanged(true);
-        emit facade.media()->liveChanged(true);
-        emit facade.freeformLibrary()->liveChanged(true);
+        emit facade.rundown()->liveChanged(true);
+        emit facade.live()->liveChanged(true);
         emit facade.stacks()->liveChanged(true);
         emit facade.program()->liveChanged(false);
-        CHECK(session_changed.count() == 5);
+        CHECK(session_changed.count() == 4);
+    }
+    SECTION("a service made, changed or deleted in the library: the rundown follows")
+    {
+        const auto svc = facade.library()->createService(QStringLiteral("Easter"));
+        REQUIRE(svc > 0);
+        CHECK(facade.openServiceId() == svc);
+        facade.service_repo()->rename_service(svc, "Easter Day");
+        emit facade.library()->serviceChanged(svc);
+        CHECK(facade.rundown()->name() == QStringLiteral("Easter Day"));
+        emit facade.library()->serviceDeleted(svc);
+        CHECK(facade.openServiceId() == -1);
+        CHECK(facade.rundown()->name().isEmpty());
     }
     SECTION("the title is read from what is live, with no signal to follow")
     {

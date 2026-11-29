@@ -3,8 +3,9 @@
 // The Live tab: the live sources found now (NDI on the network, capture
 // devices and DeckLink inputs on this computer) and the streams added by
 // hand, each with a still of its picture as its thumbnail, its frame rate,
-// its size once it is live, and its latency; and putting one live or into the
-// open service. Sources are looked for every second while the tab shows, off
+// its size once it is live, and its latency. It makes what a rundown row or
+// a live item showing a source carries (``item_data``); LiveController plays
+// it and the rundown controller adds it as a row. Sources are looked for every second while the tab shows, off
 // the GUI thread (listing devices can take a while). Each still is taken
 // once each time the tab shows: from the source's picture when it is live,
 // else from a preview stream opened for it and closed as soon as it has one.
@@ -16,7 +17,6 @@
 #include "live_source_list_model.hpp"
 
 #include <seventhslide/model/live_source.hpp>
-#include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QElapsedTimer>
@@ -43,7 +43,6 @@ class NdiFinder;
 
 namespace seventhslide::app {
 
-class IRundown;
 class LiveSources;
 class OpenLibrary;
 
@@ -73,10 +72,8 @@ public:
     /// What finds the sources on the network now.
     using Finder = std::function<std::vector<model::LiveSource>()>;
 
-    /// Sources go live on ``session`` and into ``rundown``'s open service;
-    /// streams added by hand are kept in ``library``'s settings.
-    LiveLibraryController(session::Session& session, IRundown& rundown,
-                          OpenLibrary& library, QObject* parent = nullptr);
+    /// Streams added by hand are kept in ``library``'s settings.
+    explicit LiveLibraryController(OpenLibrary& library, QObject* parent = nullptr);
 
     /// The library setting the streams are kept in: ``[{name, url}]``.
     static constexpr std::string_view k_streams_setting = "live_streams";
@@ -125,16 +122,11 @@ public:
     /// Look again now (the tab's refresh, and the poll). The list changes
     /// when what is found comes back.
     Q_INVOKABLE void refresh();
-    /// Show source ``name`` of ``kind`` on its stack (``stack_id``, else the
-    /// one live sources play on): cued in its Preview when it has one, unless
-    /// ``live``. A stack the session does not have refuses.
-    Q_INVOKABLE bool playSource(const QString& kind,
-                                const QString& name,
-                                bool live = false,
-                                const QString& stack_id = QString());
-    /// Add it to the open service, at ``at_index`` (< 0: the end). A
-    /// stream's ``name`` is its address.
-    Q_INVOKABLE bool addSourceToService(const QString& kind, const QString& name, int at_index = -1);
+    /// The data a rundown row or a live item showing source ``name`` of
+    /// ``kind`` carries; a stream is named by its address. Nullopt when it
+    /// names no source.
+    [[nodiscard]] std::optional<nlohmann::json> item_data(const QString& kind,
+                                                          const QString& name) const;
 
     // --- streams added by hand ---
     /// The address ``text`` stands for, as it would be saved; empty when it
@@ -153,8 +145,6 @@ signals:
     void searchingChanged();
     /// Some thumbnail has a new picture.
     void thumbnailsChanged();
-    /// A source went live (see LibraryController::liveChanged).
-    void liveChanged(bool rebuildModels);
     void errorOccurred(const QString& message);
 
 private:
@@ -189,8 +179,6 @@ private:
     /// A source as the operator names it in a call: a stream by its address.
     [[nodiscard]] model::LiveSource source_from(const QString& kind, const QString& name) const;
 
-    session::Session& session_;
-    IRundown& rundown_;
     OpenLibrary& library_;
     Finder finder_;
     bool own_finder_ = true;

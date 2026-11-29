@@ -24,13 +24,6 @@
 
 namespace seventhslide::app {
 
-void SessionFacade::save_outputs()
-{
-    if (auto* config = open_library_.config()) {
-        config->save_outputs(session_.outputs());
-    }
-}
-
 void SessionFacade::rebuild_after_outputs_edited()
 {
     // Rebuild slides so live outputs pick up theme edits.
@@ -48,7 +41,7 @@ void SessionFacade::load_outputs_off()
         session_.set_outputs_off({});
         return;
     }
-    session_.set_outputs_off(store->outputs_off(open_library_.destinations_library_id()));
+    session_.set_outputs_off(store->outputs_off(library_setup_.store_key()));
 }
 
 void SessionFacade::apply_outputs_on()
@@ -134,7 +127,7 @@ void SessionFacade::load_output_destinations()
         return;
     }
     const auto stored =
-        open_library_.destination_store()->load(open_library_.destinations_library_id());
+        open_library_.destination_store()->load(library_setup_.store_key());
     auto records = nlohmann::json::array();
     // Records of an output this library no longer has stay stored, unused.
     for (const auto& oc : session_.outputs()) {
@@ -156,7 +149,7 @@ void SessionFacade::load_output_destinations()
 void SessionFacade::save_output_destinations()
 {
     auto* store = open_library_.destination_store();
-    const auto& library_id = open_library_.destinations_library_id();
+    const auto library_id = library_setup_.store_key();
     if (host_ == nullptr || store == nullptr || library_id.empty()) {
         return;
     }

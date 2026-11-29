@@ -103,8 +103,8 @@ bool tab_gone(const OperatorUi& ui, const QString& name)
 /// Whether rundown row ``row`` is marked as the focused stack's (blue).
 bool marked(SessionFacade& facade, int row)
 {
-    return facade.serviceItems()
-        ->data(facade.serviceItems()->index(row, 0),
+    return facade.rundown()->items()
+        ->data(facade.rundown()->items()->index(row, 0),
                seventhslide::app::ServiceItemModel::SelectedRole)
         .toBool();
 }
@@ -126,7 +126,7 @@ QQuickItem* rundown(const OperatorUi& ui, SessionFacade& facade)
 {
     QObject* panel = ui.find_component("ServicePanel");
     REQUIRE(panel != nullptr);
-    QQuickItem* list = list_view_of(panel, facade.serviceItems());
+    QQuickItem* list = list_view_of(panel, facade.rundown()->items());
     REQUIRE(list != nullptr);
     return list;
 }
@@ -161,7 +161,7 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
     CHECK(showing(facade, lobby) == "Alpha");
     CHECK(showing(facade, k_main) == "Bravo");
     CHECK(facade.session().focused_stack_id() == lobby);
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.rundown()->items()->rowCount() == 4);
 
     // Let go on the Controller but off its tabs, it goes nowhere.
     auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
@@ -171,18 +171,18 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
     drag(w, centre_of(row_of(list, 2)), centre_of(title));
     CHECK(showing(facade, lobby) == "Alpha");
     CHECK(showing(facade, k_main) == "Bravo");
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.rundown()->items()->rowCount() == 4);
 
     // Two songs are not one item: nothing goes, and nothing is added.
     click(w, centre_of(row_of(list, 1)));
     click(w, centre_of(row_of(list, 3)), k_ctrl);
     drag(w, centre_of(row_of(list, 3)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
     CHECK(showing(facade, lobby) == "Alpha");
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.rundown()->items()->rowCount() == 4);
 
     // With no service open, a song still goes to a tab. Closing the service
     // clears the stacks, so they are filled again for their tabs.
-    REQUIRE(facade.library()->closeService().isEmpty());
+    REQUIRE(facade.rundown()->closeService().isEmpty());
     fill_both(facade, lib, lobby);
     click(w, centre_of(row_of(list, 3)));
     drag(w, centre_of(row_of(list, 3)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
@@ -234,9 +234,9 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     auto* w = ui.window();
     const auto order = [&facade] {
         std::vector<qint64> out;
-        for (int r = 0; r < facade.serviceItems()->rowCount(); ++r) {
-            out.push_back(facade.serviceItems()
-                              ->data(facade.serviceItems()->index(r, 0),
+        for (int r = 0; r < facade.rundown()->items()->rowCount(); ++r) {
+            out.push_back(facade.rundown()->items()
+                              ->data(facade.rundown()->items()->index(r, 0),
                                      seventhslide::app::ServiceItemModel::ItemIdRole)
                               .toLongLong());
         }
@@ -316,7 +316,7 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
     CHECK(facade.session().runtime({lobby})->content_kind()
           == seventhslide::model::ContentKind::Image);
     CHECK(showing(facade, k_main) == "Bravo");
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.rundown()->items()->rowCount() == 4);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

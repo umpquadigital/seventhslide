@@ -194,7 +194,7 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     Library lib;
     auto& media = *lib.facade.media();
     REQUIRE(lib.facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(media.addVideoToService(QString::fromStdString(lib.clip)));
+    REQUIRE(lib.facade.rundown()->addVideo(QString::fromStdString(lib.clip)));
     const qint64 folder = media.library(MediaKindQml::Video)->createFolder(QStringLiteral("Clips"));
     REQUIRE(folder > 0);
     REQUIRE(media.library(MediaKindQml::Video)->moveItems({QString::fromStdString(lib.clip)}, folder)

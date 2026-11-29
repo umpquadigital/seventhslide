@@ -78,12 +78,12 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
 
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     for (const auto id : lib.songs) {
-        REQUIRE(facade.library()->addSongToService(id));
+        REQUIRE(facade.rundown()->addSong(id));
     }
-    for (int r = 0; r < facade.serviceItems()->rowCount(); ++r) {
+    for (int r = 0; r < facade.rundown()->items()->rowCount(); ++r) {
         lib.items.push_back(
-            facade.serviceItems()
-                ->data(facade.serviceItems()->index(r, 0),
+            facade.rundown()->items()
+                ->data(facade.rundown()->items()->index(r, 0),
                        seventhslide::app::ServiceItemModel::ItemIdRole)
                 .toLongLong());
     }

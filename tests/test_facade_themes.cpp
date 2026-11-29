@@ -1296,7 +1296,10 @@ TEST_CASE("An output change that cannot be saved leaves the output, its themes a
     const auto deck_before = stored_deck();
 
     // The library will not take the outputs (the disk is full).
-    facade.outputSettings()->set_save_outputs([] { throw std::runtime_error("the disk is full"); });
+    for (const auto* change : {"INSERT", "UPDATE"}) {
+        facade.open_library().database()->exec(std::string("CREATE TEMP TRIGGER refuse_") + change + " BEFORE " + change
+                                               + " ON outputs BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    }
     const auto result = facade.outputSettings()->updateOutputSettings(
         main, {{QStringLiteral("name"), QStringLiteral("Hall")},
                {QStringLiteral("canvasWidth"), 1080},
