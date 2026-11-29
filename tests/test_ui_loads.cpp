@@ -70,6 +70,7 @@ using seventhslide::test::point_in;
 using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::qml_object;
+using seventhslide::test::row_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 
@@ -1610,6 +1611,247 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
     CHECK(ui.warnings().empty());
 }
 
+// A verse dragged onto the play order joins it beside the chip it is dropped
+// on, not only at the end, and the strip marks where while it is held there.
+// What is picked in the order stays picked, a repeated theme change at its
+// own place.
+TEST_CASE("A verse dropped on the song editor's order lands where it is dropped",
+          "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Drops";
+    song.lyrics = "---[Verse:1]---\nOne\n---[Verse:2]---\nTwo\n---[Chorus:1]---\nChorus";
+    song.verse_order = "v1 TH1 c1 TH1";
+    song.theme_map = {
+        {"active", "a1"},
+        {"arrangements",
+         nlohmann::json::array({{{"id", "a1"},
+                                 {"name", "Default"},
+                                 {"order", song.verse_order},
+                                 {"chips", {{"TH1", {{"out-x", {{"song", {{"theme", "t-a"}}}}}}}}}}})}};
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    QObject* panel = qml_object(dialog, "SongLyricsPanel");
+    QObject* title_order = qml_object(dialog, "SongTitleOrder");
+    REQUIRE(state != nullptr);
+    REQUIRE(panel != nullptr);
+    REQUIRE(title_order != nullptr);
+    auto* chips = title_order->property("chips").value<QQuickItem*>();
+    REQUIRE(chips != nullptr);
+    QQuickItem* repeater = nullptr;
+    for (QQuickItem* child : chips->childItems()) {
+        if (child->inherits("QQuickRepeater")) {
+            repeater = child;
+        }
+    }
+    REQUIRE(repeater != nullptr);
+    QTest::qWait(20);
+    const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
+    const auto prop = [&](const char* name) { return state->property(name).toInt(); };
+    // Hold verse `verse` from the list over the strip at `x` across the chips' row.
+    const auto hover_verse = [&](int verse, qreal x) {
+        REQUIRE(QMetaObject::invokeMethod(state, "beginVerseOrderDrag", Q_ARG(QVariant, verse)));
+        REQUIRE(QMetaObject::invokeMethod(panel, "updateVerseOrderDrag",
+                                          Q_ARG(QVariant, QVariant::fromValue<QObject*>(chips)),
+                                          Q_ARG(QVariant, x), Q_ARG(QVariant, chips->height() / 2)));
+        REQUIRE(state->property("orderDropHover").toBool());
+    };
+    const auto drop = [&] {
+        REQUIRE(QMetaObject::invokeMethod(state, "finishVerseOrderDrag"));
+        CHECK(prop("chipDropHover") == -1);
+    };
+    REQUIRE(order() == QStringLiteral("V1 TH1 C1 TH1"));
+
+    // On the left half of C1: before it, and C1 is marked on that side.
+    QQuickItem* chorus = row_of(repeater, 2);
+    hover_verse(1, chorus->x() + 2);
+    CHECK(chorus->property("dropBefore").toBool());
+    CHECK_FALSE(chorus->property("dropAfter").toBool());
+    CHECK_FALSE(row_of(repeater, 1)->property("dropAfter").toBool());
+    drop();
+    CHECK(order() == QStringLiteral("V1 TH1 V2 C1 TH1"));
+
+    // On the right half of the last chip: after it, at the end.
+    QQuickItem* last = row_of(repeater, 4);
+    hover_verse(0, last->x() + last->width() - 2);
+    CHECK(last->property("dropAfter").toBool());
+    drop();
+    CHECK(order() == QStringLiteral("V1 TH1 V2 C1 TH1 V1"));
+
+    // A drag let go of (Escape) adds nothing and leaves no mark.
+    hover_verse(1, row_of(repeater, 0)->x() + 2);
+    REQUIRE(QMetaObject::invokeMethod(state, "cancelVerseOrderDrag"));
+    CHECK(order() == QStringLiteral("V1 TH1 V2 C1 TH1 V1"));
+    CHECK(prop("chipDropHover") == -1);
+    CHECK_FALSE(row_of(repeater, 0)->property("dropBefore").toBool());
+
+    // The second TH1 is picked; a verse added ahead of it keeps that TH1,
+    // not the first, as the picked chip and the theme change being edited.
+    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
+    REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, 4),
+                                      Q_ARG(QVariant, on_lyrics)));
+    REQUIRE(prop("selectedThemePlace") == 4);
+    hover_verse(2, row_of(repeater, 0)->x() + 2);
+    drop();
+    CHECK(order() == QStringLiteral("C1 V1 TH1 V2 C1 TH1 V1"));
+    CHECK(prop("selectedOrderIndex") == 5);
+    CHECK(prop("selectedThemePlace") == 5);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A verse picked in the list, or by one of its chips, shows every place it
+// plays in the order; a verse not in the order shows none.
+TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Places";
+    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
+    song.verse_order = "v1 c1 v1 T1 c1";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    QObject* title_order = qml_object(dialog, "SongTitleOrder");
+    REQUIRE(state != nullptr);
+    REQUIRE(title_order != nullptr);
+    auto* chips = title_order->property("chips").value<QQuickItem*>();
+    REQUIRE(chips != nullptr);
+    QQuickItem* repeater = nullptr;
+    for (QQuickItem* child : chips->childItems()) {
+        if (child->inherits("QQuickRepeater")) {
+            repeater = child;
+        }
+    }
+    REQUIRE(repeater != nullptr);
+    QTest::qWait(20);
+    REQUIRE(state->property("orderChips").toStringList().join(u' ')
+            == QStringLiteral("V1 C1 V1 T1 C1"));
+    // Which chips show as picked, as "x" for each one that does.
+    const auto marked = [&] {
+        QString out;
+        for (int i = 0; i < 5; ++i) {
+            out += row_of(repeater, i)->property("selected").toBool() ? u'x' : u'.';
+        }
+        return out;
+    };
+    const auto call = [&](const char* fn, int arg) {
+        REQUIRE(QMetaObject::invokeMethod(state, fn, Q_ARG(QVariant, arg)));
+    };
+    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
+    const auto pick_chip = [&](int index) {
+        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index),
+                                          Q_ARG(QVariant, on_lyrics)));
+    };
+
+    call("selectVerse", 0);
+    CHECK(marked() == QStringLiteral("x.x.."));
+    call("selectVerse", 1);
+    CHECK(marked() == QStringLiteral(".x..x"));
+
+    // Picking the second V1 chip shows both V1s; the title is one chip.
+    pick_chip(2);
+    CHECK(state->property("selectedVerse").toInt() == 0);
+    CHECK(marked() == QStringLiteral("x.x.."));
+    pick_chip(3);
+    CHECK(marked() == QStringLiteral("...x."));
+
+    // A new verse, or a copy, is not in the order yet; when the picked
+    // verse is removed, the order shows the verse picked in its place.
+    REQUIRE(QMetaObject::invokeMethod(state, "addVerse"));
+    CHECK(state->property("selectedOrderIndex").toInt() == -1);
+    CHECK(marked() == QStringLiteral("....."));
+    call("selectVerse", 0);
+    REQUIRE(QMetaObject::invokeMethod(state, "duplicateSelectedVerse"));
+    REQUIRE(state->property("selectedVerse").toInt() == 1);
+    CHECK(marked() == QStringLiteral("....."));
+    REQUIRE(QMetaObject::invokeMethod(state, "removeSelectedVerse"));
+    REQUIRE(state->property("selectedVerse").toInt() == 1);
+    CHECK(marked() == QStringLiteral(".x..x"));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A chip dragged to another place in the order takes the pick with it, and a
+// chip moved past the picked one leaves the pick on its chip. A theme change
+// that plays twice stays picked at its own place.
+TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Moves";
+    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
+    song.verse_order = "v1 TH1 c1 TH1";
+    song.theme_map = {
+        {"active", "a1"},
+        {"arrangements",
+         nlohmann::json::array({{{"id", "a1"},
+                                 {"name", "Default"},
+                                 {"order", song.verse_order},
+                                 {"chips", {{"TH1", {{"out-x", {{"song", {{"theme", "t-a"}}}}}}}}}}})}};
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    QTest::qWait(20);
+    const auto order = [&] { return state->property("orderChips").toStringList().join(u' '); };
+    const auto prop = [&](const char* name) { return state->property(name).toInt(); };
+    const auto move = [&](int from, int insert_before) {
+        REQUIRE(QMetaObject::invokeMethod(state, "moveOrderChip", Q_ARG(QVariant, from),
+                                          Q_ARG(QVariant, insert_before)));
+    };
+    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
+    REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, 3),
+                                      Q_ARG(QVariant, on_lyrics)));
+    REQUIRE(prop("selectedThemePlace") == 3);
+
+    // The picked chip, the second TH1, is moved to the front.
+    move(3, 0);
+    CHECK(order() == QStringLiteral("TH1 V1 TH1 C1"));
+    CHECK(prop("selectedOrderIndex") == 0);
+    CHECK(prop("selectedThemePlace") == 0);
+
+    // The other TH1 is moved in front of it, so the picked one is second.
+    move(2, 0);
+    CHECK(order() == QStringLiteral("TH1 TH1 V1 C1"));
+    CHECK(prop("selectedOrderIndex") == 1);
+    CHECK(prop("selectedThemePlace") == 1);
+
+    // A chip moved from before the picked one to after it.
+    move(0, 4);
+    CHECK(order() == QStringLiteral("TH1 V1 C1 TH1"));
+    CHECK(prop("selectedOrderIndex") == 0);
+    CHECK(prop("selectedThemePlace") == 0);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("The song editor's chord field and menus take Escape first", "[ui][song-edit]")
 {
     seventhslide::test::ensure_qt_application();
@@ -2372,8 +2614,8 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
     CHECK(ui.warnings().empty());
 }
 
-// The play order is built by dragging: a verse row onto the order strip adds
-// it, a chip dropped on another's left half moves it in front.
+// The play order is built by dragging: a verse row dropped on a chip's left
+// half joins the order in front of it, and so does a chip moved there.
 TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][song-edit][drag]")
 {
     seventhslide::test::ensure_qt_application();
@@ -2405,23 +2647,26 @@ TEST_CASE("The song editor's play order follows verse and chip drags", "[ui][son
     REQUIRE(chorusRow != nullptr);
     REQUIRE(firstChip != nullptr);
     REQUIRE(centre_of(firstChip).y() < centre_of(chorusRow).y());
+    // A chip's label sits on its left half, the remove x on its right.
     drag(ui.window(), centre_of(chorusRow), centre_of(firstChip));
-    CHECK(order() == QStringList{"V1", "C1", "C1"});
+    CHECK(order() == QStringList{"C1", "V1", "C1"});
     CHECK_FALSE(state->property("verseDragActive").toBool());
 
-    // The chips were rebuilt for the new order.
-    firstChip = visible_text_under(sheet, QStringLiteral("V1"));
-    QQuickItem* secondChip = visible_text_under(sheet, QStringLiteral("C1"));
-    REQUIRE(firstChip != nullptr);
-    REQUIRE(secondChip != nullptr);
-    REQUIRE(centre_of(secondChip).y() == centre_of(firstChip).y());
-    drag(ui.window(), centre_of(secondChip), centre_of(firstChip) - QPoint(6, 0));
-    CHECK(order() == QStringList{"C1", "V1", "C1"});
+    // The chips were rebuilt for the new order: the first C1 found is the
+    // first chip.
+    QQuickItem* verseChip = visible_text_under(sheet, QStringLiteral("V1"));
+    QQuickItem* chorusChip = visible_text_under(sheet, QStringLiteral("C1"));
+    REQUIRE(verseChip != nullptr);
+    REQUIRE(chorusChip != nullptr);
+    REQUIRE(centre_of(chorusChip).y() == centre_of(verseChip).y());
+    REQUIRE(centre_of(chorusChip).x() < centre_of(verseChip).x());
+    drag(ui.window(), centre_of(verseChip), centre_of(chorusChip) - QPoint(6, 0));
+    CHECK(order() == QStringList{"V1", "C1", "C1"});
     CHECK_FALSE(state->property("chipDragActive").toBool());
 
     REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
     CHECK(facade.library()->getSong(id).value(QStringLiteral("verseOrder")).toString().toLower()
-          == QStringLiteral("c1 v1 c1"));
+          == QStringLiteral("v1 c1 c1"));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

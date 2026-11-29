@@ -40,6 +40,18 @@ function landing(from, insertBefore, count) {
     return to === from ? -1 : to
 }
 
+/// Where the item at ``index`` is once ``moved`` has put item ``from`` at
+/// ``to``: the moved item follows the move, the ones between shift by one.
+function indexAfterMove(index, from, to) {
+    if (index === from)
+        return to
+    if (from < index && index <= to)
+        return index - 1
+    if (to <= index && index < from)
+        return index + 1
+    return index
+}
+
 /// A copy of ``list`` with its item ``from`` moved to index ``to``.
 function moved(list, from, to) {
     const out = list.slice()
