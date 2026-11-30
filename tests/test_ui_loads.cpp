@@ -2742,14 +2742,16 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     CHECK(panel->property("editingIndex").toInt() == -1);
 
     // A songbook's name being typed is kept when Add is pressed for the
-    // next, which opens in its turn.
+    // next, which opens in its turn. The songbooks are under the Music rows,
+    // past the page's edge in a short window: scrolled to, as a user would.
     QQuickItem* book_add = seventhslide::test::visible_button_under(root, QStringLiteral("songbookAdd"));
     REQUIRE(book_add != nullptr);
+    scrolled_to(book_add);
     REQUIRE(QMetaObject::invokeMethod(state, "addSongbook"));
     QTest::qWait(20);
     type_text(ui.window(), QStringLiteral("Zed"));
     const QPoint at = seventhslide::test::centre_of(book_add);
-    REQUIRE(QRect(QPoint(), ui.window()->size()).contains(at));
+    REQUIRE(seventhslide::test::in_view(book_add, at));
     seventhslide::test::click(ui.window(), at);
     QTest::qWait(20);
     REQUIRE(books->count() == 4);

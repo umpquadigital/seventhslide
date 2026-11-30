@@ -214,6 +214,21 @@ inline QQuickItem* scrolled_to(QQuickItem* item, qreal room = 40.0)
     return item;
 }
 
+/// Whether ``at``, a point in ``item``'s window, is inside the visible part of
+/// the page or list ``item`` is in (the nearest Flickable round it), or of the
+/// window when it is in none: where a click on it lands on it, not on what is
+/// drawn past the page's edge.
+inline bool in_view(QQuickItem* item, QPoint at)
+{
+    for (QQuickItem* page = item->parentItem(); page != nullptr; page = page->parentItem()) {
+        if (page->inherits("QQuickFlickable")) {
+            const QRectF shown = page->mapRectToScene(QRectF(0, 0, page->width(), page->height()));
+            return shown.contains(QPointF(at));
+        }
+    }
+    return QRect(QPoint(), item->window()->size()).contains(at);
+}
+
 /// Click ``button`` at ``at`` with ``modifiers`` held. The window is not laid
 /// out first: ``at`` was read off the window as it stood (point_in and
 /// centre_of lay it out before they read), and the click lands on what stood
