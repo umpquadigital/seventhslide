@@ -47,7 +47,7 @@ Download the latest version from this repository's **Releases** page:
 | --- | --- |
 | `seventhslide-ubuntu-24.04-amd64.deb` | Ubuntu 24.04, Linux Mint 22 |
 | `seventhslide-ubuntu-26.04-amd64.deb` | Ubuntu 26.04 |
-| `seventhslide-fedora-x86_64.rpm` | Fedora |
+| `seventhslide-fedora-<N>-x86_64.rpm` | Fedora N, for the newest Fedora release and the one before it |
 | `SeventhSlide-macOS-arm64.dmg` | macOS 26 or later, Apple silicon |
 | `SeventhSlide-Windows-x64-Setup.exe` | Windows 10 (1903) or later |
 

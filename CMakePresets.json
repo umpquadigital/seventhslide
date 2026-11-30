@@ -93,7 +93,7 @@
     {
       "name": "fedora-rpm",
       "displayName": "The Fedora .rpm (Release, Fedora's Qt)",
-      "description": "What the release workflow packages, on Fedora with the packages docs/BUILDING.md lists and rpm-build. cpack --config build-package/CPackConfig.cmake makes build-package/deploy/seventhslide-fedora-x86_64.rpm.",
+      "description": "What the release workflow packages, on Fedora with the packages docs/BUILDING.md lists and rpm-build. The rpm is for the Fedora it is built on (SEVENTHSLIDE_RPM_FOR, read from /etc/os-release unless given): on Fedora 44, cpack --config build-package/CPackConfig.cmake makes build-package/deploy/seventhslide-fedora-44-x86_64.rpm.",
       "inherits": "linux",
       "binaryDir": "${sourceDir}/build-package",
       "cacheVariables": {

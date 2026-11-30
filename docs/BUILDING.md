@@ -418,15 +418,22 @@ points at the newest release's copy:
 | ---- | ---------- |
 | `seventhslide-ubuntu-24.04-amd64.deb` | The `ubuntu-24.04-deb` preset and CPack. It carries aqt's Qt in `/opt/seventhslide` (`packaging/linux`) |
 | `seventhslide-ubuntu-26.04-amd64.deb` | The `ubuntu-26.04-deb` preset and CPack, using Ubuntu's Qt and FFmpeg, in `/usr` |
-| `seventhslide-fedora-x86_64.rpm` | The `fedora-rpm` preset and CPack, using Fedora's Qt and FFmpeg |
+| `seventhslide-fedora-<N>-x86_64.rpm` | The `fedora-rpm` preset and CPack on Fedora N, using Fedora's Qt and FFmpeg. There is one for the newest Fedora release and one for the release before it (Fedora 44 and 45, say) |
 | `SeventhSlide-macOS-arm64.dmg` | The `macos-dmg` preset and the `macos_app` target |
 | `SeventhSlide-Windows-x64-Setup.exe` | The `windows-exe` preset (MSYS2 UCRT64), `packaging/windows/deploy.sh` and Inno Setup |
 | `SHA2-256SUMS` | The checksum of each file |
 
-Each deb works only on the Ubuntu release it was built on, because it
-depends on that release's libraries by name. Each deb also includes an
-AppArmor profile that allows Qt WebEngine's sandbox to run there. The
-Windows build has no Qt WebEngine, because MSYS2's Qt does not include it.
+Each deb works only on the Ubuntu release it was built on, and each rpm
+only on the Fedora release it was built on, because each depends on that
+release's libraries by name (Fedora 45's FFmpeg and OpenSSL are not Fedora
+44's, for example). Each deb also includes an AppArmor profile that allows
+Qt WebEngine's sandbox to run there. The Windows build has no Qt WebEngine,
+because MSYS2's Qt does not include it.
+
+The `fedora-rpm` preset names the rpm after the Fedora it is built on. The
+workflow reads the newest Fedora release from the `fedora:latest` container
+image and builds for it and the release before it, so a new Fedora is picked
+up on its release day with nothing to change.
 
 To make a release:
 
@@ -437,7 +444,7 @@ To make a release:
    tag do not match the project version. For a beta, the label becomes part
    of the version that the app shows (`1.3.0-beta.1`), through
    `SEVENTHSLIDE_VERSION_LABEL`.
-3. The workflow builds all five packages and checks that the deb, the rpm
+3. The workflow builds all six packages and checks that the debs, the rpms
    and the Windows installer install and start. The Windows program is
    started with `packaging/windows/check.ps1` from the folder it is gathered
    in and again where the installer puts it, which also checks that the
