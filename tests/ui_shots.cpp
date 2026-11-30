@@ -1280,6 +1280,24 @@ std::vector<Scene> scenes()
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      call(component(ui, "SongEditDialog"), "openItem", id);
                  }});
+    s.push_back({"song_edit_rundown_item_moved", [](F& facade, OperatorUi& ui, const L&) {
+                     const auto id = facade.serviceItems()->data(
+                         facade.serviceItems()->index(0, 0),
+                         seventhslide::app::ServiceItemModel::ItemIdRole);
+                     QObject* dialog = component(ui, "SongEditDialog");
+                     call(dialog, "openItem", id);
+                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
+                     REQUIRE(state != nullptr);
+                     // Played up two from its own key, with a capo, unlike
+                     // the library song.
+                     set(state, "keyText", QStringLiteral("G"));
+                     set(state, "libraryPlay",
+                         QVariantMap{{QStringLiteral("transpose"), 0},
+                                     {QStringLiteral("capo"), 0},
+                                     {QStringLiteral("playSpelling"), QString()}});
+                     set(state, "transposeSteps", 2);
+                     set(state, "capoFret", 2);
+                 }});
     s.push_back({"song_edit_new", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "SongEditDialog"), "openNewLibrary");
                  }});

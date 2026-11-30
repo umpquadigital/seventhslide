@@ -254,17 +254,22 @@ public:
 
     // --- Song editor mid-service ---
     /// Song service-item fields for the editor; empty map if missing / not a song.
-    /// Includes ``themeMap`` (``{outputId: {text?, bg?}}``).
+    /// Includes ``themeMap`` (``{outputId: {text?, bg?}}``), and
+    /// ``libraryPlay``: how the library song is played (``transpose``,
+    /// ``capo``, ``playSpelling``), {} when it has none or it has gone.
     Q_INVOKABLE QVariantMap getServiceSongItem(qint64 item_id);
 
     /// Persist title/lyrics/verse_order onto the service snapshot (not the library).
     /// Optional ``themeMap`` (valid QVariantMap, including {}) replaces overrides;
-    /// omitted / invalid leaves the prior snapshot map. Empty return = ok.
+    /// omitted / invalid leaves the prior snapshot map. Optional ``play``
+    /// (``{transpose?, capo?, playSpelling?}``) sets how this service plays
+    /// it; omitted / invalid leaves those as they were. Empty return = ok.
     Q_INVOKABLE QString updateServiceSongItem(qint64 item_id,
                                              const QString& title,
                                              const QString& lyrics,
                                              const QString& verse_order,
-                                             const QVariant& theme_map = QVariant());
+                                             const QVariant& theme_map = QVariant(),
+                                             const QVariant& play = QVariant());
 
     /// Pin row ``item_id`` to stack ``stack_id`` (empty: its type's). Empty
     /// return = ok. The web remote's; a view pins rows with setServiceItemsStack.

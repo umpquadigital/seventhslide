@@ -101,6 +101,13 @@ constexpr QmlField k_song_fields[] = {
     {"comments", "comments"},
 };
 
+/// How a song is played, which a service's copy of it can change on its own.
+constexpr QmlField k_song_play_fields[] = {
+    {"transpose", "transpose"},
+    {"capo", "capo"},
+    {"playSpelling", "play_spelling"},
+};
+
 /// ``song`` for the song editor. The theme map is shown compacted.
 QVariantMap song_to_qml(const model::Song& song)
 {
@@ -751,6 +758,13 @@ try {
     out.insert(QStringLiteral("songId"), qml_id(item->song_id));
     out.insert(QStringLiteral("hasOverrides"), item->has_overrides());
     out.insert(QStringLiteral("canReset"), item->song_id.has_value());
+    // How the library plays it, for Reset; none once the song has gone.
+    std::optional<model::Song> library;
+    if (item->song_id && song_repo_) {
+        library = song_repo_->get(*item->song_id);
+    }
+    out.insert(QStringLiteral("libraryPlay"),
+               library ? to_qml_fields(library->to_json(), k_song_play_fields) : QVariantMap{});
     return out;
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
@@ -761,7 +775,8 @@ QString LibraryController::updateServiceSongItem(qint64 item_id,
                                              const QString& title,
                                              const QString& lyrics,
                                              const QString& verse_order,
-                                             const QVariant& theme_map)
+                                             const QVariant& theme_map,
+                                             const QVariant& play)
 try {
     if (!service_repo_) {
         return refusal::no_library();
@@ -787,6 +802,16 @@ try {
     // Valid themeMap (including {}) replaces overrides; omitted/invalid leaves prior map.
     if (theme_map.isValid() && !theme_map.isNull()) {
         data["theme_map"] = song_theme_map_from_qvariant(theme_map);
+    }
+    // As the theme map: a valid map sets the fields it names, as core
+    // normalises them.
+    if (play.isValid() && !play.isNull()) {
+        apply_qml_fields(data, play.toMap(), k_song_play_fields);
+        const auto normal = model::Song::from_json(data).to_json();
+        for (const auto& field : k_song_play_fields) {
+            const std::string key(field.key);
+            data[key] = normal.at(key);
+        }
     }
 
     service_repo_->replace_item_data(item_id, data);

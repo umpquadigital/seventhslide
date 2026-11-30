@@ -7,7 +7,8 @@ import SeventhSlide
 
 // The song editor's title and play order, as one form group: the title, then
 // the arrangement, the order the verses are dragged into (codes in the XML
-// view) and + for a title or theme change.
+// view) and + for a title or theme change. For a service item, last, the key
+// it is played in and the capo.
 GroupList {
     id: group
     /// The song being edited.
@@ -365,6 +366,99 @@ GroupList {
                     }
                 }
             }
+        }
+    }
+
+    // A service item has no Details page, so how this service plays it is
+    // here: the key, a semitone a step from how the chords are written, and
+    // the capo. The chords in the lyrics stay as written.
+    GroupRow {
+        visible: !group.dialog.libraryMode
+        Text {
+            Layout.preferredWidth: group.labelW
+            text: qsTr("Play in")
+            color: Style.text
+            font.pixelSize: Style.fontBody
+        }
+        AppButton {
+            objectName: "itemPlayDown"
+            size: "control"
+            iconSource: Icons.url("down", ink)
+            onClicked: group.dialog.stepTranspose(-1)
+        }
+        Text {
+            objectName: "itemPlayKey"
+            // Room for the widest key, "F♯m", or a move, "+11".
+            Layout.preferredWidth: 44
+            horizontalAlignment: Text.AlignHCenter
+            text: group.dialog.keyView.playing.length
+                  ? group.dialog.keyView.playing
+                  : group.dialog.offsetText(group.dialog.keyView.offset)
+            color: Style.textBright
+            font.pixelSize: Style.fontBody
+            font.bold: true
+            elide: Text.ElideRight
+        }
+        AppButton {
+            objectName: "itemPlayUp"
+            size: "control"
+            iconSource: Icons.url("up", ink)
+            onClicked: group.dialog.stepTranspose(1)
+        }
+        // Only for a key with two names, such as F♯ and G♭.
+        SegmentedControl {
+            objectName: "itemPlaySpelling"
+            visible: group.dialog.keyView.spellings.length > 0
+            options: group.dialog.keyView.spellings.map(choice => choice.label)
+            current: Math.max(0, group.dialog.keyView.spellings.findIndex(
+                                  choice => choice.label === group.dialog.keyView.playing))
+            onChosen: function (index) {
+                group.dialog.playSpelling = group.dialog.keyView.spellings[index].value
+            }
+        }
+        Text {
+            Layout.leftMargin: 4
+            // As wide as the longest hint, so Capo stays put as it changes.
+            Layout.preferredWidth: 140
+            text: group.dialog.playHint
+            color: Style.textCaption
+            font.pixelSize: Style.fontSmall
+            elide: Text.ElideRight
+        }
+        Text {
+            Layout.leftMargin: 18
+            text: qsTr("Capo")
+            color: Style.text
+            font.pixelSize: Style.fontBody
+        }
+        NumberField {
+            objectName: "itemCapo"
+            compact: true
+            Layout.preferredHeight: Style.controlH
+            fieldWidth: Style.fieldShortW
+            minValue: 0
+            maxValue: SongKeys.maxCapo
+            live: true
+            tabFocus: true
+            value: group.dialog.capoFret
+            onCommit: function (n) { group.dialog.capoFret = n }
+        }
+        Text {
+            Layout.leftMargin: 4
+            Layout.fillWidth: true
+            text: group.dialog.capoHint
+            color: Style.textCaption
+            font.pixelSize: Style.fontSmall
+            elide: Text.ElideRight
+        }
+        // Back to how the library plays it, once this service plays it
+        // otherwise.
+        AppButton {
+            objectName: "itemPlayReset"
+            size: "control"
+            visible: group.dialog.playDiffers
+            label: qsTr("As in the library")
+            onClicked: group.dialog.resetPlayToLibrary()
         }
     }
 }

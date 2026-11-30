@@ -2411,6 +2411,97 @@ TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
     CHECK(ui.warnings().empty());
 }
 
+// A service's copy of a song has no Details page: on the Lyrics page it is
+// played in its own key, with its own capo, saved to that service only, and
+// put back as the library plays it.
+TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Moved";
+    song.key = "G";
+    song.transpose = 2;
+    song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n";
+    const auto song_id = facade.song_repo()->insert(song);
+    facade.library()->refresh_songs();
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song_id)));
+    const auto row = facade.serviceItems()->index(0);
+    const auto item_id =
+        facade.serviceItems()->data(row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openItem",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(item_id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    QTest::qWait(20);
+    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
+    REQUIRE(root != nullptr);
+    // As the library plays it, so nothing to put back.
+    CHECK(state->property("transposeSteps").toInt() == 2);
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("+2 from G")) != nullptr);
+    CHECK(state->property("chordsNote").toString() == QStringLiteral("Chords as written in G · played in A"));
+    CHECK(visible_button_under(root, QStringLiteral("itemPlayReset")) == nullptr);
+    // The library song's own controls are not here.
+    CHECK(visible_button_under(root, QStringLiteral("playUp")) == nullptr);
+
+    QQuickItem* up = visible_button_under(root, QStringLiteral("itemPlayUp"));
+    REQUIRE(up != nullptr);
+    click(ui.window(), centre_of(up));
+    CHECK(state->property("transposeSteps").toInt() == 3);
+    CHECK(state->property("keyView").toMap().value(QStringLiteral("playing")).toString()
+          == QStringLiteral("B♭"));
+    REQUIRE(state->setProperty("capoFret", 3));
+    QTest::qWait(10);
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Plays G shapes")) != nullptr);
+    CHECK(visible_button_under(root, QStringLiteral("itemPlayReset")) != nullptr);
+    QVariant changed;
+    REQUIRE(QMetaObject::invokeMethod(state, "hasChanges", Q_RETURN_ARG(QVariant, changed)));
+    CHECK(changed.toBool());
+
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    INFO("error: " << state->property("errorText").toString().toStdString());
+    auto item = facade.service_repo()->get_item(static_cast<std::int64_t>(item_id));
+    REQUIRE(item);
+    CHECK(item->song().transpose == 3);
+    CHECK(item->song().capo == 3);
+    CHECK(item->song().lyrics == song.lyrics);
+    CHECK(facade.serviceItems()
+              ->data(facade.serviceItems()->index(0),
+                     seventhslide::app::ServiceItemModel::HasOverridesRole)
+              .toBool());
+    const auto library = facade.song_repo()->get(song_id);
+    REQUIRE(library);
+    CHECK(library->transpose == 2);
+    CHECK(library->capo == 0);
+
+    // Opened again: as this service plays it, and back as the library does.
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openItem",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(item_id))));
+    QTest::qWait(20);
+    CHECK(state->property("transposeSteps").toInt() == 3);
+    CHECK(state->property("capoFret").toInt() == 3);
+    QQuickItem* reset = visible_button_under(root, QStringLiteral("itemPlayReset"));
+    REQUIRE(reset != nullptr);
+    click(ui.window(), centre_of(reset));
+    CHECK(state->property("transposeSteps").toInt() == 2);
+    CHECK(state->property("capoFret").toInt() == 0);
+    CHECK(visible_button_under(root, QStringLiteral("itemPlayReset")) == nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    item = facade.service_repo()->get_item(static_cast<std::int64_t>(item_id));
+    REQUIRE(item);
+    CHECK(item->song().transpose == 2);
+    CHECK(item->song().capo == 0);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 // What is typed in a cell is kept when a well's button is pressed, before the
 // button acts; a cell open for editing stays with its row. One added and left empty
 // goes when another row is picked, and the row picked is still the one

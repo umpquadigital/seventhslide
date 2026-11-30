@@ -6,6 +6,8 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/music/key.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/sync/changed.hpp>
 
 #include <memory>
@@ -837,6 +839,80 @@ TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
     REQUIRE(item);
     REQUIRE(item->data.at("title") == "Service Title");
     REQUIRE(item->data.at("user_modified") == true);
+}
+
+TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+
+    Song lib;
+    lib.title = "Moved";
+    lib.lyrics = "---[Verse:1]---\n[G]One line\n";
+    lib.verse_order = "v1";
+    lib.key = "G";
+    lib.transpose = 2;
+    const auto song_id = facade.song_repo()->insert(lib);
+    REQUIRE(facade.library()->createService(QStringLiteral("Keys")) > 0);
+    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song_id)));
+    const auto item_id = facade.serviceItems()
+                             ->data(facade.serviceItems()->index(0),
+                                    seventhslide::app::ServiceItemModel::ItemIdRole)
+                             .toLongLong();
+
+    // The copy starts as the library plays it, and says how that is.
+    const auto loaded = facade.library()->getServiceSongItem(item_id);
+    CHECK(loaded.value(QStringLiteral("transpose")).toInt() == 2);
+    const auto library_play = loaded.value(QStringLiteral("libraryPlay")).toMap();
+    CHECK(library_play.value(QStringLiteral("transpose")).toInt() == 2);
+    CHECK(library_play.value(QStringLiteral("capo")).toInt() == 0);
+    CHECK(library_play.value(QStringLiteral("playSpelling")).toString().isEmpty());
+
+    // Without ``play`` the fields stay; with it they are set, as core keeps
+    // them (13 semitones is 1, a fret past the last is the last).
+    REQUIRE(facade.library()
+                ->updateServiceSongItem(item_id, QStringLiteral("Moved"), QString::fromStdString(lib.lyrics),
+                                        QStringLiteral("v1"))
+                .isEmpty());
+    auto item = facade.service_repo()->get_item(static_cast<std::int64_t>(item_id));
+    REQUIRE(item);
+    CHECK(item->song().transpose == 2);
+
+    const QVariantMap play{{QStringLiteral("transpose"), 13},
+                           {QStringLiteral("capo"), 99},
+                           {QStringLiteral("playSpelling"), QStringLiteral("flats")}};
+    REQUIRE(facade.library()
+                ->updateServiceSongItem(item_id, QStringLiteral("Moved"), QString::fromStdString(lib.lyrics),
+                                        QStringLiteral("v1"), QVariant(), play)
+                .isEmpty());
+    item = facade.service_repo()->get_item(static_cast<std::int64_t>(item_id));
+    REQUIRE(item);
+    CHECK(item->song().transpose == 1);
+    CHECK(item->song().capo == seventhslide::music::k_max_capo);
+    CHECK(item->song().play_spelling == seventhslide::music::Spelling::Flats);
+    CHECK(item->has_overrides());
+
+    // The library song still plays as it did.
+    const auto still = facade.song_repo()->get(song_id);
+    REQUIRE(still);
+    CHECK(still->transpose == 2);
+    CHECK(still->capo == 0);
+    CHECK(facade.library()
+              ->getServiceSongItem(item_id)
+              .value(QStringLiteral("libraryPlay"))
+              .toMap()
+              .value(QStringLiteral("transpose"))
+              .toInt()
+          == 2);
+
+    // Once the library song has gone, there is nothing to go back to.
+    REQUIRE(facade.song_repo()->remove(song_id));
+    CHECK(facade.library()
+              ->getServiceSongItem(item_id)
+              .value(QStringLiteral("libraryPlay"))
+              .toMap()
+              .isEmpty());
 }
 
 TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")

@@ -59,15 +59,6 @@ ScrollPage {
             return qsTr("Not a key such as G or F♯m: it shows as typed")
         return ""
     }
-    /// Under Play in: how far it is moved from how the chords are written.
-    readonly property string playHint: {
-        const view = panel.dialog.keyView
-        if (!view.moved)
-            return qsTr("As the chords are written")
-        const by = panel.dialog.offsetText(view.offset)
-        return view.readable ? qsTr("%1 from %2").arg(by).arg(view.written)
-                             : qsTr("%1 from as written").arg(by)
-    }
 
     /// The height of ``well`` showing ``rows`` of ``list``'s rows: its edges,
     /// the column heads (``head``), the rows' inset above and below, and the
@@ -422,7 +413,7 @@ ScrollPage {
             FormRow {
                 Layout.fillWidth: true
                 label: qsTr("Play in")
-                hint: panel.playHint
+                hint: panel.dialog.playHint
                 Row {
                     spacing: 6
                     AppButton {
@@ -486,9 +477,7 @@ ScrollPage {
             FormRow {
                 Layout.fillWidth: true
                 label: qsTr("Capo")
-                hint: panel.dialog.keyView.shapes.length
-                      ? qsTr("Plays %1 shapes").arg(panel.dialog.keyView.shapes)
-                      : panel.dialog.capoFret > 0 ? "" : qsTr("No capo")
+                hint: panel.dialog.capoHint
                 NumberField {
                     objectName: "capoField"
                     compact: true

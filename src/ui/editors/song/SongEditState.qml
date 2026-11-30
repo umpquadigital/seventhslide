@@ -52,6 +52,9 @@ QtObject {
     /// How the key it is moved into is named, when it has two names: "",
     /// "sharps" or "flats".
     property string playSpelling: ""
+    /// For a service item, how the library song is played: ``{transpose,
+    /// capo, playSpelling}``; {} when it has none (or for a library song).
+    property var libraryPlay: ({})
     property string meterText: ""
     property bool showCopyright: false
     // Topics & Comments (library songs only)
@@ -177,6 +180,29 @@ QtObject {
             return qsTr("Chords as written in %1 · played in %2").arg(view.written).arg(view.playing)
         return qsTr("Chords as written · played %1").arg(state.offsetText(view.offset))
     }
+    /// Under Play in: how far it is moved from how the chords are written.
+    readonly property string playHint: {
+        const view = state.keyView
+        if (!view.moved)
+            return qsTr("As the chords are written")
+        const by = state.offsetText(view.offset)
+        return view.readable ? qsTr("%1 from %2").arg(by).arg(view.written)
+                             : qsTr("%1 from as written").arg(by)
+    }
+    /// Beside the capo: the shapes it is played with.
+    readonly property string capoHint: state.keyView.shapes.length
+                                       ? qsTr("Plays %1 shapes").arg(state.keyView.shapes)
+                                       : state.capoFret > 0 ? "" : qsTr("No capo")
+    /// For a service item: whether this service plays it otherwise than the
+    /// library does, which ``resetPlayToLibrary`` puts back.
+    readonly property bool playDiffers: {
+        const lib = state.libraryPlay
+        if (state.libraryMode || !lib || lib.transpose === undefined)
+            return false
+        return state.transposeSteps !== Number(lib.transpose)
+                || state.capoFret !== Number(lib.capo)
+                || state.playSpelling !== String(lib.playSpelling || "")
+    }
     readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
                                                && state.selectedAuthorIndex < state.authorModel.count
     readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
@@ -213,6 +239,11 @@ QtObject {
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadThemeMap(data)
         state.clearDetails()
+        // Details are the library's, but this service has its own key to
+        // play in and capo; the Key field says what they move from.
+        state.keyText = data.key ? String(data.key) : ""
+        state.loadPlay(data)
+        state.libraryPlay = data.libraryPlay || ({})
         state.errorText = ""
         state.tab = "lyrics"
         state.loadedForm = state.savedForm()
@@ -229,6 +260,7 @@ QtObject {
         state.libraryMode = true
         state.itemId = -1
         state.songId = data.songId
+        state.libraryPlay = ({})
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadDetails(data)
         state.loadThemeMap(data)
@@ -245,6 +277,7 @@ QtObject {
         state.libraryMode = true
         state.itemId = -1
         state.songId = -1
+        state.libraryPlay = ({})
         state.loadFields("", "", "")
         state.clearDetails()
         state.loadThemeMap(null)
@@ -291,13 +324,18 @@ QtObject {
         state.copyrightText = (data && data.copyright) ? String(data.copyright) : ""
         state.ccliSongNumber = (data && data.ccliSongNumber) ? String(data.ccliSongNumber) : ""
         state.keyText = (data && data.key) ? String(data.key) : ""
-        state.transposeSteps = (data && data.transpose) ? Number(data.transpose) : 0
-        state.capoFret = (data && data.capo) ? Number(data.capo) : 0
-        state.playSpelling = (data && data.playSpelling) ? String(data.playSpelling) : ""
+        state.loadPlay(data)
         state.meterText = (data && data.meter) ? String(data.meter) : ""
         state.showCopyright = !!(data && data.showCopyright)
         state.topics = (data && data.topics) ? data.topics.map(String) : []
         state.commentsText = (data && data.comments) ? String(data.comments) : ""
+    }
+
+    /// How ``data`` (a song, or a service's copy of one) is played.
+    function loadPlay(data) {
+        state.transposeSteps = (data && data.transpose) ? Number(data.transpose) : 0
+        state.capoFret = (data && data.capo) ? Number(data.capo) : 0
+        state.playSpelling = (data && data.playSpelling) ? String(data.playSpelling) : ""
     }
 
     /// Add topic ``text``, unless the song has it already (in any case): as a
@@ -576,6 +614,22 @@ QtObject {
             topics: state.topics,
             comments: state.commentsText
         }
+    }
+
+    /// How it is played, as Save keeps it (a service item's own).
+    function playFields() {
+        return {
+            transpose: state.transposeSteps,
+            capo: state.capoFret,
+            playSpelling: state.playSpelling
+        }
+    }
+
+    /// A service item: play it as the library song is played.
+    function resetPlayToLibrary() {
+        if (state.libraryPlay.transpose === undefined)
+            return
+        state.loadPlay(state.libraryPlay)
     }
 
     /// A move of ``n`` semitones as words: "+2", "−3", "0".
@@ -1324,7 +1378,7 @@ QtObject {
         const order = state.lyricsMode === "guided" ? state.orderChips.join(" ") : state.rawOrder
         const themes = SongText.packThemeMap(state.arrangementsAsEdited(), state.activeArrangementId)
         const rest = state.libraryMode ? Object.assign(state.detailFields(), { themeMap: themes })
-                                       : themes
+                                       : { themeMap: themes, play: state.playFields() }
         return JSON.stringify([state.titleText, lyrics, order, rest])
     }
 
@@ -1361,7 +1415,7 @@ QtObject {
         }
         const err = state.session.library.updateServiceSongItem(
                     state.itemId, state.titleText, state.rawLyrics, state.rawOrder,
-                    state.packedThemeMap())
+                    state.packedThemeMap(), state.playFields())
         if (err.length) {
             state.errorText = err
             return false
