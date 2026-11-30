@@ -25,6 +25,9 @@
 #include <QDeadlineTimer>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QSet>
 #include <QSettings>
@@ -352,6 +355,129 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     REQUIRE(QTest::qWaitFor([&] { return body->property("contentHeight").toReal() > rows; }, 2000));
     CHECK(popup->property("height").toReal() == 180);
     CHECK(body->property("interactive").toBool());
+    const auto bar = [&]() -> QQuickItem* {
+        for (QQuickItem* child : body->childItems()) {
+            if (child->property("barShown").isValid()) {
+                return child;
+            }
+        }
+        return nullptr;
+    };
+    REQUIRE(bar() != nullptr);
+    REQUIRE(QTest::qWaitFor([&] { return bar()->property("barShown").toBool(); }, 2000));
+
+    // The same books again, from a list scrolled down: they start at the top,
+    // the first one highlighted, though the view sees no new model. Set as
+    // the search sets them, a new array of equal books.
+    body->setProperty("contentY", 40);
+    tab->setProperty("suggestIndex", 5);
+    QQmlExpression again(qmlContext(tab), tab, QStringLiteral("suggestions = suggestions.slice()"));
+    (void)again.evaluate();
+    REQUIRE_FALSE(again.hasError());
+    CHECK(body->property("contentY").toReal() == 0);
+    CHECK(tab->property("suggestIndex").toInt() == 0);
+
+    // Back to one book, from a list scrolled down: nothing to scroll, and no
+    // bar or gutter left over from the long list to scroll under it with.
+    body->setProperty("contentY", 40);
+    tab->setProperty("suggestions", QVariantList{QStringLiteral("John")});
+    REQUIRE(QTest::qWaitFor([&] { return !bar()->property("barShown").toBool(); }, 2000));
+    CHECK_FALSE(body->property("interactive").toBool());
+    CHECK(body->property("bottomMargin").toReal() == 0);
+    CHECK(body->property("contentY").toReal() == 0);
+    CHECK(body->property("contentHeight").toReal() == rows);
+    CHECK(popup->property("height").toReal() - body->y() - rows == body->y());
+
+    // The wheel over the one book moves nothing, and goes no further than
+    // the popup: not to the verses under it.
+    QQuickItem* verses =
+        list_view_of(panel, facade.library()->property("bibleVerses").value<QObject*>());
+    REQUIRE(verses != nullptr);
+    auto* w = ui.window();
+    const QPointF over = body->mapToScene(QPointF(body->width() / 2, body->height() / 2));
+    REQUIRE(verses->contains(verses->mapFromScene(over)));
+    QWheelEvent wheel(over, w->mapToGlobal(over), QPoint(), QPoint(0, -120), Qt::NoButton,
+                      Qt::NoModifier, Qt::NoScrollPhase, false);
+    wheel.setAccepted(false);
+    QCoreApplication::sendEvent(w, &wheel);
+    CHECK(wheel.isAccepted());
+    CHECK(body->property("contentY").toReal() == 0);
+
+    // Closed after a long list and opened with one book: the long list's
+    // gutter is gone from the first frame, not once the bar's timer runs.
+    tab->setProperty("suggestions", many);
+    REQUIRE(QTest::qWaitFor([&] { return bar()->property("barShown").toBool(); }, 2000));
+    tab->setProperty("suggestions", QVariantList{});
+    REQUIRE(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }, 2000));
+    tab->setProperty("suggestions", QVariantList{QStringLiteral("John")});
+    REQUIRE(popup->property("visible").toBool());
+    CHECK_FALSE(bar()->property("barShown").toBool());
+    CHECK(bar()->property("reservedWidth").toInt() == 0);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("The book suggestions open inside the window, clear of the field",
+          "[ui][library-tools]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 2));
+    QTest::qWait(50);
+    QObject* tab = active_tab(panel);
+    auto* popup = tab->findChild<QObject*>(QStringLiteral("bookSuggestions"));
+    REQUIRE(popup != nullptr);
+    auto* field = tab->property("searchAnchor").value<QQuickItem*>();
+    REQUIRE(field != nullptr);
+    auto* w = ui.window();
+
+    QVariantList many;
+    for (int i = 0; i < 12; ++i) {
+        many.push_back(QStringLiteral("Book %1").arg(i));
+    }
+    tab->setProperty("suggestions", many);
+    REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
+    auto* overlay = popup->property("parent").value<QQuickItem*>();
+    REQUIRE(overlay != nullptr);
+    const auto in_place = [&] {
+        const qreal top = popup->property("y").toReal();
+        const qreal bottom = top + popup->property("height").toReal();
+        const QRectF at = overlay->mapRectFromItem(field, field->boundingRect());
+        UNSCOPED_INFO("list " << top << "-" << bottom << " in " << overlay->height()
+                              << ", field " << at.top() << "-" << at.bottom());
+        return top >= 0 && bottom <= overlay->height()
+               && (bottom <= at.top() || top >= at.bottom());
+    };
+    CHECK(in_place());
+    CHECK(popup->property("height").toReal() == 180);
+
+    // A window resized under it closes it: the field moves only after.
+    // Opened again, it is placed for the window as it is: here one that
+    // leaves less than the whole list under the field.
+    const QSize size = w->size();
+    const QRectF at = overlay->mapRectFromItem(field, field->boundingRect());
+    const int shorter = static_cast<int>(at.bottom()) + 100;
+    REQUIRE(shorter < size.height());
+    w->resize(size.width(), shorter);
+    REQUIRE(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }, 2000));
+    CHECK(tab->property("suggestions").toList().isEmpty());
+    tab->setProperty("suggestions", many);
+    REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
+    CHECK(in_place());
+    // Over the field, or shortened under it.
+    CHECK((popup->property("above").toBool() || popup->property("height").toReal() < 180));
+
+    w->resize(size);
+    REQUIRE(QTest::qWaitFor([&] { return !popup->property("visible").toBool(); }, 2000));
+    tab->setProperty("suggestions", many);
+    REQUIRE(QTest::qWaitFor([&] { return popup->property("opened").toBool(); }, 2000));
+    CHECK(in_place());
+    CHECK(popup->property("height").toReal() == 180);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

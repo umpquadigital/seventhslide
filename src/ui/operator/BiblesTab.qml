@@ -51,9 +51,10 @@ LibraryTab {
 
     /// Book names the typed reference could mean.
     property var suggestions: []
+    // A new list is highlighted at its first book, from its top.
     onSuggestionsChanged: {
-        suggestFlick.contentY = 0
-        tab.suggestKeysY = 0
+        tab.suggestIndex = 0
+        tab.suggestionsToTop()
         if (tab.current && tab.suggestions.length > 0) {
             if (!suggestPopup.visible)
                 suggestPopup.open()
@@ -61,10 +62,11 @@ LibraryTab {
             suggestPopup.close()
         }
     }
+    /// The highlighted book: what Tab or Return takes.
     property int suggestIndex: 0
     /// Where in the window the pointer last was over the list.
     property point suggestPointer
-    /// Where the arrow keys last left the list scrolled to.
+    /// Where the arrow keys, or a new list, last left the list scrolled to.
     property real suggestKeysY: 0
     /// The translation button's text: the selected Bible's full name (its
     /// abbreviation only when it has no name); the menu's rows show both.
@@ -147,7 +149,7 @@ LibraryTab {
             return true
         }
         if (key === Qt.Key_Tab) {
-            tab.acceptSuggestion(tab.suggestions[tab.clampedSuggestIndex()])
+            tab.acceptSuggestion(tab.suggestions[tab.suggestIndex])
             return true
         }
         return false
@@ -157,7 +159,7 @@ LibraryTab {
     /// the reference.
     function searchSubmitted() {
         if (tab.suggestions.length > 0) {
-            tab.acceptSuggestion(tab.suggestions[tab.clampedSuggestIndex()])
+            tab.acceptSuggestion(tab.suggestions[tab.suggestIndex])
             return true
         }
         if (!tab.refResolved)
@@ -174,19 +176,20 @@ LibraryTab {
         return true
     }
 
+    /// The list at its first row. The view goes there itself for a new
+    /// model, but a list equal to the last one is not a new model to it.
+    function suggestionsToTop() {
+        suggestList.positionViewAtBeginning()
+        tab.suggestKeysY = suggestList.contentY
+    }
+
     /// Move the highlight by ``step`` rows, scrolling the list to keep it in
     /// sight.
     function stepSuggestion(step) {
         tab.suggestIndex = Math.max(0, Math.min(tab.suggestions.length - 1,
                                                 tab.suggestIndex + step))
-        const r = suggestRows.itemAt(tab.suggestIndex)
-        if (!r)
-            return
-        if (r.y < suggestFlick.contentY)
-            suggestFlick.contentY = r.y
-        else if (r.y + r.height > suggestFlick.contentY + suggestFlick.height)
-            suggestFlick.contentY = r.y + r.height - suggestFlick.height
-        tab.suggestKeysY = suggestFlick.contentY
+        suggestList.positionViewAtIndex(tab.suggestIndex, ListView.Contain)
+        tab.suggestKeysY = suggestList.contentY
     }
 
     /// The pointer over row ``index`` takes the highlight, unless it has not
@@ -196,14 +199,10 @@ LibraryTab {
     function pointAtSuggestion(area, index) {
         const p = area.mapToItem(null, area.mouseX, area.mouseY)
         if (p.x === tab.suggestPointer.x && p.y === tab.suggestPointer.y
-                && suggestFlick.contentY === tab.suggestKeysY)
+                && suggestList.contentY === tab.suggestKeysY)
             return
         tab.suggestPointer = p
         tab.suggestIndex = index
-    }
-
-    function clampedSuggestIndex() {
-        return Math.max(0, Math.min(tab.suggestIndex, tab.suggestions.length - 1))
     }
 
     function pickBible(id) {
@@ -266,7 +265,6 @@ LibraryTab {
             return
         }
         tab.suggestions = hits
-        tab.suggestIndex = 0
     }
 
     /// Put the book ``name`` in place of the typed one, keeping the rest.
@@ -471,6 +469,12 @@ LibraryTab {
         }
     }
 
+    // The books the typed reference could mean, dropped down from the search
+    // field. The field keeps the keyboard: the arrow keys, Tab and Return
+    // reach the list through ``searchKeyPressed`` and ``searchSubmitted``.
+    // Sized to its rows, up to ``maxHeight``, with no scroll beyond them; it
+    // opens over the field when the rows do not fit under it and there is
+    // more room over it.
     Popup {
         id: suggestPopup
         objectName: "bookSuggestions"
@@ -479,75 +483,114 @@ LibraryTab {
         modal: false
         dim: false
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        width: Math.max(120, tab.searchAnchor ? tab.searchAnchor.width : 0)
-        height: Math.min(180, suggestCol.implicitHeight + topPadding + bottomPadding)
-        onAboutToShow: {
+
+        readonly property int rowHeight: 22
+        readonly property int rowGap: 1
+        /// Never narrower than this, under a narrow field.
+        readonly property real minWidth: 120
+        /// Never taller than this; the rows scroll past it.
+        readonly property real maxHeight: 180
+        /// Clear of the field, and of the window's edges.
+        readonly property real gap: 2
+        readonly property real margin: 4
+        /// All of the rows, and the popup that would hold them.
+        readonly property real rowsHeight: tab.suggestions.length * rowHeight
+                                           + Math.max(0, tab.suggestions.length - 1) * rowGap
+        readonly property real fullHeight: rowsHeight + topPadding + bottomPadding
+        /// Set by ``place``: the room on the side it opens on, which side,
+        /// and the field's edges in the overlay.
+        property real room: maxHeight
+        property bool above: false
+        property real fieldTop: 0
+        property real fieldBottom: 0
+
+        width: Math.max(minWidth, tab.searchAnchor ? tab.searchAnchor.width : 0)
+        height: Math.min(fullHeight, maxHeight, room)
+        y: above ? fieldTop - gap - height : fieldBottom + gap
+
+        /// Under the field, or over it when the rows do not fit under it and
+        /// there is more room over it; inside the window either way. The
+        /// field stays where it is while the popup is open (see below).
+        function place() {
             const o = Overlay.overlay
             const a = tab.searchAnchor
             if (!o || !a)
                 return
-            const p = a.mapToItem(o, 0, a.height + 2)
-            x = p.x
-            y = p.y
-            width = Math.max(120, a.width)
+            const p = a.mapToItem(o, 0, 0)
+            const below = o.height - margin - (p.y + a.height + gap)
+            const over = p.y - gap - margin
+            const wanted = Math.min(fullHeight, maxHeight)
+            above = wanted > below && over > below
+            room = Math.max(0, above ? over : below)
+            fieldTop = p.y
+            fieldBottom = p.y + a.height
+            x = Math.max(margin, Math.min(p.x, o.width - width - margin))
         }
+        onAboutToShow: place()
+        // Rows coming or going can move it to the roomier side.
+        onFullHeightChanged: if (visible) place()
+        // A window resized under it closes it, as a press outside does; the
+        // next key opens it again, placed for the window as it is then.
+        // Not placed again here: the field moves only once the layouts
+        // catch up with the new size, after this.
+        Connections {
+            // The overlay, which the popup is in; ``Overlay.overlay`` here
+            // would be looked up from this object, which has no window.
+            target: suggestPopup.parent
+            enabled: suggestPopup.visible
+            function onWidthChanged() { suggestPopup.close() }
+            function onHeightChanged() { suggestPopup.close() }
+        }
+
         onClosed: {
             if (tab.suggestions.length)
                 tab.suggestions = []
         }
+
         background: Rectangle {
             radius: Style.radiusSmall
             color: Style.menuBg
             border.color: Style.menuEdge
         }
-        contentItem: Flickable {
-            id: suggestFlick
+
+        contentItem: ListView {
+            id: suggestList
             clip: true
-            contentWidth: width - Style.scrollGutter(suggestFlick)
-            contentHeight: suggestCol.implicitHeight
+            model: tab.suggestions
+            spacing: suggestPopup.rowGap
             boundsBehavior: Flickable.StopAtBounds
-            interactive: contentHeight > height
-            ScrollBar.vertical: AppScrollBar {}
+            interactive: contentHeight > height + 0.5
+            // Not sticky: the rows do not grow with the width, and a gutter
+            // kept once they fit would leave room to scroll under one row.
+            ScrollBar.vertical: AppScrollBar { stickyGutter: false }
 
-            Column {
-                id: suggestCol
-                width: suggestFlick.width - Style.scrollGutter(suggestFlick)
-                spacing: 1
-
-                Repeater {
-                    id: suggestRows
-                    model: tab.suggestions
-                    delegate: Rectangle {
-                        id: suggestRow
-                        required property int index
-                        required property var modelData
-                        width: suggestCol.width
-                        height: 22
-                        radius: Style.radiusSmall
-                        color: tab.suggestIndex === suggestRow.index
-                               ? Style.menuCurrent
-                               : (suggestHover.containsMouse ? Style.menuHover : "transparent")
-                        Text {
-                            anchors.fill: parent
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 4
-                            verticalAlignment: Text.AlignVCenter
-                            text: String(suggestRow.modelData)
-                            color: suggestHover.containsMouse || tab.suggestIndex === suggestRow.index
-                                   ? Style.textStrong : Style.text
-                            font.pixelSize: Style.fontSmall
-                            elide: Text.ElideRight
-                        }
-                        MouseArea {
-                            id: suggestHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onEntered: tab.pointAtSuggestion(suggestHover, suggestRow.index)
-                            onPositionChanged: tab.pointAtSuggestion(suggestHover, suggestRow.index)
-                            onClicked: tab.acceptSuggestion(String(suggestRow.modelData))
-                        }
-                    }
+            delegate: Rectangle {
+                id: suggestRow
+                required property int index
+                required property var modelData
+                readonly property bool current: tab.suggestIndex === suggestRow.index
+                width: suggestList.width - Style.scrollGutter(suggestList)
+                height: suggestPopup.rowHeight
+                radius: Style.radiusSmall
+                color: suggestRow.current ? Style.menuCurrent : "transparent"
+                Text {
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 4
+                    verticalAlignment: Text.AlignVCenter
+                    text: String(suggestRow.modelData)
+                    color: suggestRow.current ? Style.textStrong : Style.text
+                    font.pixelSize: Style.fontSmall
+                    elide: Text.ElideRight
+                }
+                MouseArea {
+                    id: suggestHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onEntered: tab.pointAtSuggestion(suggestHover, suggestRow.index)
+                    onPositionChanged: tab.pointAtSuggestion(suggestHover, suggestRow.index)
+                    onClicked: tab.acceptSuggestion(String(suggestRow.modelData))
                 }
             }
         }
