@@ -6,7 +6,8 @@ import SeventhSlide
 
 // The selected verse's tools for its words, over the lyrics well's editor
 // side, at its right, 6 apart: B / I / U as one strip (the slide editor's),
-// the chord of the word the cursor is in, then a slide break.
+// the chord of the word the cursor is in, then a slide break. Before them,
+// a word when the chord field holds what is no chord name.
 // Its picker, adding, duplicating and deleting it are over the verses
 // (SongVersePicker and SongLyricsPanel).
 RowLayout {
@@ -22,7 +23,20 @@ RowLayout {
 
     spacing: 6
 
-    Item { Layout.fillWidth: true }
+    // Over the room before the tools: a chord field holding what is no
+    // chord name says that it shows as typed and is never moved.
+    Text {
+        objectName: "chordHint"
+        Layout.fillWidth: true
+        // The room left, however long the words.
+        Layout.preferredWidth: 0
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideLeft
+        text: chordField.text.trim().length && !SongKeys.isChord(chordField.text)
+              ? qsTr("Not a chord name: shown as typed") : ""
+        color: Style.textHint
+        font.pixelSize: Style.fontSmall
+    }
     RibbonStrip {
         compact: true
         cellH: Style.controlH

@@ -9,6 +9,9 @@
 #include <string>
 #include <utility>
 
+using seventhslide::layout::capo_shapes_key;
+using seventhslide::layout::lyrics_as_played;
+using seventhslide::layout::playing_key;
 using seventhslide::layout::playing_key_text;
 using seventhslide::layout::song_transposition;
 using seventhslide::model::Song;
@@ -63,4 +66,44 @@ TEST_CASE("A song's {key} is the key it is played in", "[layout][song_key]")
     CHECK(playing_key_text(song_in("e minor", 0)) == "e minor");
     CHECK(playing_key_text(song_in("Key of E", 2)) == "Key of E");
     CHECK(playing_key_text(song_in("", 2)).empty());
+}
+
+TEST_CASE("A song is played in its key moved, and a capo gives the shapes under it",
+          "[layout][song_key]")
+{
+    CHECK(playing_key(song_in("G", 0)) == parse_key("G"));
+    CHECK(playing_key(song_in("G", 2)) == parse_key("A"));
+    CHECK(playing_key(song_in("Em", -2)) == parse_key("Dm"));
+    CHECK_FALSE(playing_key(song_in("", 2)));
+    CHECK_FALSE(playing_key(song_in("Key of E", 0)));
+
+    // A in G shapes with a capo on 2; Ab with one on 1 is played in G shapes.
+    auto capo = song_in("G", 2);
+    capo.capo = 2;
+    CHECK(capo_shapes_key(capo) == parse_key("G"));
+    capo = song_in("G", 1);
+    capo.capo = 1;
+    CHECK(capo_shapes_key(capo) == parse_key("G"));
+    capo = song_in("Bm", 0);
+    capo.capo = 2;
+    CHECK(capo_shapes_key(capo) == parse_key("Am"));
+    // No capo, or no key to work from.
+    CHECK_FALSE(capo_shapes_key(song_in("G", 2)));
+    capo = song_in("", 2);
+    capo.capo = 2;
+    CHECK_FALSE(capo_shapes_key(capo));
+}
+
+TEST_CASE("A song's chords are written out as they are played", "[layout][song_key]")
+{
+    auto song = song_in("E", 2);
+    song.lyrics = "---[Verse:1]---\n[E]Amazing [break]grace [B7/D#]how\n---[Chorus:1]---\n[A]sweet";
+    CHECK(lyrics_as_played(song)
+          == "---[Verse:1]---\n[F#]Amazing [break]grace [C#7/E#]how\n---[Chorus:1]---\n[B]sweet");
+    // Not moved: as it was.
+    CHECK(lyrics_as_played(song_in("E", 0)) == song_in("E", 0).lyrics);
+    // No key: moved from the key the chords suggest, with Windows line ends kept.
+    auto plain = song_in("", -2);
+    plain.lyrics = "---[Verse:1]---\r\n[E]Amazing [A]grace\r\n[B7]sound";
+    CHECK(lyrics_as_played(plain) == "---[Verse:1]---\r\n[D]Amazing [G]grace\r\n[A7]sound");
 }

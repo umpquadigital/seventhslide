@@ -34,6 +34,9 @@ QtObject {
     signal authorAdded(int index)
     /// Songbook ``index`` was just added, open and empty.
     signal songbookAdded(int index)
+    /// The operator asked to write the chords out as they are played; on
+    /// their yes, call rewriteChordsAsPlayed.
+    signal chordRewriteAsked()
 
 
     // Details (library songs only): the authors and songbooks are in their
@@ -41,6 +44,14 @@ QtObject {
     property string copyrightText: ""
     property string ccliSongNumber: ""
     property string keyText: ""
+    /// Semitones the chords are played moved from how they are written, as
+    /// a song keeps a move (SongKeys.transposeAmount).
+    property int transposeSteps: 0
+    /// The fret a capo is on; 0 for none.
+    property int capoFret: 0
+    /// How the key it is moved into is named, when it has two names: "",
+    /// "sharps" or "flats".
+    property string playSpelling: ""
     property string meterText: ""
     property bool showCopyright: false
     // Topics & Comments (library songs only)
@@ -149,6 +160,23 @@ QtObject {
     /// change before it in the play order played with.
     readonly property var previousThemeMap: SongText.previousThemeMap(
         state.chipMapsAsEdited(), state.orderChips.map(String), state.selectedThemePlace)
+    /// The song's key as the editor shows it (SongKeys.describe): whether
+    /// the Key field names one, the key it is played in, the shapes a capo
+    /// gives. The lyrics are read only while the Key field is blank, for the
+    /// key the chords suggest.
+    readonly property var keyView: SongKeys.describe(
+        state.keyText, state.keyText.trim().length ? "" : state.lyricsAsEdited(),
+        state.transposeSteps, state.capoFret, state.playSpelling)
+    /// Over the verses, when the chords are played moved: what they are
+    /// written in and what they are played in. "" when they are not moved.
+    readonly property string chordsNote: {
+        const view = state.keyView
+        if (!view.moved)
+            return ""
+        if (view.readable)
+            return qsTr("Chords as written in %1 · played in %2").arg(view.written).arg(view.playing)
+        return qsTr("Chords as written · played %1").arg(state.offsetText(view.offset))
+    }
     readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
                                                && state.selectedAuthorIndex < state.authorModel.count
     readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
@@ -246,6 +274,9 @@ QtObject {
         state.copyrightText = ""
         state.ccliSongNumber = ""
         state.keyText = ""
+        state.transposeSteps = 0
+        state.capoFret = 0
+        state.playSpelling = ""
         state.meterText = ""
         state.showCopyright = false
         state.topics = []
@@ -260,6 +291,9 @@ QtObject {
         state.copyrightText = (data && data.copyright) ? String(data.copyright) : ""
         state.ccliSongNumber = (data && data.ccliSongNumber) ? String(data.ccliSongNumber) : ""
         state.keyText = (data && data.key) ? String(data.key) : ""
+        state.transposeSteps = (data && data.transpose) ? Number(data.transpose) : 0
+        state.capoFret = (data && data.capo) ? Number(data.capo) : 0
+        state.playSpelling = (data && data.playSpelling) ? String(data.playSpelling) : ""
         state.meterText = (data && data.meter) ? String(data.meter) : ""
         state.showCopyright = !!(data && data.showCopyright)
         state.topics = (data && data.topics) ? data.topics.map(String) : []
@@ -534,11 +568,70 @@ QtObject {
             copyright: state.copyrightText,
             ccliSongNumber: state.ccliSongNumber,
             key: state.keyText,
+            transpose: state.transposeSteps,
+            capo: state.capoFret,
+            playSpelling: state.playSpelling,
             meter: state.meterText,
             showCopyright: state.showCopyright,
             topics: state.topics,
             comments: state.commentsText
         }
+    }
+
+    /// A move of ``n`` semitones as words: "+2", "−3", "0".
+    function offsetText(n) {
+        return n > 0 ? "+" + n : n < 0 ? "\u2212" + (-n) : "0"
+    }
+
+    /// Play the chords ``delta`` semitones higher (lower when negative).
+    function stepTranspose(delta) {
+        state.transposeSteps = SongKeys.transposeAmount(state.transposeSteps + delta)
+    }
+
+    /// Play the chords as they are written.
+    function resetTranspose() {
+        state.transposeSteps = 0
+        state.playSpelling = ""
+    }
+
+    /// Take the key the chords suggest for the blank Key field.
+    function useSuggestedKey() {
+        if (state.keyView.suggested.length)
+            state.keyText = state.keyView.suggested
+    }
+
+    /// Ask to write the chords out as they are played (chordRewriteAsked).
+    function askChordRewrite() {
+        if (state.keyView.moved)
+            state.chordRewriteAsked()
+    }
+
+    /// Write every chord as it is played now, set the Key field to the key
+    /// it is played in (when it names one), and play it as written. An edit
+    /// like any other: Cancel still leaves the song as it was.
+    function rewriteChordsAsPlayed() {
+        const view = state.keyView
+        if (!view.moved)
+            return
+        const guided = state.lyricsMode === "guided"
+        const at = state.selectedVerse
+        if (guided)
+            state.syncGuidedToRaw()
+        state.rawLyrics = SongKeys.lyricsAsPlayed(state.keyText, state.rawLyrics,
+                                                  state.transposeSteps, state.playSpelling)
+        if (view.readable)
+            state.keyText = view.playingText
+        state.resetTranspose()
+        if (guided) {
+            state.syncRawToGuided()
+            state.selectVerse(at)
+        }
+    }
+
+    /// The lyrics as they stand, the verse being typed into among them.
+    function lyricsAsEdited() {
+        return state.lyricsMode === "guided" ? SongText.lyrics(state.versesWithDraft())
+                                             : state.rawLyrics
     }
 
     function setAuthorAt(index, value) {
@@ -1227,9 +1320,8 @@ QtObject {
 
     /// What Save would write, as one string; it changes nothing.
     function savedForm() {
-        const guided = state.lyricsMode === "guided"
-        const lyrics = guided ? SongText.lyrics(state.versesWithDraft()) : state.rawLyrics
-        const order = guided ? state.orderChips.join(" ") : state.rawOrder
+        const lyrics = state.lyricsAsEdited()
+        const order = state.lyricsMode === "guided" ? state.orderChips.join(" ") : state.rawOrder
         const themes = SongText.packThemeMap(state.arrangementsAsEdited(), state.activeArrangementId)
         const rest = state.libraryMode ? Object.assign(state.detailFields(), { themeMap: themes })
                                        : themes

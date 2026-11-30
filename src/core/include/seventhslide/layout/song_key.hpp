@@ -7,6 +7,7 @@
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/music/transpose.hpp"
 
+#include <optional>
 #include <string>
 
 namespace seventhslide::layout {
@@ -17,6 +18,22 @@ namespace seventhslide::layout {
 /// moved from the key its chords suggest (``music::guess_key``), so its
 /// chords keep their steps of the scale all the same.
 [[nodiscard]] music::Transposition song_transposition(const model::Song& song);
+
+/// The key ``song`` is played in: the key ``song.key`` names, moved
+/// ``song.transpose`` semitones (``music::transposed_key``), or as written
+/// when it is not moved. Nullopt when ``song.key`` names no key.
+[[nodiscard]] std::optional<music::Key> playing_key(const model::Song& song);
+
+/// The key whose shapes a guitarist plays ``song`` in with a capo on fret
+/// ``song.capo``: G for a song played in A with a capo on 2. Nullopt with
+/// no capo, or when ``song.key`` names no key.
+[[nodiscard]] std::optional<music::Key> capo_shapes_key(const model::Song& song);
+
+/// ``song.lyrics`` with every chord written as it is played
+/// (``song_transposition``), so the song needs no moving. Section headers
+/// (``---[Verse:1]---``) and text in brackets that is no chord stay as
+/// they are.
+[[nodiscard]] std::string lyrics_as_played(const model::Song& song);
 
 /// What ``song``'s ``{key}`` shows: the key it is played in, as shown
 /// (``F♯m``), when it is moved and ``song.key`` names a key; otherwise

@@ -10,7 +10,8 @@ import SeventhSlide
 // over each (and Move over the authors, whose order is how they read). The
 // authors: a name, then a column of check boxes for each
 // credit (Words, Music, Translation, Arrangement, Other); a double click on a
-// name edits it in place. Then the key and meter. The songbooks: a book, the
+// name edits it in place. Then the music: the key the chords are written
+// in, the key it is played in and a capo, and the meter. The songbooks: a book, the
 // song's number in it and the tune it is set to there, each edited in place
 // (a double click, Tab to the next), in the order they were added. Then
 // the copyright and CCLI number. Each well keeps its height, however many
@@ -47,6 +48,26 @@ ScrollPage {
     /// more scroll within the well.
     readonly property int authorRows: 4
     readonly property int songbookRows: 3
+
+    /// Under the Key field: why text that names no key is kept, or the key
+    /// the chords suggest for a blank one.
+    readonly property string keyHint: {
+        const view = panel.dialog.keyView
+        if (view.suggested.length)
+            return qsTr("The chords suggest %1").arg(view.suggestedLabel)
+        if (!view.readable && panel.dialog.keyText.trim().length)
+            return qsTr("Not a key such as G or F♯m: it shows as typed")
+        return ""
+    }
+    /// Under Play in: how far it is moved from how the chords are written.
+    readonly property string playHint: {
+        const view = panel.dialog.keyView
+        if (!view.moved)
+            return qsTr("As the chords are written")
+        const by = panel.dialog.offsetText(view.offset)
+        return view.readable ? qsTr("%1 from %2").arg(by).arg(view.written)
+                             : qsTr("%1 from as written").arg(by)
+    }
 
     /// The height of ``well`` showing ``rows`` of ``list``'s rows: its edges,
     /// the column heads (``head``), the rows' inset above and below, and the
@@ -365,16 +386,139 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
+        // The key the chords are written in. Text that names no key is
+        // kept, with a word on what that means; a blank one offers the key
+        // the chords suggest.
         GroupRow {
             FormRow {
                 Layout.fillWidth: true
                 label: qsTr("Key")
-                DialogField {
-                    implicitWidth: Style.fieldShortW
-                    escapeClearsFocus: true
-                    text: panel.dialog.keyText
-                    placeholder: qsTr("G")
-                    onEdited: function (v) { panel.dialog.keyText = v }
+                hint: panel.keyHint
+                hintInk: panel.dialog.keyView.readable || !panel.dialog.keyText.trim().length
+                         ? Style.textHint : Style.textWarning
+                Row {
+                    spacing: 6
+                    AppButton {
+                        objectName: "useSuggestedKey"
+                        size: "control"
+                        visible: panel.dialog.keyView.suggested.length > 0
+                        label: qsTr("Use %1").arg(panel.dialog.keyView.suggestedLabel)
+                        onClicked: panel.dialog.useSuggestedKey()
+                    }
+                    DialogField {
+                        implicitWidth: Style.fieldShortW
+                        escapeClearsFocus: true
+                        text: panel.dialog.keyText
+                        // None beside a suggestion, which it would read as.
+                        placeholder: panel.dialog.keyView.suggested.length ? "" : qsTr("G")
+                        onEdited: function (v) { panel.dialog.keyText = v }
+                    }
+                }
+            }
+        }
+        // The key it is played in, a semitone a step from how the chords
+        // are written; the chords in the lyrics stay as written.
+        GroupRow {
+            FormRow {
+                Layout.fillWidth: true
+                label: qsTr("Play in")
+                hint: panel.playHint
+                Row {
+                    spacing: 6
+                    AppButton {
+                        objectName: "playReset"
+                        size: "control"
+                        visible: panel.dialog.keyView.moved
+                        label: qsTr("As written")
+                        onClicked: panel.dialog.resetTranspose()
+                    }
+                    AppButton {
+                        objectName: "playDown"
+                        size: "control"
+                        iconSource: Icons.url("down", ink)
+                        onClicked: panel.dialog.stepTranspose(-1)
+                    }
+                    Text {
+                        objectName: "playKey"
+                        // Room for the widest key, "F♯m", or a move, "+11".
+                        width: 44
+                        height: Style.controlH
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: panel.dialog.keyView.playing.length
+                              ? panel.dialog.keyView.playing
+                              : panel.dialog.offsetText(panel.dialog.keyView.offset)
+                        color: Style.textBright
+                        font.pixelSize: Style.fontBody
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    AppButton {
+                        objectName: "playUp"
+                        size: "control"
+                        iconSource: Icons.url("up", ink)
+                        onClicked: panel.dialog.stepTranspose(1)
+                    }
+                }
+            }
+        }
+        // Only for a key with two names, such as F♯ and G♭.
+        GroupRow {
+            visible: panel.dialog.keyView.spellings.length > 0
+            FormRow {
+                Layout.fillWidth: true
+                label: qsTr("Name the key")
+                SegmentedControl {
+                    objectName: "playSpelling"
+                    // As wide as the Key field over it, the names sharing it.
+                    width: Style.fieldShortW
+                    stretch: true
+                    options: panel.dialog.keyView.spellings.map(choice => choice.label)
+                    current: Math.max(0, panel.dialog.keyView.spellings.findIndex(
+                                          choice => choice.label === panel.dialog.keyView.playing))
+                    onChosen: function (index) {
+                        panel.dialog.playSpelling = panel.dialog.keyView.spellings[index].value
+                    }
+                }
+            }
+        }
+        GroupRow {
+            FormRow {
+                Layout.fillWidth: true
+                label: qsTr("Capo")
+                hint: panel.dialog.keyView.shapes.length
+                      ? qsTr("Plays %1 shapes").arg(panel.dialog.keyView.shapes)
+                      : panel.dialog.capoFret > 0 ? "" : qsTr("No capo")
+                NumberField {
+                    objectName: "capoField"
+                    compact: true
+                    height: Style.controlH
+                    fieldWidth: Style.fieldShortW
+                    minValue: 0
+                    maxValue: SongKeys.maxCapo
+                    live: true
+                    tabFocus: true
+                    value: panel.dialog.capoFret
+                    onCommit: function (n) { panel.dialog.capoFret = n }
+                }
+            }
+        }
+        // Writes the chords out as they are played, so the song is no longer
+        // moved; asked first.
+        GroupRow {
+            visible: panel.dialog.keyView.moved
+            FormRow {
+                Layout.fillWidth: true
+                label: qsTr("Rewrite chords")
+                hint: panel.dialog.keyView.readable
+                      ? qsTr("Write every chord as played in %1, and make that the key")
+                            .arg(panel.dialog.keyView.playing)
+                      : qsTr("Write every chord as it is played")
+                AppButton {
+                    objectName: "rewriteChords"
+                    size: "control"
+                    label: qsTr("Rewrite…")
+                    onClicked: panel.dialog.askChordRewrite()
                 }
             }
         }

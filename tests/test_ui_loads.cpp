@@ -71,6 +71,7 @@ using seventhslide::test::drag;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::scrolled_to;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 
@@ -2280,6 +2281,132 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
           == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "45", "Slane"},
                                                              {"Psalter", "12", "Old 100th"}});
     CHECK(saved->meter == "8.7.8.7 D");
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The key a song is played in, set on its Details page: the buttons move it a
+// semitone a step and the capo says the shapes under it, while the chords in
+// the lyrics stay as written. Save keeps all three. Rewriting the chords, on
+// a yes, writes them as played and makes that the key.
+TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Moved";
+    song.key = "G";
+    // As the editor writes lyrics, so a save with no change keeps them.
+    song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace how [D7]sweet\n";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
+    QTest::qWait(20);
+    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
+    REQUIRE(root != nullptr);
+    const auto view = [state] { return state->property("keyView").toMap(); };
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("As the chords are written"))
+          != nullptr);
+    // Not moved: nothing to put back or rewrite.
+    CHECK(visible_button_under(root, QStringLiteral("playReset")) == nullptr);
+    CHECK(visible_button_under(root, QStringLiteral("rewriteChords")) == nullptr);
+
+    QQuickItem* up = visible_button_under(root, QStringLiteral("playUp"));
+    REQUIRE(up != nullptr);
+    click(ui.window(), centre_of(scrolled_to(up)));
+    click(ui.window(), centre_of(up));
+    CHECK(state->property("transposeSteps").toInt() == 2);
+    CHECK(view().value(QStringLiteral("playing")).toString() == QStringLiteral("A"));
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("+2 from G")) != nullptr);
+    CHECK(state->property("chordsNote").toString() == QStringLiteral("Chords as written in G · played in A"));
+    REQUIRE(state->setProperty("capoFret", 2));
+    QTest::qWait(10);
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Plays G shapes")) != nullptr);
+
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    INFO("error: " << state->property("errorText").toString().toStdString());
+    auto saved = facade.song_repo()->get(id);
+    REQUIRE(saved);
+    CHECK(saved->key == "G");
+    CHECK(saved->transpose == 2);
+    CHECK(saved->capo == 2);
+    CHECK(saved->lyrics == song.lyrics);
+
+    // Opened again: as saved. Rewrite asks first.
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
+    QTest::qWait(20);
+    CHECK(state->property("transposeSteps").toInt() == 2);
+    CHECK(state->property("capoFret").toInt() == 2);
+    QQuickItem* rewrite = visible_button_under(root, QStringLiteral("rewriteChords"));
+    REQUIRE(rewrite != nullptr);
+    click(ui.window(), centre_of(scrolled_to(rewrite)));
+    QObject* confirm = dialog->findChild<QObject*>(QStringLiteral("songChordRewriteConfirm"));
+    REQUIRE(confirm != nullptr);
+    CHECK(confirm->property("open").toBool());
+    CHECK(confirm->property("title").toString() == QStringLiteral("Rewrite the chords in A?"));
+    REQUIRE(confirm->setProperty("open", false));
+    REQUIRE(QMetaObject::invokeMethod(state, "rewriteChordsAsPlayed"));
+    QTest::qWait(20);
+    CHECK(state->property("keyText").toString() == QStringLiteral("A"));
+    CHECK(state->property("transposeSteps").toInt() == 0);
+    CHECK(state->property("chordsNote").toString().isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    saved = facade.song_repo()->get(id);
+    REQUIRE(saved);
+    CHECK(saved->key == "A");
+    CHECK(saved->transpose == 0);
+    CHECK(saved->capo == 2);
+    CHECK(saved->lyrics == "---[Verse:1]---\n[A]Amazing [D]grace how [E7]sweet\n");
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A blank Key field offers the key the chords suggest; text that names no
+// key is kept, with a word that it shows as typed.
+TEST_CASE("The song editor suggests a key from the chords", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "No key";
+    song.lyrics = "---[Verse:1]---\n[D]Amazing [G]grace how [A7]sweet the [D]sound";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    REQUIRE(state->setProperty("tab", QStringLiteral("authors")));
+    QTest::qWait(20);
+    auto* root = qobject_cast<QQuickItem*>(ui.window()->contentItem());
+    REQUIRE(root != nullptr);
+    CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("The chords suggest D")) != nullptr);
+    QQuickItem* use = visible_button_under(root, QStringLiteral("useSuggestedKey"));
+    REQUIRE(use != nullptr);
+    click(ui.window(), centre_of(scrolled_to(use)));
+    CHECK(state->property("keyText").toString() == QStringLiteral("D"));
+    CHECK(visible_button_under(root, QStringLiteral("useSuggestedKey")) == nullptr);
+
+    REQUIRE(state->setProperty("keyText", QStringLiteral("Key of D")));
+    QTest::qWait(10);
+    CHECK(seventhslide::test::visible_text_under(
+              root, QStringLiteral("Not a key such as G or F♯m: it shows as typed")) != nullptr);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

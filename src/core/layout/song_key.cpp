@@ -6,6 +6,8 @@
 #include "seventhslide/music/key.hpp"
 #include "seventhslide/music/note.hpp"
 
+#include <string_view>
+
 namespace seventhslide::layout {
 
 music::Transposition song_transposition(const model::Song& song)
@@ -21,13 +23,72 @@ music::Transposition song_transposition(const model::Song& song)
     return t;
 }
 
-std::string playing_key_text(const model::Song& song)
+std::optional<music::Key> playing_key(const model::Song& song)
 {
     const auto written = music::parse_key(song.key);
-    if (!written || music::pitch_mod(song.transpose) == 0) {
+    if (!written) {
+        return std::nullopt;
+    }
+    return music::transposed_key(*written, song.transpose, song.play_spelling);
+}
+
+std::optional<music::Key> capo_shapes_key(const model::Song& song)
+{
+    const int capo = music::capo_fret(song.capo);
+    if (capo == 0) {
+        return std::nullopt;
+    }
+    const auto playing = playing_key(song);
+    if (!playing) {
+        return std::nullopt;
+    }
+    return music::transposed_key(*playing, -capo, music::Spelling::Auto);
+}
+
+namespace {
+
+/// Whether ``line`` is a section header: ``---[Verse:1]---``.
+[[nodiscard]] bool is_section_header(std::string_view line) noexcept
+{
+    if (!line.empty() && line.back() == '\r') {
+        line.remove_suffix(1);
+    }
+    return line.size() >= 8 && line.starts_with("---[") && line.ends_with("]---");
+}
+
+}  // namespace
+
+std::string lyrics_as_played(const model::Song& song)
+{
+    const auto t = song_transposition(song);
+    if (music::pitch_mod(t.semitones) == 0) {
+        return song.lyrics;
+    }
+    const std::string_view lyrics = song.lyrics;
+    std::string out;
+    out.reserve(lyrics.size() + 16);
+    std::size_t at = 0;
+    while (at <= lyrics.size()) {
+        const auto end = lyrics.find('\n', at);
+        const auto line = lyrics.substr(at, end == std::string_view::npos ? std::string_view::npos
+                                                                          : end - at);
+        out += is_section_header(line) ? std::string(line) : transpose_chord_marks(line, t);
+        if (end == std::string_view::npos) {
+            break;
+        }
+        out += '\n';
+        at = end + 1;
+    }
+    return out;
+}
+
+std::string playing_key_text(const model::Song& song)
+{
+    if (music::pitch_mod(song.transpose) == 0) {
         return song.key;
     }
-    return music::key_display(music::transposed_key(*written, song.transpose, song.play_spelling));
+    const auto playing = playing_key(song);
+    return playing ? music::key_display(*playing) : song.key;
 }
 
 }  // namespace seventhslide::layout
