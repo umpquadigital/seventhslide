@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
@@ -173,6 +174,92 @@ TEST_CASE("SlideBuilder applies theme cascade then layouts", "[session]")
     REQUIRE(built.outputs[0].theme.background.color == "#112233");
     REQUIRE(in.outputs[0].song_themes[0].style.at("font_size") == 72);
     REQUIRE(built.player.total_lines >= 1);
+}
+
+TEST_CASE("SlideBuilder shows a song's chords in the key it is played in", "[session][chords]")
+{
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    oc.canvas_width = 1920;
+    oc.canvas_height = 1080;
+    seventhslide::test::set_look(oc, {{"font_size", 20}, {"show_chords", true}});
+
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.key = "G";
+    in.song.transpose = 2;
+    in.song.lyrics = "---[Verse:1]---\n[G]Amazing [D/F#]grace\n[Em]how [break]sweet\n";
+    in.song.verse_order = "v1";
+    in.outputs = {oc};
+
+    ApproxTextMeasurer measurer;
+    const auto built = build_slides(in, measurer);
+    REQUIRE(built.outputs.size() == 1);
+    CHECK(built.player.all_line_chords
+          == std::vector<std::string>{"[A]Amazing [E/G#]grace", "[F#m]how [break]sweet"});
+    const auto& lines = built.outputs[0].layout.lines;
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[0].chord_text == "[A]Amazing [E/G#]grace");
+    // The chords as written stay as they are.
+    CHECK(in.song.lyrics.find("[G]Amazing [D/F#]grace") != std::string::npos);
+
+    // Written with no key: moved from the key its chords suggest.
+    in.song.key.clear();
+    in.song.transpose = -2;
+    const auto unkeyed = build_slides(in, measurer);
+    CHECK(unkeyed.player.all_line_chords
+          == std::vector<std::string>{"[F]Amazing [C/E]grace", "[Dm]how [break]sweet"});
+}
+
+TEST_CASE("SlideBuilder's line list has the chords as they sound beside a capo output",
+          "[session][chords][capo]")
+{
+    // Written in G, played in A, a capo on 2. The musicians' output, listed
+    // first and too small for the line, shows G shapes and splits it, so its
+    // parts are the rows the line list and Save as Freeform read.
+    const auto output = [](std::string id, int width, int height, bool capo) {
+        OutputConfig oc;
+        oc.name = id;
+        oc.id = std::move(id);
+        oc.canvas_width = 1920;
+        oc.canvas_height = 1080;
+        json look = {{"font_size", 20}, {"show_chords", true}, {"width_px", width}, {"height_px", height}};
+        if (capo) {
+            look["chord_shapes"] = "capo";
+        }
+        seventhslide::test::set_look(oc, look);
+        return oc;
+    };
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.key = "G";
+    in.song.transpose = 2;
+    in.song.capo = 2;
+    in.song.lyrics = "---[Verse:1]---\n[G]Amazing [D]grace how [C]sweet the [G]sound\n";
+    in.song.verse_order = "v1";
+    in.outputs = {output("out-musicians", 150, 45, true), output("out-band", 1000, 800, false)};
+
+    ApproxTextMeasurer measurer;
+    const auto built = build_slides(in, measurer);
+    REQUIRE(built.outputs.size() == 2);
+    REQUIRE(built.player.all_line_chords.size() > 1);
+    std::string rows;
+    for (const auto& row : built.player.all_line_chords) {
+        rows += row + " ";
+    }
+    CHECK(rows.find("[A]Amazing") != std::string::npos);
+    CHECK(rows.find("[E]grace") != std::string::npos);
+    CHECK(rows.find("[G]") == std::string::npos);
+    CHECK(rows.find("[C]") == std::string::npos);
+    // The musicians still see the shapes.
+    const auto& shapes = built.outputs[0].layout.lines.front().chords.items;
+    REQUIRE_FALSE(shapes.empty());
+    CHECK(shapes.front().cell.chord == "G");
+    // Both outputs' lines hold the chords as they sound.
+    CHECK(built.outputs[1].layout.lines.front().chord_text.starts_with("[A]Amazing [E]grace"));
 }
 
 TEST_CASE("SlideBuilder song title_slide overlays", "[session][title]")

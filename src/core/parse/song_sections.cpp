@@ -1,6 +1,8 @@
 #include <seventhslide/parse/song_sections.hpp>
 
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/chord.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -71,68 +73,10 @@ constexpr HeadingWord k_heading_words[] = {
     return s.substr(0, prefix.size()) == prefix;
 }
 
-/// A note at ``s``'s start (``C``, ``F#``, ``Bb``); its length, or 0.
-[[nodiscard]] std::size_t note_length(std::string_view s)
-{
-    if (s.empty() || s.front() < 'A' || s.front() > 'G') {
-        return 0;
-    }
-    std::size_t n = 1;
-    for (const std::string_view accidental : {"#", "b", "♯", "♭"}) {
-        if (starts_with(s.substr(n), accidental)) {
-            n += accidental.size();
-            break;
-        }
-    }
-    return n;
-}
-
-[[nodiscard]] bool is_chord_quality(std::string_view s)
-{
-    // Longest first, so "maj" is not read as "m" + "aj".
-    static constexpr std::string_view k_parts[] = {
-        "maj", "min", "dim", "aug", "sus", "add", "alt", "no", "M", "m", "+", "-",
-        "°",   "ø",   "Δ",   "(",   ")",   "#",   "b",   "♯", "♭",
-    };
-    while (!s.empty()) {
-        if (util::is_digit(s.front())) {
-            s.remove_prefix(1);
-            continue;
-        }
-        bool matched = false;
-        for (const auto part : k_parts) {
-            if (starts_with(s, part)) {
-                s.remove_prefix(part.size());
-                matched = true;
-                break;
-            }
-        }
-        if (!matched) {
-            return false;
-        }
-    }
-    return true;
-}
-
+/// A word of a chord line that is a chord: a chord name, or "N.C.".
 [[nodiscard]] bool is_chord_token(std::string_view t)
 {
-    if (util::iequals(t, "N.C.") || util::iequals(t, "N.C") || util::iequals(t, "NC")) {
-        return true;
-    }
-    if (t.size() >= 2 && t.front() == '(' && t.back() == ')') {
-        t = t.substr(1, t.size() - 2);
-    }
-    const auto slash = t.find('/');
-    const auto chord = t.substr(0, slash);
-    const auto root = note_length(chord);
-    if (root == 0 || !is_chord_quality(chord.substr(root))) {
-        return false;
-    }
-    if (slash == std::string_view::npos) {
-        return true;
-    }
-    const auto bass = t.substr(slash + 1);
-    return note_length(bass) == bass.size() && !bass.empty();
+    return music::is_no_chord(t) || music::parse_chord(t).has_value();
 }
 
 [[nodiscard]] bool is_bar_token(std::string_view t)
@@ -371,6 +315,15 @@ std::string chords_only(std::string_view chord_line)
         out += (out.empty() ? "[" : " [") + chord + "]";
     }
     return out;
+}
+
+std::optional<int> capo_fret_named(std::string_view value)
+{
+    const auto fret = util::parse_leading_int(value);
+    if (fret && *fret >= 0 && *fret <= music::k_max_capo) {
+        return fret;
+    }
+    return std::nullopt;
 }
 
 std::vector<std::string> split_names(std::string_view text, bool commas)

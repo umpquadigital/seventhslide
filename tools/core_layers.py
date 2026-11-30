@@ -22,7 +22,7 @@ import sys
 # Lowest first. Keep in step with docs/CODING.md.
 TIERS = [
     ["util"],
-    ["json", "geom", "platform", "media", "crypto"],
+    ["json", "geom", "platform", "media", "crypto", "music"],
     ["fonts", "library", "update"],
     ["model"],
     ["parse"],

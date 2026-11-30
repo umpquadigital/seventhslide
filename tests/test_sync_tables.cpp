@@ -207,7 +207,7 @@ TEST_CASE("Each file a record owns is in its kind's folder, and its record syncs
     }
 }
 
-TEST_CASE("Word lists, copies' names and the places files are named are columns", "[db][sync]")
+TEST_CASE("Word lists, copies' names, fields that take the later change and the places files are named are columns", "[db][sync]")
 {
     using seventhslide::db::k_sync_file_names;
     using seventhslide::db::k_sync_keep_both;
@@ -220,6 +220,14 @@ TEST_CASE("Word lists, copies' names and the places files are named are columns"
     for (const auto& k : k_sync_keep_both) {
         INFO(k.table << "." << k.name);
         CHECK(columns(db, k.table).contains(std::string(k.name)));
+    }
+    // A field that takes the later change is one of a table that would
+    // otherwise keep both.
+    for (const auto& l : seventhslide::db::k_sync_latest_wins) {
+        INFO(l.table << "." << l.field);
+        CHECK(columns(db, l.table).contains(std::string(l.field)));
+        CHECK_FALSE(seventhslide::db::copy_name_field(l.table).empty());
+        CHECK(l.field != seventhslide::db::copy_name_field(l.table));
     }
     for (const auto& f : k_sync_file_names) {
         INFO(f.table << "." << f.column);

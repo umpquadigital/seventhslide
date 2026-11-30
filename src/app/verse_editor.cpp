@@ -1,6 +1,7 @@
 #include "verse_editor.hpp"
 
 #include <seventhslide/layout/chords.hpp>
+#include <seventhslide/music/chord.hpp>
 #include <seventhslide/model/rich_text.hpp>
 
 #include <QColor>
@@ -928,7 +929,7 @@ QVariantList verse_chord_marks(const QTextDocument* doc)
         QVariantMap row;
         row.insert(QStringLiteral("chord"), run.chord);
         row.insert(QStringLiteral("label"),
-                   QString::fromStdString(layout::format_chord_accidentals(run.chord.toStdString())));
+                   QString::fromStdString(music::chord_label(run.chord.toStdString())));
         row.insert(QStringLiteral("bare"), run.bare);
         row.insert(QStringLiteral("color"), chord_color_hex(run.chord));
         row.insert(QStringLiteral("position"), run.pos);

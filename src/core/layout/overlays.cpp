@@ -1,4 +1,5 @@
 #include "seventhslide/layout/overlays.hpp"
+#include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -6,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <string>
 #include <utility>
 
 namespace seventhslide::layout {
@@ -269,7 +271,9 @@ std::map<std::string, std::string> song_template_vars(const model::Song& song,
     }
     vars["songbooks"] = books;
     vars["authors"] = model::join_author_names(song.authors);
-    vars["key"] = song.key;
+    vars["key"] = playing_key_text(song);
+    vars["written-key"] = song.key;
+    vars["capo"] = song.capo > 0 ? std::to_string(song.capo) : std::string();
     vars["meter"] = song.meter;
     vars["copyright"] = song.copyright;
     vars["ccli-number"] = song.ccli_song_number;

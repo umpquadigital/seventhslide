@@ -51,6 +51,7 @@ struct SongBox : canvas::TextBox {
     canvas::LineType other_lines{.color = std::string(k_default_dim_color)};
     bool show_chords = false;
     layout::ChordStyle chords;
+    ChordShapes chord_shapes = ChordShapes::Sounding;
 
     [[nodiscard]] bool operator==(const SongBox&) const noexcept = default;
 };

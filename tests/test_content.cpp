@@ -4,6 +4,7 @@
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/key.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/stack_runtime.hpp>
 
@@ -11,6 +12,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::model::Author;
@@ -38,6 +40,9 @@ namespace {
     s.ccli_song_number = "123";
     s.show_copyright = true;
     s.key = "G";
+    s.transpose = -3;
+    s.capo = 2;
+    s.play_spelling = seventhslide::music::Spelling::Flats;
     s.meter = "11.12.12.10";
     s.topics = {"Christmas", "Second Coming"};
     s.comments = "Slow the last chorus.";
@@ -78,6 +83,49 @@ TEST_CASE("Song topics keep their spelling, without repeats", "[model][content]"
     const auto old = Song::from_json(j);
     REQUIRE(old.topics.empty());
     REQUIRE(old.comments.empty());
+}
+
+TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[model][content]")
+{
+    using seventhslide::music::Spelling;
+    auto j = sample_song().to_json();
+    CHECK(j.at("transpose") == -3);
+    CHECK(j.at("capo") == 2);
+    CHECK(j.at("play_spelling") == "flats");
+
+    // Played as written, with no capo, before the fields existed.
+    j.erase("transpose");
+    j.erase("capo");
+    j.erase("play_spelling");
+    const auto old = Song::from_json(j);
+    CHECK(old.transpose == 0);
+    CHECK(old.capo == 0);
+    CHECK(old.play_spelling == Spelling::Auto);
+    CHECK(Song{}.to_json().at("play_spelling") == "");
+
+    // A move of an octave or more plays the same chords as what is left of
+    // it, in its own direction; a capo is on a fret from 0 to 11.
+    const auto read = [&](nlohmann::json transpose, nlohmann::json capo, nlohmann::json spelling) {
+        j["transpose"] = std::move(transpose);
+        j["capo"] = std::move(capo);
+        j["play_spelling"] = std::move(spelling);
+        return Song::from_json(j);
+    };
+    CHECK(read(14, 3, "sharps").transpose == 2);
+    CHECK(read(14, 3, "sharps").play_spelling == Spelling::Sharps);
+    CHECK(read(-13, 3, "flats").transpose == -1);
+    CHECK(read(12, 3, "flats").transpose == 0);
+    CHECK(read(11, 3, "flats").transpose == 11);
+    CHECK(read(2.6, 3, "flats").transpose == 3);
+    CHECK(read(2, -1, "flats").capo == 0);
+    CHECK(read(2, 15, "flats").capo == 11);
+    CHECK(read("two", "x", "Flats").transpose == 0);
+    CHECK(read("two", "x", "Flats").capo == 0);
+    CHECK(read("two", "x", "Flats").play_spelling == Spelling::Auto);
+    CHECK(read(1, 1, 3).play_spelling == Spelling::Auto);
+    // Not moved: there is no key moved into to name.
+    CHECK(read(0, 3, "flats").play_spelling == Spelling::Auto);
+    CHECK(read(12, 3, "sharps").play_spelling == Spelling::Auto);
 }
 
 TEST_CASE("Song authors read name and role objects", "[model][content]")

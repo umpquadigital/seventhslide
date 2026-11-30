@@ -11,6 +11,8 @@
 
 #include <seventhslide/model/author.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/key.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -216,7 +218,7 @@ public:
         if (first_line_.empty()) {
             first_line_ = without_chords(tightened);
         }
-        builder_.line(model::escape_markup_text(tightened));
+        builder_.line(model::escape_markup_text(std::exchange(key_change_, {}) + tightened));
     }
 
     void footer(const std::vector<std::string_view>& lines)
@@ -303,14 +305,48 @@ private:
         } else if (name == "ccli" || name == "ccli_song_number") {
             song.ccli_song_number = value;
         } else if (name == "key") {
+            // The first is the song's; a later one, once the words have
+            // started, changes key on the next line, as OpenLP's [=D] does
+            // (unless it names the key already in force). One that names no
+            // key is kept as a note.
             if (song.key.empty()) {
                 song.key = value;
+                key_in_force_ = music::parse_key(value);
+            } else if (!builder_.empty()) {
+                const auto key = music::parse_key(value);
+                if (!key) {
+                    info_.push_back("Key: " + value);
+                } else if (!key_in_force_ || !music::same_sounding_key(*key_in_force_, *key)) {
+                    key_change_ = "[" + music::key_change_text(*key) + "]";
+                    key_in_force_ = key;
+                }
             }
         } else if (is_any(name, {"topic", "topics", "keywords", "theme", "themes"})) {
             for (auto& topic : split_names(value, true)) {
                 topics_.push_back(std::move(topic));
             }
-        } else if (is_any(name, {"tempo", "time", "capo", "album", "year", "duration"})) {
+        } else if (name == "capo") {
+            // "{capo: 3}", or "3rd fret"; what names no fret is kept as a note.
+            if (const auto fret = capo_fret_named(value)) {
+                song.capo = *fret;
+            } else {
+                info_.push_back("Capo: " + value);
+            }
+        } else if (name == "transpose") {
+            // It moves the chords after it. Before the words, that is every
+            // chord, as the song's own move; part way through, the song is
+            // played as written and the import says so.
+            const auto semitones = util::parse_leading_int(value);
+            if (!semitones) {
+                return;
+            }
+            if (builder_.empty()) {
+                song.transpose = music::transpose_amount(*semitones);
+            } else if (!warned_transpose_) {
+                imported_.warnings.emplace_back("Played as written: a {transpose} part way through");
+                warned_transpose_ = true;
+            }
+        } else if (is_any(name, {"tempo", "time", "album", "year", "duration"})) {
             std::string label = name;
             label.front() = util::to_upper(label.front());
             info_.push_back(label + ": " + value);
@@ -322,13 +358,19 @@ private:
     ImportedSong imported_;
     SongBuilder builder_;
     std::vector<std::string> topics_;
-    /// Facts with no field (tempo, capo), then notes from {comment}s.
+    /// Facts with no field (tempo, time), then notes from {comment}s.
     std::vector<std::string> info_;
     std::vector<std::string> notes_;
     std::string first_line_;
     bool in_environment_ = false;
     bool in_skipped_block_ = false;
     bool warned_block_ = false;
+    bool warned_transpose_ = false;
+    /// A {key} part way through, as the marker the next line starts with.
+    std::string key_change_;
+    /// The key the chords are in where the words have got to, as far as
+    /// the {key}s say.
+    std::optional<music::Key> key_in_force_;
 };
 
 [[nodiscard]] bool is_footer_line(std::string_view line)

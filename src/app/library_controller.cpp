@@ -14,8 +14,10 @@
 
 #include <seventhslide/db/bible_lookup.hpp>
 #include <seventhslide/db/search_text.hpp>
+#include <seventhslide/layout/song_key.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>
@@ -91,11 +93,21 @@ constexpr QmlField k_song_fields[] = {
     {"copyright", "copyright"},
     {"ccliSongNumber", "ccli_song_number"},
     {"key", "key"},
+    {"transpose", "transpose"},
+    {"capo", "capo"},
+    {"playSpelling", "play_spelling"},
     {"meter", "meter"},
     {"showCopyright", "show_copyright"},
     {"themeMap", "theme_map"},
     {"topics", "topics"},
     {"comments", "comments"},
+};
+
+/// How a song is played, which a service's copy of it can change on its own.
+constexpr QmlField k_song_play_fields[] = {
+    {"transpose", "transpose"},
+    {"capo", "capo"},
+    {"playSpelling", "play_spelling"},
 };
 
 /// ``song`` for the song editor. The theme map is shown compacted.
@@ -748,6 +760,20 @@ try {
     out.insert(QStringLiteral("songId"), qml_id(item->song_id));
     out.insert(QStringLiteral("hasOverrides"), item->has_overrides());
     out.insert(QStringLiteral("canReset"), item->song_id.has_value());
+    // How the library plays it, for Reset; none once the song has gone. The
+    // copy keeps the key and chords it was added with, so its move is the
+    // one that plays it in the key the library song is played in now.
+    std::optional<model::Song> library;
+    if (item->song_id && song_repo_) {
+        library = song_repo_->get(*item->song_id);
+    }
+    if (library) {
+        const int transpose = layout::transpose_to_match(item->song(), *library);
+        library->transpose = transpose;
+        library->play_spelling = music::play_spelling_for(transpose, library->play_spelling);
+    }
+    out.insert(QStringLiteral("libraryPlay"),
+               library ? to_qml_fields(library->to_json(), k_song_play_fields) : QVariantMap{});
     return out;
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
@@ -758,7 +784,8 @@ QString LibraryController::updateServiceSongItem(qint64 item_id,
                                              const QString& title,
                                              const QString& lyrics,
                                              const QString& verse_order,
-                                             const QVariant& theme_map)
+                                             const QVariant& theme_map,
+                                             const QVariant& play)
 try {
     if (!service_repo_) {
         return refusal::no_library();
@@ -784,6 +811,16 @@ try {
     // Valid themeMap (including {}) replaces overrides; omitted/invalid leaves prior map.
     if (theme_map.isValid() && !theme_map.isNull()) {
         data["theme_map"] = song_theme_map_from_qvariant(theme_map);
+    }
+    // As the theme map: a valid map sets the fields it names, as core
+    // normalises them.
+    if (play.isValid() && !play.isNull()) {
+        apply_qml_fields(data, play.toMap(), k_song_play_fields);
+        const auto normal = model::Song::from_json(data).to_json();
+        for (const auto& field : k_song_play_fields) {
+            const std::string key(field.key);
+            data[key] = normal.at(key);
+        }
     }
 
     service_repo_->replace_item_data(item_id, data);

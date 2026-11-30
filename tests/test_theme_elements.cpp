@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/devsupport/flat_style.hpp>
+#include <seventhslide/theme/element_properties.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
@@ -251,6 +252,7 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     body.body.active_line = {.family = "Georgia", .size = 64, .bold = true, .color = "#ffcc00"};
     body.body.show_chords = true;
     body.body.chords = {.size_pct = 90, .gap_pct = 20, .color = "#00ccff"};
+    body.body.chord_shapes = seventhslide::theme::ChordShapes::Capo;
     // A clock has no markup to carry weight and slant, so its object flags have
     // to survive the round trip.
     auto clock = make_element(ObjectType::Clock, ElementBinding::Static, "te3", {1920, 1080});
@@ -275,6 +277,7 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     REQUIRE(back.song[1].body.show_chords);
     REQUIRE(back.song[1].body.chords
             == seventhslide::layout::ChordStyle{.size_pct = 90, .gap_pct = 20, .color = "#00ccff"});
+    REQUIRE(back.song[1].body.chord_shapes == seventhslide::theme::ChordShapes::Capo);
     REQUIRE(back.song[2].object.bold);
     REQUIRE(back.song[2].object.italic);
     REQUIRE(back.song[2].object.clock_24h);
@@ -510,4 +513,26 @@ TEST_CASE("each content type has its own transition", "[theme][transitions][cont
     b = seventhslide::theme::read_theme_behavior(bare);
     CHECK(b.transition(ElementContext::Web) == Transition{TransitionType::Fade, 200});
     CHECK_FALSE(b.transition(ElementContext::Image).plays());
+}
+
+TEST_CASE("A Lyrics box shows the chords played, unless set to capo shapes", "[theme][elements][json]")
+{
+    using seventhslide::theme::ChordShapes;
+    auto body = make_element(ObjectType::Text, ElementBinding::Lyrics, "te1", {1920, 1080});
+    REQUIRE(body.body.chord_shapes == ChordShapes::Sounding);
+    // Written only when it is not the default, so older themes read the same.
+    nlohmann::json j;
+    to_json(j, body);
+    REQUIRE_FALSE(j.at("body").contains("chord_shapes"));
+    j["body"]["chord_shapes"] = "capo";
+    REQUIRE(j.get<Element>().body.chord_shapes == ChordShapes::Capo);
+    j["body"]["chord_shapes"] = "nashville";
+    REQUIRE(j.get<Element>().body.chord_shapes == ChordShapes::Sounding);
+
+    // As the sidebar sets it.
+    REQUIRE(seventhslide::theme::set_element_property(body, "chord_shapes", "capo").ok);
+    REQUIRE(body.body.chord_shapes == ChordShapes::Capo);
+    REQUIRE(seventhslide::theme::element_property_values(body).at("chord_shapes") == "capo");
+    REQUIRE_FALSE(seventhslide::theme::set_element_property(body, "chord_shapes", "sideways").ok);
+    REQUIRE(body.body.chord_shapes == ChordShapes::Capo);
 }

@@ -19,6 +19,7 @@
 #include <QTest>
 #include <QtQuickTest/quicktest.h>
 
+#include <algorithm>
 #include <functional>
 
 namespace seventhslide::test {
@@ -188,6 +189,44 @@ inline QPoint point_in(QQuickItem* item, QPointF local)
 inline QPoint centre_of(QQuickItem* item)
 {
     return point_in(item, [](QSizeF size) { return QPointF(size.width() / 2, size.height() / 2); });
+}
+
+/// ``item`` scrolled into view in the page or list it is in (the nearest
+/// Flickable round it), as a user scrolls to what they mean to click: an
+/// item past a page's edge is still visible, but a click there lands on
+/// whatever is drawn over it. ``room`` is left above it, as far as the
+/// page goes.
+inline QQuickItem* scrolled_to(QQuickItem* item, qreal room = 40.0)
+{
+    laid_out(item->window());
+    for (QQuickItem* page = item->parentItem(); page != nullptr; page = page->parentItem()) {
+        if (!page->inherits("QQuickFlickable")) {
+            continue;
+        }
+        auto* content = page->property("contentItem").value<QQuickItem*>();
+        REQUIRE(content != nullptr);
+        const qreal top = item->mapToItem(content, QPointF(0, 0)).y();
+        const qreal most = std::max(0.0, page->property("contentHeight").toReal() - page->height());
+        REQUIRE(page->setProperty("contentY", std::clamp(top - room, 0.0, most)));
+        laid_out(item->window());
+        break;
+    }
+    return item;
+}
+
+/// Whether ``at``, a point in ``item``'s window, is inside the visible part of
+/// the page or list ``item`` is in (the nearest Flickable round it), or of the
+/// window when it is in none: where a click on it lands on it, not on what is
+/// drawn past the page's edge.
+inline bool in_view(QQuickItem* item, QPoint at)
+{
+    for (QQuickItem* page = item->parentItem(); page != nullptr; page = page->parentItem()) {
+        if (page->inherits("QQuickFlickable")) {
+            const QRectF shown = page->mapRectToScene(QRectF(0, 0, page->width(), page->height()));
+            return shown.contains(QPointF(at));
+        }
+    }
+    return QRect(QPoint(), item->window()->size()).contains(at);
 }
 
 /// Click ``button`` at ``at`` with ``modifiers`` held. The window is not laid

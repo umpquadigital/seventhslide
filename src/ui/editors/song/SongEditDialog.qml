@@ -33,6 +33,7 @@ FocusScope {
             arrangementNamePrompt.mode = mode
             arrangementNamePrompt.ask(initial)
         }
+        onChordRewriteAsked: chordRewriteConfirm.open = true
     }
 
     /// Edit the song of rundown item ``id``; changes stay in that service.
@@ -204,6 +205,20 @@ FocusScope {
         onAccepted: root.close()
     }
 
+    // Asked before the chords are written out as they are played.
+    AppDialog {
+        id: chordRewriteConfirm
+        objectName: "songChordRewriteConfirm"
+        title: songEditState.keyView.readable
+               ? qsTr("Rewrite the chords in %1?").arg(songEditState.keyView.playing)
+               : qsTr("Rewrite the chords as played?")
+        blurb: qsTr("Every chord is written as it is played now, and the song is then played "
+                    + "as written. Cancel in the song editor still leaves the song as it was.")
+        acceptLabel: qsTr("Rewrite")
+        danger: false
+        onOpenChanged: if (!open && root.open) root.forceActiveFocus()
+        onAccepted: songEditState.rewriteChordsAsPlayed()
+    }
     AppPromptDialog {
         id: arrangementNamePrompt
         property string mode: "new"

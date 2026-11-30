@@ -1,4 +1,4 @@
-user_version 16
+user_version 17
 
 table app_settings
   key TEXT pk1
@@ -131,6 +131,9 @@ table songs autoincrement
   uid TEXT
   songbooks TEXT not-null default '[]'
   meter TEXT not-null default ''
+  transpose INTEGER not-null default 0
+  capo INTEGER not-null default 0
+  play_spelling TEXT not-null default ''
 
 table style_profiles autoincrement
   id INTEGER pk1

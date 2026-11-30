@@ -775,7 +775,7 @@ Rectangle {
                     let freeAt = 0
                     for (let i = 0; i < raw.length; ++i) {
                         const r = stageEdit.positionToRectangle(raw[i].pos)
-                        const label = String(raw[i].chord).replace(/b/g, "♭").replace(/#/g, "♯")
+                        const label = SongText.chordLabel(String(raw[i].chord))
                         if (!(Math.abs(r.y - lineY) < 1.5)) {
                             lineY = r.y
                             freeAt = r.x

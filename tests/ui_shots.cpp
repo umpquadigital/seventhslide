@@ -1199,11 +1199,97 @@ std::vector<Scene> scenes()
                      set(text, "cursorPosition", 2);
                      call(panel, "applyVerseChord", QStringLiteral("G"));
                  }});
+    // The key a song is played in, on the Details page scrolled to its Music
+    // rows: written in G and played in A with a capo on 2 (moved); moved
+    // into a key with two names, F# or Gb (two_names); a blank key the
+    // chords suggest one for (suggest); a Key field that names no key, moved
+    // all the same (unread).
+    struct MusicScene {
+        const char* name;
+        const char* key;
+        int transpose;
+        int capo;
+    };
+    for (const MusicScene m : {MusicScene{"moved", "G", 2, 2}, MusicScene{"two_names", "E", 2, 0},
+                               MusicScene{"suggest", "", 0, 0}, MusicScene{"unread", "Key of G", 3, 0}}) {
+        s.push_back({std::string("song_edit_music_") + m.name, [m](F& facade, OperatorUi& ui, const L&) {
+                         seventhslide::model::Song song;
+                         song.title = "Amazing Grace";
+                         song.key = m.key;
+                         song.transpose = m.transpose;
+                         song.capo = m.capo;
+                         song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
+                         const auto id = facade.song_repo()->insert(song);
+                         QObject* dialog = component(ui, "SongEditDialog");
+                         call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+                         set(dialog, "tab", QStringLiteral("authors"));
+                         Shooter::settle(*ui.window());
+                         auto* key_row = dialog->findChild<QQuickItem*>(QStringLiteral("playUp"));
+                         REQUIRE(key_row != nullptr);
+                         // The Music rows, the Key field over Play in.
+                         seventhslide::test::scrolled_to(key_row, 120);
+                     }});
+    }
+    // Asked before the chords are written out in the key they are played in.
+    s.push_back({"song_edit_chord_rewrite", [](F& facade, OperatorUi& ui, const L&) {
+                     seventhslide::model::Song song;
+                     song.title = "Amazing Grace";
+                     song.key = "G";
+                     song.transpose = 2;
+                     song.lyrics = "---[Verse:1]---\n[G]Amazing [C]grace, how [G]sweet the [D7]sound\n";
+                     const auto id = facade.song_repo()->insert(song);
+                     QObject* dialog = component(ui, "SongEditDialog");
+                     call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+                     set(dialog, "tab", QStringLiteral("authors"));
+                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
+                     REQUIRE(state != nullptr);
+                     call(state, "askChordRewrite");
+                 }});
+    // The Lyrics page of a song played moved: the chords as written, the
+    // header saying so, and a marker that is no chord name under the cursor.
+    s.push_back({"song_edit_lyrics_moved", [](F& facade, OperatorUi& ui, const L&) {
+                     seventhslide::model::Song song;
+                     song.title = "Amazing Grace";
+                     song.key = "G";
+                     song.transpose = 2;
+                     song.lyrics = "---[Verse:1]---\nAmazing [C]grace, how [G]sweet the [D7]sound\n"
+                                   "That [G]saved a wretch like [D]me\n";
+                     const auto id = facade.song_repo()->insert(song);
+                     QObject* dialog = component(ui, "SongEditDialog");
+                     call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+                     QTest::qWait(50);
+                     QObject* editor = seventhslide::test::qml_object(dialog, "SongVerseEditor");
+                     QObject* panel = seventhslide::test::qml_object(dialog, "SongLyricsPanel");
+                     REQUIRE(editor != nullptr);
+                     REQUIRE(panel != nullptr);
+                     auto* text = editor->property("textEdit").value<QObject*>();
+                     REQUIRE(text != nullptr);
+                     set(text, "cursorPosition", 2);
+                     call(panel, "applyVerseChord", QStringLiteral("N.C."));
+                 }});
     s.push_back({"song_edit_rundown_item", [](F& facade, OperatorUi& ui, const L&) {
                      const auto id = facade.serviceItems()->data(
                          facade.serviceItems()->index(0, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      call(component(ui, "SongEditDialog"), "openItem", id);
+                 }});
+    s.push_back({"song_edit_rundown_item_moved", [](F& facade, OperatorUi& ui, const L&) {
+                     const auto id = facade.serviceItems()->data(
+                         facade.serviceItems()->index(0, 0),
+                         seventhslide::app::ServiceItemModel::ItemIdRole);
+                     QObject* dialog = component(ui, "SongEditDialog");
+                     call(dialog, "openItem", id);
+                     QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
+                     REQUIRE(state != nullptr);
+                     // Played up two from its own key, with a capo, unlike
+                     // the library song.
+                     set(state, "keyText", QStringLiteral("G"));
+                     set(state, "libraryPlay",
+                         QVariantMap{{QStringLiteral("transpose"), 0},
+                                     {QStringLiteral("capo"), 0},
+                                     {QStringLiteral("playSpelling"), QString()}});
+                     set(state, "transposeSteps", 2);
+                     set(state, "capoFret", 2);
                  }});
     s.push_back({"song_edit_new", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "SongEditDialog"), "openNewLibrary");
@@ -1887,6 +1973,21 @@ std::vector<Scene> scenes()
                                  ->objects()
                                  ->setSelectedProperty(QStringLiteral("show_chords"), true)
                                  .isEmpty());
+                 }});
+    // The lyrics box set to capo shapes, for a musicians' screen: the preview
+    // paints the sample song's D shapes (it is in G, a capo on 5).
+    s.push_back({"designer_chords_capo", [open_theme](F& facade, OperatorUi& ui, const L&) {
+                     open_theme(facade, ui, "song");
+                     auto* objects = facade.slideEdit()->objects();
+                     objects->selectObject(QStringLiteral("te_lyrics"));
+                     REQUIRE(objects->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
+                     REQUIRE(objects->setSelectedProperty(QStringLiteral("chord_shapes"), QStringLiteral("capo"))
+                                 .isEmpty());
+                     // The Chords section open, Lines closed so it is in view.
+                     set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
+                         QVariantMap{{QStringLiteral("text"), true},
+                                     {QStringLiteral("lines"), true},
+                                     {QStringLiteral("geometry"), true}});
                  }});
     // Follow-lines on, the lyrics box selected: the Active line and Other
     // lines sections, and the preview paints the first line in its own type

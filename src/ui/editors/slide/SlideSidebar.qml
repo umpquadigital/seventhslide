@@ -432,6 +432,22 @@ Item {
                         prop: "show_chords"
                     }
                 }
+                // For a musicians' screen: the shapes played with the song's
+                // capo, rather than the chords it sounds in.
+                SidebarRow {
+                    visible: side.lyrics
+                    label: qsTr("Chords for")
+                    SidebarChoice {
+                        objectName: "sideChordShapes"
+                        dialog: side.dialog
+                        prop: "chord_shapes"
+                        fieldWidth: 130
+                        options: [
+                            { value: "sounding", label: qsTr("The key played") },
+                            { value: "capo", label: qsTr("Capo shapes") }
+                        ]
+                    }
+                }
                 SidebarRow {
                     label: qsTr("Size")
                     SidebarNumber {

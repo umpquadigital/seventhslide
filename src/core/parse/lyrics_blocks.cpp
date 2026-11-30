@@ -497,6 +497,18 @@ bool same_verse_sections(std::string_view a, std::string_view b)
     return ba == bb;
 }
 
+bool is_verse_header(std::string_view line) noexcept
+{
+    // As split_verse_headers finds one: "---[", a label without "]", "]---".
+    constexpr std::string_view open = "---[";
+    constexpr std::string_view close = "]---";
+    if (line.size() < open.size() + close.size() || !line.starts_with(open) || !line.ends_with(close)) {
+        return false;
+    }
+    const auto label = line.substr(open.size(), line.size() - open.size() - close.size());
+    return label.find(']') == std::string_view::npos;
+}
+
 LyricsBlocks parse_verses(std::string_view lyrics,
                           std::string_view verse_order,
                           bool suppress_titles)

@@ -10,6 +10,7 @@ using seventhslide::model::format_inline_markup;
 using seventhslide::model::k_forced_split;
 using seventhslide::model::plain_text;
 using seventhslide::parse::base_verse_code;
+using seventhslide::parse::is_verse_header;
 using seventhslide::parse::is_theme_code;
 using seventhslide::parse::is_title_code;
 using seventhslide::parse::join_labelled_verses;
@@ -430,4 +431,20 @@ TEST_CASE("A typed verse order splits into upper-cased codes", "[parse][lyrics][
     CHECK(parse::verse_order_tokens("  v1\tc1\nv2  ") == std::vector<std::string>{"V1", "C1", "V2"});
     CHECK(parse::verse_order_tokens("th1 T1 v1a") == std::vector<std::string>{"TH1", "T1", "V1A"});
     CHECK(parse::verse_order_tokens("").empty());
+}
+
+TEST_CASE("is_verse_header knows a header as parse_verses does", "[parse][lyrics]")
+{
+    CHECK(is_verse_header("---[Verse:1]---"));
+    CHECK(is_verse_header("---[Pre-Chorus:2a]---"));
+    CHECK(is_verse_header("---[]---"));
+    CHECK_FALSE(is_verse_header("---[Verse:1]---\r"));
+    CHECK_FALSE(is_verse_header(" ---[Verse:1]---"));
+    CHECK_FALSE(is_verse_header("---[Verse]1]---"));
+    CHECK_FALSE(is_verse_header("---[Verse:1]--"));
+    CHECK_FALSE(is_verse_header("[G]Amazing grace"));
+    CHECK_FALSE(is_verse_header(""));
+    // What it says is a header is one: parse_verses splits there.
+    const auto blocks = parse_verses("---[Verse:1]---\nOne\n\n---[Chorus:1]---\nTwo");
+    CHECK(blocks.size() == 2);
 }

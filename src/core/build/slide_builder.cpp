@@ -4,6 +4,7 @@
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/slide_grouper.hpp"
+#include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/model/static_media.hpp"
@@ -316,7 +317,11 @@ void build_song(SlideBuildResult& result,
     const bool title_mode = build::title_slide_mode_active(input.song.verse_order);
 
     // Every output laid out together per segment: they share the rows the
-    // player's cursor walks, and each line is measured once per output.
+    // player's cursor walks, and each line is measured once per output. The
+    // chords shown are moved into the key the song is played in, or on a
+    // musicians' output, the shapes played with its capo.
+    const build::SongChords chords{layout::song_transposition(input.song),
+                                   layout::capo_shapes_transposition(input.song)};
     std::vector<std::vector<build::LayoutResult>> segment_layouts;
     segment_layouts.reserve(segments.size());
     for (std::size_t s = 0; s < segments.size(); ++s) {
@@ -326,7 +331,7 @@ void build_song(SlideBuildResult& result,
             themes.push_back(&workings[i][s].theme);
         }
         segment_layouts.push_back(build::compute_song_layouts(
-            themes, measurer, input.song.lyrics, segments[s].verse_order, title_mode));
+            themes, measurer, input.song.lyrics, segments[s].verse_order, title_mode, chords));
     }
 
     std::vector<Active> actives;

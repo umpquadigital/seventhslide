@@ -182,6 +182,8 @@ struct LineLayoutCtx {
     std::optional<LineFace> highlight;
     int avail_w = 1;
     int avail_h = 1;
+    /// Which of a step's chord views (``SongStep::lyrics``) this output shows.
+    std::size_t view = 0;
 
     /// The type lines are measured in other than while active.
     [[nodiscard]] static const canvas::LineType& base_type(const theme::ResolvedTheme& resolved)
@@ -280,9 +282,10 @@ struct MeasuredLine {
 
 /// ``line`` measured on ``lay``'s output; nullopt when that output shows
 /// nothing for it (a blank line, or chords with no words where chords are
-/// hidden).
+/// hidden). ``first`` when it is the first line of its verse that output
+/// shows, which takes the gap before a verse.
 [[nodiscard]] std::optional<MeasuredLine> measure_line(const LyricLine& line,
-                                                       int li_idx,
+                                                       bool first,
                                                        int v_idx,
                                                        const std::vector<std::string>& verse_codes,
                                                        const LineLayoutCtx& lay)
@@ -303,7 +306,7 @@ struct MeasuredLine {
     m.active_px = lay.highlight ? lay.extent(*lay.highlight, line, whole, m.shows_chords).px
                                 : m.base_px;
 
-    if (lay.theme.behavior.fluid_slides && li_idx == 0 && v_idx > 0
+    if (lay.theme.behavior.fluid_slides && first && v_idx > 0
         && lay.theme.behavior.verse_gap > 0
         && !parse::same_verse_sections(
             verse_codes[static_cast<std::size_t>(v_idx - 1)],
@@ -378,13 +381,34 @@ struct MeasuredLine {
     return out;
 }
 
+/// Lyric line ``moved`` (markup with chord markers, already moved as its
+/// view shows them) as it is measured and drawn: without its changes of key,
+/// which the chords have followed. A line that held nothing else is blank.
+[[nodiscard]] LyricLine lyric_line(std::string_view moved)
+{
+    const auto raw = layout::without_key_changes(moved);
+    LyricLine lyric;
+    lyric.text = layout::lyric_without_chords(raw);
+    lyric.words = layout::StyledWords::marked(lyric.text);
+    lyric.has_chord_markers = layout::has_chords(raw);
+    if (lyric.has_chord_markers) {
+        lyric.chord_text = layout::lyric_with_chords(raw);
+        lyric.chords = layout::parse_chord_line(lyric.chord_text);
+        lyric.word_items = chord_word_items(lyric.chords, lyric.words.size());
+    }
+    return lyric;
+}
+
 /// One step through the song, in play order.
 struct SongStep {
     enum class Kind { Title, SplitMarker, Lyric };
     Kind kind = Kind::Lyric;
     int v_idx = 0;
-    int li_idx = 0;
-    LyricLine lyric;
+    /// The line once per chord view, as an output shows it
+    /// (``LineLayoutCtx::view``): the chords as they sound, then, where some
+    /// output shows capo shapes, as those. Only the chord names differ, so
+    /// the words, items and parts of one serve every view.
+    std::vector<LyricLine> lyrics;
     /// Per output, in the order given; nullopt where it shows nothing.
     std::vector<std::optional<MeasuredLine>> measured;
     /// The parts the line is split into, the same for every output; empty =
@@ -398,19 +422,23 @@ struct SongStep {
 /// that cannot show the line whole, at every size it draws it at, refines the
 /// parts settled on so far: subdividing a part never makes it stop fitting a
 /// box it already fit (less wraps to no more rows), so the result fits all of
-/// them.
+/// them. ``shown_in_verse`` says, per output, whether it has shown a line of
+/// this verse yet, and is kept up to date.
 void plan_parts(SongStep& step,
                 const std::vector<std::string>& verse_codes,
-                const std::vector<LineLayoutCtx>& lays)
+                const std::vector<LineLayoutCtx>& lays,
+                std::vector<bool>& shown_in_verse)
 {
-    const LyricLine& line = step.lyric;
     step.measured.reserve(lays.size());
-    for (const auto& lay : lays) {
-        auto m = measure_line(line, step.li_idx, step.v_idx, verse_codes, lay);
+    for (std::size_t o = 0; o < lays.size(); ++o) {
+        const auto& lay = lays[o];
+        const LyricLine& line = step.lyrics[lay.view];
+        auto m = measure_line(line, !shown_in_verse[o], step.v_idx, verse_codes, lay);
         step.measured.push_back(m);
         if (!m) {
             continue;
         }
+        shown_in_verse[o] = true;
         step.shown = true;
         if (m->fits(lay)) {
             continue;
@@ -439,21 +467,51 @@ void plan_parts(SongStep& step,
     }
 }
 
+/// ``verse``'s lines, without their line breaks.
+[[nodiscard]] std::vector<std::string_view> lines_of(std::string_view verse)
+{
+    std::vector<std::string_view> out;
+    std::size_t start = 0;
+    while (true) {
+        const auto nl = verse.find('\n', start);
+        if (nl == std::string_view::npos) {
+            out.push_back(verse.substr(start));
+            return out;
+        }
+        out.push_back(verse.substr(start, nl - start));
+        start = nl + 1;
+    }
+}
+
+/// Whether ``a`` and ``b`` have as many verses, each of as many lines: the
+/// same song with its chords moved two ways, as read_song reads them side by
+/// side.
+[[nodiscard]] bool same_lines(const parse::LyricsBlocks& a, const parse::LyricsBlocks& b)
+{
+    return a.verses.size() == b.verses.size()
+        && std::ranges::equal(a.verses, b.verses, [](const std::string& x, const std::string& y) {
+               return std::ranges::count(x, '\n') == std::ranges::count(y, '\n');
+           });
+}
+
 /**
- * Read the song once: every line tokenised once, measured once per output,
- * and - where some output cannot show a line whole - split into parts that fit
- * every output that uses them (as chunk_bible_verse does for verses).
+ * Read the song once per chord view: every line tokenised once a view,
+ * measured once per output, and - where some output cannot show a line whole
+ * - split into parts that fit every output that uses them (as
+ * chunk_bible_verse does for verses).
  *
  * The player has one cursor for all outputs, so every output needs the same
  * rows; outputs still group them into slides their own way (four lines a
  * slide on one, two on another). An output with room shows a split line whole
  * and holds it across the parts' rows. A line only some outputs show (chords
  * with no words, where chords are hidden) keeps its row; the others stay on
- * their slide for it.
+ * their slide for it. ``views`` holds the lyrics once per chord view, their
+ * chords moved as it shows them, with the same lines (``same_lines``).
  */
-[[nodiscard]] std::vector<SongStep> read_song(const parse::LyricsBlocks& blocks,
+[[nodiscard]] std::vector<SongStep> read_song(std::span<const parse::LyricsBlocks> views,
                                               const std::vector<LineLayoutCtx>& lays)
 {
+    const parse::LyricsBlocks& blocks = views.front();
     std::vector<SongStep> steps;
     for (std::size_t v = 0; v < blocks.verses.size(); ++v) {
         const auto v_idx = static_cast<int>(v);
@@ -463,34 +521,25 @@ void plan_parts(SongStep& step,
             steps.push_back({.kind = SongStep::Kind::Title, .v_idx = v_idx});
             continue;
         }
-        const std::string_view verse = blocks.verses[v];
-        std::size_t start = 0;
-        int li_idx = 0;
-        while (start <= verse.size()) {
-            const auto nl = verse.find('\n', start);
-            const auto end = (nl == std::string_view::npos) ? verse.size() : nl;
-            const std::string_view raw = verse.substr(start, end - start);
-            SongStep step{.v_idx = v_idx, .li_idx = li_idx};
-            if (model::is_forced_split_marker(util::trim(raw))) {
+        std::vector<std::vector<std::string_view>> lines;
+        lines.reserve(views.size());
+        for (const auto& view : views) {
+            lines.push_back(lines_of(view.verses[v]));
+        }
+        // Each output's gap before the verse goes on the first line it shows.
+        std::vector<bool> shown_in_verse(lays.size(), false);
+        for (std::size_t i = 0; i < lines.front().size(); ++i) {
+            SongStep step{.v_idx = v_idx};
+            if (model::is_forced_split_marker(util::trim(lines.front()[i]))) {
                 step.kind = SongStep::Kind::SplitMarker;
             } else {
-                auto& lyric = step.lyric;
-                lyric.text = layout::lyric_without_chords(raw);
-                lyric.words = layout::StyledWords::marked(lyric.text);
-                lyric.has_chord_markers = layout::has_chords(raw);
-                if (lyric.has_chord_markers) {
-                    lyric.chord_text = layout::lyric_with_chords(raw);
-                    lyric.chords = layout::parse_chord_line(lyric.chord_text);
-                    lyric.word_items = chord_word_items(lyric.chords, lyric.words.size());
+                step.lyrics.reserve(views.size());
+                for (const auto& view_lines : lines) {
+                    step.lyrics.push_back(lyric_line(view_lines[i]));
                 }
-                plan_parts(step, blocks.verse_codes, lays);
+                plan_parts(step, blocks.verse_codes, lays, shown_in_verse);
             }
             steps.push_back(std::move(step));
-            ++li_idx;
-            if (nl == std::string_view::npos) {
-                break;
-            }
-            start = nl + 1;
         }
     }
     return steps;
@@ -604,7 +653,10 @@ void emit_lyric(const SongStep& step,
         row_lines.insert(row_lines.end(), row_count, -1);
         return;
     }
-    const LyricLine& line = step.lyric;
+    const LyricLine& line = step.lyrics[lay.view];
+    // What the line list and Save as Freeform read: the chords as they sound,
+    // whichever this output shows. The parts are the same in every view.
+    const LyricLine& played = step.lyrics.front();
     auto add = [&](LayoutLine ln) {
         const int idx = static_cast<int>(lines.size());
         const int base_px = ln.base_height_px;
@@ -617,7 +669,7 @@ void emit_lyric(const SongStep& step,
     if (step.parts.empty() || m->fits(lay)) {
         LayoutLine ln = lay_out_part(lay, line, *m, whole_part(line), m->extra_px);
         ln.text = line.text;
-        ln.chord_text = line.chord_text;
+        ln.chord_text = played.chord_text;
         ln.label = std::string(verse_label);
         ln.verse_index = step.v_idx;
         // Held across rows other outputs split it into, it has no one place
@@ -628,7 +680,7 @@ void emit_lyric(const SongStep& step,
     }
 
     const auto& parts = step.parts;
-    const auto chord_texts = parts_chord_text(line, parts);
+    const auto chord_texts = parts_chord_text(played, parts);
     // A part with no words shows nothing where chords are hidden; its row stays
     // on the slide before.
     auto shown_here = [&](const LinePart& part) {
@@ -736,15 +788,41 @@ std::vector<LayoutResult> compute_song_layouts(
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles)
+    bool suppress_titles,
+    const SongChords& chords)
 {
+    // The chords as they sound, then - only where some output shows capo
+    // shapes, and they differ - as those.
+    std::vector<music::Transposition> moves{chords.sounding};
     std::vector<LineLayoutCtx> lays;
     lays.reserve(themes.size());
     for (const auto* theme : themes) {
-        lays.emplace_back(*theme, measurer);
+        auto& lay = lays.emplace_back(*theme, measurer);
+        if (theme->song.chord_shapes == theme::ChordShapes::Capo && chords.capo_shapes != chords.sounding) {
+            if (moves.size() == 1) {
+                moves.push_back(chords.capo_shapes);
+            }
+            lay.view = 1;
+        }
     }
-    const auto blocks = parse::parse_verses(lyrics, verse_order, suppress_titles);
-    const auto steps = read_song(blocks, lays);
+    // Moved before the play order is read: a change of key holds for the
+    // chords written after it, wherever they are played.
+    std::vector<parse::LyricsBlocks> views;
+    views.reserve(moves.size());
+    for (const auto& move : moves) {
+        views.push_back(
+            parse::parse_verses(layout::transpose_lyrics(lyrics, move), verse_order, suppress_titles));
+    }
+    // Moving chords never makes or takes a line; were it ever to, every
+    // output shows the chords as they sound rather than lines out of step.
+    if (views.size() > 1 && !same_lines(views.front(), views.back())) {
+        views.resize(1);
+        for (auto& lay : lays) {
+            lay.view = 0;
+        }
+    }
+    const parse::LyricsBlocks& blocks = views.front();
+    const auto steps = read_song(views, lays);
 
     std::vector<LayoutResult> out;
     out.reserve(lays.size());
@@ -759,10 +837,11 @@ LayoutResult compute_song_layout(
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order,
-    bool suppress_titles)
+    bool suppress_titles,
+    const SongChords& chords)
 {
-    return std::move(compute_song_layouts({&theme}, measurer, lyrics, verse_order, suppress_titles)
-                         .front());
+    return std::move(
+        compute_song_layouts({&theme}, measurer, lyrics, verse_order, suppress_titles, chords).front());
 }
 
 std::vector<int> row_to_slide(const LayoutResult& layout)

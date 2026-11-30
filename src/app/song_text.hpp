@@ -78,6 +78,9 @@ public:
     /// Whether the first line of ``lyrics`` has a chord (layout::has_chords;
     /// a forced break, ``[---][---]``, is not one).
     Q_INVOKABLE [[nodiscard]] static bool firstLineHasChord(const QString& lyrics);
+    /// What a chord marker's text shows over the words (music::chord_label):
+    /// ``F#m7`` -> ``F♯m7``; text that is no chord name stays as written.
+    Q_INVOKABLE [[nodiscard]] static QString chordLabel(const QString& chord);
     /// ``topics`` with ``topic`` added, as a save stores them
     /// (model::normalize_song_topics): tidied, a repeat in any case left out,
     /// no more than a song may have.

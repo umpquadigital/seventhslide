@@ -471,7 +471,7 @@ bool SyncEngine::apply_change(const Change& change, const Origin& origin)
             next.versions[field] = version;
             const bool mine =
                 pending && current && field_of(current_form, field) != field_of(shared_doc, field);
-            if (keeps_both && !copy) {
+            if (keeps_both && !copy && !db::latest_wins(table, field)) {
                 const auto& incoming = field_of(incoming_form, field);
                 if (mine && field_of(current_form, field) != incoming) {
                     // This computer's change wins when it is sent: the

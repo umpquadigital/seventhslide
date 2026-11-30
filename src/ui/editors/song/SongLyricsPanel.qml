@@ -311,14 +311,26 @@ Item {
             Layout.fillWidth: true
             title: qsTr("Lyrics")
             text: qsTr("Write the song’s verses here, and set the order they are shown in.")
-            tools: SegmentedControl {
-                options: [qsTr("Guided"), qsTr("XML")]
-                current: panel.dialog.lyricsMode === "raw" ? 1 : 0
-                onChosen: function (index) {
-                    panel.clearFieldFocus()
-                    panel.dialog.setLyricsMode(index === 1 ? "raw" : "guided")
+            // The chords here are always as written; when they are played
+            // moved, a word on it before Guided / XML.
+            tools: [
+                Text {
+                    objectName: "chordsNote"
+                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    visible: panel.dialog.chordsNote.length > 0
+                    text: panel.dialog.chordsNote
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontSmall
+                },
+                SegmentedControl {
+                    options: [qsTr("Guided"), qsTr("XML")]
+                    current: panel.dialog.lyricsMode === "raw" ? 1 : 0
+                    onChosen: function (index) {
+                        panel.clearFieldFocus()
+                        panel.dialog.setLyricsMode(index === 1 ? "raw" : "guided")
+                    }
                 }
-            }
+            ]
         }
 
         SongTitleOrder {

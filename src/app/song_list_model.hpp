@@ -5,10 +5,13 @@
 // The search finds a song by its title, authors, a songbook's name, number or
 // tune, one of its topics, its key, or a line of its lyrics; titles that match come
 // first, then the other fields, then lyrics, each by title (a search that
-// reads as a key, "G" or "key Bb", lists the songs in that key before all of
-// them). A song found only by its lyrics names the line in ``matchedLine``.
+// reads as a key, "G" or "key Bb", lists the songs played in that key before
+// all of them, then those written in it though played in another; a key of
+// two names is found by either). A song found only by its lyrics names the
+// line in ``matchedLine``.
 
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/music/key.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
@@ -99,8 +102,13 @@ private:
         QStringList songbooks_folded;
         /// The names of the songbooks it is in, as written.
         QStringList songbook_names;
-        /// The key as the search compares it (``Bb``, ``f#m``), or "".
+        /// The Key field as the search compares it as text (``bb``, ``f#m``),
+        /// or "": what finds a Key that names no key.
         QString key;
+        /// The key it is written in (its Key field), and played in
+        /// (``layout::playing_key``), where the Key field names one.
+        std::optional<music::Key> written;
+        std::optional<music::Key> played;
         /// The lyric lines as shown (no section headers, chords or markup).
         QStringList lyric_lines;
         /// ``lyric_lines`` folded and joined by spaces, and where each line

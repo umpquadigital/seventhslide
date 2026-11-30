@@ -48,10 +48,12 @@ this in CI, so if you change the list, change it there and here together.
 
 1. `util`: strings, files, errors and other helpers that every module may
    use. It includes no other module.
-2. `json`, `geom`, `platform`, `media`, `crypto`: helpers with no project
-   dependencies. `platform/paths` uses only `std::filesystem`. `crypto` is
-   the only place that calls OpenSSL. It covers signing keys, SHA-256 and the
-   passphrase-locked box.
+2. `json`, `geom`, `platform`, `media`, `crypto`, `music`: helpers with no
+   project dependencies. `platform/paths` uses only `std::filesystem`.
+   `crypto` is the only place that calls OpenSSL. It covers signing keys,
+   SHA-256 and the passphrase-locked box. `music` reads chord names and keys,
+   spells notes for a key, moves chords up or down and guesses a song's key;
+   every rule about what a chord is lives there.
 3. `fonts`, `library` and `update`. `fonts` reads font files and works out
    which file a family name refers to. `library` is the registry of
    libraries on disk, along with each library's output destinations and its

@@ -114,9 +114,16 @@ TEST_CASE("chord lines are told from words and set into them", "[parse][song_imp
     CHECK(is_chord_line("  Ebmaj7  C#m7/G#  Gsus4  N.C.  "));
     CHECK(is_chord_line("| G | Am |"));
     CHECK(is_chord_line("Bb  F/A  Gm7  E\xE2\x99\xAD"));
+    CHECK(is_chord_line("C6/9  (G)  Cmi7  Dsus4add9"));
     CHECK_FALSE(is_chord_line("Amazing grace"));
     CHECK_FALSE(is_chord_line("A band of angels"));
     CHECK_FALSE(is_chord_line("Be"));
+    CHECK_FALSE(is_chord_line("C/  G"));
+    CHECK(is_chord_line("CMaj7  Bbo7  Ebma7  Cmaj7(#11,13)"));
+    // Words that look like chord names, with a comma, or a lone o, are words.
+    CHECK_FALSE(is_chord_line("G, C, D"));
+    CHECK_FALSE(is_chord_line("Go go go"));
+    CHECK_FALSE(is_chord_line("Do"));
     CHECK_FALSE(is_chord_line("|  |"));
 
     CHECK(chords_over_words("D       G  D", "Be Thou my Vision") == "[D]Be Thou [G]my [D]Vision");
@@ -307,6 +314,54 @@ TEST_CASE("ChordPro sections, repeats and metadata", "[parse][song_import]")
     CHECK(imported.warnings == std::vector<std::string>{"Dropped tabs and chord grids"});
 }
 
+TEST_CASE("ChordPro's capo and transpose set how the song is played", "[parse][song_import]")
+{
+    const auto file = read_song_bytes(
+        "x.cho", "{t: Moved}\n{key: G}\n{capo: 3rd fret}\n{transpose: 14}\n[G]Words\n"
+                 "{transpose: 1}\n[C]More\n");
+    REQUIRE(file.songs.size() == 1);
+    const auto& imported = file.songs[0];
+    CHECK(imported.song.capo == 3);
+    CHECK(imported.song.transpose == 2);
+    // The chords stay as written, and a move part way through is not made.
+    CHECK(imported.song.lyrics.find("[G]Words") != std::string::npos);
+    CHECK(imported.song.lyrics.find("[C]More") != std::string::npos);
+    CHECK(imported.song.comments.empty());
+    CHECK(imported.warnings == std::vector<std::string>{"Played as written: a {transpose} part way through"});
+
+    // A capo that names no fret is kept as a note.
+    const auto odd = read_song_bytes("x.cho", "{t: Odd}\n{capo: none}\n{transpose: up}\nWords\n");
+    REQUIRE(odd.songs.size() == 1);
+    CHECK(odd.songs[0].song.capo == 0);
+    CHECK(odd.songs[0].song.transpose == 0);
+    CHECK(odd.songs[0].song.comments == "Capo: none");
+    CHECK(odd.songs[0].warnings.empty());
+}
+
+TEST_CASE("A ChordPro key part way through is a change of key", "[parse][song_import]")
+{
+    const auto file = read_song_bytes(
+        "x.cho", "{t: Up}\n{key: G}\n[G]Words\n\n{key: A}\n{soc}\n[A]Higher\n[E]still\n{eoc}\n"
+                 "{key: somewhere}\n{key: A}\n[D]Last\n{key: Bb}\n[Bb]Top\n{key: A#}\n[A#]Same\n");
+    REQUIRE(file.songs.size() == 1);
+    const auto& song = file.songs[0].song;
+    CHECK(song.key == "G");
+    // On the next line of words, whatever comes between. One naming the key
+    // already in force (A#, after Bb) is no change, and what names no key is
+    // kept as a note.
+    CHECK(song.lyrics.find("[=A][A]Higher\n[E]still") != std::string::npos);
+    CHECK(song.lyrics.find("\n[D]Last\n[=Bb][Bb]Top\n[A#]Same") != std::string::npos);
+    CHECK(song.lyrics.find("[=s") == std::string::npos);
+    CHECK(song.comments == "Key: somewhere");
+    CHECK(file.songs[0].warnings.empty());
+
+    // Before the words, the first is the song's and a second changes nothing.
+    const auto twice = read_song_bytes("x.cho", "{t: Twice}\n{key: G}\n{key: A}\n[G]Words\n");
+    REQUIRE(twice.songs.size() == 1);
+    CHECK(twice.songs[0].song.key == "G");
+    CHECK(twice.songs[0].song.lyrics.find("[=") == std::string::npos);
+}
+
 TEST_CASE("ChordPro without a title takes the first line of words", "[parse][song_import]")
 {
     const auto file = read_song_bytes("x.cho", "{key: A}\n[A]Hallelu[E]jah!\nPraise him\n");
@@ -342,6 +397,122 @@ TEST_CASE("OpenSong lyrics, chords and properties", "[parse][song_import]")
     CHECK(song.topics == std::vector<std::string>{"Light", "Guidance", "Lord"});
     CHECK(song.songbooks == std::vector<seventhslide::model::SongbookEntry>{{"Hymnal", "452", {}}});
     CHECK(song.comments == "Also known as: Slane");
+    CHECK(song.capo == 2);
+}
+
+TEST_CASE("A capo value names a fret a capo goes on", "[parse][song_import]")
+{
+    using seventhslide::parse::capo_fret_named;
+    CHECK(capo_fret_named("3") == 3);
+    CHECK(capo_fret_named(" 3rd fret ") == 3);
+    CHECK(capo_fret_named("0") == 0);
+    CHECK(capo_fret_named("11") == 11);
+    CHECK_FALSE(capo_fret_named("12"));
+    CHECK_FALSE(capo_fret_named("-1"));
+    CHECK_FALSE(capo_fret_named("high"));
+    CHECK_FALSE(capo_fret_named(""));
+}
+
+TEST_CASE("An OpenSong capo that names no fret is kept as a note", "[parse][song_import]")
+{
+    const auto read = [](std::string_view capo) {
+        const auto file = read_song_bytes(
+            "song", "<?xml version=\"1.0\"?><song><title>T</title><capo print=\"false\">"
+                        + std::string(capo) + "</capo><lyrics>[V1]\n Words</lyrics></song>");
+        REQUIRE(file.songs.size() == 1);
+        return file.songs[0].song;
+    };
+    CHECK(read("3").capo == 3);
+    CHECK(read("").capo == 0);
+    CHECK(read("").comments.empty());
+    const auto odd = read("high");
+    CHECK(odd.capo == 0);
+    CHECK(odd.comments == "Capo: high");
+    CHECK(read("40").comments == "Capo: 40");
+}
+
+TEST_CASE("OpenLP's key at the start of the words fills the Key field", "[parse][song_import]")
+{
+    const auto imported = read_one("openlp_key_marker.xml", SongFormat::OpenLyrics);
+    const auto& song = imported.song;
+    CHECK(song.key == "G");
+    // A later one is a change of key, and stays in the words.
+    CHECK(song.lyrics
+          == "---[Verse:1]---\n"
+             "[G]Come Thou fount of [C]every [G]blessing\n\n"
+             "---[Verse:2]---\n"
+             "[=A][A]Here I raise my [D]Ebenezer");
+    CHECK(imported.warnings == std::vector<std::string>{"Key G taken from [=G] in the words"});
+}
+
+TEST_CASE("A key at the start of the words is the song's key", "[parse][song_import]")
+{
+    // OpenLyrics, the chords as OpenLP writes them.
+    const auto read_file = [](std::string_view properties, std::string_view verses, bool crlf = false) {
+        std::string xml = "<?xml version=\"1.0\"?>\n<song xmlns=\"http://openlyrics.info/namespace/2009/song\" "
+                          "version=\"0.8\">\n<properties><titles><title>T</title></titles>"
+                          + std::string(properties) + "</properties>\n<lyrics>" + std::string(verses)
+                          + "</lyrics>\n</song>\n";
+        if (crlf) {
+            std::string out;
+            for (const char c : xml) {
+                out += c == '\n' ? std::string("\r\n") : std::string(1, c);
+            }
+            xml = out;
+        }
+        return read_song_bytes("song.xml", xml);
+    };
+    const auto read = [&](std::string_view properties, std::string_view lines, bool crlf = false) {
+        const auto file = read_file(properties, "<verse name=\"v1\"><lines>" + std::string(lines)
+                                                    + "</lines></verse><verse name=\"v2\"><lines>More</lines></verse>",
+                                    crlf);
+        INFO(file.error);
+        REQUIRE(file.songs.size() == 1);
+        return file.songs[0];
+    };
+
+    // The same key: nothing to say.
+    const auto same = read("<key>G</key>", "<chord name=\"=G\"/> <chord name=\"G\"/>Words");
+    CHECK(same.song.key == "G");
+    CHECK(same.song.lyrics == "---[Verse:1]---\n[G]Words\n\n---[Verse:2]---\nMore");
+    CHECK(same.warnings.empty());
+    CHECK(read("<key>G major</key>", "<chord name=\"=G\"/>Words").warnings.empty());
+
+    // Another: the marker moves with the chords, so it is what they are in.
+    const auto other = read("<key>A</key>", "<chord name=\"=G\"/>Words");
+    CHECK(other.song.key == "G");
+    CHECK(other.warnings == std::vector<std::string>{"Key G taken from [=G] in the words, not A"});
+
+    // A line of its own goes with it; Windows line ends are no different.
+    for (const bool crlf : {false, true}) {
+        const auto alone = read("", "<chord name=\"=Bbm\"/><br/>Words", crlf);
+        CHECK(alone.song.key == "Bbm");
+        CHECK(alone.song.lyrics == "---[Verse:1]---\nWords\n\n---[Verse:2]---\nMore");
+    }
+
+    // A verse of its own goes, and leaves the order.
+    const auto verse = read_file("<verseOrder>v1 v2 v1</verseOrder>",
+                                 "<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>"
+                                 "<verse name=\"v2\"><lines>More</lines></verse>");
+    REQUIRE(verse.songs.size() == 1);
+    CHECK(verse.songs[0].song.key == "D");
+    CHECK(verse.songs[0].song.lyrics == "---[Verse:2]---\nMore");
+    CHECK(verse.songs[0].song.verse_order == "v2");
+
+    // A song with nothing else has no words.
+    const auto empty = read_file("", "<verse name=\"v1\"><lines><chord name=\"=D\"/></lines></verse>");
+    CHECK(empty.error == "No lyrics found");
+
+    // What names no key stays.
+    const auto odd = read("", "<chord name=\"=x\"/>Words");
+    CHECK(odd.song.key.empty());
+    CHECK(odd.song.lyrics == "---[Verse:1]---\n[=x]Words\n\n---[Verse:2]---\nMore");
+    CHECK(odd.warnings.empty());
+
+    // Only OpenLyrics: another format's brackets are its own.
+    const auto chordpro = read_song_bytes("x.cho", "{title: T}\n[=G]Words\n");
+    REQUIRE(chordpro.songs.size() == 1);
+    CHECK(chordpro.songs[0].song.key.empty());
 }
 
 TEST_CASE("SongSelect .usr in Windows-1252 with sections named in German", "[parse][song_import]")

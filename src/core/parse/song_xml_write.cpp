@@ -15,6 +15,7 @@
 #include <ctime>
 #include <map>
 #include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -383,6 +384,11 @@ void write_properties(pugi::xml_node song_node, const model::Song& song)
         if (!songbook.entry.empty()) {
             book.append_attribute("entry") = songbook.entry.c_str();
         }
+    }
+    // The chords stay as written; other programs move them as the song does.
+    // OpenLyrics has no capo, so it stays here.
+    if (song.transpose != 0) {
+        append_text_child(properties, "transposition", std::to_string(song.transpose));
     }
     append_text_child(properties, "key", song.key);
     append_text_child(properties, "verseOrder", verse_order_names(song.verse_order));

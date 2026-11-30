@@ -68,6 +68,7 @@ TEST_CASE("the element model places the song body", "[theme][elements][projectio
     lyrics->body.active_line.bold = false;
     lyrics->body.show_chords = true;
     lyrics->body.chords = {.size_pct = 90, .gap_pct = 20, .color = "#00ccff"};
+    lyrics->body.chord_shapes = seventhslide::theme::ChordShapes::Capo;
 
     const auto theme = resolved(with_design(set));
     const auto& song = theme.song;
@@ -96,6 +97,7 @@ TEST_CASE("the element model places the song body", "[theme][elements][projectio
     REQUIRE(others.color == "#404040");
     REQUIRE(song.show_chords);
     REQUIRE(song.chords == lyrics->body.chords);
+    REQUIRE(song.chord_shapes == seventhslide::theme::ChordShapes::Capo);
     REQUIRE(song.shown);
 }
 

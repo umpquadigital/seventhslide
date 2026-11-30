@@ -48,6 +48,11 @@ add_library(seventhslide_core STATIC
     media/media_player.cpp
     media/ytdlp.cpp
 
+    music/chord.cpp
+    music/key.cpp
+    music/note.cpp
+    music/transpose.cpp
+
     crypto/encoding.cpp
     crypto/password_box.cpp
     crypto/random.cpp
@@ -115,6 +120,7 @@ add_library(seventhslide_core STATIC
     layout/qt_font_faces.cpp
     layout/qt_text_measurer.cpp
     layout/slide_grouper.cpp
+    layout/song_key.cpp
     layout/text_measurer.cpp
     layout/word_wrap.cpp
 

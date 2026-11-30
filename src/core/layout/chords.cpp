@@ -1,6 +1,11 @@
 #include "seventhslide/layout/chords.hpp"
 
 #include "seventhslide/layout/word_wrap.hpp"
+#include "seventhslide/music/chord.hpp"
+#include "seventhslide/music/key.hpp"
+#include "seventhslide/music/note.hpp"
+#include "seventhslide/music/transpose.hpp"
+#include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -19,7 +24,7 @@ namespace {
     cell.syllable = std::move(syllable);
     cell.style = style;
     if (chord) {
-        cell.chord = format_chord_accidentals(*chord);
+        cell.chord = music::chord_label(*chord);
     }
     return cell;
 }
@@ -272,6 +277,103 @@ std::string strip_chords(std::string_view text)
     return out;
 }
 
+std::vector<music::Chord> chords_in(std::string_view text)
+{
+    std::vector<music::Chord> out;
+    for (std::size_t open = text.find('['); open != std::string_view::npos; open = text.find('[', open + 1)) {
+        const auto close = text.find(']', open + 1);
+        if (close == std::string_view::npos) {
+            break;
+        }
+        if (auto chord = music::parse_chord(text.substr(open + 1, close - open - 1))) {
+            out.push_back(std::move(*chord));
+        }
+        open = close;
+    }
+    return out;
+}
+
+namespace {
+
+/// ``text``, one line, with its chords moved as ``transpose_lyrics`` moves
+/// them, onto ``out``; ``t`` is left written in the key of the last change
+/// of key in it, what the next line's chords are moved from.
+void move_chord_marks(std::string_view text, music::Transposition& t, std::string& out)
+{
+    if (music::pitch_mod(t.semitones) == 0 || !has_chords(text)) {
+        out += text;
+        return;
+    }
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '[') {
+            const auto close = text.find(']', i + 1);
+            if (close != std::string_view::npos) {
+                const auto marker = text.substr(i + 1, close - i - 1);
+                out += '[';
+                if (const auto key = music::key_change_named(marker)) {
+                    out += music::key_change_text(music::transposed_key(*key, t.semitones, t.spelling));
+                    t.written = key;
+                } else {
+                    out += music::transpose_chord_text(marker, t);
+                }
+                out += ']';
+                i = close + 1;
+                continue;
+            }
+        }
+        out.push_back(text[i]);
+        ++i;
+    }
+}
+
+}  // namespace
+
+std::string transpose_lyrics(std::string_view lyrics, const music::Transposition& t)
+{
+    if (music::pitch_mod(t.semitones) == 0) {
+        return std::string(lyrics);
+    }
+    auto moving = t;
+    std::string out;
+    out.reserve(lyrics.size() + 16);
+    std::size_t at = 0;
+    while (at <= lyrics.size()) {
+        const auto end = lyrics.find('\n', at);
+        const auto line = lyrics.substr(at, end == std::string_view::npos ? std::string_view::npos
+                                                                          : end - at);
+        if (parse::is_verse_header(line)) {
+            out += line;
+        } else {
+            move_chord_marks(line, moving, out);
+        }
+        if (end == std::string_view::npos) {
+            break;
+        }
+        out += '\n';
+        at = end + 1;
+    }
+    return out;
+}
+
+std::string without_key_changes(std::string_view text)
+{
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '[') {
+            const auto close = text.find(']', i + 1);
+            if (close != std::string_view::npos
+                && music::key_change_named(text.substr(i + 1, close - i - 1))) {
+                i = close + 1;
+                continue;
+            }
+        }
+        out.push_back(text[i]);
+        ++i;
+    }
+    return out;
+}
+
 std::string lyric_without_chords(std::string_view raw_line)
 {
     std::string s = strip_chords(raw_line);
@@ -402,22 +504,6 @@ std::string put_chord_marks(std::string_view markup, const std::vector<ChordMark
         last.back().text += marker(sorted[next++]);
     }
     return model::format_markup_lines(lines);
-}
-
-std::string format_chord_accidentals(std::string_view chord)
-{
-    std::string out;
-    out.reserve(chord.size() * 3);
-    for (char c : chord) {
-        if (c == 'b') {
-            out += "\u266D";  // ♭
-        } else if (c == '#') {
-            out += "\u266F";  // ♯
-        } else {
-            out.push_back(c);
-        }
-    }
-    return out;
 }
 
 ChordLine parse_chord_line(std::string_view line)

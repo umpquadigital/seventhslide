@@ -5,6 +5,8 @@
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/service_repository.hpp"
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/music/key.hpp"
+#include "seventhslide/music/transpose.hpp"
 
 #include <array>
 #include <cstdint>
@@ -44,6 +46,9 @@ constexpr std::array k_song_columns{
     SongColumn{QLatin1StringView("ccli_song_number")},
     SongColumn{QLatin1StringView("show_copyright")},
     SongColumn{QLatin1StringView("key")},
+    SongColumn{QLatin1StringView("transpose")},
+    SongColumn{QLatin1StringView("capo")},
+    SongColumn{QLatin1StringView("play_spelling")},
     SongColumn{QLatin1StringView("meter")},
     SongColumn{QLatin1StringView("topics")},
     SongColumn{QLatin1StringView("comments"), Reads::All},
@@ -114,6 +119,10 @@ model::Song song_from_query(QSqlQuery& q)
     song.ccli_song_number = next().toStdString();
     song.show_copyright = q.value(at++).toInt() != 0;
     song.key = next().toStdString();
+    // Kept as a song keeps them, whatever a computer it synced with wrote.
+    song.transpose = music::transpose_amount(q.value(at++).toInt());
+    song.capo = music::capo_fret(q.value(at++).toInt());
+    song.play_spelling = music::play_spelling_for(song.transpose, music::spelling_named(next().toStdString()));
     song.meter = next().toStdString();
     const auto topics = parse_json_text(next(), nlohmann::json::array());
     song.topics = model::normalize_song_topics(json::strings_in(topics));
@@ -134,6 +143,10 @@ void bind_song_columns(QSqlQuery& q, const model::Song& song)
     q.addBindValue(QString::fromStdString(song.ccli_song_number));
     q.addBindValue(song.show_copyright ? 1 : 0);
     q.addBindValue(QString::fromStdString(song.key));
+    q.addBindValue(music::transpose_amount(song.transpose));
+    q.addBindValue(music::capo_fret(song.capo));
+    q.addBindValue(QString::fromUtf8(
+        music::spelling_name(music::play_spelling_for(song.transpose, song.play_spelling))));
     q.addBindValue(QString::fromStdString(song.meter));
     q.addBindValue(json_to_qstring(nlohmann::json(model::normalize_song_topics(song.topics))));
     q.addBindValue(QString::fromStdString(song.comments));

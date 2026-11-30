@@ -184,6 +184,30 @@ TEST_CASE("A song's songbook tokens name the book", "[layout][overlay]")
     CHECK(substitute_variables("{-songbooks}\n{song-title}", none) == "Amazing Grace");
 }
 
+TEST_CASE("A song's key tokens say the key it is played in, as written and its capo",
+          "[layout][overlay]")
+{
+    seventhslide::model::Song song;
+    song.title = "It Is Well";
+    song.key = "C";
+    song.transpose = 3;
+    song.capo = 1;
+    const auto values = song_token_values(song_template_vars(song));
+    CHECK(values.at("key") == "E♭");
+    CHECK(values.at("written-key") == "C");
+    CHECK(values.at("capo") == "1");
+    CHECK(substitute_variables("Key of {key} (written in {written-key})\nCapo {-capo}", values)
+          == "Key of E♭ (written in C)\nCapo 1");
+
+    // No capo: empty, so a line that asks for it goes.
+    song.capo = 0;
+    song.transpose = 0;
+    const auto plain = song_token_values(song_template_vars(song));
+    CHECK(plain.at("key") == "C");
+    CHECK(plain.at("capo").empty());
+    CHECK(substitute_variables("{song-title}\nCapo {-capo}", plain) == "It Is Well");
+}
+
 TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][overlay]")
 {
     const auto names =
@@ -197,6 +221,8 @@ TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][ove
         "tune:Psalter",
         "authors",
         "key",
+        "written-key",
+        "capo",
         "meter",
         "copyright",
         "ccli-number",

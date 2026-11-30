@@ -209,6 +209,17 @@ struct ElementConditions {
 /// True when ``when`` is satisfied by ``cond``.
 [[nodiscard]] bool condition_met(ShowWhen when, const ElementConditions& cond) noexcept;
 
+/// Which chords a Lyrics box shows: those the song sounds in, or the shapes
+/// a guitarist plays with the song's capo (G shapes for a song in A with a
+/// capo on 2), for a musicians' screen.
+enum class ChordShapes {
+    Sounding,
+    Capo,
+};
+
+[[nodiscard]] std::string_view to_string(ChordShapes shapes) noexcept;
+[[nodiscard]] ChordShapes chord_shapes_from_string(std::string_view s) noexcept;
+
 /// What follow-lines paints the lines other than the active one in.
 inline constexpr std::string_view k_default_dim_color = "#888888";
 
@@ -228,6 +239,8 @@ struct BodyOptions {
     bool show_chords = false;
     /// How chords look when they are shown.
     layout::ChordStyle chords;
+    /// Which chords are shown.
+    ChordShapes chord_shapes = ChordShapes::Sounding;
 
     // BibleText
     bool verse_numbers = false;

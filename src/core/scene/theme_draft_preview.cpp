@@ -3,9 +3,11 @@
 #include "seventhslide/build/bible_layout.hpp"
 #include "seventhslide/build/song_layout.hpp"
 #include "seventhslide/layout/chords.hpp"
+#include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/output_config.hpp"
 #include "seventhslide/model/rich_text.hpp"
+#include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
@@ -33,6 +35,11 @@ constexpr std::string_view k_sample_song_lyrics =
     "Halle[Em]lujah! [D]Christ is [G]King!\n"
     "We have this hope, this faith and God's great love.\n"
     "We are united in Christ.\n";
+
+/// The sample song is in G, with a capo on 5: a theme that shows capo shapes
+/// previews them, D shapes.
+constexpr std::string_view k_sample_song_key = "G";
+constexpr int k_sample_song_capo = 5;
 
 // Revelation 14:6-7, New King James Version. Two verses, so a theme that runs
 // verses on together previews that way.
@@ -80,7 +87,7 @@ void append_plain_line(SceneTextContent& content,
     while (!rest.empty()) {
         const auto nl = rest.find('\n');
         const auto line = rest.substr(0, nl);
-        if (!line.empty() && !line.starts_with("---[")) {
+        if (!line.empty() && !parse::is_verse_header(line)) {
             lines.push_back(layout::lyric_without_chords(line));
         }
         rest = nl == std::string_view::npos ? std::string_view{} : rest.substr(nl + 1);
@@ -126,8 +133,13 @@ void append_plain_line(SceneTextContent& content,
         theme.behavior.follow_lines = 1;
     }
 
-    const auto layout =
-        build::compute_song_layout(theme, measurer, k_sample_song_lyrics, "v1");
+    model::Song sample;
+    sample.key = std::string(k_sample_song_key);
+    sample.capo = k_sample_song_capo;
+    sample.lyrics = std::string(k_sample_song_lyrics);
+    const build::SongChords chords{layout::song_transposition(sample),
+                                   layout::capo_shapes_transposition(sample)};
+    const auto layout = build::compute_song_layout(theme, measurer, k_sample_song_lyrics, "v1", false, chords);
 
     // First content slide (skip a title slide if present).
     std::size_t group_i = 0;

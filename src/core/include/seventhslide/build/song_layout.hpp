@@ -6,6 +6,7 @@
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/slide_grouper.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
+#include "seventhslide/music/transpose.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
 
 #include <string>
@@ -26,9 +27,11 @@ struct LayoutLine {
     int extra_px = 0;
     bool evenable = false;
     bool is_title = false;
-    /// ``text`` with its chords, when it has some (a part of a split line,
-    /// its own words' chords). Kept whether or not this output shows chords
-    /// (Save as Freeform reads it).
+    /// ``text`` with its chords as they sound, when it has some (a part of a
+    /// split line, its own words' chords): kept whether or not this output
+    /// shows chords, and as they sound though it shows capo shapes, as the
+    /// line list and Save as Freeform read it whichever output a row's line
+    /// is taken from.
     std::string chord_text;
     /// Present when ``show_chords`` and the source line had markers: the
     /// chords over ``text``. Paint wraps them to the box
@@ -67,6 +70,15 @@ struct LayoutResult {
 /// the slide of the row before it (the first slide before any).
 [[nodiscard]] std::vector<int> row_to_slide(const LayoutResult& layout);
 
+/// How a song's chords are shown: as it sounds (``layout::song_transposition``)
+/// and, on an output whose theme shows capo shapes, as the shapes played with
+/// its capo (``layout::capo_shapes_transposition``). With no capo they are
+/// the same.
+struct SongChords {
+    music::Transposition sounding;
+    music::Transposition capo_shapes;
+};
+
 /**
  * Lay a song out on several outputs at once, one result per output in order.
  *
@@ -75,18 +87,29 @@ struct LayoutResult {
  * one, two on another). A line too tall for some output's box, at any size that
  * output draws it at, is split into parts that fit every output that cannot
  * show it whole; an output with room shows it whole and holds it across the
- * parts' rows. Each line is read and tokenised once.
+ * parts' rows. Each line is read and tokenised once for each way the outputs
+ * show its chords.
  *
  * Applies ``balance_wrapped_lines`` when enabled. Theme title prepend remains a
  * separate post-pass. Virtual ``t1`` from ``suppress_titles`` is included.
  * ``measurer`` supplies advance widths; line-height uses ``css_line_height_px``.
+ *
+ * Every chord in ``lyrics`` is moved as ``chords`` says before any line is
+ * measured - as it sounds, or as capo shapes on an output whose Lyrics box
+ * shows those (``theme::ChordShapes``) - so a line's chord rows, its wrapping
+ * and its slide are those of the chords it shows. They are moved in the order
+ * they are written, so a change of key (``[=D]``) holds for the chords written
+ * after it wherever they are played; no slide shows the change itself, and a
+ * line with nothing else takes no row. ``lyrics`` itself, the chords as
+ * written, is left as it is.
  */
 [[nodiscard]] std::vector<LayoutResult> compute_song_layouts(
     const std::vector<const theme::ResolvedTheme*>& themes,
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order = {},
-    bool suppress_titles = false);
+    bool suppress_titles = false,
+    const SongChords& chords = {});
 
 /// ``compute_song_layouts`` for one output.
 [[nodiscard]] LayoutResult compute_song_layout(
@@ -94,7 +117,8 @@ struct LayoutResult {
     layout::ITextMeasurer& measurer,
     std::string_view lyrics,
     std::string_view verse_order = {},
-    bool suppress_titles = false);
+    bool suppress_titles = false,
+    const SongChords& chords = {});
 
 /**
  * True when ``line_index`` follows ``prev_line_index`` across a verse boundary

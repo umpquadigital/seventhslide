@@ -136,7 +136,10 @@ CREATE TABLE songs (
     comments TEXT NOT NULL DEFAULT '',
     uid TEXT,
     songbooks TEXT NOT NULL DEFAULT '[]',
-    meter TEXT NOT NULL DEFAULT ''
+    meter TEXT NOT NULL DEFAULT '',
+    transpose INTEGER NOT NULL DEFAULT 0,
+    capo INTEGER NOT NULL DEFAULT 0,
+    play_spelling TEXT NOT NULL DEFAULT ''
 )
 )SQL");
     db.exec("CREATE INDEX idx_songs_title ON songs(title COLLATE NOCASE)");
