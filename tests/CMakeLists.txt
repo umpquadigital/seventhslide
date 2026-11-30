@@ -326,6 +326,7 @@ seventhslide_add_tests(app APP
         test_song_text.cpp
         test_songbook_list_model.cpp
         test_srt_destination.cpp
+        test_startup_check.cpp
         test_text_offsets.cpp
         test_theme_assets.cpp
         test_throttle.cpp

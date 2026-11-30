@@ -9,6 +9,7 @@
 #include "remote_controller.hpp"
 #include "sync_controller.hpp"
 #include "session_facade.hpp"
+#include "startup_check.hpp"
 #include "ui_font.hpp"
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
 #include "webengine_renderer.hpp"
@@ -73,6 +74,13 @@ int main(int argc, char* argv[])
     // defaults (en_US.UTF-8) make mpv refuse to initialize and video load fails.
     std::setlocale(LC_NUMERIC, "C");
 
+    // --startup-check (startup_check.hpp): this start, the operator's, said
+    // to have worked or not once the window has drawn.
+    const bool checking = seventhslide::app::asks_for_startup_check(argc, argv);
+    if (checking) {
+        seventhslide::app::keep_critical_messages();
+    }
+
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
     // Web pages on the outputs: Qt WebEngine sets up before the application.
     seventhslide::app::initialize_web_engine();
@@ -93,6 +101,10 @@ int main(int argc, char* argv[])
     // mpv readies its libraries on the thread that makes its cores, so the
     // first video starts as soon as later ones do.
     seventhslide::render::MpvMediaPlayer::warm_up();
+    std::unique_ptr<seventhslide::app::StartupCheck> check;
+    if (checking) {
+        check = std::make_unique<seventhslide::app::StartupCheck>(std::chrono::seconds(60));
+    }
 
     // gtk3/GNOME platform theme stamps Cantarell/Adwaita onto the app font
     // during QGuiApplication construction. Pin chrome to a compact stack so
@@ -104,6 +116,9 @@ int main(int argc, char* argv[])
     // only Qt's OpenSSL backend, and Qt keeps to the first one used.
     if (!seventhslide::link::use_openssl_tls()) {
         qWarning("Qt has no OpenSSL TLS backend: sync cannot connect to other computers");
+        if (check) {
+            check->add_problem(QStringLiteral("Qt has no OpenSSL TLS backend"));
+        }
     }
 
     QGuiApplication::setApplicationName(QStringLiteral("SeventhSlide"));
@@ -169,6 +184,9 @@ int main(int argc, char* argv[])
             session, seventhslide::app::SyncController::Options{paths.data_dir()});
     } catch (const std::exception& ex) {
         std::cerr << "Sync is off: " << ex.what() << '\n';
+        if (check) {
+            check->add_problem(QStringLiteral("Sync is off (why is above)"));
+        }
     }
 
     // A library that will not open is reported, never papered over: the shell
@@ -184,6 +202,9 @@ int main(int argc, char* argv[])
             std::cerr << "Failed to open library database at "
                       << seventhslide::library::database_file(std::filesystem::path{root}) << ": "
                       << session.databaseError().toStdString() << '\n';
+        }
+        if (check) {
+            check->add_problem(QStringLiteral("No library opened: ") + session.databaseError());
         }
     }
     // The active style profile mirrors the live assignment tables - flush on exit.
@@ -228,10 +249,17 @@ int main(int argc, char* argv[])
                          }
                      });
 
+    if (check) {
+        check->watch_engine(engine);
+    }
     engine.loadFromModule("SeventhSlide", "Main");
 
     if (engine.rootObjects().isEmpty()) {
         std::cerr << "Failed to load QML module SeventhSlide/Main\n";
+        if (check) {
+            check->add_problem(QStringLiteral("The window did not load"));
+            check->finish();
+        }
         return 1;
     }
 
@@ -244,11 +272,14 @@ int main(int argc, char* argv[])
     QTimer::singleShot(0, &app, [] { seventhslide::app::handle_mac_quit_events(); });
 #endif
     // Sound to this computer's speakers. Tests never make this call, so they
-    // run the mixer silently on its timer.
-    session.start_listen_device();
-    // A minute after starting, then once a day: a newer SeventhSlide on
-    // GitHub. Tests never make this call, so they never go online.
-    session.updates()->start();
+    // run the mixer silently on its timer. A minute after starting, then once
+    // a day: a newer SeventhSlide on GitHub. Tests never make this call, so
+    // they never go online. Nor does the startup check make either: it is
+    // about the window, on a computer that may have no sound device.
+    if (!check) {
+        session.start_listen_device();
+        session.updates()->start();
+    }
 
     // Audience windows are independent QQuickWindows. Closing the operator UI
     // would otherwise leave them open and keep the process alive
@@ -268,6 +299,13 @@ int main(int argc, char* argv[])
             QMetaObject::invokeMethod(QCoreApplication::instance(), &QCoreApplication::quit,
                                       Qt::QueuedConnection);
         });
+        if (check) {
+            check->watch_window(*win);
+        }
+    }
+    if (check) {
+        QObject::connect(check.get(), &seventhslide::app::StartupCheck::finished, &app,
+                         [](int code) { QCoreApplication::exit(code); }, Qt::QueuedConnection);
     }
 
     return app.exec();
