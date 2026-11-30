@@ -1224,17 +1224,10 @@ std::vector<Scene> scenes()
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                          set(dialog, "tab", QStringLiteral("authors"));
                          Shooter::settle(*ui.window());
-                         auto* page = qobject_cast<QQuickItem*>(
-                             seventhslide::test::qml_object(dialog, "SongDetailsPanel"));
                          auto* key_row = dialog->findChild<QQuickItem*>(QStringLiteral("playUp"));
-                         REQUIRE(page != nullptr);
                          REQUIRE(key_row != nullptr);
-                         auto* content = page->property("contentItem").value<QQuickItem*>();
-                         REQUIRE(content != nullptr);
-                         const qreal top = key_row->mapToItem(content, QPointF(0, 0)).y() - 120;
-                         const qreal most = std::max(0.0, page->property("contentHeight").toReal()
-                                                              - page->height());
-                         set(page, "contentY", std::clamp(top, 0.0, most));
+                         // The Music rows, the Key field over Play in.
+                         seventhslide::test::scrolled_to(key_row, 120);
                      }});
     }
     // Asked before the chords are written out in the key they are played in.

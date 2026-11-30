@@ -25,6 +25,10 @@ struct LyricsBlocks {
     [[nodiscard]] std::size_t size() const noexcept { return verses.size(); }
 };
 
+/// Whether ``line`` (without its line break) is a section header,
+/// ``---[Verse:1]---``, as ``parse_verses`` reads one.
+[[nodiscard]] bool is_verse_header(std::string_view line) noexcept;
+
 /// Parse ``---[Label]---`` lyrics (or plain blank-line verses) into ordered blocks.
 /// ``suppress_titles`` drops baked Title sections and turns ``t1`` order tokens into
 /// virtual empty verses (theme overlays replace them).

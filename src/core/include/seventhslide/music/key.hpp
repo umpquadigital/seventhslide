@@ -115,4 +115,13 @@ struct KeyGuess {
 /// suggestion only: a song can be in a key its chords do not show.
 [[nodiscard]] std::optional<KeyGuess> guess_key(std::span<const Chord> chords);
 
+/// The least share of a song's chords (``KeyGuess::fit``) that must belong
+/// to a key for it to be offered as the song's key.
+inline constexpr double k_suggest_fit = 0.5;
+
+/// The key ``chords`` suggest to someone filling in a song's key: what
+/// ``guess_key`` thinks, when at least ``k_suggest_fit`` of them belong to
+/// it; nullopt otherwise.
+[[nodiscard]] std::optional<Key> suggested_key(std::span<const Chord> chords);
+
 }  // namespace seventhslide::music

@@ -23,10 +23,6 @@ class SongKeys : public QObject {
 public:
     using QObject::QObject;
 
-    /// The least share of a song's chords that must belong to a key for the
-    /// editor to suggest it.
-    static constexpr double k_suggest_fit = 0.5;
-
     [[nodiscard]] static int maxCapo();
 
     /// A song with Key field ``key``, moved ``transpose`` semitones, a capo

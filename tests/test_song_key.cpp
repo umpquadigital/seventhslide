@@ -14,6 +14,7 @@ using seventhslide::layout::lyrics_as_played;
 using seventhslide::layout::playing_key;
 using seventhslide::layout::playing_key_text;
 using seventhslide::layout::song_transposition;
+using seventhslide::layout::transpose_to_match;
 using seventhslide::model::Song;
 using seventhslide::music::Spelling;
 using seventhslide::music::parse_key;
@@ -106,4 +107,29 @@ TEST_CASE("A song's chords are written out as they are played", "[layout][song_k
     auto plain = song_in("", -2);
     plain.lyrics = "---[Verse:1]---\r\n[E]Amazing [A]grace\r\n[B7]sound";
     CHECK(lyrics_as_played(plain) == "---[Verse:1]---\r\n[D]Amazing [G]grace\r\n[A7]sound");
+}
+
+// A service's copy keeps the key and chords it was added with; the library
+// song may since have been written out in another key.
+TEST_CASE("A copy of a song is moved to play in the key the library song does",
+          "[layout][song_key]")
+{
+    // Unchanged: the library's own move.
+    CHECK(transpose_to_match(song_in("G", 0), song_in("G", 2)) == 2);
+    // Rewritten from G +2 into A: the copy in G still goes up 2.
+    CHECK(transpose_to_match(song_in("G", 5), song_in("A", 0)) == 2);
+    CHECK(transpose_to_match(song_in("A", 0), song_in("G", 0)) == -2);
+    // A minor key is its relative major.
+    CHECK(transpose_to_match(song_in("G", 0), song_in("Em", 3)) == 3);
+    // No Key field: the key the chords suggest (E here).
+    CHECK(transpose_to_match(song_in("", 0), song_in("F#", 1)) == 3);
+    // Neither key known: the library's move as it is.
+    auto bare = song_in("", 0);
+    bare.lyrics = "---[Verse:1]---\nWords";
+    CHECK(transpose_to_match(bare, song_in("G", 4)) == 4);
+    CHECK(transpose_to_match(song_in("G", 0), [&] {
+              auto lib = bare;
+              lib.transpose = -3;
+              return lib;
+          }()) == -3);
 }

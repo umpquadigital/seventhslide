@@ -14,8 +14,10 @@
 
 #include <seventhslide/db/bible_lookup.hpp>
 #include <seventhslide/db/search_text.hpp>
+#include <seventhslide/layout/song_key.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>
@@ -758,10 +760,17 @@ try {
     out.insert(QStringLiteral("songId"), qml_id(item->song_id));
     out.insert(QStringLiteral("hasOverrides"), item->has_overrides());
     out.insert(QStringLiteral("canReset"), item->song_id.has_value());
-    // How the library plays it, for Reset; none once the song has gone.
+    // How the library plays it, for Reset; none once the song has gone. The
+    // copy keeps the key and chords it was added with, so its move is the
+    // one that plays it in the key the library song is played in now.
     std::optional<model::Song> library;
     if (item->song_id && song_repo_) {
         library = song_repo_->get(*item->song_id);
+    }
+    if (library) {
+        const int transpose = layout::transpose_to_match(item->song(), *library);
+        library->transpose = transpose;
+        library->play_spelling = music::play_spelling_for(transpose, library->play_spelling);
     }
     out.insert(QStringLiteral("libraryPlay"),
                library ? to_qml_fields(library->to_json(), k_song_play_fields) : QVariantMap{});

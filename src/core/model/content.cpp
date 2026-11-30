@@ -79,7 +79,7 @@ Song Song::from_json(const nlohmann::json& j)
     s.key = util::trim(str_or(j, "key"));
     s.transpose = music::transpose_amount(int_or(j, "transpose", 0));
     s.capo = music::capo_fret(int_or(j, "capo", 0));
-    s.play_spelling = music::spelling_named(str_or(j, "play_spelling"));
+    s.play_spelling = music::play_spelling_for(s.transpose, music::spelling_named(str_or(j, "play_spelling")));
     s.meter = util::trim(str_or(j, "meter"));
     s.topics = normalize_song_topics(json::strings_or_empty(j, "topics"));
     s.comments = str_or(j, "comments");

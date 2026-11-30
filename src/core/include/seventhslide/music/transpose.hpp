@@ -29,6 +29,13 @@ inline constexpr int k_max_capo = k_pitch_classes - 1;
     return semitones % k_pitch_classes;
 }
 
+/// ``spelling`` as a song moved ``semitones`` keeps it: one that is not
+/// moved names no key it is moved into, so keeps no choice of name.
+[[nodiscard]] constexpr Spelling play_spelling_for(int semitones, Spelling spelling) noexcept
+{
+    return transpose_amount(semitones) == 0 ? Spelling::Auto : spelling;
+}
+
 /// ``fret`` as a song keeps a capo: from 0 (none) to ``k_max_capo``.
 [[nodiscard]] constexpr int capo_fret(int fret) noexcept
 {

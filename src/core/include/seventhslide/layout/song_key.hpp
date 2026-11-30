@@ -35,6 +35,15 @@ namespace seventhslide::layout {
 /// they are.
 [[nodiscard]] std::string lyrics_as_played(const model::Song& song);
 
+/// The move that plays ``copy`` - a service's copy of a song, with the
+/// key and chords it had when it was copied - in the key ``library`` is
+/// played in now, though the library song's Key field or chords have
+/// changed since: ``library.transpose``, less how far ``copy``'s written
+/// key is from ``library``'s (each the key its Key field names, else the
+/// one its chords suggest). A minor key counts as its relative major. With
+/// either key unknown, ``library.transpose``.
+[[nodiscard]] int transpose_to_match(const model::Song& copy, const model::Song& library);
+
 /// What ``song``'s ``{key}`` shows: the key it is played in, as shown
 /// (``F♯m``), when it is moved and ``song.key`` names a key; otherwise
 /// ``song.key`` as typed. A key the chords only suggest is never shown.

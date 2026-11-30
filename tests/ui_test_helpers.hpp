@@ -194,8 +194,9 @@ inline QPoint centre_of(QQuickItem* item)
 /// ``item`` scrolled into view in the page or list it is in (the nearest
 /// Flickable round it), as a user scrolls to what they mean to click: an
 /// item past a page's edge is still visible, but a click there lands on
-/// whatever is drawn over it.
-inline QQuickItem* scrolled_to(QQuickItem* item)
+/// whatever is drawn over it. ``room`` is left above it, as far as the
+/// page goes.
+inline QQuickItem* scrolled_to(QQuickItem* item, qreal room = 40.0)
 {
     laid_out(item->window());
     for (QQuickItem* page = item->parentItem(); page != nullptr; page = page->parentItem()) {
@@ -206,8 +207,7 @@ inline QQuickItem* scrolled_to(QQuickItem* item)
         REQUIRE(content != nullptr);
         const qreal top = item->mapToItem(content, QPointF(0, 0)).y();
         const qreal most = std::max(0.0, page->property("contentHeight").toReal() - page->height());
-        // A little room above it, as far as the page goes.
-        REQUIRE(page->setProperty("contentY", std::clamp(top - 40.0, 0.0, most)));
+        REQUIRE(page->setProperty("contentY", std::clamp(top - room, 0.0, most)));
         laid_out(item->window());
         break;
     }

@@ -123,6 +123,9 @@ TEST_CASE("A song keeps how it is played as a move, a capo and a spelling", "[mo
     CHECK(read("two", "x", "Flats").capo == 0);
     CHECK(read("two", "x", "Flats").play_spelling == Spelling::Auto);
     CHECK(read(1, 1, 3).play_spelling == Spelling::Auto);
+    // Not moved: there is no key moved into to name.
+    CHECK(read(0, 3, "flats").play_spelling == Spelling::Auto);
+    CHECK(read(12, 3, "sharps").play_spelling == Spelling::Auto);
 }
 
 TEST_CASE("Song authors read name and role objects", "[model][content]")

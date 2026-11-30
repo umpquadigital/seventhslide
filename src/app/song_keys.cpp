@@ -11,7 +11,6 @@
 #include <QVariantList>
 
 #include <optional>
-
 #include <string>
 
 namespace seventhslide::app {
@@ -36,17 +35,6 @@ namespace {
 [[nodiscard]] QString shown(const music::Key& key)
 {
     return QString::fromStdString(music::key_display(key));
-}
-
-/// The key ``chords`` suggest, when enough of them belong to it.
-[[nodiscard]] std::optional<music::Key> suggestion(const std::string& lyrics)
-{
-    const auto chords = layout::chords_in(lyrics);
-    const auto guess = music::guess_key(chords);
-    if (!guess || guess->fit < SongKeys::k_suggest_fit) {
-        return std::nullopt;
-    }
-    return guess->key;
 }
 
 /// ``[{value, label}]`` for the two names of the key ``playing`` is, sharps
@@ -95,7 +83,8 @@ QVariantMap SongKeys::describe(const QString& key,
         {QStringLiteral("shapes"), QString()},
     };
     if (key.trimmed().isEmpty()) {
-        if (const auto guess = suggestion(song.lyrics)) {
+        const auto chords = layout::chords_in(song.lyrics);
+        if (const auto guess = music::suggested_key(chords)) {
             out.insert(QStringLiteral("suggested"), QString::fromStdString(music::key_text(*guess)));
             out.insert(QStringLiteral("suggestedLabel"), shown(*guess));
         }

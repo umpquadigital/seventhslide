@@ -915,6 +915,55 @@ TEST_CASE("SessionFacade mid-service song edit plays the song in its own key", "
               .isEmpty());
 }
 
+// The copy keeps the key and chords it was added with; the library song may
+// since be written out in the key it was played in.
+TEST_CASE("SessionFacade service song's library play matches the key, not the move", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+
+    Song lib;
+    lib.title = "Moved";
+    lib.lyrics = "---[Verse:1]---\n[G]One [C]line [D]here\n";
+    lib.verse_order = "v1";
+    lib.key = "G";
+    lib.transpose = 2;
+    lib.play_spelling = seventhslide::music::Spelling::Flats;
+    const auto song_id = facade.song_repo()->insert(lib);
+    REQUIRE(facade.library()->createService(QStringLiteral("Keys")) > 0);
+    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song_id)));
+    const auto item_id = facade.serviceItems()
+                             ->data(facade.serviceItems()->index(0),
+                                    seventhslide::app::ServiceItemModel::ItemIdRole)
+                             .toLongLong();
+
+    // Written out in A, played as written: the copy, still in G, goes up 2.
+    const auto stored = facade.song_repo()->get(song_id);
+    REQUIRE(stored);
+    auto rewritten = *stored;
+    rewritten.key = "A";
+    rewritten.lyrics = "---[Verse:1]---\n[A]One [D]line [E]here\n";
+    rewritten.transpose = 0;
+    rewritten.play_spelling = seventhslide::music::Spelling::Auto;
+    facade.song_repo()->update(rewritten);
+    auto play = facade.library()->getServiceSongItem(item_id).value(QStringLiteral("libraryPlay")).toMap();
+    CHECK(play.value(QStringLiteral("transpose")).toInt() == 2);
+
+    // A move of 0 names no key, so carries no choice of name.
+    rewritten.key = "G";
+    rewritten.lyrics = lib.lyrics;
+    rewritten.transpose = 12;
+    rewritten.play_spelling = seventhslide::music::Spelling::Flats;
+    facade.song_repo()->update(rewritten);
+    play = facade.library()->getServiceSongItem(item_id).value(QStringLiteral("libraryPlay")).toMap();
+    CHECK(play.value(QStringLiteral("transpose")).toInt() == 0);
+    CHECK(play.value(QStringLiteral("playSpelling")).toString().isEmpty());
+    const auto again = facade.song_repo()->get(song_id);
+    REQUIRE(again);
+    CHECK(again->play_spelling == seventhslide::music::Spelling::Auto);
+}
+
 TEST_CASE("SessionFacade song edit rejects bad verse order", "[app]")
 {
     seventhslide::test::ensure_qt_application();

@@ -165,10 +165,11 @@ QtObject {
         state.chipMapsAsEdited(), state.orderChips.map(String), state.selectedThemePlace)
     /// The song's key as the editor shows it (SongKeys.describe): whether
     /// the Key field names one, the key it is played in, the shapes a capo
-    /// gives. The lyrics are read only while the Key field is blank, for the
-    /// key the chords suggest.
+    /// gives. The lyrics are read only while a library song's Key field is
+    /// blank, for the key the chords suggest (Details offers it).
     readonly property var keyView: SongKeys.describe(
-        state.keyText, state.keyText.trim().length ? "" : state.lyricsAsEdited(),
+        state.keyText,
+        state.libraryMode && !state.keyText.trim().length ? state.lyricsAsEdited() : "",
         state.transposeSteps, state.capoFret, state.playSpelling)
     /// Over the verses, when the chords are played moved: what they are
     /// written in and what they are played in. "" when they are not moved.
@@ -194,14 +195,21 @@ QtObject {
                                        ? qsTr("Plays %1 shapes").arg(state.keyView.shapes)
                                        : state.capoFret > 0 ? "" : qsTr("No capo")
     /// For a service item: whether this service plays it otherwise than the
-    /// library does, which ``resetPlayToLibrary`` puts back.
+    /// library does - in another key, or the key named otherwise, or with
+    /// another capo - which ``resetPlayToLibrary`` puts back.
     readonly property bool playDiffers: {
         const lib = state.libraryPlay
         if (state.libraryMode || !lib || lib.transpose === undefined)
             return false
-        return state.transposeSteps !== Number(lib.transpose)
-                || state.capoFret !== Number(lib.capo)
-                || state.playSpelling !== String(lib.playSpelling || "")
+        if (state.capoFret !== Number(lib.capo))
+            return true
+        const view = state.keyView
+        if (view.playing.length) {
+            const theirs = SongKeys.describe(state.keyText, "", Number(lib.transpose), 0,
+                                             String(lib.playSpelling || ""))
+            return theirs.playing !== view.playing
+        }
+        return SongKeys.transposeAmount(state.transposeSteps - Number(lib.transpose)) !== 0
     }
     readonly property bool hasAuthorSelection: state.selectedAuthorIndex >= 0
                                                && state.selectedAuthorIndex < state.authorModel.count
@@ -638,8 +646,12 @@ QtObject {
     }
 
     /// Play the chords ``delta`` semitones higher (lower when negative).
+    /// Back where the chords are written, there is no key moved into to
+    /// name, so the choice of name goes.
     function stepTranspose(delta) {
         state.transposeSteps = SongKeys.transposeAmount(state.transposeSteps + delta)
+        if (state.transposeSteps === 0)
+            state.playSpelling = ""
     }
 
     /// Play the chords as they are written.

@@ -122,7 +122,7 @@ model::Song song_from_query(QSqlQuery& q)
     // Kept as a song keeps them, whatever a computer it synced with wrote.
     song.transpose = music::transpose_amount(q.value(at++).toInt());
     song.capo = music::capo_fret(q.value(at++).toInt());
-    song.play_spelling = music::spelling_named(next().toStdString());
+    song.play_spelling = music::play_spelling_for(song.transpose, music::spelling_named(next().toStdString()));
     song.meter = next().toStdString();
     const auto topics = parse_json_text(next(), nlohmann::json::array());
     song.topics = model::normalize_song_topics(json::strings_in(topics));
@@ -145,7 +145,8 @@ void bind_song_columns(QSqlQuery& q, const model::Song& song)
     q.addBindValue(QString::fromStdString(song.key));
     q.addBindValue(music::transpose_amount(song.transpose));
     q.addBindValue(music::capo_fret(song.capo));
-    q.addBindValue(QString::fromUtf8(music::spelling_name(song.play_spelling)));
+    q.addBindValue(QString::fromUtf8(
+        music::spelling_name(music::play_spelling_for(song.transpose, song.play_spelling))));
     q.addBindValue(QString::fromStdString(song.meter));
     q.addBindValue(json_to_qstring(nlohmann::json(model::normalize_song_topics(song.topics))));
     q.addBindValue(QString::fromStdString(song.comments));

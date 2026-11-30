@@ -297,4 +297,13 @@ std::optional<KeyGuess> guess_key(std::span<const Chord> chords)
     return KeyGuess{key, static_cast<double>(best.fits) / static_cast<double>(chords.size())};
 }
 
+std::optional<Key> suggested_key(std::span<const Chord> chords)
+{
+    const auto guess = guess_key(chords);
+    if (!guess || guess->fit < k_suggest_fit) {
+        return std::nullopt;
+    }
+    return guess->key;
+}
+
 }  // namespace seventhslide::music

@@ -6,6 +6,7 @@
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/output_config.hpp"
 #include "seventhslide/model/rich_text.hpp"
+#include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
@@ -80,7 +81,7 @@ void append_plain_line(SceneTextContent& content,
     while (!rest.empty()) {
         const auto nl = rest.find('\n');
         const auto line = rest.substr(0, nl);
-        if (!line.empty() && !line.starts_with("---[")) {
+        if (!line.empty() && !parse::is_verse_header(line)) {
             lines.push_back(layout::lyric_without_chords(line));
         }
         rest = nl == std::string_view::npos ? std::string_view{} : rest.substr(nl + 1);

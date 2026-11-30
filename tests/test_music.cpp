@@ -469,3 +469,29 @@ TEST_CASE("a song's key is guessed from its chords", "[music][key]")
     CHECK(loose.fit < 1.0);
     CHECK_FALSE(guess_key(std::vector<Chord>{}));
 }
+
+TEST_CASE("a key is offered only when enough of the chords belong to it", "[music][key]")
+{
+    const auto offered = [](std::initializer_list<std::string_view> names) {
+        const auto chords = chord_list(names);
+        return suggested_key(chords);
+    };
+    const auto g = offered({"G", "C", "D", "Em", "G"});
+    REQUIRE(g);
+    CHECK(key_text(*g) == "G");
+    CHECK_FALSE(offered({}));
+    // guess_key still names one, but no key has more than three of these.
+    const auto scattered = chord_list({"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"});
+    const auto guessed = guess_key(scattered);
+    REQUIRE(guessed);
+    REQUIRE(guessed->fit < k_suggest_fit);
+    CHECK_FALSE(suggested_key(scattered));
+}
+
+TEST_CASE("a song that is not moved keeps no choice of key name", "[music][transpose]")
+{
+    CHECK(play_spelling_for(2, Spelling::Flats) == Spelling::Flats);
+    CHECK(play_spelling_for(0, Spelling::Flats) == Spelling::Auto);
+    CHECK(play_spelling_for(12, Spelling::Sharps) == Spelling::Auto);
+    CHECK(play_spelling_for(-1, Spelling::Sharps) == Spelling::Sharps);
+}
