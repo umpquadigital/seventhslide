@@ -313,8 +313,7 @@ private:
             }
         } else if (name == "capo") {
             // "{capo: 3}", or "3rd fret"; what names no fret is kept as a note.
-            const auto fret = util::parse_leading_int(value);
-            if (fret && *fret >= 0 && *fret <= music::k_max_capo) {
+            if (const auto fret = capo_fret_named(value)) {
                 song.capo = *fret;
             } else {
                 info_.push_back("Capo: " + value);

@@ -2,6 +2,7 @@
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/chord.hpp>
+#include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -314,6 +315,15 @@ std::string chords_only(std::string_view chord_line)
         out += (out.empty() ? "[" : " [") + chord + "]";
     }
     return out;
+}
+
+std::optional<int> capo_fret_named(std::string_view value)
+{
+    const auto fret = util::parse_leading_int(value);
+    if (fret && *fret >= 0 && *fret <= music::k_max_capo) {
+        return fret;
+    }
+    return std::nullopt;
 }
 
 std::vector<std::string> split_names(std::string_view text, bool commas)

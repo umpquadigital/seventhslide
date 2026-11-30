@@ -203,6 +203,15 @@ void add_themes(std::string_view text, std::vector<std::string>& topics)
     if (const auto aka = child_text(root, "aka"); !aka.empty()) {
         comments.push_back("Also known as: " + aka);
     }
+    // ``<capo print="true">3</capo>``: the fret (print says whether sheets
+    // show the chords played with it). What names no fret is kept as a note.
+    if (const auto capo = child_text(root, "capo"); !capo.empty()) {
+        if (const auto fret = capo_fret_named(capo)) {
+            song.capo = *fret;
+        } else {
+            comments.push_back("Capo: " + capo);
+        }
+    }
     for (const char* user : {"user1", "user2", "user3"}) {
         if (auto text = child_text(root, user); !text.empty()) {
             comments.push_back(std::move(text));

@@ -94,6 +94,10 @@ private:
 /// for chords over no words.
 [[nodiscard]] std::string chords_only(std::string_view chord_line);
 
+/// The fret a song file's capo value names ("3", "3rd fret"), when a capo
+/// goes on it (0 to ``music::k_max_capo``); nullopt for anything else.
+[[nodiscard]] std::optional<int> capo_fret_named(std::string_view value);
+
 /// Writers' names in one field: split at ``|``, ``;``, `` & `` and `` and ``,
 /// and at ``,`` too when ``commas``. Empty names are dropped.
 [[nodiscard]] std::vector<std::string> split_names(std::string_view text, bool commas);

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8"
+      createdIn="OpenLP 3.1" modifiedIn="OpenLP 3.1" modifiedDate="2024-01-01T10:00:00">
+  <properties>
+    <titles>
+      <title>Come Thou Fount</title>
+    </titles>
+    <verseOrder>v1 v2</verseOrder>
+  </properties>
+  <lyrics>
+    <verse name="v1">
+      <lines><chord name="=G"/><chord name="G"/>Come Thou fount of <chord name="C"/>every <chord name="G"/>blessing</lines>
+    </verse>
+    <verse name="v2">
+      <lines><chord name="=A"/><chord name="A"/>Here I raise my <chord name="D"/>Ebenezer</lines>
+    </verse>
+  </lyrics>
+</song>
