@@ -35,8 +35,11 @@ if [ -z "$windeployqt" ]; then
     exit 1
 fi
 # Qt's OpenSSL TLS backend, which sync takes (src/link/tls.cpp), whatever
-# OpenSSL windeployqt finds or not: it is copied below.
+# OpenSSL windeployqt finds or not: it is copied below. The QML debugger's
+# plugins are left out, as the Linux deb leaves them: a release never loads
+# them.
 "$windeployqt" --release --no-compiler-runtime --force-openssl \
+    --skip-plugin-types qmltooling \
     --qmldir "$source_dir/src/ui" --qmldir "$source_dir/src/app" \
     "$out/seventhslide.exe"
 # The library is SQLite: windeployqt brings every SQL driver MSYS2 has
