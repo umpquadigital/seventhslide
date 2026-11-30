@@ -14,8 +14,9 @@
 
 namespace seventhslide::test {
 
-/// The app's interface font and controls' style, in a program with the app
-/// (qt_app_look.cpp); nothing in one without it (qt_plain_look.cpp).
+/// The app's interface font and controls' style, and its QML engine's way of
+/// collecting garbage, in a program with the app (qt_app_look.cpp); nothing
+/// in one without it (qt_plain_look.cpp).
 void use_app_look();
 
 inline void ensure_qt_application()
