@@ -207,7 +207,9 @@ void join(AppComputer& church, AppComputer& joiner, const QString& role)
                ContainsSubstring(role == QStringLiteral("viewer") ? "as a viewer" : "as an editor"));
     const auto before = joiner.facade.libraries()->activeLibraryId();
     REQUIRE(joiner.sync->joinLibrary(code).isEmpty());
-    REQUIRE(joiner.await(QStringLiteral("join")).value(QStringLiteral("ok")).toBool());
+    const auto joined = joiner.await(QStringLiteral("join"));
+    INFO("join: " << joined.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
     // It opens once it is all here.
     REQUIRE(wait_until([&] { return joiner.facade.libraries()->activeLibraryId() != before; }, 30000));
 }
