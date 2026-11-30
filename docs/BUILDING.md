@@ -354,9 +354,23 @@ artifact of the run.
 
 `windows.yml` runs on every push and pull request, on Windows Server 2025
 with MSYS2's UCRT64 packages, as the release builds the installer with. It
-builds with the `windows-ci` preset and runs `ctest --preset windows-ci`,
-four tests at a time, each given five minutes. The browser tests are not
-among them: CMake finds no Node there, so it leaves them out.
+builds with the `windows-ci` preset, gathers the program as the installer
+carries it (`packaging/windows/deploy.sh`) and starts it from there
+(`packaging/windows/check.ps1`, below), then runs `ctest --preset
+windows-ci`, four tests at a time, each given five minutes. The browser
+tests are not among them: CMake finds no Node there, so it leaves them out.
+
+`packaging/windows/check.ps1 <folder>` starts the Windows programs in a
+folder with nothing of MSYS2 on `PATH` and no Qt variables set, so they find
+only what is in the folder. Both start and stop as servers, and the app runs
+`seventhslide --startup-check`: it starts as it does for the operator, waits
+for the operator window's first frame and three seconds more, and exits with
+0, or with 1 and each thing that went wrong on stderr. That is a QML
+warning, a critical message from Qt, a scene graph that cannot start, no
+OpenSSL TLS backend, sync off, no library opened, or no frame within a
+minute. It leaves out the sound device and the update check, and the script
+points `SEVENTHSLIDE_DATA_DIR` and `SEVENTHSLIDE_SETTINGS_DIR` at a folder
+of its own.
 
 `release.yml` runs when a tag is pushed, or when you start it by hand. It
 builds the five packages (see [Releases](#releases)), each from its packaging
@@ -424,11 +438,14 @@ To make a release:
    of the version that the app shows (`1.3.0-beta.1`), through
    `SEVENTHSLIDE_VERSION_LABEL`.
 3. The workflow builds all five packages and checks that the deb, the rpm
-   and the Windows installer install and start. The disk image is not
-   checked. It then creates a draft release of the tag containing the
-   packages, `SHA2-256SUMS`, notes generated from the commits since the last
-   release, and an attestation of where each file was built. You can verify
-   a file with `gh attestation verify <file> --repo <owner>/<repo>`.
+   and the Windows installer install and start. The Windows program is
+   started with `packaging/windows/check.ps1` from the folder it is gathered
+   in and again where the installer puts it, which also checks that the
+   uninstaller removes it. The disk image is not checked. It then creates a
+   draft release of the tag containing the packages, `SHA2-256SUMS`, notes
+   generated from the commits since the last release, and an attestation of
+   where each file was built. You can verify a file with
+   `gh attestation verify <file> --repo <owner>/<repo>`.
 4. Once the Linux and macOS workflows have also passed on that commit, edit
    the notes and publish the draft.
 

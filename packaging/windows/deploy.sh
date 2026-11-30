@@ -7,7 +7,8 @@
 # load in turn), so it runs on a Windows without MSYS2. Qt WebEngine is not
 # in MSYS2's Qt, so web pages show nothing here.
 #
-# Run from the MSYS2 UCRT64 shell after building with the windows-exe preset.
+# Run from the MSYS2 UCRT64 shell after building with the windows-exe preset
+# (windows.yml gathers its windows-ci build the same way).
 #
 # Usage: packaging/windows/deploy.sh <build dir> <out dir>
 set -euo pipefail
