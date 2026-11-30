@@ -294,19 +294,12 @@ jobs:
       - name: Gather the program
         run: packaging/windows/deploy.sh build-package build-package/deploy/SeventhSlide
 
-      # Both programs, started from the gathered folder with MSYS2 off PATH
-      # (as servers, which need no display), start and stop: they need
-      # nothing from there. A DLL missing is exit 0xC0000135.
+      # Both programs, started from the gathered folder with nothing of
+      # MSYS2 on PATH: they start and stop as servers, and the app opens its
+      # window and draws it (packaging/windows/check.ps1).
       - name: Check the programs
         shell: pwsh
-        run: |
-          $env:PATH = "C:\Windows\System32;C:\Windows"
-          $dir = ".\build-package\deploy\SeventhSlide"
-          $app = Start-Process -FilePath "$dir\seventhslide.exe" -ArgumentList '--server', 'help' `
-            -Wait -PassThru -NoNewWindow
-          if ($app.ExitCode -ne 0) { throw ("seventhslide.exe --server help: exit 0x{0:X}" -f $app.ExitCode) }
-          & "$dir\seventhslide-server.exe" help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw ("seventhslide-server.exe help: exit 0x{0:X}" -f $LASTEXITCODE) }
+        run: pwsh -NoProfile -File packaging/windows/check.ps1 build-package/deploy/SeventhSlide
 
       - name: Make the installer
         shell: pwsh
@@ -317,6 +310,39 @@ jobs:
             "/DSourceDir=$PWD\build-package\deploy\SeventhSlide" `
             "/DOutputDir=$PWD\build-package\deploy" packaging\windows\seventhslide.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC: exit $LASTEXITCODE" }
+
+      # Installed as a person would, for this person alone, in a folder whose
+      # name has a space and an accent in it, the programs start from there as
+      # from the gathered folder; and the uninstaller takes away everything it
+      # put there, and its entry. Setup's exit 7 is its PrepareToInstall
+      # stopping it.
+      - name: Check the installer
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'Seventh Slidé'
+          $log = Join-Path $env:RUNNER_TEMP 'setup.log'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8A83FB6A-1413-47EC-9DB7-45DF32C5805A}_is1'
+          # Ten minutes each, or it waits for something no one will answer.
+          function Wait-Program($p, $what) {
+            $null = $p.Handle
+            if (-not $p.WaitForExit(600000)) { taskkill /T /F /PID $p.Id | Out-Null; throw "${what}: still running" }
+            if ($p.ExitCode -ne 0) { throw "${what}: exit $($p.ExitCode)" }
+          }
+          $setup = Start-Process -FilePath build-package\deploy\SeventhSlide-Windows-x64-Setup.exe -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"", "/LOG=`"$log`""
+          try { Wait-Program $setup 'Setup' } catch { Get-Content $log -ErrorAction SilentlyContinue; throw }
+          if (-not (Test-Path $key)) { throw 'Setup made no uninstall entry' }
+          pwsh -NoProfile -File packaging/windows/check.ps1 $dir
+          if ($LASTEXITCODE -ne 0) { throw "check.ps1: exit $LASTEXITCODE" }
+          $uninstall = Start-Process -FilePath (Join-Path $dir 'unins000.exe') -PassThru `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          Wait-Program $uninstall 'Uninstall'
+          # The uninstaller removes its own file and the folder once it has
+          # handed back.
+          $until = (Get-Date).AddSeconds(30)
+          while (((Test-Path $dir) -or (Test-Path $key)) -and (Get-Date) -lt $until) { Start-Sleep 1 }
+          if (Test-Path $key) { throw 'The uninstaller left its entry' }
+          if (Test-Path $dir) { Get-ChildItem $dir -Recurse | ForEach-Object FullName; throw 'The uninstaller left files' }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

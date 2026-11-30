@@ -36,7 +36,22 @@ jobs:
         run: cmake --preset windows-ci
 
       - name: Build
+        id: build
         run: cmake --build --preset windows-ci --parallel
 
+      # The program gathered as the installer carries it, and started from
+      # there with nothing of MSYS2 on PATH (packaging/windows/check.ps1), as
+      # the release workflow does: what the package leaves out shows on the
+      # push, not on the day of a release. Before the tests, which take most
+      # of an hour.
+      - name: Gather the program
+        run: packaging/windows/deploy.sh build build/deploy/SeventhSlide
+
+      - name: Check the programs
+        shell: pwsh
+        run: pwsh -NoProfile -File packaging/windows/check.ps1 build/deploy/SeventhSlide
+
+      # Whether or not the package's check passed.
       - name: Test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ctest --preset windows-ci --timeout 300 --parallel 4
