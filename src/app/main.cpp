@@ -9,6 +9,7 @@
 #include "remote_controller.hpp"
 #include "sync_controller.hpp"
 #include "session_facade.hpp"
+#include "start_failure.hpp"
 #include "startup_check.hpp"
 #include "ui_font.hpp"
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
@@ -41,6 +42,7 @@
 #include <QQmlError>
 #include <QQuickWindow>
 #include <QSettings>
+#include <QStringList>
 #include <QtQml/QQmlExtensionPlugin>
 
 #include <chrono>
@@ -252,13 +254,25 @@ int main(int argc, char* argv[])
     if (check) {
         check->watch_engine(engine);
     }
+    // What the engine says while the window loads, for the person, should it
+    // not.
+    QStringList load_errors;
+    const auto collect = QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app,
+                                          [&load_errors](const QList<QQmlError>& errors) {
+                                              for (const QQmlError& e : errors) {
+                                                  load_errors.append(e.toString());
+                                              }
+                                          });
     engine.loadFromModule("SeventhSlide", "Main");
+    QObject::disconnect(collect);
 
     if (engine.rootObjects().isEmpty()) {
         std::cerr << "Failed to load QML module SeventhSlide/Main\n";
         if (check) {
             check->add_problem(QStringLiteral("The window did not load"));
             check->finish();
+        } else {
+            seventhslide::app::show_start_failure(load_errors);
         }
         return 1;
     }

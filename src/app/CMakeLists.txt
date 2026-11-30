@@ -117,6 +117,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     sync_controller.cpp
     collaboration_log.cpp
     sync_admin.cpp
+    start_failure.cpp
     startup_check.cpp
 )
 
