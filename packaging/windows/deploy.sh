@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The Windows program as the installer carries it (packaging/windows/
 # seventhslide.iss): a folder with seventhslide.exe, the server's console
-# program, Qt (its plugins and QML modules, from windeployqt) and every DLL
-# from MSYS2 that any of them loads (mpv, FFmpeg, OpenSSL, the compiler's
-# runtime and what those load in turn), so it runs on a Windows without
-# MSYS2. Qt WebEngine is not in MSYS2's Qt, so web pages show nothing here.
+# program, Qt (its plugins and QML modules, from windeployqt, and the
+# qt.conf that says where they are) and every DLL from MSYS2 that any of
+# them loads (mpv, FFmpeg, OpenSSL, the compiler's runtime and what those
+# load in turn), so it runs on a Windows without MSYS2. Qt WebEngine is not
+# in MSYS2's Qt, so web pages show nothing here.
 #
 # Run from the MSYS2 UCRT64 shell after building with the windows-exe preset.
 #
@@ -24,6 +25,8 @@ fi
 # The licence and NOTICE.md, with names Windows opens.
 cp "$source_dir/LICENSE" "$out/LICENSE.txt"
 cp "$source_dir/NOTICE.md" "$out/NOTICE.txt"
+# Where Qt finds the QML modules and plugins windeployqt puts here.
+cp "$source_dir/packaging/windows/qt.conf" "$out/"
 
 # MSYS2 names Qt 6's windeployqt for its version.
 windeployqt=$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt || true)
