@@ -65,6 +65,8 @@ enum class Command {
     SetFocusedStackId,
     ArmSendTo,
     ClearStack,
+    // A tab's clear: what is live, and with nothing live, what is cued
+    ClearTab,
     ClearAllStacks,
     // A stack's Preview: the take, dropping what is cued, and how long the
     // take's Fade takes

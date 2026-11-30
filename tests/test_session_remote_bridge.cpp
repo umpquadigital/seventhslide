@@ -1919,6 +1919,53 @@ TEST_CASE("Bridge: clearPreview drops what is cued and leaves what is live",
     CHECK_FALSE(bridge.invoke(Command::ClearPreview, {{"stackId", fx.lobby}}).ok);
 }
 
+TEST_CASE("Bridge: clearTab clears what is live, then what is cued",
+          "[app][remote][bridge][preview][stacks]")
+{
+    PreviewFixture fx;
+    Remote bridge{fx.facade};
+    const auto main_tab = [&] {
+        const nlohmann::json stacks = bridge.section(Section::Stacks);
+        for (const auto& s : stacks["occupied"]) {
+            if (s["id"] == fx.main) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const nlohmann::json on_main{{"stackId", fx.main}};
+    fx.facade.live()->play_song(demo_song(), seventhslide::session::Land::Live);
+    fx.facade.live()->play_song(demo_song());
+    REQUIRE(fx.program().occupied());
+    REQUIRE(fx.preview().occupied());
+
+    // Live and cued: what is live goes, and the tab stays for what is cued.
+    REQUIRE(bridge.invoke(Command::ClearTab, on_main).ok);
+    CHECK_FALSE(fx.program().occupied());
+    CHECK(fx.preview().occupied());
+    CHECK(main_tab());
+    // Only cued: the tab goes.
+    REQUIRE(bridge.invoke(Command::ClearTab, on_main).ok);
+    CHECK_FALSE(fx.preview().occupied());
+    CHECK_FALSE(main_tab());
+
+    // Cued alone from the first, one clear closes it.
+    fx.facade.stacks()->armSendTo(QString::fromStdString(fx.main));
+    fx.facade.live()->play_song(demo_song());
+    REQUIRE(fx.preview().occupied());
+    REQUIRE(bridge.invoke(Command::ClearTab, on_main).ok);
+    CHECK_FALSE(fx.preview().occupied());
+    CHECK_FALSE(main_tab());
+
+    // A stack without a Preview clears what is live, as clearStack does.
+    fx.facade.stacks()->armSendTo(QString::fromStdString(fx.lobby));
+    fx.facade.live()->play_song(demo_song());
+    REQUIRE(fx.facade.session().runtime({fx.lobby})->occupied());
+    REQUIRE(bridge.invoke(Command::ClearTab, {{"stackId", fx.lobby}}).ok);
+    CHECK_FALSE(fx.facade.session().runtime({fx.lobby})->occupied());
+    CHECK_FALSE(bridge.invoke(Command::ClearTab, {{"stackId", "nope"}}).ok);
+}
+
 TEST_CASE("Bridge: toggleStackBlank with a side blanks what is cued, to go live blanked",
           "[app][remote][bridge][preview]")
 {

@@ -678,6 +678,8 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return CommandResult::good();
     case Command::ClearStack:
         return from_error(stacks->clearStack(qs(a, "stackId")));
+    case Command::ClearTab:
+        return from_error(stacks->clearTab(qs(a, "stackId")));
     case Command::ClearAllStacks:
         stacks->clearAllStacks();
         return CommandResult::good();

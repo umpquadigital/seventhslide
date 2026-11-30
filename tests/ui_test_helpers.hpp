@@ -190,12 +190,14 @@ inline QPoint centre_of(QQuickItem* item)
     return point_in(item, [](QSizeF size) { return QPointF(size.width() / 2, size.height() / 2); });
 }
 
-/// Click at ``at`` with ``modifiers`` held. The window is not laid out first:
-/// ``at`` was read off the window as it stood (point_in and centre_of lay it
-/// out before they read), and the click lands on what stood there.
-inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifiers = {})
+/// Click ``button`` at ``at`` with ``modifiers`` held. The window is not laid
+/// out first: ``at`` was read off the window as it stood (point_in and
+/// centre_of lay it out before they read), and the click lands on what stood
+/// there.
+inline void click(QQuickWindow* window, QPoint at, Qt::KeyboardModifiers modifiers = {},
+                  Qt::MouseButton button = Qt::LeftButton)
 {
-    QTest::mouseClick(window, Qt::LeftButton, modifiers, at);
+    QTest::mouseClick(window, button, modifiers, at);
     QTest::qWait(10);
 }
 

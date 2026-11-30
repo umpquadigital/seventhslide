@@ -178,21 +178,22 @@ function closeStackMoreMenu() {
 }
 
 /// A 26px tab is too small to hold two targets, so it does one thing and the
-/// whole tab is that target. Shift or middle clears, everything else focuses;
-/// the strip looks identical either way, so an incidental modifier press
-/// changes nothing on screen while the room is watching. Touch has no
-/// modifier, so there the menu's Clear Stack is the only route - which is the
-/// safer default for a phone held mid-service anyway.
+/// whole tab is that target. Shift or middle clears it (clearTab: what is
+/// live, then what is cued), everything else focuses; the strip looks
+/// identical either way, so an incidental modifier press changes nothing on
+/// screen while the room is watching. Touch has no modifier, so there the
+/// menu's Clear Stack and the Preview's Clear are the only routes - which is
+/// the safer default for a phone held mid-service anyway.
 function bindStackTab(btn) {
   const id = btn.dataset.stackId;
   btn.onclick = (e) => {
-    if (e.shiftKey) send('clearStack', { stackId: id });
+    if (e.shiftKey) send('clearTab', { stackId: id });
     else send('setFocusedStackId', { stackId: id });
   };
   btn.onauxclick = (e) => {
     if (e.button !== 1) return;
     e.preventDefault();
-    send('clearStack', { stackId: id });
+    send('clearTab', { stackId: id });
   };
 }
 

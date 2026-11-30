@@ -216,3 +216,43 @@ test('a take onto a frozen stack says it will not show', async ({ app, remote, o
   await remote.page.keyboard.press('Shift+F');
   await expect(remote.takeHeld).toBeHidden();
 });
+
+test('Shift+click on a tab clears what is live, then what is cued; middle-click the same', async ({ app, remote, observer }) => {
+  const stageId = app.fixture.previewStack.id;
+  const stage = (s) => (s.stacks.occupied || []).find((e) => e.id === stageId);
+  await sendToStage(app, observer);
+  await remote.playFromLibrary('Songs', 'Amazing Grace');
+  await remote.transition.click();
+  await expect(remote.currentWords).toHaveText(GRACE_FIRST);
+  await remote.page.waitForTimeout(600);
+  await remote.playFromLibrary('Songs', 'Holy Holy Holy');
+  await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
+
+  // Live and cued: the first clears what is live, and the tab stays for
+  // what is cued.
+  await remote.stackTab('Stage').click({ modifiers: ['Shift'] });
+  await observer.waitFor((s) => stage(s) && !stage(s).live && stage(s).cued,
+    'Stage cleared live, still cued');
+  await expect(remote.currentWords).toHaveCount(0);
+  await expect(remote.stackTab('Stage')).toBeVisible();
+  await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
+
+  // Only cued: the second closes the tab.
+  await remote.stackTab('Stage').click({ modifiers: ['Shift'] });
+  await observer.waitFor((s) => !stage(s), 'Stage holds nothing');
+  await expect(remote.stackTab('Stage')).toHaveCount(0);
+
+  // Cued alone from the first, one middle-click closes it.
+  await remote.page.waitForTimeout(600);
+  await sendToStage(app, observer);
+  await remote.playFromLibrary('Songs', 'Amazing Grace');
+  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
+  await remote.stackTab('Stage').click({ button: 'middle' });
+  await observer.waitFor((s) => !stage(s), 'Stage holds nothing again');
+  await expect(remote.stackTab('Stage')).toHaveCount(0);
+  // Each was the tab's clear, which the server chose a side for.
+  expect(remote.commands('clearTab'))
+    .toEqual(Array(3).fill({ name: 'clearTab', args: { stackId: stageId } }));
+  expect(remote.commands('clearStack')).toHaveLength(0);
+  expect(remote.commands('clearPreview')).toHaveLength(0);
+});

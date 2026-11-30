@@ -260,6 +260,16 @@ try {
     return report_entry_error(__func__, ex);
 }
 
+QString StackController::clearTab(const QString& stack_id)
+{
+    const auto* stack = session_.find_stack(stack_id.trimmed().toStdString());
+    if (stack != nullptr && !stack->program.occupied() && stack->preview
+        && stack->preview->occupied()) {
+        return clearPreview(stack_id);
+    }
+    return clearStack(stack_id);
+}
+
 void StackController::clearAllStacks()
 try {
     session_.clear_all_stacks();
