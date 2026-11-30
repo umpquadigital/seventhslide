@@ -2,6 +2,9 @@
 // stack tabs is sent to that stack, once, as a double-click sends it: cued in
 // its Preview where it has one, live with Shift held at the drop. Only one
 // item goes; a selection of several does not, nor does a drop anywhere else.
+//
+// Shift+click or middle-click on a tab clears what is live there, and with
+// nothing live, what is cued.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -84,6 +87,17 @@ QQuickItem* tab_of(const OperatorUi& ui, const QString& name)
     INFO("tab " << name.toStdString());
     REQUIRE(shown);
     return text;
+}
+
+/// Whether stack ``name``'s tab has left the Controller's strip, once the
+/// strip has caught up. The strip itself must still show.
+bool tab_gone(const OperatorUi& ui, const QString& name)
+{
+    return seventhslide::test::wait_until([&] {
+        const auto strips =
+            visible_qml_items_of(ui.window()->contentItem(), "ControllerStackStrip");
+        return strips.size() == 1 && visible_text_under(strips.front(), name) == nullptr;
+    });
 }
 
 /// Whether rundown row ``row`` is marked as the focused stack's (blue).
@@ -303,6 +317,45 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
           == seventhslide::model::ContentKind::Image);
     CHECK(showing(facade, k_main) == "Bravo");
     CHECK(facade.serviceItems()->rowCount() == 4);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Shift+click on a tab clears what is live, then what is cued",
+          "[ui][stacks][preview]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    const Library lib = build(facade, dir.path);
+    const auto lobby = add_lobby(facade);
+    fill_both(facade, lib, lobby);
+    const QString lobby_id = QString::fromStdString(lobby);
+    REQUIRE(facade.stacks()->setStackPreview(lobby_id, true).isEmpty());
+    REQUIRE(facade.live()->playSong(lib.songs[0], false, lobby_id));
+    REQUIRE(showing(facade, lobby, StackSide::Preview) == "Alpha");
+    OperatorUi ui(facade);
+    auto* w = ui.window();
+
+    // Live and cued: the first clears what is live, and the tab stays for
+    // what is cued.
+    click(w, centre_of(tab_of(ui, QStringLiteral("Lobby"))), k_shift);
+    CHECK(showing(facade, lobby).empty());
+    CHECK(showing(facade, lobby, StackSide::Preview) == "Alpha");
+
+    // Only cued: the second closes the tab. The main stack is untouched.
+    click(w, centre_of(tab_of(ui, QStringLiteral("Lobby"))), k_shift);
+    CHECK(showing(facade, lobby, StackSide::Preview).empty());
+    CHECK(tab_gone(ui, QStringLiteral("Lobby")));
+    CHECK(showing(facade, k_main) == "Bravo");
+
+    // Cued alone from the first, one middle-click closes it.
+    REQUIRE(facade.live()->playSong(lib.songs[2], false, lobby_id));
+    REQUIRE(showing(facade, lobby, StackSide::Preview) == "Charlie");
+    click(w, centre_of(tab_of(ui, QStringLiteral("Lobby"))), {}, Qt::MiddleButton);
+    CHECK(showing(facade, lobby, StackSide::Preview).empty());
+    CHECK(tab_gone(ui, QStringLiteral("Lobby")));
+    CHECK(showing(facade, k_main) == "Bravo");
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

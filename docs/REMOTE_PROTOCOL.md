@@ -580,6 +580,7 @@ stack.
 | `setFocusedStackId` | `stackId` string | all (this device's tab only) |
 | `armSendTo` *(not sent by the bundled client)* | `stackId` string | stacks |
 | `clearStack` | `stackId` string | session, lines, stacks, service, images, advance, preview, previewLines, previewImages |
+| `clearTab` | `stackId` string | session, lines, stacks, service, images, advance, preview, previewLines, previewImages |
 | `clearAllStacks` | | all |
 | `transition` | `stackId` string; optional `type` string, `durationMs` int, `direction` string, `easing` string | all |
 | `clearPreview` | `stackId` string | session, lines, stacks, service, images, preview, previewLines, previewImages |
@@ -607,6 +608,12 @@ A name that is not in these lists is refused. So is a `durationMs`,
 
 `clearPreview` drops what is cued and leaves what is live. Both `transition`
 and `clearPreview` are refused on a stack without a Preview.
+
+`clearTab` is a tab's Shift+click or middle-click. It clears what is live on
+stack `stackId`, as `clearStack` does, and with nothing live, what is cued, as
+`clearPreview` does. A stack with both leaves the tabs after two. The server
+decides which side from what the stack holds when the command arrives, so a
+client's own copy of the stack being out of date does not matter.
 
 `setTakeFade` sets how long this computer's Fade takes. The value is brought
 into the range 100 to 10000.

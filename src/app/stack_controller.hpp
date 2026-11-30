@@ -74,6 +74,10 @@ public:
     Q_INVOKABLE [[nodiscard]] QStringList iconIds() const;
     Q_INVOKABLE void armSendTo(const QString& stack_id);
     Q_INVOKABLE [[nodiscard]] QString clearStack(const QString& stack_id);
+    /// What a tab's Shift+click or middle-click clears: what is live on stack
+    /// ``stack_id`` (``clearStack``), and with nothing live, what is cued in
+    /// its Preview (``clearPreview``). A tab holding both takes two to close.
+    Q_INVOKABLE [[nodiscard]] QString clearTab(const QString& stack_id);
     Q_INVOKABLE void clearAllStacks();
     Q_INVOKABLE [[nodiscard]] bool toggleStackBlank(const QString& stack_id);
     Q_INVOKABLE [[nodiscard]] bool toggleStackFreeze(const QString& stack_id);

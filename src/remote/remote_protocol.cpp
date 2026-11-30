@@ -72,6 +72,8 @@ std::vector<CommandSpec> build_table()
         {C::SetFocusedStackId, "setFocusedStackId", {stack_id}, k_everything},
         {C::ArmSendTo, "armSendTo", {stack_id}, {S::Stacks}},
         {C::ClearStack, "clearStack", {stack_id}, k_live},
+        // Either side, so all that clearStack and clearPreview answer.
+        {C::ClearTab, "clearTab", {stack_id}, k_live},
         {C::ClearAllStacks, "clearAllStacks", {}, k_everything},
         // The take: by the theme's transition, or by the one named.
         {C::Transition, "transition",

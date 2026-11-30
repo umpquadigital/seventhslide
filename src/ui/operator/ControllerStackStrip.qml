@@ -235,8 +235,9 @@ Item {
                     }
                 }
 
-                // Click focuses; Shift+click or middle-click clears.
-                // Not Alt: most Linux window managers grab Alt+drag.
+                // Click focuses; Shift+click or middle-click clears the tab
+                // (clearTab: what is live, then what is cued). Not Alt: most
+                // Linux window managers grab Alt+drag.
                 MouseArea {
                     id: tabPress
                     anchors.fill: parent
@@ -250,7 +251,7 @@ Item {
                         stripWrap.column.interacted()
                         if (mouse.button === Qt.MiddleButton
                                 || (mouse.modifiers & Qt.ShiftModifier))
-                            stripWrap.column.session.stacks.clearStack(stackTab.modelData.id)
+                            stripWrap.column.session.stacks.clearTab(stackTab.modelData.id)
                         else
                             stripWrap.column.session.stacks.focusedId = stackTab.modelData.id
                     }
