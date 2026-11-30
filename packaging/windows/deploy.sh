@@ -34,7 +34,9 @@ if [ -z "$windeployqt" ]; then
     echo "deploy.sh: no windeployqt (install mingw-w64-ucrt-x86_64-qt6-tools)" >&2
     exit 1
 fi
-"$windeployqt" --release --no-compiler-runtime \
+# Qt's OpenSSL TLS backend, which sync takes (src/link/tls.cpp), whatever
+# OpenSSL windeployqt finds or not: it is copied below.
+"$windeployqt" --release --no-compiler-runtime --force-openssl \
     --qmldir "$source_dir/src/ui" --qmldir "$source_dir/src/app" \
     "$out/seventhslide.exe"
 # The library is SQLite: windeployqt brings every SQL driver MSYS2 has
@@ -43,9 +45,28 @@ if [ -d "$out/sqldrivers" ]; then
     find "$out/sqldrivers" -type f -iname '*.dll' ! -iname 'qsqlite.dll' -delete
 fi
 
+prefix=${MINGW_PREFIX:-/ucrt64}
+
+# The OpenSSL backend loads OpenSSL when it starts, by the names it was built
+# for (libssl-4-x64, libcrypto-4-x64), which no ldd sees: those names, read
+# out of the plugin, from MSYS2's folder. Without them here, Windows would
+# look for them in System32 and on PATH, another program's OpenSSL or none.
+backend="$out/tls/qopensslbackend.dll"
+if [ ! -f "$backend" ]; then
+    echo "deploy.sh: windeployqt deployed no $backend" >&2
+    exit 1
+fi
+for lib in ssl crypto; do
+    name=$( { grep -aoE "lib$lib-[0-9_]+(-x64)?" "$backend" || true; } | sort -u)
+    if [ "$(printf '%s\n' "$name" | grep -c .)" -ne 1 ] || [ ! -f "$prefix/bin/$name.dll" ]; then
+        echo "deploy.sh: the OpenSSL backend loads lib$lib as '${name//$'\n'/ }', not one DLL in $prefix/bin" >&2
+        exit 1
+    fi
+    cp "$prefix/bin/$name.dll" "$out/"
+done
+
 # What ldd finds in MSYS2's folder, beside the program, until a pass finds
 # nothing new: a plugin's DLLs are looked for there too.
-prefix=${MINGW_PREFIX:-/ucrt64}
 while :; do
     added=0
     while IFS= read -r binary; do

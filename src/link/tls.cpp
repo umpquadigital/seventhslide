@@ -28,8 +28,8 @@ QSslConfiguration tls_configuration(const sync::Identity& me)
 {
     if (!use_openssl_tls()) {
         throw std::runtime_error(
-            "Sync needs Qt's OpenSSL TLS (the tls plugin's qopensslbackend, and OpenSSL 3), "
-            "which this SeventhSlide does not have");
+            "Sync needs Qt's OpenSSL TLS (the tls plugin's qopensslbackend, and OpenSSL 3 or "
+            "later), which this SeventhSlide does not have");
     }
     const auto pem = me.key.pem();
     BIO* bio = BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size()));
