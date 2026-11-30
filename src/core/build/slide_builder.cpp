@@ -318,8 +318,10 @@ void build_song(SlideBuildResult& result,
 
     // Every output laid out together per segment: they share the rows the
     // player's cursor walks, and each line is measured once per output. The
-    // chords shown are moved into the key the song is played in.
-    const auto chords = layout::song_transposition(input.song);
+    // chords shown are moved into the key the song is played in, or on a
+    // musicians' output, the shapes played with its capo.
+    const build::SongChords chords{layout::song_transposition(input.song),
+                                   layout::capo_shapes_transposition(input.song)};
     std::vector<std::vector<build::LayoutResult>> segment_layouts;
     segment_layouts.reserve(segments.size());
     for (std::size_t s = 0; s < segments.size(); ++s) {

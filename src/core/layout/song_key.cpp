@@ -30,13 +30,25 @@ namespace {
 
 music::Transposition song_transposition(const model::Song& song)
 {
-    music::Transposition t{song.transpose, music::parse_key(song.key), song.play_spelling};
     // Reading every chord is for a song that is moved and says no key.
-    if (!t.written && music::pitch_mod(t.semitones) != 0) {
-        const auto chords = chords_in(song.lyrics);
-        if (const auto guess = music::guess_key(chords)) {
-            t.written = guess->key;
-        }
+    if (music::pitch_mod(song.transpose) == 0) {
+        return {song.transpose, music::parse_key(song.key), song.play_spelling};
+    }
+    return {song.transpose, written_or_suggested_key(song), song.play_spelling};
+}
+
+music::Transposition capo_shapes_transposition(const model::Song& song)
+{
+    const int capo = music::capo_fret(song.capo);
+    if (capo == 0) {
+        return song_transposition(song);
+    }
+    music::Transposition t{music::transpose_amount(song.transpose - capo),
+                           written_or_suggested_key(song), music::Spelling::Auto};
+    // The shapes are named as capo_shapes_key names them: leaning the way
+    // the key it is played in does.
+    if (const auto playing = music::playing_key({song.transpose, t.written, song.play_spelling})) {
+        t.spelling = music::key_signature(*playing) < 0 ? music::Spelling::Flats : music::Spelling::Sharps;
     }
     return t;
 }

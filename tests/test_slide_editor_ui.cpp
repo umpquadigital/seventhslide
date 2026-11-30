@@ -811,8 +811,10 @@ TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
     // The element's own fields, by the names the sections write them with.
     w.pick("sideRule", QStringLiteral("first"));
     w.toggle("sideShowChords");
+    w.pick("sideChordShapes", QStringLiteral("capo"));
     CHECK(el("rule").toString() == QStringLiteral("first"));
     CHECK(el("show_chords").toBool());
+    CHECK(el("chord_shapes").toString() == QStringLiteral("capo"));
     CHECK_FALSE(el("no_such_field").isValid());
 
     // A theme-wide setting, from the Lines section.

@@ -86,6 +86,7 @@ void project_song(SongBox& box, const Element& el)
     box.other_lines = el.body.other_lines;
     box.show_chords = el.body.show_chords;
     box.chords = el.body.chords;
+    box.chord_shapes = el.body.chord_shapes;
 }
 
 void project_bible(BibleBox& box, const Element& el)

@@ -687,3 +687,20 @@ TEST_CASE("On the designer stage a picture not chosen yet stands in at its place
                             &seventhslide::scene::SceneObject::id)
           == card.objects.end());
 }
+
+// The sample song is in G with a capo on 5, so a theme set to capo shapes
+// previews them: D shapes.
+TEST_CASE("a theme showing capo shapes previews them", "[theme][draft_preview][chords]")
+{
+    ApproxTextMeasurer measurer;
+    const auto first_chord = [&measurer](const nlohmann::json& style) {
+        const auto frame = draft_frame(style, "song", 1920, 1080, "preview", &measurer);
+        REQUIRE(frame.text.has_value());
+        REQUIRE_FALSE(frame.text->lines.empty());
+        const auto& items = frame.text->lines.front().chords.items;
+        REQUIRE_FALSE(items.empty());
+        return items.front().cell.chord.value_or("");
+    };
+    CHECK(first_chord({{"font_size", 48}, {"show_chords", true}}) == "G");
+    CHECK(first_chord({{"font_size", 48}, {"show_chords", true}, {"chord_shapes", "capo"}}) == "D");
+}

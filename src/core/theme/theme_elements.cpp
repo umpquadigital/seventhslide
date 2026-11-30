@@ -264,6 +264,25 @@ ShowWhen show_when_from_string(std::string_view s) noexcept
     return ShowWhen::Always;
 }
 
+std::string_view to_string(ChordShapes shapes) noexcept
+{
+    switch (shapes) {
+    case ChordShapes::Capo:
+        return "capo";
+    case ChordShapes::Sounding:
+        break;
+    }
+    return "sounding";
+}
+
+ChordShapes chord_shapes_from_string(std::string_view s) noexcept
+{
+    if (s == "capo") {
+        return ChordShapes::Capo;
+    }
+    return ChordShapes::Sounding;
+}
+
 bool condition_met(ShowWhen when, const ElementConditions& cond) noexcept
 {
     switch (when) {
@@ -300,6 +319,9 @@ void to_json(nlohmann::json& j, const Element& v)
             body["chord_size_pct"] = v.body.chords.size_pct;
             body["chord_gap_pct"] = v.body.chords.gap_pct;
             body["chord_color"] = v.body.chords.color;
+            if (v.body.chord_shapes != ChordShapes::Sounding) {
+                body["chord_shapes"] = std::string(to_string(v.body.chord_shapes));
+            }
         } else {
             body["verse_numbers"] = v.body.verse_numbers;
             body["verse_font_family"] = v.body.verse_font_family;
@@ -342,6 +364,7 @@ void from_json(const nlohmann::json& j, Element& v)
         .gap_pct = int_or(body, "chord_gap_pct", defaults.chords.gap_pct),
         .color = str_or(body, "chord_color", defaults.chords.color),
     });
+    v.body.chord_shapes = chord_shapes_from_string(str_or(body, "chord_shapes", "sounding"));
     v.body.verse_numbers = bool_or(body, "verse_numbers", false);
     v.body.verse_font_family = str_or(body, "verse_font_family", defaults.verse_font_family);
     v.body.verse_font_size = size_or(body, "verse_font_size", defaults.verse_font_size);

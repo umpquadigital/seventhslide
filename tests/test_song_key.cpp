@@ -10,6 +10,7 @@
 #include <utility>
 
 using seventhslide::layout::capo_shapes_key;
+using seventhslide::layout::capo_shapes_transposition;
 using seventhslide::layout::lyrics_as_played;
 using seventhslide::layout::playing_key;
 using seventhslide::layout::playing_key_text;
@@ -132,4 +133,47 @@ TEST_CASE("A copy of a song is moved to play in the key the library song does",
               lib.transpose = -3;
               return lib;
           }()) == -3);
+}
+
+TEST_CASE("A song's chords move to the shapes played with its capo", "[layout][song_key]")
+{
+    // Played in A with a capo on 2: G shapes, as written.
+    auto song = song_in("G", 2);
+    song.capo = 2;
+    auto t = capo_shapes_transposition(song);
+    CHECK(seventhslide::music::pitch_mod(t.semitones) == 0);
+    REQUIRE(t.written);
+    // Played as written in E with a capo on 4: C shapes.
+    song = song_in("E", 0);
+    song.capo = 4;
+    t = capo_shapes_transposition(song);
+    CHECK(t.semitones == -4);
+    const auto shapes = seventhslide::music::playing_key(t);
+    REQUIRE(shapes);
+    REQUIRE(capo_shapes_key(song));
+    CHECK(*shapes == *capo_shapes_key(song));
+    CHECK(seventhslide::music::key_text(*shapes) == "C");
+    // Named as capo_shapes_key names them: in Db (flats) with a capo on 1,
+    // C shapes; on 3, Bb shapes, leaning to flats as Db does.
+    song = song_in("C", 1);
+    song.play_spelling = Spelling::Flats;
+    for (const int capo : {1, 3, 6}) {
+        song.capo = capo;
+        const auto named = seventhslide::music::playing_key(capo_shapes_transposition(song));
+        const auto expected = capo_shapes_key(song);
+        REQUIRE(named);
+        REQUIRE(expected);
+        CHECK(*named == *expected);
+    }
+    song.capo = 3;
+    CHECK(seventhslide::music::key_text(*capo_shapes_key(song)) == "Bb");
+    // No Key field: from the key the chords suggest (E), down 1 to Eb shapes.
+    song = song_in("", 0);
+    song.capo = 1;
+    t = capo_shapes_transposition(song);
+    REQUIRE(t.written);
+    CHECK(seventhslide::music::key_text(*t.written) == "E");
+    CHECK(t.semitones == -1);
+    // No capo: the chords as they sound.
+    CHECK(capo_shapes_transposition(song_in("G", 2)) == seventhslide::layout::song_transposition(song_in("G", 2)));
 }

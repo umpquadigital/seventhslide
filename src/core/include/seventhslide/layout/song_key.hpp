@@ -19,6 +19,13 @@ namespace seventhslide::layout {
 /// chords keep their steps of the scale all the same.
 [[nodiscard]] music::Transposition song_transposition(const model::Song& song);
 
+/// How ``song``'s chords are moved to show the shapes a guitarist plays them
+/// with, a capo on fret ``song.capo``: ``song_transposition`` moved that many
+/// semitones further down (G shapes for a song played in A with a capo on
+/// 2), the key named as ``capo_shapes_key`` names it. With no capo, as
+/// ``song_transposition``.
+[[nodiscard]] music::Transposition capo_shapes_transposition(const model::Song& song);
+
 /// The key ``song`` is played in: the key ``song.key`` names, moved
 /// ``song.transpose`` semitones (``music::transposed_key``), or as written
 /// when it is not moved. Nullopt when ``song.key`` names no key.

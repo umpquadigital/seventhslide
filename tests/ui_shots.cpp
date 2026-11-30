@@ -1974,6 +1974,21 @@ std::vector<Scene> scenes()
                                  ->setSelectedProperty(QStringLiteral("show_chords"), true)
                                  .isEmpty());
                  }});
+    // The lyrics box set to capo shapes, for a musicians' screen: the preview
+    // paints the sample song's D shapes (it is in G, a capo on 5).
+    s.push_back({"designer_chords_capo", [open_theme](F& facade, OperatorUi& ui, const L&) {
+                     open_theme(facade, ui, "song");
+                     auto* objects = facade.slideEdit()->objects();
+                     objects->selectObject(QStringLiteral("te_lyrics"));
+                     REQUIRE(objects->setSelectedProperty(QStringLiteral("show_chords"), true).isEmpty());
+                     REQUIRE(objects->setSelectedProperty(QStringLiteral("chord_shapes"), QStringLiteral("capo"))
+                                 .isEmpty());
+                     // The Chords section open, Lines closed so it is in view.
+                     set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
+                         QVariantMap{{QStringLiteral("text"), true},
+                                     {QStringLiteral("lines"), true},
+                                     {QStringLiteral("geometry"), true}});
+                 }});
     // Follow-lines on, the lyrics box selected: the Active line and Other
     // lines sections, and the preview paints the first line in its own type
     // (bold, larger) over the following two (smaller, slanted, grey).

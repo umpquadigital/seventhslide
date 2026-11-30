@@ -95,6 +95,7 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
             .gap_pct = int_or(style, "chord_gap_pct", chords.gap_pct),
             .color = str_or(style, "chord_color", chords.color),
         });
+        el->body.chord_shapes = theme::chord_shapes_from_string(str_or(style, "chord_shapes", "sounding"));
     }
 
     if (auto* el = by_id(set.bible, "te_bible_text")) {

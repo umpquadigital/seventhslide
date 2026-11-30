@@ -83,6 +83,17 @@ constexpr std::array k_properties = {
              }},
     Property{"show_chords",
              [](Element& el, const json& v) { return set_flag_field(el.body.show_chords, v); }},
+    Property{"chord_shapes",
+             [](Element& el, const json& v) {
+                 const auto shapes = pv::named(
+                     v, [](std::string_view s) { return chord_shapes_from_string(s); },
+                     [](ChordShapes c) { return to_string(c); });
+                 if (!shapes) {
+                     return EditResult::fail("invalid chord shapes");
+                 }
+                 el.body.chord_shapes = *shapes;
+                 return EditResult::success();
+             }},
     Property{"chord_size_pct",
              [](Element& el, const json& v) {
                  const auto n = pv::whole(v);
@@ -259,6 +270,7 @@ json element_property_values(const Element& el)
     values["chord_size_pct"] = el.body.chords.size_pct;
     values["chord_gap_pct"] = el.body.chords.gap_pct;
     values["chord_color"] = el.body.chords.color;
+    values["chord_shapes"] = std::string(to_string(el.body.chord_shapes));
     values["verse_numbers"] = el.body.verse_numbers;
     values["verse_font_family"] = el.body.verse_font_family;
     values["verse_font_size"] = el.body.verse_font_size;

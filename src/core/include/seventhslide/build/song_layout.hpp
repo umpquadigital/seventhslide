@@ -68,6 +68,15 @@ struct LayoutResult {
 /// the slide of the row before it (the first slide before any).
 [[nodiscard]] std::vector<int> row_to_slide(const LayoutResult& layout);
 
+/// How a song's chords are shown: as it sounds (``layout::song_transposition``)
+/// and, on an output whose theme shows capo shapes, as the shapes played with
+/// its capo (``layout::capo_shapes_transposition``). With no capo they are
+/// the same.
+struct SongChords {
+    music::Transposition sounding;
+    music::Transposition capo_shapes;
+};
+
 /**
  * Lay a song out on several outputs at once, one result per output in order.
  *
@@ -83,9 +92,10 @@ struct LayoutResult {
  * ``measurer`` supplies advance widths; line-height uses ``css_line_height_px``.
  *
  * Every chord in ``lyrics`` is moved as ``chords`` says before any line is
- * measured, so a line's chord rows, its wrapping and its slide are those of
- * the chords it shows; ``chord_text`` holds them too. ``lyrics`` itself, the
- * chords as written, is left as it is.
+ * measured - as it sounds, or as capo shapes on an output whose Lyrics box
+ * shows those (``theme::ChordShapes``) - so a line's chord rows, its wrapping
+ * and its slide are those of the chords it shows; ``chord_text`` holds them
+ * too. ``lyrics`` itself, the chords as written, is left as it is.
  */
 [[nodiscard]] std::vector<LayoutResult> compute_song_layouts(
     const std::vector<const theme::ResolvedTheme*>& themes,
@@ -93,7 +103,7 @@ struct LayoutResult {
     std::string_view lyrics,
     std::string_view verse_order = {},
     bool suppress_titles = false,
-    const music::Transposition& chords = {});
+    const SongChords& chords = {});
 
 /// ``compute_song_layouts`` for one output.
 [[nodiscard]] LayoutResult compute_song_layout(
@@ -102,7 +112,7 @@ struct LayoutResult {
     std::string_view lyrics,
     std::string_view verse_order = {},
     bool suppress_titles = false,
-    const music::Transposition& chords = {});
+    const SongChords& chords = {});
 
 /**
  * True when ``line_index`` follows ``prev_line_index`` across a verse boundary
