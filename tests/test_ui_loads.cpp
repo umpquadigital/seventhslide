@@ -2374,7 +2374,7 @@ TEST_CASE("The song editor plays a song in another key, with a capo", "[ui][song
     CHECK(ui.warnings().empty());
 }
 
-// Rewrite chords takes the song as it stands: the markup in XML, or in
+// Replace base chords takes the song as it stands: the markup in XML, or in
 // Guided the verse still being typed into.
 TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edit]")
 {

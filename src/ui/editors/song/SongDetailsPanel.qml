@@ -492,17 +492,18 @@ ScrollPage {
                 }
             }
         }
-        // Writes the chords out as they are played, so the song is no longer
-        // moved; asked first.
+        // Replaces the chords as written with the chords as played, so the
+        // song is no longer moved; once saved, the written ones are gone.
+        // Asked first.
         GroupRow {
             visible: panel.dialog.keyView.moved
             FormRow {
                 Layout.fillWidth: true
-                label: qsTr("Rewrite chords")
+                label: qsTr("Replace base chords")
                 hint: panel.dialog.keyView.readable
-                      ? qsTr("Write every chord as played in %1, and make that the key")
+                      ? qsTr("Overwrite the chords as written with those played in %1")
                             .arg(panel.dialog.keyView.playing)
-                      : qsTr("Write every chord as it is played")
+                      : qsTr("Overwrite the chords as written with those played")
                 AppButton {
                     objectName: "rewriteChords"
                     size: "control"
