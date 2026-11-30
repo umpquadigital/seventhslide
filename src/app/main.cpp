@@ -5,6 +5,7 @@
 #include "library_registry_controller.hpp"
 #include "pointer_confinement.hpp"
 #include "profile_controller.hpp"
+#include "qml_memory.hpp"
 #include "remote_controller.hpp"
 #include "sync_controller.hpp"
 #include "session_facade.hpp"
@@ -85,6 +86,7 @@ int main(int argc, char* argv[])
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir);
     }
+    seventhslide::app::collect_qml_garbage_whole();
     QGuiApplication app(argc, argv);
     // Qt may reset locales during construction - force C numeric again for mpv.
     std::setlocale(LC_NUMERIC, "C");
