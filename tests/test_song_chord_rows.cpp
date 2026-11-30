@@ -65,6 +65,18 @@ constexpr const char* k_long_line =
     return text;
 }
 
+/// The chords ``line`` draws, in order, a space apart.
+[[nodiscard]] std::string drawn_chords(const LayoutLine& line)
+{
+    std::string out;
+    for (const auto& item : line.chords.items) {
+        if (item.kind == ChordItemKind::Cell && item.cell.chord) {
+            out += (out.empty() ? "" : " ") + *item.cell.chord;
+        }
+    }
+    return out;
+}
+
 [[nodiscard]] double painted_height(const SceneTextContent& text)
 {
     double total = 0.0;
@@ -595,8 +607,9 @@ TEST_CASE("An output set to capo shapes shows the chords played with the capo",
     REQUIRE(results[1].lines.size() == 1);
     CHECK(results[0].lines[0].chord_text
           == "[A]Amazing [E]grace how [D]sweet the [A]sound that [E]saved a wretch like [A]me");
-    CHECK(results[1].lines[0].chord_text
-          == "[G]Amazing [D]grace how [C]sweet the [G]sound that [D]saved a wretch like [G]me");
+    CHECK(drawn_chords(results[1].lines[0]) == "G D C G D G");
+    // What the line list reads is the chords as they sound, on either.
+    CHECK(results[1].lines[0].chord_text == results[0].lines[0].chord_text);
     CHECK(first_slide(results[1], capo, measurer).lines.front().chords.items.front().cell.chord == "G");
 
     // With no capo, capo shapes are the chords played.
@@ -606,6 +619,109 @@ TEST_CASE("An output set to capo shapes shows the chords played with the capo",
     const auto bare = seventhslide::build::compute_song_layout(capo, measurer, k_long_line, "v1", false, played);
     REQUIRE(bare.lines.size() == 1);
     CHECK(bare.lines[0].chord_text == results[0].lines[0].chord_text);
+}
+
+TEST_CASE("A change of key moves the chords after it and is not shown",
+          "[song][chords][layout][key_change]")
+{
+    // Written in F, played up 1 named F#; the chorus, written after a
+    // change to G, is played either side of the verse. Its D is the fifth
+    // of G (up 1: Eb) each time; the verse's is the sixth of F (D#).
+    ApproxTextMeasurer measurer;
+    constexpr const char* k_lyrics = "---[Verse:1]---\n[F]One [D]two\n"
+                                     "---[Chorus:1]---\n[=G]\n[D]Up [G]high\n";
+    auto band_look = chord_look(1000, 1000);
+    band_look["fluid_slides"] = true;
+    band_look["verse_gap"] = 20;
+    const auto band = resolved_from_flat(band_look);
+    auto capo_look = band_look;
+    capo_look["chord_shapes"] = "capo";
+    const auto capo = resolved_from_flat(capo_look);
+    seventhslide::model::Song song;
+    song.key = "F";
+    song.transpose = 1;
+    song.play_spelling = seventhslide::music::Spelling::Sharps;
+    song.capo = 1;
+    song.lyrics = k_lyrics;
+    const seventhslide::build::SongChords chords{seventhslide::layout::song_transposition(song),
+                                                 seventhslide::layout::capo_shapes_transposition(song)};
+    const auto results =
+        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "c1 v1 c1", false, chords);
+    REQUIRE(results.size() == 2);
+    REQUIRE(results[0].row_lines == results[1].row_lines);
+    // The line that only changed key takes no row.
+    REQUIRE(results[0].lines.size() == 3);
+    REQUIRE(results[1].lines.size() == 3);
+    CHECK(results[0].lines[0].chord_text == "[Eb]Up [Ab]high");
+    CHECK(results[0].lines[1].chord_text == "[F#]One [D#]two");
+    CHECK(results[0].lines[2].chord_text == "[Eb]Up [Ab]high");
+    // With the capo on 1 the shapes are as written, the change still unseen.
+    CHECK(drawn_chords(results[1].lines[0]) == "D G");
+    CHECK(drawn_chords(results[1].lines[1]) == "F D");
+    // The gap before a verse is on its first line, not lost with the
+    // change of key's.
+    CHECK(results[0].lines[1].extra_px > 0);
+    CHECK(results[0].lines[2].extra_px == results[0].lines[1].extra_px);
+}
+
+TEST_CASE("A change of key in lyrics without headers, and on a verse of its own",
+          "[song][chords][layout][key_change]")
+{
+    // Verses a blank line apart. The second holds only a change back to F
+    // and shows nothing; a forced split keeps both views in step.
+    ApproxTextMeasurer measurer;
+    constexpr const char* k_lyrics = "[F]One\n[=G]\n[---][---]\n[D]Up\n\n[=F]\n\n[D]Last";
+    const auto band = resolved_from_flat(chord_look(1000, 1000));
+    auto capo_look = chord_look(1000, 1000);
+    capo_look["chord_shapes"] = "capo";
+    const auto capo = resolved_from_flat(capo_look);
+    seventhslide::model::Song song;
+    song.key = "F";
+    song.transpose = 1;
+    song.play_spelling = seventhslide::music::Spelling::Sharps;
+    song.capo = 1;
+    const seventhslide::build::SongChords chords{seventhslide::layout::song_transposition(song),
+                                                 seventhslide::layout::capo_shapes_transposition(song)};
+    const auto results =
+        seventhslide::build::compute_song_layouts({&band, &capo}, measurer, k_lyrics, "", false, chords);
+    REQUIRE(results.size() == 2);
+    REQUIRE(results[0].row_lines == results[1].row_lines);
+    REQUIRE(results[0].lines.size() == 3);
+    REQUIRE(results[1].lines.size() == 3);
+    CHECK(results[0].lines[0].chord_text == "[F#]One");
+    CHECK(results[0].lines[1].chord_text == "[Eb]Up");
+    CHECK(results[0].lines[2].chord_text == "[D#]Last");
+    CHECK(drawn_chords(results[1].lines[1]) == "D");
+    // Every slide shows something.
+    for (const auto& group : results[0].groups) {
+        CHECK_FALSE(group.indices.empty());
+    }
+}
+
+TEST_CASE("The gap before a verse goes on the first line an output shows",
+          "[song][layout][key_change]")
+{
+    // The second verse starts with chords and no words: an output that hides
+    // chords shows its words first, and puts the gap there.
+    ApproxTextMeasurer measurer;
+    constexpr const char* k_lyrics = "---[Verse:1]---\n[G]One\n---[Verse:2]---\n[D]\n[G]Two\n";
+    auto words_look = chord_look(1000, 1000);
+    words_look["show_chords"] = false;
+    words_look["fluid_slides"] = true;
+    words_look["verse_gap"] = 20;
+    const auto words = resolved_from_flat(words_look);
+    auto chords_look = words_look;
+    chords_look["show_chords"] = true;
+    const auto with_chords = resolved_from_flat(chords_look);
+    const auto results =
+        seventhslide::build::compute_song_layouts({&with_chords, &words}, measurer, k_lyrics, "v1 v2", false);
+    REQUIRE(results.size() == 2);
+    REQUIRE(results[0].lines.size() == 3);
+    REQUIRE(results[1].lines.size() == 2);
+    CHECK(results[0].lines[1].extra_px > 0);
+    CHECK(results[0].lines[2].extra_px == 0);
+    CHECK(results[1].lines[1].text == "Two");
+    CHECK(results[1].lines[1].extra_px == results[0].lines[1].extra_px);
 }
 
 TEST_CASE("Capo shapes split a line as their own widths need", "[song][chords][layout][capo]")
@@ -632,7 +748,7 @@ TEST_CASE("Capo shapes split a line as their own widths need", "[song][chords][l
     REQUIRE(results[0].lines.size() == 1);
     REQUIRE(results[1].lines.size() == 1);
     CHECK(results[0].lines[0].chord_text == "[Dbmaj7]a [Ebm7]b");
-    CHECK(results[1].lines[0].chord_text == "[Cmaj7]a [Dm7]b");
+    CHECK(drawn_chords(results[1].lines[0]) == "Cmaj7 Dm7");
     CHECK(first_slide(results[0], band, measurer).lines.size() == 2);
     CHECK(first_slide(results[1], capo, measurer).lines.size() == 1);
 }

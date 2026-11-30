@@ -338,6 +338,30 @@ TEST_CASE("ChordPro's capo and transpose set how the song is played", "[parse][s
     CHECK(odd.songs[0].warnings.empty());
 }
 
+TEST_CASE("A ChordPro key part way through is a change of key", "[parse][song_import]")
+{
+    const auto file = read_song_bytes(
+        "x.cho", "{t: Up}\n{key: G}\n[G]Words\n\n{key: A}\n{soc}\n[A]Higher\n[E]still\n{eoc}\n"
+                 "{key: somewhere}\n{key: A}\n[D]Last\n{key: Bb}\n[Bb]Top\n{key: A#}\n[A#]Same\n");
+    REQUIRE(file.songs.size() == 1);
+    const auto& song = file.songs[0].song;
+    CHECK(song.key == "G");
+    // On the next line of words, whatever comes between. One naming the key
+    // already in force (A#, after Bb) is no change, and what names no key is
+    // kept as a note.
+    CHECK(song.lyrics.find("[=A][A]Higher\n[E]still") != std::string::npos);
+    CHECK(song.lyrics.find("\n[D]Last\n[=Bb][Bb]Top\n[A#]Same") != std::string::npos);
+    CHECK(song.lyrics.find("[=s") == std::string::npos);
+    CHECK(song.comments == "Key: somewhere");
+    CHECK(file.songs[0].warnings.empty());
+
+    // Before the words, the first is the song's and a second changes nothing.
+    const auto twice = read_song_bytes("x.cho", "{t: Twice}\n{key: G}\n{key: A}\n[G]Words\n");
+    REQUIRE(twice.songs.size() == 1);
+    CHECK(twice.songs[0].song.key == "G");
+    CHECK(twice.songs[0].song.lyrics.find("[=") == std::string::npos);
+}
+
 TEST_CASE("ChordPro without a title takes the first line of words", "[parse][song_import]")
 {
     const auto file = read_song_bytes("x.cho", "{key: A}\n[A]Hallelu[E]jah!\nPraise him\n");
@@ -412,7 +436,7 @@ TEST_CASE("OpenLP's key at the start of the words fills the Key field", "[parse]
     const auto imported = read_one("openlp_key_marker.xml", SongFormat::OpenLyrics);
     const auto& song = imported.song;
     CHECK(song.key == "G");
-    // A later one is a change of key, and shows as written.
+    // A later one is a change of key, and stays in the words.
     CHECK(song.lyrics
           == "---[Verse:1]---\n"
              "[G]Come Thou fount of [C]every [G]blessing\n\n"

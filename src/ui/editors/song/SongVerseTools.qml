@@ -23,8 +23,9 @@ RowLayout {
 
     spacing: 6
 
-    // Over the room before the tools: a chord field holding what is no
-    // chord name says that it shows as typed and is never moved.
+    // Over the room before the tools: a chord field holding a change of key
+    // (=D) says what that does; one holding what is no chord name says that
+    // it shows as typed and is never moved.
     Text {
         objectName: "chordHint"
         Layout.fillWidth: true
@@ -32,8 +33,11 @@ RowLayout {
         Layout.preferredWidth: 0
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideLeft
-        text: chordField.text.trim().length && !SongKeys.isChord(chordField.text)
-              ? qsTr("Not a chord name: shown as typed") : ""
+        readonly property string keyChange: SongKeys.keyChangeName(chordField.text)
+        text: keyChange.length
+              ? qsTr("Key changes to %1 here: not shown on slides").arg(keyChange)
+              : chordField.text.trim().length && !SongKeys.isChord(chordField.text)
+                ? qsTr("Not a chord name: shown as typed") : ""
         color: Style.textHint
         font.pixelSize: Style.fontSmall
     }

@@ -342,6 +342,57 @@ TEST_CASE("SongListModel finds a song by its songbook number, topic or key", "[a
     CHECK(model.rowCount() == 0);
 }
 
+TEST_CASE("SongListModel finds a song by the key it is played in", "[app][songs]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto played = [](Song s, std::string key, int transpose) {
+        s.key = std::move(key);
+        s.transpose = transpose;
+        return s;
+    };
+    SongListModel model;
+    model.set_songs({
+        played(make_song(1, "Abide With Me"), "Eb", 0),
+        played(make_song(2, "Blessed Assurance"), "D", 1),
+        played(make_song(3, "Crown Him"), "A#", 0),
+        played(make_song(4, "Down to the River"), "Em", 0),
+        played(make_song(5, "Eternal Father"), "C", 0),
+        played(make_song(6, "Fairest Lord Jesus"), "C", 2),
+        // No Key field: the key its chords suggest is never searched.
+        with(played(make_song(7, "Glory Be"), "", 5), "[D]Glory [G]be"),
+    });
+    const auto titles = [&] {
+        QStringList out;
+        for (int r = 0; r < model.rowCount(); ++r) {
+            out.push_back(title_at(model, r));
+        }
+        return out;
+    };
+
+    // Played in E-flat: as written, or moved up from D; A# sounds the same
+    // and is a key of two names.
+    model.setFilter(QStringLiteral("key Eb"));
+    CHECK(titles() == QStringList{"Abide With Me", "Blessed Assurance"});
+    model.setFilter(QStringLiteral("key a#"));
+    CHECK(titles() == QStringList{"Crown Him"});
+    model.setFilter(QStringLiteral("key bb"));
+    CHECK(titles() == QStringList{"Crown Him"});
+    // The songs played in D, then one written in D but played in E-flat.
+    model.setFilter(QStringLiteral("key D"));
+    CHECK(titles() == QStringList{"Fairest Lord Jesus", "Blessed Assurance"});
+    // A bare letter too, before the titles that hold it.
+    model.setFilter(QStringLiteral("d"));
+    CHECK(titles()
+          == QStringList{"Fairest Lord Jesus", "Blessed Assurance", "Abide With Me", "Down to the River"});
+    model.setFilter(QStringLiteral("key g"));
+    CHECK(model.rowCount() == 0);
+    // E minor is not E.
+    model.setFilter(QStringLiteral("key e"));
+    CHECK(model.rowCount() == 0);
+    model.setFilter(QStringLiteral("key em"));
+    CHECK(titles() == QStringList{"Down to the River"});
+}
+
 TEST_CASE("SongListModel finds a song by any of its songbooks, one at a time", "[app][songs]")
 {
     seventhslide::test::ensure_qt_application();

@@ -11,6 +11,7 @@
 
 #include <seventhslide/model/author.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/key.hpp>
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -217,7 +218,7 @@ public:
         if (first_line_.empty()) {
             first_line_ = without_chords(tightened);
         }
-        builder_.line(model::escape_markup_text(tightened));
+        builder_.line(model::escape_markup_text(std::exchange(key_change_, {}) + tightened));
     }
 
     void footer(const std::vector<std::string_view>& lines)
@@ -304,8 +305,21 @@ private:
         } else if (name == "ccli" || name == "ccli_song_number") {
             song.ccli_song_number = value;
         } else if (name == "key") {
+            // The first is the song's; a later one, once the words have
+            // started, changes key on the next line, as OpenLP's [=D] does
+            // (unless it names the key already in force). One that names no
+            // key is kept as a note.
             if (song.key.empty()) {
                 song.key = value;
+                key_in_force_ = music::parse_key(value);
+            } else if (!builder_.empty()) {
+                const auto key = music::parse_key(value);
+                if (!key) {
+                    info_.push_back("Key: " + value);
+                } else if (!key_in_force_ || !music::same_sounding_key(*key_in_force_, *key)) {
+                    key_change_ = "[" + music::key_change_text(*key) + "]";
+                    key_in_force_ = key;
+                }
             }
         } else if (is_any(name, {"topic", "topics", "keywords", "theme", "themes"})) {
             for (auto& topic : split_names(value, true)) {
@@ -352,6 +366,11 @@ private:
     bool in_skipped_block_ = false;
     bool warned_block_ = false;
     bool warned_transpose_ = false;
+    /// A {key} part way through, as the marker the next line starts with.
+    std::string key_change_;
+    /// The key the chords are in where the words have got to, as far as
+    /// the {key}s say.
+    std::optional<music::Key> key_in_force_;
 };
 
 [[nodiscard]] bool is_footer_line(std::string_view line)

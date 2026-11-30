@@ -37,7 +37,8 @@ namespace seventhslide::layout {
 [[nodiscard]] std::optional<music::Key> capo_shapes_key(const model::Song& song);
 
 /// ``song.lyrics`` with every chord written as it is played
-/// (``song_transposition``), so the song needs no moving. Section headers
+/// (``song_transposition``, by ``transpose_lyrics``), so the song needs no
+/// moving; a change of key (``[=D]``) is moved with them. Section headers
 /// (``---[Verse:1]---``) and text in brackets that is no chord stay as
 /// they are.
 [[nodiscard]] std::string lyrics_as_played(const model::Song& song);

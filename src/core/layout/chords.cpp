@@ -2,8 +2,10 @@
 
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/music/chord.hpp"
+#include "seventhslide/music/key.hpp"
 #include "seventhslide/music/note.hpp"
 #include "seventhslide/music/transpose.hpp"
+#include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -291,20 +293,77 @@ std::vector<music::Chord> chords_in(std::string_view text)
     return out;
 }
 
-std::string transpose_chord_marks(std::string_view text, const music::Transposition& t)
+namespace {
+
+/// ``text``, one line, with its chords moved as ``transpose_lyrics`` moves
+/// them, onto ``out``; ``t`` is left written in the key of the last change
+/// of key in it, what the next line's chords are moved from.
+void move_chord_marks(std::string_view text, music::Transposition& t, std::string& out)
 {
     if (music::pitch_mod(t.semitones) == 0 || !has_chords(text)) {
-        return std::string(text);
+        out += text;
+        return;
     }
-    std::string out;
-    out.reserve(text.size() + 8);
     for (std::size_t i = 0; i < text.size();) {
         if (text[i] == '[') {
             const auto close = text.find(']', i + 1);
             if (close != std::string_view::npos) {
+                const auto marker = text.substr(i + 1, close - i - 1);
                 out += '[';
-                out += music::transpose_chord_text(text.substr(i + 1, close - i - 1), t);
+                if (const auto key = music::key_change_named(marker)) {
+                    out += music::key_change_text(music::transposed_key(*key, t.semitones, t.spelling));
+                    t.written = key;
+                } else {
+                    out += music::transpose_chord_text(marker, t);
+                }
                 out += ']';
+                i = close + 1;
+                continue;
+            }
+        }
+        out.push_back(text[i]);
+        ++i;
+    }
+}
+
+}  // namespace
+
+std::string transpose_lyrics(std::string_view lyrics, const music::Transposition& t)
+{
+    if (music::pitch_mod(t.semitones) == 0) {
+        return std::string(lyrics);
+    }
+    auto moving = t;
+    std::string out;
+    out.reserve(lyrics.size() + 16);
+    std::size_t at = 0;
+    while (at <= lyrics.size()) {
+        const auto end = lyrics.find('\n', at);
+        const auto line = lyrics.substr(at, end == std::string_view::npos ? std::string_view::npos
+                                                                          : end - at);
+        if (parse::is_verse_header(line)) {
+            out += line;
+        } else {
+            move_chord_marks(line, moving, out);
+        }
+        if (end == std::string_view::npos) {
+            break;
+        }
+        out += '\n';
+        at = end + 1;
+    }
+    return out;
+}
+
+std::string without_key_changes(std::string_view text)
+{
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '[') {
+            const auto close = text.find(']', i + 1);
+            if (close != std::string_view::npos
+                && music::key_change_named(text.substr(i + 1, close - i - 1))) {
                 i = close + 1;
                 continue;
             }

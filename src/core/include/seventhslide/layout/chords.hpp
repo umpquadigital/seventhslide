@@ -183,10 +183,18 @@ struct ChordRows {
 /// Every chord marker in ``text`` that reads as a chord name, in order.
 [[nodiscard]] std::vector<music::Chord> chords_in(std::string_view text);
 
-/// ``text`` with the chord in each of its markers moved as ``t`` says
-/// (``music::transpose_chord_text``). Text in brackets that is no chord name
-/// stays as it was, and so does all of ``text`` when ``t`` moves nothing.
-[[nodiscard]] std::string transpose_chord_marks(std::string_view text, const music::Transposition& t);
+/// ``lyrics`` with the chord in each marker moved as ``t`` says
+/// (``music::transpose_chord_text``), in the order they are written. A
+/// change of key (``music::key_change_named``) is moved as the key is, and
+/// the chords after it - in later sections too, until the next one - are
+/// moved as written in the key it names, spelled as ``t`` says. Section
+/// headers (``---[Verse:1]---``) and text in brackets that is no chord name
+/// stay as they are, and so does all of ``lyrics`` when ``t`` moves nothing.
+[[nodiscard]] std::string transpose_lyrics(std::string_view lyrics, const music::Transposition& t);
+
+/// ``text`` without its changes of key (``music::key_change_named``): what
+/// the slides show of a line, as the chords already follow them.
+[[nodiscard]] std::string without_key_changes(std::string_view text);
 
 /// The lyric of a line as layout measures and shows it: ``strip_chords``, runs
 /// of ASCII spaces collapsed, trimmed. Still markup (inline tags are kept).

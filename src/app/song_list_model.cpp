@@ -4,7 +4,9 @@
 
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/layout/chords.hpp>
+#include <seventhslide/layout/song_key.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/key.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -66,6 +68,12 @@ QString key_form(QString key)
     key.replace(QChar(0x266F), QLatin1Char('#'));
     key.remove(QLatin1Char(' '));
     return key;
+}
+
+/// Whether ``a`` is key ``b`` by sound: A# is B-flat.
+bool same_key(const std::optional<music::Key>& a, const music::Key& b)
+{
+    return a && music::same_sounding_key(*a, b);
 }
 
 /// Whether ``hay`` holds ``needle`` with a number in it whole: "45" is in
@@ -166,13 +174,22 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const std::vector<En
         return search.matches(field, field_folded);
     };
 
-    // A search that reads as a key ("G", "Bb", "F#m") lists the songs in it
-    // first, before the titles that merely hold the letter.
+    // A search that reads as a key ("G", "Bb", "F#m") lists the songs
+    // played in it first, then those written in it though played in another,
+    // before the titles that merely hold the letter.
     static const QRegularExpression key_shape(QStringLiteral("^[a-g][#b]?m?$"));
-    const bool key_search = key_shape.match(key_query).hasMatch();
+    bool key_search = false;
+    music::Key searched_key{};
+    if (key_shape.match(key_query).hasMatch()) {
+        if (const auto key = music::parse_key(key_query.toStdString())) {
+            searched_key = *key;
+            key_search = true;
+        }
+    }
 
-    // tier: 0 title, 1 authors / songbooks / topics / key, 2 lyrics only;
-    // -1 the key, when the search reads as one.
+    // tier: 0 title, 1 authors / songbooks / topics / the Key field's text,
+    // 2 lyrics only; when the search reads as a key, -2 the key played and
+    // -1 the key written.
     struct Ranked {
         Hit hit;
         int tier = 0;
@@ -181,7 +198,11 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const std::vector<En
     ranked.reserve(entries.size());
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const Entry& e = entries[i];
-        if (key_search && e.key == key_query) {
+        if (key_search && same_key(e.played, searched_key)) {
+            ranked.push_back({{i, -1}, -2});
+            continue;
+        }
+        if (key_search && same_key(e.written, searched_key)) {
             ranked.push_back({{i, -1}, -1});
             continue;
         }
@@ -296,6 +317,8 @@ SongListModel::Entry SongListModel::make_entry(const model::Song& song)
     entry.title_folded = db::search_fold(entry.title);
     entry.authors_folded = db::search_fold(entry.authors);
     entry.key = key_form(QString::fromStdString(song.key).trimmed());
+    entry.written = music::parse_key(song.key);
+    entry.played = layout::playing_key(song);
     entry.lyric_lines = lyric_lines(song.lyrics);
     for (const auto& line : entry.lyric_lines) {
         if (!entry.lyrics_folded.isEmpty()) {

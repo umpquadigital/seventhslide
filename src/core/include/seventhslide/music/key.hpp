@@ -56,6 +56,19 @@ enum class Spelling : std::uint8_t {
 /// ``key`` as shown: ``F♯m``, ``B♭``.
 [[nodiscard]] std::string key_display(const Key& key);
 
+/// Whether ``a`` and ``b`` are one key by sound, however each is named: A#
+/// and B-flat major, E minor and E minor, not E minor and G major.
+[[nodiscard]] bool same_sounding_key(const Key& a, const Key& b) noexcept;
+
+/// The key a change of key's marker names. OpenLP writes ``[=D]`` in the
+/// words where the chords go on in D, so ``=D`` (spaces around it allowed)
+/// names D. Nullopt for any other text, a chord among them, and for ``=``
+/// before what is no key.
+[[nodiscard]] std::optional<Key> key_change_named(std::string_view marker);
+
+/// The marker, without its brackets, of a change to ``key``: ``=D``.
+[[nodiscard]] std::string key_change_text(const Key& key);
+
 /// The sharps (positive) or flats (negative) in ``key``'s signature: G
 /// major and E minor 1, F major and D minor -1.
 [[nodiscard]] int key_signature(const Key& key) noexcept;

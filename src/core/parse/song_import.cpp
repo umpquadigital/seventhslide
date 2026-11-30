@@ -6,7 +6,6 @@
 #include "song_readers.hpp"
 
 #include <seventhslide/music/key.hpp>
-#include <seventhslide/music/note.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/song_xml.hpp>
@@ -134,7 +133,8 @@ void drop_if_wordless(std::vector<std::string>& lines, std::size_t first, std::s
 /// key they are written in, so it is the song's Key, over what the file's
 /// key property says; it leaves the words (and a line or section it had to
 /// itself), with a note when the Key changes. One later on is a change of
-/// key, which shows as written.
+/// key, which stays in the words: the chords after it are moved from that
+/// key, and the slides do not show it (``music::key_change_named``).
 void take_leading_key_marker(ImportedSong& imported)
 {
     auto& song = imported.song;
@@ -147,7 +147,7 @@ void take_leading_key_marker(ImportedSong& imported)
     }
     std::string& line = *first;
     const auto start = line.find_first_not_of(" \t");
-    if (line.compare(start, 2, "[=") != 0) {
+    if (line[start] != '[') {
         return;
     }
     const auto close = line.find(']', start);
@@ -155,7 +155,7 @@ void take_leading_key_marker(ImportedSong& imported)
         return;
     }
     const auto marker = line.substr(start, close + 1 - start);
-    const auto key = music::parse_key(std::string_view(marker).substr(2, marker.size() - 3));
+    const auto key = music::key_change_named(std::string_view(marker).substr(1, marker.size() - 2));
     if (!key) {
         return;
     }
@@ -173,7 +173,7 @@ void take_leading_key_marker(ImportedSong& imported)
     }
 
     const auto had = music::parse_key(song.key);
-    if (had && music::pitch_class(had->tonic) == music::pitch_class(key->tonic) && had->minor == key->minor) {
+    if (had && music::same_sounding_key(*had, *key)) {
         return;
     }
     const auto old = util::trim(song.key);

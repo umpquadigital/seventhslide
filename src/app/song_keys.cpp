@@ -120,4 +120,10 @@ bool SongKeys::isChord(const QString& text)
     return music::parse_chord(text.trimmed().toStdString()).has_value();
 }
 
+QString SongKeys::keyChangeName(const QString& text)
+{
+    const auto key = music::key_change_named(text.toStdString());
+    return key ? QString::fromStdString(music::key_display(*key)) : QString();
+}
+
 }  // namespace seventhslide::app

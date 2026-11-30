@@ -5,9 +5,6 @@
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/music/key.hpp"
 #include "seventhslide/music/note.hpp"
-#include "seventhslide/parse/lyrics_blocks.hpp"
-
-#include <string_view>
 
 namespace seventhslide::layout {
 namespace {
@@ -73,26 +70,7 @@ std::optional<music::Key> capo_shapes_key(const model::Song& song)
 
 std::string lyrics_as_played(const model::Song& song)
 {
-    const auto t = song_transposition(song);
-    if (music::pitch_mod(t.semitones) == 0) {
-        return song.lyrics;
-    }
-    const std::string_view lyrics = song.lyrics;
-    std::string out;
-    out.reserve(lyrics.size() + 16);
-    std::size_t at = 0;
-    while (at <= lyrics.size()) {
-        const auto end = lyrics.find('\n', at);
-        const auto line = lyrics.substr(at, end == std::string_view::npos ? std::string_view::npos
-                                                                          : end - at);
-        out += parse::is_verse_header(line) ? std::string(line) : transpose_chord_marks(line, t);
-        if (end == std::string_view::npos) {
-            break;
-        }
-        out += '\n';
-        at = end + 1;
-    }
-    return out;
+    return transpose_lyrics(song.lyrics, song_transposition(song));
 }
 
 int transpose_to_match(const model::Song& copy, const model::Song& library)

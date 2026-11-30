@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/song_key.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/music/key.hpp>
@@ -108,6 +109,24 @@ TEST_CASE("A song's chords are written out as they are played", "[layout][song_k
     auto plain = song_in("", -2);
     plain.lyrics = "---[Verse:1]---\r\n[E]Amazing [A]grace\r\n[B7]sound";
     CHECK(lyrics_as_played(plain) == "---[Verse:1]---\r\n[D]Amazing [G]grace\r\n[A7]sound");
+
+    // A change of key is written out in the key it is played in too.
+    auto up = song_in("G", 2);
+    up.lyrics = "---[Verse:1]---\n[G]One\n---[Chorus:2]---\n[=A]\n[A]Higher";
+    CHECK(lyrics_as_played(up) == "---[Verse:1]---\n[A]One\n---[Chorus:2]---\n[=B]\n[B]Higher");
+}
+
+TEST_CASE("Capo shapes follow a change of key", "[layout][song_key]")
+{
+    // Written in F, played up 3 in A-flat, a capo on 1: G shapes, and after
+    // the change to G, A shapes. D is the sixth of F (E in G) and the fifth
+    // of G (E in A).
+    auto song = song_in("F", 3);
+    song.capo = 1;
+    song.lyrics = "[F]One [D]two\n[=G][D]Up [G]high";
+    CHECK(seventhslide::layout::transpose_lyrics(song.lyrics, capo_shapes_transposition(song))
+          == "[G]One [E]two\n[=A][E]Up [A]high");
+    CHECK(lyrics_as_played(song) == "[Ab]One [F]two\n[=Bb][F]Up [Bb]high");
 }
 
 // A service's copy keeps the key and chords it was added with; the library

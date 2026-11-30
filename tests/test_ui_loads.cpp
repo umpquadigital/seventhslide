@@ -2421,10 +2421,13 @@ TEST_CASE("The song editor rewrites the chords from either view", "[ui][song-edi
     auto* text = editor->property("textEdit").value<QObject*>();
     REQUIRE(text != nullptr);
     REQUIRE(state->property("selectedVerse").toInt() == 0);
+    // The verse is loaded over a few turns of the event loop, and typing
+    // before then is not taken.
+    REQUIRE(QTest::qWaitFor([&] { return !state->property("verseEditorLoading").toBool(); }, 5000));
     REQUIRE(QMetaObject::invokeMethod(text, "insert", Q_ARG(int, text->property("length").toInt()),
                                       Q_ARG(QString, QStringLiteral("s"))));
-    QTest::qWait(20);
-    REQUIRE(state->property("draftContent").toString().contains(QStringLiteral("graces")));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return state->property("draftContent").toString().contains(QStringLiteral("graces")); }, 5000));
     REQUIRE(QMetaObject::invokeMethod(state, "rewriteChordsAsPlayed"));
     QTest::qWait(30);
     CHECK(state->property("selectedVerse").toInt() == 0);

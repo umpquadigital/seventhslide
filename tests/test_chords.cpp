@@ -306,7 +306,7 @@ TEST_CASE("chord_items_lyric takes one space between words, chords alone or not"
 TEST_CASE("chord markers are read and moved, and other brackets left alone", "[layout][chords]")
 {
     using seventhslide::layout::chords_in;
-    using seventhslide::layout::transpose_chord_marks;
+    using seventhslide::layout::transpose_lyrics;
     using seventhslide::music::Spelling;
     using seventhslide::music::Transposition;
     const auto in_g = seventhslide::music::parse_key("G");
@@ -317,9 +317,58 @@ TEST_CASE("chord markers are read and moved, and other brackets left alone", "[l
     CHECK(seventhslide::music::chord_text(chords[1]) == "D/F#");
 
     const Transposition up_two{2, in_g, Spelling::Auto};
-    CHECK(transpose_chord_marks("<b>[G]Amazing</b> [D/F#]grace [break] [N.C.]how [Em", up_two)
+    CHECK(transpose_lyrics("<b>[G]Amazing</b> [D/F#]grace [break] [N.C.]how [Em", up_two)
           == "<b>[A]Amazing</b> [E/G#]grace [break] [N.C.]how [Em");
-    CHECK(transpose_chord_marks("No chords here", up_two) == "No chords here");
-    CHECK(transpose_chord_marks("[G]Sweet", {0, in_g, Spelling::Flats}) == "[G]Sweet");
-    CHECK(transpose_chord_marks("[G]Sweet", {12, in_g, Spelling::Auto}) == "[G]Sweet");
+    CHECK(transpose_lyrics("No chords here", up_two) == "No chords here");
+    CHECK(transpose_lyrics("[G]Sweet", {0, in_g, Spelling::Flats}) == "[G]Sweet");
+    CHECK(transpose_lyrics("[G]Sweet", {12, in_g, Spelling::Auto}) == "[G]Sweet");
+}
+
+TEST_CASE("A change of key is moved, and the chords after it are moved from it",
+          "[layout][chords]")
+{
+    using seventhslide::layout::transpose_lyrics;
+    using seventhslide::layout::without_key_changes;
+    using seventhslide::music::key_change_named;
+    using seventhslide::music::parse_key;
+    using seventhslide::music::Spelling;
+
+    CHECK(key_change_named("=G") == parse_key("G"));
+    CHECK(key_change_named("=F#m") == parse_key("F#m"));
+    CHECK(key_change_named(" = Bb ") == parse_key("Bb"));
+    CHECK_FALSE(key_change_named("G"));
+    CHECK_FALSE(key_change_named("="));
+    CHECK_FALSE(key_change_named("=x"));
+    CHECK_FALSE(key_change_named(""));
+    CHECK(seventhslide::music::key_change_text(parse_key("F#m").value_or(seventhslide::music::Key{})) == "=F#m");
+
+    // F up 1 named F#: D, the sixth of F, is D#. From a change to G (up 1:
+    // A-flat), D is the fifth, so E-flat.
+    const seventhslide::music::Transposition f_up{1, parse_key("F"), Spelling::Sharps};
+    CHECK(transpose_lyrics("[F]One [D]two", f_up) == "[F#]One [D#]two");
+    CHECK(transpose_lyrics("[F]One [=G][D]two", f_up) == "[F#]One [=Ab][Eb]two");
+    // What names no key is left as it is, and changes nothing.
+    CHECK(transpose_lyrics("[=x][D]two", f_up) == "[=x][D#]two");
+    // Not moved: as it was.
+    CHECK(transpose_lyrics("[=G][D]two", {0, parse_key("F"), Spelling::Auto}) == "[=G][D]two");
+
+    // Through the lyrics as written, into later sections, until the next.
+    CHECK(transpose_lyrics("---[Verse:1]---\n[F]One [D]two\n"
+                           "---[Chorus:1]---\n[=G]\n[D]Up\n"
+                           "---[Verse:2]---\n[D]Still\n[=F][D]back",
+                           f_up)
+          == "---[Verse:1]---\n[F#]One [D#]two\n"
+             "---[Chorus:1]---\n[=Ab]\n[Eb]Up\n"
+             "---[Verse:2]---\n[Eb]Still\n[=F#][D#]back");
+    CHECK(transpose_lyrics("[=G][D]x", {0, parse_key("F"), Spelling::Auto}) == "[=G][D]x");
+
+    // Part way through a line, a word even, and with Windows line ends.
+    CHECK(transpose_lyrics("[F]Glo[=G]ry [D]be\r\n[ =F]\r\n[D]x", f_up)
+          == "[F#]Glo[=Ab]ry [Eb]be\r\n[=F#]\r\n[D#]x");
+
+    // The slides leave them out; everything else in brackets stays.
+    CHECK(without_key_changes("[=G][D]Up [=x]high [break]") == "[D]Up [=x]high [break]");
+    CHECK(without_key_changes("[F]Glo[=G]ry") == "[F]Glory");
+    CHECK(without_key_changes("[ =G]").empty());
+    CHECK(without_key_changes("[=G]").empty());
 }

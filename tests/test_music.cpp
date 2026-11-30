@@ -241,6 +241,15 @@ TEST_CASE("keys are read the ways people write them", "[music][key]")
     CHECK(key_signature(key("Ebm")) == -6);
 }
 
+TEST_CASE("keys are the same by sound, however each is named", "[music][key]")
+{
+    using seventhslide::music::same_sounding_key;
+    CHECK(same_sounding_key(key("A#"), key("Bb")));
+    CHECK(same_sounding_key(key("D#m"), key("Ebm")));
+    CHECK_FALSE(same_sounding_key(key("Em"), key("G")));
+    CHECK_FALSE(same_sounding_key(key("E"), key("Em")));
+}
+
 TEST_CASE("a key spells its own notes by its signature, and borrowed ones as written",
           "[music][key]")
 {

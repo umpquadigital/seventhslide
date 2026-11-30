@@ -62,6 +62,10 @@ public:
     /// Whether ``text`` is a chord name the chords are moved by
     /// (music::parse_chord). Other text in a chord marker shows as written.
     Q_INVOKABLE [[nodiscard]] static bool isChord(const QString& text);
+    /// The key, as shown (``F♯m``), that ``text`` in a chord marker changes
+    /// to (music::key_change_named: ``=D``); "" when it is no change of key.
+    /// The chords after one are moved from that key, and no slide shows it.
+    Q_INVOKABLE [[nodiscard]] static QString keyChangeName(const QString& text);
 };
 
 }  // namespace seventhslide::app

@@ -185,6 +185,25 @@ std::string key_display(const Key& key)
     return note_display(key.tonic) + (key.minor ? "m" : "");
 }
 
+bool same_sounding_key(const Key& a, const Key& b) noexcept
+{
+    return pitch_class(a.tonic) == pitch_class(b.tonic) && a.minor == b.minor;
+}
+
+std::optional<Key> key_change_named(std::string_view marker)
+{
+    const auto text = util::trim_view(marker);
+    if (text.size() < 2 || text.front() != '=') {
+        return std::nullopt;
+    }
+    return parse_key(text.substr(1));
+}
+
+std::string key_change_text(const Key& key)
+{
+    return "=" + key_text(key);
+}
+
 int key_signature(const Key& key) noexcept
 {
     // A minor key has its relative major's signature, three fifths round.
