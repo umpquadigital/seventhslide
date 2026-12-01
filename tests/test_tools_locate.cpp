@@ -169,21 +169,32 @@ TEST_CASE("The places a GUI app's PATH misses are looked last", "[tools]")
     CHECK(default_extra_dirs("linux", {}).size() == 1);
 }
 
+TEST_CASE("A relative PATH entry is never searched", "[tools]")
+{
+    CHECK(split_path_env(".:bin:/usr/bin::tools/../x", "linux")
+          == std::vector<fs::path>{fs::path("/usr/bin")});
+    CHECK(split_path_env(".;C:\\bin;bin;C:relative;\\rooted;\\\\;D:\\", "windows")
+          == std::vector<fs::path>{fs::path("C:\\bin"), fs::path("D:\\")});
+}
+
 TEST_CASE("On Windows a tool is an .exe, and PATH splits on semicolons", "[tools]")
 {
     const seventhslide::test::TempDir tmp;
     ToolSearch search;
     search.platform_id = "windows";
-    search.path_env = (tmp.path / "a").string() + ";;" + (tmp.path / "b").string() + ";";
+    // Searched as PATH's folders are, after it: this computer's folders are
+    // not Windows paths, which PATH would drop.
+    search.extra_dirs = {tmp.path / "a", tmp.path / "b"};
 
     CHECK(tool_file_name("ffmpeg", "windows") == "ffmpeg.exe");
     CHECK(tool_file_name("ffmpeg", "linux") == "ffmpeg");
     CHECK(tool_file_name("yt-dlp", "macos") == "yt-dlp");
 
-    const auto dirs = split_path_env(*search.path_env, "windows");
-    REQUIRE(dirs.size() == 2);
-    CHECK(dirs[0] == tmp.path / "a");
-    CHECK(dirs[1] == tmp.path / "b");
+    const auto dirs = split_path_env("C:\\a;;D:/b;\\\\server\\tools;", "windows");
+    REQUIRE(dirs.size() == 3);
+    CHECK(dirs[0] == fs::path("C:\\a"));
+    CHECK(dirs[1] == fs::path("D:/b"));
+    CHECK(dirs[2] == fs::path("\\\\server\\tools"));
     CHECK(split_path_env("", "linux").empty());
     CHECK(split_path_env("/x::/y:", "linux").size() == 2);
 

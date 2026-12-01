@@ -80,8 +80,9 @@ struct ToolSearch {
 /// ``name`` as a file: ``name.exe`` on Windows, ``name`` elsewhere.
 [[nodiscard]] std::string tool_file_name(std::string_view name, std::string_view platform_id);
 
-/// PATH's directories, in order; empty entries dropped. ``;`` separates them
-/// on Windows, ``:`` elsewhere.
+/// PATH's directories, in order. ``;`` separates them on Windows, ``:``
+/// elsewhere. An empty or relative entry is dropped: it would be looked in
+/// from the app's current folder, which may be that of a file it opened.
 [[nodiscard]] std::vector<std::filesystem::path> split_path_env(std::string_view value,
                                                                  std::string_view platform_id);
 
