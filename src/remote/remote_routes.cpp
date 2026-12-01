@@ -8,6 +8,7 @@
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/remote/remote_server.hpp>
 
+#include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
 
 #include <QDir>
@@ -88,13 +89,13 @@ constexpr qsizetype k_max_auth_body = 64 * 1024;
 /// Where index.html takes the glyph sprite.
 constexpr std::string_view k_glyphs_marker = "<!-- glyphs -->";
 
-/// The request body as JSON; ``discarded`` when it does not parse. Callers
-/// read it with the tolerant ``json::`` readers, which treat anything that is
-/// not an object as empty.
+/// The request body as JSON, nested no deeper than any request needs;
+/// null when it is not. Callers read it with the tolerant ``json::``
+/// readers, which treat anything that is not an object as empty.
 nlohmann::json parse_body(const QHttpServerRequest& request)
 {
-    return nlohmann::json::parse(request.body().toStdString(), nullptr,
-                                 /*allow_exceptions=*/false);
+    return json::parse_limited(request.body().toStdString(), json::k_max_depth)
+        .value_or(nlohmann::json());
 }
 
 /// Wrap an API route handler. QHttpServer calls handlers straight from the

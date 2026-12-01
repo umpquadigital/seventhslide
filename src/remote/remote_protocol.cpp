@@ -1,5 +1,6 @@
 #include <seventhslide/remote/remote_protocol.hpp>
 
+#include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/util/error_text.hpp>
 #include <seventhslide/util/find.hpp>
@@ -310,10 +311,13 @@ Dispatch dispatch(IRemoteBridge& bridge,
 
 DecodedMessage decode_client_message(std::string_view text)
 {
-    const auto doc = nlohmann::json::parse(text, nullptr, /*allow_exceptions=*/false);
-    if (doc.is_discarded()) {
+    // Limited in depth: the arguments are copied, which recurses once for
+    // each level.
+    const std::optional<nlohmann::json> parsed = json::parse_limited(text, json::k_max_depth);
+    if (!parsed) {
         return {std::nullopt, "malformed message"};
     }
+    const nlohmann::json& doc = *parsed;
     if (!doc.is_object()) {
         return {std::nullopt, "message must be an object"};
     }

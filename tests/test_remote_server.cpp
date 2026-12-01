@@ -782,6 +782,40 @@ TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal
     }));
 }
 
+TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused, not fatal",
+          "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("2468")));
+    const QByteArray deep = QByteArray(32 * 1024 - 64, '[') + QByteArray(32 * 1024 - 64, ']');
+
+    // A sign-in body: refused as a wrong PIN.
+    int status = 0;
+    http_post_json(fx.base() + "/api/auth", R"({"pin":"2468","a":)" + deep + "}", &status);
+    CHECK(status == 401);
+
+    // A message on the socket: refused, and the socket still serves.
+    Fixture no_pin;
+    REQUIRE(no_pin.listen());
+    QWebSocket client;
+    std::vector<nlohmann::json> received;
+    QObject::connect(&client, &QWebSocket::textMessageReceived, [&received](const QString& text) {
+        received.push_back(nlohmann::json::parse(text.toStdString()));
+    });
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(no_pin.server.port())));
+    REQUIRE(wait_until([&received] { return received.size() >= 2; }));
+    received.clear();
+    client.sendTextMessage(QString::fromLatin1(
+        R"({"type":"cmd","id":"deep","name":"nextSlide","args":{"a":)" + deep + "}}"));
+    client.sendTextMessage(QStringLiteral(R"({"type":"cmd","id":"ok","name":"nextSlide"})"));
+    REQUIRE(wait_until([&received] { return received.size() >= 2; }));
+    CHECK(received[0].at("type") == "error");
+    CHECK(received[1].at("type") == "ack");
+    CHECK(received[1].at("ok") == true);
+    CHECK(no_pin.bridge.invoked.size() == 1);
+}
+
 TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal", "[remote][R4]")
 {
     seventhslide::test::ensure_qt_application();

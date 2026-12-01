@@ -334,7 +334,8 @@ page was hidden:
 ### Errors and limits
 
 A malformed message, or one whose `type` is neither `cmd` nor `resync`, gets
-an `error` message:
+an `error` message. A message nested more than 200 levels deep counts as
+malformed, as does a `POST /api/auth` body nested that deep.
 
 ```
 {"type": "error", "text": "..."}
