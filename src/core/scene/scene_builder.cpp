@@ -2,6 +2,7 @@
 
 #include "seventhslide/build/bible_layout.hpp"
 
+#include "seventhslide/freeform/builds.hpp"
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
@@ -484,9 +485,10 @@ namespace {
                 }
                 builds.push_back({.effect = play.animation.effect,
                                   .direction = play.animation.direction,
-                                  .start_ms = after_ms + play.start_ms,
+                                  .start_ms = freeform::later_ms(after_ms, play.start_ms),
                                   .duration_ms = play.animation.duration_ms});
-                builds_end_ms = std::max(builds_end_ms, after_ms + play.end_ms());
+                builds_end_ms =
+                    std::max(builds_end_ms, freeform::later_ms(after_ms, play.end_ms()));
             }
         }
         if (!plan.shown_after.contains(obj.id) && builds.empty()) {

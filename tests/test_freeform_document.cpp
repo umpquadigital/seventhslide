@@ -328,6 +328,9 @@ TEST_CASE("mapping an object carries every pixel size its parts hold", "[freefor
     obj.paragraph.indent = 20;
     obj.paragraph.margins.right = 12;
     obj.paragraph.column_gap = 30;
+    obj.table.rows = 1;
+    obj.table.columns = 1;
+    obj.table.cells = {""};
     obj.table.border_width = 2;
     nlohmann::json stored;
     seventhslide::freeform::to_json(stored, obj);

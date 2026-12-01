@@ -14,6 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cmath>
 #include <set>
 #include <string>
 #include <vector>
@@ -715,6 +716,111 @@ TEST_CASE("Each number property is held to the range it gives the editors", "[fr
     el.binding = ElementBinding::Lyrics;
     el.object.type = ObjectType::Text;
     check_held_to_ranges(el, element_property_ranges(el), set_element_property, element_property_values);
+}
+
+namespace {
+
+/// ``o`` with every part it stores away from its default, so its stored form
+/// holds every number it may.
+[[nodiscard]] Object with_every_part(Object o)
+{
+    o.effects.shadow.on = true;
+    o.effects.glow.on = true;
+    o.effects.text_shadow.on = true;
+    o.effects.soft_edge = 2;
+    o.effects.text_outline.width = 2;
+    o.paragraph.space_before = 3;
+    o.paragraph.indent = 4;
+    o.paragraph.margins.left = 5;
+    o.paragraph.columns = 2;
+    o.picture.crop.left = 0.1;
+    o.picture.transparency = 0.5;
+    o.fill.picture.crop.left = 0.1;
+    o.line.color = "#ffffff";
+    o.upcoming_font_size = 30;
+    o.table.rows = 2;
+    o.table.columns = 2;
+    o.table.cells = {"a", "b", "c", "d"};
+    o.table.border_width = 3;
+    return o;
+}
+
+/// Every number in ``j`` made ``n``.
+void every_number(json& j, double n)
+{
+    if (j.is_number()) {
+        j = n;
+        return;
+    }
+    if (j.is_object() || j.is_array()) {
+        for (auto& v : j) {
+            every_number(v, n);
+        }
+    }
+}
+
+}  // namespace
+
+TEST_CASE("A stored object reads back within the ranges the editors are given", "[freeform][properties]")
+{
+    // A length is scaled with its canvas when an output changes size, so a
+    // stored one may be past the editor's range: it is held to the reach of
+    // any canvas instead. Every other number is held to the editor's range.
+    const std::set<std::string> lengths{
+        "font_size",          "upcoming_font_size", "stroke_width",    "shadow_blur",
+        "shadow_distance",    "glow_size",          "soft_edge",       "text_outline_width",
+        "text_shadow_blur",   "text_shadow_distance", "space_before",  "space_after",
+        "indent",             "column_gap",         "margin_left",     "margin_top",
+        "margin_right",       "margin_bottom",      "table_border_width"};
+    const double reach = seventhslide::canvas::k_max_reach;
+    auto kinds = one_of_each_kind();
+    Object drawn;
+    drawn.type = ObjectType::Shape;
+    drawn.shape_kind = ShapeKind::Drawn;
+    drawn.shape_adjust.path = {{.x = 0.0, .y = 0.0}, {.x = 1.0, .y = 0.5}, {.x = 0.5, .y = 1.0}};
+    kinds.push_back(drawn);
+    for (const auto& kind : kinds) {
+        for (const double n : {1e300, -1e300, 2e9, -2e9, 5e9}) {
+            INFO("object type " << static_cast<int>(kind.type) << ", shape "
+                                << static_cast<int>(kind.shape_kind) << ", every number " << n);
+            json stored;
+            seventhslide::freeform::to_json(stored, with_every_part(kind));
+            every_number(stored, n);
+            Object o;
+            seventhslide::freeform::from_json(stored, o);
+            const json values = object_property_values(o);
+            const json ranges = object_property_ranges(o);
+            for (const auto& [name, range] : ranges.items()) {
+                if (o.type != ObjectType::Table && name.starts_with("table_")) {
+                    continue;  // not a table: no rows
+                }
+                INFO("property " << name);
+                const double v = values.at(name).get<double>();
+                if (lengths.contains(name)) {
+                    CHECK(v >= -reach);
+                    CHECK(v <= reach);
+                } else {
+                    CHECK(v >= range.at("min").get<double>());
+                    CHECK(v <= range.at("max").get<double>());
+                }
+            }
+            for (const char* place : {"x", "y", "width", "height"}) {
+                INFO("place " << place);
+                CHECK(std::abs(values.at(place).get<double>()) <= reach);
+            }
+            CHECK(o.z >= -seventhslide::canvas::k_max_z);
+            CHECK(o.z <= seventhslide::canvas::k_max_z);
+            for (const auto& pt : o.shape_adjust.path) {
+                CHECK(pt.x >= 0.0);
+                CHECK(pt.x <= 1.0);
+                CHECK(pt.y >= 0.0);
+                CHECK(pt.y <= 1.0);
+            }
+            if (kind.shape_kind == ShapeKind::Drawn) {
+                CHECK(o.shape_adjust.path.size() == 3);
+            }
+        }
+    }
 }
 
 TEST_CASE("A double arrow's head range is its own", "[freeform][properties]")

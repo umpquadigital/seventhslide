@@ -35,7 +35,7 @@ constexpr Range k_chord_size_range{layout::k_min_chord_size_pct, layout::k_max_c
 constexpr Range k_chord_gap_range{0, layout::k_max_chord_gap_pct};
 /// Verse numbers may be set smaller than a box's words.
 constexpr Range k_verse_size_range{1, freeform::k_max_font_size};
-constexpr Range k_verse_margin_range{0, 400};
+constexpr Range k_verse_margin_range{0, k_max_verse_margin_pct};
 /// A line type's own size; 0 hands the size back to the box.
 constexpr Range k_line_size_range{8, freeform::k_max_font_size};
 

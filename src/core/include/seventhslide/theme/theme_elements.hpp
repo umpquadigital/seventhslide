@@ -293,6 +293,9 @@ struct Element {
     return el.object;
 }
 
+/// The widest gap after a verse number, in percent of its size.
+inline constexpr int k_max_verse_margin_pct = 400;
+
 /// The most elements one context holds, as a Freeform slide holds objects.
 /// A stored theme's elements past it are not read.
 inline constexpr std::size_t k_max_elements = freeform::k_max_objects_per_slide;

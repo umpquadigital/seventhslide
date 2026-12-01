@@ -4,11 +4,13 @@
 // Measures advance width; line height follows CSS (1.2 by default).
 // Qt Gui lives only in QtTextMeasurer (see qt_text_measurer.hpp).
 
+#include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -87,7 +89,9 @@ inline constexpr double k_max_letter_spacing_px = 200.0;
     if (!(size_px > 0.0)) {
         return 1;
     }
-    return static_cast<int>(std::ceil(size_px * clamp_css_line_height(factor)));
+    // A size past any canvas gives the most an int holds, not a cast past it.
+    return util::int_from(std::ceil(size_px * clamp_css_line_height(factor)))
+        .value_or(std::numeric_limits<int>::max());
 }
 
 /// Height of a painted line box: ``ceil(size_px * factor)``, the factor

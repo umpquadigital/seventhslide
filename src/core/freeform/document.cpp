@@ -2,6 +2,7 @@
 
 #include "seventhslide/json/read.hpp"
 
+#include "seventhslide/layout/overlay_layout.hpp"
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 
@@ -216,10 +217,12 @@ void from_json(const nlohmann::json& j, Object& v)
     v.line_height = layout::clamp_overlay_line_height(v.line_height);
     v.line_gap = layout::clamp_overlay_line_gap(v.line_gap);
     v.letter_spacing = layout::clamp_overlay_letter_spacing(v.letter_spacing);
+    v.paragraph.columns = std::clamp(v.paragraph.columns, 1, layout::k_max_columns);
     v.cue_linked = bool_or(j, "cue_linked", false);
     v.show_upcoming = bool_or(j, "show_upcoming", false);
     v.upcoming_color = str_or(j, "upcoming_color");
-    v.upcoming_font_size = std::max(0, int_or(j, "upcoming_font_size", 0));
+    v.upcoming_font_size =
+        std::clamp(int_or(j, "upcoming_font_size", 0), 0, static_cast<int>(canvas::k_max_reach));
     const auto flag = [&j](const char* key) -> std::optional<bool> {
         const auto it = j.find(key);
         if (it == j.end() || !it->is_boolean()) {

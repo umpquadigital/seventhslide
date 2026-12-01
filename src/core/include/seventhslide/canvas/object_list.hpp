@@ -258,7 +258,8 @@ template <class List>
 
 /// Write geometry for many objects in one pass. Missing ids are skipped; a
 /// locked target fails the whole call before anything is written. Sizes never
-/// drop below 8 px.
+/// drop below 8 px, and places and sizes stay within ``k_max_reach``, as a
+/// stored object's are read.
 template <class List>
 [[nodiscard]] EditResult list_set_geometries(List& list,
                                              const std::vector<ObjectGeometry>& geometries,
@@ -297,10 +298,10 @@ template <class List>
             continue;
         }
         const auto& g = geometries[i];
-        obj->x = unit(g.x);
-        obj->y = unit(g.y);
-        obj->w = std::max(8.0, unit(g.w));
-        obj->h = std::max(8.0, unit(g.h));
+        obj->x = within_reach(unit(g.x), -k_max_reach);
+        obj->y = within_reach(unit(g.y), -k_max_reach);
+        obj->w = within_reach(unit(g.w), 8.0);
+        obj->h = within_reach(unit(g.h), 8.0);
         obj->rotation = g.rotation;
         if (g.has_flip) {
             obj->flip_h = g.flip_h;
