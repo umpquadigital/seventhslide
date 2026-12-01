@@ -9,6 +9,7 @@
 #include "media_controller.hpp"
 #include "test_qt_app.hpp"
 #include "fake_tool.hpp"
+#include "silent_server.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
@@ -246,4 +247,30 @@ TEST_CASE("A download can be stopped, and leaves nothing behind", "[app][downloa
           == QStringList{QStringLiteral("Stopped")});
     CHECK_FALSE(lib.any_staging(MediaKind::Video));
     CHECK_FALSE(download.downloading());
+}
+
+TEST_CASE("A download waiting for yt-dlp's check stops at once when stopped", "[app][download]")
+{
+    Library lib(fake_ytdlp(), true);
+    // The app's own copy is due a check, and the check gets no answer.
+    seventhslide::test::SilentServer github;
+    lib.facade.tools()->ytdlp()->set_release_base(github.url());
+    QSettings().remove(QStringLiteral("tools/ytdlpChecked"));
+    auto& download = *lib.facade.download();
+    QSignalSpy spy(&download, &DownloadController::downloadFinished);
+    const qint64 id = download.downloadUrl(QStringLiteral("https://v.example/abc"), {},
+                                           QStringLiteral("Sunday"), -1, -1);
+    REQUIRE(QTest::qWaitFor([&github] { return github.connections() > 0; }, 5000));
+    REQUIRE(download.downloading());
+    CHECK_FALSE(download.jobs()[0].toMap().value(QStringLiteral("running")).toBool());
+
+    download.cancelDownload(id);
+    // Told from the event loop, as every outcome is, not from within the call.
+    CHECK(spy.isEmpty());
+    REQUIRE(spy.wait(2000));
+    CHECK(spy[0][0].toLongLong() == id);
+    CHECK(spy[0][1].toMap().value(QStringLiteral("errors")).toStringList()
+          == QStringList{QStringLiteral("Stopped")});
+    CHECK_FALSE(download.downloading());
+    CHECK_FALSE(lib.any_staging(MediaKind::Video));
 }
