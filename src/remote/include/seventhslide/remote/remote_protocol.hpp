@@ -14,6 +14,7 @@
 #include <seventhslide/remote/remote_bridge.hpp>
 
 #include <cstdint>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -89,8 +90,12 @@ struct DecodedMessage {
 
 /// ``boot`` names this run of the server. Thumbnail URLs carry it beside
 /// their revision: a revision counts from 1 again after a restart, and a
-/// browser keeps a thumbnail it fetched under the same URL before.
-[[nodiscard]] nlohmann::json hello_frame(std::string_view boot);
+/// browser keeps a thumbnail it fetched under the same URL before. ``tick``
+/// is how often the server sends tick_frame (in seconds on the wire).
+[[nodiscard]] nlohmann::json hello_frame(std::string_view boot, std::chrono::milliseconds tick);
+/// Sent to every client every ``tick``, so a client that hears nothing for
+/// longer knows its connection is gone (a browser's page cannot see pings).
+[[nodiscard]] nlohmann::json tick_frame();
 /// Every section as ``view`` (settled) sees it.
 [[nodiscard]] nlohmann::json snapshot_frame(const IRemoteBridge& bridge,
                                             const View& view,

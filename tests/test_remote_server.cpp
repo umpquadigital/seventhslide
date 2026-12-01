@@ -1057,6 +1057,53 @@ TEST_CASE("RemoteServer: a frame announced over 64 KiB closes the socket before 
     CHECK(wait_until([&fx] { return fx.server.client_count() == 0; }));
 }
 
+TEST_CASE("RemoteServer: a socket that answers no pings is closed", "[remote][limits]")
+{
+    // As a phone that went to sleep or left the network: its connection
+    // is still open, and nothing comes back on it.
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    RemoteServer::Config cfg;
+    cfg.limits.ping_interval = std::chrono::milliseconds(300);
+    REQUIRE(fx.start(cfg));
+    QTcpSocket raw;
+    QByteArray in;
+    open_raw(raw, in, fx);
+
+    REQUIRE(wait_until([&fx] { return fx.server.client_count() == 0; }, 8000));
+    CHECK(wait_until([&raw] { return raw.state() == QAbstractSocket::UnconnectedState; }));
+    const auto frames = frames_in(in);
+    CHECK(std::count_if(frames.begin(), frames.end(),
+                        [](const ServerFrame& f) { return f.opcode == 0x9; })
+          == cfg.limits.unanswered_pings);
+}
+
+TEST_CASE("RemoteServer: a socket that answers pings stays, and hears a tick each time",
+          "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    RemoteServer::Config cfg;
+    cfg.limits.ping_interval = std::chrono::milliseconds(300);
+    REQUIRE(fx.start(cfg));
+    QWebSocket client;
+    int ticks = 0;
+    double tick = 0;
+    QObject::connect(&client, &QWebSocket::textMessageReceived, [&](const QString& text) {
+        const auto msg = nlohmann::json::parse(text.toStdString());
+        if (msg.at("type") == "hello") {
+            tick = msg.at("tick").get<double>();
+        }
+        ticks += msg.at("type") == "tick" ? 1 : 0;
+    });
+    // A QWebSocket answers pings by itself, as a browser does.
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    REQUIRE(wait_until([&ticks] { return ticks >= 5; }));
+    CHECK(tick == 0.3);
+    CHECK(client.state() == QAbstractSocket::ConnectedState);
+    CHECK(fx.server.client_count() == 1);
+}
+
 TEST_CASE("RemoteServer: a sign-in body over 64 KiB is answered 413", "[remote][limits]")
 {
     seventhslide::test::ensure_qt_application();

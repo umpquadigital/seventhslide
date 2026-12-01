@@ -74,15 +74,17 @@ test('signing in again after a refused request leaves one connection', async ({ 
 
 /* Between the page and the server, so a test can drop the connection as a
    network would. Lists every socket the page opens: ``open`` until either end
-   closes it, ``drop()`` closes it on the page's side. */
+   closes it, ``drop()`` closes it on the page's side, ``silence()`` lets
+   nothing more through either way, as a network gone without a word. */
 async function droppableSockets(page) {
   const sockets = [];
   await page.routeWebSocket(/\/ws/, (ws) => {
-    const entry = { open: true, drop: () => ws.close() };
+    const entry = { open: true, silent: false, drop: () => ws.close() };
+    entry.silence = () => { entry.silent = true; };
     sockets.push(entry);
     const server = ws.connectToServer();
-    ws.onMessage((message) => server.send(message));
-    server.onMessage((message) => ws.send(message));
+    ws.onMessage((message) => { if (!entry.silent) server.send(message); });
+    server.onMessage((message) => { if (!entry.silent) ws.send(message); });
     ws.onClose((code, reason) => {
       entry.open = false;
       server.close({ code, reason });
@@ -159,6 +161,22 @@ test('a reconnect answered after signing in again keeps the device signed in', a
   await expect(remote.gate).toBeHidden();
   await expect(remote.appRoot).toBeVisible();
   expect(openCount(sockets)).toBe(1);
+});
+
+test('a connection that goes silent shows Reconnecting and connects again', async ({ remotePage: remote }) => {
+  // The server says something every few seconds; a page that hears nothing
+  // for longer is no longer connected, though its socket says it is open.
+  test.setTimeout(90_000);
+  const sockets = await droppableSockets(remote.page);
+  await remote.signIn();
+  await expect.poll(() => openCount(sockets)).toBe(1);
+
+  sockets[0].silence();
+  await expect(remote.offline).toBeVisible({ timeout: 45_000 });
+  await expect(remote.offline).toBeHidden({ timeout: 10_000 });
+  await expect.poll(() => openCount(sockets)).toBe(1);
+  expect(sockets).toHaveLength(2);
+  await remote.expectService('');
 });
 
 test('a device asks for the PIN again when the app restarts', async ({ app, observer, remote }) => {
