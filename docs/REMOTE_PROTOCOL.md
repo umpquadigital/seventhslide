@@ -101,8 +101,12 @@ The client can present the token in any of these ways:
 - an `Authorization: Bearer <token>` header,
 - the `ss_remote` cookie,
 - a `token` query parameter (`?token=<token>`). This exists for the
-  WebSocket, because the browser's `WebSocket` constructor cannot set
-  headers.
+  WebSocket, for a client that cannot set headers on it and keeps no
+  cookies.
+
+The cookie is `HttpOnly` and `SameSite=Strict`. The bundled client keeps no
+token of its own: the browser sends the cookie with every request, the
+WebSocket's upgrade included, and no script on the page can read it.
 
 A token is valid for 12 hours. Changing the PIN invalidates every token
 immediately.

@@ -5,7 +5,6 @@
 // one view keeps (a selection, a search) is in its module.
 
 export const state = {
-  token: localStorage.getItem('ss_token') || '',
   // This run of the server (the hello frame): thumbnail URLs carry it.
   boot: '',
   rev: 0,

@@ -1,5 +1,8 @@
 // The server: signing in, the socket and what arrives on it, commands, and
 // the HTTP reads. It knows no view; startConnection is told what to call.
+// Signed in, the page holds no token: the browser sends the server's
+// HttpOnly cookie with every request and with the socket's upgrade, where
+// no script can read it.
 
 import { $, toast } from './dom.js';
 import { dropPendingCursors, focusedStackId, state, syncPendingCursor } from './state.js';
@@ -22,16 +25,11 @@ const pendingAcks = new Map();
 // main.js's handlers, from startConnection.
 let views = null;
 
-function authHeaders(extra) {
-  const h = Object.assign({}, extra || {});
-  if (state.token) h.Authorization = `Bearer ${state.token}`;
-  return h;
-}
+// How long signing in waits for the computer to answer.
+const SIGN_IN_TIMEOUT_MS = 10000;
 
 export async function api(path, options) {
-  const res = await fetch(path, Object.assign({}, options, {
-    headers: authHeaders((options || {}).headers),
-  }));
+  const res = await fetch(path, options);
   if (res.status === 401) {
     showGate('Session expired. Enter the PIN again.');
     throw new Error('unauthorized');
@@ -126,7 +124,6 @@ function connect() {
   closeSocket();
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const params = new URLSearchParams();
-  if (state.token) params.set('token', state.token);
   const tab = focusedStackId() || savedTab();
   if (tab) params.set('tab', tab);
   const q = params.toString() ? `?${params}` : '';
@@ -190,7 +187,7 @@ async function reconnect() {
   reconnectTimer = 0;
   let hello = null;
   try {
-    hello = await fetch('/api/hello', { headers: authHeaders() }).then((r) => r.json());
+    hello = await fetch('/api/hello').then((r) => r.json());
   } catch { /* SeventhSlide is unreachable: keep trying */ }
   // Signed in again meanwhile (which connected), or asked for the PIN: this
   // answer is stale.
@@ -227,7 +224,7 @@ function showApp() {
 async function boot() {
   let hello;
   try {
-    hello = await fetch('/api/hello', { headers: authHeaders() }).then((r) => r.json());
+    hello = await fetch('/api/hello').then((r) => r.json());
   } catch {
     showGate('Cannot reach SeventhSlide.');
     return;
@@ -256,11 +253,22 @@ export function startConnection(handlers) {
 
   $('gateForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const res = await fetch('/api/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin: $('gatePin').value }),
-    });
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), SIGN_IN_TIMEOUT_MS);
+    let res;
+    try {
+      res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: $('gatePin').value }),
+        signal: abort.signal,
+      });
+    } catch {
+      showGate('Cannot reach SeventhSlide.');
+      return;
+    } finally {
+      clearTimeout(timer);
+    }
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       const wait = body.retryAfter;
@@ -268,8 +276,6 @@ export function startConnection(handlers) {
                     : (body.error || 'Incorrect PIN.'));
       return;
     }
-    state.token = body.token || '';
-    localStorage.setItem('ss_token', state.token);
     $('gatePin').value = '';
     showApp();
   });
