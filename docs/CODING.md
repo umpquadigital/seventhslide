@@ -139,6 +139,21 @@ Only `crypto` includes OpenSSL.
 - Do not keep a fixture that nothing reads (`tools/fixture_refs.py`, which CI
   runs).
 
+### Numbers read from outside
+
+A stored or synced JSON value, or another program's output, can hold any
+number. Casting a double that an integer type cannot hold to that type is
+undefined behaviour.
+
+- Read an integer from JSON with `json::int_or` (or `json::int_value` for an
+  array's element), or `json::style_int` for a theme's flat style keys. A
+  number that does not fit, or is not finite, reads as the fallback.
+- Make any other double a whole number with `util::int_from`
+  (`util/numbers.hpp`), which says when it does not fit.
+- `tools/json_int_casts.py`, which CI runs, fails on a `static_cast` to an
+  integer type of a double read from JSON (`get<double>()`, `num_or`) or from
+  another program's output (`number_or`, `number_of`).
+
 ### Sync tables
 
 - Add every new table, and every new reference from one row to another (a

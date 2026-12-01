@@ -23,13 +23,7 @@ namespace {
 template <typename T>
 void assign_if_typed(T& field, const nlohmann::json& v)
 {
-    if constexpr (std::is_same_v<T, int>) {
-        if (v.is_number_integer()) {
-            field = v.get<int>();
-        } else if (v.is_number_float()) {
-            field = static_cast<int>(v.get<double>());
-        }
-    } else if constexpr (std::is_same_v<T, std::string>) {
+    if constexpr (std::is_same_v<T, std::string>) {
         if (v.is_string()) {
             field = v.get<std::string>();
         }
@@ -125,8 +119,8 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     }
     read_field(d, "id", oc.id);
     read_field(d, "name", oc.name);
-    read_field(d, "canvas_width", oc.canvas_width);
-    read_field(d, "canvas_height", oc.canvas_height);
+    oc.canvas_width = json::int_or(d, "canvas_width", oc.canvas_width);
+    oc.canvas_height = json::int_or(d, "canvas_height", oc.canvas_height);
     oc.exempt_from_global_blank = json::bool_or(d, "exempt_from_global_blank", false);
     oc.exempt_from_global_freeze = json::bool_or(d, "exempt_from_global_freeze", false);
     oc.icon = normalize_output_icon(json::str_or(d, "icon", k_default_output_icon));

@@ -1,5 +1,6 @@
 #include "seventhslide/model/web_page.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <nlohmann/json.hpp>
@@ -171,15 +172,9 @@ WebPage web_page_from_item_data(const nlohmann::json& data)
     if (const auto name = data.find("name"); name != data.end() && name->is_string()) {
         page.name = name->get<std::string>();
     }
-    if (const auto w = data.find("width"); w != data.end() && w->is_number()) {
-        page.width = w->get<int>();
-    }
-    if (const auto h = data.find("height"); h != data.end() && h->is_number()) {
-        page.height = h->get<int>();
-    }
-    if (const auto z = data.find("zoom"); z != data.end() && z->is_number()) {
-        page.zoom = z->get<double>();
-    }
+    page.width = json::int_or(data, "width", page.width);
+    page.height = json::int_or(data, "height", page.height);
+    page.zoom = json::num_or(data, "zoom", page.zoom);
     return normalized(std::move(page));
 }
 

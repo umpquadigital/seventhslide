@@ -349,7 +349,7 @@ void from_json(const nlohmann::json& j, Deck& v)
     if (j.contains("line_to_slide") && j["line_to_slide"].is_array()) {
         for (const auto& el : j["line_to_slide"]) {
             if (el.is_number()) {
-                v.line_to_slide.push_back(static_cast<int>(std::lround(el.get<double>())));
+                v.line_to_slide.push_back(seventhslide::json::int_value(el, 0));
             }
         }
     }

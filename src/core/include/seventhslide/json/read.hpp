@@ -11,13 +11,17 @@
 //   ``style_int``    truncates, because that is what the painters and the
 //                    layout engine have always done with a theme's behaviour
 //                    keys, and their output is pixel-compared.
+// Both give the fallback for a number no ``int`` holds, as ``num_or`` does
+// for one that is not finite (a value built in memory may be NaN).
 //
 // Plain C++20 + nlohmann/json (no Qt).
+
+#include "seventhslide/util/numbers.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <cmath>
-#include <limits>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,38 +60,40 @@ template <class Json>
 [[nodiscard]] inline double num_or(const nlohmann::json& j, const char* key, double fallback)
 {
     const auto* v = find(j, key);
-    return v != nullptr && v->is_number() ? v->get<double>() : fallback;
+    if (v == nullptr || !v->is_number()) {
+        return fallback;
+    }
+    const double n = v->get<double>();
+    return std::isfinite(n) ? n : fallback;
 }
 
-/// Rounded to the nearest integer. One no ``int`` holds (a hand-edited
-/// 1e12) is the fallback, not whatever its cast would wrap to.
+/// ``v`` rounded to the nearest integer, when it is a number an ``int`` holds;
+/// otherwise the fallback (a hand-edited 1e12, not whatever its cast would
+/// wrap to). For one element of an array; ``int_or`` reads a key.
+[[nodiscard]] inline int int_value(const nlohmann::json& v, int fallback)
+{
+    if (!v.is_number()) {
+        return fallback;
+    }
+    return util::int_from(std::round(v.get<double>())).value_or(fallback);
+}
+
+/// ``int_value`` of ``j[key]``.
 [[nodiscard]] inline int int_or(const nlohmann::json& j, const char* key, int fallback)
+{
+    const auto* v = find(j, key);
+    return v != nullptr ? int_value(*v, fallback) : fallback;
+}
+
+/// Truncated toward zero: the flat-style-key reader the painters use. A
+/// number no ``int`` holds is the fallback, as for ``int_or``.
+[[nodiscard]] inline int style_int(const nlohmann::json& j, const char* key, int fallback)
 {
     const auto* v = find(j, key);
     if (v == nullptr || !v->is_number()) {
         return fallback;
     }
-    const double rounded = std::round(v->get<double>());
-    if (!(rounded >= std::numeric_limits<int>::min() && rounded <= std::numeric_limits<int>::max())) {
-        return fallback;
-    }
-    return static_cast<int>(rounded);
-}
-
-/// Truncated toward zero: the flat-style-key reader the painters use.
-[[nodiscard]] inline int style_int(const nlohmann::json& j, const char* key, int fallback)
-{
-    const auto* v = find(j, key);
-    if (v == nullptr) {
-        return fallback;
-    }
-    if (v->is_number_integer()) {
-        return v->get<int>();
-    }
-    if (v->is_number_float()) {
-        return static_cast<int>(v->get<double>());
-    }
-    return fallback;
+    return util::int_from(v->get<double>()).value_or(fallback);
 }
 
 /// A boolean, or an integer read as C truth (a theme may store 0 / 1).
@@ -101,7 +107,7 @@ template <class Json>
         return v->get<bool>();
     }
     if (v->is_number_integer()) {
-        return v->get<int>() != 0;
+        return v->get<std::int64_t>() != 0;
     }
     return fallback;
 }

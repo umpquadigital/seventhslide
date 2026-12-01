@@ -1,5 +1,6 @@
 #include "seventhslide/media/ytdlp.hpp"
 
+#include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <nlohmann/json.hpp>
@@ -112,14 +113,14 @@ std::optional<YtdlpInfo> parse_ytdlp_info(std::string_view json_text)
                 continue;
             }
             const std::string vcodec = string_or(f, "vcodec");
-            const int height = static_cast<int>(number_or(f, "height"));
+            const int height = util::int_from(number_or(f, "height")).value_or(0);
             // A picture: one with a video codec, or a height where the
             // codec is not said (some sites).
             if (vcodec != "none" && height > 0) {
                 heights.insert(height);
             }
         }
-    } else if (const int height = static_cast<int>(number_or(j, "height")); height > 0) {
+    } else if (const int height = util::int_from(number_or(j, "height")).value_or(0); height > 0) {
         heights.insert(height);
     }
     info.heights.assign(heights.begin(), heights.end());
@@ -194,8 +195,8 @@ std::optional<double> YtdlpProgress::read(std::string_view line)
     }
     const double stream_total = number_of(parts[2]).value_or(number_of(parts[3]).value_or(0.0));
     const double item_total = number_of(parts[4]).value_or(0.0);
-    const int index = static_cast<int>(number_of(parts[5]).value_or(1.0));
-    const int count = std::max(1, static_cast<int>(number_of(parts[6]).value_or(1.0)));
+    const int index = util::int_from(number_of(parts[5]).value_or(1.0)).value_or(1);
+    const int count = std::max(1, util::int_from(number_of(parts[6]).value_or(1.0)).value_or(1));
 
     if (index != item_) {
         item_ = index;

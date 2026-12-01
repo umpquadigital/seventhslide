@@ -770,7 +770,7 @@ void map_body_json(nlohmann::json& el, const geom::CanvasMapping& mapping)
         return;
     }
     if (const auto it = body->find("verse_font_size"); it != body->end() && it->is_number()) {
-        *it = mapping.font_size(static_cast<int>(std::lround(it->get<double>())));
+        *it = mapping.font_size(seventhslide::json::int_value(*it, 0));
     }
     for (const char* key : {"active_line", "other_lines"}) {
         const auto line = body->find(key);
@@ -780,7 +780,7 @@ void map_body_json(nlohmann::json& el, const geom::CanvasMapping& mapping)
         const auto it = line->find("size");
         if (it != line->end() && it->is_number() && it->get<double>() > 0) {
             *it = std::max(
-                1, mapping.font_size(static_cast<int>(std::lround(it->get<double>()))));
+                1, mapping.font_size(seventhslide::json::int_value(*it, 0)));
         }
     }
 }
@@ -806,7 +806,7 @@ void move_elements(nlohmann::json& style, nlohmann::json& blob, geom::CanvasSize
     }
     blob["canvas"] = canvas_json(canvas);
     if (const auto gap = style.find("verse_gap"); gap != style.end() && gap->is_number()) {
-        *gap = mapping.pixels(static_cast<int>(std::lround(gap->get<double>())));
+        *gap = mapping.pixels(seventhslide::json::int_value(*gap, 0));
     }
 }
 

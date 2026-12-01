@@ -4,13 +4,17 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/util/numbers.hpp>
 
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
 using seventhslide::json::array_or_empty;
 using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
+using seventhslide::json::int_value;
 using seventhslide::json::num_or;
 using seventhslide::json::object_or_empty;
 using seventhslide::json::str_or;
@@ -68,6 +72,62 @@ TEST_CASE("int_or gives the fallback for a number no int holds", "[json][read]")
     CHECK(int_or(obj, "big", 7) == 7);
     CHECK(int_or(obj, "small", 7) == 7);
     CHECK(int_or(obj, "edge", 7) == 2147483647);
+}
+
+TEST_CASE("style_int gives the fallback for a number no int holds", "[json][read]")
+{
+    // A synced theme's behaviour key, edited by hand or written by a stranger:
+    // the fallback, not a cast that is undefined for a double and wraps for
+    // a wide integer.
+    const auto obj = nlohmann::json::parse(
+        R"({"big":1e300,"small":-1e300,"wide":5000000000,"low":-5000000000,"edge":2147483647.9})");
+    CHECK(style_int(obj, "big", 7) == 7);
+    CHECK(style_int(obj, "small", 7) == 7);
+    CHECK(style_int(obj, "wide", 7) == 7);
+    CHECK(style_int(obj, "low", 7) == 7);
+    CHECK(style_int(obj, "edge", 7) == 2147483647);
+    CHECK(int_or(obj, "wide", 7) == 7);
+}
+
+TEST_CASE("A number that is not finite reads as the fallback", "[json][read]")
+{
+    // JSON text cannot hold one, but a value built in memory (from QML) can.
+    nlohmann::json obj = nlohmann::json::object();
+    obj["nan"] = std::numeric_limits<double>::quiet_NaN();
+    obj["inf"] = std::numeric_limits<double>::infinity();
+    obj["ninf"] = -std::numeric_limits<double>::infinity();
+    for (const char* key : {"nan", "inf", "ninf"}) {
+        INFO(key);
+        CHECK(num_or(obj, key, 1.5) == 1.5);
+        CHECK(int_or(obj, key, 3) == 3);
+        CHECK(style_int(obj, key, 4) == 4);
+    }
+}
+
+TEST_CASE("int_value reads one value as int_or reads a key", "[json][read]")
+{
+    CHECK(int_value(nlohmann::json(47.6), 0) == 48);
+    CHECK(int_value(nlohmann::json(-47.5), 0) == -48);
+    CHECK(int_value(nlohmann::json(1e12), 9) == 9);
+    CHECK(int_value(nlohmann::json("3"), 9) == 9);
+    CHECK(int_value(nlohmann::json(nullptr), 9) == 9);
+}
+
+TEST_CASE("int_from says when a number does not fit the type", "[json][read]")
+{
+    using seventhslide::util::int_from;
+    CHECK(int_from(47.9) == 47);
+    CHECK(int_from(-47.9) == -47);
+    CHECK(int_from(2147483647.5) == 2147483647);
+    CHECK(int_from(-2147483648.5) == std::numeric_limits<int>::min());
+    CHECK_FALSE(int_from(2147483648.0));
+    CHECK_FALSE(int_from(-2147483649.0));
+    CHECK_FALSE(int_from(1e300));
+    CHECK_FALSE(int_from(std::numeric_limits<double>::quiet_NaN()));
+    CHECK_FALSE(int_from(std::numeric_limits<double>::infinity()));
+    CHECK(int_from<std::int64_t>(5e9) == 5'000'000'000);
+    CHECK_FALSE(int_from<std::int64_t>(1e19));
+    CHECK_FALSE(int_from<std::int64_t>(-1e19));
 }
 
 TEST_CASE("bool_or takes 0 / 1 but style_bool does not", "[json][read]")
