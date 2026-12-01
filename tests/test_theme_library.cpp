@@ -419,6 +419,28 @@ TEST_CASE("theme_library refuses a file the theme does not own", "[theme]")
     REQUIRE(std::filesystem::is_regular_file(owned));
 }
 
+TEST_CASE("A background address stored as something other than text reads as none", "[theme]")
+{
+    // A synced style keeps its keys by name only: a number where a picture's
+    // address goes is no address, not a failure of saving the theme.
+    OutputConfig oc;
+    seed_default_themes(oc);
+    auto* theme = find_theme(oc, ThemeKind::Bg, oc.bg_themes[0].id);
+    REQUIRE(theme != nullptr);
+    theme->style["background_image"] = 42;
+    theme->style["background_video"] = nlohmann::json::array({"x"});
+
+    const seventhslide::test::TempDir tmp_dir;
+    std::filesystem::create_directories(tmp_dir.path);
+    CHECK(seventhslide::theme::theme_asset_url(*theme, "bg").empty());
+    CHECK(seventhslide::theme::theme_asset_url(*theme, "bg_video").empty());
+    CHECK_NOTHROW(seventhslide::theme::prune_unused_theme_assets(*theme, tmp_dir.path));
+    CHECK(seventhslide::theme::shared_assets_not_here(*theme, tmp_dir.path).empty());
+    const auto synced = seventhslide::theme::sync_theme_owned_assets(*theme, tmp_dir.path);
+    CHECK_FALSE(synced.changed);
+    CHECK(synced.copies.empty());
+}
+
 TEST_CASE("theme_library sync gives a shared background its own file at once", "[theme]")
 {
     using seventhslide::theme::sync_theme_owned_assets;
