@@ -155,9 +155,9 @@ QtObject {
     /// first change has none before it, so its Previous is Above.
     readonly property var themeInheritChoices: [
         { id: "", slotName: qsTr("Previous"), caption: qsTr("Inherit from Previous"),
-          label: qsTr("As the theme change before"), previous: true },
+          icon: "inheritPrevious", previous: true },
         { id: SongText.inheritAboveId, slotName: qsTr("Above"), caption: qsTr("Inherit from Above"),
-          label: qsTr("Next in the theme priority"), previous: false }
+          icon: "inheritAbove", previous: false }
     ]
     /// What the selected theme change's Previous takes, by output: what the
     /// change before it in the play order played with.

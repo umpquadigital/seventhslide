@@ -22,9 +22,10 @@ QtObject {
     /// The map being edited. The owner loads it and reads it back to save.
     property var themeMap: ({})
     /// What a slot can take in place of a theme of its own, first the one an
-    /// unset slot means: each ``{id, slotName, caption, label, previous}``, with
-    /// the id stored for it, what a slot shows ("Previous", "Output Default"),
-    /// the picker tile's name and the words in its frame, and whether it takes
+    /// unset slot means: each ``{id, slotName, caption, label, icon, previous}``,
+    /// with the id stored for it, what a slot shows ("Previous", "Output
+    /// Default"), the picker tile's name, the words in its frame or the glyph
+    /// drawn there in their place (an ``Icons`` name), and whether it takes
     /// ``previousMap``'s theme.
     property var inheritChoices: [{ id: "", slotName: "", caption: "", label: "", previous: false }]
     /// What a slot that takes the previous theme takes, a map of this shape
@@ -109,7 +110,8 @@ QtObject {
         editor._pickerSlot = slot
         editor.picker.titleText = ""
         editor.picker.inheritTiles = editor.inheritChoices.map(function (choice) {
-            return { id: choice.id, label: choice.label, caption: choice.caption }
+            return { id: choice.id, label: choice.label, icon: choice.icon,
+                     caption: choice.caption }
         })
         editor.picker.openFor(outputName, slot.kind,
                               editor.themeId(outputId, slot.category, slot.field))

@@ -36,8 +36,9 @@ Item {
     property bool editable: false
 
     /// Leading tiles that stand for "no theme here" (the picker's Inherit
-    /// choices), each ``{id, label, caption}``: the id it picks, the words in
-    /// its empty frame and its name. They lead the unfiltered list only.
+    /// choices), each ``{id, label, icon, caption}``: the id it picks, the
+    /// words in its empty frame or the glyph drawn there in their place (an
+    /// ``Icons`` name), and its name. They lead the unfiltered list only.
     property var inheritTiles: []
 
     /// A page header over the search, or none (the picker).
@@ -141,6 +142,7 @@ Item {
                                  ? view.inheritTiles.map(function (tile) {
                                      return { inherit: true, id: String(tile.id || ""),
                                               label: String(tile.label || ""),
+                                              icon: String(tile.icon || ""),
                                               caption: String(tile.caption || "") }
                                  }).concat(view.matches)
                                  : view.matches
@@ -262,6 +264,8 @@ Item {
                     readonly property int cellW: Math.floor((innerW - gap * (cols - 1)) / cols)
                     /// A card is a picture of the output: its shape.
                     readonly property int thumbH: Math.max(1, Math.round(cellW / view.canvasAspect))
+                    /// An inherit tile's glyph, centred in its frame.
+                    readonly property int glyphSide: Math.min(36, Math.round(thumbH * 0.45))
                     /// The name, centred.
                     readonly property int footH: 34
                     readonly property int cardH: thumbH + footH
@@ -344,10 +348,22 @@ Item {
                                         source: card.isInherit || !card.wantsThumb
                                                 ? "" : view.thumbUrl(card.themeId)
                                     }
+                                    // An inherit tile's glyph, or failing
+                                    // one its words.
+                                    Image {
+                                        id: inheritGlyph
+                                        anchors.centerIn: parent
+                                        width: grid.glyphSide
+                                        height: grid.glyphSide
+                                        visible: card.isInherit && card.modelData.icon.length > 0
+                                        source: inheritGlyph.visible
+                                                ? Icons.url(card.modelData.icon, Style.iconIdle, 2) : ""
+                                        sourceSize: Qt.size(grid.glyphSide, grid.glyphSide)
+                                    }
                                     Text {
                                         anchors.fill: parent
                                         anchors.margins: 10
-                                        visible: card.isInherit
+                                        visible: card.isInherit && !inheritGlyph.visible
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
                                         wrapMode: Text.WordWrap
