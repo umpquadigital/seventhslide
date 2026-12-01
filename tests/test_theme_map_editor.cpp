@@ -196,15 +196,17 @@ TEST_CASE("Theme map editor offers a song's Previous and Above", "[ui][theme-map
 {
     EditorWindow w;
     w.editor->setProperty("scope", QStringLiteral("song"));
-    const auto choice = [](const char* id, const char* slot_name, bool previous) {
+    const auto choice = [](const char* id, const char* slot_name, const char* icon, bool previous) {
         return QVariantMap{{QStringLiteral("id"), QString::fromLatin1(id)},
                            {QStringLiteral("slotName"), QString::fromLatin1(slot_name)},
                            {QStringLiteral("caption"), QString::fromLatin1(slot_name)},
                            {QStringLiteral("label"), QString()},
+                           {QStringLiteral("icon"), QString::fromLatin1(icon)},
                            {QStringLiteral("previous"), previous}};
     };
-    w.editor->setProperty("inheritChoices", QVariantList{choice("", "Previous", true),
-                                                         choice("@above", "Above", false)});
+    w.editor->setProperty("inheritChoices",
+                          QVariantList{choice("", "Previous", "inheritPrevious", true),
+                                       choice("@above", "Above", "inheritAbove", false)});
     QObject* slot = w.window->property("slot").value<QObject*>();
     REQUIRE(slot != nullptr);
 
@@ -237,6 +239,11 @@ TEST_CASE("Theme map editor offers a song's Previous and Above", "[ui][theme-map
     REQUIRE(tiles.size() == 2);
     CHECK(tiles[0].toMap().value(QStringLiteral("id")).toString().isEmpty());
     CHECK(tiles[1].toMap().value(QStringLiteral("id")).toString() == QStringLiteral("@above"));
+    // Each draws its choice's glyph.
+    CHECK(tiles[0].toMap().value(QStringLiteral("icon")).toString()
+          == QStringLiteral("inheritPrevious"));
+    CHECK(tiles[1].toMap().value(QStringLiteral("icon")).toString()
+          == QStringLiteral("inheritAbove"));
     CHECK(w.picker->property("selectedId").toString() == QStringLiteral("@above"));
 
     // Previous clears the slot again.

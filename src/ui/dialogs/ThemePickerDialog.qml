@@ -18,8 +18,8 @@ Item {
     property string kind: "song" // one of session.themes.kinds
     property string selectedId: ""
     /// The tiles that lead the gallery for no theme of its own, each
-    /// ``{id, label, caption}`` (ThemeGalleryView.inheritTiles): what a pick
-    /// of one hands back, the words in its frame and its name.
+    /// ``{id, label, icon, caption}`` (ThemeGalleryView.inheritTiles): what a
+    /// pick of one hands back, the words or glyph in its frame and its name.
     property var inheritTiles: [{ id: "", label: qsTr("Inherit"), caption: qsTr("Inherit") }]
     property string titleText: ""
     property int galleryRevision: 0

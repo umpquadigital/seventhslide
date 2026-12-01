@@ -254,6 +254,12 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>)svg"},
     {"timer", Stroke, "",
      R"svg(<line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/>)svg"},
+    // A theme slot's inherit choices: the theme comes from the change
+    // before it (Previous) or from the tier above it (Above).
+    {"inheritPrevious", Stroke, "",
+     R"svg(<path d="M4 5v14"/><path d="M20 12H8"/><polyline points="13 7 8 12 13 17"/>)svg"},
+    {"inheritAbove", Stroke, "",
+     R"svg(<path d="M5 4h14"/><path d="M12 20V8"/><polyline points="7 13 12 8 17 13"/>)svg"},
     // Send to: the stack an item will be sent to (the crosshair, its centre
     // filled).
     {"sendTo", Stroke, "",
