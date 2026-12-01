@@ -57,9 +57,10 @@ ALLOWED = {
                           "asked for or come, connections let in, limited and timed out on the link's "
                           "own clock, and the hidden benches"),
     "test_ndi_output.cpp": (1, "the keepalive ticks of a real NDI sender, which say nothing"),
-    "test_remote_server.cpp": (8, "a patch that must not reach another device, a token's two seconds, "
-                                  "a close the same PIN must not cause, "
-                                  "a request held while another arrives, and one not drawn before its time"),
+    "test_remote_server.cpp": (11, "a patch that must not reach another device, a token's two seconds, "
+                                   "a close the same PIN must not cause, requests spaced over a "
+                                   "connection's time, a socket and a thumbnail kept past it, "
+                                   "a request held while another arrives, and one not drawn before its time"),
     "test_shipped_bibles.cpp": (2, "a copy of the shipped Bibles that must not be taken, and a "
                                    "second copy that must not begin"),
     "test_server.cpp": (2, "a starting server polled, and a pause that must not come"),

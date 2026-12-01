@@ -448,6 +448,11 @@ QFuture<QHttpServerResponse> RemoteServer::serve_thumb(const QHttpServerRequest&
     if (std::optional<ThumbResult> hit = thumbs_.get(key)) {
         return QtFuture::makeReadyValueFuture(thumb_response(*hit, revision));
     }
+    // Answered later: meanwhile the connection waits for the server, and its
+    // time to send a request does not run.
+    if (tcp_ != nullptr) {
+        tcp_->answering(request.remoteAddress(), request.remotePort());
+    }
 
     if (const auto waiting = waiting_.find(key); waiting != waiting_.end()) {
         return add_waiter(waiting->second);  // that encode answers this one too

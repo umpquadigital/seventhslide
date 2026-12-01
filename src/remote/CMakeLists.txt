@@ -11,6 +11,7 @@ add_library(seventhslide_remote STATIC
     remote_auth.cpp
     remote_thumbs.cpp
     remote_http_util.cpp
+    remote_listener.cpp
     remote_server.cpp
     remote_routes.cpp
     # Listed so AUTOMOC sees Q_OBJECT in headers that do not sit beside their
