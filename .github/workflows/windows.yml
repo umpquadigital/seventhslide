@@ -10,11 +10,20 @@ on:
 permissions:
   contents: read
 
+# One run at a time for each branch or pull request: a new push cancels the
+# run still going for the one before. Each commit on main keeps its own run,
+# as a release is made from a commit whose runs passed, and a run started by
+# hand cancels none started by a push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # MSYS2's UCRT64 toolchain and libraries, as the release workflow builds
   # the installer with (the windows-mingw preset), with the tests.
   build-and-test:
     runs-on: windows-2025
+    timeout-minutes: 120
     defaults:
       run:
         shell: msys2 {0}
