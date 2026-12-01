@@ -6,8 +6,8 @@ import QtQuick.Controls
 import SeventhSlide
 
 // The Service panel's toolbar, flat on the panel: the service picker, editing
-// and removing items, the stack menu, the service settings and ⋯ (a divider,
-// exporting, playing items together, closing the service).
+// and removing items, the stack menu, the service settings (where the service
+// is exported) and ⋯ (a divider, playing items together, closing the service).
 Rectangle {
     id: svcToolbar
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
@@ -89,14 +89,6 @@ Rectangle {
                     onTriggered: {
                         svcAddMenu.close()
                         svcToolbar.panel.openDividerDialog("add")
-                    }
-                }
-                MenuItemRow {
-                    icon: "export"
-                    label: qsTr("Export service…")
-                    onTriggered: {
-                        svcAddMenu.close()
-                        svcToolbar.panel.serviceSettings().openDialog("export")
                     }
                 }
                 MenuItemRow {

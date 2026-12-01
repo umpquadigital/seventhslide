@@ -1,10 +1,11 @@
 import QtQuick
 import SeventhSlide
 
-// Service Settings' Export page as it stands: whose slides are exported, and
-// how the last export went. An export runs at once, not on Save, under the
-// themes the window holds (saved or not), and goes on in the background if
-// the window closes; what it reports then is no longer shown.
+// Service Settings' Export page as it stands: what the service is exported
+// as. An export runs at once, not on Save, under the themes the window holds
+// (saved or not), and goes on in the background if the window closes; the
+// bottom bar shows how far it is. How it ends is told even then: a failure
+// always, a success only when something went otherwise than asked.
 QtObject {
     id: state
 
@@ -15,89 +16,75 @@ QtObject {
     /// The service's title: what the ZIP file is named for.
     property string serviceName: ""
 
-    /// The output whose slides are exported; "" for every output.
+    /// What the service is exported as: "package" (the whole service, for
+    /// another library) or "images" (its slides as PNG files). Both are one
+    /// ZIP file. It and ``outputId`` stay as picked from one service to the
+    /// next.
+    property string kind: "package"
+    /// For "images": the output whose slides are exported; "" for every
+    /// output, each in a folder of its own.
     property string outputId: ""
 
-    /// The export running for this window, or -1, and which it is: "images"
-    /// or "package".
-    property var requestId: -1
-    property string runningKind: ""
-    readonly property bool running: state.requestId >= 0
-    /// How the last one went: "" (none yet), "done" or "failed", and what to
-    /// say about it.
-    property string outcome: ""
-    property string outcomeText: ""
-    /// Which export ``outcome`` is of: "images" or "package".
-    property string outcomeKind: ""
+    /// The exports started here that have not reported: request id to the
+    /// kind each was started as (``kind`` may have changed since).
+    property var _requests: ({})
 
-    /// Where the save dialog starts: a file named for the service, in the
-    /// folder the last export went to.
+    /// An export failed: ``text`` says why.
+    signal failureAsked(string text)
+    /// An export finished, but not all as asked: ``text`` says what (a
+    /// picture not on this computer, a row a package could not carry, items
+    /// with no slides left out of images).
+    signal notesAsked(string text)
+
+    /// Where the save dialog starts: a ZIP file named for the service, in
+    /// the folder the last export went to.
     function suggestedFile() {
         return state.session ? state.session.exporter.suggestedFile(state.serviceName) : ""
     }
-    /// The same for the package, which is a ZIP file too.
-    function suggestedPackageFile() {
-        return state.session ? state.session.exporter.suggestedFileWith(state.serviceName, ".zip") : ""
-    }
 
-    /// Start again for another service (the window opening). An export still
-    /// running for this service is followed on, so its progress and outcome
-    /// show again, and a second cannot be started over it.
-    function load(serviceId) {
-        if (state.running && state.serviceId === serviceId)
-            return
-        state.serviceId = serviceId
-        state.requestId = -1
-        state.outcome = ""
-        state.outcomeText = ""
-    }
-
-    /// Export the service's slides as images into ``file`` (a ZIP).
+    /// Export the service as ``kind`` into ``file`` (a ZIP): its slides as
+    /// images, as ``outputId`` shows them; or the whole service as a package
+    /// (its rundown, its songs, Bible passages and Freeform items as a
+    /// Freeform file, and its pictures, videos and audio).
     function exportTo(file) {
-        if (!state.session || state.serviceId < 0 || state.running)
+        if (!state.session || state.serviceId < 0)
             return
-        state.outcome = ""
-        state.outcomeText = ""
-        state.runningKind = "images"
-        state.requestId = state.session.exporter.exportServiceImages(state.serviceId, state.themeMap,
-                                                                     state.outputId, file)
+        const exporter = state.session.exporter
+        const requestId = state.kind === "images"
+            ? exporter.exportServiceImages(state.serviceId, state.themeMap, state.outputId, file)
+            : exporter.exportServicePackage(state.serviceId, state.themeMap, file)
+        const requests = Object.assign({}, state._requests)
+        requests[requestId] = state.kind
+        state._requests = requests
     }
 
-    /// Export the whole service as a package into ``file`` (a ZIP): its
-    /// rundown, its songs, Bible passages and Freeform items as a Freeform
-    /// file, and its pictures, videos and audio.
-    function exportPackageTo(file) {
-        if (!state.session || state.serviceId < 0 || state.running)
-            return
-        state.outcome = ""
-        state.outcomeText = ""
-        state.runningKind = "package"
-        state.requestId = state.session.exporter.exportServicePackage(state.serviceId, state.themeMap, file)
-    }
-
-    function describe(result) {
-        if (!result.ok)
-            return result.errors.join("\n")
-        if (state.runningKind === "package") {
-            const saved = qsTr("%n row(s) saved to %1.", "", result.count).arg(result.path)
-            return result.notes && result.notes.length > 0 ? saved + "\n" + result.notes.join("\n") : saved
-        }
-        const saved = qsTr("%n image(s) saved to %1.", "", result.count).arg(result.path)
-        if (result.skipped > 0)
-            return saved + " " + qsTr("%n item(s) with no slides (video, audio, web pages, live "
-                                      + "sources) left out.", "", result.skipped)
-        return saved
+    /// What a finished export of ``kind`` has to say beyond that it is done,
+    /// a line each; "" when nothing. A package names each row it left out in
+    /// its notes; images leave out what has no slides, counted here.
+    function notesOf(kind, result) {
+        const notes = result.notes ? result.notes.slice() : []
+        if (kind === "images" && result.skipped > 0)
+            notes.push(qsTr("%n item(s) with no slides (video, audio, web pages, live sources) "
+                            + "left out.", "", result.skipped))
+        return notes.join("\n")
     }
 
     readonly property Connections _finished: Connections {
         target: state.session ? state.session.exporter : null
         function onExportFinished(requestId, result) {
-            if (requestId !== state.requestId)
+            if (!(requestId in state._requests))
                 return
-            state.requestId = -1
-            state.outcome = result.ok ? "done" : "failed"
-            state.outcomeKind = state.runningKind
-            state.outcomeText = state.describe(result)
+            const kind = state._requests[requestId]
+            const requests = Object.assign({}, state._requests)
+            delete requests[requestId]
+            state._requests = requests
+            if (!result.ok) {
+                state.failureAsked(result.errors.join("\n"))
+                return
+            }
+            const notes = state.notesOf(kind, result)
+            if (notes.length > 0)
+                state.notesAsked(notes)
         }
     }
 }

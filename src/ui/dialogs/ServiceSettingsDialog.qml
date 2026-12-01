@@ -5,9 +5,9 @@ import QtQuick.Window
 import SeventhSlide
 
 // A service's settings, in a WindowShell: its title, date, time and tags
-// (General), its theme on each screen (Themes), and its slides saved as
-// images (Export). The service toolbar opens it on the open service, the
-// Services window on the one picked there. Nothing is kept until Save; an
+// (General), its theme on each screen (Themes), and the service saved as a
+// package or as images (Export). The service toolbar opens it on the open
+// service, the Services window on the one picked there. Nothing is kept until Save; an
 // export runs when it is asked for.
 Item {
     id: root
@@ -35,7 +35,7 @@ Item {
     }
 
     /// The open service's settings, on General (the service toolbar's gear),
-    /// or on page ``page`` ("export": the toolbar's Export service…).
+    /// or on page ``page`` ("themes", "export").
     function openDialog(page) {
         if (!root.session)
             return
@@ -54,7 +54,6 @@ Item {
             return
         root.serviceId = which
         general.load(details)
-        exportState.load(which)
         root.themeMap = root.session.library.getServiceThemeMap(which)
         root.loadedThemeMap = JSON.stringify(root.themeMap)
         root.errorText = ""
@@ -114,13 +113,16 @@ Item {
         id: general
     }
 
-    /// Export's choice and how its export went; it exports with the themes
-    /// this window holds.
+    /// Export's choices; it exports with the themes this window holds, and
+    /// tells how an export ended here, the window open or not.
     ServiceExportState {
         id: exportState
         session: root.session
+        serviceId: root.serviceId
         themeMap: root.themeMap
         serviceName: general.draftName.trim() || general.saved.name || ""
+        onFailureAsked: text => exportError.ask(text)
+        onNotesAsked: text => exportNotes.ask(text)
     }
 
     parent: Window.window ? Window.window.contentItem : parent
@@ -236,6 +238,20 @@ Item {
         }
         root.requestCancel()
         event.accepted = true
+    }
+
+    // How an export ended, over the main window if this one has closed.
+    AppDialog {
+        id: exportError
+        objectName: "serviceExportError"
+        title: qsTr("Could not export")
+        acknowledge: true
+    }
+    AppDialog {
+        id: exportNotes
+        objectName: "serviceExportNotes"
+        title: qsTr("Exported")
+        acknowledge: true
     }
 
     DiscardConfirm {
