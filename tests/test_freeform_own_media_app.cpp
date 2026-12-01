@@ -9,6 +9,7 @@
 #include "media_import_helpers.hpp"
 #include "slide_edit_session.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -174,14 +175,21 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
 
     REQUIRE(facade.freeformLibrary()->deleteItem(id).isEmpty());
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
-    // The row gone too, the next opening of the library takes the file.
+    // The row gone too, the next opening of the library takes the file. The
+    // thumbnails made for it after its import may still be reading it, and
+    // Windows keeps a file that is being read; a later prune takes it then.
     REQUIRE(facade.service_repo()->remove_item(row));
-    facade.freeformLibrary()->prune_own_media();
-    CHECK_FALSE(fs::exists(ff::own_media_path(facade.media_root(), *own)));
+    const auto pruned = [&](const fs::path& path) {
+        return seventhslide::test::wait_until([&] {
+            facade.freeformLibrary()->prune_own_media();
+            return !fs::exists(path);
+        }, 5000);
+    };
+    CHECK(pruned(ff::own_media_path(facade.media_root(), *own)));
     // The copy keeps its own.
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *copy_own)));
     REQUIRE(facade.freeformLibrary()->deleteItem(copy).isEmpty());
-    CHECK_FALSE(fs::exists(ff::own_media_dir(facade.media_root(), copy_own->owner)));
+    CHECK(pruned(ff::own_media_dir(facade.media_root(), copy_own->owner)));
 }
 
 TEST_CASE("A library picture an item names is copied in as its own when it is saved", "[app][freeform][own-media]")
