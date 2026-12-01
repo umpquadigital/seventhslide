@@ -857,6 +857,8 @@ update that document too.
 - JSON from the network is parsed with `json::parse_limited`
   (`json/parse.hpp`), so a value nested deeper than any request needs is
   refused before anything copies it.
+- Every response gets its security headers in one place, the after-request
+  handler `register_routes` adds (`add_security_headers`), not in its route.
 
 ### Web client
 

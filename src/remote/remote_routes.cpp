@@ -27,6 +27,7 @@
 #include <QtLogging>
 
 #include <algorithm>
+#include <cctype>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -51,6 +52,35 @@ QHttpServerResponse asset_response(const QString& resource_path, const QByteArra
     headers.append(QHttpHeaders::WellKnownHeader::CacheControl, "no-cache");
     response.setHeaders(std::move(headers));
     return response;
+}
+
+/// What every answer tells the browser about how it may be used: as the type
+/// it says and no other, sending no Referer onwards, inside no other site's
+/// frame (a page on any site could otherwise frame the remote and steer its
+/// buttons), and for the page, with only its own scripts and connections.
+/// The glyph sprite in the page styles itself inline, and a stack's icon is
+/// a data: URL. The socket is named outright: older Safari does not count
+/// ws: to the page's own host as 'self'. An API answer without a cache rule
+/// of its own is not kept.
+void add_security_headers(const QHttpServerRequest& request, QHttpServerResponse& response)
+{
+    QByteArray authority = request.url().authority(QUrl::FullyEncoded).toLatin1();
+    authority.removeIf([](char c) {
+        return !(std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '.' || c == ':'
+                 || c == '-' || c == '[' || c == ']');
+    });
+    QHttpHeaders headers = response.headers();
+    headers.append("X-Content-Type-Options", "nosniff");
+    headers.append("Referrer-Policy", "no-referrer");
+    headers.append("Content-Security-Policy",
+                   "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                   "connect-src 'self' ws://" + authority + "; object-src 'none'; "
+                   "base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    if (request.url().path().startsWith(QLatin1String("/api/"))
+        && !headers.contains(QHttpHeaders::WellKnownHeader::CacheControl)) {
+        headers.append(QHttpHeaders::WellKnownHeader::CacheControl, "no-store");
+    }
+    response.setHeaders(std::move(headers));
 }
 
 /// The bytes of resource ``resource_path``; empty when there is none.
@@ -213,6 +243,15 @@ void RemoteServer::register_routes()
 {
     register_asset_routes();
     register_api_routes();
+    // Every answer, a route's or the one for no route. The request is whole,
+    // so its connection's time stops until the answer is sent.
+    http_->addAfterRequestHandler(
+        this, [this](const QHttpServerRequest& request, QHttpServerResponse& response) {
+            add_security_headers(request, response);
+            if (tcp_ != nullptr) {
+                tcp_->answering(request.remoteAddress(), request.remotePort());
+            }
+        });
 }
 
 void RemoteServer::register_asset_routes()
@@ -305,7 +344,9 @@ void RemoteServer::register_api_routes()
     add_api_route<Request>(
         *http_, "/api/auth", QHttpServerRequest::Method::Post, [this](Request request) {
             const QHostAddress peer = request.remoteAddress();
-            if (!peer_allowed(request)) {
+            // A page on another site may post here (a form needs no leave),
+            // and each wrong PIN would make this device wait.
+            if (!peer_allowed(request) || !http::same_origin(request)) {
                 return http::json_error("forbidden", Status::Forbidden);
             }
             if (auth_.open_access()) {
