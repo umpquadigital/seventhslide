@@ -49,7 +49,9 @@ The following dependencies are optional:
 The first time you configure the build, CMake downloads the remaining
 dependencies with `FetchContent`, so you need network access. These are
 Catch2 (for the tests), nlohmann/json and pugixml (used by core), and FTXUI
-(used by the server's settings screen). Their versions are pinned in
+(used by the server's settings screen). Catch2, nlohmann/json and pugixml are
+each pinned to one file and its SHA-256 where they are fetched
+(`tests/CMakeLists.txt`, `src/core/CMakeLists.txt`); FTXUI's version is in
 `cmake/SeventhSlideDependencies.cmake`.
 
 ## Installing the dependencies

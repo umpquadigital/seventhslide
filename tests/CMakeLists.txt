@@ -1,10 +1,11 @@
 include(FetchContent)
 
+# Catch2's releases have no source archive of their own, so this is the
+# archive of v3.8.0's commit (docs/CODING.md, "CI and third-party code").
 FetchContent_Declare(
     Catch2
-    GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-    GIT_TAG        ${SEVENTHSLIDE_CATCH2_VERSION}
-    GIT_SHALLOW    TRUE
+    URL      https://github.com/catchorg/Catch2/archive/914aeecfe23b1e16af6ea675a4fb5dbd5a5b8d0a.tar.gz
+    URL_HASH SHA256=c908764a47cb641815e402ba190d0b69286f809a904a99b66005b5a492779627
 )
 FetchContent_MakeAvailable(Catch2)
 

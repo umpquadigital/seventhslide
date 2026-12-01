@@ -1,18 +1,18 @@
 include(FetchContent)
 
+# Each by its release's own file and that file's SHA-256 (docs/CODING.md,
+# "CI and third-party code"): both parse what other people send.
 FetchContent_Declare(
     nlohmann_json
-    GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG        ${SEVENTHSLIDE_JSON_VERSION}
-    GIT_SHALLOW    TRUE
+    URL      https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+    URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
 )
 FetchContent_MakeAvailable(nlohmann_json)
 
 FetchContent_Declare(
     pugixml
-    GIT_REPOSITORY https://github.com/zeux/pugixml.git
-    GIT_TAG        ${SEVENTHSLIDE_PUGIXML_VERSION}
-    GIT_SHALLOW    TRUE
+    URL      https://github.com/zeux/pugixml/releases/download/v1.14/pugixml-1.14.tar.gz
+    URL_HASH SHA256=2f10e276870c64b1db6809050a75e11a897a8d7456c4be5c6b2e35a11168a015
 )
 set(PUGIXML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(pugixml)

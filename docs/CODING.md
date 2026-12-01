@@ -986,8 +986,15 @@ before the runtime loads.
   (the `^{}` line, when there is one, is the commit).
 - Every workflow has a top-level `permissions: contents: read`. A job that
   needs more (the release job writes the release) grants it on itself.
+- CMake fetches a dependency (`FetchContent_Declare`) as one file and its
+  SHA-256: `URL` with `URL_HASH SHA256=...`. Use the project's own release
+  file where it publishes one; otherwise the archive of the tag's commit
+  (`https://github.com/<owner>/<repo>/archive/<commit>.tar.gz`), with the
+  version in a comment. A git fetch names the 40-character commit in
+  `GIT_TAG`, without `GIT_SHALLOW`, which cannot fetch a commit.
 
-`tools/actions_pinned.py`, which CI runs, checks both.
+`tools/actions_pinned.py` and `tools/fetch_pinned.py`, which CI runs, check
+these.
 
 ## clang-tidy
 

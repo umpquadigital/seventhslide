@@ -1,14 +1,6 @@
-# Shared dependency helpers: FetchContent version pins and system package
-# lookups. Included once from the top-level CMakeLists.txt.
-
-# Preferred Catch2 version for FetchContent (tests/).
-set(SEVENTHSLIDE_CATCH2_VERSION "v3.8.0" CACHE STRING "Catch2 git tag")
-
-# Preferred nlohmann/json version for FetchContent (core/, when needed).
-set(SEVENTHSLIDE_JSON_VERSION "v3.11.3" CACHE STRING "nlohmann/json git tag")
-
-# Preferred pugixml version for FetchContent (core/parse/).
-set(SEVENTHSLIDE_PUGIXML_VERSION "v1.14" CACHE STRING "pugixml git tag")
+# Shared dependency helpers: FTXUI's version pin and system package lookups.
+# Included once from the top-level CMakeLists.txt. Catch2, nlohmann/json and
+# pugixml are pinned where they are fetched (tests/, src/core/).
 
 # Preferred FTXUI version for FetchContent (server/: its settings screens).
 set(SEVENTHSLIDE_FTXUI_VERSION "v7.0.3" CACHE STRING "FTXUI git tag")

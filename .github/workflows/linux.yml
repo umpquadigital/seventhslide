@@ -42,11 +42,14 @@ jobs:
           python3 tools/test_sleeps.py
           python3 tools/hidden_tags.py
 
-      # What the workflows run from outside this repository is fixed: each
-      # action by its commit, and each workflow's token reads unless a job
-      # asks for more.
+      # What the workflows run and the build fetches from outside this
+      # repository is fixed: each action by its commit, each download by its
+      # SHA-256 or commit; and each workflow's token reads unless a job asks
+      # for more.
       - name: Supply chain
-        run: python3 tools/actions_pinned.py
+        run: |
+          python3 tools/actions_pinned.py
+          python3 tools/fetch_pinned.py
 
       # Comments and docs that say how things are now: no tag of the deleted
       # editor plan, no path kept for an earlier build, every server command

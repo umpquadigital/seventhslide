@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
 
+# What FetchContent downloads takes the time it is unpacked as its files'
+# dates, so a new pin rebuilds what uses it (CMake 3.24 and later).
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
 # macOS 26 at least. libc++'s floating-point std::from_chars (used to read
 # numbers that must not follow the locale) is only in macOS 26's system
 # library, and Homebrew's libraries are built for the macOS they were built
