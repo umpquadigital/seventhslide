@@ -559,9 +559,14 @@ not.
 
 ### Blackmagic DeckLink
 
-The DeckLink API headers are vendored in `third_party/decklink`. The driver,
-Blackmagic's Desktop Video, is loaded at run time. DeckLink output is
-available on Linux and macOS only.
+The DeckLink API headers of SDK 16.6 are vendored in `third_party/decklink`,
+for Linux and macOS from the same release (CMake checks). The driver,
+Blackmagic's Desktop Video 16.0 or later, is loaded at run time. DeckLink
+output is available on Linux and macOS only.
+
+On Linux, `seventhslide_tests_bmd_driver` runs the DeckLink code against a
+stand-in driver (`tests/fake_decklink`), which needs neither Desktop Video
+nor a card. See `third_party/decklink/README.md`.
 
 ### NDI
 

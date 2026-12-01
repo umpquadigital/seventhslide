@@ -77,13 +77,15 @@ The packages are not code-signed for Windows or macOS:
 
 ### NDI and Blackmagic
 
-SeventhSlide does not include NDI or Blackmagic software. To use those
-outputs, install the software yourself:
+SeventhSlide does not include the NDI runtime or the Blackmagic driver. To
+use those outputs, install the software yourself:
 
 - **NDI:** NDI Tools or the NDI SDK, from ndi.video.
-- **Blackmagic:** Desktop Video, from blackmagicdesign.com (Linux and macOS).
+- **Blackmagic:** Desktop Video 16.0 or later, from blackmagicdesign.com
+  (Linux and macOS).
 
-SeventhSlide detects them once they are installed, without a restart.
+SeventhSlide detects NDI once it is installed, without a restart, and Desktop
+Video the next time SeventhSlide starts.
 
 ## Building from source
 
