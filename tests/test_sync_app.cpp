@@ -1042,6 +1042,20 @@ TEST_CASE("Addresses typed go on the list, and clearing them takes them off", "[
     CHECK(on_the_list().empty());
     laptop.sync->node().set_addresses({"slides.example.org:9001"});
     REQUIRE(wait_until([&] { return on_the_list() == std::vector<std::string>{"slides.example.org:9001"}; }));
+    // The same ones in another order say nothing new.
+    laptop.sync->node().set_addresses({"slides.example.org:9001", "192.0.2.7:9001"});
+    const std::vector<std::string> both{"slides.example.org:9001", "192.0.2.7:9001"};
+    REQUIRE(wait_until([&] { return on_the_list() == both; }));
+    settle(church, laptop);
+    const auto entries = [&] {
+        auto* open = laptop.sync->open_sync();
+        return open->store().sequences(seventhslide::sync::Numbered::Members, machine).size();
+    };
+    const auto written = entries();
+    laptop.sync->node().set_addresses({"192.0.2.7:9001", "slides.example.org:9001"});
+    settle(church, laptop);
+    CHECK(entries() == written);
+    CHECK(on_the_list() == both);
     laptop.sync->node().set_addresses({});
     REQUIRE(wait_until([&] { return on_the_list().empty(); }));
 }

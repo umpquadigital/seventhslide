@@ -18,8 +18,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <set>
+#include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::link {
 namespace {
@@ -57,6 +60,13 @@ std::int64_t media_bytes(const std::filesystem::path& media)
         }
     }
     return total;
+}
+
+/// Whether ``a`` and ``b`` are the same addresses, in whatever order: the
+/// order they are found in says nothing.
+bool same_addresses(const std::vector<std::string>& a, const std::vector<std::string>& b)
+{
+    return std::set<std::string>(a.begin(), a.end()) == std::set<std::string>(b.begin(), b.end());
 }
 
 }  // namespace
@@ -632,7 +642,8 @@ void SyncNode::follow_self(const std::string& uid)
     if (listening()) {
         auto addresses = published_addresses();
         const bool nothing_to_say = addresses.empty() && (options_.publish_found_addresses || !options_.addresses.empty());
-        if (!nothing_to_say && self->addresses != addresses && held.addressed_as != addresses) {
+        if (!nothing_to_say && !same_addresses(self->addresses, addresses)
+            && (!held.addressed_as || !same_addresses(*held.addressed_as, addresses))) {
             held.addressed_as = addresses;
             held.sync->run(
                 [uid, addresses = std::move(addresses)](sync::SyncStore& store, const sync::Identity& who) {
