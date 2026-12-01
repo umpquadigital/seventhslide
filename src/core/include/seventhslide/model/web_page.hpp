@@ -48,7 +48,8 @@ struct WebPage {
 /// for anything else, or for text with spaces in it that is not a path.
 [[nodiscard]] std::optional<std::string> web_url_from_text(std::string_view text);
 
-/// ``page`` with its size and zoom in range and its name trimmed; an empty
+/// ``page`` with its address as ``web_url_from_text`` takes it (empty when it
+/// takes none), its size and zoom in range and its name trimmed; an empty
 /// name becomes the URL's host (or the URL).
 [[nodiscard]] WebPage normalized(WebPage page);
 
