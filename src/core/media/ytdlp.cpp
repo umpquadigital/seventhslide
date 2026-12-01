@@ -272,30 +272,4 @@ std::string ytdlp_release_asset(std::string_view platform_id, std::string_view a
     return {};
 }
 
-std::map<std::string, std::string> parse_sha256sums(std::string_view text)
-{
-    std::map<std::string, std::string> out;
-    while (!text.empty()) {
-        const auto end = text.find('\n');
-        std::string_view line = text.substr(0, end);
-        if (!line.empty() && line.back() == '\r') {
-            line.remove_suffix(1);
-        }
-        const auto parts = words(line);
-        if (parts.size() == 2 && parts[0].size() == 64) {
-            std::string name{parts[1]};
-            // "*name" marks a binary file in sha256sum's own output.
-            if (!name.empty() && name.front() == '*') {
-                name.erase(0, 1);
-            }
-            out.emplace(std::move(name), util::to_lower(parts[0]));
-        }
-        if (end == std::string_view::npos) {
-            break;
-        }
-        text.remove_prefix(end + 1);
-    }
-    return out;
-}
-
 } // namespace seventhslide::media

@@ -224,7 +224,7 @@ TEST_CASE("Errors that a newer yt-dlp usually fixes are told apart", "[ytdlp]")
     CHECK_FALSE(ytdlp_error_suggests_update("ERROR: Private video. Sign in if you've been granted access"));
 }
 
-TEST_CASE("The release file and its checksum are picked for the platform", "[ytdlp]")
+TEST_CASE("The release file is picked for the platform", "[ytdlp]")
 {
     CHECK(ytdlp_release_asset("linux", "x86_64") == "yt-dlp_linux");
     CHECK(ytdlp_release_asset("linux", "aarch64") == "yt-dlp_linux_aarch64");
@@ -233,15 +233,6 @@ TEST_CASE("The release file and its checksum are picked for the platform", "[ytd
     CHECK(ytdlp_release_asset("windows", "x86_64") == "yt-dlp.exe");
     CHECK(ytdlp_release_asset("windows", "arm64") == "yt-dlp_arm64.exe");
     CHECK(ytdlp_release_asset("plan9", "x86_64").empty());
-
-    const std::string a(64, 'a');
-    const std::string b = std::string(63, 'B') + "c";
-    const auto sums = parse_sha256sums(a + "  yt-dlp\n" + b + " *yt-dlp_linux\r\n"
-                                       + "short  yt-dlp_macos\n\n");
-    REQUIRE(sums.size() == 2);
-    CHECK(sums.at("yt-dlp") == a);
-    CHECK(sums.at("yt-dlp_linux") == std::string(63, 'b') + "c");
-    CHECK_FALSE(sums.contains("yt-dlp_macos"));
 }
 
 TEST_CASE("The real yt-dlp accepts the commands", "[ytdlp]")

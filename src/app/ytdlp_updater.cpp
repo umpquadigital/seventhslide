@@ -4,6 +4,7 @@
 
 #include "tools_controller.hpp"
 
+#include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/media/ytdlp.hpp>
 #include <seventhslide/platform/tools.hpp>
 #include <seventhslide/util/atomic_file.hpp>
@@ -24,20 +25,6 @@ namespace {
 
 const QString k_auto_key = QStringLiteral("tools/ytdlpAutoUpdate");
 const QString k_checked_key = QStringLiteral("tools/ytdlpChecked");
-
-/// The file's SHA-256 as lower-case hex; empty when it cannot be read.
-QString file_digest(const std::filesystem::path& path)
-{
-    QFile file(QString::fromStdString(path.string()));
-    if (!file.open(QIODevice::ReadOnly)) {
-        return {};
-    }
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    if (!hash.addData(&file)) {
-        return {};
-    }
-    return QString::fromLatin1(hash.result().toHex());
-}
 
 } // namespace
 
@@ -223,8 +210,8 @@ void YtdlpUpdater::on_sums()
         return;
     }
     const QByteArray body = reply->readAll();
-    const auto sums = media::parse_sha256sums(std::string_view{body.constData(),
-                                                               static_cast<std::size_t>(body.size())});
+    const auto sums = crypto::parse_sha256sums(std::string_view{body.constData(),
+                                                                static_cast<std::size_t>(body.size())});
     const QString asset = QString::fromStdString(media::ytdlp_release_asset(platform_id(), arch_));
     const auto it = sums.find(asset.toStdString());
     if (it == sums.end()) {
@@ -232,7 +219,7 @@ void YtdlpUpdater::on_sums()
         return;
     }
     const QString digest = QString::fromStdString(it->second);
-    if (installed() && file_digest(managed_path()) == digest) {
+    if (installed() && crypto::sha256_hex_of_file(managed_path()) == it->second) {
         QSettings().setValue(k_checked_key, QDateTime::currentDateTimeUtc());
         done(true, tr("Up to date"));
         return;
