@@ -5,19 +5,29 @@
 
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/library.hpp"
+#include "seventhslide/util/error_text.hpp"
 
 #include <filesystem>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::parse {
 
-class BibleXmlError : public std::runtime_error {
+/// A Bible file that cannot be read. ``what()`` is the parser's words, for
+/// the log; the operator is told the file is not one SeventhSlide reads.
+class BibleXmlError : public util::InternalError {
 public:
-    using std::runtime_error::runtime_error;
+    explicit BibleXmlError(const std::string& what)
+        : util::InternalError(what, "This file is not a Bible SeventhSlide can read.")
+    {
+    }
+    BibleXmlError(const std::string& what, std::string for_people)
+        : util::InternalError(what, std::move(for_people))
+    {
+    }
 };
 
 /// Result of parsing a Zefania, OSIS or OpenSong Bible XML document.

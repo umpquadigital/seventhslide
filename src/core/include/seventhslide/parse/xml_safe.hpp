@@ -24,8 +24,7 @@ template <class Error>
 void reject_doctype(std::string_view data)
 {
     if (has_forbidden_doctype(data)) {
-        throw Error("Failed to parse XML: DOCTYPE/DTD declarations are not allowed "
-                    "in uploaded XML");
+        throw Error("Failed to parse XML: DOCTYPE/DTD declarations are not allowed");
     }
 }
 
