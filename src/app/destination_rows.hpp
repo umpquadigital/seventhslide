@@ -70,9 +70,10 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 /// The NDI runtime: {available, version, path, message}; message is empty
 /// when it is available.
 [[nodiscard]] QVariantMap ndi_runtime_row();
-/// The Blackmagic driver: {available, version, path, deviceCount, message}.
-/// The message tells the three states apart: no driver, driver but no card,
-/// or ready (empty).
+/// The Blackmagic driver: {available, installed, version, path, deviceCount,
+/// message}. ``installed`` is whether any Desktop Video answered, usable or
+/// not. The message says why it cannot be used (missing, too old, not
+/// answering), or that there is no card, or is empty when it is ready.
 [[nodiscard]] QVariantMap bmd_runtime_row();
 /// What a display destination's sound can play on, for its dropdown
 /// ({key, label, suggested}): none (key and label "") first, then ``devices``, those

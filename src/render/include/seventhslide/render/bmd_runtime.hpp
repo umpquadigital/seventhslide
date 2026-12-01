@@ -54,27 +54,59 @@ struct BmdDisplayModeInfo {
 /// empty where no SDK is built in.
 [[nodiscard]] QString bmd_sdk_version();
 
-/// True when the DeckLink driver was found and the API could be instantiated.
-/// Cached after the first probe; call ``bmd_runtime_refresh()`` to look again.
-/// NOTE: this says the DRIVER is present, not that a card is attached - see
+/// What the probe found of the DeckLink driver, Desktop Video.
+enum class BmdDriverState {
+    Missing,      ///< not installed
+    Outdated,     ///< older than the oldest that has the interfaces this build calls
+    Unanswering,  ///< installed, but it gave no way to list its devices
+    Ready,
+};
+
+/// Whether a driver that reports ``api_version`` (BMDDeckLinkAPIVersion: the
+/// major, minor and sub-version in its top three bytes) has every interface
+/// this build calls: Desktop Video 16.0 or later.
+[[nodiscard]] bool bmd_driver_supported(long long api_version) noexcept;
+
+/// The state for what a probe saw: whether the driver's library answered at
+/// all, the version it reported (0 when it reported none), and whether it
+/// gave a device iterator. A version known to be too old decides on its own.
+[[nodiscard]] BmdDriverState bmd_driver_state(bool answered, long long api_version,
+                                              bool iterates) noexcept;
+
+/// ``api_version`` as text, "16.4.0".
+[[nodiscard]] QString bmd_api_version_text(long long api_version);
+
+/// Operator-facing reason Blackmagic is greyed out in ``state``, naming the
+/// driver's ``version`` where it is known. Empty for ``Ready``.
+[[nodiscard]] QString bmd_unavailable_message(BmdDriverState state, const QString& version);
+
+/// The driver as the last probe found it. Probes on first use; call
+/// ``bmd_runtime_refresh()`` to look again.
+[[nodiscard]] BmdDriverState bmd_runtime_state();
+
+/// True when the driver is ``Ready``: found, new enough, and listing devices.
+/// NOTE: this says the DRIVER is usable, not that a card is attached - see
 /// ``bmd_list_devices()``. The two states are surfaced differently in the UI.
 [[nodiscard]] bool bmd_runtime_available();
 
-/// Driver API version ("16.4.0"), empty when unavailable.
+/// Driver API version ("16.4.0") of a driver that answered, usable or not;
+/// empty when none did.
 [[nodiscard]] QString bmd_runtime_version();
 
-/// Absolute path of the loaded driver library, empty when unavailable or when
+/// Absolute path of the loaded driver library, empty when none was loaded or
 /// the platform cannot report it. Support logs only.
 [[nodiscard]] QString bmd_runtime_path();
 
-/// Operator-facing explanation of why Blackmagic is greyed out. Never empty.
+/// Operator-facing explanation of why Blackmagic is greyed out: the driver is
+/// missing, too old or not answering. Never empty.
 [[nodiscard]] QString bmd_missing_message();
 
 /// Operator-facing explanation for "driver installed, but no card". Never empty.
 [[nodiscard]] QString bmd_no_device_message();
 
-/// Re-probe. Lets an operator install Desktop Video without restarting.
-/// A driver that is already loaded is kept as-is.
+/// Probe again. A driver that is already usable is kept as it is. The SDK's
+/// dispatch loads the driver library once per process, so a Desktop Video
+/// installed or updated after the first probe is found only after a restart.
 void bmd_runtime_refresh();
 
 /// Output-capable devices, freshly enumerated (never cached - cards are

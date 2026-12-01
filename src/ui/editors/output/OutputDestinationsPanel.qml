@@ -35,8 +35,11 @@ Item {
     function unavailableReason(type) {
         if (panel.dialog.destTypeAvailable(type))
             return ""
+        // A Desktop Video that is there but cannot be used says why itself.
         if (type === "bmd")
-            return qsTr("Install Blackmagic Desktop Video to use a DeckLink card.")
+            return panel.dialog.bmdRuntime.installed && panel.dialog.bmdRuntime.message
+                   ? panel.dialog.bmdRuntime.message
+                   : qsTr("Install Blackmagic Desktop Video to use a DeckLink card.")
         if (type === "ndi")
             return qsTr("Install the NDI® runtime to send over the network.")
         if (type === "vcam")

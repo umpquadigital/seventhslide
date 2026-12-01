@@ -19,7 +19,7 @@ namespace {
 using bmd::ComRef;
 
 struct Runtime {
-    bool available = false;
+    BmdDriverState state = BmdDriverState::Missing;
     bool probed = false;
     QString version;
     QString path;
@@ -57,29 +57,23 @@ Runtime g_runtime;
 void probe_locked()
 {
     g_runtime.probed = true;
-    if (g_runtime.available) {
+    if (g_runtime.state == BmdDriverState::Ready) {
         return;  // Already up; never churn a live driver.
     }
     // The vendored dispatch loads libDeckLinkAPI.so (DeckLinkAPI.framework on
-    // macOS) and returns nullptr when Desktop Video is not installed. That
-    // NULL is the whole availability test.
-    ComRef<IDeckLinkIterator> it(CreateDeckLinkIteratorInstance());
-    if (!it) {
-        return;
-    }
-    g_runtime.available = true;
-
+    // macOS) and returns nullptr from each factory the driver lacks. The
+    // version comes first: every Desktop Video answers it, so one too old for
+    // the rest still says which it is, and is never asked for anything else.
     ComRef<IDeckLinkAPIInformation> info(CreateDeckLinkAPIInformationInstance());
-    if (info) {
-        int64_t v = 0;
-        if (info->GetInt(BMDDeckLinkAPIVersion, &v) == S_OK) {
-            g_runtime.version = QStringLiteral("%1.%2.%3")
-                                    .arg((v >> 24) & 0xff)
-                                    .arg((v >> 16) & 0xff)
-                                    .arg((v >> 8) & 0xff);
-        }
+    int64_t version = 0;
+    if (info && info->GetInt(BMDDeckLinkAPIVersion, &version) != S_OK) {
+        version = 0;
     }
-    g_runtime.path = driver_path();
+    const bool too_old = version > 0 && !bmd_driver_supported(version);
+    ComRef<IDeckLinkIterator> it(too_old ? nullptr : CreateDeckLinkIteratorInstance());
+    g_runtime.state = bmd_driver_state(bool(info), version, bool(it));
+    g_runtime.version = version > 0 ? bmd_api_version_text(version) : QString();
+    g_runtime.path = g_runtime.state == BmdDriverState::Missing ? QString() : driver_path();
 }
 
 void ensure_probed()
@@ -97,11 +91,16 @@ QString bmd_sdk_version()
     return QStringLiteral(BLACKMAGIC_DECKLINK_API_VERSION_STRING);
 }
 
-bool bmd_runtime_available()
+BmdDriverState bmd_runtime_state()
 {
     ensure_probed();
     std::lock_guard<std::mutex> lock(g_mutex);
-    return g_runtime.available;
+    return g_runtime.state;
+}
+
+bool bmd_runtime_available()
+{
+    return bmd_runtime_state() == BmdDriverState::Ready;
 }
 
 QString bmd_runtime_version()
@@ -126,10 +125,9 @@ void bmd_runtime_refresh()
 
 QString bmd_missing_message()
 {
-    return QStringLiteral(
-        "Blackmagic driver not found. Install the free Desktop Video software from "
-        "blackmagicdesign.com/support, then reopen this dialog. SeventhSlide does not "
-        "bundle it.");
+    const BmdDriverState state = bmd_runtime_state();
+    return bmd_unavailable_message(state == BmdDriverState::Ready ? BmdDriverState::Missing : state,
+                                   bmd_runtime_version());
 }
 
 QString bmd_no_device_message()

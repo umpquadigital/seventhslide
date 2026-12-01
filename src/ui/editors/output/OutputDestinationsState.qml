@@ -27,7 +27,8 @@ QtObject {
     /// The destination whose settings show, or "" when there is none.
     property string selectedDestId: ""
     property var ndiRuntime: ({ available: false, version: "", path: "", message: "" })
-    property var bmdRuntime: ({ available: false, version: "", path: "", message: "", deviceCount: 0 })
+    property var bmdRuntime: ({ available: false, installed: false, version: "", path: "", message: "",
+                                 deviceCount: 0 })
     /// What each kind of destination is on this computer now
     /// (session.destinations.types()), read again with the runtimes as the
     /// editor opens and as the New menu does (``refreshRuntimes``): a runtime
@@ -636,8 +637,9 @@ QtObject {
         }
     }
 
-    /// Probe the NDI and Blackmagic runtimes again: the operator may have
-    /// installed one since the app started. Cheap when one is already loaded.
+    /// Probe the NDI and Blackmagic runtimes again: NDI may have been
+    /// installed since the app started (Desktop Video is found only once it
+    /// restarts). Cheap when one is already loaded.
     function refreshRuntimes() {
         if (!state.session)
             return
