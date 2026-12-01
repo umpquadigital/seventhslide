@@ -33,11 +33,6 @@ QtObject {
         return ["push", "wipe", "split", "cover", "reveal"].indexOf(String(type)) >= 0
     }
 
-    /// A length of ``ms`` milliseconds, in seconds: "0.5 s".
-    function seconds(ms) {
-        return qsTr("%1 s").arg(Math.round(ms / 10) / 100)
-    }
-
     /// ``type``'s name; a cut for one not known, as core reads it.
     function label(type) {
         for (const kind of kinds.types) {
