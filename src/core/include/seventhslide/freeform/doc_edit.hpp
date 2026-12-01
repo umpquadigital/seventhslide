@@ -53,7 +53,8 @@ void normalize(Document& doc);
 /// Why ``blob`` cannot be loaded, as a sentence for the operator; empty when
 /// it can. A null or ``{}`` blob is an item with no document yet, not a
 /// refusal. A document at any other schema_version is refused, as the
-/// database is (db/schema.hpp): there is no upgrade step.
+/// database is (db/schema.hpp): there is no upgrade step. So is one past the
+/// limits of freeform/limits.hpp.
 [[nodiscard]] std::string document_refusal(const nlohmann::json& blob);
 
 /// Parse and normalize a stored document. ``name`` fills a missing name.

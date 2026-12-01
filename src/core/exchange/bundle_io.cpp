@@ -3,6 +3,7 @@
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/util/crc32.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -491,6 +492,7 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
         refusal = "The file holds more Freeform items than can be imported at once. Export fewer at a time.";
         return std::nullopt;
     }
+    freeform::LoadedSize held;
     for (const auto& item : opened.manifest.items) {
         OpenedFile::Item loaded;
         const auto* e = opened.bundle.find(item.entry);
@@ -505,8 +507,19 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
         } else if (j = parse_json_limited(*text); j) {
             if (auto refused = freeform::document_refusal(*j); !refused.empty()) {
                 loaded.refusal = std::move(refused);
-            } else if (auto doc = freeform::load_document(*j, item.name)) {
-                loaded.document = std::move(*doc);
+            } else {
+                // Every opened document is held at once: their sizes are
+                // counted before each is built.
+                const auto size = freeform::loaded_size(*j);
+                held.slides += size.slides;
+                held.objects += size.objects;
+                if (held.slides > k_max_opened_slides || held.objects > k_max_opened_objects) {
+                    refusal = "The file holds more Freeform slides and objects than can be imported at once. Export fewer at a time.";
+                    return std::nullopt;
+                }
+                if (auto doc = freeform::load_document(*j, item.name)) {
+                    loaded.document = std::move(*doc);
+                }
             }
         }
         if (!loaded.document && loaded.refusal.empty()) {

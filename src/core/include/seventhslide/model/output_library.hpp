@@ -6,12 +6,17 @@
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/model/output_config.hpp>
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace seventhslide::model {
+
+/// The most outputs a library has: a Freeform document has a deck for each,
+/// and holds at most this many (freeform/limits.hpp).
+inline constexpr std::size_t k_max_outputs = 64;
 
 /// A fresh random output id.
 [[nodiscard]] std::string new_output_id();

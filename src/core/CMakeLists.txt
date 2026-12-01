@@ -138,6 +138,7 @@ add_library(seventhslide_core STATIC
     freeform/editor_cues.cpp
     freeform/editor_objects.cpp
     freeform/editor_properties.cpp
+    freeform/limits.cpp
     freeform/object_properties.cpp
     freeform/own_media.cpp
     freeform/paint.cpp

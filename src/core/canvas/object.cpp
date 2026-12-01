@@ -582,7 +582,10 @@ void from_json(const nlohmann::json& j, Object& v)
     if (const auto* vid = json::find(j, "video"); vid != nullptr && vid->is_object()) {
         v.video = vid->get<Video>();
     }
-    if (const auto* t = json::find(j, "table"); t != nullptr && t->is_object()) {
+    // Only a table has cells: what another object's stored form says of
+    // them is not read.
+    if (const auto* t = json::find(j, "table");
+        t != nullptr && t->is_object() && v.type == ObjectType::Table) {
         v.table = t->get<Table>();
     }
     v.indicator_fallback = indicator_fallback_from_string(str_or(j, "indicator_fallback", "slide"));

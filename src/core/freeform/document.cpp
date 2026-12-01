@@ -16,8 +16,23 @@ using seventhslide::json::int_or;
 using seventhslide::json::num_or;
 using seventhslide::json::str_or;
 
-/// The typeface every kind that paints text stores (text, indicator, clock).
-/// Weight, slant, underline and line metrics are each kind's own choice.
+/// The objects in the list ``j[key]``, each read as a ``T``; anything else in
+/// the list is no record at all, and skipped.
+template <class T>
+[[nodiscard]] std::vector<T> records_in(const nlohmann::json& j, const char* key)
+{
+    std::vector<T> out;
+    const auto* list = seventhslide::json::find(j, key);
+    if (list == nullptr || !list->is_array()) {
+        return out;
+    }
+    for (const auto& el : *list) {
+        if (el.is_object()) {
+            out.push_back(el.get<T>());
+        }
+    }
+    return out;
+}
 } // namespace
 
 std::string_view to_string(SlideBackgroundKind kind) noexcept
@@ -196,9 +211,7 @@ void from_json(const nlohmann::json& j, Object& v)
         return;
     }
     canvas::from_json(j, v);
-    if (const auto it = j.find("animations"); it != j.end() && it->is_array()) {
-        v.animations = it->get<std::vector<canvas::Animation>>();
-    }
+    v.animations = records_in<canvas::Animation>(j, "animations");
     // Text layout's clamps, which the stored form does not apply.
     v.line_height = layout::clamp_overlay_line_height(v.line_height);
     v.line_gap = layout::clamp_overlay_line_gap(v.line_gap);
@@ -288,9 +301,7 @@ void from_json(const nlohmann::json& j, Slide& v)
     }
     v.id = str_or(j, "id");
     v.notes = str_or(j, "notes");
-    if (j.contains("objects") && j["objects"].is_array()) {
-        v.objects = j["objects"].get<std::vector<Object>>();
-    }
+    v.objects = records_in<Object>(j, "objects");
     if (j.contains("background") && j["background"].is_object()) {
         v.background = j["background"].get<SlideBackground>();
     }
@@ -343,9 +354,7 @@ void from_json(const nlohmann::json& j, Deck& v)
     v.canvas = geom::canvas_or_reference(int_or(canvas, "width", 0), int_or(canvas, "height", 0));
     // A deck stored as another's mirror ("mirror_of") holds the copy it was
     // kept in step with; it is read as that deck's own.
-    if (j.contains("slides") && j["slides"].is_array()) {
-        v.slides = j["slides"].get<std::vector<Slide>>();
-    }
+    v.slides = records_in<Slide>(j, "slides");
     if (j.contains("line_to_slide") && j["line_to_slide"].is_array()) {
         for (const auto& el : j["line_to_slide"]) {
             if (el.is_number()) {
@@ -395,9 +404,7 @@ Document Document::from_json(const nlohmann::json& j)
     d.name = str_or(j, "name");
     d.line_control = bool_or(j, "line_control", false);
     d.next_id = std::max(1, int_or(j, "next_id", 1));
-    if (j.contains("cues") && j["cues"].is_array()) {
-        d.cues = j["cues"].get<std::vector<Cue>>();
-    }
+    d.cues = records_in<Cue>(j, "cues");
     if (j.contains("fields") && j["fields"].is_object()) {
         for (auto it = j["fields"].begin(); it != j["fields"].end(); ++it) {
             if (it.value().is_string()) {
@@ -407,9 +414,7 @@ Document Document::from_json(const nlohmann::json& j)
             }
         }
     }
-    if (j.contains("decks") && j["decks"].is_array()) {
-        d.decks = j["decks"].get<std::vector<Deck>>();
-    }
+    d.decks = records_in<Deck>(j, "decks");
     if (j.contains("background_transition")) {
         d.background_transition = model::optional_transition_from_json(j["background_transition"]);
     }
