@@ -51,10 +51,24 @@ Download the latest version from this repository's **Releases** page:
 | `SeventhSlide-macOS-arm64.dmg` | macOS 26 or later, Apple silicon |
 | `SeventhSlide-Windows-x64-Setup.exe` | Windows 10 (1903) or later |
 
-The `SHA2-256SUMS` file published with them lists each file's checksum. To
-update, install the newer package over the old one.
+The `SHA2-256SUMS` file published with them lists each file's checksum. It is
+signed with SeventhSlide's release key: `SHA2-256SUMS.sig` with
+[minisign](https://jedisct1.github.io/minisign/), and `SHA2-256SUMS.asc` with
+GPG. SeventhSlide checks that signature itself before it offers an update. To
+check a download by hand, check the signature and then the file:
 
-The packages are not code-signed yet:
+```bash
+minisign -Vm SHA2-256SUMS -x SHA2-256SUMS.sig -P <release key>
+sha256sum --check --ignore-missing SHA2-256SUMS
+```
+
+The release key is not published yet. It will be given here, with its
+fingerprint and the GPG key's, before the first release.
+
+To update, install the newer package over the old one, or let SeventhSlide do
+it from **Settings › Updates & Tools**.
+
+The packages are not code-signed for Windows or macOS:
 
 - **macOS:** The first time you open the app, Control-click it, choose
   **Open**, then choose **Open** again.

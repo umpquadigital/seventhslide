@@ -422,6 +422,7 @@ points at the newest release's copy:
 | `SeventhSlide-macOS-arm64.dmg` | The `macos-dmg` preset and the `macos_app` target |
 | `SeventhSlide-Windows-x64-Setup.exe` | The `windows-exe` preset (MSYS2 UCRT64), `packaging/windows/deploy.sh` and Inno Setup |
 | `SHA2-256SUMS` | The checksum of each file |
+| `SHA2-256SUMS.sig`, `SHA2-256SUMS.asc` | The checksums' signatures, minisign's and GPG's, made with `tools/sign_release.py` before the release is published |
 
 Each deb works only on the Ubuntu release it was built on, and each rpm
 only on the Fedora release it was built on, because each depends on that
@@ -453,15 +454,72 @@ To make a release:
    generated from the commits since the last release, and an attestation of
    where each file was built. You can verify a file with
    `gh attestation verify <file> --repo <owner>/<repo>`.
-4. Once the Linux and macOS workflows have also passed on that commit, edit
-   the notes and publish the draft.
+4. Once the Linux and macOS workflows have also passed on that commit, sign
+   the draft's checksums (below), edit the notes and publish the draft. A
+   release whose checksums are not signed is never published: the app does
+   not offer it.
 
 To try the packages before you tag a release, run the workflow by hand on a
 branch (Actions > Release > Run workflow). It builds the packages and keeps
 them as artifacts of the run, without creating a release.
 
-None of the packages is code-signed. That would require an Apple Developer
-ID (with notarization) and a Windows code-signing certificate.
+None of the packages is code-signed for its platform. That would require an
+Apple Developer ID (with notarization) and a Windows code-signing
+certificate. What the app installs is held to the signed checksums instead.
+
+### Signing a release
+
+Every release's `SHA2-256SUMS` is signed with the release key, an Ed25519
+key whose secret half the owner keeps offline: never in the repository, and
+never as a GitHub secret, where anyone able to change a workflow could use
+it. The app has the key's public half built in
+(`src/core/include/seventhslide/update/release_key.hpp`) and offers a release
+only when its checksums carry that key's signature for the release's own
+version (`docs/CODING.md`, "Updates").
+
+Making the keys, once:
+
+1. On a computer of your own, make the release key under a passphrase
+   (OpenSSL 3), and keep the file and the passphrase somewhere safe, with a
+   copy offline:
+
+   ```bash
+   openssl genpkey -algorithm ed25519 -aes-256-cbc -out seventhslide-release.pem
+   ```
+
+2. Print its public half, and put the `k_release_key` line it prints into
+   `release_key.hpp`. Put the minisign public key (the first two lines) and
+   the fingerprint in `README.md`, "Download":
+
+   ```bash
+   python3 tools/sign_release.py public-key seventhslide-release.pem
+   ```
+
+3. Make a GPG key for the `.asc` signatures (or use one you have), and publish
+   its fingerprint beside the release key:
+
+   ```bash
+   gpg --quick-gen-key "SeventhSlide releases <webmaster@seventhslide.org>" ed25519 sign 5y
+   ```
+
+`tools/release_version.py` stops the release workflow at a tag until
+`release_key.hpp` holds the key.
+
+Signing each release, once its draft is made (needs `gh`, signed in, and
+`gpg`):
+
+```bash
+python3 tools/sign_release.py release seventhslide-release.pem v1.3.0 --gpg-key <GPG key id>
+```
+
+Signing says you vouch for the checksums the workflow wrote, so check the
+draft first: that its workflow run is the one you started from the tag, and
+its attestations (`gh attestation verify`). The script checks that the
+release is a draft whose files are all `SHA2-256SUMS` lists, signs the
+checksums (a minisign signature whose trusted comment is
+`SeventhSlide 1.3.0`, and a GPG signature), checks both, and uploads
+`SHA2-256SUMS.sig` and `SHA2-256SUMS.asc` to the draft. Then publish it.
+Anyone can check the signature with minisign (`README.md`, "Download").
 
 ## Optional outputs
 

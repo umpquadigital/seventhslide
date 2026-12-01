@@ -51,14 +51,16 @@ this in CI, so if you change the list, change it there and here together.
 2. `json`, `geom`, `platform`, `media`, `crypto`, `music`: helpers with no
    project dependencies. `platform/paths` uses only `std::filesystem`.
    `crypto` is the only place that calls OpenSSL. It covers signing keys,
-   SHA-256 and the passphrase-locked box. `music` reads chord names and keys,
+   SHA-256 (with `SHA2-256SUMS` files and a file's own digest), minisign
+   signatures with BLAKE2b, and the passphrase-locked box. `music` reads chord names and keys,
    spells notes for a key, moves chords up or down and guesses a song's key;
    every rule about what a chord is lives there.
 3. `fonts`, `library` and `update`. `fonts` reads font files and works out
    which file a family name refers to. `library` is the registry of
    libraries on disk, along with each library's output destinations and its
    audio mixer levels on this computer. `update` reads the app's releases on
-   GitHub and decides which one to offer.
+   GitHub, checks a release's signed checksums, and decides which one to
+   offer.
 4. `model`: the data types and their JSON codecs (nlohmann/json, no Qt).
 5. `parse`: parsing of lyrics, Bibles and song files (pugixml, no Qt). Every
    kind of song file comes in through `parse::read_song_file`
@@ -379,9 +381,22 @@ sort with `db::name_collator()`.
 The app runs some programs alongside itself (ffmpeg, ffprobe, yt-dlp).
 `platform/tools` finds them, and `ToolJobs` (`tool_jobs.hpp`) runs them.
 `ToolsController` (`session.tools`) owns both and looks for nothing until it is
-asked, so creating a session starts no process. A conversion or a download is
-written under a staging name and then taken into the library through
-`MediaController::adopt_staged`.
+asked, so creating a session starts no process. A tool is looked for only in
+folders named by their whole path: an empty or relative `PATH` entry is
+skipped. A conversion or a download is written under a staging name and then
+taken into the library through `MediaController::adopt_staged`.
+
+The app's own yt-dlp (`YtdlpUpdater`) is updated from yt-dlp's latest release
+and kept only when it matches the digest in that release's `SHA2-256SUMS`.
+That digest comes from the same release, so it catches a damaged download,
+not a release published by whoever controls yt-dlp's repository; yt-dlp's
+own signature of the list is not checked.
+
+Every file the app downloads to keep goes through `VerifiedDownload`
+(`verified_download.hpp`): written to a part file as it arrives, hashed,
+capped in size, given up after a while with nothing arriving, and put in
+place only once its SHA-256 is the one expected. A write the disk refuses is
+reported as such, never as a checksum that did not match.
 
 ### Updates
 
@@ -398,21 +413,48 @@ Only one check, download or install runs at a time. While one runs, the
 channel cannot change, and the release being downloaded is recorded when the
 download starts, so a later check cannot change it.
 
+A release is offered only when its `SHA2-256SUMS` carries the release key's
+signature (`update/signed_release.hpp`). The owner signs each release's
+checksums offline with `tools/sign_release.py` before publishing it
+(`docs/BUILDING.md`, "Signing a release"). The signature is minisign's
+(`crypto/minisign.hpp`), and its trusted comment names the version, so one
+release's checksums cannot be published again as another's. The key's public
+half is compiled in (`update/release_key.hpp`). A build without it does not
+check at all, and `tools/release_version.py` refuses to build a release
+without it. A check reads the checksums and their signature for the newest
+release on each channel that is newer than the running version. When the
+newest on the chosen channel is not signed, the check says so and offers
+nothing from it.
+
 A packaged build knows which file of each release is its own
 (`package_file()`, from `SEVENTHSLIDE_PACKAGE_FILE`). The updater downloads
-that file and keeps it only if its SHA-256 matches the digest GitHub reports,
-then checks it again just before installing it. On Windows and macOS it asks
-first, because installing closes the app: it opens the installer or the disk
-image and asks the window to close. On Linux it installs the deb or rpm with
-`/usr/bin/pkexec` and `/usr/bin/apt-get` or `/usr/bin/dnf`, named by full path
-so that nothing in the user's `PATH` runs as root, and then offers to restart.
+that file (`VerifiedDownload`) and keeps it only if its SHA-256 is the one the
+signed checksums give it, never one GitHub reports. It checks the file again
+just before installing it. On Windows and macOS it asks first, because
+installing closes the app: it opens the installer or the disk image and asks
+the window to close. On Linux, `/usr/bin/pkexec` runs
+`/usr/libexec/seventhslide/install-update`
+(`packaging/linux/seventhslide-install-update`, installed by the deb and the
+rpm, which depend on pkexec). As root, the helper copies the package where no
+user can change it, checks the copy against the digest, and installs that copy
+with `/usr/bin/apt-get` or `/usr/bin/dnf`. Then the app offers to restart.
 Every link it follows must point into the repository's releases on
 github.com, and release notes are shown as plain text. A build configured
 with `SEVENTHSLIDE_UPDATE_CHECK` off never checks.
 
-The digest comes from GitHub, along with the file. It catches a damaged or
-altered download, but not a release published by someone who has taken over
-the repository; code signing the packages would.
+What the signature does not cover:
+
+- the release notes, title and pre-release flag, which come from GitHub's
+  list and are shown as plain text;
+- on Windows and macOS, the moment between the app's last check of the file
+  and the system opening it;
+- a program already running as the user, which can show a password prompt of
+  its own;
+- a release kept from the app: whoever controls the repository can leave the
+  newest release out of GitHub's list, and the app then offers an older
+  signed one or none.
+
+The packages themselves are not code-signed for Windows or macOS.
 
 ### Export and import
 
@@ -875,6 +917,17 @@ build. The Windows code is:
 Build a change to any of this on Windows, either by hand or by running the
 release workflow on its branch. If it was not built there, its commit message
 must say so.
+
+A library the app loads at run time is loaded by its whole path wherever the
+loader would also search the current folder (Windows, macOS), and `main`
+takes the current folder out of Windows' library search first thing
+(`platform/library_search.hpp`).
+
+The process environment is written only in `main`, before other threads
+start: the C libraries the app uses read it without a lock. The one exception
+is `NDI_CONFIG_DIR`, the NDI runtime's only way to find its configuration,
+which `render/ndi_runtime` writes only when its value must change, just
+before the runtime loads.
 
 ## clang-tidy
 
