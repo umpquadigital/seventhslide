@@ -1,9 +1,11 @@
 #include "seventhslide/util/atomic_file.hpp"
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
+#include <cstdint>
+#include <exception>
 #include <optional>
+#include <random>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -35,18 +37,21 @@ namespace {
     return CloseHandle(file) != 0 && ok;
 }
 
-/// Write ``contents`` to a new ``path``. With ``sync``, flush it to the disk
-/// before returning, so a rename that follows cannot reach the disk first.
-/// ``access`` changes nothing here: the file takes its folder's rules.
-[[nodiscard]] bool write_contents(const std::filesystem::path& path,
-                                  std::string_view contents,
-                                  bool sync,
-                                  FileAccess /*access*/)
+/// ``detail::write_fresh_file`` on Windows. ``access`` changes nothing here:
+/// the file takes its folder's rules.
+[[nodiscard]] detail::Fresh write_contents(const std::filesystem::path& path,
+                                           std::string_view contents,
+                                           bool sync,
+                                           FileAccess /*access*/)
 {
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+    // CREATE_NEW: whatever is at the name already, a link included, is not
+    // opened.
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
                               FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
-        return false;
+        const DWORD error = GetLastError();
+        return error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS ? detail::Fresh::Taken
+                                                                            : detail::Fresh::Failed;
     }
     bool ok = true;
     const char* data = contents.data();
@@ -59,7 +64,7 @@ namespace {
         left -= written;
     }
     ok = ok && (!sync || FlushFileBuffers(file) != 0);
-    return CloseHandle(file) != 0 && ok;
+    return CloseHandle(file) != 0 && ok ? detail::Fresh::Written : detail::Fresh::Failed;
 }
 
 /// ``step`` (a call that sets the last error when it fails) until it works,
@@ -164,21 +169,21 @@ void sync_folder_of(const std::filesystem::path& path)
     }
 }
 
-/// Write ``contents`` to a new ``path``. With ``sync``, flush it to the disk
-/// before returning, so a rename that follows cannot reach the disk first.
-/// ``OwnerOnly`` is set before a byte is written; ``fchmod`` as well as the
-/// mode given to ``open``, as a temp file a crash left keeps its old mode.
-[[nodiscard]] bool write_contents(const std::filesystem::path& path,
-                                  std::string_view contents,
-                                  bool sync,
-                                  FileAccess access)
+/// ``detail::write_fresh_file`` on POSIX. ``OwnerOnly`` is the mode the file
+/// is made with, so it holds before a byte is written.
+[[nodiscard]] detail::Fresh write_contents(const std::filesystem::path& path,
+                                           std::string_view contents,
+                                           bool sync,
+                                           FileAccess access)
 {
-    const bool owner_only = access == FileAccess::OwnerOnly;
-    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, owner_only ? 0600 : 0666);
+    // O_EXCL: whatever is at the name already, a link included, is not
+    // opened (O_NOFOLLOW says so for a link as well).
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+                          access == FileAccess::OwnerOnly ? 0600 : 0666);
     if (fd < 0) {
-        return false;
+        return errno == EEXIST || errno == ELOOP ? detail::Fresh::Taken : detail::Fresh::Failed;
     }
-    bool ok = !owner_only || ::fchmod(fd, 0600) == 0;
+    bool ok = true;
     const char* data = contents.data();
     std::size_t left = contents.size();
     while (ok && left > 0) {
@@ -193,7 +198,7 @@ void sync_folder_of(const std::filesystem::path& path)
         }
     }
     ok = ok && (!sync || sync_fd(fd));
-    return ::close(fd) == 0 && ok;
+    return ::close(fd) == 0 && ok ? detail::Fresh::Written : detail::Fresh::Failed;
 }
 
 /// Put ``from`` in place of ``to`` in one step, so a crash leaves either the
@@ -292,31 +297,72 @@ void sync_folder_of(const std::filesystem::path& path)
 
 #endif
 
-[[nodiscard]] bool write_then_replace(const std::filesystem::path& temp_path,
-                                      const std::filesystem::path& path,
+/// A temp name beside ``path``: ``<path>.<pid>-<random number>.tmp``. The
+/// process id is what the sweeps read; the number is drawn from the system's
+/// random source, so nothing can know a name before it is made. Nullopt when
+/// the system has no random source to draw from.
+[[nodiscard]] std::optional<std::filesystem::path> temp_name_beside(const std::filesystem::path& path)
+{
+    std::uint64_t number = 0;
+    try {
+        static thread_local std::random_device random;
+        number = (std::uint64_t{random()} << 32) | std::uint64_t{random()};
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+    auto temp_path = path;
+    temp_path += "." + std::to_string(process_id()) + "-" + std::to_string(number) + ".tmp";
+    return temp_path;
+}
+
+/// Write ``contents`` to a temp file made new beside ``path``, and return its
+/// name. A name that is taken (by a crash's temp or anything else) is never
+/// opened: another is drawn. Nullopt when it cannot be written; nothing of it
+/// is left then.
+[[nodiscard]] std::optional<std::filesystem::path> write_own_temp(const std::filesystem::path& path,
+                                                                  std::string_view contents,
+                                                                  bool sync,
+                                                                  FileAccess access)
+{
+    constexpr int k_tries = 8;
+    for (int attempt = 0; attempt < k_tries; ++attempt) {
+        auto temp_path = temp_name_beside(path);
+        if (!temp_path) {
+            return std::nullopt;
+        }
+        switch (write_contents(*temp_path, contents, sync, access)) {
+        case detail::Fresh::Written:
+            return temp_path;
+        case detail::Fresh::Taken:
+            continue;
+        case detail::Fresh::Failed: {
+            std::error_code ec;
+            std::filesystem::remove(*temp_path, ec);
+            return std::nullopt;
+        }
+        }
+    }
+    return std::nullopt;
+}
+
+[[nodiscard]] bool write_then_replace(const std::filesystem::path& path,
                                       std::string_view contents,
                                       bool sync,
                                       FileAccess access = FileAccess::Default)
 {
-    if (!write_contents(temp_path, contents, sync, access) || !replace_file(temp_path, path, sync)) {
+    const auto temp_path = write_own_temp(path, contents, sync, access);
+    if (!temp_path) {
+        return false;
+    }
+    if (!replace_file(*temp_path, path, sync)) {
         std::error_code ec;
-        std::filesystem::remove(temp_path, ec);
+        std::filesystem::remove(*temp_path, ec);
         return false;
     }
     return true;
 }
 
-/// A temp name beside ``path`` that no other call uses: unique across threads
-/// (the counter) and processes (the id).
-[[nodiscard]] std::filesystem::path own_temp_path(const std::filesystem::path& path)
-{
-    static std::atomic<unsigned long> next{0};
-    auto temp_path = path;
-    temp_path += "." + std::to_string(process_id()) + "-" + std::to_string(next++) + ".tmp";
-    return temp_path;
-}
-
-/// The process id in an ``own_temp_path`` name (``<name>.<pid>-<n>.tmp``),
+/// The process id in a ``temp_name_beside`` name (``<name>.<pid>-<n>.tmp``),
 /// or nullopt for any other name.
 [[nodiscard]] std::optional<std::string> temp_writer(std::string_view name)
 {
@@ -341,7 +387,7 @@ void sync_folder_of(const std::filesystem::path& path)
     return std::string(tag.substr(0, dash));
 }
 
-/// Remove the temp files ``own_temp_path`` names in ``dir`` (and in the
+/// Remove the temp files ``temp_name_beside`` names in ``dir`` (and in the
 /// folders under it, for ``Sweep::Tree``) that ``stale`` (given the writer's
 /// process id and the file) says no write still owns.
 template <typename Stale>
@@ -380,7 +426,7 @@ void remove_temps(const std::filesystem::path& dir, Sweep where, Stale stale)
 bool write_file_atomically(const std::filesystem::path& path, std::string_view contents,
                            FileAccess access)
 {
-    return write_then_replace(own_temp_path(path), path, contents, true, access);
+    return write_then_replace(path, contents, true, access);
 }
 
 bool move_file_durably(const std::filesystem::path& from, const std::filesystem::path& to)
@@ -395,15 +441,13 @@ bool remove_file(const std::filesystem::path& path)
 
 NewFile write_new_file_atomically(const std::filesystem::path& path, std::string_view contents)
 {
-    const auto temp_path = own_temp_path(path);
-    if (!write_contents(temp_path, contents, true, FileAccess::Default)) {
-        std::error_code ec;
-        std::filesystem::remove(temp_path, ec);
+    const auto temp_path = write_own_temp(path, contents, true, FileAccess::Default);
+    if (!temp_path) {
         return NewFile::Failed;
     }
-    const auto placed = detail::place_new_file(temp_path, path);
+    const auto placed = detail::place_new_file(*temp_path, path);
     std::error_code ec;
-    std::filesystem::remove(temp_path, ec);  // gone already, unless it was not placed
+    std::filesystem::remove(*temp_path, ec);  // gone already, unless it was not placed
 #if !defined(_WIN32)
     if (placed == NewFile::Written) {
         sync_folder_of(path);
@@ -414,7 +458,15 @@ NewFile write_new_file_atomically(const std::filesystem::path& path, std::string
 
 bool write_cache_file(const std::filesystem::path& path, std::string_view contents)
 {
-    return write_then_replace(own_temp_path(path), path, contents, false);
+    return write_then_replace(path, contents, false);
+}
+
+detail::Fresh detail::write_fresh_file(const std::filesystem::path& path,
+                                       std::string_view contents,
+                                       bool sync,
+                                       FileAccess access)
+{
+    return write_contents(path, contents, sync, access);
 }
 
 NewFile detail::place_new_file(const std::filesystem::path& from,
