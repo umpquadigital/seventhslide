@@ -170,6 +170,28 @@ TEST_CASE("Taking a document's files makes each its owner's own", "[freeform][ow
     CHECK(waiting.decks[0].slides[0].objects[0].filename == "not-here.png");
 }
 
+TEST_CASE("A drive-relative name is never taken into a document", "[freeform][own-media]")
+{
+    // On Windows a name with a drive in it ("D:x.png") replaces the whole
+    // path it is joined to, so it would reach outside the library. Elsewhere
+    // the same names are plain files here, and are refused all the same, so
+    // a document behaves alike on every computer.
+    const seventhslide::test::TempDir tmp;
+    const auto& root = tmp.path;
+#if !defined(_WIN32)
+    write_file(root / "images" / "D:x.png", "a file outside the library");
+    write_file(root / "images" / "C:x.png", "a file outside the library");
+    write_file(root / "videos" / "E:clip.mp4", "a file outside the library");
+#endif
+    auto doc = document("D:x.png", "/static/images/C:x.png", "E:clip.mp4");
+    const auto taken = ff::take_own_media(doc, k_owner, root);
+    CHECK(taken.taken == 0);
+    CHECK(taken.missing == 3);
+    CHECK(doc.decks[0].slides[0].objects[0].filename == "D:x.png");
+    CHECK(doc.decks[0].slides[0].background.image == "/static/images/C:x.png");
+    CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner)));
+}
+
 TEST_CASE("An owner's files no document names go", "[freeform][own-media]")
 {
     const seventhslide::test::TempDir tmp;

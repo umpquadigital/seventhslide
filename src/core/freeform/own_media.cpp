@@ -72,6 +72,15 @@ constexpr std::size_t k_title_bytes = 80;
            || name.ends_with(".part") || name.ends_with(".tmp");
 }
 
+/// ``name`` is one file's name in a folder, and nothing more: no folder in
+/// it, and no ``:``, with which Windows reads ``D:x.png`` as a file on
+/// another drive and joins nothing in front of it.
+[[nodiscard]] bool is_plain_file_name(std::string_view name) noexcept
+{
+    return !name.empty() && name != "." && name != ".."
+           && name.find_first_of("/\\:") == std::string_view::npos;
+}
+
 [[nodiscard]] std::string fallback_title(canvas::MediaRefKind kind)
 {
     return kind == canvas::MediaRefKind::Video ? "Video" : "Picture";
@@ -192,8 +201,7 @@ fs::path media_ref_file(const fs::path& media_root, std::string_view ref, canvas
         }
         const auto folder = rest.substr(0, slash);
         const auto name = rest.substr(slash + 1);
-        if (name.empty() || name == "." || name == ".."
-            || name.find_first_of("/\\") != std::string_view::npos) {
+        if (!is_plain_file_name(name)) {
             return {};
         }
         if (folder != model::k_images_subdir && folder != model::k_videos_subdir
@@ -203,7 +211,7 @@ fs::path media_ref_file(const fs::path& media_root, std::string_view ref, canvas
         path = media_root / std::string(folder) / std::string(name);
     } else {
         const auto name = model::media_basename(ref);
-        if (name.empty() || name == "." || name == "..") {
+        if (!is_plain_file_name(name)) {
             return {};
         }
         const auto folder =
