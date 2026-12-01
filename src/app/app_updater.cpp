@@ -659,8 +659,13 @@ void AppUpdater::install()
     }
     const Target target = *downloaded_;
     const QString version = from_std(target.version.text());
-    // The file sat in a folder this user can write to since it was checked,
-    // and is about to run as an administrator: check it again.
+    // The file sat in a folder this user can write to since it was checked:
+    // check it again, so a changed file is said to be one. A deb or an rpm
+    // is checked once more by root, on a copy no user can change
+    // (update::install_command), as anything could still swap this file
+    // while the password is asked for. The Windows installer and the disk
+    // image are opened by the system just after this check, with no such
+    // copy.
     if (crypto::sha256_hex_of_file(downloaded_path_) != target.sha256) {
         std::error_code ec;
         std::filesystem::remove(downloaded_path_, ec);
@@ -687,7 +692,7 @@ void AppUpdater::install()
         return;
     }
     const std::vector<std::string> command =
-        update::install_command(kind, downloaded_path_.string());
+        update::install_command(kind, downloaded_path_.string(), target.sha256);
     if (command.empty()) {
         finish_install(false, tr("SeventhSlide cannot install %1 itself.").arg(path));
         return;
@@ -753,12 +758,8 @@ void AppUpdater::on_installer_error(QProcess::ProcessError error)
     QProcess* process = installer_;
     installer_ = nullptr;
     process->deleteLater();
-    // No pkexec: the desktop's own software installer opens the package.
-    if (QDesktopServices::openUrl(QUrl::fromLocalFile(path_text(downloaded_path_)))) {
-        finish_install(true, tr("The package is open in your software installer. Restart "
-                                "SeventhSlide once it is installed."));
-        return;
-    }
+    // The package needs pkexec: nothing else checks it as root before it is
+    // installed.
     finish_install(false, tr("Could not start the installation: %1").arg(process->errorString()));
 }
 

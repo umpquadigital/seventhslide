@@ -1,0 +1,85 @@
+#!/bin/sh
+# Install a SeventhSlide update as root, from a copy no user can change.
+#
+#     install-update <package> <sha256> <deb|rpm>
+#
+# The app runs this through pkexec, which asks for an administrator's
+# password, once it has checked the package against its release's signed
+# checksums. All the while the password is asked for, the package sits in the
+# user's own folder, where anything running as that user could put another
+# in its place. So this copies the package into a folder only root can
+# reach, checks the copy against <sha256>, and installs that copy: what is
+# installed is what the app checked, or nothing is.
+#
+# The deb and the rpm install it as /usr/libexec/seventhslide/install-update
+# (update::k_install_helper). Each argument is only data: none is put into a
+# command line.
+
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+
+# The installers by their full paths, and where the copy is made.
+APT_GET=/usr/bin/apt-get
+DNF=/usr/bin/dnf
+WORK_ROOT=/var/tmp
+
+# More than any package: a file without end is not one.
+MAX_BYTES=4294967296
+
+refuse() {
+    printf 'seventhslide-install-update: %s\n' "$1" >&2
+    exit 2
+}
+
+[ "$#" -eq 3 ] || refuse "expected a package, its SHA-256 and deb or rpm"
+package=$1
+sha256=$2
+kind=$3
+
+case $package in
+    /*) ;;
+    *) refuse "the package must be named by its whole path" ;;
+esac
+case $sha256 in
+    *[!0-9a-f]*) refuse "the SHA-256 must be 64 lower-case hex digits" ;;
+esac
+[ "${#sha256}" -eq 64 ] || refuse "the SHA-256 must be 64 lower-case hex digits"
+case $kind in
+    deb | rpm) ;;
+    *) refuse "the kind must be deb or rpm" ;;
+esac
+[ -f "$package" ] || refuse "the package is not a file"
+
+work=$(mktemp -d "$WORK_ROOT/seventhslide-update.XXXXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+copy=$work/seventhslide.$kind
+
+# Copied and checked where only root can read it, so a file that is not the
+# package (another put in its place, say) is never shown to anyone. Opened
+# once and copied from what was opened, which must be a file; and never for
+# more than ten minutes, should it be a pipe that never ends.
+timeout 600 sh -c 'exec 3<"$1" && [ -f /dev/fd/3 ] && exec head -c "$2" <&3' \
+    sh "$package" "$MAX_BYTES" >"$copy" || refuse "the package could not be read"
+printf '%s  %s\n' "$sha256" "$copy" | sha256sum --check --status ||
+    refuse "the package is not the one SeventhSlide checked, so it was not installed"
+
+# The package checked: readable now by apt's own download user, as a
+# package in the system's cache is, and still writable by root alone.
+chmod 0711 "$work"
+chmod 0644 "$copy"
+
+status=0
+if [ "$kind" = deb ]; then
+    # Waiting a while for the lock that unattended upgrades may hold.
+    "$APT_GET" install --yes -o DPkg::Lock::Timeout=120 "$copy" || status=$?
+else
+    "$DNF" install --assumeyes "$copy" || status=$?
+fi
+# pkexec's own 126 and 127 say the password was not given: never those.
+case $status in
+    126 | 127) status=1 ;;
+esac
+exit "$status"
