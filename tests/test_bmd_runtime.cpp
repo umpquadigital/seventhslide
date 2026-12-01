@@ -15,6 +15,7 @@ using seventhslide::render::bmd_no_device_message;
 using seventhslide::render::bmd_runtime_available;
 using seventhslide::render::bmd_runtime_refresh;
 using seventhslide::render::bmd_runtime_version;
+using seventhslide::render::bmd_sdk_version;
 
 // Unlike NDI, Blackmagic has THREE states, and all three have to behave:
 //   (a) no driver - CI, and most build machines
@@ -94,6 +95,19 @@ TEST_CASE("display modes are only offered for a device that exists", "[render][b
             REQUIRE(m.height > 0);
         }
     }
+}
+
+// The Linux and macOS copies of the SDK headers are one release: a copy of
+// one platform alone fails this on the other platform's build. When the
+// release pinned here changes, so may the oldest Desktop Video whose
+// interfaces the build calls.
+TEST_CASE("The DeckLink headers built in are SDK 16.6 wherever there are any", "[render][bmd]")
+{
+#if defined(__linux__) || defined(__APPLE__)
+    REQUIRE(bmd_sdk_version() == QStringLiteral("16.6"));
+#else
+    REQUIRE(bmd_sdk_version().isEmpty());
+#endif
 }
 
 // Pure arithmetic, so this is the one piece of mode handling that can be

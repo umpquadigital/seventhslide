@@ -82,6 +82,20 @@ bool fill_card_frame(const QImage& image, bool bgra, std::uint8_t* dst, int stri
     return true;
 }
 
+/// Whether ``output`` can play ``mode`` in ``format``, on whichever connector
+/// it uses, with the card's up, down and cross conversion off: the modes
+/// asked about are the card's own list.
+[[nodiscard]] bool output_supports(IDeckLinkOutput& output, BMDDisplayMode mode,
+                                   BMDPixelFormat format)
+{
+    bool supported = false;
+    return output.DoesSupportVideoMode(bmdVideoConnectionUnspecified, mode, format,
+                                       bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault,
+                                       nullptr, &supported)
+               == S_OK
+           && supported;
+}
+
 /// Top the card's sound up from ``drift`` (see bmd_audio_top_up).
 void write_audio(IDeckLinkOutput& output, audio::DriftBuffer& drift, std::uint32_t target,
                  std::vector<float>& floats, std::vector<std::int32_t>& ints)
@@ -401,17 +415,9 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         // it is the only way to carry alpha for the keyer. Not every output
         // card accepts it, so fall back to 8-bit YUV.
         BMDPixelFormat pixel_format = bmdFormat8BitBGRA;
-        BMDDisplayModeSupport support = bmdDisplayModeNotSupported;
-        if (output->DoesSupportVideoMode(display_mode, pixel_format, bmdVideoOutputFlagDefault,
-                                         &support, nullptr)
-                != S_OK
-            || support == bmdDisplayModeNotSupported) {
+        if (!output_supports(*output.get(), display_mode, pixel_format)) {
             pixel_format = bmdFormat8BitYUV;
-            support = bmdDisplayModeNotSupported;
-            if (output->DoesSupportVideoMode(display_mode, pixel_format,
-                                             bmdVideoOutputFlagDefault, &support, nullptr)
-                    != S_OK
-                || support == bmdDisplayModeNotSupported) {
+            if (!output_supports(*output.get(), display_mode, pixel_format)) {
                 error = QStringLiteral("This device cannot output %1.").arg(mode.name);
                 break;
             }
@@ -496,9 +502,13 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         }
         QImage image = std::move(next.image);
         const bool show = next.handed;
-        void* bytes = nullptr;
-        if (!image.isNull() && frame->GetBytes(&bytes) == S_OK && bytes != nullptr) {
-            filled = fill_card_frame(image, bgra, static_cast<std::uint8_t*>(bytes), stride, rows);
+        if (!image.isNull()) {
+            // The access ends before the frame is shown: the card reads it then.
+            const bmd::FrameBytes bytes(frame.get(), bmdBufferAccessWrite);
+            if (bytes.get() != nullptr) {
+                filled = fill_card_frame(image, bgra, static_cast<std::uint8_t*>(bytes.get()),
+                                         stride, rows);
+            }
             image = QImage();  // the presenter's buffer, given back at once
         }
         if (show && filled) {
