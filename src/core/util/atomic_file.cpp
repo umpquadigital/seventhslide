@@ -9,6 +9,8 @@
 #include <vector>
 
 #if defined(_WIN32)
+#include "patiently.hpp"
+
 #include <windows.h>
 #else
 #include <cerrno>
@@ -62,28 +64,7 @@ namespace {
     return CloseHandle(file) != 0 && ok;
 }
 
-/// ``step`` (a call that sets the last error when it fails) until it works,
-/// trying again for about a second, waiting longer each time, while it is
-/// refused for access or sharing. A file open without delete sharing - a
-/// reader, a virus scanner or a sync client looking at it, another thread's
-/// replace of it still finishing - refuses to be replaced or removed on
-/// Windows, which on POSIX would not stop either. Those let go soon.
-template <typename Step>
-[[nodiscard]] bool patiently(Step step)
-{
-    constexpr int k_tries = 12;
-    for (int attempt = 0;; ++attempt) {
-        if (step()) {
-            return true;
-        }
-        const DWORD error = GetLastError();
-        if ((error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION)
-            || attempt + 1 == k_tries) {
-            return false;
-        }
-        Sleep(attempt == 0 ? 0 : std::min<DWORD>(DWORD{1} << (attempt - 1), 250));
-    }
-}
+using detail::patiently;
 
 /// Put ``from`` in place of ``to`` in one step, so a crash leaves either the
 /// old file or the new one - never neither. With ``sync``, return once the
