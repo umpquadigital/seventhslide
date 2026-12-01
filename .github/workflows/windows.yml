@@ -5,6 +5,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# What a job's token may do: read this repository, and nothing more. A job
+# that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   # MSYS2's UCRT64 toolchain and libraries, as the release workflow builds
   # the installer with (the windows-mingw preset), with the tests.

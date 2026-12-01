@@ -5,12 +5,17 @@ on:
   pull_request:
   workflow_dispatch:
 
+# What a job's token may do: read this repository, and nothing more. A job
+# that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Core is one library, so a dependency cycle between its modules still
       # builds; these keep the layering in docs/CODING.md true, and the app's
@@ -36,6 +41,12 @@ jobs:
         run: |
           python3 tools/test_sleeps.py
           python3 tools/hidden_tags.py
+
+      # What the workflows run from outside this repository is fixed: each
+      # action by its commit, and each workflow's token reads unless a job
+      # asks for more.
+      - name: Supply chain
+        run: python3 tools/actions_pinned.py
 
       # Comments and docs that say how things are now: no tag of the deleted
       # editor plan, no path kept for an earlier build, every server command
@@ -83,7 +94,7 @@ jobs:
       # The web remote's browser tests and its lint (tests/remote_web) run
       # inside ctest; without Node and these packages they skip.
       - name: Set up Node for the browser tests
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -102,7 +113,7 @@ jobs:
 
       - name: Keep the browser tests' report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: remote-web-report
           path: |
@@ -141,7 +152,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install the dependencies
         uses: ./.github/actions/linux-deps
@@ -166,7 +177,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install the dependencies
         uses: ./.github/actions/linux-deps
@@ -197,7 +208,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install the dependencies
         uses: ./.github/actions/linux-deps

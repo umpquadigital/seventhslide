@@ -44,11 +44,15 @@ runs:
           libxcb-sync1 libxcb-xfixes0 libxcb-xkb1
 
     # apt ships Qt 6.4, below the 6.8 floor (see docs/BUILDING.md). Qt WebEngine is
-    # three modules: itself, and the WebChannel and Positioning it links.
+    # three modules: itself, and the WebChannel and Positioning it links. The
+    # Ubuntu 24.04 deb carries this Qt, so the action and the aqtinstall that
+    # chooses and downloads Qt's archives are each one fixed version (pip
+    # takes aqtinstall's own dependencies as it finds them).
     - name: Install Qt 6.8
-      uses: jurplel/install-qt-action@v4
+      uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
       with:
         version: '6.8.3'
+        aqtversion: '==3.3.0'
         host: linux
         target: desktop
         arch: linux_gcc_64
