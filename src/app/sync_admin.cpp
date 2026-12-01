@@ -36,17 +36,13 @@ QString SyncAdmin::run(const QString& action, json request)
 
 QString SyncAdmin::invite(const QString& role, int days, const QString& password)
 {
-    const auto& me = sync_.node().identity();
     return run(QStringLiteral("invite"),
                {{"action", "invite"},
                  {"role", role.toStdString()},
                  {"days", days},
                  {"password", password.toStdString()},
                  {"name", sync_.open_name()},
-                 {"from",
-                  {{"machine", me.machine},
-                   {"key", me.key.public_key().base64()},
-                   {"addresses", sync_.node().addresses()}}}});
+                 {"from", {{"addresses", sync_.node().addresses()}}}});
 }
 
 QString SyncAdmin::withdrawInvite(const QString& invite, const QString& password)

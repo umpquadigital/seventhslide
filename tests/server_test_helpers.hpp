@@ -83,6 +83,8 @@ struct ServerHost {
         }
         return nullptr;
     }
+    /// The server's machine id in library ``uid``.
+    std::string machine(const std::string& uid) { return server->node().identity(uid).machine; }
     json computer(const std::string& uid, const std::string& machine)
     {
         const auto lib = library(uid);
@@ -150,8 +152,8 @@ inline void keep_at(Computer& church, ServerHost& host, const seventhslide::cryp
     church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
     REQUIRE(settle_all({&church}, host));
     INFO("church closed: " << why(church));
-    REQUIRE(church.list().find(host->identity().machine) != nullptr);
-    church.members().set_key_holder(host->identity().machine, true, admin);
+    REQUIRE(church.list().find(host.machine(church.uid)) != nullptr);
+    church.members().set_key_holder(host.machine(church.uid), true, admin);
     church.link.library_changed(church.uid);
 }
 

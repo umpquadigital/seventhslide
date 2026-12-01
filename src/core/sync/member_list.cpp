@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -194,8 +195,9 @@ Parsed parse(std::string_view library, const StoredEntry& entry)
     p.sequence = entry.sequence;
     p.envelope = unseal(entry.text, k_what);
     const auto& b = p.envelope.body;
-    if (number_of(b, "format") > k_member_format) {
-        throw Refusal("written by a newer SeventhSlide");
+    if (const auto format = number_of(b, "format"); format != k_member_format) {
+        throw Refusal(format > k_member_format ? "written by a newer SeventhSlide"
+                                               : "written by an older SeventhSlide: the library is to be synced anew");
     }
     if (text_of(b, "library") != library) {
         throw Refusal("for another library");
@@ -478,6 +480,7 @@ private:
             founder.has_edited = true;
             founder.joined = time_of(b);
             founder.founded = true;
+            founder.join_entry = p.sequence;
             out_.members.emplace(founder.machine, std::move(founder));
             effect.founding = true;
             return;
@@ -490,8 +493,8 @@ private:
             return;
         }
 
-        // The writer: a member that may write, or one removed by an entry it
-        // had not seen.
+        // The writer: a member that may write, or one off the list by an
+        // entry it had not seen.
         const auto* writer = out_.find(p.machine);
         if (writer == nullptr) {
             throw Refusal("written by a computer that is not a member");
@@ -501,13 +504,16 @@ private:
         }
         bool provisional = false;
         if (writer->removed) {
-            const auto it = removed_by_.find(p.machine);
-            if (it == removed_by_.end() || before(parsed_[it->second], p)) {
+            const auto off = removed_by_.at(p.machine);  // every member off the list is in it
+            if (before(parsed_[off], p)) {
                 throw Refusal("written by a computer that had been removed");
             }
-            provisional = true;
-        } else if (writer->role == Role::Viewer && !writer->holds_admin_key && p.kind != "leave"
-                   && p.kind != "name" && p.kind != "addresses") {
+            // A leave or a removal cancels it. Its computer joining again
+            // under another machine id does not: it was written before.
+            provisional = parsed_[off].kind != "join";
+        }
+        if (!provisional && writer->role == Role::Viewer && !writer->holds_admin_key && p.kind != "leave"
+            && p.kind != "name" && p.kind != "addresses") {
             // A viewer given the admin key does admin work there: the admin
             // signature below is what counts for that.
             throw Refusal("written by a computer that may not");
@@ -611,9 +617,17 @@ private:
                 out_.recovery = recovery;
             }
         } else if (p.kind == "role") {
-            auto& target = target_of(b);
+            bool left = false;
+            auto& target = target_of(b, left);
             const auto role = role_of(b, "role");
             const auto kept = role == Role::Viewer ? number_of(b, "files_kept") : k_all_files;
+            if (left) {
+                // Of an id its computer left: as of the files it counts.
+                if (!provisional) {
+                    target.files_kept = std::min(target.files_kept, kept);
+                }
+                return;
+            }
             if (!provisional) {
                 // Made an editor again: what it wrote meanwhile it could
                 // write again now, so nothing is gained by refusing it.
@@ -626,16 +640,20 @@ private:
                 target.role = role;
             }
         } else if (p.kind == "holds_key") {
-            auto& target = target_of(b);
+            bool left = false;
+            auto& target = target_of(b, left);
             const auto holds = field(b, "holds");
             if (!holds.is_boolean()) {
                 throw Refusal("holds is not yes or no");
             }
-            if (!provisional) {
+            if (!left && !provisional) {
                 target.holds_admin_key = holds.get<bool>();
             }
         } else if (p.kind == "remove") {
-            auto& target = target_of(b);
+            // One its computer left by joining again is removed all the same,
+            // as it would have been, placed before the join.
+            bool left = false;
+            auto& target = target_of(b, left);
             const auto kept = number_of(b, "files_kept");
             effect.ends_machine = target.machine;
             effect.rank = k_rank_removal;
@@ -669,29 +687,26 @@ private:
         }
     }
 
-    Member& target_of(const json& b)
+    /// The member an admin's entry is about: on the list, or (``left``) off
+    /// it as its computer joined again under another machine id, where the
+    /// entry changes only how many of its files count, as it would have,
+    /// placed before the join.
+    Member& target_of(const json& b, bool& left)
     {
         const auto it = out_.members.find(text_of(b, "target"));
-        if (it == out_.members.end() || it->second.removed) {
+        if (it == out_.members.end()) {
+            throw Refusal("about a computer that is not a member");
+        }
+        left = it->second.removed;
+        if (left && parsed_[removed_by_.at(it->first)].kind != "join") {
             throw Refusal("about a computer that is not a member");
         }
         return it->second;
     }
 
-    /// A machine id is never two computers (the files under it would mix),
-    /// and a removed computer's key is never a member again.
-    void add(Member member)
-    {
-        if (out_.members.contains(member.machine)) {
-            throw Refusal("that machine id is a member already");
-        }
-        if (const auto* same = out_.with_key(member.key); same != nullptr) {
-            throw Refusal(same->removed ? "that computer was removed, for good"
-                                        : "that computer is a member already");
-        }
-        out_.members.emplace(member.machine, std::move(member));
-    }
-
+    /// A machine id is one computer, and joins once (the files under it
+    /// would mix otherwise). A computer joining under a new one leaves those
+    /// of its ids on the list that its invite saw join.
     void join(std::size_t i, const crypto::PublicKey& computer_key)
     {
         const auto& p = parsed_[i];
@@ -722,9 +737,8 @@ private:
         if (by == Standing::Provisional) {
             return;
         }
-        if (const auto* same = out_.find(joiner.machine);
-            same != nullptr && same->key == joiner.key && !same->removed) {
-            return;  // the same computer, joining again: nothing new
+        if (out_.find(joiner.machine) != nullptr) {
+            throw Refusal("a machine id joins once");
         }
         auto& used = invites_used_[invite.invite.id];
         for (const auto earlier : used) {
@@ -733,11 +747,32 @@ private:
             }
         }
         joiner.role = invite.invite.role;
+        // The ids of its computer its invite saw join: it leaves those on
+        // the list, and of each keeps the change files the invite's maker had
+        // (and any others built on), as it does where a leave or a removal it
+        // had not seen took one off first. One it had not seen join stays
+        // beside it.
+        for (auto& [machine, old] : out_.members) {
+            const auto saw = invite.invite.seen.find(machine);
+            if (old.key != joiner.key || saw == invite.invite.seen.end() || saw->second < old.join_entry) {
+                continue;
+            }
+            const auto files = invite.invite.files.find(machine);
+            const auto kept = files != invite.invite.files.end() ? files->second : 0;
+            if (!old.removed) {
+                old.removed = true;
+                removed_by_.emplace(machine, i);
+            } else if (before(parsed_[removed_by_.at(machine)], p)) {
+                continue;
+            }
+            old.files_kept = std::min(old.files_kept, kept);
+        }
         // A viewer from the start has no change files that count.
         joiner.files_kept = joiner.role == Role::Viewer ? 0 : k_all_files;
         joiner.has_edited = joiner.role == Role::Editor;
         joiner.joined = time_of(p.envelope.body);
-        add(std::move(joiner));
+        joiner.join_entry = p.sequence;
+        out_.members.emplace(joiner.machine, std::move(joiner));
         used.push_back(i);
         out_.invites_used.insert(invite.invite.id);
         out_.invites.erase(invite.invite.id);
@@ -749,7 +784,9 @@ private:
     std::vector<Effect> effects_;
     std::set<std::size_t> counted_;
     std::map<std::string, std::vector<std::size_t>> invites_used_;
-    /// Each key ended, and each computer removed: by which entry.
+    /// Each key ended, and each machine id off the list: by which entry
+    /// (for a machine id, the first: its leave, a removal, or its computer's
+    /// join under another). Every member ``removed`` is in ``removed_by_``.
     std::map<crypto::PublicKey, std::size_t> admin_ended_;
     std::map<crypto::PublicKey, std::size_t> recovery_ended_;
     std::map<std::string, std::size_t> removed_by_;
@@ -852,14 +889,23 @@ bool Members::may_have_written(std::string_view machine, std::int64_t sequence) 
     return (!m->removed && m->role == Role::Editor) || sequence <= m->files_kept;
 }
 
-const Member* Members::with_key(const crypto::PublicKey& key) const
+std::vector<const Member*> Members::on_list(const crypto::PublicKey& key) const
 {
+    std::vector<const Member*> out;
     for (const auto& [machine, member] : members) {
-        if (member.key == key) {
-            return &member;
+        if (!member.removed && member.key == key) {
+            out.push_back(&member);
         }
     }
-    return nullptr;
+    return out;
+}
+
+bool Members::earlier_entry(const Member& member) const
+{
+    // When each joined, by its computer's own clock: the same clock for both.
+    return !member.removed && std::ranges::any_of(on_list(member.key), [&](const Member* other) {
+               return std::tie(member.joined, member.machine) < std::tie(other->joined, other->machine);
+           });
 }
 
 bool Members::may_write(std::string_view machine) const
@@ -880,6 +926,7 @@ json Invite::to_json() const
              {"id", id},
              {"through", std::move(list)},
              {"seen", seen},
+             {"files", files},
              {"name", name},
              {"proof", proof.base64()}};
     if (from) {
@@ -921,6 +968,19 @@ Invite Invite::from_json(const json& j)
                 throw Refusal("seen holds something but computers' entry numbers");
             }
             out.seen.emplace(machine, last.get<std::int64_t>());
+        }
+        const auto files = j.find("files");
+        if (files == j.end()) {
+            throw Refusal("made by an older SeventhSlide: ask for a new one");
+        }
+        if (!files->is_object()) {
+            throw Refusal("files is not an object");
+        }
+        for (const auto& [machine, count] : files->items()) {
+            if (!is_machine_id(machine) || !count.is_number_integer() || count.get<std::int64_t>() < 0) {
+                throw Refusal("files holds something but computers' numbers of files");
+            }
+            out.files.emplace(machine, count.get<std::int64_t>());
         }
         if (const auto name = j.find("name"); name != j.end()) {
             if (!name->is_string()) {
@@ -1208,13 +1268,18 @@ std::optional<SignedInvite> own_invite(SyncStore& store, std::string_view librar
     return std::nullopt;
 }
 
-bool joined_here(SyncStore& store, std::string_view library, std::string_view machine)
+namespace {
+
+/// Whether ``machine`` wrote an entry of one of ``kinds`` for ``library`` in
+/// ``store``, counted or not.
+bool wrote_here(SyncStore& store, std::string_view library, std::string_view machine,
+                std::initializer_list<std::string_view> kinds)
 {
     const std::string who(machine);
     for (const auto n : store.sequences(Numbered::Members, who)) {
         try {
             const auto body = unseal(store.read(Numbered::Members, who, n), "A member list entry").body;
-            if (body.value("kind", std::string()) == "join"
+            if (std::ranges::find(kinds, body.value("kind", std::string())) != kinds.end()
                 && body.value("library", std::string()) == library) {
                 return true;
             }
@@ -1223,6 +1288,18 @@ bool joined_here(SyncStore& store, std::string_view library, std::string_view ma
         }
     }
     return false;
+}
+
+}  // namespace
+
+bool joined_here(SyncStore& store, std::string_view library, std::string_view machine)
+{
+    return wrote_here(store, library, machine, {"join"});
+}
+
+bool came_in_here(SyncStore& store, std::string_view library, std::string_view machine)
+{
+    return wrote_here(store, library, machine, {"join", "found"});
 }
 
 bool invite_expired(const Invite& invite)
@@ -1511,6 +1588,9 @@ std::string MemberLog::invite(Role role, std::string_view expires, const crypto:
     b["expires"] = inv.expires;
     write(b, {{k_signed_as_computer, &me_.key}, {k_signed_as_admin, &admin}});
     inv.seen = list.heads;
+    for (const auto& seen : inv.seen) {
+        inv.files.emplace(seen.first, files_here(seen.first));
+    }
     for (const auto& [machine, m] : list.members) {
         if (!m.removed && !m.addresses.empty()) {
             inv.through.push_back({m.machine, m.key, m.addresses});

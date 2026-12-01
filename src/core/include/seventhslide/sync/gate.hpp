@@ -28,9 +28,10 @@
 // is the list's to resolve (``read_members``), the same on every computer;
 // the gate does not judge it by the list as this computer has it now.
 //
-// A shared log entry (``shared_log.hpp``) is let in when its writer is an
-// editor, not removed, and signed it: a viewer says nothing there, as it
-// writes nothing else.
+// A shared log entry (``shared_log.hpp``) is let in when its writer signed
+// it and is an editor on the list now, under that machine id or another it
+// joined again under: a viewer says nothing there, as it writes nothing
+// else.
 //
 // The link asks the gate for every file it is offered, member list entries
 // first (they may change who the others are), then locked admin keys,

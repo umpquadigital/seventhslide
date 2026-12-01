@@ -110,7 +110,7 @@ struct Computer {
     void share(const std::string& library)
     {
         uid = library;
-        link.add_library({uid, shared_store, media, pieces, [this] { return missing_media(engine); },
+        link.add_library({uid, me.machine, shared_store, media, pieces, [this] { return missing_media(engine); },
                           [this] { return room; },
                           [this] { return seventhslide::db::SyncBookkeeping(db).applied(); }});
     }

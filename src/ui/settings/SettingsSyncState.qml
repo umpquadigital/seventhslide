@@ -42,12 +42,11 @@ QtObject {
         }
         return null
     }
-    /// Any row but this computer's, and a removed one's, may be edited: its
-    /// addresses need no password, as they go on no list and the key (or the
-    /// invite) is still checked there; its role takes the admin.
+    /// Any row but this computer's may be edited: its addresses need no
+    /// password, as they go on no list and the key (or the invite) is still
+    /// checked there; its role takes the admin.
     readonly property bool canEditSelected: state.synced && !!state.selectedComputer
                                             && !state.selectedComputer.thisComputer
-                                            && !state.selectedComputer.removed
     /// The admin can remove the picked computer, or withdraw the picked invite.
     readonly property bool canRemoveSelected: state.canAdmin && state.canEditSelected
 
@@ -252,9 +251,8 @@ QtObject {
     function askRemove(computer) {
         state.pendingArgs = { machine: computer.machine }
         state.confirmAsked(qsTr("Remove computer"),
-                           qsTr("Remove “%1” from the library for good? What it already sent stays. "
-                                + "It can come back only with a new invite after SeventhSlide is "
-                                + "installed on it again.").arg(computer.name),
+                           qsTr("Remove “%1” from the library? What it already sent stays. To keep "
+                                + "it out, withdraw too any invite it may hold.").arg(computer.name),
                            "remove")
     }
     function setLimit(gigabytes) {

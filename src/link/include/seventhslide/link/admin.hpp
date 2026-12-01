@@ -9,8 +9,9 @@
 // A request names its ``action`` and what it needs:
 //
 //   invite    role ("editor"/"viewer"), days, password, and optionally the
-//             library's name and the computer making it (from: machine,
-//             key, addresses)        -> code, invite_id, expires
+//             library's name and where the computer making it takes
+//             connections (from: addresses)
+//                                     -> code, invite_id, expires
 //   withdraw  invite, password         -> invite (its whole id)
 //   role      computer, role, password, and optionally holds (whether a
 //             viewer holds the admin key): what differs is changed

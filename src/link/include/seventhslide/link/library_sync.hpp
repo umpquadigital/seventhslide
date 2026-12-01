@@ -76,7 +76,8 @@ public:
         std::shared_ptr<SyncTurns> turns;
     };
 
-    /// ``root`` is the library's folder, made when it is not there.
+    /// ``root`` is the library's folder, made when it is not there. ``me`` is
+    /// this computer as it writes there: its machine id in the library.
     /// ``link_busy`` says whether the link has anything on its way, which
     /// holds back joining (above).
     LibrarySync(std::filesystem::path root, std::string uid, sync::Identity me,
@@ -87,6 +88,8 @@ public:
     LibrarySync& operator=(const LibrarySync&) = delete;
 
     [[nodiscard]] const std::string& uid() const noexcept { return uid_; }
+    /// This computer's machine id in the library.
+    [[nodiscard]] const std::string& machine() const noexcept { return machine_; }
     [[nodiscard]] const std::filesystem::path& root() const noexcept { return root_; }
     [[nodiscard]] std::filesystem::path media() const;
     /// Where the pieces' hashes of its media files are kept
@@ -228,6 +231,7 @@ private:
 
     std::filesystem::path root_;
     std::string uid_;
+    std::string machine_;
     std::function<bool()> link_busy_;
     Options options_;
     std::shared_ptr<sync::SyncStore> store_;

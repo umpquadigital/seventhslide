@@ -161,7 +161,7 @@ bool Peer::lacks_own(const std::string& uid)
         return false;
     }
     // Two folders listed, as ``coming`` lists them: a few names.
-    const auto& me = me_.machine;
+    const auto& me = lib->machine;
     const auto own_members = lib->store->sequences(sync::Numbered::Members, me);
     const auto own_changes = lib->store->sequences(sync::Numbered::Changes, me);
     const bool members_behind = !own_members.empty() && own_members.back() > their_last(uid, sync::Numbered::Members, me);
@@ -179,7 +179,10 @@ bool Peer::lacks_own(const std::string& uid)
         return false;
     }
     const auto files_gate = gate(*lib);
-    if (const auto* them = key_ ? files_gate.members().with_key(*key_) : nullptr; them != nullptr && them->removed) {
+    // Off the list, under every machine id it had there.
+    const auto& list = files_gate.members();
+    if (key_ && list.on_list(*key_).empty()
+        && std::ranges::any_of(list.members, [&](const auto& m) { return m.second.key == *key_; })) {
         return false;
     }
     if (members_behind) {
@@ -213,9 +216,12 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
                 said.emplace(machine, n.get<std::int64_t>());
             }
         }
-        const auto list = members(lib);
-        if (const auto* member = key_ ? list.with_key(*key_) : nullptr) {
-            emit progress(lib.uid, member->machine, said);
+        // Each of its machine ids on the list has it.
+        if (key_) {
+            const auto list = members(lib);
+            for (const auto* member : list.on_list(*key_)) {
+                emit progress(lib.uid, member->machine, said);
+            }
         }
     }
     want_more(lib.uid);
@@ -254,7 +260,7 @@ bool Peer::wants_admin_keys(const SyncedLibrary& lib)
 {
     // On the list, the list says, as it may say so after this computer joined.
     const auto list = members(lib);
-    if (const auto* me = list.find(me_.machine)) {
+    if (const auto* me = list.find(lib.machine)) {
         return me->role != sync::Role::Viewer || me->holds_admin_key;
     }
     for (const auto& j : joining_) {

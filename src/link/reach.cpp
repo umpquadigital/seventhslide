@@ -357,7 +357,7 @@ std::vector<Joining> Reach::joining_through(const crypto::PublicKey& key) const
         if (sync::read_members(*lib.store, lib.uid).founded()) {
             continue;
         }
-        const auto invite = sync::own_invite(*lib.store, lib.uid, link_.identity().machine);
+        const auto invite = sync::own_invite(*lib.store, lib.uid, lib.machine);
         if (!invite || sync::invite_expired(invite->invite)) {
             continue;
         }
@@ -507,7 +507,7 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
         // whoever the invite names, with the invite.
         const auto invite = list.founded()
                                 ? std::nullopt
-                                : sync::own_invite(*lib.store, lib.uid, link_.identity().machine);
+                                : sync::own_invite(*lib.store, lib.uid, lib.machine);
         if (invite && !sync::invite_expired(invite->invite)) {
             const Joining joining{lib.uid, invite->entry};
             auto through = invite->invite.through;

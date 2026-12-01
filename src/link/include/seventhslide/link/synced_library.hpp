@@ -23,6 +23,9 @@ namespace seventhslide::link {
 
 struct SyncedLibrary {
     std::string uid;
+    /// This computer's machine id in the library, which what it writes there
+    /// goes under (``SyncNode::identity``).
+    std::string machine;
     /// Shared: the link reads and writes files in it off the window's
     /// thread, and holds it until that is done, even once the library is
     /// let go of.

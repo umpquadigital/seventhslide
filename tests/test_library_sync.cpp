@@ -8,6 +8,7 @@
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/library_sync.hpp>
+#include <seventhslide/library/machine_store.hpp>
 #include <seventhslide/link/sync_node.hpp>
 #include <seventhslide/link/sync_turns.hpp>
 #include <seventhslide/sync/envelope.hpp>
@@ -253,6 +254,43 @@ TEST_CASE("Joining waits while the library's files go on coming, and not once th
     CHECK(sync->report().files_applied == static_cast<int>(church.store.sequences(Numbered::Changes, "church").size()));
 }
 
+TEST_CASE("A library is held where this computer founded or joined it under its id there, and that id is forgotten "
+          "when let go of for good",
+          "[librarysync]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::test::TempDir dir;
+    seventhslide::library::MachineStore machines(dir.path / "node");
+    machines.load();
+    seventhslide::link::SyncNode::Options options{.machines = machines};
+    options.data = dir.path / "node";
+    options.network = false;
+    options.discovery = false;
+    options.box_params = k_quick;
+    seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
+    const std::string uid(32, 'a');
+    const auto root = dir.path / "library";
+    auto* founding = node.hold_new(uid, root);
+    REQUIRE(founding != nullptr);
+    const auto machine = founding->machine();
+    MemberLog(founding->store(), node.identity(uid), uid).found(k_passphrase, k_quick);
+    node.let_go(uid);
+    CHECK(node.hold(uid, root) != nullptr);
+
+    // A copy of the folder from before it founded it there: not held.
+    node.let_go(uid);
+    std::filesystem::remove_all(seventhslide::library::sync_root(root) / "members" / machine);
+    CHECK(node.hold(uid, root) == nullptr);
+    CHECK(node.library(uid) == nullptr);
+
+    // Let go of for good: its id there is forgotten.
+    node.forget(uid);
+    CHECK_FALSE(machines.machine_id_in(uid).has_value());
+    seventhslide::library::MachineStore reread(dir.path / "node");
+    reread.load();
+    CHECK_FALSE(reread.machine_id_in(uid).has_value());
+}
+
 TEST_CASE("A large join through the node keeps waiting while its snapshot's parts come", "[librarysync][hardening]")
 {
     Computer church{"church", "Church PC"};
@@ -265,7 +303,9 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     REQUIRE(church.store.parts().size() >= 3);
 
     seventhslide::test::TempDir dir;
-    seventhslide::link::SyncNode::Options options;
+    seventhslide::library::MachineStore machines(dir.path / "node");
+    machines.load();
+    seventhslide::link::SyncNode::Options options{.machines = machines};
     options.data = dir.path / "node";
     options.network = false;
     options.discovery = false;
@@ -273,10 +313,14 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     options.join_wait_ms = 1500;
     std::filesystem::create_directories(options.data);
     seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
-    auto& lib = node.hold(church.uid, dir.path / "laptop");
+    auto* joining = node.hold_new(church.uid, dir.path / "laptop");
+    REQUIRE(joining != nullptr);
+    auto& lib = *joining;
+    CHECK(machines.machine_id_in(church.uid) == lib.machine());
+    CHECK(lib.machine() != node.identity().machine);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    MemberLog(lib.store(), node.identity(), church.uid).join(seventhslide::sync::read_invite(code));
-    const auto own = seventhslide::sync::own_invite(lib.store(), church.uid, node.identity().machine);
+    MemberLog(lib.store(), node.identity(church.uid), church.uid).join(seventhslide::sync::read_invite(code));
+    const auto own = seventhslide::sync::own_invite(lib.store(), church.uid, lib.machine());
     REQUIRE(own.has_value());
 
     // The church reads one file at a time, each a while after the last, so
@@ -410,7 +454,7 @@ std::string unproved_join(const Identity& who, const std::string& library, const
     invite.erase("proof");
     const auto one_time = SigningKey::generate();
     const nlohmann::json body{
-        {"format", 1},
+        {"format", seventhslide::sync::k_member_format},
         {"library", library},
         {"machine", who.machine},
         {"sequence", 1},

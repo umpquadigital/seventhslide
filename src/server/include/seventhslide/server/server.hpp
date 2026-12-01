@@ -13,7 +13,7 @@
 //
 // Its data folder holds what is the server's own and the libraries it holds:
 //
-//   machine.json         its machine id (``library::MachineStore``)
+//   machine.json         its machine ids (``library::MachineStore``)
 //   sync_settings.json   its sync settings
 //   computer_key.pem     its key: who it is to every computer
 //   server.lock          one server per data folder
@@ -38,6 +38,7 @@
 
 #include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/crypto/signing.hpp"
+#include "seventhslide/library/machine_store.hpp"
 #include "seventhslide/link/discovery.hpp"
 #include "seventhslide/link/library_sync.hpp"
 #include "seventhslide/link/link.hpp"
@@ -59,6 +60,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -169,17 +171,19 @@ public:
     [[nodiscard]] bool busy() const;
 
 private:
-    /// Sync ``uid``, unless it is synced already.
-    void hold(const std::string& uid);
     void load_registry();
     void save_registry() const;
 
     ServerOptions options_;
     QLockFile lock_;
     QDateTime started_;
+    std::unique_ptr<library::MachineStore> machines_;
     std::unique_ptr<link::SyncNode> node_;
     /// The libraries it holds, and since when.
     std::map<std::string, std::string> held_;
+    /// Those of them not synced, as it has no machine id of its own in them
+    /// (``SyncNode::hold``): listed, and let go of, but nothing more.
+    std::set<std::string> unheld_;
     std::unique_ptr<Control> control_;
 };
 

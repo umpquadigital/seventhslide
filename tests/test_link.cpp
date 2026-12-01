@@ -124,7 +124,7 @@ struct RawPeer {
     [[nodiscard]] std::string join_entry(const std::string& library, const std::string& code) const
     {
         const auto invite = seventhslide::sync::read_invite(code);
-        const nlohmann::json body{{"format", 1},
+        const nlohmann::json body{{"format", seventhslide::sync::k_member_format},
                                   {"library", library},
                                   {"machine", me.machine},
                                   {"sequence", 1},
@@ -391,6 +391,66 @@ TEST_CASE("A computer connected lacks an edit made here until it says it has it,
     CHECK_FALSE(laptop.link.others_lack_own());
 }
 
+TEST_CASE("A computer on the list under two machine ids is a member under either", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    std::set<std::string> said_for;
+    QObject::connect(&church.link, &Link::progress,
+                     [&](const std::string&, const std::string& machine, const std::map<std::string, std::int64_t>&) {
+                         said_for.insert(machine);
+                     });
+    const auto founded = put_online(church);
+    const auto made_first = church.members().invite(Role::Editor, k_expires, founded.admin);
+    Computer laptop{"laptop", "Laptop"};
+    join_through(laptop, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(settle({&church, &laptop}));
+    // It joins again under another id, as an editor, by an invite that had
+    // not seen it join: both stay.
+    MemberLog(church.store, Identity{"laptop-2", "Laptop", laptop.me.key}, church.uid)
+        .join(seventhslide::sync::read_invite(made_first));
+    REQUIRE(church.list().on_list(laptop.key()).size() == 2);
+    church.link.library_changed(church.uid);
+    REQUIRE(settle({&church, &laptop}));
+
+    SECTION("what it says it applied is kept for both")
+    {
+        laptop.engine.join(church.uid);
+        laptop.sync();
+        REQUIRE(settle({&church, &laptop}));
+        CHECK(said_for.contains("laptop"));
+        CHECK(said_for.contains("laptop-2"));
+    }
+    SECTION("it lacks what this computer made until off the list under both")
+    {
+        REQUIRE(church.link.peers().size() == 1);
+        auto* laptop_there = church.link.peers().front();
+        laptop.link.shared().hold_reading = [] { return true; };
+        const auto release = qScopeGuard([&] { laptop.link.shared().hold_reading = nullptr; });
+        church.members().set_size_limit(7, founded.admin);
+        church.link.library_changed(church.uid);
+        REQUIRE(settle({&church}));
+        CHECK(laptop_there->lacks_own(church.uid));
+        church.members().remove("laptop", founded.admin);
+        CHECK(laptop_there->lacks_own(church.uid));
+        church.members().remove("laptop-2", founded.admin);
+        CHECK_FALSE(laptop_there->lacks_own(church.uid));
+    }
+    SECTION("it is sent the locked admin key, as its editor id may hold it")
+    {
+        laptop.link.peers().front()->close("the day ends");
+        REQUIRE(settle({&church, &laptop}));
+        RawPeer raw("laptop", laptop.me.key);
+        REQUIRE(raw.connect_to(church.port()));
+        raw.hello(church.uid);
+        REQUIRE(raw.run_until("have"));
+        raw.send({{"type", "want"},
+                  {"library", church.uid},
+                  {"admin_keys", {founded.admin.public_key().fingerprint()}}});
+        CHECK(raw.run_until("admin_key"));
+    }
+}
+
 TEST_CASE("Two computers join at once through the same computer, and all three stay in step",
           "[link][hardening]")
 {
@@ -635,13 +695,14 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
         CHECK_THAT(laptop.closed.front().toStdString(), ContainsSubstring("not the one expected"));
         CHECK(laptop.store.machines(Numbered::Changes).empty());
     }
-    SECTION("a removed computer")
+    SECTION("a removed computer, until it joins again by an invite it holds")
     {
         Computer laptop{"laptop", "Laptop"};
         const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
         join_through(laptop, church.uid, code, church.key(), church.port());
         REQUIRE(settle({&church, &laptop}));
         REQUIRE(laptop.link.peers().size() == 1);
+        const auto made_before = church.members().invite(Role::Editor, k_expires, founded.admin);
         church.members().remove("laptop", founded.admin);
         church.link.library_changed(church.uid);
         REQUIRE(settle({&church, &laptop}));
@@ -651,6 +712,57 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
         REQUIRE(settle({&church, &laptop}));
         CHECK(laptop.link.peers().empty());
         CHECK(church.link.peers().empty());
+
+        // Joining again, under a new machine id.
+        RawPeer again("laptop-2", laptop.me.key);
+        REQUIRE(again.connect_to(church.port()));
+        const auto closes = church.closed.size();
+        SECTION("one made before it was removed")
+        {
+            again.hello(church.uid, made_before);
+            CHECK(again.run_until("have"));
+        }
+        SECTION("one withdrawn: it is kept out")
+        {
+            church.members().withdraw_invite(seventhslide::sync::read_invite(made_before).invite.id, founded.admin);
+            again.hello(church.uid, made_before);
+            CHECK(seventhslide::test::wait_until([&] { return church.closed.size() > closes && !again.connected(); }));
+            REQUIRE(church.closed.size() > closes);
+            CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("shares no library"));
+        }
+    }
+    SECTION("a computer that left, joining again by any invite")
+    {
+        Computer laptop{"laptop", "Laptop"};
+        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                     church.key(), church.port());
+        REQUIRE(settle({&church, &laptop}));
+        const auto made_before = church.members().invite(Role::Editor, k_expires, founded.admin);
+        laptop.members().leave();
+        laptop.link.library_changed(church.uid);
+        REQUIRE(settle({&church, &laptop}));
+        REQUIRE(church.list().find("laptop")->removed);
+        laptop.link.peers().front()->close("the day ends");
+        REQUIRE(settle({&church, &laptop}));
+
+        RawPeer again("laptop-2", laptop.me.key);
+        REQUIRE(again.connect_to(church.port()));
+        again.hello(church.uid, made_before);
+        CHECK(again.run_until("have"));
+    }
+    SECTION("a member joining again under a new machine id")
+    {
+        Computer laptop{"laptop", "Laptop"};
+        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                     church.key(), church.port());
+        REQUIRE(settle({&church, &laptop}));
+        laptop.link.peers().front()->close("the day ends");
+        REQUIRE(settle({&church, &laptop}));
+
+        RawPeer again("laptop-2", laptop.me.key);
+        REQUIRE(again.connect_to(church.port()));
+        again.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
+        CHECK(again.run_until("have"));
     }
     SECTION("a viewer")
     {
@@ -1485,7 +1597,7 @@ TEST_CASE("A snapshot's parts are asked for at once, not behind the media asked 
     // The laptop misses a long video, asked of the computer that offers the
     // snapshot, which never sends it.
     const seventhslide::db::MediaDigest video{"videos/long.mp4", 500 * 1000 * 1000, std::string(64, 'a'), {}};
-    s.laptop.link.add_library({s.church.uid, s.laptop.shared_store, s.laptop.media, s.laptop.pieces,
+    s.laptop.link.add_library({s.church.uid, s.laptop.me.machine, s.laptop.shared_store, s.laptop.media, s.laptop.pieces,
                                [video] { return std::vector<seventhslide::db::MediaDigest>{video}; }, {}, {}});
     RawPeer raw("office");
     s.offer(raw);
@@ -3093,7 +3205,7 @@ struct Arrivals {
         shared.checks.setMaxThreadCount(1);
         shared.pieces.setMaxThreadCount(1);
         shared.part_free = [this](const std::string&) { ++part_free; };
-        libraries.push_back({"lib", nullptr, root.path / "media", root.path / "pieces", {}, {}, {}});
+        libraries.push_back({"lib", "me", nullptr, root.path / "media", root.path / "pieces", {}, {}, {}});
     }
     const seventhslide::link::SyncedLibrary& lib() const { return libraries.front(); }
     std::unique_ptr<seventhslide::link::MediaIn> connection()

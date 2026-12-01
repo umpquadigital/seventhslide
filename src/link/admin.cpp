@@ -157,11 +157,7 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
                                      .toStdString();
             std::optional<sync::ComputerAddress> from;
             if (const auto it = request.find("from"); it != request.end() && it->is_object()) {
-                const auto key = crypto::PublicKey::from_base64(it->value("key", std::string()));
-                if (!key) {
-                    throw Refused("The invite's computer has no key.");
-                }
-                from = sync::ComputerAddress{it->value("machine", std::string()), *key,
+                from = sync::ComputerAddress{me.machine, me.key.public_key(),
                                            it->value("addresses", std::vector<std::string>{})};
             }
             const auto name = request.value("name", std::string());

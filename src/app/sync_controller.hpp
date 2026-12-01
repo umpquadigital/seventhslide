@@ -94,10 +94,12 @@ class SyncController : public QObject {
     /// The open library as the Sync page shows it: ``synced``, ``name``,
     /// ``role`` ("editor" / "viewer"), ``state`` and ``text`` (as for
     /// ``libraryStates``), ``sizeLimit`` (bytes, 0 for none), ``computers``
-    /// (``key``, ``machine``, ``name``, ``role``, ``holdsAdminKey``,
-    /// ``removed``, ``connected``, ``thisComputer``, ``lastHeard``,
+    /// (those on the list: ``key``, ``machine``, ``name``, ``role``,
+    /// ``holdsAdminKey``, ``connected``, ``thisComputer``, ``lastHeard``,
     /// ``joined`` (when it joined, as its entry says; empty when it does not
-    /// say), ``founded`` (the first computer, which founded the library rather
+    /// say), ``earlierEntry`` (its computer is on the list under a later
+    /// machine id too: ``sync::Members::earlier_entry``), ``founded`` (the
+    /// first computer, which founded the library rather
     /// than joining it), ``addresses`` (those it gave), ``typedAddresses``
     /// (those typed for it here), ``picture``; then a row for each invite
     /// waiting for its computer: ``key``, ``invite`` (its id), ``name``,
@@ -286,8 +288,17 @@ private:
     [[nodiscard]] std::string open_id() const;
     /// Bring the libraries synced here in line with the registry.
     void follow_registry();
-    Held& hold(const std::string& id, const std::filesystem::path& root, const std::string& uid);
-    void let_go(const std::string& id);
+    /// Follow ``sync``, which the node holds, as registry library ``id``.
+    Held& hold(const std::string& id, link::LibrarySync& sync);
+    /// Stop syncing library ``id`` here; ``for_good`` (stopped, deleted, or
+    /// never joined), forgetting this computer's machine id in it.
+    void let_go(const std::string& id, bool for_good = false);
+    /// Whether a library held here is library ``uid``.
+    [[nodiscard]] bool held_uid(const std::string& uid) const;
+    /// A library not held (``unheld_``) is let go of for good: this
+    /// computer's machine id in it is forgotten, unless another library here
+    /// is that library, held.
+    void forget_unheld(const std::string& uid);
     /// This computer is a viewer of library ``id`` on its member list, so the
     /// library is read-only here (``SessionFacade::set_read_only_check``).
     [[nodiscard]] bool views_only(const std::string& id) const;
@@ -332,6 +343,9 @@ private:
     std::unique_ptr<link::SyncNode> node_;
     /// By registry id.
     std::map<std::string, std::unique_ptr<Held>> held_;
+    /// The synced libraries not held, as this computer has no machine id of
+    /// its own in them (``SyncNode::hold``), by registry id: their uids.
+    std::map<std::string, std::string> unheld_;
     /// Joins started here, to open once they are all here.
     std::set<std::string> to_open_;
     QTimer state_soon_;

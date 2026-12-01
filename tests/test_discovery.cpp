@@ -699,7 +699,7 @@ TEST_CASE("A computer reaching out for an invite stops only for the library that
     const auto far_address = "127.0.0.1:" + std::to_string(far.port());
     // A second library here, for which the same computer was also invited.
     const std::string other(32, 'b');
-    church.link.add_library({other, std::make_shared<FolderStore>(church.root.path / "other" / "sync"),
+    church.link.add_library({other, "church", std::make_shared<FolderStore>(church.root.path / "other" / "sync"),
                              church.root.path / "other" / "media", {}, {}, {}, {}});
     const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin, {},
                                               seventhslide::sync::ComputerAddress{"church", church.key(), {}});

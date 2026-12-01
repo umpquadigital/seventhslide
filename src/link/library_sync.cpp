@@ -395,7 +395,7 @@ struct LibrarySync::Work {
 
 LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Identity me,
                          std::function<bool()> link_busy, Options options, QObject* parent)
-    : QObject(parent), root_(std::move(root)), uid_(std::move(uid)),
+    : QObject(parent), root_(std::move(root)), uid_(std::move(uid)), machine_(me.machine),
       link_busy_(std::move(link_busy)), options_(options),
       store_(std::make_shared<sync::FolderStore>(library::sync_root(root_))),
       work_(std::make_unique<Work>(root_, uid_, std::move(me), options))
