@@ -1,14 +1,21 @@
-# seventhslide_render - audience windows / paint surfaces.
-# Consumes SceneFrame from core. No DB / session business rules.
-
-# Blackmagic DeckLink: vendored SDK headers plus the SDK's own dispatch, which
-# loads the driver at run time: libDeckLinkAPI.so (dlopen) on Linux,
+# Blackmagic DeckLink: the SDK's API headers plus its own dispatch, which loads
+# the driver at run time: libDeckLinkAPI.so (dlopen) on Linux,
 # /Library/Frameworks/DeckLinkAPI.framework (CFBundle) on macOS. Build-time
 # only - no Blackmagic binary is linked or shipped. See
-# third_party/decklink/README.md. Windows has no headers here yet:
+# third_party/decklink/README.md. Windows has no headers here:
 # bmd_unavailable.cpp stands in for the parts that talk to the driver, which
-# then is never found (Windows needs no dispatch at all: real COM via
-# CoCreateInstance). bmd_common.cpp, what needs no driver, is built everywhere.
+# then is never found. bmd_common.cpp, what needs no driver, is built everywhere.
+#
+# Both platforms' copies come from one SDK release: a copy of one platform
+# alone fails here, on every system.
+file(STRINGS ${CMAKE_SOURCE_DIR}/third_party/decklink/linux/include/DeckLinkAPIVersion.h
+     _ss_decklink_linux REGEX "BLACKMAGIC_DECKLINK_API_VERSION_STRING")
+file(STRINGS ${CMAKE_SOURCE_DIR}/third_party/decklink/mac/include/DeckLinkAPIVersion.h
+     _ss_decklink_mac REGEX "BLACKMAGIC_DECKLINK_API_VERSION_STRING")
+if(NOT _ss_decklink_linux OR NOT _ss_decklink_linux STREQUAL _ss_decklink_mac)
+    message(FATAL_ERROR "third_party/decklink: the Linux and macOS headers are from different "
+                        "SDK releases (${_ss_decklink_linux} against ${_ss_decklink_mac})")
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
     if(APPLE)
         set(SEVENTHSLIDE_DECKLINK_DIR ${CMAKE_SOURCE_DIR}/third_party/decklink/mac)
@@ -16,13 +23,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
         set(SEVENTHSLIDE_DECKLINK_DIR ${CMAKE_SOURCE_DIR}/third_party/decklink/linux)
     endif()
     set(SEVENTHSLIDE_DECKLINK_SOURCES
-        ${SEVENTHSLIDE_DECKLINK_DIR}/DeckLinkAPIDispatch.cpp
+        ${SEVENTHSLIDE_DECKLINK_DIR}/include/DeckLinkAPIDispatch.cpp
         bmd_output.cpp
         bmd_input.cpp
         bmd_runtime.cpp
     )
     # Vendored SDK source: build it, but don't hold it to our warning set.
-    set_source_files_properties(${SEVENTHSLIDE_DECKLINK_DIR}/DeckLinkAPIDispatch.cpp
+    set_source_files_properties(${SEVENTHSLIDE_DECKLINK_DIR}/include/DeckLinkAPIDispatch.cpp
         PROPERTIES COMPILE_OPTIONS "-w")
 else()
     set(SEVENTHSLIDE_DECKLINK_DIR ${CMAKE_SOURCE_DIR}/third_party/decklink/linux)
