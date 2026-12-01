@@ -74,6 +74,7 @@ RemoteServer::RemoteServer(IRemoteBridge& bridge, QObject* parent)
     // Two at a time: a phone and a tablet asking for a new frame's preview.
     encode_pool_.setMaxThreadCount(2);
     connect(&flush_timer_, &QTimer::timeout, this, &RemoteServer::flush_dirty);
+    connect(&beat_timer_, &QTimer::timeout, this, &RemoteServer::beat);
     connect(&render_timer_, &QTimer::timeout, this, &RemoteServer::render_waiting);
 }
 
@@ -157,6 +158,7 @@ bool RemoteServer::start(const Config& cfg)
 
     running_ = true;
     revision_ = 0;
+    beat_timer_.start(cfg_.limits.ping_interval);
     Q_EMIT runningChanged();
     return true;
 }
@@ -164,6 +166,7 @@ bool RemoteServer::start(const Config& cfg)
 void RemoteServer::stop()
 {
     flush_timer_.stop();
+    beat_timer_.stop();
     dirty_.clear();
     for (Client& c : clients_) {
         if (c.socket != nullptr) {
@@ -335,6 +338,8 @@ void RemoteServer::on_new_web_socket_connection()
                 [this, socket](const QString& text) { on_text_message(socket, text); });
         connect(socket, &QWebSocket::disconnected, this,
                 [this, socket]() { drop_client(socket); });
+        connect(socket, &QWebSocket::pong, this,
+                [this, socket](quint64, const QByteArray&) { heard(socket); });
 
         // A device that reconnects names the tab it had (the client keeps it
         // across a dropped connection or a reload); a new one starts on the
@@ -351,7 +356,7 @@ void RemoteServer::on_new_web_socket_connection()
         close_when_expired(socket, token);
         Client* c = find(socket);
         if (c != nullptr && socket->state() == QAbstractSocket::ConnectedState) {
-            send_json(socket, protocol::hello_frame(boot_));
+            send_json(socket, protocol::hello_frame(boot_, cfg_.limits.ping_interval));
             send_snapshot(*c);
         }
     }
@@ -384,6 +389,39 @@ void RemoteServer::close_when_expired(QWebSocket* socket, const QString& token)
     // 5% early, half an hour before a 12-hour token runs out.
     QTimer::singleShot(std::chrono::milliseconds(left + 1), Qt::PreciseTimer, socket,
                        [this, socket, token] { close_when_expired(socket, token); });
+}
+
+void RemoteServer::beat()
+{
+    // Closing a socket may drop its client at once, so not while walking
+    // clients_.
+    std::vector<QPointer<QWebSocket>> gone;
+    for (Client& c : clients_) {
+        if (c.socket == nullptr) {
+            continue;
+        }
+        if (c.unanswered >= cfg_.limits.unanswered_pings) {
+            gone.emplace_back(c.socket);
+            continue;
+        }
+        ++c.unanswered;
+        c.socket->ping();
+        send_json(c.socket, protocol::tick_frame());
+    }
+    for (const QPointer<QWebSocket>& socket : gone) {
+        if (socket != nullptr) {
+            // A socket already unconnected says nothing when aborted.
+            socket->abort();
+            drop_client(socket);
+        }
+    }
+}
+
+void RemoteServer::heard(QWebSocket* socket)
+{
+    if (Client* c = find(socket)) {
+        c->unanswered = 0;
+    }
 }
 
 RemoteServer::Client* RemoteServer::find(QWebSocket* socket)
@@ -437,6 +475,7 @@ void RemoteServer::on_text_message(QWebSocket* socket, const QString& text)
     if (client == nullptr) {
         return;
     }
+    client->unanswered = 0;
 
     const protocol::DecodedMessage decoded = protocol::decode_client_message(text.toStdString());
     if (!decoded.message) {

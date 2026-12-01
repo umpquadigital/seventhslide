@@ -273,11 +273,12 @@ The server then sends two messages, in this order:
 1. `hello`:
 
    ```
-   {"type": "hello", "protocol": 6, "boot": "<token>", "caps": [...]}
+   {"type": "hello", "protocol": 6, "boot": "<token>", "tick": 10, "caps": [...]}
    ```
 
    `boot` identifies this run of the server. See [Thumbnails](#thumbnails)
-   for its use.
+   for its use. `tick` is how often, in seconds, the server sends a `tick`
+   (see [Staying connected](#staying-connected)).
 
 2. `snapshot`, holding every section:
 
@@ -291,6 +292,8 @@ a `patch` holding only the sections that changed:
 ```
 {"type": "patch", "rev": n, "sections": {<only the sections that changed>}}
 ```
+
+A client ignores a message whose `type` it does not know.
 
 Each section in a patch replaces the client's copy of that section entirely.
 Changes are coalesced over 50 ms, so several changes in quick succession
@@ -342,6 +345,24 @@ malformed, as does a `POST /api/auth` body nested that deep.
 ```
 
 A message or frame larger than 64 KiB closes the socket with close code 1009.
+
+### Staying connected
+
+Every `tick` seconds (10), the server pings each socket and sends it a tick:
+
+```json
+{"type": "tick"}
+```
+
+A socket that leaves two pings in a row unanswered is closed: the device went
+to sleep or left the network without closing it. WebSocket libraries and
+browsers answer pings by themselves.
+
+A browser's page cannot see pings, so the tick is for the client: when it has
+heard nothing for longer than two and a half ticks, its connection is gone,
+even if the socket still says it is open. The bundled client then shows
+"Reconnecting" and connects again, and every command still waiting for its
+`ack` is refused.
 
 ### Stack tabs
 

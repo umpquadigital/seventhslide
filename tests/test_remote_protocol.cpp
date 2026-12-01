@@ -3,6 +3,7 @@
 #include <seventhslide/remote/remote_protocol.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -260,10 +261,12 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote][R2]"
 {
     FakeBridge bridge;
 
-    const auto hello = protocol::hello_frame("1a2b");
+    const auto hello = protocol::hello_frame("1a2b", std::chrono::seconds(10));
     REQUIRE(hello.at("type") == "hello");
     REQUIRE(hello.at("protocol") == protocol::k_protocol_version);
     REQUIRE(hello.at("boot") == "1a2b");
+    REQUIRE(hello.at("tick") == 10);
+    REQUIRE(protocol::tick_frame() == nlohmann::json{{"type", "tick"}});
 
     const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, 42);
     REQUIRE(snapshot.at("type") == "snapshot");

@@ -5,9 +5,18 @@ import { $, toast } from './dom.js';
 import { dropPendingCursors, focusedStackId, state, syncPendingCursor } from './state.js';
 
 let socket = null;
-// The reconnect waiting to start (onclose sets it), or 0.
+// The reconnect waiting to start (dropped sets it), or 0.
 let reconnectTimer = 0;
 let backoff = 1000;
+// The server sends something at least every hello.tick seconds. A socket
+// silent for this many ticks is gone, though the browser may not know it
+// (the computer or the phone left the network without closing it).
+const SILENT_TICKS = 2.5;
+// How long the socket may be silent (0 until the hello says), when it was
+// last heard, and the timer that drops it.
+let silentAfter = 0;
+let lastHeard = 0;
+let silenceTimer = 0;
 let cmdSeq = 0;
 const pendingAcks = new Map();
 // main.js's handlers, from startConnection.
@@ -79,6 +88,8 @@ function refuseWaiting() {
 function closeSocket() {
   clearTimeout(reconnectTimer);
   reconnectTimer = 0;
+  clearTimeout(silenceTimer);
+  silenceTimer = 0;
   if (!socket) return;
   const old = socket;
   socket = null;
@@ -88,6 +99,26 @@ function closeSocket() {
   old.onerror = null;
   old.close();
   refuseWaiting();
+}
+
+// The connection is gone, closed or silent: answer every command waiting on
+// it, say "Reconnecting" and try again after the backoff.
+function dropped() {
+  closeSocket();
+  $('offline').hidden = false;
+  reconnectTimer = setTimeout(reconnect, backoff);
+  backoff = Math.min(backoff * 2, 15000);
+}
+
+// The socket is alive: it has until silentAfter to be heard from again.
+function heard() {
+  lastHeard = Date.now();
+  clearTimeout(silenceTimer);
+  silenceTimer = silentAfter ? setTimeout(dropped, silentAfter) : 0;
+}
+
+function silent() {
+  return silentAfter > 0 && Date.now() - lastHeard > silentAfter;
 }
 
 // Open this device's one socket, closing any it had.
@@ -105,6 +136,7 @@ function connect() {
   ws.onopen = () => {
     backoff = 1000;
     $('offline').hidden = true;
+    heard();
     acquireWakeLock();
   };
 
@@ -113,7 +145,10 @@ function connect() {
     try { msg = JSON.parse(event.data); } catch { return; }
     if (msg.type === 'hello') {
       state.boot = msg.boot || '';
-    } else if (msg.type === 'snapshot') {
+      silentAfter = (Number(msg.tick) || 0) * SILENT_TICKS * 1000;
+    }
+    heard();
+    if (msg.type === 'snapshot') {
       state.rev = msg.rev;
       Object.assign(state, msg.state);
       saveTab(focusedStackId());
@@ -143,13 +178,7 @@ function connect() {
     }
   };
 
-  ws.onclose = () => {
-    socket = null;
-    refuseWaiting();
-    $('offline').hidden = false;
-    reconnectTimer = setTimeout(reconnect, backoff);
-    backoff = Math.min(backoff * 2, 15000);
-  };
+  ws.onclose = dropped;
 
   ws.onerror = () => { try { ws.close(); } catch { /* handled */ } };
 }
@@ -216,8 +245,11 @@ export function startConnection(handlers) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       acquireWakeLock();
+      // Timers may not have run while hidden: a socket silent all that
+      // time is gone, and resync would go nowhere.
       if (socket && socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: 'resync' }));
+        if (silent()) dropped();
+        else socket.send(JSON.stringify({ type: 'resync' }));
       }
     }
   });

@@ -64,6 +64,12 @@ public:
         /// (http::address_key). One more is closed as it opens.
         int sockets = 32;
         int sockets_per_address = 8;
+        /// How often each socket is pinged and sent a tick
+        /// (protocol::tick_frame), and how many pings in a row it may leave
+        /// unanswered before it is closed: a device that went to sleep or
+        /// left the network without closing its connection.
+        std::chrono::milliseconds ping_interval{10'000};
+        int unanswered_pings = 2;
     };
 
     struct Config {
@@ -126,6 +132,8 @@ private:
         QWebSocket* socket = nullptr;
         /// Has had its first snapshot; only greeted clients get patches.
         bool greeted = false;
+        /// Pings sent since it was last heard from.
+        int unanswered = 0;
         /// This device's own stack tab (see IRemoteBridge).
         View view;
         /// Hash of each section as this client last got it, so a
@@ -156,6 +164,11 @@ private:
     /// valid: at once if it already is not, else when it expires. Not while
     /// no PIN is set: then every device may stay.
     void close_when_expired(QWebSocket* socket, const QString& token);
+
+    /// Ping and tick every client; close those that answer no more.
+    void beat();
+    /// ``socket`` was heard from: it is alive.
+    void heard(QWebSocket* socket);
 
     void flush_dirty();
     void broadcast_dirty();
@@ -238,6 +251,7 @@ private:
     QTimer render_timer_;
 
     QTimer flush_timer_;
+    QTimer beat_timer_;
     QHash<int, bool> dirty_;
     quint64 revision_ = 0;
     /// Thumbnail encoders. Destroyed first (declared last), which waits for

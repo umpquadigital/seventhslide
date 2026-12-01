@@ -332,12 +332,13 @@ DecodedMessage decode_client_message(std::string_view text)
     return {std::move(msg), {}};
 }
 
-nlohmann::json hello_frame(std::string_view boot)
+nlohmann::json hello_frame(std::string_view boot, std::chrono::milliseconds tick)
 {
     return {
         {"type", "hello"},
         {"protocol", k_protocol_version},
         {"boot", std::string(boot)},
+        {"tick", static_cast<double>(tick.count()) / 1000.0},
         {"caps", nlohmann::json::array(
                      {"stacks", "freeform", "video", "autoAdvance", "audio", "web", "live",
                       "previewProgram"})},
@@ -362,6 +363,11 @@ nlohmann::json ack_frame(const std::string& id, const CommandResult& result)
         msg["data"] = result.data;
     }
     return msg;
+}
+
+nlohmann::json tick_frame()
+{
+    return {{"type", "tick"}};
 }
 
 nlohmann::json error_frame(std::string_view text)
