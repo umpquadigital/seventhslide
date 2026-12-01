@@ -154,6 +154,21 @@ TEST_CASE("normalize_imported_markup maps HTML formatting and keeps other text",
             == "a&lt;b");
 }
 
+TEST_CASE("An imported formatting tag is read up to 512 bytes long, and is text past that",
+          "[model][rich_text]")
+{
+    const std::string fits(480, 'x');
+    CHECK(normalize_imported_markup("<b class=\"" + fits + "\">Hi</b>") == "<b>Hi</b>");
+    const std::string past(600, 'x');
+    const auto too_long = "<b class=\"" + past + "\">Hi</b>";
+    CHECK(normalize_imported_markup(too_long) == too_long);
+    // What never closes stays as it is written.
+    CHECK(normalize_imported_markup("a<br>b<c <b x=\"y <i z=w") == "a\nb<c <b x=\"y <i z=w");
+    CHECK(normalize_imported_markup("&#8217; & &amp &#x2019;") == "\xE2\x80\x99 & &amp \xE2\x80\x99");
+    CHECK(normalize_imported_markup("&#000000000000000000000000008217;") == "\xE2\x80\x99");
+    CHECK(normalize_imported_markup("&#0000000000000000000000000008217;") == "&#0000000000000000000000000008217;");
+}
+
 // A double-escaped file (``&amp;#8217;``) leaves numeric entities behind
 // the XML parser; only ASCII ones used to be decoded.
 TEST_CASE("normalize_imported_markup decodes numeric entities to UTF-8", "[model][rich_text]")

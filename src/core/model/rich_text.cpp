@@ -413,7 +413,7 @@ std::optional<LineFormat> parse_line_format(std::string_view value)
 std::optional<MarkupTag> match_markup_tag(std::string_view text)
 {
     if (text.starts_with("<p=")) {
-        const auto close = text.substr(0, 128).find('>');
+        const auto close = text.substr(0, k_max_markup_tag_bytes).find('>');
         if (close == std::string_view::npos) {
             return std::nullopt;
         }
@@ -430,11 +430,7 @@ std::optional<MarkupTag> match_markup_tag(std::string_view text)
     if (text.size() < 3 || text.front() != '<') {
         return std::nullopt;
     }
-    // Every tag the grammar accepts is far shorter than this (the longest is
-    // a quoted 64-character font name), so a '<' is only ever looked past this
-    // far. Without the bound, text with many stray '<' was quadratic to scan.
-    constexpr std::size_t k_max_tag_bytes = 128;
-    const std::size_t gt = text.substr(0, k_max_tag_bytes).find('>');
+    const std::size_t gt = text.substr(0, k_max_markup_tag_bytes).find('>');
     if (gt == std::string_view::npos) {
         return std::nullopt;
     }

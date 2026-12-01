@@ -14,6 +14,15 @@
 
 namespace seventhslide::model {
 
+/// How far past a '<' a tag of the markup is looked for. Every tag the
+/// grammar accepts is far shorter (the longest is a quoted 64-character font
+/// name). With the bound, text with many stray '<' is read in linear time.
+inline constexpr std::size_t k_max_markup_tag_bytes = 128;
+
+/// The same for a formatting element of an imported song file
+/// (``<b class="x">``), whose attributes are the file's own.
+inline constexpr std::size_t k_max_html_tag_bytes = 512;
+
 /// The markup entity ``s`` starts with (&lt; &gt; &amp;): its character and
 /// length, or nullopt.
 [[nodiscard]] inline std::optional<std::pair<char, std::size_t>> markup_entity(std::string_view s)
