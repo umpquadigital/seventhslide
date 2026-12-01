@@ -2,6 +2,7 @@
 
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/music/chord.hpp"
+#include "seventhslide/music/chord_marks.hpp"
 #include "seventhslide/music/key.hpp"
 #include "seventhslide/music/note.hpp"
 #include "seventhslide/music/transpose.hpp"
@@ -248,48 +249,28 @@ model::RichLine chord_items_lyric(std::span<const ChordLineItem> items)
 
 bool has_chords(std::string_view text) noexcept
 {
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        if (text[i] == '[') {
-            const auto end = text.find(']', i + 1);
-            if (end != std::string_view::npos) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return music::next_chord_mark(text, 0).has_value();
 }
 
 std::string strip_chords(std::string_view text)
 {
     std::string out;
     out.reserve(text.size());
-    for (std::size_t i = 0; i < text.size();) {
-        if (text[i] == '[') {
-            const auto end = text.find(']', i + 1);
-            if (end != std::string_view::npos) {
-                i = end + 1;
-                continue;
-            }
-        }
-        out.push_back(text[i]);
-        ++i;
-    }
+    music::for_each_chord_mark(
+        text, [&](std::string_view words) { out += words; }, [](std::string_view) {});
     return out;
 }
 
 std::vector<music::Chord> chords_in(std::string_view text)
 {
     std::vector<music::Chord> out;
-    for (std::size_t open = text.find('['); open != std::string_view::npos; open = text.find('[', open + 1)) {
-        const auto close = text.find(']', open + 1);
-        if (close == std::string_view::npos) {
-            break;
-        }
-        if (auto chord = music::parse_chord(text.substr(open + 1, close - open - 1))) {
-            out.push_back(std::move(*chord));
-        }
-        open = close;
-    }
+    music::for_each_chord_mark(
+        text, [](std::string_view) {},
+        [&](std::string_view marker) {
+            if (auto chord = music::parse_chord(marker)) {
+                out.push_back(std::move(*chord));
+            }
+        });
     return out;
 }
 
@@ -300,30 +281,22 @@ namespace {
 /// of key in it, what the next line's chords are moved from.
 void move_chord_marks(std::string_view text, music::Transposition& t, std::string& out)
 {
-    if (music::pitch_mod(t.semitones) == 0 || !has_chords(text)) {
+    if (music::pitch_mod(t.semitones) == 0) {
         out += text;
         return;
     }
-    for (std::size_t i = 0; i < text.size();) {
-        if (text[i] == '[') {
-            const auto close = text.find(']', i + 1);
-            if (close != std::string_view::npos) {
-                const auto marker = text.substr(i + 1, close - i - 1);
-                out += '[';
-                if (const auto key = music::key_change_named(marker)) {
-                    out += music::key_change_text(music::transposed_key(*key, t.semitones, t.spelling));
-                    t.written = key;
-                } else {
-                    out += music::transpose_chord_text(marker, t);
-                }
-                out += ']';
-                i = close + 1;
-                continue;
+    music::for_each_chord_mark(
+        text, [&](std::string_view words) { out += words; },
+        [&](std::string_view marker) {
+            out += '[';
+            if (const auto key = music::key_change_named(marker)) {
+                out += music::key_change_text(music::transposed_key(*key, t.semitones, t.spelling));
+                t.written = key;
+            } else {
+                out += music::transpose_chord_text(marker, t);
             }
-        }
-        out.push_back(text[i]);
-        ++i;
-    }
+            out += ']';
+        });
 }
 
 }  // namespace
@@ -359,18 +332,23 @@ std::string without_key_changes(std::string_view text)
 {
     std::string out;
     out.reserve(text.size());
-    for (std::size_t i = 0; i < text.size();) {
-        if (text[i] == '[') {
-            const auto close = text.find(']', i + 1);
-            if (close != std::string_view::npos
-                && music::key_change_named(text.substr(i + 1, close - i - 1))) {
-                i = close + 1;
-                continue;
+    music::for_each_chord_mark(
+        text, [&](std::string_view words) { out += words; },
+        [&](std::string_view marker) {
+            // A change of key holds no '[', so only the last '[' of a mark
+            // can open one; a '[' before it is a word character.
+            const auto last = marker.rfind('[');
+            const auto change = last == std::string_view::npos ? marker : marker.substr(last + 1);
+            if (last != std::string_view::npos) {
+                out += '[';
+                out += marker.substr(0, last);
             }
-        }
-        out.push_back(text[i]);
-        ++i;
-    }
+            if (!music::key_change_named(change)) {
+                out += '[';
+                out += change;
+                out += ']';
+            }
+        });
     return out;
 }
 
@@ -441,21 +419,11 @@ ChordMarks take_chord_marks(std::string_view markup)
     std::size_t plain = 0;
     for (auto& line : lines) {
         for (auto& span : line) {
-            const std::string& text = span.text;
             std::string kept;
-            kept.reserve(text.size());
-            for (std::size_t i = 0; i < text.size();) {
-                if (text[i] == '[') {
-                    const auto end = text.find(']', i + 1);
-                    if (end != std::string::npos) {
-                        out.marks.push_back({plain + kept.size(), text.substr(i + 1, end - i - 1)});
-                        i = end + 1;
-                        continue;
-                    }
-                }
-                kept.push_back(text[i]);
-                ++i;
-            }
+            kept.reserve(span.text.size());
+            music::for_each_chord_mark(
+                span.text, [&](std::string_view words) { kept += words; },
+                [&](std::string_view chord) { out.marks.push_back({plain + kept.size(), std::string(chord)}); });
             plain += kept.size();
             span.text = std::move(kept);
         }
@@ -531,48 +499,48 @@ ChordLine parse_chord_line(std::string_view line)
         pending_chord.reset();
     };
 
-    std::size_t i = 0;
-    while (i < text.size()) {
-        // Chord: [ ... ]
-        if (text[i] == '[') {
-            const auto end = text.find(']', i + 1);
-            if (end != std::string::npos) {
-                if (pending_chord) {
-                    emit("", style_at(i));
-                }
-                pending_chord = text.substr(i + 1, end - (i + 1));
-                i = end + 1;
+    const std::string_view all = text;
+    const auto offset = [&](std::string_view piece) { return static_cast<std::size_t>(piece.data() - all.data()); };
+    const auto words = [&](std::string_view run) {
+        const std::size_t base = offset(run);
+        std::size_t i = 0;
+        while (i < run.size()) {
+            const std::size_t at = base + i;
+            // A '[' with no ']' after it is a character of its own.
+            if (run[i] == '[') {
+                emit("[", style_at(at));
+                ++i;
                 continue;
             }
-            // An unclosed '[' is a character of its own.
-            emit("[", style_at(i));
-            ++i;
-            continue;
-        }
-
-        // Space run
-        if (util::is_space(text[i])) {
+            // Space run
+            if (util::is_space(run[i])) {
+                std::size_t j = i + 1;
+                while (j < run.size() && util::is_space(run[j])) {
+                    ++j;
+                }
+                if (pending_chord) {
+                    emit("", style_at(at));
+                }
+                result.items.push_back(ChordLineItem::space());
+                i = j;
+                continue;
+            }
+            // Word: up to a chord, a space or a change of style (each cell has one).
             std::size_t j = i + 1;
-            while (j < text.size() && util::is_space(text[j])) {
+            while (j < run.size() && run[j] != '[' && !util::is_space(run[j])
+                   && span_of[base + j] == span_of[at]) {
                 ++j;
             }
-            if (pending_chord) {
-                emit("", style_at(i));
-            }
-            result.items.push_back(ChordLineItem::space());
+            emit(std::string(run.substr(i, j - i)), style_at(at));
             i = j;
-            continue;
         }
-
-        // Word: up to a chord, a space or a change of style (each cell has one).
-        std::size_t j = i + 1;
-        while (j < text.size() && text[j] != '[' && !util::is_space(text[j])
-               && span_of[j] == span_of[i]) {
-            ++j;
+    };
+    music::for_each_chord_mark(all, words, [&](std::string_view chord) {
+        if (pending_chord) {
+            emit("", style_at(offset(chord) - 1));
         }
-        emit(text.substr(i, j - i), style_at(i));
-        i = j;
-    }
+        pending_chord = std::string(chord);
+    });
 
     if (pending_chord) {
         emit("", text.empty() ? k_plain : style_at(text.size() - 1));
