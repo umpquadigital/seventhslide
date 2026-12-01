@@ -10,9 +10,12 @@
 #include <QString>
 #include <QStringList>
 
+#include <filesystem>
+
 using seventhslide::render::ndi_api;
 using seventhslide::render::ndi_missing_message;
 using seventhslide::render::ndi_runtime_available;
+using seventhslide::render::ndi_runtime_candidates;
 using seventhslide::render::ndi_runtime_path;
 using seventhslide::render::ndi_runtime_refresh;
 using seventhslide::render::ndi_runtime_version;
@@ -64,6 +67,38 @@ TEST_CASE("NDI probe result is stable across calls and refresh", "[render][ndi]"
     const auto* a = ndi_api();
     const auto* b = ndi_api();
     REQUIRE(a == b);
+}
+
+TEST_CASE("The NDI runtime is looked for by whole paths, never from the current folder",
+          "[render][ndi]")
+{
+    seventhslide::test::ensure_qt_application();
+    // An installer's variable naming a relative folder would be looked in
+    // from wherever the app was started.
+    const bool had = qEnvironmentVariableIsSet("NDI_RUNTIME_DIR_V6");
+    const QByteArray before = qgetenv("NDI_RUNTIME_DIR_V6");
+    qputenv("NDI_RUNTIME_DIR_V6", "relative-ndi");
+    const QStringList candidates = ndi_runtime_candidates();
+    if (had) {
+        qputenv("NDI_RUNTIME_DIR_V6", before);
+    } else {
+        qunsetenv("NDI_RUNTIME_DIR_V6");
+    }
+
+    REQUIRE_FALSE(candidates.isEmpty());
+    for (const QString& candidate : candidates) {
+        INFO(candidate.toStdString());
+        CHECK_FALSE(candidate.startsWith(QStringLiteral("relative-ndi")));
+        const bool whole = std::filesystem::path(candidate.toStdU16String()).is_absolute();
+#if defined(_WIN32) || defined(__APPLE__)
+        // A bare name is looked for in the current folder too.
+        CHECK(whole);
+#else
+        // A bare name goes to the loader's own folders, which never include
+        // the current one.
+        CHECK((whole || !candidate.contains(QLatin1Char('/'))));
+#endif
+    }
 }
 
 TEST_CASE("NDI missing message names the install step", "[render][ndi]")

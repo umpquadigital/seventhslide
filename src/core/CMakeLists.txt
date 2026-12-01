@@ -40,6 +40,7 @@ add_library(seventhslide_core STATIC
     geom/shape_path.cpp
 
     platform/computer_name.cpp
+    platform/library_search.cpp
     platform/paths.cpp
     platform/tools.cpp
 
