@@ -650,6 +650,18 @@ std::vector<Scene> scenes()
                                  .isEmpty());
                      facade.mixer()->setShownTab(QStringLiteral("outputs"));
                  }});
+    // More stacks than the Audio Mixer has room for: its strips scroll, and
+    // the scroll bar sits under them.
+    s.push_back({"main_mixer_scrolled", [](F& facade, OperatorUi&, const L&) {
+                     for (const auto& [name, icon] : {std::pair{"Lobby", "info"},
+                                                      std::pair{"Lower Third", "titles"},
+                                                      std::pair{"Countdown", "clock"},
+                                                      std::pair{"Captions", "captions"}}) {
+                         REQUIRE(facade.stacks()
+                                     ->addStack(QString::fromUtf8(name), QString::fromUtf8(icon))
+                                     .isEmpty());
+                     }
+                 }});
     s.push_back({"main_library_hidden", [](F&, OperatorUi& ui, const L&) {
                      ui.dock_layout()->setShown(QStringLiteral("library"), false);
                  }});
