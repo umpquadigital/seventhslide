@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFile>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
 #include <QSettings>
@@ -109,7 +110,7 @@ AppUpdater::~AppUpdater()
         reply_->disconnect(this);
         reply_->abort();
     }
-    discard_part();
+    // A download still running is stopped by its own destructor, as a child.
     // An install still running is left to QProcess: it stops pkexec while
     // the password is still being asked for, and cannot stop apt-get or dnf
     // once they run as root, which then finish on their own.
@@ -416,35 +417,26 @@ void AppUpdater::download()
     clear_download_dir();
     downloaded_.reset();
     downloaded_path_.clear();
-    target_ = target;
-    part_ = std::make_unique<QFile>(path_text(dir / (file->name + ".part")));
-    if (!part_->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        part_.reset();
-        target_.reset();
-        const QString message = tr("Could not write to %1").arg(path_text(dir));
-        report(false, message);
-        emit downloadFinished(false, message);
-        return;
-    }
-    hash_ = std::make_unique<QCryptographicHash>(QCryptographicHash::Sha256);
-    cancelled_ = false;
-    write_failed_ = false;
     progress_ = 0.0;
     percent_ = -1;
     // GitHub's link sends the download on to where its files are kept: a
     // redirect to another host, over HTTPS still (Qt's default policy).
     const QUrl url = download_base_.isEmpty() ? QUrl(from_std(file->url))
                                               : download_base_.resolved(QUrl(from_std(file->name)));
-    QNetworkRequest request = github_request(url);
+    VerifiedDownload::Spec spec;
+    spec.request = github_request(url);
+    spec.part = dir / (file->name + ".part");
+    spec.target = dir / file->name;
+    spec.sha256 = file->sha256;
+    // More than GitHub said the file holds is not the file.
+    spec.max_bytes = file->size;
     // Long enough for a slow network, as long as something keeps arriving.
-    request.setTransferTimeout(60'000);
-    QNetworkReply* reply = network().get(request);
-    reply_ = reply;
+    spec.timeout = std::chrono::seconds(60);
+    download_ = new VerifiedDownload(network(), std::move(spec), this);
     const QString version = from_std(target.version.text());
-    connect(reply, &QNetworkReply::readyRead, this, [this, reply] { on_download_data(reply); });
-    connect(reply, &QNetworkReply::downloadProgress, this,
-            [this, reply, version](qint64 got, qint64 total) {
-                if (reply != reply_ || total <= 0) {
+    connect(download_, &VerifiedDownload::progress, this,
+            [this, version](qint64 got, qint64 total) {
+                if (total <= 0) {
                     return;
                 }
                 const int percent = static_cast<int>(got * 100 / total);
@@ -455,100 +447,58 @@ void AppUpdater::download()
                 progress_ = static_cast<double>(got) / static_cast<double>(total);
                 report(true, tr("Downloading SeventhSlide %1… %2%").arg(version).arg(percent));
             });
-    connect(reply, &QNetworkReply::finished, this, [this, reply] { on_download_done(reply); });
+    connect(download_, &VerifiedDownload::finished, this,
+            [this, target](VerifiedDownload::Outcome outcome, const QString& detail) {
+                on_download_done(target, outcome, detail);
+            });
     report(true, tr("Downloading SeventhSlide %1…").arg(version));
+    download_->start();
 }
 
 void AppUpdater::cancelDownload()
 {
-    if (downloading()) {
-        cancelled_ = true;
-        reply_->abort();
+    if (download_) {
+        download_->cancel();
     }
 }
 
-void AppUpdater::on_download_data(QNetworkReply* reply)
+void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcome outcome,
+                                  const QString& detail)
 {
-    // Data queued before a cancel arrives after it, when the reply is shut.
-    if (reply != reply_ || cancelled_ || !reply->isOpen()) {
-        return;
+    if (download_) {
+        download_->deleteLater();
     }
-    if (!write_chunk(reply->readAll())) {
-        reply->abort();
-    }
-}
-
-bool AppUpdater::write_chunk(const QByteArray& chunk)
-{
-    if (!part_ || !target_ || write_failed_) {
-        return false;
-    }
-    hash_->addData(chunk);
-    // More than GitHub said the file holds is not the file.
-    if (part_->write(chunk) != chunk.size()
-        || (target_->file.size > 0 && part_->size() > target_->file.size)) {
-        write_failed_ = true;
-        return false;
-    }
-    return true;
-}
-
-void AppUpdater::discard_part()
-{
-    if (part_) {
-        part_->remove();
-        part_.reset();
-    }
-}
-
-void AppUpdater::on_download_done(QNetworkReply* reply)
-{
-    reply->deleteLater();
-    if (reply != reply_ || !target_) {
-        return;
-    }
-    const Target target = *target_;
-    reply_ = nullptr;
-    // What arrived after the last readyRead; an aborted reply has nothing.
-    if (reply->error() == QNetworkReply::NoError && reply->bytesAvailable() > 0) {
-        write_chunk(reply->readAll());
-    }
-    target_.reset();
-    const auto fail = [this](const QString& message) {
-        discard_part();
-        hash_.reset();
+    download_ = nullptr;
+    using Outcome = VerifiedDownload::Outcome;
+    if (outcome != Outcome::saved) {
+        QString message;
+        switch (outcome) {
+        case Outcome::cancelled:
+            message = tr("The download was cancelled.");
+            break;
+        case Outcome::stopped:
+        case Outcome::timed_out:
+            message = tr("The download stopped: %1").arg(detail);
+            break;
+        case Outcome::not_saved:
+            message = tr("Could not save the download: %1").arg(detail);
+            break;
+        case Outcome::not_placed:
+            message = tr("Could not save the download in %1.").arg(path_text(download_dir()));
+            break;
+        case Outcome::mismatch:
+        case Outcome::saved:
+            message = tr("The download did not match the checksum GitHub published for it, so "
+                         "it was not kept.");
+            break;
+        }
         progress_ = 0.0;
         report(false, message);
         emit downloadFinished(false, message);
-    };
-    if (cancelled_) {
-        fail(tr("The download was cancelled."));
         return;
     }
-    if (write_failed_ && part_ && part_->error() != QFileDevice::NoError) {
-        fail(tr("Could not save the download: %1").arg(part_->errorString()));
-        return;
-    }
-    if (reply->error() != QNetworkReply::NoError && !write_failed_) {
-        fail(tr("The download stopped: %1").arg(reply->errorString()));
-        return;
-    }
-    part_->close();
-    if (write_failed_ || QString::fromLatin1(hash_->result().toHex()) != from_std(target.file.sha256)) {
-        fail(tr("The download did not match the checksum GitHub published for it, so it was "
-                "not kept."));
-        return;
-    }
-    const std::filesystem::path done = download_dir() / target.file.name;
-    QFile::remove(path_text(done));
-    if (!part_->rename(path_text(done))) {
-        fail(tr("Could not save the download: %1").arg(part_->errorString()));
-        return;
-    }
-    part_.reset();
-    hash_.reset();
     progress_ = 1.0;
-    downloaded_path_ = done;
+    downloaded_path_ = download_dir() / target.file.name;
     downloaded_ = target;
     const QString message = tr("SeventhSlide %1 is downloaded and ready to install.")
                                 .arg(from_std(target.version.text()));

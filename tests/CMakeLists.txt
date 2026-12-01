@@ -337,6 +337,7 @@ seventhslide_add_tests(app APP
         test_throttle.cpp
         test_thumb_caches.cpp
         test_tool_jobs.cpp
+        test_verified_download.cpp
         test_verse_editor.cpp
         test_video_with_sound.cpp
         test_web_pages.cpp

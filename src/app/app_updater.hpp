@@ -34,12 +34,12 @@
 // Seam: Qt Core + Qt Network + Qt Gui (QDesktopServices). Call on the GUI
 // thread.
 
+#include "verified_download.hpp"
+
 #include <seventhslide/update/releases.hpp>
 
 #include <QtQml/qqmlregistration.h>
-#include <QCryptographicHash>
 #include <QDateTime>
-#include <QFile>
 #include <QNetworkReply>
 #include <QObject>
 #include <QPointer>
@@ -51,7 +51,6 @@
 
 #include <chrono>
 #include <filesystem>
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -179,10 +178,13 @@ public:
     [[nodiscard]] QVariantList notes() const { return notes_; }
     [[nodiscard]] bool canDownload() const;
     [[nodiscard]] bool installCloses() const noexcept;
-    [[nodiscard]] bool busy() const noexcept { return reply_ != nullptr || installer_ != nullptr; }
+    [[nodiscard]] bool busy() const noexcept
+    {
+        return reply_ != nullptr || download_ != nullptr || installer_ != nullptr;
+    }
     [[nodiscard]] QString status() const { return status_; }
     [[nodiscard]] bool failed() const noexcept { return failed_; }
-    [[nodiscard]] bool downloading() const noexcept { return reply_ != nullptr && target_.has_value(); }
+    [[nodiscard]] bool downloading() const noexcept { return download_ != nullptr; }
     [[nodiscard]] double progress() const noexcept { return progress_; }
     [[nodiscard]] bool downloaded() const;
     [[nodiscard]] bool installed() const;
@@ -211,11 +213,8 @@ private:
     void on_timer();
     void fetch_releases();
     void on_releases(QNetworkReply* reply);
-    void on_download_data(QNetworkReply* reply);
-    /// Hash and write one piece of the download; false once it is not the
-    /// file (more than its size) or cannot be written.
-    bool write_chunk(const QByteArray& chunk);
-    void on_download_done(QNetworkReply* reply);
+    void on_download_done(const Target& target, VerifiedDownload::Outcome outcome,
+                          const QString& detail);
     void on_installer_done(int exit_code, QProcess::ExitStatus how);
     void on_installer_error(QProcess::ProcessError error);
     /// The offer from the releases last read, for ``channel`` now, and its
@@ -232,8 +231,6 @@ private:
     /// ``report``, then ``installFinished``.
     void finish_install(bool ok, const QString& message);
     QNetworkAccessManager& network();
-    /// The part-written download, removed.
-    void discard_part();
 
     update::Version running_;
     std::string package_file_;
@@ -246,14 +243,10 @@ private:
 
     QNetworkAccessManager* network_ = nullptr;
     QTimer timer_;
-    /// The check or the download under way.
+    /// The check under way.
     QPointer<QNetworkReply> reply_;
-    /// What the download under way is of.
-    std::optional<Target> target_;
-    bool cancelled_ = false;
-    bool write_failed_ = false;
-    std::unique_ptr<QFile> part_;
-    std::unique_ptr<QCryptographicHash> hash_;
+    /// The download under way.
+    QPointer<VerifiedDownload> download_;
     QPointer<QProcess> installer_;
 
     /// The releases the last check read.
