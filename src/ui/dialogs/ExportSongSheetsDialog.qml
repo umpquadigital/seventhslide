@@ -96,9 +96,6 @@ AppDialog {
     FormRow {
         Layout.fillWidth: true
         label: qsTr("Chords")
-        hint: root.offersChords ? qsTr("Over the words, in the key each song is played in.")
-                                : (root.songCount > 1 ? qsTr("These songs have no chords.")
-                                                      : qsTr("This song has no chords."))
         ToggleSwitch {
             objectName: "sheetChords"
             checked: root.offersChords && root.chords
@@ -111,8 +108,6 @@ AppDialog {
     FormRow {
         Layout.fillWidth: true
         label: qsTr("Verses")
-        hint: root.order === "listed" ? qsTr("Each verse once, in the order the verses list has them.")
-                                      : qsTr("In play order: a chorus is printed each time it is sung.")
         OptionField {
             objectName: "sheetOrder"
             implicitWidth: Style.fieldLongW
@@ -127,8 +122,6 @@ AppDialog {
         Layout.fillWidth: true
         visible: root.songCount > 1
         label: qsTr("Files")
-        hint: root.separate ? qsTr("A PDF named for each song, into a folder.")
-                            : qsTr("Each song starts on a new page.")
         SegmentedControl {
             objectName: "sheetFiles"
             options: [qsTr("One PDF"), qsTr("A PDF per song")]
