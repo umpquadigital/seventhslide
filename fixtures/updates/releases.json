@@ -95,6 +95,20 @@
         "updated_at": "2026-11-20T17:02:40Z",
         "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.5.0/SHA2-256SUMS",
         "digest": "sha256:bc1468208756df821e5bd8aff1622c71ea0779468ad2483df2809ec907ebc39f"
+      },
+      {
+        "url": "https://api.github.com/repos/umpquadigital/seventhslide/releases/assets/10020",
+        "id": 10020,
+        "name": "SHA2-256SUMS.sig",
+        "label": "",
+        "content_type": "application/octet-stream",
+        "state": "uploaded",
+        "size": 330,
+        "download_count": 0,
+        "created_at": "2026-11-20T17:02:11Z",
+        "updated_at": "2026-11-20T17:02:40Z",
+        "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.5.0/SHA2-256SUMS.sig",
+        "digest": "sha256:c4aec4103eb9b6adb442411ff48aeb7a9dc17b9382b3d09a6f9e4b130f04db86"
       }
     ],
     "body": "Not published yet."
@@ -194,6 +208,20 @@
         "updated_at": "2026-11-20T17:02:40Z",
         "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.3.0/SHA2-256SUMS",
         "digest": "sha256:1d5df3ee1a1c2525b42ff5225df9edf5e6bd285f2919cc4216926533cc4f836b"
+      },
+      {
+        "url": "https://api.github.com/repos/umpquadigital/seventhslide/releases/assets/10014",
+        "id": 10014,
+        "name": "SHA2-256SUMS.sig",
+        "label": "",
+        "content_type": "application/octet-stream",
+        "state": "uploaded",
+        "size": 330,
+        "download_count": 0,
+        "created_at": "2026-11-20T17:02:11Z",
+        "updated_at": "2026-11-20T17:02:40Z",
+        "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.3.0/SHA2-256SUMS.sig",
+        "digest": "sha256:ff78877a8d5f35f4bd75764e9345c7dec1da283c3e801515040e025f81d6c34c"
       }
     ],
     "body": "## What's Changed\n* Cues step through a slide one line at a time\n"
@@ -294,6 +322,20 @@
         "updated_at": "2026-11-20T17:02:40Z",
         "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/nightly/SHA2-256SUMS",
         "digest": "sha256:25588982975527b7ced3d3e9343d1ffccd7efd013be9e16c79547314d785f83f"
+      },
+      {
+        "url": "https://api.github.com/repos/umpquadigital/seventhslide/releases/assets/10028",
+        "id": 10028,
+        "name": "SHA2-256SUMS.sig",
+        "label": "",
+        "content_type": "application/octet-stream",
+        "state": "uploaded",
+        "size": 330,
+        "download_count": 0,
+        "created_at": "2026-11-20T17:02:11Z",
+        "updated_at": "2026-11-20T17:02:40Z",
+        "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/nightly/SHA2-256SUMS.sig",
+        "digest": "sha256:b5d50c982ec5913c8f86120f8c9134517711be7aad56ffaf44f8c18b474db96c"
       }
     ],
     "body": "Built from main every night."
@@ -394,6 +436,20 @@
         "updated_at": "2026-11-20T17:02:40Z",
         "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.4.0-beta.1/SHA2-256SUMS",
         "digest": "sha256:ce1b427d319604ed2f3047dd9d0fa7fd4ecf3c3a7ea58998862abfc7be545ff1"
+      },
+      {
+        "url": "https://api.github.com/repos/umpquadigital/seventhslide/releases/assets/10035",
+        "id": 10035,
+        "name": "SHA2-256SUMS.sig",
+        "label": "",
+        "content_type": "application/octet-stream",
+        "state": "uploaded",
+        "size": 330,
+        "download_count": 0,
+        "created_at": "2026-11-20T17:02:11Z",
+        "updated_at": "2026-11-20T17:02:40Z",
+        "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.4.0-beta.1/SHA2-256SUMS.sig",
+        "digest": "sha256:46e07a5aab04a99703455ef110631d239e0f628201f8ce99bc49b9c50fd09c39"
       }
     ],
     "body": "Try the new Updates & Tools page."
@@ -494,6 +550,20 @@
         "updated_at": "2026-11-20T17:02:40Z",
         "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.3.1/SHA2-256SUMS",
         "digest": "sha256:c4abf1a52c2f40a61a3b8d61e5696719c6c708550c82913c0e90e04aa16dbb9c"
+      },
+      {
+        "url": "https://api.github.com/repos/umpquadigital/seventhslide/releases/assets/10006",
+        "id": 10006,
+        "name": "SHA2-256SUMS.sig",
+        "label": "",
+        "content_type": "application/octet-stream",
+        "state": "uploaded",
+        "size": 330,
+        "download_count": 0,
+        "created_at": "2026-11-20T17:02:11Z",
+        "updated_at": "2026-11-20T17:02:40Z",
+        "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.3.1/SHA2-256SUMS.sig",
+        "digest": "sha256:3cd1969d78bc86cbfda1e99ba9d8a7ec4cce70fd03818c3c65e54f92f629cdcd"
       },
       {
         "url": "https://api.github.com/repos/umpquadigital/seventhslide/releases/assets/1007",
@@ -622,6 +692,20 @@
         "updated_at": "2026-11-20T17:02:40Z",
         "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.2.0/SHA2-256SUMS",
         "digest": "sha256:1c6353909b4e6688ecde6374c4b480e0de3ad20c163c19f686dc9a702a893a61"
+      },
+      {
+        "url": "https://api.github.com/repos/umpquadigital/seventhslide/releases/assets/10043",
+        "id": 10043,
+        "name": "SHA2-256SUMS.sig",
+        "label": "",
+        "content_type": "application/octet-stream",
+        "state": "uploaded",
+        "size": 330,
+        "download_count": 0,
+        "created_at": "2026-11-20T17:02:11Z",
+        "updated_at": "2026-11-20T17:02:40Z",
+        "browser_download_url": "https://github.com/umpquadigital/seventhslide/releases/download/v1.2.0/SHA2-256SUMS.sig",
+        "digest": "sha256:a24c29e67f57ef9d57b4098cfabd8b8ba923504d68661647c6b55835e491d688"
       }
     ],
     "body": "Moved."

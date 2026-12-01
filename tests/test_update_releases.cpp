@@ -1,10 +1,15 @@
 // SeventhSlide's own updates: versions, GitHub's list of releases, which
-// release is offered, the links that are trusted, and release notes as plain
-// text. fixtures/updates/releases.json is a reply as GitHub writes it.
+// release is offered, the links that are trusted, release notes as plain
+// text, and the signed checksums a download is held to.
+// fixtures/updates/releases.json is a reply as GitHub writes it.
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "signed_release.hpp"
+
+#include <seventhslide/update/release_key.hpp>
 #include <seventhslide/update/releases.hpp>
+#include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/util/read_file.hpp>
 #include <seventhslide/version.hpp>
 
@@ -123,25 +128,20 @@ TEST_CASE("GitHub's list of releases reads newest first, without drafts and stra
     CHECK(r.published_at == "2026-11-20T18:00:00Z");
     CHECK(r.notes.starts_with("<!-- Release notes"));
 
-    // The six files the release workflow makes. The file linked from
-    // another site, and the one whose upload did not finish, are left out.
-    REQUIRE(r.files.size() == 6);
+    // The six files the release workflow makes, and the checksums' signature.
+    // The file linked from another site, and the one whose upload did not
+    // finish, are left out.
+    REQUIRE(r.files.size() == 7);
+    CHECK(r.file("SHA2-256SUMS.sig") != nullptr);
     const ReleaseFile* deb = r.file("seventhslide-ubuntu-24.04-amd64.deb");
     REQUIRE(deb != nullptr);
     CHECK(deb->url
           == "https://github.com/umpquadigital/seventhslide/releases/download/v1.3.1/"
              "seventhslide-ubuntu-24.04-amd64.deb");
     CHECK(deb->size == 91234567);
-    CHECK(deb->sha256.size() == 64);
-    CHECK(deb->sha256.find_first_not_of("0123456789abcdef") == std::string::npos);
     CHECK(r.file("seventhslide-extra.zip") == nullptr);
     CHECK(r.file("SeventhSlide-Linux-arm64.deb") == nullptr);
     CHECK(r.file("seventhslide") == nullptr);
-
-    // A file GitHub reported no digest for keeps none.
-    const ReleaseFile* dmg = releases[2].file("SeventhSlide-macOS-arm64.dmg");
-    REQUIRE(dmg != nullptr);
-    CHECK(dmg->sha256.empty());
 }
 
 TEST_CASE("A reply that is not a list of releases is refused", "[update]")
@@ -159,7 +159,7 @@ TEST_CASE("A reply that is not a list of releases is refused", "[update]")
     CHECK(junk->empty());
 }
 
-TEST_CASE("A file must be named as its link names it, and carry a whole digest", "[update]")
+TEST_CASE("A file must be named as its link names it", "[update]")
 {
     const auto releases = parse_releases(R"([{
         "tag_name": "v2.0.0",
@@ -180,8 +180,7 @@ TEST_CASE("A file must be named as its link names it, and carry a whole digest",
     REQUIRE(releases->size() == 1);
     const Release& r = releases->front();
     REQUIRE(r.files.size() == 2);
-    CHECK(r.files[0].sha256.empty());
-    CHECK(r.files[1].sha256 == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789");
+    CHECK(r.files[0].name == "SeventhSlide-macOS-arm64.dmg");
     CHECK(r.files[1].size == 0);
 }
 
@@ -405,4 +404,51 @@ TEST_CASE("Each package is installed its own way", "[update]")
     CHECK(install_command(Installer::windows_setup, "/x/Setup.exe").empty());
     CHECK(install_command(Installer::disk_image, "/x/s.dmg").empty());
     CHECK(install_command(Installer::none, "/x/s").empty());
+}
+
+TEST_CASE("A release's checksums are taken only with the release key's signature for its version",
+          "[update]")
+{
+    const seventhslide::test::TestReleaseKey release_key;
+    const seventhslide::test::TestReleaseKey other_key;
+    const std::string deb_digest(64, 'a');
+    const std::string sums = deb_digest + "  seventhslide-ubuntu-24.04-amd64.deb\n"
+                             + std::string(64, 'b') + "  SeventhSlide-macOS-arm64.dmg\n";
+    const Version version = v("1.3.1");
+    CHECK(release_signature_comment(version) == "SeventhSlide 1.3.1");
+    CHECK(release_signature_comment(v("1.4.0-beta.1")) == "SeventhSlide 1.4.0-beta.1");
+
+    // Signed as tools/sign_release.py signs.
+    const std::string signature = release_key.sign(sums, "SeventhSlide 1.3.1");
+    const auto checksums = signed_checksums(sums, signature, release_key.key(), version);
+    REQUIRE(checksums);
+    CHECK(checksums->at("seventhslide-ubuntu-24.04-amd64.deb") == deb_digest);
+    CHECK(checksums->size() == 2);
+
+    // One byte of the checksums changed.
+    std::string altered = sums;
+    altered[0] = 'c';
+    CHECK_FALSE(signed_checksums(altered, signature, release_key.key(), version));
+    // No signature, or not one.
+    CHECK_FALSE(signed_checksums(sums, "", release_key.key(), version));
+    CHECK_FALSE(signed_checksums(sums, "<html>Not Found</html>", release_key.key(), version));
+    // Another key's.
+    CHECK_FALSE(signed_checksums(sums, other_key.sign(sums, "SeventhSlide 1.3.1"),
+                                 release_key.key(), version));
+    // An older release's checksums, published again as a newer version.
+    CHECK_FALSE(signed_checksums(sums, release_key.sign(sums, "SeventhSlide 1.3.0"),
+                                 release_key.key(), version));
+    // minisign's own comment, which names no version.
+    CHECK_FALSE(signed_checksums(sums, release_key.sign(sums, "timestamp:1 file:SHA2-256SUMS"),
+                                 release_key.key(), version));
+}
+
+TEST_CASE("The release key, once set, is a minisign public key", "[update]")
+{
+    // Empty until the owner makes it: a build without one does not check.
+    if (k_release_key.empty()) {
+        CHECK_FALSE(release_key());
+    } else {
+        CHECK(release_key());
+    }
 }

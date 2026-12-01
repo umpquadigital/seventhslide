@@ -74,20 +74,6 @@ std::strong_ordering compare_identifier(std::string_view a, std::string_view b)
     return a <=> b;
 }
 
-/// The lower-case hex of GitHub's ``sha256:<hex>`` digest, or empty.
-std::string sha256_of(std::string_view digest)
-{
-    constexpr std::string_view prefix = "sha256:";
-    if (!digest.starts_with(prefix)) {
-        return {};
-    }
-    digest.remove_prefix(prefix.size());
-    const bool hex = digest.size() == 64 && std::all_of(digest.begin(), digest.end(), [](char c) {
-                         return util::is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-                     });
-    return hex ? util::to_lower(digest) : std::string{};
-}
-
 std::int64_t size_of(const nlohmann::json& asset)
 {
     const auto* v = json::find(asset, "size");
@@ -407,7 +393,6 @@ std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
                 continue;
             }
             f.size = size_of(asset);
-            f.sha256 = sha256_of(json::str_or(asset, "digest"));
             r.files.push_back(std::move(f));
         }
         out.push_back(std::move(r));

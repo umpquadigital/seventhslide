@@ -24,8 +24,10 @@
 #include "service_item_model.hpp"
 #include "operator_ui.hpp"
 #include "sample_library.hpp"
+#include "signed_release.hpp"
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
 #include "theme_controller.hpp"
@@ -83,6 +85,28 @@ using seventhslide::test::OperatorUi;
 namespace {
 
 namespace fs = std::filesystem;
+
+/// The saved reply of GitHub's releases (fixtures/updates/releases.json),
+/// read by ``updates`` with the newer releases' checksums signed by a
+/// throwaway key it takes as the release key, so a check offers 1.3.1.
+void check_saved_releases(seventhslide::app::AppUpdater& updates)
+{
+    static const seventhslide::test::TestReleaseKey key;
+    static const seventhslide::test::TempDir release;
+    for (const std::string version : {"1.3.1", "1.4.0-beta.1"}) {
+        key.publish_sums(release.path / ("v" + version), version,
+                         {{"seventhslide-ubuntu-24.04-amd64.deb", std::string(64, '0')}});
+    }
+    updates.set_build(*seventhslide::update::parse_version("1.3.0"),
+                      "seventhslide-ubuntu-24.04-amd64.deb");
+    updates.set_release_key(key.key());
+    updates.set_download_base(
+        QUrl::fromLocalFile(QString::fromStdString(release.path.string()) + QStringLiteral("/")));
+    updates.set_releases_url(QUrl::fromLocalFile(QString::fromStdString(
+        (fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json").string())));
+    updates.checkNow();
+    REQUIRE(QTest::qWaitFor([&updates] { return updates.available(); }, 5000));
+}
 
 /// A camera for the shots, which have no NDI source to receive: a stage's
 /// look with the camera's name on it.
@@ -479,14 +503,7 @@ std::vector<Scene> scenes()
     // A newer release on GitHub, from the saved reply: Update available on
     // the bar.
     s.push_back({"main_update_available", [](F& facade, OperatorUi&, const L&) {
-                     seventhslide::app::AppUpdater& updates = *facade.updates();
-                     updates.set_build(*seventhslide::update::parse_version("1.3.0"),
-                                       "seventhslide-ubuntu-24.04-amd64.deb");
-                     updates.set_releases_url(QUrl::fromLocalFile(QString::fromStdString(
-                         (fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json")
-                             .string())));
-                     updates.checkNow();
-                     REQUIRE(QTest::qWaitFor([&updates] { return updates.available(); }, 5000));
+                     check_saved_releases(*facade.updates());
                  }});
     s.push_back({"main_songs_selected",[](F&, OperatorUi& ui, const L& lib) {
                      QObject* songs = component(ui, "SongsTab");
@@ -1571,14 +1588,7 @@ std::vector<Scene> scenes()
     // A newer release on GitHub, from the saved reply: its notes, and its
     // buttons beside them. The page's own tools are left as found.
     s.push_back({"settings_tools_update", [](F& facade, OperatorUi& ui, const L&) {
-                     seventhslide::app::AppUpdater& updates = *facade.updates();
-                     updates.set_build(*seventhslide::update::parse_version("1.3.0"),
-                                       "seventhslide-ubuntu-24.04-amd64.deb");
-                     updates.set_releases_url(QUrl::fromLocalFile(QString::fromStdString(
-                         (fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json")
-                             .string())));
-                     updates.checkNow();
-                     REQUIRE(QTest::qWaitFor([&updates] { return updates.available(); }, 5000));
+                     check_saved_releases(*facade.updates());
                      QObject* dialog = component(ui, "AppSettingsDialog");
                      call(dialog, "openDialog");
                      set(dialog, "tab", QStringLiteral("tools"));
