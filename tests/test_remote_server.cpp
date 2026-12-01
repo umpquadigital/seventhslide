@@ -1217,14 +1217,13 @@ TEST_CASE("RemoteServer: a sign-in body over 64 KiB is answered 413", "[remote][
 
 namespace {
 
-/// A connection to ``port`` on loopback, sent from ``from`` when given.
-/// False when it does not connect, or ``from`` cannot be sent from here.
-bool connect_raw(QTcpSocket& raw, quint16 port, const QHostAddress& from = {})
+/// A connection to ``port`` on ``loopback``: 127.0.0.1, or ::1, which the
+/// server counts as another address. False when it does not connect.
+bool connect_raw(QTcpSocket& raw,
+                 quint16 port,
+                 QHostAddress::SpecialAddress loopback = QHostAddress::LocalHost)
 {
-    if (!from.isNull() && !raw.bind(from)) {
-        return false;
-    }
-    raw.connectToHost(QHostAddress::LocalHost, port);
+    raw.connectToHost(QHostAddress(loopback), port);
     return raw.waitForConnected(4000);
 }
 
@@ -1316,33 +1315,52 @@ TEST_CASE("RemoteServer: past the connections it takes, one more is closed as it
 
 TEST_CASE("RemoteServer: one address holds only its share of the connections", "[remote][limits]")
 {
+    // Every computer has two loopback addresses that are two addresses to
+    // the server: 127.0.0.1 and ::1.
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.connections = 3;
-        l.http.connections_per_address = 2;
-    })));
-    QTcpSocket first;
-    QTcpSocket second;
-    QTcpSocket third;
-    REQUIRE(connect_raw(first, fx.server.port()));
-    REQUIRE(connect_raw(second, fx.server.port()));
-    CHECK(get_raw(second, "/api/hello").startsWith("HTTP/1.1 200"));
-    REQUIRE(connect_raw(third, fx.server.port()));
-    CHECK(get_raw(third, "/api/hello").isEmpty());
+    {
+        Fixture fx;
+        REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+            l.http.connections = 10;
+            l.http.connections_per_address = 2;
+        })));
+        QTcpSocket first;
+        QTcpSocket second;
+        QTcpSocket third;
+        REQUIRE(connect_raw(first, fx.server.port()));
+        REQUIRE(connect_raw(second, fx.server.port()));
+        CHECK(get_raw(second, "/api/hello").startsWith("HTTP/1.1 200"));
+        REQUIRE(connect_raw(third, fx.server.port()));
+        CHECK(get_raw(third, "/api/hello").isEmpty());
 
-    // Another address still gets in, and when all are taken, the address
-    // holding the most gives up its oldest.
-    QTcpSocket other;
-    if (!connect_raw(other, fx.server.port(), QHostAddress(QStringLiteral("127.0.0.2")))) {
-        SKIP("127.0.0.2 is not this computer's here");
+        // Another address still gets in.
+        QTcpSocket other;
+        if (!connect_raw(other, fx.server.port(), QHostAddress::LocalHostIPv6)) {
+            SKIP("This computer has no IPv6 loopback");
+        }
+        CHECK(get_raw(other, "/api/hello").startsWith("HTTP/1.1 200"));
     }
-    CHECK(get_raw(other, "/api/hello").startsWith("HTTP/1.1 200"));
-    QTcpSocket another;
-    REQUIRE(connect_raw(another, fx.server.port(), QHostAddress(QStringLiteral("127.0.0.3"))));
-    CHECK(get_raw(another, "/api/hello").startsWith("HTTP/1.1 200"));
-    CHECK(wait_until([&first] { return closed(first); }));
-    CHECK_FALSE(closed(second));
+    {
+        // When all are taken, the address holding the most gives up its
+        // oldest to one holding fewer.
+        Fixture fx;
+        REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+            l.http.connections = 3;
+            l.http.connections_per_address = 3;
+        })));
+        std::vector<std::unique_ptr<QTcpSocket>> held;
+        for (int i = 0; i < 3; ++i) {
+            held.push_back(std::make_unique<QTcpSocket>());
+            REQUIRE(connect_raw(*held.back(), fx.server.port()));
+            CHECK(get_raw(*held.back(), "/api/hello").startsWith("HTTP/1.1 200"));
+        }
+        QTcpSocket other;
+        REQUIRE(connect_raw(other, fx.server.port(), QHostAddress::LocalHostIPv6));
+        CHECK(get_raw(other, "/api/hello").startsWith("HTTP/1.1 200"));
+        CHECK(wait_until([&held] { return closed(*held[0]); }));
+        CHECK_FALSE(closed(*held[1]));
+        CHECK_FALSE(closed(*held[2]));
+    }
 }
 
 TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut off",
@@ -1351,28 +1369,40 @@ TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut 
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
-        l.http.answer_within = std::chrono::seconds(3);
+        l.http.answer_within = std::chrono::seconds(5);
     })));
 
     QTcpSocket raw;
     REQUIRE(connect_raw(raw, fx.server.port()));
     QByteArray in;
     QObject::connect(&raw, &QTcpSocket::readyRead, [&] { in += raw.readAll(); });
-    // A body announced and sent far past anything the remote takes. The
-    // network between holds a few MiB of it; the server takes a quarter of
-    // one.
-    constexpr qint64 sent = 64LL * 1024 * 1024;
+    // A body announced far past anything the remote takes, given to the
+    // system a piece at a time, each once the last has left: Windows takes
+    // a whole write of any size at once while its send buffer has room, so
+    // what it takes says nothing then. Piece by piece, the system takes what
+    // its buffers at both ends hold, a few MiB, and what the server reads.
+    constexpr qint64 announced = 256LL * 1024 * 1024;
+    constexpr qint64 piece = 1024 * 1024;
     raw.write("POST /api/auth HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: "
-              + QByteArray::number(sent) + "\r\n\r\n");
-    raw.write(QByteArray(sent, 'x'));
-    qint64 unsent = 0;
+              + QByteArray::number(announced) + "\r\n\r\n");
+    qint64 given = 0;
+    const auto feed = [&] {
+        while (given < announced && raw.bytesToWrite() < piece) {
+            raw.write(QByteArray(piece, 'x'));
+            given += piece;
+        }
+    };
+    QObject::connect(&raw, &QTcpSocket::bytesWritten, feed);
+    feed();
+    qint64 taken = 0;
     REQUIRE(wait_until([&] {
         if (!closed(raw)) {
-            unsent = raw.bytesToWrite();
+            taken = given - raw.bytesToWrite();
         }
         return closed(raw);
     }, 10'000));
-    CHECK(unsent > sent / 2);
+    // Read in full, it would all have gone.
+    CHECK(taken < announced / 2);
     CHECK(in.isEmpty());
 
     int status = 0;
