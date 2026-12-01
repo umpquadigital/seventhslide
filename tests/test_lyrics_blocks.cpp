@@ -339,6 +339,21 @@ TEST_CASE("labelled_verses splits lyrics the way the song editor edits them", "[
     }
 }
 
+TEST_CASE("A verse header's label runs to the first closing bracket, which must start the header's end",
+          "[parse][lyrics]")
+{
+    // Headers that never close, and labels that hold a ']', come before the
+    // real one.
+    std::string lyrics;
+    for (int i = 0; i < 2000; ++i) {
+        lyrics += "---[]\n---[x]y]---\n";
+    }
+    CHECK(labelled_verses(lyrics + "---[Verse:1]---\nWords\n")
+          == std::vector<LabelledVerse>{{"Verse:1", "Words"}});
+    CHECK(labelled_verses("---[a]---[Verse:2]---\nOne\n") == std::vector<LabelledVerse>{{"Verse:2", "One"}});
+    CHECK(labelled_verses("---[Verse:1]---No\n").size() == 1);
+}
+
 TEST_CASE("labelled_verses shows the verses playback plays", "[parse][lyrics]")
 {
     // The editor and the slide builder read one parse, so what is edited as a
