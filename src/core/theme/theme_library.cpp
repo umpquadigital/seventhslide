@@ -47,6 +47,14 @@ const AssetSlot* find_slot(std::string_view slot)
     return util::find_by(k_slots, slot, &AssetSlot::name);
 }
 
+/// ``style``'s address for ``slot``; empty when it holds none, or holds
+/// something that is not text (a synced style keeps its keys by name only).
+std::string slot_url(const nlohmann::json& style, const AssetSlot& slot)
+{
+    // The keys name string literals, so ``data()`` is NUL-terminated.
+    return json::str_or(style, slot.url_key.data());
+}
+
 std::filesystem::path theme_bg_dir(const std::filesystem::path& media_dir)
 {
     return media_dir / model::k_theme_backgrounds_subdir;
@@ -562,7 +570,7 @@ std::string theme_asset_url(const model::ThemeEntry& theme, std::string_view slo
     if (info == nullptr || !theme.style.is_object()) {
         return {};
     }
-    return theme.style.value(std::string(info->url_key), std::string{});
+    return slot_url(theme.style, *info);
 }
 
 std::string new_owned_asset_name(std::string_view theme_id,
@@ -610,9 +618,7 @@ void prune_unused_theme_assets(const model::ThemeEntry& theme,
         if (!only_slot.empty() && slot.name != only_slot) {
             continue;
         }
-        const std::string url = theme.style.is_object()
-                                    ? theme.style.value(std::string(slot.url_key), std::string{})
-                                    : std::string{};
+        const std::string url = slot_url(theme.style, slot);
         const std::string keep = url_owned_by(url, theme.id, slot.name)
                                      ? url.substr(k_theme_bg_url_prefix.size())
                                      : std::string{};
@@ -628,8 +634,9 @@ AssetSyncResult sync_theme_owned_assets(model::ThemeEntry& theme,
         return out;
     }
     for (const auto& slot : k_slots) {
-        auto url = util::trim(theme.style.value(std::string(slot.url_key), std::string{}));
-        if (theme.style.value(std::string(slot.url_key), std::string{}) != url) {
+        const auto stored = slot_url(theme.style, slot);
+        auto url = util::trim(stored);
+        if (stored != url) {
             theme.style[std::string(slot.url_key)] = url;
             out.changed = true;
         }
@@ -662,7 +669,7 @@ std::vector<std::string> shared_assets_not_here(const model::ThemeEntry& theme,
     }
     constexpr std::string_view k_static = "/static/";
     for (const auto& slot : k_slots) {
-        const auto url = util::trim(theme.style.value(std::string(slot.url_key), std::string{}));
+        const auto url = util::trim(slot_url(theme.style, slot));
         if (url.empty() || !needs_theme_asset_adopt(url, theme.id, slot.name)) {
             continue;
         }
