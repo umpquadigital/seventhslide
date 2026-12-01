@@ -1,9 +1,11 @@
 #include <seventhslide/parse/bible.hpp>
 
 #include "bible_readers.hpp"
+#include "xml_text_internal.hpp"
 
 #include <seventhslide/parse/xml_safe.hpp>
 #include <seventhslide/util/strings.hpp>
+#include <seventhslide/util/text_encoding.hpp>
 
 #include <pugixml.hpp>
 
@@ -23,12 +25,36 @@ namespace {
     return util::parse_leading_int(node.attribute(attr).value()).value_or(0);
 }
 
+/// A book's name: its own, else the name of the book its number names
+/// (Zefania's ``bnumber``), else "Book" and its number or its place in the
+/// file, so no two books are read as one.
+[[nodiscard]] std::string book_name(pugi::xml_node book, const char* name_attr, const char* number_attr, int place)
+{
+    if (const std::string_view name = book.attribute(name_attr).value(); !name.empty()) {
+        return std::string(name);
+    }
+    const int number = number_attr != nullptr ? attr_int(book, number_attr) : 0;
+    if (const auto canonical = canonical_book_name(number)) {
+        return std::string(*canonical);
+    }
+    return "Book " + std::to_string(number > 0 ? number : place);
+}
+
+/// A verse's text, markup and all (``<STYLE>``, Strong's numbers in
+/// ``<gr>``), without its notes and cross references; a line break is a
+/// space.
+[[nodiscard]] std::string verse_text(pugi::xml_node verse)
+{
+    return tidy_verse_text(xml_text(verse, {"NOTE", "XREF"}, {"BR"}, std::string_view(&k_gap, 1)));
+}
+
 [[nodiscard]] std::vector<model::BibleVerse> parse_bible_books(
     pugi::xml_node root,
     std::string_view book_tag,
     std::string_view chap_tag,
     std::string_view verse_tag,
     const char* book_attr,
+    const char* book_number_attr,
     const char* chap_attr,
     const char* verse_attr)
 {
@@ -37,15 +63,14 @@ namespace {
     // (one real Tyndale file has two 1 Corinthians 10:29) keeps both texts, in
     // reading order, under that number rather than dropping one.
     std::map<std::tuple<std::string, int, int>, std::size_t> seen;
+    int place = 0;
     for (pugi::xml_node b_node = root.first_child(); b_node;
          b_node = b_node.next_sibling()) {
         if (b_node.type() != pugi::node_element
             || xml_local_name(b_node.name()) != book_tag) {
             continue;
         }
-        const char* raw_book = b_node.attribute(book_attr).value();
-        const std::string b_name =
-            (raw_book && *raw_book) ? raw_book : "Unknown Book";
+        const std::string b_name = book_name(b_node, book_attr, book_number_attr, ++place);
         for (pugi::xml_node c_node = b_node.first_child(); c_node;
              c_node = c_node.next_sibling()) {
             if (c_node.type() != pugi::node_element
@@ -60,9 +85,7 @@ namespace {
                     continue;
                 }
                 const int v_num = attr_int(v_node, verse_attr);
-                // The verse element's own text only, not text of child elements.
-                const char* raw = v_node.child_value();
-                auto text = util::trim(raw ? raw : "");
+                auto text = verse_text(v_node);
                 if (text.empty()) {
                     continue;
                 }
@@ -118,33 +141,45 @@ namespace {
     const auto tag_lower = util::to_lower(xml_local_name(root.name()));
     if (tag == "XMLBIBLE") {
         out.verses = parse_bible_books(root, "BIBLEBOOK", "CHAPTER", "VERS",
-                                       "bname", "cnumber", "vnumber");
+                                       "bname", "bnumber", "cnumber", "vnumber");
     } else if (tag_lower == "bible") {
         out.verses =
-            parse_bible_books(root, "b", "c", "v", "n", "n", "n");
+            parse_bible_books(root, "b", "c", "v", "n", nullptr, "n", "n");
     } else {
         out.verses.clear();
     }
     return out;
 }
 
+/// Whether ``data`` is UTF-16 or UTF-32: it starts with their byte order
+/// mark, or with a NUL in its first character.
+[[nodiscard]] bool is_wide_text(std::string_view data) noexcept
+{
+    return data.starts_with("\xFE\xFF") || data.starts_with("\xFF\xFE")
+           || (data.size() >= 2 && (data[0] == '\0' || data[1] == '\0'));
+}
+
 [[nodiscard]] ParsedBible parse_bytes(std::string_view data)
 {
     reject_doctype<BibleXmlError>(data);
+    // UTF-16 and UTF-32 pugixml reads by their byte order mark, or by the NUL
+    // beside the first '<'; it reads UTF-8 as it is, or as its XML
+    // declaration says. Other bytes that are not UTF-8 are read as song files
+    // are (``util::decode_text``: Windows-1252).
+    std::string decoded;
+    auto encoding = pugi::encoding_auto;
+    if (!is_wide_text(data) && !util::is_valid_utf8(data)) {
+        decoded = util::decode_text(data);
+        data = decoded;
+        encoding = pugi::encoding_utf8;
+    }
     pugi::xml_document doc;
-    const auto load = [&](unsigned int options) {
-        const auto result = doc.load_buffer(data.data(), data.size(), options);
-        if (!result) {
-            throw BibleXmlError(std::string("Failed to parse XML: ")
-                                + result.description());
-        }
-    };
-    load(pugi::parse_default);
-    // OSIS marks words up (``<w>In</w> <w>the</w>``), so the spaces between
-    // elements are text too. The others keep the default: they read a verse's
-    // first text node, which would then be the whitespace before an element.
-    if (is_osis_root(doc.document_element())) {
-        load(pugi::parse_default | pugi::parse_ws_pcdata);
+    // Words are marked up (OSIS's ``<w>In</w> <w>the</w>``, Zefania's
+    // ``<gr>``), so the spaces between elements are text too.
+    const auto result =
+        doc.load_buffer(data.data(), data.size(), pugi::parse_default | pugi::parse_ws_pcdata, encoding);
+    if (!result) {
+        throw BibleXmlError(std::string("Failed to parse XML: ") + result.description());
     }
     reject_deep_nesting<BibleXmlError>(doc);
     return parse_document(doc);
@@ -435,6 +470,11 @@ std::optional<model::BibleRef> parse_bible_reference(
 
 ParsedBible parse_bible_file(const std::filesystem::path& path)
 {
+    std::error_code size_error;
+    if (const auto size = std::filesystem::file_size(path, size_error);
+        !size_error && size > k_max_bible_file_bytes) {
+        throw BibleXmlError("Failed to read the file: it is larger than any Bible");
+    }
     std::string bytes;
     try {
         bytes = read_file_bytes(path);

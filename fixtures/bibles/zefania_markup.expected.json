@@ -1,0 +1,36 @@
+{
+  "name": "Zefania Markup",
+  "copyright": "Public Domain",
+  "verses": [
+    {
+      "book": "Genesis",
+      "chapter": 1,
+      "verse": 1,
+      "text": "In the beginning God created the heaven and the earth."
+    },
+    {
+      "book": "Genesis",
+      "chapter": 1,
+      "verse": 2,
+      "text": "And the earth was without form, and void."
+    },
+    {
+      "book": "Exodus",
+      "chapter": 1,
+      "verse": 1,
+      "text": "Now these are the names of the children of Israel."
+    },
+    {
+      "book": "John",
+      "chapter": 3,
+      "verse": 16,
+      "text": "For God so loved the world, that he gave his only begotten Son."
+    },
+    {
+      "book": "Book 70",
+      "chapter": 1,
+      "verse": 1,
+      "text": "A book the canon does not number."
+    }
+  ]
+}
