@@ -1,5 +1,5 @@
 // Export: the ZIP writer, export file names, a content's stills, and
-// session.exporter end to end (images, song XML, media files).
+// session.exporter end to end (images, song XML, song sheets, media files).
 
 #include "session_facade_fixture.hpp"
 #include "test_temp_dir.hpp"
@@ -508,4 +508,60 @@ TEST_CASE("Export media files under their titles, a folder as a folder", "[expor
     for (const auto& entry : fs::recursive_directory_iterator(out.path)) {
         CHECK(entry.path().filename().string().front() != '.');
     }
+}
+
+TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[export][app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto first = two_verse_song();
+    const auto first_id = facade.song_repo()->insert(first);
+    auto second = two_verse_song();
+    second.title = "Chords: Here";
+    second.key = "G";
+    second.lyrics = "---[Verse:1]---\n[G]Amazing [D7]grace\n\n---[Chorus:1]---\n[C]How [G]sweet";
+    second.verse_order = "v1 c1 v1 c1";
+    const auto second_id = facade.song_repo()->insert(second);
+    const QVariantList ids{QVariant::fromValue<qint64>(first_id), QVariant::fromValue<qint64>(second_id)};
+    auto& exporter = *facade.exporter();
+
+    const auto choices = exporter.songSheetChoices(ids);
+    CHECK(choices.value(QStringLiteral("chords")).toBool());
+    CHECK(choices.value(QStringLiteral("arranged")).toBool());
+    CHECK(choices.value(QStringLiteral("arrangements")).toList().isEmpty());
+    CHECK_FALSE(exporter.songSheetChoices(QVariantList{QVariant::fromValue<qint64>(first_id)})
+                    .value(QStringLiteral("chords"))
+                    .toBool());
+
+    const QVariantMap options{{QStringLiteral("chords"), true}, {QStringLiteral("order"), QStringLiteral("arranged")}};
+    const auto one = wait_for_export(exporter, exporter.exportSongSheets(ids, options, url_of(tmp.path / "Songs")));
+    INFO(one.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
+    REQUIRE(one.value(QStringLiteral("ok")).toBool());
+    CHECK(one.value(QStringLiteral("count")).toInt() == 2);
+    // ".pdf" is added to a name without an extension; a page per song.
+    const auto pdf = read_file(tmp.path / "Songs.pdf");
+    CHECK(pdf.starts_with("%PDF-"));
+    std::size_t pages = 0;
+    for (auto at = pdf.find("/Type /Page"); at != std::string::npos; at = pdf.find("/Type /Page", at + 1)) {
+        pages += pdf.compare(at, 12, "/Type /Pages") != 0 ? 1 : 0;
+    }
+    CHECK(pages == 2);
+
+    auto separate = options;
+    separate.insert(QStringLiteral("separate"), true);
+    fs::create_directories(tmp.path / "each");
+    const auto each = wait_for_export(exporter, exporter.exportSongSheets(ids, separate, url_of(tmp.path / "each")));
+    REQUIRE(each.value(QStringLiteral("ok")).toBool());
+    CHECK(each.value(QStringLiteral("count")).toInt() == 2);
+    CHECK(read_file(tmp.path / "each" / "Test Song.pdf").starts_with("%PDF-"));
+    CHECK(read_file(tmp.path / "each" / "Chords. Here.pdf").starts_with("%PDF-"));
+    CHECK(std::distance(fs::directory_iterator(tmp.path / "each"), fs::directory_iterator{}) == 2);
+
+    // A folder that is not there is refused, and nothing is written.
+    const auto missing = wait_for_export(exporter,
+                                         exporter.exportSongSheets(ids, separate, url_of(tmp.path / "missing")));
+    CHECK_FALSE(missing.value(QStringLiteral("ok")).toBool());
+    CHECK_FALSE(fs::exists(tmp.path / "missing"));
 }

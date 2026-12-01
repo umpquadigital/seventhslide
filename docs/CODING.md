@@ -83,6 +83,7 @@ this in CI, so if you change the list, change it there and here together.
 10. `build`, `exchange` and `sync`.
     - `build` turns resolved themes and content into laid-out slides for
       every output: song, Bible and title-slide layout, and `build_slides`.
+      It also decides what a song's printed sheet holds (`song_sheet.hpp`).
     - `exchange` reads and writes Freeform files (`.ssff`, `.ssfb`) and
       service packages as `docs/FREEFORM_FILES.md` describes them
       (`bundle_io.hpp`). It also handles what a document becomes when it
@@ -422,7 +423,9 @@ on the GUI thread and do the slow work on a worker.
 
 An export paints a slide the way it plays (`session::still_frames`,
 `render::paint_still`) and writes archives with `util::ZipWriter`.
-`parse::write_song_xml` writes what `parse_song_xml` reads back.
+`parse::write_song_xml` writes what `parse_song_xml` reads back. A song sheet
+to print is `build::song_sheet`, painted as a PDF by `song_sheet_pdf.hpp`,
+which places its chords as the slides do (`layout::place_chord_items`).
 
 ### Windowing system access
 

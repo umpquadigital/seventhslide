@@ -181,6 +181,7 @@ add_library(seventhslide_core STATIC
     build/even_wrap.cpp
     build/slide_builder.cpp
     build/song_layout.cpp
+    build/song_sheet.cpp
     build/title_slides.cpp
 
     sync/admin_key.cpp

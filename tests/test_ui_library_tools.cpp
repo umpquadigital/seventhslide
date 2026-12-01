@@ -2253,7 +2253,7 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
         bool folders;
     };
     const std::vector<Expect> tabs{
-        {{"xml", "images"}, false}, {{"images", "file"}, true}, {{"images"}, false}, {{"files"}, true},
+        {{"xml", "images", "sheets"}, false}, {{"images", "file"}, true}, {{"images"}, false}, {{"files"}, true},
         {{"files"}, true},          {{"files"}, true},  {{}, true},          {{}, false},
     };
     for (int i = 0; i < static_cast<int>(tabs.size()); ++i) {
@@ -2298,6 +2298,57 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     CHECK(ask->property("open").toBool());
     CHECK(ask->property("fileTitle").toString() == QStringLiteral("Alpha"));
     REQUIRE(QMetaObject::invokeMethod(ask, "close"));
+
+    // Sheets to print ask whether to print chords, in which order and, for
+    // several songs, into how many files.
+    REQUIRE(QMetaObject::invokeMethod(songs, "exportChosen", Q_ARG(QVariant, QStringLiteral("sheets"))));
+    QTest::qWait(20);
+    QObject* sheets = qml_object(songs, "ExportSongSheetsDialog");
+    REQUIRE(sheets != nullptr);
+    CHECK(sheets->property("open").toBool());
+    CHECK(sheets->property("fileTitle").toString() == QStringLiteral("Alpha"));
+    CHECK(sheets->property("songCount").toInt() == 1);
+    QVariant options;
+    REQUIRE(QMetaObject::invokeMethod(sheets, "options", Q_RETURN_ARG(QVariant, options)));
+    const auto chosen = options.toMap();
+    CHECK(chosen.value(QStringLiteral("order")).toString() == QStringLiteral("listed"));
+    CHECK_FALSE(chosen.value(QStringLiteral("separate")).toBool());
+    REQUIRE(QMetaObject::invokeMethod(sheets, "close"));
+
+    // A song's arrangements: the one it plays now first, as its own play
+    // order; one without a name is the default. One picked by id is not kept
+    // for the next export.
+    const QVariantMap arranged{
+        {QStringLiteral("chords"), true},
+        {QStringLiteral("arranged"), true},
+        {QStringLiteral("arrangements"),
+         QVariantList{
+             QVariantMap{{QStringLiteral("id"), QStringLiteral("a1")}, {QStringLiteral("name"), QString()},
+                         {QStringLiteral("active"), false}},
+             QVariantMap{{QStringLiteral("id"), QStringLiteral("a2")}, {QStringLiteral("name"), QStringLiteral("Short")},
+                         {QStringLiteral("active"), true}},
+         }},
+    };
+    const auto open_arranged = [&] {
+        REQUIRE(QMetaObject::invokeMethod(sheets, "openFor", Q_ARG(QVariant, QStringLiteral("Alpha")),
+                                          Q_ARG(QVariant, QStringLiteral("Alpha")), Q_ARG(QVariant, arranged),
+                                          Q_ARG(QVariant, 1)));
+    };
+    open_arranged();
+    QStringList values;
+    QStringList labels;
+    for (const auto& option : sheets->property("orderOptions").toList()) {
+        values << option.toMap().value(QStringLiteral("value")).toString();
+        labels << option.toMap().value(QStringLiteral("label")).toString();
+    }
+    CHECK(values == QStringList{QStringLiteral("listed"), QStringLiteral("arranged:"), QStringLiteral("arranged:a1")});
+    CHECK(labels.at(1) == QStringLiteral("Arrangement: Short"));
+    CHECK(labels.at(2) == QStringLiteral("Arrangement: Default"));
+    sheets->setProperty("order", QStringLiteral("arranged:a1"));
+    REQUIRE(QMetaObject::invokeMethod(sheets, "close"));
+    open_arranged();
+    CHECK(sheets->property("order").toString() == QStringLiteral("arranged:"));
+    REQUIRE(QMetaObject::invokeMethod(sheets, "close"));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

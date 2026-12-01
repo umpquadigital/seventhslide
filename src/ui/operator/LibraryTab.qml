@@ -199,6 +199,11 @@ Item {
         acknowledge: true
     }
 
+    /// Say why an export could not start (``text``).
+    function tellExportError(text) {
+        exportError.ask(text)
+    }
+
     /// Say how something finished well, under ``title`` (an import's count
     /// and what it left out).
     function tellDone(title, text) {

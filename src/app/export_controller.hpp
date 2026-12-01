@@ -7,6 +7,8 @@
 //     every output (a folder each). A service exports its rows under its
 //     service themes; library content exports as it plays from the library.
 //   - Songs as OpenLyrics XML, a file per song, into a folder.
+//   - Songs as sheets to print (PDF): one file with each song from a new
+//     page, or a file per song into a folder (song_sheet_pdf.hpp).
 //   - Video, image and audio files back out of the library into a folder,
 //     named by their titles; a library folder becomes a folder.
 //   - Freeform items as a Freeform file (.ssff for one, .ssfb for several),
@@ -142,6 +144,23 @@ public:
                                             const QString& file);
     /// Library songs ``songIds`` as OpenLyrics files in ``folder``.
     Q_INVOKABLE qint64 exportSongXml(const QVariantList& songIds, const QString& folder);
+    /// Library songs ``songIds`` as sheets to print, in that order, under
+    /// ``options``: ``chords`` (bool: print the chords over the words),
+    /// ``order`` ("listed": each section once, as the verses list has them;
+    /// "arranged": as a play order plays them), ``arrangement`` (the
+    /// arrangement id "arranged" prints; "" for each song's own play order)
+    /// and ``separate`` (bool). One PDF at ``target`` with each song from a
+    /// new page; with ``separate``, a PDF per song into the folder ``target``.
+    Q_INVOKABLE qint64 exportSongSheets(const QVariantList& songIds,
+                                        const QVariantMap& options,
+                                        const QString& target);
+    /// What Export as sheets can offer for library songs ``songIds``:
+    /// ``chords`` (any of them has chords), ``arranged`` (any has a play
+    /// order) and ``arrangements`` (``[{id, name, active}]``: a single song's
+    /// arrangements, when it has more than one, ``active`` for the one it
+    /// plays now, whose order is the song's own; else empty);
+    /// ``error`` when the songs could not be read.
+    Q_INVOKABLE QVariantMap songSheetChoices(const QVariantList& songIds) const;
     /// Library files ``filenames`` of ``kind``, and folders ``folderIds`` with
     /// everything in them, copied into ``folder``.
     Q_INVOKABLE qint64 exportMediaFiles(seventhslide::app::MediaKindQml::Kind kind,

@@ -35,6 +35,7 @@ qt_add_qml_module(seventhslide_ui
         dialogs/SongImportDialog.qml
         dialogs/DownloadDialog.qml
         dialogs/ExportImagesDialog.qml
+        dialogs/ExportSongSheetsDialog.qml
         dialogs/FreeformImportDialog.qml
         dialogs/WebPageDialog.qml
         dialogs/AudioFileDialog.qml
