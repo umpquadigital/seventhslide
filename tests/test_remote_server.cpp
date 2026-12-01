@@ -550,14 +550,14 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote][R4]")
     http_get(fx.base() + "/api/library/songs", &status);
     REQUIRE(status == 401);
 
-    QByteArray body = http_post_json(fx.base() + "/api/auth", R"({"pin":"0000"})", &status);
-    REQUIRE(status == 401);
-
-    body = http_post_json(fx.base() + "/api/auth", R"({"pin":"4321"})", &status);
+    const QByteArray body = http_post_json(fx.base() + "/api/auth", R"({"pin":"4321"})", &status);
     REQUIRE(status == 200);
     const auto token = nlohmann::json::parse(body.toStdString())
                            .at("token").get<std::string>();
     REQUIRE_FALSE(token.empty());
+
+    http_post_json(fx.base() + "/api/auth", R"({"pin":"0000"})", &status);
+    REQUIRE(status == 401);
 
     http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
     REQUIRE(status == 200);
@@ -715,18 +715,46 @@ TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal
 TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal", "[remote][R4]")
 {
     seventhslide::test::ensure_qt_application();
-    Fixture fx;
-    REQUIRE(fx.listen(QStringLiteral("0123")));
-
     int status = 0;
+    // Each on a server of its own: a wrong PIN locks its sender out a while.
     for (const QByteArray& body : {QByteArray(R"({"pin":123})"), QByteArray("[]"),
                                   QByteArray("5"), QByteArray("{nope")}) {
+        Fixture fx;
+        REQUIRE(fx.listen(QStringLiteral("0123")));
+        INFO(body.toStdString());
         http_post_json(fx.base() + "/api/auth", body, &status);
         REQUIRE(status == 401);
+        // Still up.
+        http_get(fx.base() + "/api/hello", &status);
+        REQUIRE(status == 200);
     }
-    // Still up, and the real PIN (leading zero intact) still works.
+    // The real PIN, leading zero intact, works.
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("0123")));
     http_post_json(fx.base() + "/api/auth", R"({"pin":"0123"})", &status);
     REQUIRE(status == 200);
+}
+
+TEST_CASE("RemoteServer: a wrong PIN makes its sender wait before the next, and says how long",
+          "[remote][R4]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("2468")));
+
+    int status = 0;
+    http_post_json(fx.base() + "/api/auth", R"({"pin":"0000"})", &status);
+    REQUIRE(status == 401);
+    // Even the right PIN, straight after.
+    const QByteArray body = http_post_json(fx.base() + "/api/auth", R"({"pin":"2468"})", &status);
+    REQUIRE(status == 429);
+    CHECK(nlohmann::json::parse(body.toStdString()).at("retryAfter") == 1);
+    // Once the second has passed, it signs in.
+    REQUIRE(wait_until([&] {
+        http_post_json(fx.base() + "/api/auth", R"({"pin":"2468"})", &status);
+        return status != 429;
+    }, 4000));
+    CHECK(status == 200);
 }
 
 TEST_CASE("RemoteServer: a message or frame over 64 KiB closes the socket", "[remote][limits]")

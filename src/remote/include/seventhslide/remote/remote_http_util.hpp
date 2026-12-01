@@ -30,8 +30,6 @@ inline constexpr char k_cookie_name[] = "ss_remote";
 /// ``?token=`` query (browsers cannot set headers on a WebSocket handshake).
 [[nodiscard]] QString token_from(const QHttpServerRequest& request);
 
-[[nodiscard]] QString peer_of(const QHttpServerRequest& request);
-
 /// Whether the request may come from where it says: no ``Origin`` (not a
 /// browser), or an ``Origin`` naming the host and port it was sent to (a page
 /// this server served). A browser lets any page open a WebSocket anywhere, so
@@ -47,5 +45,16 @@ inline constexpr char k_cookie_name[] = "ss_remote";
 
 /// Loopback, link-local, RFC1918, CGNAT, and IPv6 unique-local.
 [[nodiscard]] bool is_private_address(const QHostAddress& address);
+
+/// The device ``address`` is, for the limits on connections: an IPv4
+/// address as itself (also as ``::ffff:``-mapped, as a port taking both
+/// shows it), an IPv6 one without its scope.
+[[nodiscard]] QString address_key(const QHostAddress& address);
+
+/// Who ``address`` counts as for wrong PINs: an IPv4 address as itself (also
+/// ``::ffff:``-mapped), an IPv6 one as its whole /64, in which a device can
+/// make itself any number of addresses. This is the link's rule for one
+/// source (link::same_source); a test holds the two together.
+[[nodiscard]] QString sender_key(const QHostAddress& address);
 
 } // namespace seventhslide::remote::http

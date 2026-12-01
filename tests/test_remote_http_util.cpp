@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/link/link.hpp>
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_server.hpp>
 
@@ -114,6 +115,41 @@ TEST_CASE("http::is_private_address fails closed on unusable addresses", "[remot
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QHostAddress::AnyIPv4)));
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QHostAddress::AnyIPv6)));
     REQUIRE_FALSE(http::is_private_address(QHostAddress(QStringLiteral("0.0.0.0"))));
+}
+
+TEST_CASE("The remote counts wrong PINs by the link's rule for one source", "[remote][http]")
+{
+    // An IPv4 address alone, an IPv6 one with its whole /64: sender_key must
+    // say two addresses are one exactly when link::same_source does.
+    const std::vector<const char*> addresses{
+        "10.0.0.1",         "10.0.0.2",           "::ffff:10.0.0.1",  "::ffff:10.0.0.2",
+        "192.168.1.20",     "::1",                "127.0.0.1",        "2a01:4f8:1:2::5",
+        "2a01:4f8:1:2:ffff:1:2:3", "2a01:4f8:1:3::5", "fd00:1:2:3::1", "fd00:1:2:3:abcd::9",
+        "fe80::1",          "fe80::2:3",          "fe80:0:0:1::1",
+    };
+    for (const char* a : addresses) {
+        for (const char* b : addresses) {
+            const QHostAddress x{QString::fromLatin1(a)};
+            const QHostAddress y{QString::fromLatin1(b)};
+            INFO(a << " and " << b);
+            CHECK((http::sender_key(x) == http::sender_key(y)) == seventhslide::link::same_source(x, y));
+        }
+    }
+}
+
+TEST_CASE("http::address_key is one device's address however it arrives", "[remote][http]")
+{
+    const auto key = [](const char* text) {
+        return http::address_key(QHostAddress(QString::fromLatin1(text)));
+    };
+    CHECK(key("::ffff:192.168.1.20") == key("192.168.1.20"));
+    CHECK(key("192.168.1.20") != key("192.168.1.21"));
+    // Unlike for wrong PINs, every IPv6 address is a device of its own: the
+    // phones on one network share its /64.
+    CHECK(key("fd00:1:2:3::1") != key("fd00:1:2:3::2"));
+    QHostAddress scoped(QStringLiteral("fe80::1"));
+    scoped.setScopeId(QStringLiteral("eth0"));
+    CHECK(http::address_key(scoped) == key("fe80::1"));
 }
 
 TEST_CASE("http::mime_for types every asset the remote ships", "[remote][http]")

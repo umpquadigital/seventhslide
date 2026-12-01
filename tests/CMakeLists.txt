@@ -358,8 +358,9 @@ seventhslide_add_tests(app APP
         test_ytdlp_updater.cpp
 )
 
-# The web remote's server, without the app, so the sanitizers run it.
-seventhslide_add_tests(remote LIBS SeventhSlide::remote SOURCES
+# The web remote's server, without the app, so the sanitizers run it. The link
+# is here for its rule of what counts as one source, which the remote shares.
+seventhslide_add_tests(remote LIBS SeventhSlide::remote SeventhSlide::link SOURCES
         test_remote_auth.cpp
         test_remote_http_util.cpp
         test_remote_protocol.cpp

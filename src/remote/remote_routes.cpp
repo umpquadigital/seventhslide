@@ -303,7 +303,7 @@ void RemoteServer::register_api_routes()
 
     add_api_route<Request>(
         *http_, "/api/auth", QHttpServerRequest::Method::Post, [this](Request request) {
-            const QString peer = http::peer_of(request);
+            const QHostAddress peer = request.remoteAddress();
             if (!peer_allowed(request)) {
                 return http::json_error("forbidden", Status::Forbidden);
             }

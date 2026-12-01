@@ -11,7 +11,14 @@ test('a wrong PIN is refused and the right one lets the device in', async ({ rem
   await expect(remote.gateError).toHaveText(/incorrect pin/i);
   await expect(remote.appRoot).toBeHidden();
 
-  await remote.signIn();
+  // A wrong PIN makes the device wait a second before the next: the right
+  // one is turned away until then.
+  await expect(async () => {
+    await remote.pin.fill(remote.app.fixture.pin);
+    await remote.connect.click();
+    await expect(remote.appRoot).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  await remote.waitForSnapshot();
   await expect(remote.gate).toBeHidden();
   // The app opens no service when it starts.
   await remote.expectService('');
@@ -24,12 +31,12 @@ test('a device stays signed in across a reload', async ({ remote }) => {
   await expect(remote.gate).toBeHidden();
 });
 
-test('repeated wrong PINs lock the device out for a while', async ({ remotePage: remote }) => {
-  // Five tries are free. The sixth wrong one locks the device out for a
-  // second (then two, four ...), so a seventh straight after is refused
-  // unseen, and the page says how long to wait.
+test('a wrong PIN makes the device wait before the next', async ({ remotePage: remote }) => {
+  // The first wrong PIN locks the device out for a second (then two, four
+  // ...), so a second straight after is refused unseen, and the page says
+  // how long to wait.
   const statuses = [];
-  for (let attempt = 1; attempt <= 9 && !statuses.includes(429); attempt += 1) {
+  for (let attempt = 1; attempt <= 3 && !statuses.includes(429); attempt += 1) {
     await remote.pin.fill('0000');
     const answer = remote.page.waitForResponse((res) => res.url().endsWith('/api/auth'));
     await remote.connect.click();
@@ -43,7 +50,7 @@ test('repeated wrong PINs lock the device out for a while', async ({ remotePage:
       await expect(remote.gateError).toHaveText(/incorrect pin/i);
     }
   }
-  expect(statuses).toEqual([401, 401, 401, 401, 401, 401, 429]);
+  expect(statuses).toEqual([401, 429]);
   await expect(remote.appRoot).toBeHidden();
 });
 

@@ -7,6 +7,9 @@
 #include <QUrl>
 #include <QUrlQuery>
 
+#include <algorithm>
+#include <iterator>
+
 namespace seventhslide::remote::http {
 
 QByteArray mime_for(const QString& path)
@@ -59,11 +62,6 @@ QString token_from(const QHttpServerRequest& request)
         return from_query;
     }
     return {};
-}
-
-QString peer_of(const QHttpServerRequest& request)
-{
-    return request.remoteAddress().toString();
 }
 
 bool same_origin(const QHttpServerRequest& request)
@@ -136,6 +134,36 @@ bool is_private_address(const QHostAddress& address)
     };
     return within("10.0.0.0", 8) || within("172.16.0.0", 12)
         || within("192.168.0.0", 16) || within("100.64.0.0", 10);
+}
+
+namespace {
+
+/// ``address`` as IPv4 when it is an IPv4 address mapped into IPv6.
+QHostAddress unmapped(const QHostAddress& address)
+{
+    bool v4 = false;
+    const QHostAddress mapped(address.toIPv4Address(&v4));
+    return v4 ? mapped : address;
+}
+
+} // namespace
+
+QString address_key(const QHostAddress& address)
+{
+    QHostAddress plain = unmapped(address);
+    plain.setScopeId({});
+    return plain.toString();
+}
+
+QString sender_key(const QHostAddress& address)
+{
+    const QHostAddress plain = unmapped(address);
+    if (plain.protocol() != QAbstractSocket::IPv6Protocol) {
+        return plain.toString();
+    }
+    Q_IPV6ADDR network = plain.toIPv6Address();
+    std::fill(std::begin(network.c) + 8, std::end(network.c), quint8{0});
+    return QHostAddress(network).toString() + QStringLiteral("/64");
 }
 
 } // namespace seventhslide::remote::http

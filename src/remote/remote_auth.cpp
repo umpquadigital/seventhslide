@@ -1,9 +1,14 @@
 #include <seventhslide/remote/remote_auth.hpp>
 
+#include <seventhslide/remote/remote_http_util.hpp>
+
 #include <QCryptographicHash>
+#include <QHostAddress>
 #include <QRandomGenerator>
 
 #include <algorithm>
+#include <iterator>
+#include <utility>
 
 namespace seventhslide::remote {
 
@@ -29,17 +34,30 @@ bool constant_time_equal(const QByteArray& a, const QByteArray& b)
     return diff == 0;
 }
 
+/// Whole seconds from ``now`` until ``until``, rounded up: a wait with part
+/// of a second left still holds, and still tells the client to wait.
+qint64 seconds_until(Auth::Clock::time_point until, Auth::Clock::time_point now)
+{
+    return until > now ? std::chrono::ceil<std::chrono::seconds>(until - now).count() : 0;
+}
+
 } // namespace
 
-void Auth::set_pin(const QString& pin)
+Auth::Auth(std::function<Clock::time_point()> now)
+    : now_(std::move(now))
+{
+}
+
+bool Auth::set_pin(const QString& pin)
 {
     const QString next = pin.trimmed();
     if (next == pin_) {
-        return;
+        return false;
     }
     pin_ = next;
     // A PIN change must not leave previously-admitted devices connected.
     clear_tokens();
+    return true;
 }
 
 bool Auth::check_pin(const QString& candidate) const
@@ -91,44 +109,72 @@ void Auth::clear_tokens()
     tokens_.clear();
 }
 
-bool Auth::allow_attempt(const QString& peer) const
+bool Auth::allow_attempt(const QHostAddress& peer) const
 {
     return lockout_remaining(peer) == 0;
 }
 
-qint64 Auth::lockout_remaining(const QString& peer) const
+qint64 Auth::lockout_remaining(const QHostAddress& peer) const
 {
-    const auto it = attempts_.constFind(peer);
-    if (it == attempts_.cend() || !it->locked_until.isValid()) {
-        return 0;
+    const Clock::time_point now = now_();
+    Clock::time_point until = all_wait_until(now);
+    if (const auto it = attempts_.constFind(http::sender_key(peer)); it != attempts_.cend()) {
+        until = std::max(until, it->locked_until);
     }
-    // Whole seconds, rounded up: a lockout with part of a second left still
-    // holds, and still tells the client to wait.
-    const qint64 left_ms = QDateTime::currentDateTimeUtc().msecsTo(it->locked_until);
-    return left_ms > 0 ? (left_ms + 999) / 1000 : 0;
+    return seconds_until(until, now);
 }
 
-void Auth::note_failure(const QString& peer)
+Auth::Clock::time_point Auth::all_wait_until(Clock::time_point now) const
 {
-    Attempts& a = attempts_[peer];
+    // failures_ is oldest first. A window is full while it holds its
+    // allowance; it has room again once the oldest of the newest
+    // ``allowance`` failures leaves it.
+    const auto window_frees = [this, now](std::chrono::seconds window, int allowance) {
+        const auto first_in = std::find_if(failures_.begin(), failures_.end(),
+                                           [&](Clock::time_point t) { return t > now - window; });
+        const auto in_window = std::distance(first_in, failures_.end());
+        if (in_window < allowance) {
+            return now;
+        }
+        return *(failures_.end() - allowance) + window;
+    };
+    return std::max(window_frees(std::chrono::minutes(1), k_failures_per_minute),
+                    window_frees(std::chrono::hours(1), k_failures_per_hour));
+}
+
+void Auth::forget(Clock::time_point now)
+{
+    while (!failures_.empty() && failures_.front() <= now - std::chrono::hours(1)) {
+        failures_.pop_front();
+    }
+    for (auto it = attempts_.begin(); it != attempts_.end();) {
+        if (it->last_failure <= now - k_forget_after && it->locked_until <= now) {
+            it = attempts_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void Auth::note_failure(const QHostAddress& peer)
+{
+    const Clock::time_point now = now_();
+    forget(now);
+    failures_.push_back(now);
+    Attempts& a = attempts_[http::sender_key(peer)];
     ++a.failures;
-    if (a.failures <= k_free_attempts) {
-        return;
+    a.last_failure = now;
+    // One second after the first wrong PIN, doubling with each after it.
+    std::chrono::seconds wait{1};
+    for (int i = 1; i < a.failures && wait < k_max_lockout; ++i) {
+        wait *= 2;
     }
-    // Doubling backoff once the free attempts are spent. A four-digit PIN is
-    // trivially brute-forceable without this.
-    const int over = a.failures - k_free_attempts;
-    qint64 seconds = 1;
-    for (int i = 1; i < over && seconds < k_max_lockout_seconds; ++i) {
-        seconds *= 2;
-    }
-    a.locked_until = QDateTime::currentDateTimeUtc().addSecs(
-        std::min(seconds, k_max_lockout_seconds));
+    a.locked_until = now + std::min(wait, k_max_lockout);
 }
 
-void Auth::note_success(const QString& peer)
+void Auth::note_success(const QHostAddress& peer)
 {
-    attempts_.remove(peer);
+    attempts_.remove(http::sender_key(peer));
 }
 
 } // namespace seventhslide::remote
