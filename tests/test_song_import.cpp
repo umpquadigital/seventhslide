@@ -314,6 +314,25 @@ TEST_CASE("ChordPro sections, repeats and metadata", "[parse][song_import]")
     CHECK(imported.warnings == std::vector<std::string>{"Dropped tabs and chord grids"});
 }
 
+TEST_CASE("A ChordPro {meta} sets the one field it names, and never another {meta}",
+          "[parse][song_import]")
+{
+    std::string nested = "{meta: ";
+    for (int i = 0; i < 100000; ++i) {
+        nested += "meta ";
+    }
+    nested += "artist Someone}\n";
+    const auto file = read_song_bytes(
+        "x.cho", "{meta: title Named}\n{meta: composer Wallis Willis}\n" + nested
+                     + "{meta: meta copyright Twice}\n{meta: lonely}\n[G]Words\n");
+    REQUIRE(file.songs.size() == 1);
+    const auto& song = file.songs[0].song;
+    CHECK(song.title == "Named");
+    CHECK(song.copyright.empty());
+    REQUIRE(song.authors.size() == 1);
+    CHECK(song.authors[0].name == "Wallis Willis");
+}
+
 TEST_CASE("ChordPro's capo and transpose set how the song is played", "[parse][song_import]")
 {
     const auto file = read_song_bytes(
