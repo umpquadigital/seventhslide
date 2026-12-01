@@ -5,8 +5,10 @@ A release is tagged ``v`` and the project version (``v1.3.0``); a pre-release
 adds a label after a dash (``v1.3.0-beta.2``), which becomes
 SEVENTHSLIDE_VERSION_LABEL. A tag whose numbers are not the project's is
 refused, so the version is changed in CMakeLists.txt first, not only in the
-tag. Without a tag (a release workflow started by hand on a branch), the
-project version is built as it is.
+tag. A tag is refused too while the release key's public half is not in
+src/core/include/seventhslide/update/release_key.hpp as a minisign public key:
+a build without it checks for no updates. Without a tag (a release workflow
+started by hand on a branch), the project version is built as it is.
 
 Prints ``name=value`` lines, as $GITHUB_OUTPUT takes them:
 
@@ -21,6 +23,8 @@ Prints ``name=value`` lines, as $GITHUB_OUTPUT takes them:
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import pathlib
 import re
 import sys
@@ -30,6 +34,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The project() call's VERSION, the version's only home.
 PROJECT_VERSION = re.compile(r"^project\(SeventhSlide\s.*?^\s*VERSION\s+(\d+\.\d+\.\d+)\s*$",
                              re.MULTILINE | re.DOTALL)
+# The release key's public half, the app's only home for it.
+RELEASE_KEY_FILE = ROOT / "src" / "core" / "include" / "seventhslide" / "update" / "release_key.hpp"
+RELEASE_KEY = re.compile(r'k_release_key\s*=\s*"([^"]*)"')
 # v1.3.0 or v1.3.0-beta.2: the label letters, digits and dots, as CMakeLists.txt
 # takes it.
 TAG = re.compile(r"^v(\d+\.\d+\.\d+)(?:-([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?$")
@@ -40,6 +47,23 @@ def project_version(cmake_text: str) -> str:
     if not match:
         raise ValueError("CMakeLists.txt has no project(SeventhSlide VERSION x.y.z)")
     return match.group(1)
+
+
+def check_release_key(header_text: str) -> None:
+    """Refuse a release_key.hpp whose key is not a minisign public key's line."""
+    match = RELEASE_KEY.search(header_text)
+    if not match or not match.group(1):
+        raise ValueError(f"{RELEASE_KEY_FILE.relative_to(ROOT)} has no release key: a release "
+                         "built now would check for no updates (docs/BUILDING.md, "
+                         "\"Signing a release\")")
+    try:
+        key = base64.b64decode(match.group(1), validate=True)
+    except binascii.Error:
+        key = b""
+    # "Ed", the key's 8-byte id, the 32-byte Ed25519 key.
+    if len(key) != 42 or not key.startswith(b"Ed"):
+        raise ValueError(f"the release key in {RELEASE_KEY_FILE.relative_to(ROOT)} is not a "
+                         "minisign public key's line (tools/sign_release.py public-key prints it)")
 
 
 def release(tag: str | None, version: str) -> dict[str, str]:
@@ -68,6 +92,8 @@ def main() -> int:
     try:
         version = project_version((ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))
         out = release(args.tag, version)
+        if args.tag is not None:
+            check_release_key(RELEASE_KEY_FILE.read_text(encoding="utf-8"))
     except ValueError as error:
         print(f"release_version: {error}", file=sys.stderr)
         return 1
