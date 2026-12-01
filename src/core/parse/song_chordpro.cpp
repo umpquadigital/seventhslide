@@ -54,6 +54,21 @@ struct Directive {
     return d;
 }
 
+/// The field ``{meta: name value}`` sets; nullopt when it names none. A
+/// field is never "meta" itself, so a line nests no deeper than once.
+[[nodiscard]] std::optional<Directive> meta_field(std::string_view value)
+{
+    const auto space = value.find_first_of(" \t");
+    if (space == std::string_view::npos) {
+        return std::nullopt;
+    }
+    Directive field{util::to_lower(value.substr(0, space)), util::trim(value.substr(space + 1))};
+    if (field.name == "meta") {
+        return std::nullopt;
+    }
+    return field;
+}
+
 [[nodiscard]] bool is_any(std::string_view name, std::initializer_list<std::string_view> names)
 {
     return std::find(names.begin(), names.end(), name) != names.end();
@@ -195,6 +210,12 @@ public:
             builder_.slide_break();
             return;
         }
+        if (d.name == "meta") {
+            if (const auto field = meta_field(d.value)) {
+                metadata(field->name, field->value);
+            }
+            return;
+        }
         metadata(d.name, d.value);
     }
 
@@ -277,13 +298,6 @@ private:
     {
         model::Song& song = imported_.song;
         if (value.empty()) {
-            return;
-        }
-        if (name == "meta") {
-            const auto space = value.find_first_of(" \t");
-            if (space != std::string::npos) {
-                metadata(util::to_lower(value.substr(0, space)), util::trim(value.substr(space + 1)));
-            }
             return;
         }
         if (is_any(name, {"title", "t"})) {
