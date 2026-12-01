@@ -48,8 +48,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # shell: bash is bash -eo pipefail, so the check's refusal fails the
+      # step through the pipe to tee; the default shell (bash -e) would not.
       - name: Version
         id: version
+        shell: bash
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             python3 tools/release_version.py --tag "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
