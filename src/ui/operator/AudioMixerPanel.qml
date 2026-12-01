@@ -53,7 +53,13 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 model: !root.mixer ? null : (root.outputsTab ? root.mixer.outputs : root.mixer.stacks)
-                ScrollBar.horizontal: AppScrollBar {}
+                // No gap above the bar: the strips' hairlines run down to it,
+                // and only a strip's own bottom margin sits between its
+                // buttons and the bar, as above the panel's edge while the
+                // bar is hidden.
+                ScrollBar.horizontal: AppScrollBar {
+                    contentGap: 0
+                }
                 // The strip's other properties are the model's roles.
                 delegate: MixerStrip {
                     height: strips.height - Style.scrollGutterH(strips)
