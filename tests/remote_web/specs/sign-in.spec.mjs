@@ -25,6 +25,29 @@ test('a wrong PIN is refused and the right one lets the device in', async ({ rem
   await expect(remote.serviceList).toBeEmpty();
 });
 
+test('signing in keeps no token in the page or in the socket\'s address', async ({ remotePage: remote }) => {
+  // The browser holds the token in an HttpOnly cookie, where no script on
+  // the page can read it, and sends it with the socket's upgrade.
+  const urls = [];
+  remote.page.on('websocket', (ws) => urls.push(ws.url()));
+  await remote.signIn();
+  expect(urls.length).toBeGreaterThan(0);
+  for (const url of urls) expect(new URL(url).searchParams.has('token')).toBe(false);
+  expect(await remote.page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  expect(await remote.page.evaluate(() => document.cookie)).toBe('');
+  await expect.poll(() => remote.openSockets()).toBe(1);
+});
+
+test('a sign-in that cannot reach the computer says so', async ({ remotePage: remote }) => {
+  await remote.page.route(/\/api\/auth$/, (route) => route.abort('connectionrefused'), { times: 1 });
+  await remote.pin.fill(remote.app.fixture.pin);
+  await remote.connect.click();
+  await expect(remote.gateError).toHaveText('Cannot reach SeventhSlide.');
+  await expect(remote.appRoot).toBeHidden();
+  // Once it answers again, the same PIN signs in.
+  await remote.signIn();
+});
+
 test('a device stays signed in across a reload', async ({ remote }) => {
   await remote.page.reload();
   await remote.waitForSnapshot();
