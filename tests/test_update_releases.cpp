@@ -388,6 +388,31 @@ TEST_CASE("Release notes keep no Markdown, and the repository's links read short
     }
 }
 
+TEST_CASE("A link's text in release notes is read as a line of its own, however deep", "[update]")
+{
+    const auto text = [](std::string_view markdown) {
+        const auto b = blocks(markdown);
+        return b.size() == 1 ? b.front().text : std::string("<") + std::to_string(b.size()) + " blocks>";
+    };
+    CHECK(text("[a [b [c](x) d](y) e](z) f") == "a b c d e f");
+    CHECK(text("[see <https://a.b> and **c**](u) done") == "see https://a.b and c done");
+    // Nothing in a link's text reaches past it.
+    CHECK(text("[a <https://x](u)> b") == "a <https://x> b");
+    CHECK(text("[a [b](c](u)) d") == "a [b](c) d");
+    CHECK(text("[a \\](u) b") == "a \\ b");
+    CHECK(text("![a [b](c)](u) d") == "d");
+
+    std::string nested;
+    for (int i = 0; i < 1000; ++i) {
+        nested += "[";
+    }
+    nested += "deep";
+    for (int i = 0; i < 1000; ++i) {
+        nested += "](u)";
+    }
+    CHECK(text(nested) == "deep");
+}
+
 TEST_CASE("Each package is installed its own way", "[update]")
 {
     CHECK(installer_for("SeventhSlide-Windows-x64-Setup.exe") == Installer::windows_setup);
