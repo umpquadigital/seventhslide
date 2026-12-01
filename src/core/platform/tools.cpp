@@ -27,6 +27,24 @@ std::optional<fs::path> executable_in(const fs::path& dir,
     return candidate;
 }
 
+/// ``entry`` names a folder by its whole path on ``platform_id``: from ``/``,
+/// or on Windows from a drive's root (``C:\``, ``C:/``) or a share
+/// (``\\server\share``). A relative one would be looked in from wherever the
+/// app happens to be running.
+bool is_absolute_dir(std::string_view entry, std::string_view platform_id)
+{
+    if (platform_id != k_windows) {
+        return entry.starts_with('/');
+    }
+    const auto is_slash = [](char c) { return c == '\\' || c == '/'; };
+    const bool drive = entry.size() >= 3
+                       && ((entry[0] >= 'A' && entry[0] <= 'Z') || (entry[0] >= 'a' && entry[0] <= 'z'))
+                       && entry[1] == ':' && is_slash(entry[2]);
+    const bool share = entry.size() >= 3 && entry[0] == '\\' && entry[1] == '\\'
+                       && !is_slash(entry[2]);
+    return drive || share;
+}
+
 std::string_view first_word(std::string_view s)
 {
     s = util::trim_view(s);
@@ -111,7 +129,7 @@ std::vector<fs::path> split_path_env(std::string_view value, std::string_view pl
     while (!value.empty()) {
         const auto end = value.find(separator);
         const std::string_view entry = value.substr(0, end);
-        if (!entry.empty()) {
+        if (is_absolute_dir(entry, platform_id)) {
             dirs.emplace_back(std::string{entry});
         }
         if (end == std::string_view::npos) {
