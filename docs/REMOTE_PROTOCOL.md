@@ -80,12 +80,15 @@ The client can present the token in any of these ways:
 A token is valid for 12 hours. Changing the PIN invalidates every token
 immediately.
 
-A wrong PIN gets `401`. Failed attempts are rate-limited per client address.
-The first five failures are free. After that, the address is locked out for a
-period that starts at 1 second and doubles with each further failure, up to 15
-minutes. While locked out, `POST /api/auth` answers `429` with a `retryAfter`
-field giving the number of seconds to wait. A request body larger than 64 KiB
-is refused with `413` without being parsed.
+A wrong PIN gets `401`, and its sender must wait before it tries again: 1
+second after its first wrong PIN, twice as long after each one after that, up
+to 15 minutes. A sender is an IPv4 address, or a whole IPv6 /64 network. It is
+forgotten an hour after its last wrong PIN, and at once when it signs in. All
+senders together may send at most 20 wrong PINs a minute and 100 an hour;
+past either, every sender waits. While a sender waits, `POST /api/auth`
+answers `429`, without looking at the PIN, with a `retryAfter` field giving
+the number of seconds to wait. A request body larger than 64 KiB is refused
+with `413` without being parsed.
 
 An open WebSocket is closed when the token it was opened with ends, either by
 expiring or because the PIN changed. If the client then reconnects and is
