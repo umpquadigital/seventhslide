@@ -3,12 +3,14 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/util/atomic_file.hpp>
+#include <seventhslide/util/read_file.hpp>
 
 #include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -394,3 +396,21 @@ TEST_CASE("remove_old_temps can sweep one folder and none under it", "[util][ato
     CHECK_FALSE(fs::exists(dir.path / "machine.json.999999999-3.tmp"));
     CHECK(fs::exists(under / "library.json.999999999-4.tmp"));
 }
+
+#if defined(_WIN32)
+TEST_CASE("A file another program holds a moment is read once it lets go", "[util][atomic_file]")
+{
+    TempDir dir;
+    const auto file = dir.path / "0000000001.json";
+    REQUIRE(write_file_atomically(file, "entry"));
+    // Held as a virus scanner may hold a file it looks at: shared with no one.
+    HANDLE held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(held != INVALID_HANDLE_VALUE);
+    std::optional<std::string> read;
+    std::thread reader([&] { read = seventhslide::util::read_file(file); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CloseHandle(held);
+    reader.join();
+    CHECK(read == std::optional<std::string>("entry"));
+}
+#endif
