@@ -7,9 +7,15 @@
 // needed), from the latest release. A check fetches the release's
 // SHA2-256SUMS and compares the digest listed for that build with the copy
 // the app has; the same digest means up to date, and no other request is
-// made. A new build is downloaded beside the old one, checked against that
-// digest, and only then renamed over it, so a failed or tampered download
-// never replaces a working copy.
+// made. A new build is downloaded beside the old one (VerifiedDownload),
+// checked against that digest, and only then renamed over it, so a damaged,
+// cut-short or unfinished download never replaces a working copy. A request
+// that gets no answer for a while is given up, and a download larger than
+// any yt-dlp build is stopped.
+//
+// The digest comes from the same release as the build, so it says nothing
+// of who published them: whoever can publish one of yt-dlp's releases can
+// publish both. yt-dlp's own OpenPGP signature of the list is not checked.
 //
 // With ``autoUpdate`` (on by default, kept on this computer), ``when_fresh``
 // checks at most once a day, before a download. A yt-dlp the system
@@ -24,19 +30,19 @@
 //
 // Seam: Qt Core + Qt Network. Call on the GUI thread.
 
+#include "verified_download.hpp"
+
 #include <QtQml/qqmlregistration.h>
-#include <QCryptographicHash>
 #include <QDateTime>
-#include <QFile>
 #include <QNetworkReply>
 #include <QObject>
 #include <QPointer>
 #include <QString>
 #include <QUrl>
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -72,6 +78,8 @@ public:
     static constexpr const char* k_sums_name = "SHA2-256SUMS";
     /// How long a check holds before ``when_fresh`` checks again.
     static constexpr qint64 k_check_every_s = 24 * 60 * 60;
+    /// Far more than any build of yt-dlp.
+    static constexpr qint64 k_max_build_bytes = 200LL * 1024 * 1024;
 
     YtdlpUpdater(ToolsController& tools, QObject* parent = nullptr);
     ~YtdlpUpdater() override;
@@ -86,6 +94,9 @@ public:
     /// The build for ``platform_id`` on ``arch`` instead of this computer's
     /// (tests).
     void set_platform(std::string platform_id, std::string arch);
+    /// Give up on a request after ``timeout`` with nothing arriving, instead
+    /// of 30 seconds for the checksums and a minute for a build (tests).
+    void set_transfer_timeout(std::chrono::milliseconds timeout);
 
     /// Install the app's own copy, or bring it up to date. ``finished``
     /// reports once, from the event loop.
@@ -106,7 +117,7 @@ public:
     /// came to.
     void when_fresh(std::function<void()> then);
 
-    [[nodiscard]] bool busy() const noexcept { return reply_ != nullptr; }
+    [[nodiscard]] bool busy() const noexcept { return reply_ != nullptr || download_ != nullptr; }
     [[nodiscard]] QString status() const { return status_; }
     [[nodiscard]] bool failed() const noexcept { return failed_; }
     [[nodiscard]] bool installed() const;
@@ -123,9 +134,8 @@ signals:
 private:
     void fetch_sums();
     void on_sums();
-    void fetch_build(const QString& asset, const QString& digest);
-    void on_build_data();
-    void on_build_done(const QString& digest);
+    void fetch_build(const QString& asset, const std::string& digest);
+    void on_build_done(VerifiedDownload::Outcome outcome, const QString& detail);
     /// The check is over: ``finished`` reports ``message``, ``status`` keeps
     /// it when it is ``news`` (more than whether yt-dlp is installed), and
     /// every waiter runs.
@@ -143,10 +153,13 @@ private:
     /// Set for tests only; empty follows the tools' search.
     std::string platform_id_;
     std::string arch_;
+    std::chrono::milliseconds sums_timeout_{30'000};
+    std::chrono::milliseconds build_timeout_{60'000};
+    /// The checksums being fetched.
     QPointer<QNetworkReply> reply_;
-    /// The download in progress, and its digest so far.
-    std::unique_ptr<QFile> part_;
-    std::unique_ptr<QCryptographicHash> hash_;
+    /// The build being downloaded, and whether it replaces a copy.
+    QPointer<VerifiedDownload> download_;
+    bool replacing_ = false;
     QString status_;
     bool failed_ = false;
     /// Runs once the check in progress is over.
