@@ -4213,7 +4213,7 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     for (const char* name : {"AppSettingsDialog", "CollaborationWindow", "OutputEditDialog",
                              "SongEditDialog", "SaveAsFreeformDialog", "ServicePickerDialog",
                              "ServiceSettingsDialog", "SongImportDialog", "StreamDialog",
-                             "ExportImagesDialog", "ConvertDialog", "DownloadDialog",
+                             "ExportImagesDialog", "ExportSongSheetsDialog", "ConvertDialog", "DownloadDialog",
                              "WebPageDialog", "FreeformImportDialog", "SlideEditorWindow"}) {
         INFO("built " << name);
         CHECK(ui.built_component(name) == nullptr);

@@ -25,9 +25,11 @@ LibraryTab {
     // One button for both ways a song arrives: written here, or imported.
     createChoices: [{ id: "new", label: qsTr("New song…"), icon: "pen" },
                     { id: "computer", label: qsTr("From this computer…"), icon: "import" }]
-    // Songs leave as files other programs read, or as their slides.
+    // Songs leave as files other programs read, as their slides, or as
+    // sheets to print.
     exportChoices: [{ id: "xml", label: qsTr("As song files (OpenLyrics XML)…"), icon: "song" },
-                    { id: "images", label: qsTr("As images…"), icon: "image" }]
+                    { id: "images", label: qsTr("As images…"), icon: "image" },
+                    { id: "sheets", label: qsTr("As sheets to print (PDF)…"), icon: "list" }]
     offersEdit: true
     offersConvert: true
     offersDelete: true
@@ -102,6 +104,18 @@ LibraryTab {
                          : qsTr("\u201c%1\u201d, a PNG image per slide, in a ZIP file.").arg(tab.selectedSongTitle)
             tab.exportImages(what, ids.length > 1 ? qsTr("Songs") : tab.selectedSongTitle,
                              (outputId, file) => exporter.exportSongImages(ids, outputId, file))
+        } else if (id === "sheets") {
+            const choices = exporter.songSheetChoices(ids)
+            if (choices.error) {
+                tab.tellExportError(choices.error)
+                return
+            }
+            const what = ids.length > 1
+                         ? qsTr("The %1 selected songs, as sheets to print.").arg(ids.length)
+                         : qsTr("\u201c%1\u201d, as a sheet to print.").arg(tab.selectedSongTitle)
+            tab._exportStart = (options, target) => exporter.exportSongSheets(ids, options, target)
+            const ask = sheetExportLoader.load() as ExportSongSheetsDialog
+            ask.openFor(what, ids.length > 1 ? qsTr("Songs") : tab.selectedSongTitle, choices, ids.length)
         }
     }
 
@@ -316,6 +330,17 @@ LibraryTab {
         sourceComponent: SongImportDialog {
             session: tab.session
             onImported: result => tab.reportImport(result)
+        }
+    }
+
+    LazyLoader {
+        id: sheetExportLoader
+        objectName: "ExportSongSheetsDialog"
+        sourceComponent: ExportSongSheetsDialog {
+            session: tab.session
+            onChosen: function (options, target) {
+                tab._start(options, target)
+            }
         }
     }
 

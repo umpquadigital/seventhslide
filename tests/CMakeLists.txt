@@ -201,6 +201,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_song_import.cpp
         test_song_key.cpp
         test_song_layout.cpp
+        test_song_sheet.cpp
         test_song_theme_pack.cpp
         test_song_xml.cpp
         test_songbook.cpp

@@ -177,6 +177,24 @@ std::string chord_label(std::string_view text)
     return std::string(text);
 }
 
+namespace {
+
+[[nodiscard]] bool is_minor_mark(std::string_view part) noexcept
+{
+    return part == "m" || part == "mi" || part == "min" || part == "-";
+}
+
+}  // namespace
+
+std::size_t minor_mark_length(std::string_view quality)
+{
+    const auto read = quality_parts(quality);
+    if (!read || read->empty() || !is_minor_mark(read->front())) {
+        return 0;
+    }
+    return read->front().size();
+}
+
 ChordFamily chord_family(const Chord& chord)
 {
     const auto read = quality_parts(chord.quality);
@@ -186,7 +204,7 @@ ChordFamily chord_family(const Chord& chord)
     const auto& parts = *read;
     const auto has = [&](std::string_view part) { return std::ranges::find(parts, part) != parts.end(); };
     const auto first = parts.front();
-    const bool minor = first == "m" || first == "mi" || first == "min" || first == "-";
+    const bool minor = is_minor_mark(first);
     // A minor seventh with a flat fifth is half diminished: m7b5, mi7(b5).
     bool flat_fifth = false;
     for (std::size_t i = 0; i + 1 < parts.size(); ++i) {

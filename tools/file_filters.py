@@ -42,6 +42,8 @@ ALLOWED = {
         "the one file a service is exported to",
     ("src/ui/dialogs/ExportImagesDialog.qml", "zip"):
         "the one file the pictures are exported to",
+    ("src/ui/dialogs/ExportSongSheetsDialog.qml", "pdf"):
+        "the one file the song sheets are exported to",
 }
 
 PATTERN = re.compile(r"\*\.(\w+)")

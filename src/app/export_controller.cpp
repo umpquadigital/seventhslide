@@ -11,7 +11,9 @@
 #include "open_library.hpp"
 #include "preview_resources.hpp"
 #include "qvariant_json.hpp"
+#include "song_sheet_pdf.hpp"
 
+#include <seventhslide/build/song_sheet.hpp>
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
@@ -31,6 +33,7 @@
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/session/still_frames.hpp>
+#include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/file_copy.hpp>
@@ -404,6 +407,91 @@ struct LaidOut {
                                      .arg(QString::fromStdString(song.title)));
         }
         progress.report(static_cast<double>(i + 1) / static_cast<double>(songs.size()));
+    }
+    return out;
+}
+
+// --- songs as sheets to print ------------------------------------------
+
+/// Everything an export of song sheets reads, copied off the library.
+struct SheetsJob {
+    std::vector<model::Song> songs;
+    build::SongSheetOptions options;
+    std::string ccli_licence_number;
+    QPageSize paper;
+    /// The PDF, or with ``separate`` the folder the PDFs go into.
+    fs::path target;
+    bool separate = false;
+};
+
+/// Write ``sheets`` as one PDF at ``file``, titled ``title``: painted in
+/// memory, then saved whole (``util::write_file_atomically``). ``song_done``
+/// as ``write_song_sheets_pdf`` takes it. False with nothing left behind when
+/// it could not be written or was stopped.
+[[nodiscard]] bool write_sheets_file(const fs::path& file,
+                                     const std::vector<build::SongSheet>& sheets,
+                                     PreviewResources& previews,
+                                     const QPageSize& paper,
+                                     const QString& title,
+                                     const std::function<bool(std::size_t)>& song_done)
+{
+    QByteArray bytes;
+    QBuffer out(&bytes);
+    if (!out.open(QIODevice::WriteOnly)
+        || !write_song_sheets_pdf(out, sheets, previews.measurer(), paper, title, song_done)) {
+        return false;
+    }
+    out.close();
+    return util::write_file_atomically(file, std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+}
+
+/// Worker thread.
+[[nodiscard]] ExportOutcome write_song_sheets(const SheetsJob& job,
+                                              PreviewResources& previews,
+                                              const ExportProgress& progress)
+{
+    ExportOutcome out;
+    out.path = path_text(job.target);
+    std::vector<build::SongSheet> sheets;
+    sheets.reserve(job.songs.size());
+    for (const auto& song : job.songs) {
+        sheets.push_back(build::song_sheet(song, job.options, job.ccli_licence_number));
+    }
+    const auto total = static_cast<double>(std::max<std::size_t>(1, sheets.size()));
+
+    if (!job.separate) {
+        const auto title = sheets.size() == 1 ? QString::fromStdString(sheets.front().title)
+                                              : ExportController::tr("Songs");
+        const auto song_done = [&](std::size_t done) {
+            progress.report(static_cast<double>(done) / total);
+            return !progress.stopped();
+        };
+        if (write_sheets_file(job.target, sheets, previews, job.paper, title, song_done)) {
+            out.count = static_cast<int>(sheets.size());
+        } else if (progress.stopped()) {
+            out.stopped = true;
+        } else {
+            out.errors.push_back(ExportController::tr("Could not save %1.").arg(path_text(job.target)));
+        }
+        return out;
+    }
+
+    auto taken = names_in(job.target);
+    for (std::size_t i = 0; i < sheets.size(); ++i) {
+        if (progress.stopped()) {
+            out.stopped = true;
+            return out;
+        }
+        const auto& sheet = sheets[i];
+        const auto name = claim_name(taken, util::portable_file_name(sheet.title, "Song"), ".pdf");
+        if (write_sheets_file(job.target / name, {sheet}, previews, job.paper,
+                              QString::fromStdString(sheet.title), {})) {
+            ++out.count;
+        } else {
+            out.errors.push_back(ExportController::tr("%1: could not be written")
+                                     .arg(QString::fromStdString(sheet.title)));
+        }
+        progress.report(static_cast<double>(i + 1) / total);
     }
     return out;
 }
@@ -873,6 +961,102 @@ try {
     });
 } catch (const std::exception& ex) {
     return refuse(report_entry_error(__func__, ex));
+}
+
+qint64 ExportController::exportSongSheets(const QVariantList& songIds,
+                                          const QVariantMap& options,
+                                          const QString& target)
+try {
+    auto* repo = library_.song_repo();
+    const auto ids = parse_id_list(songIds);
+    if (repo == nullptr) {
+        return refuse(refusal::no_library());
+    }
+    if (!ids || ids->empty()) {
+        return refuse(tr("Choose the songs to export."));
+    }
+    auto made = std::make_shared<SheetsJob>();
+    auto* job = made.get();
+    job->options.chords = options.value(QStringLiteral("chords"), true).toBool();
+    job->options.order = options.value(QStringLiteral("order")).toString() == QStringLiteral("arranged")
+                             ? build::SheetOrder::Arranged
+                             : build::SheetOrder::Listed;
+    job->options.arrangement_id = options.value(QStringLiteral("arrangement")).toString().toStdString();
+    job->separate = options.value(QStringLiteral("separate")).toBool();
+    job->ccli_licence_number = session_.ccli_licence_number();
+    job->paper = local_paper_size();
+    if (job->separate) {
+        const auto dir = export_folder(target);
+        if (!dir) {
+            return refuse(tr("Choose a folder to export to."));
+        }
+        job->target = *dir;
+    } else {
+        QString why;
+        const auto file = archive_path(target, why, ".pdf");
+        if (!file) {
+            return refuse(why);
+        }
+        job->target = *file;
+    }
+    for (const auto id : *ids) {
+        if (auto song = repo->get(id)) {
+            job->songs.push_back(std::move(*song));
+        }
+    }
+    if (job->songs.empty()) {
+        return refuse(tr("Choose the songs to export."));
+    }
+    const auto folder = job->separate ? job->target : job->target.parent_path();
+    return start(folder, [job = std::shared_ptr<const SheetsJob>(std::move(made)),
+                          &previews = previews_](const ExportProgress& progress) {
+        return write_song_sheets(*job, previews, progress);
+    });
+} catch (const std::exception& ex) {
+    return refuse(report_entry_error(__func__, ex));
+}
+
+QVariantMap ExportController::songSheetChoices(const QVariantList& songIds) const
+try {
+    bool chords = false;
+    bool arranged = false;
+    QVariantList arrangements;
+    auto* repo = library_.song_repo();
+    const auto ids = parse_id_list(songIds);
+    if (repo != nullptr && ids) {
+        for (const auto id : *ids) {
+            const auto song = repo->get(id);
+            if (!song) {
+                continue;
+            }
+            chords = chords || build::song_has_chords(*song);
+            arranged = arranged || !build::sheet_play_order(*song).empty();
+            if (ids->size() == 1) {
+                const auto map = theme::SongThemeMap::from_json(song->theme_map);
+                for (const auto& arrangement : map.arrangements()) {
+                    arrangements.push_back(QVariantMap{
+                        {QStringLiteral("id"), QString::fromStdString(arrangement.id)},
+                        {QStringLiteral("name"), QString::fromStdString(arrangement.name)},
+                        {QStringLiteral("active"), arrangement.id == map.active()},
+                    });
+                }
+                arranged = arranged
+                           || std::ranges::any_of(map.arrangements(), [&](const theme::SongArrangement& a) {
+                                  return !build::sheet_play_order(*song, a.id).empty();
+                              });
+            }
+        }
+    }
+    if (arrangements.size() < 2) {
+        arrangements.clear();
+    }
+    return {
+        {QStringLiteral("chords"), chords},
+        {QStringLiteral("arranged"), arranged},
+        {QStringLiteral("arrangements"), arrangements},
+    };
+} catch (const std::exception& ex) {
+    return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
 }
 
 qint64 ExportController::exportMediaFiles(MediaKindQml::Kind kind,

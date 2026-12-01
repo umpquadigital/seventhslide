@@ -67,4 +67,9 @@ enum class ChordFamily {
 /// ``mi7(b5)``, ``-7b5``) diminished; ``sus4`` and ``aug`` other.
 [[nodiscard]] ChordFamily chord_family(const Chord& chord);
 
+/// How long the minor mark that starts chord quality ``quality`` is (``m``,
+/// ``mi``, ``min`` or ``-``, read as ``chord_family`` reads it: ``madd9`` is
+/// minor, ``maj7`` is not); 0 for none, or for no quality.
+[[nodiscard]] std::size_t minor_mark_length(std::string_view quality);
+
 }  // namespace seventhslide::music
