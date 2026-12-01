@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "signed_release.hpp"
+#include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/update/release_key.hpp>
 #include <seventhslide/update/releases.hpp>
@@ -13,7 +15,13 @@
 #include <seventhslide/util/read_file.hpp>
 #include <seventhslide/version.hpp>
 
+#include <QProcess>
+#include <QStandardPaths>
+#include <QString>
+#include <QStringList>
+
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -457,4 +465,64 @@ TEST_CASE("The release key, once set, is a minisign public key", "[update]")
     } else {
         CHECK(release_key());
     }
+}
+
+TEST_CASE("Checksums signed by tools/sign_release.py are taken with its key", "[update]")
+{
+#if defined(_WIN32)
+    SKIP("releases are signed on Linux or macOS");
+#else
+    seventhslide::test::ensure_qt_application();
+    const QString python = QStandardPaths::findExecutable(QStringLiteral("python3"));
+    const QString openssl = QStandardPaths::findExecutable(QStringLiteral("openssl"));
+    if (python.isEmpty() || openssl.isEmpty()) {
+        SKIP("no python3 or openssl to sign with");
+    }
+    const seventhslide::test::TempDir tmp;
+    const auto path = [&tmp](const char* name) {
+        return QString::fromStdString((tmp.path / name).string());
+    };
+    const auto run = [](const QString& program, const QStringList& args, QByteArray* out = nullptr) {
+        QProcess process;
+        process.start(program, args);
+        const bool done = process.waitForFinished(60000);
+        if (out != nullptr) {
+            *out = process.readAllStandardOutput();
+        }
+        return done && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+    };
+    // A throwaway key, where this openssl can make and use one (OpenSSL 3).
+    {
+        std::ofstream{tmp.path / "probe"} << "x";
+    }
+    if (!run(openssl, {QStringLiteral("genpkey"), QStringLiteral("-algorithm"),
+                       QStringLiteral("ed25519"), QStringLiteral("-out"), path("key.pem")})
+        || !run(openssl, {QStringLiteral("pkeyutl"), QStringLiteral("-sign"), QStringLiteral("-rawin"),
+                          QStringLiteral("-inkey"), path("key.pem"), QStringLiteral("-in"),
+                          path("probe"), QStringLiteral("-out"), path("probe.sig")})) {
+        SKIP("this openssl cannot sign with an Ed25519 key");
+    }
+    const QString script = QString::fromStdString(
+        (std::filesystem::path(SEVENTHSLIDE_FIXTURES_DIR) / ".." / "tools" / "sign_release.py")
+            .string());
+    QByteArray shown;
+    REQUIRE(run(python, {script, QStringLiteral("public-key"), path("key.pem")}, &shown));
+    const QList<QByteArray> lines = shown.split('\n');
+    REQUIRE(lines.size() > 1);
+    const auto key = seventhslide::crypto::MinisignKey::from_base64(lines[1].toStdString());
+    REQUIRE(key);
+
+    const std::string sums = std::string(64, 'a') + "  seventhslide-ubuntu-24.04-amd64.deb\n";
+    {
+        std::ofstream{tmp.path / "SHA2-256SUMS", std::ios::binary} << sums;
+    }
+    REQUIRE(run(python, {script, QStringLiteral("sign-file"), path("key.pem"),
+                         QStringLiteral("1.3.1"), path("SHA2-256SUMS")}));
+    const auto signature = seventhslide::util::read_file(tmp.path / "SHA2-256SUMS.sig");
+    REQUIRE(signature);
+    const auto checksums = signed_checksums(sums, *signature, *key, v("1.3.1"));
+    REQUIRE(checksums);
+    CHECK(checksums->at("seventhslide-ubuntu-24.04-amd64.deb") == std::string(64, 'a'));
+    CHECK_FALSE(signed_checksums(sums, *signature, *key, v("1.3.2")));
+#endif
 }

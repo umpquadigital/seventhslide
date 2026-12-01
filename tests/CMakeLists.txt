@@ -452,6 +452,16 @@ if(UNIX AND NOT APPLE)
     set_tests_properties(install_update_helper PROPERTIES LABELS packaging)
 endif()
 
+# tools/sign_release.py, which the owner signs a release's checksums with:
+# with throwaway keys, a stand-in gh and, where installed, gpg and minisign.
+# Skipped where openssl cannot make an Ed25519 key (77).
+find_program(SEVENTHSLIDE_PYTHON3 python3)
+if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
+    add_test(NAME sign_release
+        COMMAND ${SEVENTHSLIDE_PYTHON3} ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_sign_release.py)
+    set_tests_properties(sign_release PROPERTIES LABELS packaging SKIP_RETURN_CODE 77)
+endif()
+
 # The web remote in a real browser (tests/remote_web, see its README): the app
 # and seventhslide_tests_remote, driven by Playwright. Skipped where Node or the
 # Playwright packages are not installed. It runs its own workers, so alone;
