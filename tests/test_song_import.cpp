@@ -333,6 +333,13 @@ TEST_CASE("A ChordPro {meta} sets the one field it names, and never another {met
     CHECK(song.authors[0].name == "Wallis Willis");
 }
 
+TEST_CASE("SongSelect's dashes beside chords go, however many", "[parse][song_import]")
+{
+    const auto file = read_song_bytes("x.cho", "{title: Held}\nHeld  - [G] - on - [D] -  long - [C]\n");
+    REQUIRE(file.songs.size() == 1);
+    CHECK(file.songs[0].song.lyrics == "---[Verse:1]---\nHeld[G]on[D]long[C]");
+}
+
 TEST_CASE("ChordPro's capo and transpose set how the song is played", "[parse][song_import]")
 {
     const auto file = read_song_bytes(

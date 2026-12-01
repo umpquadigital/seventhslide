@@ -113,23 +113,34 @@ struct Directive {
 
 /// SongSelect sets chords on held syllables apart: "word - [G]" for
 /// "word[G]". The dashes go.
-[[nodiscard]] std::string tighten_chords(std::string line)
+[[nodiscard]] std::string tighten_chords(std::string_view line)
 {
-    for (std::size_t at = line.find(" - ["); at != std::string::npos; at = line.find(" - [")) {
-        auto start = at;
-        while (start > 0 && line[start - 1] == ' ') {
-            --start;
+    // Each pass reads the line once. Taking a dash out never makes another:
+    // the "[" it leaves follows no space, and the "]" is followed by none.
+    std::string before;
+    before.reserve(line.size());
+    std::size_t from = 0;
+    for (auto at = line.find(" - ["); at != std::string_view::npos; at = line.find(" - [", from)) {
+        before.append(line.substr(from, at - from));
+        while (!before.empty() && before.back() == ' ') {
+            before.pop_back();
         }
-        line.erase(start, at + 3 - start);
+        from = at + 3;
     }
-    for (std::size_t at = line.find("] - "); at != std::string::npos; at = line.find("] - ")) {
-        auto end = at + 4;
-        while (end < line.size() && line[end] == ' ') {
-            ++end;
+    before.append(line.substr(from));
+
+    std::string out;
+    out.reserve(before.size());
+    from = 0;
+    for (auto at = before.find("] - "); at != std::string::npos; at = before.find("] - ", from)) {
+        out.append(before, from, at + 1 - from);
+        from = at + 4;
+        while (from < before.size() && before[from] == ' ') {
+            ++from;
         }
-        line.erase(at + 1, end - at - 1);
     }
-    return line;
+    out.append(before, from);
+    return out;
 }
 
 /// ``line`` without its chords, as a title from the first line of words.
@@ -235,7 +246,7 @@ public:
         if (trimmed.front() == '#') {
             return;
         }
-        const auto tightened = tighten_chords(std::string(trimmed));
+        const auto tightened = tighten_chords(trimmed);
         if (first_line_.empty()) {
             first_line_ = without_chords(tightened);
         }
