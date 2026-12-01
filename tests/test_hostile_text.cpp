@@ -1,0 +1,227 @@
+// Every reader of text that comes from a file, another computer or the
+// network, given text made to be slow to read or to exhaust the stack: runs of
+// brackets that never close, headers that never end, directives nested in
+// themselves, links inside links. Each reader must finish each one within the
+// budget, without crashing. A reader that searches the same text again for
+// every bracket, or calls itself once per level, takes minutes on these, or
+// overflows the stack; one that reads in a single pass takes milliseconds.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <seventhslide/layout/chords.hpp>
+#include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/chord.hpp>
+#include <seventhslide/music/transpose.hpp>
+#include <seventhslide/parse/bible.hpp>
+#include <seventhslide/parse/lyrics_blocks.hpp>
+#include <seventhslide/parse/song_import.hpp>
+#include <seventhslide/update/releases.hpp>
+
+#include <chrono>
+#include <cstddef>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+namespace layout = seventhslide::layout;
+namespace model = seventhslide::model;
+namespace music = seventhslide::music;
+namespace parse = seventhslide::parse;
+namespace update = seventhslide::update;
+
+// A reader that reads each text in one pass takes about a second for the
+// slowest of them, and under the sanitizers on a busy machine up to about a
+// quarter of this. One that searches the text again for each bracket, or
+// calls itself for each, takes several minutes, or crashes.
+constexpr auto k_budget = std::chrono::seconds(60);
+
+// About a megabyte of each text.
+constexpr std::size_t k_bytes = std::size_t{1} << 20;
+
+[[nodiscard]] std::string repeated(std::string_view piece, std::size_t bytes = k_bytes)
+{
+    std::string out;
+    out.reserve(bytes + piece.size());
+    while (out.size() < bytes) {
+        out += piece;
+    }
+    return out;
+}
+
+struct Hostile {
+    std::string_view name;
+    std::string text;
+};
+
+[[nodiscard]] const std::vector<Hostile>& hostile_texts()
+{
+    static const std::vector<Hostile> texts = [] {
+        std::vector<Hostile> out;
+        out.push_back({"brackets that never close", repeated("[")});
+        out.push_back({"angle brackets that never close", repeated("<")});
+        out.push_back({"verse headers that never close", repeated("---[")});
+        out.push_back({"empty verse headers, then one real one", repeated("---[]\n") + "---[Verse:1]---\nx"});
+        out.push_back({"formatting tags whose attribute never ends", repeated("<b x=")});
+        out.push_back({"formatting tags whose quoted attribute never ends", repeated("<b x=\"<i y='")});
+        out.push_back({"directives nested in themselves", "{meta: " + repeated("meta ") + "x y}"});
+        out.push_back({"links nested in links", repeated("[", k_bytes / 8) + "x" + repeated("](u)", k_bytes / 2)});
+        out.push_back({"pictures nested in links", repeated("[![", k_bytes / 8) + "x" + repeated("](u)", k_bytes / 2)});
+        out.push_back({"web links that never close", repeated("<https://")});
+        out.push_back({"changes of key that never end", repeated("[=", k_bytes / 4) + repeated(" ") + "]"});
+        out.push_back({"entities that never end", repeated("&")});
+        out.push_back({"chords run on with dashes", repeated(" - [")});
+        out.push_back({"chord names run on with digits", "[G" + repeated("1") + "] G" + repeated("1")});
+        out.push_back({"separators run on", repeated(" | ")});
+        out.push_back({"line marks run on", repeated("/n")});
+        return out;
+    }();
+    return texts;
+}
+
+/// ``text`` as XML character data.
+[[nodiscard]] std::string xml_escaped(std::string_view text)
+{
+    std::string out;
+    out.reserve(text.size() * 2);
+    for (const char c : text) {
+        switch (c) {
+        case '<':
+            out += "&lt;";
+            break;
+        case '>':
+            out += "&gt;";
+            break;
+        case '&':
+            out += "&amp;";
+            break;
+        default:
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+// What each reader returns is kept, so no call is optimised away.
+volatile std::size_t g_kept = 0;
+
+void keep(std::size_t n)
+{
+    g_kept = g_kept + n;
+}
+
+/// Each hostile text through ``read``, each within the budget.
+void reads_each_in_time(const std::function<void(std::string_view)>& read)
+{
+    for (const auto& hostile : hostile_texts()) {
+        INFO(hostile.name);
+        const auto start = Clock::now();
+        read(hostile.text);
+        const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start);
+        INFO("took " << took.count() << " ms");
+        CHECK(took < k_budget);
+    }
+}
+
+void read_song(std::string_view name, std::string_view bytes)
+{
+    const auto file = parse::read_song_bytes(name, bytes);
+    keep(file.songs.size() + file.error.size());
+}
+
+void read_bible(const std::string& xml)
+{
+    try {
+        keep(parse::parse_bible_bytes(xml).verses.size());
+    } catch (const parse::BibleXmlError&) {
+        keep(1);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Chord marks in hostile lyrics are read in time", "[hostile]")
+{
+    reads_each_in_time([](std::string_view text) {
+        keep(layout::has_chords(text) ? 1 : 0);
+        keep(layout::strip_chords(text).size());
+        keep(layout::chords_in(text).size());
+        keep(layout::without_key_changes(text).size());
+        keep(layout::take_chord_marks(text).marks.size());
+        keep(layout::parse_chord_line(text).items.size());
+        keep(layout::lyric_with_chords(text).size());
+        keep(layout::transpose_lyrics(text, music::Transposition{.semitones = 2}).size());
+        keep(music::parse_chord(text).has_value() ? 1 : 0);
+    });
+}
+
+TEST_CASE("Verses of hostile lyrics are read in time", "[hostile]")
+{
+    reads_each_in_time([](std::string_view text) {
+        keep(parse::parse_verses(text).verses.size());
+        keep(parse::labelled_verses(text).size());
+        keep(parse::validate_verse_order("v1", text).has_value() ? 1 : 0);
+        keep(parse::validate_no_blank_lines_in_verse(text).has_value() ? 1 : 0);
+    });
+}
+
+TEST_CASE("Hostile markup is read and imported in time", "[hostile]")
+{
+    reads_each_in_time([](std::string_view text) {
+        keep(model::normalize_imported_markup(text).size());
+        keep(model::parse_markup_lines(text).size());
+        keep(model::escape_markup_text(text).size());
+    });
+}
+
+TEST_CASE("Hostile ChordPro and text song files are read in time", "[hostile]")
+{
+    reads_each_in_time([](std::string_view text) {
+        const std::string line(text);
+        read_song("hostile.cho", "{title: Hostile}\n" + line + "\n[G]Words\n");
+        read_song("hostile.cho", line + "\n");
+        read_song("hostile.txt", "Hostile\n\n" + line + "\n");
+        read_song("hostile.usr",
+                  "[File]\nType=SongSelect Import File\nTitle=Hostile\nCopyright=" + line + "\nThemes=" + line
+                      + "\nFields=Verse 1\nWords=" + line + "\n");
+    });
+}
+
+TEST_CASE("Hostile OpenLyrics and OpenSong song files are read in time", "[hostile]")
+{
+    reads_each_in_time([](std::string_view text) {
+        const auto escaped = xml_escaped(text);
+        read_song("hostile.xml",
+                  "<song xmlns=\"http://openlyrics.info/namespace/2009/song\" version=\"0.8\"><properties><titles>"
+                  "<title>Hostile</title></titles></properties><lyrics><verse name=\"v1\"><lines>"
+                      + escaped + "</lines></verse></lyrics></song>");
+        read_song("hostile.xml", "<song><title>Hostile</title><lyrics>[V1]\n " + escaped + "\n</lyrics></song>");
+    });
+}
+
+TEST_CASE("Hostile Bibles are read in time", "[hostile]")
+{
+    reads_each_in_time([](std::string_view text) {
+        const auto escaped = xml_escaped(text);
+        read_bible("<XMLBIBLE biblename=\"Hostile\"><BIBLEBOOK bnumber=\"1\"><CHAPTER cnumber=\"1\">"
+                   "<VERS vnumber=\"1\">" + escaped + "</VERS></CHAPTER></BIBLEBOOK></XMLBIBLE>");
+        read_bible("<bible name=\"Hostile\"><b n=\"Genesis\"><c n=\"1\"><v n=\"1\">" + escaped
+                   + "</v></c></b></bible>");
+        read_bible("<osis><osisText osisIDWork=\"Hostile\"><div type=\"book\" osisID=\"Gen\">"
+                   "<chapter osisID=\"Gen.1\"><verse osisID=\"Gen.1.1\">" + escaped
+                   + "</verse></chapter></div></osisText></osis>");
+    });
+}
+
+TEST_CASE("Hostile release notes are read in time", "[hostile]")
+{
+    const update::Repository repo{"owner", "name"};
+    reads_each_in_time([&](std::string_view text) {
+        keep(update::notes_blocks(text, repo).size());
+        keep(update::notes_blocks("- " + std::string(text), repo).size());
+    });
+}

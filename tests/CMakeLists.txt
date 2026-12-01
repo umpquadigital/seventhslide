@@ -174,6 +174,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_freeform_paste.cpp
         test_freeform_slide_copy.cpp
         test_hash.cpp
+        test_hostile_text.cpp
         test_json_read.cpp
         test_library_db.cpp
         test_library_registry.cpp
