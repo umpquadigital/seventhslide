@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <charconv>
+#include <optional>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::update {
 namespace {
@@ -107,79 +109,100 @@ bool is_punct(char c) noexcept
     return c > ' ' && c < 0x7f && !util::is_alnum(c);
 }
 
-std::string inline_text(std::string_view s);
-
-/// At ``s[at] == '['``: a ``[text](target)`` link's end, past the ``)``,
-/// and its text. Nullopt when no link starts there.
-std::optional<std::pair<std::size_t, std::string_view>> link_at(std::string_view s, std::size_t at)
+/// For each ``open`` in ``s``, the ``close`` that pairs with it, past any
+/// pair inside it; npos where none does. A badge is a picture inside a link,
+/// ``[![build](badge.svg)](page)``.
+std::vector<std::size_t> pairs_of(std::string_view s, char open, char close)
 {
-    // The bracket that closes this one, past any inside it: a badge is a
-    // picture inside a link, [![build](badge.svg)](page).
-    std::size_t close = std::string_view::npos;
-    int depth = 0;
-    for (std::size_t j = at; j < s.size(); ++j) {
-        if (s[j] == '[') {
-            ++depth;
-        } else if (s[j] == ']' && --depth == 0) {
-            close = j;
-            break;
+    std::vector<std::size_t> out(s.size(), std::string_view::npos);
+    std::vector<std::size_t> opened;
+    for (std::size_t j = 0; j < s.size(); ++j) {
+        if (s[j] == open) {
+            opened.push_back(j);
+        } else if (s[j] == close && !opened.empty()) {
+            out[opened.back()] = j;
+            opened.pop_back();
         }
     }
-    if (close == std::string_view::npos || close + 1 >= s.size() || s[close + 1] != '(') {
-        return std::nullopt;
-    }
-    std::size_t end = std::string_view::npos;
-    depth = 0;
-    for (std::size_t j = close + 1; j < s.size(); ++j) {
-        if (s[j] == '(') {
-            ++depth;
-        } else if (s[j] == ')' && --depth == 0) {
-            end = j;
-            break;
-        }
-    }
-    if (end == std::string_view::npos) {
-        return std::nullopt;
-    }
-    return std::pair{end + 1, s.substr(at + 1, close - at - 1)};
+    return out;
 }
 
 /// One line's inline Markdown taken out: emphasis, code marks, pictures,
 /// links (their text kept), autolinks' brackets and backslash escapes.
+/// A link's text is read as a line of its own, and nothing in it reaches
+/// past it. Read in one pass, without recursion.
 std::string inline_text(std::string_view s)
 {
+    const auto brackets = pairs_of(s, '[', ']');
+    const auto parens = pairs_of(s, '(', ')');
+    // At ``s[at] == '['``: a ``[text](target)`` link that ends by ``limit``:
+    // where its text ends, and past its ``)``.
+    const auto link_at = [&](std::size_t at, std::size_t limit) -> std::optional<std::pair<std::size_t, std::size_t>> {
+        const auto close = brackets[at];
+        if (close == std::string_view::npos || close + 1 >= limit || s[close + 1] != '(') {
+            return std::nullopt;
+        }
+        const auto end = parens[close + 1];
+        if (end == std::string_view::npos || end >= limit) {
+            return std::nullopt;
+        }
+        return std::pair{close, end + 1};
+    };
     std::string out;
+    // The links whose text is being read, innermost last: where the text
+    // ends, and where reading goes on after the link.
+    std::vector<std::pair<std::size_t, std::size_t>> links;
+    std::size_t limit = s.size();
+    // The first '>' at or after where an autolink was last looked for.
+    std::size_t gt = 0;
+    bool gt_known = false;
     std::size_t i = 0;
-    while (i < s.size()) {
+    while (true) {
+        if (i >= limit) {
+            if (links.empty()) {
+                break;
+            }
+            i = links.back().second;
+            links.pop_back();
+            limit = links.empty() ? s.size() : links.back().first;
+            continue;
+        }
         const char c = s[i];
-        const std::string_view rest = s.substr(i);
-        if (c == '\\' && i + 1 < s.size() && is_punct(s[i + 1])) {
+        const std::string_view rest = s.substr(i, limit - i);
+        if (c == '\\' && i + 1 < limit && is_punct(s[i + 1])) {
             out += s[i + 1];
             i += 2;
         } else if (rest.starts_with("**") || rest.starts_with("__") || rest.starts_with("~~")) {
             i += 2;
         } else if (c == '`') {
             ++i;
-        } else if (c == '!' && i + 1 < s.size() && s[i + 1] == '[') {
-            if (const auto link = link_at(s, i + 1)) {
-                i = link->first;
+        } else if (c == '!' && i + 1 < limit && s[i + 1] == '[') {
+            if (const auto link = link_at(i + 1, limit)) {
+                i = link->second;
             } else {
                 out += c;
                 ++i;
             }
         } else if (c == '[') {
-            if (const auto link = link_at(s, i)) {
-                out += inline_text(link->second);
-                i = link->first;
+            if (const auto link = link_at(i, limit)) {
+                links.push_back(*link);
+                limit = link->first;
+            } else {
+                out += c;
+            }
+            ++i;
+        } else if (c == '<' && (rest.starts_with("<https://") || rest.starts_with("<http://"))) {
+            if (!gt_known || gt < i) {
+                gt = s.find('>', i);
+                gt_known = true;
+            }
+            if (gt != std::string_view::npos && gt < limit) {
+                out.append(s.substr(i + 1, gt - i - 1));
+                i = gt + 1;
             } else {
                 out += c;
                 ++i;
             }
-        } else if (c == '<' && (rest.starts_with("<https://") || rest.starts_with("<http://"))
-                   && rest.find('>') != std::string_view::npos) {
-            const auto end = rest.find('>');
-            out.append(rest.substr(1, end - 1));
-            i += end + 1;
         } else {
             out += c;
             ++i;
