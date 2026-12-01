@@ -178,6 +178,40 @@ TEST_CASE("An owner-only file is never readable by others, whatever the umask", 
 }
 #endif
 
+#ifndef _WIN32
+TEST_CASE("A link at a temp file's name is never written through", "[util][atomic_file]")
+{
+    namespace detail = seventhslide::util::detail;
+    using seventhslide::util::FileAccess;
+    TempDir dir;
+    const auto file = dir.path / "library.json";
+    const auto elsewhere = dir.path / "elsewhere.txt";
+    std::ofstream(elsewhere) << "keep";
+    // Links planted at the names a write from this process would take if
+    // its temp names could be guessed.
+    const std::string own = std::to_string(this_process_id());
+    for (int n = 0; n < 64; ++n) {
+        fs::create_symlink(elsewhere,
+                           dir.path / ("library.json." + own + "-" + std::to_string(n) + ".tmp"));
+    }
+    REQUIRE(write_file_atomically(file, "new"));
+    CHECK(read_all(elsewhere) == "keep");
+    CHECK(read_all(file) == "new");
+    CHECK_FALSE(fs::is_symlink(file));
+
+    // A name that is taken, by a link above all, is refused and left as it is.
+    const auto taken = dir.path / "taken.tmp";
+    fs::create_symlink(elsewhere, taken);
+    CHECK(detail::write_fresh_file(taken, "x", false, FileAccess::Default)
+          == detail::Fresh::Taken);
+    CHECK(fs::is_symlink(taken));
+    CHECK(read_all(elsewhere) == "keep");
+    CHECK(detail::write_fresh_file(dir.path / "free.tmp", "x", false, FileAccess::Default)
+          == detail::Fresh::Written);
+    CHECK(read_all(dir.path / "free.tmp") == "x");
+}
+#endif
+
 TEST_CASE("write_file_atomically writes every byte, or none", "[util][atomic_file]")
 {
     TempDir dir;

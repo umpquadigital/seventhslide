@@ -17,7 +17,8 @@ namespace seventhslide::util {
 enum class FileAccess { Default, OwnerOnly };
 
 /// Write ``contents`` to a temp file of this call's own beside ``path``
-/// (``<path>.<pid>-<n>.tmp``), flush it to the disk, and rename it over
+/// (``<path>.<pid>-<random number>.tmp``, made new: a file or a link already
+/// at that name is never opened), flush it to the disk, and rename it over
 /// ``path``. Several writers of one ``path`` at once, in this process or
 /// others, each write their own temp file; the last rename wins. False when a
 /// step fails (making the file ``access`` included); ``path`` then keeps its
@@ -41,6 +42,18 @@ enum class NewFile { Written, There, Failed };
                                                 std::string_view contents);
 
 namespace detail {
+
+/// What ``write_fresh_file`` did.
+enum class Fresh { Written, Taken, Failed };
+
+/// Write ``contents`` to ``path`` as a file made new by this call: when
+/// anything is at that name already, a link included, it is left as it is
+/// and ``Taken`` returned. With ``sync``, flushed to the disk before this
+/// returns. ``Failed`` leaves whatever was written to the caller to remove.
+[[nodiscard]] Fresh write_fresh_file(const std::filesystem::path& path,
+                                     std::string_view contents,
+                                     bool sync,
+                                     FileAccess access);
 
 /// How ``place_new_file`` puts a file in place: the best way the filesystem
 /// has, or (for tests) one of the ways a filesystem without it falls back
