@@ -12,6 +12,25 @@
       }
     },
     {
+      "name": "ci",
+      "hidden": true,
+      "description": "As CI builds: Release, warnings are errors. Named before the platform's preset in inherits, as the first parent that sets a variable wins.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SEVENTHSLIDE_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "package",
+      "hidden": true,
+      "description": "As the release workflow packages: Release, no tests, in build-package. Named before the platform's preset in inherits, as the first parent that sets a variable wins.",
+      "binaryDir": "${sourceDir}/build-package",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SEVENTHSLIDE_BUILD_TESTS": "OFF"
+      }
+    },
+    {
       "name": "linux",
       "displayName": "Linux (GCC or Clang)",
       "description": "Qt from the distribution or aqt: add its folder to CMAKE_PREFIX_PATH in CMakeUserPresets.json.",
@@ -21,11 +40,7 @@
     {
       "name": "linux-ci",
       "displayName": "Linux CI (Release, warnings are errors)",
-      "inherits": "linux",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "SEVENTHSLIDE_WARNINGS_AS_ERRORS": "ON"
-      }
+      "inherits": ["ci", "linux"]
     },
     {
       "name": "linux-asan",
@@ -45,7 +60,7 @@
     {
       "name": "macos",
       "displayName": "macOS (AppleClang, Homebrew)",
-      "description": "brew install cmake ninja pkg-config qt mpv ffmpeg openssl. HOMEBREW_PREFIX comes from `brew shellenv`. Homebrew's openssl is keg-only, so it is named here: the one Qt's TLS backend loads, not a versioned openssl@N.",
+      "description": "Homebrew's packages, as docs/BUILDING.md lists them. HOMEBREW_PREFIX comes from `brew shellenv`. Homebrew's openssl is keg-only, so it is named here: the one Qt's TLS backend loads, not a versioned openssl@N.",
       "inherits": "base",
       "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"},
       "cacheVariables": {
@@ -55,22 +70,15 @@
     {
       "name": "macos-ci",
       "displayName": "macOS CI (Release, warnings are errors)",
-      "inherits": "macos",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "SEVENTHSLIDE_WARNINGS_AS_ERRORS": "ON"
-      }
+      "inherits": ["ci", "macos"]
     },
     {
       "name": "ubuntu-24.04-deb",
       "displayName": "The Ubuntu 24.04 .deb (Release, its own Qt)",
       "description": "What the release workflow packages, on Ubuntu 24.04: Qt from aqt (add its folder to CMAKE_PREFIX_PATH), carried with the program in /opt/seventhslide, as Ubuntu's is below the 6.8 floor. cpack --config build-package/CPackConfig.cmake makes build-package/deploy/seventhslide-ubuntu-24.04-amd64.deb.",
-      "inherits": "linux",
-      "binaryDir": "${sourceDir}/build-package",
+      "inherits": ["package", "linux"],
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_INSTALL_PREFIX": "/opt/seventhslide",
-        "SEVENTHSLIDE_BUILD_TESTS": "OFF",
         "SEVENTHSLIDE_PACKAGE": "deb",
         "SEVENTHSLIDE_DEB_FOR": "ubuntu-24.04",
         "SEVENTHSLIDE_BUNDLE_QT": "ON"
@@ -80,12 +88,9 @@
       "name": "ubuntu-26.04-deb",
       "displayName": "The Ubuntu 26.04 .deb (Release, Ubuntu's Qt)",
       "description": "What the release workflow packages, on Ubuntu 26.04 with the packages docs/BUILDING.md lists and Ubuntu's Qt 6 development packages, in /usr. cpack --config build-package/CPackConfig.cmake makes build-package/deploy/seventhslide-ubuntu-26.04-amd64.deb.",
-      "inherits": "linux",
-      "binaryDir": "${sourceDir}/build-package",
+      "inherits": ["package", "linux"],
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_INSTALL_PREFIX": "/usr",
-        "SEVENTHSLIDE_BUILD_TESTS": "OFF",
         "SEVENTHSLIDE_PACKAGE": "deb",
         "SEVENTHSLIDE_DEB_FOR": "ubuntu-26.04"
       }
@@ -94,12 +99,9 @@
       "name": "fedora-rpm",
       "displayName": "The Fedora .rpm (Release, Fedora's Qt)",
       "description": "What the release workflow packages, on Fedora with the packages docs/BUILDING.md lists and rpm-build. The rpm is for the Fedora it is built on (SEVENTHSLIDE_RPM_FOR, read from /etc/os-release unless given): on Fedora 44, cpack --config build-package/CPackConfig.cmake makes build-package/deploy/seventhslide-fedora-44-x86_64.rpm.",
-      "inherits": "linux",
-      "binaryDir": "${sourceDir}/build-package",
+      "inherits": ["package", "linux"],
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_INSTALL_PREFIX": "/usr",
-        "SEVENTHSLIDE_BUILD_TESTS": "OFF",
         "SEVENTHSLIDE_PACKAGE": "rpm"
       }
     },
@@ -107,11 +109,8 @@
       "name": "macos-dmg",
       "displayName": "The macOS disk image (Release)",
       "description": "What the release workflow packages: cmake --build build-package --target macos_app makes build-package/deploy/SeventhSlide.dmg.",
-      "inherits": "macos",
-      "binaryDir": "${sourceDir}/build-package",
+      "inherits": ["package", "macos"],
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "SEVENTHSLIDE_BUILD_TESTS": "OFF",
         "SEVENTHSLIDE_PACKAGE": "dmg"
       }
     },
@@ -130,7 +129,7 @@
     {
       "name": "windows-mingw",
       "displayName": "Windows (MSYS2 UCRT64, GCC)",
-      "description": "Run from the MSYS2 UCRT64 shell, with mingw-w64-ucrt-x86_64-{qt6,mpv,ffmpeg,openssl,pkgconf,cmake,ninja}.",
+      "description": "Run from the MSYS2 UCRT64 shell, with the UCRT64 packages that windows.yml installs (its pacboy list).",
       "inherits": "base",
       "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"},
       "cacheVariables": {
@@ -141,21 +140,14 @@
     {
       "name": "windows-ci",
       "displayName": "Windows CI (MSYS2 UCRT64, Release, warnings are errors)",
-      "inherits": "windows-mingw",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "SEVENTHSLIDE_WARNINGS_AS_ERRORS": "ON"
-      }
+      "inherits": ["ci", "windows-mingw"]
     },
     {
       "name": "windows-exe",
       "displayName": "The Windows installer (MSYS2 UCRT64, Release)",
       "description": "What the release workflow packages, from the MSYS2 UCRT64 shell: packaging/windows/deploy.sh gathers the program and every DLL it needs, and packaging/windows/seventhslide.iss (Inno Setup) makes the installer.",
-      "inherits": "windows-mingw",
-      "binaryDir": "${sourceDir}/build-package",
+      "inherits": ["package", "windows-mingw"],
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "SEVENTHSLIDE_BUILD_TESTS": "OFF",
         "SEVENTHSLIDE_PACKAGE": "exe"
       }
     }
