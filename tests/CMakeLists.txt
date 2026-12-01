@@ -150,6 +150,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_canvas_layout.cpp
         test_canvas_mapping.cpp
         test_canvas_presets.cpp
+        test_checksums.cpp
         test_chords.cpp
         test_chrome_text.cpp
         test_content.cpp

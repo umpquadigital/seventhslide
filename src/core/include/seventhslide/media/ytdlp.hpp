@@ -13,7 +13,6 @@
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include <filesystem>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -121,8 +120,5 @@ private:
 /// standalone build, which needs no Python. Empty where there is none.
 [[nodiscard]] std::string ytdlp_release_asset(std::string_view platform_id,
                                               std::string_view arch);
-
-/// A release's ``SHA2-256SUMS``: file name to lower-case hex digest.
-[[nodiscard]] std::map<std::string, std::string> parse_sha256sums(std::string_view text);
 
 } // namespace seventhslide::media

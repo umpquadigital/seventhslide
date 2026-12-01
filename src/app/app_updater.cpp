@@ -2,6 +2,7 @@
 
 #include "app_updater.hpp"
 
+#include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/version.hpp>
 
@@ -54,20 +55,6 @@ QNetworkRequest github_request(const QUrl& url)
     request.setHeader(QNetworkRequest::UserAgentHeader,
                       QStringLiteral("SeventhSlide/%1").arg(QString::fromUtf8(version_string())));
     return request;
-}
-
-/// The file's SHA-256 as lower-case hex; empty when it cannot be read.
-QString file_sha256(const std::filesystem::path& path)
-{
-    QFile file(path_text(path));
-    if (!file.open(QIODevice::ReadOnly)) {
-        return {};
-    }
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    if (!hash.addData(&file)) {
-        return {};
-    }
-    return QString::fromLatin1(hash.result().toHex());
 }
 
 QVariantList notes_list(const update::Release& release)
@@ -580,7 +567,7 @@ void AppUpdater::install()
     const QString version = from_std(target.version.text());
     // The file sat in a folder this user can write to since it was checked,
     // and is about to run as an administrator: check it again.
-    if (file_sha256(downloaded_path_) != from_std(target.file.sha256)) {
+    if (crypto::sha256_hex_of_file(downloaded_path_) != target.file.sha256) {
         std::error_code ec;
         std::filesystem::remove(downloaded_path_, ec);
         downloaded_.reset();
