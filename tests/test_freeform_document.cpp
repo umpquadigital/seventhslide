@@ -6,6 +6,7 @@
 #include "freeform_test_helpers.hpp"
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/freeform/tokens.hpp>
@@ -1220,6 +1221,157 @@ TEST_CASE("load_document refuses a document at another schema version", "[freefo
     CHECK(document_refusal(nlohmann::json::object()).empty());
     CHECK(document_refusal(nlohmann::json{{"decks", nlohmann::json::array()}})
               .find("not a Freeform document") != std::string::npos);
+}
+
+namespace {
+
+namespace ff = seventhslide::freeform;
+using json = nlohmann::json;
+
+/// ``n`` copies of ``el``.
+[[nodiscard]] json list_of(std::size_t n, const json& el = json::object())
+{
+    return json(std::vector<json>(n, el));
+}
+
+/// A stored document of one deck holding ``slides``, with ``cues``.
+[[nodiscard]] json stored_with(json slides, json cues = json::array())
+{
+    auto blob = make_document("Limits", {}).to_json();
+    blob["decks"] = json::array({json{{"output", "out-main"}, {"slides", std::move(slides)}}});
+    blob["cues"] = std::move(cues);
+    return blob;
+}
+
+/// One slide holding ``objects``.
+[[nodiscard]] json slide_of(json objects)
+{
+    return json{{"objects", std::move(objects)}};
+}
+
+void check_refused(const json& blob, std::string_view words)
+{
+    const auto why = document_refusal(blob);
+    INFO(why);
+    // Refused on its lengths, before anything is built from it.
+    REQUIRE(why.find(words) != std::string::npos);
+    CHECK_FALSE(load_document(blob, "Limits"));
+}
+
+}  // namespace
+
+TEST_CASE("A document past a limit is refused before anything is built from it",
+          "[freeform][document][limits]")
+{
+    const std::string big_text(ff::k_max_text_bytes + 1, 'a');
+    const std::string most_text(ff::k_max_text_bytes, 'a');
+
+    SECTION("decks")
+    {
+        auto blob = stored_with(json::array());
+        blob["decks"] = list_of(ff::k_max_decks + 1);
+        check_refused(blob, "at most 64 outputs");
+        blob["decks"] = list_of(ff::k_max_decks);
+        CHECK(load_document(blob, "Limits"));
+    }
+    SECTION("slides in a deck")
+    {
+        check_refused(stored_with(list_of(ff::k_max_slides_per_deck + 1)), "at most 2,000 slides");
+        CHECK(load_document(stored_with(list_of(ff::k_max_slides_per_deck)), "Limits"));
+    }
+    SECTION("cues")
+    {
+        check_refused(stored_with(list_of(1), list_of(ff::k_max_cues + 1)), "at most 500 cues");
+        auto flow = stored_with(list_of(1));
+        flow["decks"][0]["cue_flow"] = list_of(ff::k_max_cues + 1, json{{"id", "c1"}});
+        check_refused(flow, "at most 500 cues");
+        CHECK(load_document(stored_with(list_of(1), list_of(ff::k_max_cues)), "Limits"));
+    }
+    SECTION("objects on a slide and in the document")
+    {
+        check_refused(stored_with(json::array({slide_of(list_of(ff::k_max_objects_per_slide + 1))})),
+                      "at most 500 objects");
+        CHECK(load_document(stored_with(json::array({slide_of(list_of(ff::k_max_objects_per_slide))})),
+                            "Limits"));
+        // Every slide full: past the document's objects on the last one.
+        const auto full = ff::k_max_objects / ff::k_max_objects_per_slide;
+        check_refused(stored_with(list_of(full + 1, slide_of(list_of(ff::k_max_objects_per_slide)))),
+                      "at most 100,000 objects");
+        CHECK(document_refusal(stored_with(list_of(full, slide_of(list_of(ff::k_max_objects_per_slide)))))
+                  .empty());
+    }
+    SECTION("animations")
+    {
+        const json animated{{"animations", list_of(ff::k_max_animations + 1)}};
+        check_refused(stored_with(json::array({slide_of(json::array({animated}))})),
+                      "at most 5,000 animations");
+        const json most{{"animations", list_of(ff::k_max_animations)}};
+        CHECK(document_refusal(stored_with(json::array({slide_of(json::array({most}))}))).empty());
+    }
+    SECTION("text")
+    {
+        check_refused(stored_with(list_of(1), json::array({json{{"text", big_text}}})), "4 MB of text");
+        check_refused(stored_with(json::array({slide_of(json::array({json{{"text", big_text}}}))})),
+                      "4 MB of text");
+        // A table's cells and the words for each cue are the object's text too.
+        const json cells{{"type", "table"},
+                         {"table", {{"rows", 1}, {"columns", 2}, {"cells", {most_text, "b"}}}}};
+        check_refused(stored_with(json::array({slide_of(json::array({cells}))})), "4 MB of text");
+        const json overlays{{"text", "a"}, {"cue_overlays", {{"c1", most_text}}}};
+        check_refused(stored_with(json::array({slide_of(json::array({overlays}))})), "4 MB of text");
+        CHECK(document_refusal(stored_with(json::array({slide_of(json::array({json{{"text", most_text}}}))})))
+                  .empty());
+    }
+}
+
+TEST_CASE("A document claiming millions of slides and decks is refused at once",
+          "[freeform][document][limits]")
+{
+    // A few bytes each in the file: built and evened, terabytes.
+    auto blob = stored_with(list_of(2'000'000, json(0)));
+    for (int i = 0; i < 1'000'000; ++i) {
+        blob["decks"].push_back(0);
+    }
+    REQUIRE_FALSE(document_refusal(blob).empty());
+    CHECK_FALSE(load_document(blob, "Limits"));
+}
+
+TEST_CASE("A list's elements that are not objects are no records", "[freeform][document][limits]")
+{
+    json slide = slide_of(json::array({1, json{{"id", "o1"}, {"type", "text"}, {"text", "Hi"}}, "x"}));
+    slide["id"] = "s1";
+    auto blob = stored_with(json::array({0, slide, nullptr}),
+                            json::array({0, json{{"id", "c1"}, {"text", "Line"}}, "c"}));
+    blob["decks"].push_back(7);
+    blob["decks"][0]["slides"][1]["objects"][1]["animations"] = json::array({0, json::object()});
+    blob["line_control"] = true;
+    const auto doc = load_document(blob, "Limits");
+    REQUIRE(doc);
+    REQUIRE(doc->cues.size() == 1);
+    CHECK(doc->cues[0].id == "c1");
+    REQUIRE(doc->decks.size() == 1);
+    REQUIRE(doc->decks[0].slides.size() == 1);
+    REQUIRE(doc->decks[0].slides[0].objects.size() == 1);
+    CHECK(doc->decks[0].slides[0].objects[0].id == "o1");
+    CHECK(doc->decks[0].slides[0].objects[0].animations.size() == 1);
+}
+
+TEST_CASE("Only a table reads table cells, and no more than its rows and columns hold",
+          "[freeform][document][limits]")
+{
+    const json cells = list_of(500, json("cell"));
+    ff::Object text;
+    ff::from_json(json{{"type", "text"}, {"table", {{"rows", 20}, {"columns", 20}, {"cells", cells}}}},
+                  text);
+    CHECK(text.table.rows == 0);
+    CHECK(text.table.cells.empty());
+
+    ff::Object table;
+    ff::from_json(json{{"type", "table"}, {"table", {{"rows", 100}, {"columns", 50}, {"cells", cells}}}},
+                  table);
+    CHECK(table.table.rows == seventhslide::canvas::k_max_table_side);
+    CHECK(table.table.columns == seventhslide::canvas::k_max_table_side);
+    CHECK(table.table.cells.size() == 400);
 }
 
 TEST_CASE("load_document parses native blobs and refuses foreign ones", "[freeform][document]")

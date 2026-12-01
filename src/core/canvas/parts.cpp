@@ -432,14 +432,18 @@ void from_json(const nlohmann::json& j, Table& v)
 {
     const Table d;
     v = {};
-    v.rows = std::clamp(int_or(j, "rows", 0), 0, 100);
-    v.columns = std::clamp(int_or(j, "columns", 0), 0, 50);
+    v.rows = std::clamp(int_or(j, "rows", 0), 0, k_max_table_side);
+    v.columns = std::clamp(int_or(j, "columns", 0), 0, k_max_table_side);
+    const auto count = static_cast<std::size_t>(v.rows) * static_cast<std::size_t>(v.columns);
     if (const auto* cells = json::find(j, "cells"); cells != nullptr && cells->is_array()) {
         for (const auto& c : *cells) {
+            if (v.cells.size() == count) {
+                break;
+            }
             v.cells.push_back(c.is_string() ? c.get<std::string>() : std::string{});
         }
     }
-    v.cells.resize(static_cast<std::size_t>(v.rows) * static_cast<std::size_t>(v.columns));
+    v.cells.resize(count);
     v.border_color = str_or(j, "border_color", d.border_color);
     v.border_width = std::max(0.0, num_or(j, "border_width", d.border_width));
     v.header = bool_or(j, "header", d.header);

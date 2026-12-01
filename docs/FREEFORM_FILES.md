@@ -285,10 +285,19 @@ whose CRC does not match its contents.
 | JSON nesting depth in `manifest.json` or `service.json` | 200 levels | The file is refused. |
 | JSON nesting depth in a document | 200 levels | That item is refused; the others are imported. |
 | All documents together | 128 MiB | The file is refused. |
+| Slides of all documents together, as they are loaded (each deck of a document without line control as long as its longest) | 500,000 | The file is refused. |
+| Objects of all documents together | 500,000 | The file is refused. |
 | Entries in the archive | 65,534 | The file is refused. |
 | Size of the central directory | 64 MiB | The file is refused. |
 | Items, media files, fonts, folders or rows | 20,000 | The file is refused. |
 | A single document | 12 MiB (the largest library record) | That item is refused; the others are imported. |
+| Decks in a document | 64 (the most outputs a library has) | That item is refused; the others are imported. |
+| Slides in a deck | 2,000 | That item is refused; the others are imported. |
+| Cues in a document | 500 | That item is refused; the others are imported. |
+| Objects on a slide | 500 | That item is refused; the others are imported. |
+| Objects in a document, on all its slides | 100,000 | That item is refused; the others are imported. |
+| Animations in a document | 5,000 | That item is refused; the others are imported. |
+| Text in a cue, or in an object (its words, its table's cells and its words for each cue) | 4 MiB | That item is refused; the others are imported. |
 | A name or title | 400 bytes | The text is cut to fit. |
 | A tag, font name or output name | 200 bytes | The text is cut to fit. |
 | A string in a row's `data` | 4096 bytes | The value is dropped. |

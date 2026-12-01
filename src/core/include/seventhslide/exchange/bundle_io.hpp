@@ -24,6 +24,10 @@ namespace seventhslide::exchange {
 
 /// The most a file's documents may come to together, read at once.
 inline constexpr std::uint64_t k_max_documents_bytes = 128ull << 20;
+/// The most slides (each deck evened, ``freeform::loaded_size``) and objects
+/// a file's documents may come to together, held at once once opened.
+inline constexpr std::size_t k_max_opened_slides = 500'000;
+inline constexpr std::size_t k_max_opened_objects = 500'000;
 
 /// Hears bytes done of ``total``; false stops the work.
 using Progress = std::function<bool(std::uint64_t done, std::uint64_t total)>;

@@ -6,6 +6,7 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 
 #include "doc_internal.hpp"
+#include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/random_id.hpp"
@@ -234,7 +235,7 @@ std::string document_refusal(const nlohmann::json& blob)
         return "It was saved by a different version of SeventhSlide (document version " + found
                + ", this version reads " + std::to_string(k_schema_version) + ").";
     }
-    return {};
+    return limits_refusal(blob);
 }
 
 bool document_is_native(const nlohmann::json& blob)

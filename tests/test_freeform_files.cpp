@@ -8,6 +8,7 @@
 #include <seventhslide/exchange/bundle.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/util/zip_reader.hpp>
 #include <seventhslide/util/zip_writer.hpp>
 
@@ -493,6 +494,81 @@ TEST_CASE("A file whose documents are at another Freeform schema is refused", "[
     std::string refusal;
     CHECK_FALSE(ex::open_freeform_file(tmp.path / "newer.ssff", refusal));
     CHECK(refusal.find("newer SeventhSlide") != std::string::npos);
+}
+
+namespace {
+
+/// A Freeform file at ``path`` holding ``documents``, one item each.
+void write_items(const fs::path& path, const std::vector<nlohmann::json>& documents)
+{
+    auto m = sample_manifest();
+    m.media.clear();
+    m.fonts.clear();
+    m.folders.clear();
+    m.has_rundown = false;
+    m.items.clear();
+    for (std::size_t i = 0; i < documents.size(); ++i) {
+        m.items.push_back({"items/" + std::to_string(i) + ".json", "", "Item " + std::to_string(i), "", {}});
+    }
+    std::ostringstream out(std::ios::binary);
+    seventhslide::util::ZipWriter zip(out, {});
+    REQUIRE(zip.add(ex::k_manifest_entry, ex::to_json(m).dump()));
+    for (std::size_t i = 0; i < documents.size(); ++i) {
+        REQUIRE(zip.add(m.items[i].entry, documents[i].dump()));
+    }
+    REQUIRE(zip.finish());
+    write_file(path, out.str());
+}
+
+}  // namespace
+
+TEST_CASE("A file whose item is past a document limit refuses only that item", "[freeform-files]")
+{
+    seventhslide::test::TempDir tmp;
+    auto past = ff::make_document("Past", {"main"}).to_json();
+    past["decks"] = nlohmann::json(std::vector<nlohmann::json>(ff::k_max_decks + 1, past["decks"][0]));
+    write_items(tmp.path / "two.ssff", {ff::make_document("Fine", {"main"}).to_json(), past});
+    std::string refusal;
+    const auto opened = ex::open_freeform_file(tmp.path / "two.ssff", refusal);
+    REQUIRE(opened);
+    REQUIRE(opened->items.size() == 2);
+    CHECK(opened->items[0].document);
+    CHECK_FALSE(opened->items[1].document);
+    CHECK(opened->items[1].refusal.find("at most 64 outputs") != std::string::npos);
+}
+
+TEST_CASE("A file whose documents together come to too many slides is refused", "[freeform-files]")
+{
+    // Each a few kilobytes: 64 decks, one of the most slides a deck may
+    // hold, the rest evened to it once loaded.
+    auto doc = ff::make_document("Long", {"main"}).to_json();
+    doc["decks"] = nlohmann::json(std::vector<nlohmann::json>(ff::k_max_decks, nlohmann::json::object()));
+    doc["decks"][0]["slides"] = nlohmann::json(
+        std::vector<nlohmann::json>(ff::k_max_slides_per_deck, nlohmann::json::object()));
+    REQUIRE(ff::document_refusal(doc).empty());
+    const auto per_item = ff::loaded_size(doc).slides;
+    REQUIRE(per_item == ff::k_max_decks * ff::k_max_slides_per_deck);
+
+    seventhslide::test::TempDir tmp;
+    write_items(tmp.path / "long.ssff",
+                std::vector<nlohmann::json>(ex::k_max_opened_slides / per_item + 1, doc));
+    std::string refusal;
+    CHECK_FALSE(ex::open_freeform_file(tmp.path / "long.ssff", refusal));
+    CHECK(refusal.find("more Freeform slides and objects than can be imported at once") != std::string::npos);
+}
+
+TEST_CASE("A document's loaded size counts its decks as they will be evened", "[freeform-files]")
+{
+    auto doc = ff::make_document("Size", {"a", "b", "c"}).to_json();
+    doc["decks"][0]["slides"] = nlohmann::json(std::vector<nlohmann::json>(
+        5, nlohmann::json{{"objects", nlohmann::json::array({nlohmann::json::object()})}}));
+    doc["decks"][1]["slides"] = nlohmann::json::array();
+    auto size = ff::loaded_size(doc);
+    CHECK(size.slides == 15);
+    CHECK(size.objects == 5);
+    doc["line_control"] = true;
+    size = ff::loaded_size(doc);
+    CHECK(size.slides == 5 + 1 + 1);
 }
 
 TEST_CASE("Fonts come in only where the library has no face in the slot", "[freeform-files]")
