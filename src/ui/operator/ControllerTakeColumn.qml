@@ -4,11 +4,12 @@ import QtQuick
 import SeventhSlide
 
 // Between a stack's Preview and its Program, a little above their middle:
-// Transition, which takes what is cued live by the theme's transition (T),
-// and its ▾, a menu that takes it by a Cut or a Fade instead and sets how
-// long the Fade takes. A line under it says when the stack is frozen, as the
-// take will not show then (a blank goes with its side, and does not hold the
-// take back). Nothing cued, nothing can be taken.
+// Transition, which trades the sides by the theme's transition (T): what is
+// cued goes live, and what was live goes back to the Preview. Either side may
+// be empty. Its ▾ is a menu that takes by a Cut or a Fade instead and sets
+// how long the Fade takes. A line under it says when the stack is frozen, as
+// the take will not show then (a blank goes with its side, and does not hold
+// the take back). With nothing on either side, nothing can be taken.
 Item {
     id: take
     /// Untyped, since ControllerColumn makes this type and Qt refuses the cycle;
@@ -55,7 +56,7 @@ Item {
         anchors.topMargin: 6
         width: parent.width
         visible: text.length > 0
-        text: take.stack && take.stack.live && take.stack.frozen
+        text: take.stack && take.stack.frozen
               ? qsTr("Frozen: the take will not show") : ""
         color: Style.textWarning
         font.pixelSize: Style.fontCaption

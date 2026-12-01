@@ -3786,7 +3786,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK(preview_well->isVisible());
     CHECK(program_well->isVisible());
     CHECK(controller->property("minimumWidth").toInt() > narrow);
-    // Nothing cued: nothing can be taken.
+    // Nothing on either side: nothing can be taken.
     auto* take = shown(QStringLiteral("takeTransition"));
     REQUIRE(take != nullptr);
     CHECK_FALSE(take->isEnabled());
@@ -3820,7 +3820,8 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     QTest::qWait(20);
     CHECK(facade.program()->lineCursor() == 1);
     CHECK_FALSE(facade.preview()->occupied());
-    CHECK_FALSE(take->isEnabled());
+    // Nothing cued, but what is live can go back.
+    CHECK(take->isEnabled());
     CHECK(program_well->property("keyed").toBool());
     CHECK(next_thumbs(program_well) == 1);
     QTest::keyClick(window, Qt::Key_Right);
@@ -3902,8 +3903,8 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK(facade.session().preview_is_blank(stack));
     CHECK(cued_blank->property("toggled").toBool());
 
-    // Cleared in its own well: what is live stays, the keys go back to it,
-    // and T has nothing to take.
+    // Cleared in its own well: what is live stays and the keys go back to
+    // it; T sends it back to the Preview, and T again takes it live.
     click(window, point_in(face, QPointF(3, 3)));
     auto* clear = shown(QStringLiteral("transport_clear"));
     REQUIRE(clear != nullptr);
@@ -3916,8 +3917,33 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK(facade.program()->lineCursor() == 1);
     QTest::keyClick(window, Qt::Key_T);
     QTest::qWait(20);
+    CHECK_FALSE(facade.program()->occupied());
+    CHECK(facade.preview()->occupied());
+    CHECK(facade.preview()->lineCursor() == 1);
+    CHECK(take->isEnabled());
+    QTest::keyClick(window, Qt::Key_T);
+    QTest::qWait(20);
     CHECK(facade.program()->occupied());
     CHECK(facade.program()->lineCursor() == 1);
+    CHECK_FALSE(facade.preview()->occupied());
+
+    // Frozen and taken off the air, the outputs hold: the take says so, and
+    // the Program's Freeze, lit, lets go.
+    REQUIRE(facade.stacks()->toggleStackFreeze(main));
+    QTest::keyClick(window, Qt::Key_T);
+    QTest::qWait(20);
+    CHECK_FALSE(facade.program()->occupied());
+    CHECK(facade.session().stack_is_frozen(stack));
+    CHECK(shown(QStringLiteral("takeHeld")) != nullptr);
+    auto* live_freeze = shown_in(program_well, QStringLiteral("transport_freeze"));
+    REQUIRE(live_freeze != nullptr);
+    CHECK(live_freeze->isEnabled());
+    CHECK(live_freeze->property("toggled").toBool());
+    click(window, centre_of(live_freeze));
+    QTest::qWait(20);
+    CHECK_FALSE(facade.session().stack_is_frozen(stack));
+    CHECK(shown(QStringLiteral("takeHeld")) == nullptr);
+    CHECK_FALSE(live_freeze->isEnabled());
 
     // Preview off: one well again.
     REQUIRE(facade.stacks()->setStackPreview(main, false).isEmpty());

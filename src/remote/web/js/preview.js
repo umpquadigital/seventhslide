@@ -63,10 +63,11 @@ function renderFade(ms) {
   if (document.activeElement !== field) field.value = seconds(ms);
 }
 
-/* Something is cued on this device's stack, to take. */
+/* A take on this device's stack would move something: what is cued goes
+   live, or what is live goes back to an empty Preview. */
 function canTake() {
   const p = state.preview || {};
-  return !!p.available && !!p.occupied;
+  return !!p.available && (!!p.occupied || !!p.liveOccupied);
 }
 
 /* The stack whose Preview this is: the section says, as it may come before
@@ -75,8 +76,9 @@ function previewStackId() {
   return (state.preview && state.preview.stackId) || focusedStackId();
 }
 
-/* Take what is cued live: by the theme's transition, or by ``type`` ("cut"
-   or "fade", this computer's length). */
+/* Trade the sides, what is cued going live and what was live going back: by
+   the theme's transition, or by ``type`` ("cut" or "fade", this computer's
+   length). */
 function take(type) {
   if (!canTake()) return;
   const stackId = previewStackId();
@@ -99,7 +101,7 @@ export function renderPreview() {
   // Turning it off always works.
   $('btnPreviewBlank').disabled = !occupied && !p.blank;
   $('btnPreviewBlank').classList.toggle('is-blank', !!p.blank);
-  // Nothing cued, nothing to take: the menu is for a take.
+  // Nothing on either side, nothing to take: the menu is for a take.
   $('btnTransition').disabled = !canTake();
   $('btnTakeMenu').disabled = !canTake();
   if (!canTake() && menuOpen($('takeMenu'))) closeMenu();
@@ -107,7 +109,7 @@ export function renderPreview() {
   // The take will not show: the stack's outputs are frozen. (A blank goes
   // with its side.)
   const stack = focusedEntry();
-  const held = stack && stack.live && stack.frozen ? 'Frozen: the take will not show' : '';
+  const held = stack && stack.frozen ? 'Frozen: the take will not show' : '';
   const note = $('takeHeld');
   note.hidden = !held;
   if (note.textContent !== held) note.textContent = held;
@@ -129,7 +131,7 @@ export function followPreview() {
   preview.followCurrent(true);
 }
 
-/* T takes what is cued, as on the console, once a press: held down, it
+/* T is the take, as on the console, once a press: held down, it
    would take back and forth. True when it was the key. */
 export function previewKeydown(e) {
   if (e.key.toLowerCase() !== 't' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) {

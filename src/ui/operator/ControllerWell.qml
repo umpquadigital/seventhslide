@@ -91,9 +91,10 @@ ColumnLayout {
             well.session.stacks.toggleStackBlank(well.stackEntry.id)
     }
     /// Freeze the stack on every output (Freeze, Shift+F): a Program's.
-    /// Nothing while no stack is live.
+    /// Nothing while the stack is neither live nor frozen.
     function toggleStackFreeze() {
-        if (well.ready && !well.cued && well.stackEntry && well.stackEntry.live)
+        if (well.ready && !well.cued && well.stackEntry
+                && (well.stackEntry.live || well.stackEntry.frozen))
             well.session.stacks.toggleStackFreeze(well.stackEntry.id)
     }
 

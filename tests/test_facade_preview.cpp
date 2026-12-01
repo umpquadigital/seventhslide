@@ -70,9 +70,25 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     entry = entry_of(facade, main);
     CHECK(entry.value(QStringLiteral("live")).toBool());
     CHECK_FALSE(entry.value(QStringLiteral("cued")).toBool());
-    // Nothing cued now: refused, and nothing moves.
+    // Nothing cued now: the take sends what is live back to the Preview.
+    REQUIRE(stacks->transition(main).isEmpty());
+    CHECK(live.count() == 2);
+    CHECK_FALSE(facade.program()->occupied());
+    CHECK(facade.preview()->occupied());
+    entry = entry_of(facade, main);
+    CHECK(entry.value(QStringLiteral("cued")).toBool());
+    CHECK_FALSE(entry.value(QStringLiteral("live")).toBool());
+    // And on again.
+    REQUIRE(stacks->transition(main).isEmpty());
+    CHECK(live.count() == 3);
+    CHECK(facade.program()->occupied());
+    CHECK_FALSE(facade.preview()->occupied());
+
+    // Neither side holds anything: refused, and nothing moves.
+    REQUIRE(stacks->clearStack(main).isEmpty());
+    const int cleared = live.count();
     CHECK_FALSE(stacks->transition(main).isEmpty());
-    CHECK(live.count() == 1);
+    CHECK(live.count() == cleared);
 
     // Taken by one of its own.
     facade.live()->play_song(demo_song());

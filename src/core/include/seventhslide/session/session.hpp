@@ -225,9 +225,10 @@ public:
     /// on the stack's outputs. The service's selected row follows what is
     /// live, and the rest
     /// of its Also play set goes live with it, but for a member already
-    /// showing, which carries on. Refused (false) unless the stack has a
-    /// Preview with something cued: an empty one cannot take the stack off
-    /// the air.
+    /// showing, which carries on. An empty Preview takes the stack off the
+    /// air, what was live going back to it, and the service's selected row
+    /// is dropped. Refused (false) unless the stack has a Preview and one of
+    /// its sides holds something.
     bool transition(std::string_view stack_id, std::optional<model::Transition> how = std::nullopt);
 
     /// Re-show live content after outputs, themes or settings changed: each
@@ -252,6 +253,7 @@ public:
     /// Ids of every stack whose timer should currently be running.
     [[nodiscard]] std::vector<std::string> advancing_stack_ids() const;
     /// Run one step for ``stack_id``. Switches the stack off when exhausted.
+    /// Nothing live and something cued, it waits for the take.
     [[nodiscard]] AdvanceTick tick_auto_advance(std::string_view stack_id);
     /// How long what ``stack_id`` shows now takes to come in, on the output
     /// it takes longest on: its content or background transition, whichever

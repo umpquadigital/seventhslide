@@ -418,6 +418,8 @@ nlohmann::json SessionRemoteBridge::section_preview() const
     body["available"] = cued != nullptr;
     body["occupied"] = cued != nullptr && cued->occupied();
     body["hasBuild"] = cued != nullptr && cued->has_build();
+    // Something is live on the stack: a take with nothing cued sends it back.
+    body["liveOccupied"] = stack.program.occupied();
     // Blanked, what is cued goes live blanked.
     body["blank"] = facade_.session().preview_is_blank(stack.id());
     return body;

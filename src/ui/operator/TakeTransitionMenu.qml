@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// Transition's menu (its ▾): take what is cued by a Cut or a Fade in place
+// Transition's menu (its ▾): take by a Cut or a Fade in place
 // of the theme's transition, and how long the Fade takes, which is kept on
 // this computer as it is changed. A take closes the menu; a length leaves it
 // open for the Fade.
@@ -16,7 +16,7 @@ AppMenu {
                                   ? menu.column.session.stacks.takeFadeMs : 500
     minWidth: 220
 
-    /// Take what is cued by ``type`` ("cut" or "fade").
+    /// Take by ``type`` ("cut" or "fade").
     function takeBy(type) {
         menu.close()
         menu.column.takeWith({ type: type, durationMs: type === "cut" ? 0 : menu.fadeMs })

@@ -143,20 +143,53 @@ TEST_CASE("What is sent to a stack with Preview on is cued, and the take swaps t
     CHECK(session.scene_frames() == live_before);
 }
 
-TEST_CASE("A take is refused without something cued", "[session][preview]")
+TEST_CASE("A take with an empty Preview takes the stack off the air", "[session][preview]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    const auto empty = session.scene_frames();
+    session.play_song(song("Opening", 2), t.main_id, Land::Live);
+    REQUIRE(t.program().next_slide());
+    REQUIRE(session.toggle_stack_blank(t.main_id));
+    const auto live_before = session.scene_frames();
+
+    // What was live goes back to the Preview where it stood, its blank with
+    // it; the outputs show nothing of the stack.
+    REQUIRE(session.transition(t.main_id));
+    CHECK_FALSE(t.program().occupied());
+    CHECK(t.preview().song().title == "Opening");
+    CHECK(t.preview().player().line_cursor() == 1);
+    CHECK_FALSE(session.stack_is_blank(t.main_id));
+    CHECK(session.preview_is_blank(t.main_id));
+    CHECK(session.scene_frames() == empty);
+    CHECK(session.focused_stack_id() == t.main_id);
+
+    // And on again, as it was.
+    REQUIRE(session.transition(t.main_id));
+    CHECK(t.program().song().title == "Opening");
+    CHECK(t.program().player().line_cursor() == 1);
+    CHECK_FALSE(t.preview().occupied());
+    CHECK(session.stack_is_blank(t.main_id));
+    CHECK(session.scene_frames() == live_before);
+}
+
+TEST_CASE("A take is refused with nothing on either side", "[session][preview]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    // Nothing live and nothing cued: nothing to move.
+    CHECK_FALSE(session.transition(t.main_id));
+    // Nor a stack without a Preview, nor one that is not there.
+    session.play_song(song("Notices", 1), t.lobby_id);
+    CHECK_FALSE(session.transition(t.lobby_id));
+    CHECK_FALSE(session.transition("no such stack"));
+}
+
+TEST_CASE("Cleared, a Preview is empty again and what is live stays", "[session][preview]")
 {
     PreviewSession t;
     auto& session = t.session;
     session.play_song(song("Opening", 2), t.main_id, Land::Live);
-    // An empty Preview cannot take the stack off the air.
-    CHECK_FALSE(session.transition(t.main_id));
-    CHECK(t.program().occupied());
-    // Nor a stack without one, nor one that is not there.
-    session.play_song(song("Notices", 1), t.lobby_id);
-    CHECK_FALSE(session.transition(t.lobby_id));
-    CHECK_FALSE(session.transition("no such stack"));
-
-    // Cleared, a Preview is empty again; what is live stays.
     session.play_song(song("Cued", 1), t.main_id);
     REQUIRE(session.toggle_stack_blank(t.main_id));
     session.set_focused_stack_id(t.lobby_id);
@@ -165,7 +198,6 @@ TEST_CASE("A take is refused without something cued", "[session][preview]")
     CHECK(t.program().occupied());
     CHECK(session.stack_is_blank(t.main_id));
     CHECK(session.focused_stack_id() == t.lobby_id);
-    CHECK_FALSE(session.transition(t.main_id));
     CHECK_FALSE(session.clear({t.lobby_id, StackSide::Preview}));
 }
 
@@ -391,6 +423,58 @@ TEST_CASE("The service's selected row is what is live; its Also play set goes li
     // The row taken back is selected again.
     REQUIRE(session.transition(t.main_id));
     CHECK(session.service_item_index() == 1);
+}
+
+TEST_CASE("A service row taken off the air drops the selection, and taken back has it again",
+          "[session][preview][service]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    session.open_service(1, {}, {song_item(1, "First"), song_item(2, "Second")});
+    REQUIRE(session.select_service_item(1, true, Land::Live));
+    REQUIRE(session.service_item_index() == 1);
+
+    REQUIRE(session.transition(t.main_id));
+    CHECK_FALSE(t.program().occupied());
+    CHECK(t.preview().service_item_id() == 2);
+    CHECK(session.service_item_index() == -1);
+
+    REQUIRE(session.transition(t.main_id));
+    CHECK(t.program().service_item_id() == 2);
+    CHECK(session.service_item_index() == 1);
+}
+
+TEST_CASE("Auto-advance waits while its stack is taken off the air", "[session][preview][auto]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    session.open_service(1, {}, {song_item(1, "First"), song_item(2, "Second")});
+    REQUIRE(session.select_service_item(0, true, Land::Live));
+
+    seventhslide::session::AutoAdvanceState state;
+    state.enabled = true;
+    state.through = true;
+    session.set_auto_advance(t.main_id, state);
+    REQUIRE(session.transition(t.main_id));
+
+    // Nothing live, the row cued: no row goes on air, and it stays on.
+    for (int i = 0; i < 4; ++i) {
+        const auto tick = session.tick_auto_advance(t.main_id);
+        CHECK_FALSE(tick.did_advance);
+        CHECK_FALSE(tick.exhausted);
+    }
+    CHECK_FALSE(t.program().occupied());
+    CHECK(t.preview().service_item_id() == 1);
+    CHECK(session.auto_advance(t.main_id).enabled);
+
+    // Taken back on, it runs on from where it was.
+    REQUIRE(session.transition(t.main_id));
+    bool changed_item = false;
+    for (int i = 0; i < 8 && !changed_item; ++i) {
+        changed_item = session.tick_auto_advance(t.main_id).changed_item;
+    }
+    REQUIRE(changed_item);
+    CHECK(t.program().service_item_id() == 2);
 }
 
 TEST_CASE("Auto-advance runs on into the service live, past the Preview", "[session][preview][auto]")

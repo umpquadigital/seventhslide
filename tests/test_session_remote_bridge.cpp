@@ -1833,8 +1833,16 @@ TEST_CASE("Bridge: transition takes what is cued, by the theme's way or the one 
     CHECK(fx.program().song().title == "Test Song");
     CHECK_FALSE(fx.preview().occupied());
     CHECK(bridge.section(Section::Preview)["occupied"] == false);
-    // Nothing cued: nothing to take.
-    CHECK_FALSE(bridge.invoke(Command::Transition, {{"stackId", fx.main}}).ok);
+    CHECK(bridge.section(Section::Preview)["liveOccupied"] == true);
+    // Nothing cued: what is live goes back to the Preview, and on again.
+    REQUIRE(bridge.invoke(Command::Transition, {{"stackId", fx.main}}).ok);
+    CHECK_FALSE(fx.program().occupied());
+    CHECK(fx.preview().song().title == "Test Song");
+    CHECK(bridge.section(Section::Preview)["occupied"] == true);
+    CHECK(bridge.section(Section::Preview)["liveOccupied"] == false);
+    REQUIRE(bridge.invoke(Command::Transition, {{"stackId", fx.main}}).ok);
+    CHECK(fx.program().song().title == "Test Song");
+    CHECK_FALSE(fx.preview().occupied());
 
     // By one of its own, as Transition's menu names it.
     fx.facade.live()->play_song(demo_song());
@@ -1858,6 +1866,11 @@ TEST_CASE("Bridge: transition takes what is cued, by the theme's way or the one 
     CHECK_FALSE(bridge.invoke(Command::Transition, {{"stackId", fx.main}, {"easing", "linear"}}).ok);
     CHECK(fx.preview().occupied());
     CHECK_FALSE(bridge.invoke(Command::Transition, {{"stackId", fx.lobby}}).ok);
+
+    // Neither side holds anything: nothing to take.
+    REQUIRE(fx.facade.stacks()->clearStack(QString::fromStdString(fx.main)).isEmpty());
+    REQUIRE(fx.facade.stacks()->clearPreview(QString::fromStdString(fx.main)).isEmpty());
+    CHECK_FALSE(bridge.invoke(Command::Transition, {{"stackId", fx.main}}).ok);
 }
 
 TEST_CASE("Bridge: a take from the remote trades the Controller's sides only on the stack it shows",
