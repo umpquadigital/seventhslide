@@ -114,6 +114,26 @@ Only these parts of core use Qt:
 
 Only `crypto` includes OpenSSL.
 
+### Reading text from outside
+
+Song files, Bibles, lyrics and cue text that came from another computer,
+and release notes are all written somewhere else, and any of them may be
+made to be slow to read.
+
+- A reader of such text never calls itself once for each bracket, directive
+  or level of nesting in it. An XML tree is walked without recursion, or no
+  deeper than `k_max_xml_depth` (`parse/xml_safe.hpp`).
+- It never searches again a part of the text it has already searched. A
+  search for what closes a bracket or a tag starts past the last one found,
+  stops once none is left, or looks only a fixed distance ahead
+  (`k_max_markup_tag_bytes`, `k_max_html_tag_bytes`). Chord marks are found
+  with `music::for_each_chord_mark`.
+- A file is refused before it is read when it is larger than any of its kind:
+  64 MiB for a song file or a Bible.
+- `tests/test_hostile_text.cpp` gives every reader text made to break these
+  rules, and fails one that is slow to read it or crashes. A new reader is
+  added there.
+
 ### Database statements and schema
 
 - Run a statement as a single call:
