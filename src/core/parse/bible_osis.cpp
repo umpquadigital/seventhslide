@@ -25,8 +25,15 @@
 namespace seventhslide::parse {
 namespace {
 
-// The SWORD / CrossWire book ids. An id not here keeps the id as its name.
-const std::unordered_map<std::string_view, std::string_view> k_books{
+struct Book {
+    std::string_view id;
+    std::string_view name;
+};
+
+// The SWORD / CrossWire book ids, in the canon's order: the first 66 are
+// Genesis to Revelation, which Zefania numbers from 1. An id not here keeps
+// the id as its name.
+constexpr auto k_books = std::to_array<Book>({
     {"Gen", "Genesis"},          {"Exod", "Exodus"},          {"Lev", "Leviticus"},
     {"Num", "Numbers"},          {"Deut", "Deuteronomy"},     {"Josh", "Joshua"},
     {"Judg", "Judges"},          {"Ruth", "Ruth"},            {"1Sam", "1 Samuel"},
@@ -57,7 +64,25 @@ const std::unordered_map<std::string_view, std::string_view> k_books{
     {"1Macc", "1 Maccabees"},    {"2Macc", "2 Maccabees"},    {"3Macc", "3 Maccabees"},
     {"4Macc", "4 Maccabees"},    {"PrMan", "Prayer of Manasseh"},
     {"1Esd", "1 Esdras"},        {"2Esd", "2 Esdras"},        {"AddPs", "Psalm 151"},
-};
+});
+
+constexpr std::size_t k_canon_books = 66;
+static_assert(k_books[k_canon_books - 1].id == "Rev");
+
+[[nodiscard]] std::optional<std::string_view> book_named_by_id(std::string_view id)
+{
+    static const auto by_id = [] {
+        std::unordered_map<std::string_view, std::string_view> out;
+        for (const auto& book : k_books) {
+            out.emplace(book.id, book.name);
+        }
+        return out;
+    }();
+    if (const auto it = by_id.find(id); it != by_id.end()) {
+        return it->second;
+    }
+    return std::nullopt;
+}
 
 struct VerseId {
     std::string book;
@@ -89,17 +114,12 @@ struct VerseId {
         return std::nullopt;
     }
     const auto book_id = id.substr(0, dot1);
-    const auto it = k_books.find(book_id);
     return VerseId{
-        .book = std::string(it != k_books.end() ? it->second : book_id),
+        .book = std::string(book_named_by_id(book_id).value_or(book_id)),
         .chapter = *chapter,
         .verse = *verse,
     };
 }
-
-// Where a dropped note or heading was, until the text is tidied. Taken out of
-// the file's own text, which XML forbids it in anyway.
-constexpr char k_gap = '\x01';
 
 // What a gap and the space before it are dropped before.
 constexpr std::array<std::string_view, 21> k_closing_punct{
@@ -120,10 +140,17 @@ constexpr std::array<std::string_view, 21> k_closing_punct{
     return false;
 }
 
-// Whitespace runs to one space, trimmed. A run with a gap in it goes before
-// closing punctuation (``Sivan <note>..</note>, am``), and a gap with no space
-// beside it leaves none (``word<note>..</note>s``).
-[[nodiscard]] std::string tidy(std::string_view raw)
+}  // namespace
+
+std::optional<std::string_view> canonical_book_name(int number)
+{
+    if (number < 1 || static_cast<std::size_t>(number) > k_canon_books) {
+        return std::nullopt;
+    }
+    return k_books[static_cast<std::size_t>(number) - 1].name;
+}
+
+std::string tidy_verse_text(std::string_view raw)
 {
     std::string out;
     out.reserve(raw.size());
@@ -147,6 +174,8 @@ constexpr std::array<std::string_view, 21> k_closing_punct{
     }
     return out;
 }
+
+namespace {
 
 [[nodiscard]] pugi::xml_node child_named(pugi::xml_node node, std::string_view tag)
 {
@@ -238,7 +267,7 @@ public:
             }
         }
         for (auto& row : verses_) {
-            row.text = tidy(row.text);
+            row.text = tidy_verse_text(row.text);
         }
         std::erase_if(verses_, [](const model::BibleVerse& row) { return row.text.empty(); });
         return std::move(verses_);

@@ -7,6 +7,7 @@
 #include "seventhslide/model/library.hpp"
 #include "seventhslide/util/error_text.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -38,6 +39,14 @@ struct ParsedBible {
     std::vector<model::BibleVerse> verses;
 };
 
+/// The largest Bible file read. A whole Bible in XML, with Strong's numbers,
+/// is well under half of it.
+inline constexpr std::uintmax_t k_max_bible_file_bytes = std::uintmax_t{64} * 1024 * 1024;
+
+/// A Bible file. UTF-16 and UTF-32 are read by their byte order mark, and
+/// UTF-8 as it is or as its XML declaration says; any other bytes are read as
+/// Windows-1252, as song files are. A file larger than
+/// ``k_max_bible_file_bytes`` is refused unread.
 [[nodiscard]] ParsedBible parse_bible_file(const std::filesystem::path& path);
 /// The same, for a file's bytes already read (one in the program's resources).
 [[nodiscard]] ParsedBible parse_bible_bytes(std::string_view data);

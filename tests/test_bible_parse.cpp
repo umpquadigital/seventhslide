@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "fixture_files.hpp"
 #include "test_temp_dir.hpp"
@@ -15,7 +16,9 @@
 #include <string>
 #include <vector>
 
+using Catch::Matchers::ContainsSubstring;
 using seventhslide::parse::BibleXmlError;
+using seventhslide::parse::parse_bible_bytes;
 using seventhslide::parse::parse_bible_file;
 using seventhslide::parse::parse_bible_reference;
 using seventhslide::parse::resolve_bible_book;
@@ -57,6 +60,52 @@ void require_bible_matches_golden(const std::string& stem)
 TEST_CASE("parse_bible_file Zefania sample matches golden", "[parse][bible]")
 {
     require_bible_matches_golden("zefania_sample");
+}
+
+TEST_CASE("A Zefania verse keeps the text of its markup, without notes, and a book is named by its number",
+          "[parse][bible]")
+{
+    // Strong's numbers (gr) with spaces between them, a red-letter STYLE, a
+    // note at the start and one before a comma, a line break, a cross
+    // reference; books with only a number, one named, one past the canon.
+    require_bible_matches_golden("zefania_markup");
+}
+
+TEST_CASE("A Bible in Windows-1252 is read as UTF-8, and one in UTF-16 as it says", "[parse][bible]")
+{
+    const std::string cp1252 = "<?xml version=\"1.0\" encoding=\"windows-1252\"?>"
+                               "<XMLBIBLE biblename=\"Caf\xE9\"><BIBLEBOOK bname=\"John\"><CHAPTER cnumber=\"3\">"
+                               "<VERS vnumber=\"16\">\x93" "For God\x94 so loved</VERS></CHAPTER></BIBLEBOOK></XMLBIBLE>";
+    const auto from_cp1252 = parse_bible_bytes(cp1252);
+    CHECK(from_cp1252.name == "Caf\xC3\xA9");
+    REQUIRE(from_cp1252.verses.size() == 1);
+    CHECK(from_cp1252.verses[0].text == "\xE2\x80\x9C" "For God\xE2\x80\x9D so loved");
+
+    // UTF-16 with no byte order mark: pugixml knows it by its first '<'.
+    const std::u16string utf16 = u"<?xml version=\"1.0\" encoding=\"UTF-16\"?>"
+                                 u"<XMLBIBLE biblename=\"Caf\u00E9\"><BIBLEBOOK bname=\"John\"><CHAPTER cnumber=\"3\">"
+                                 u"<VERS vnumber=\"16\">For God so loved</VERS></CHAPTER></BIBLEBOOK></XMLBIBLE>";
+    std::string utf16le;
+    for (const char16_t unit : utf16) {
+        utf16le.push_back(static_cast<char>(unit & 0xFF));
+        utf16le.push_back(static_cast<char>(unit >> 8));
+    }
+    const auto from_utf16 = parse_bible_bytes(utf16le);
+    CHECK(from_utf16.name == "Caf\xC3\xA9");
+    REQUIRE(from_utf16.verses.size() == 1);
+    CHECK(from_utf16.verses[0].text == "For God so loved");
+}
+
+TEST_CASE("A Bible file larger than any Bible is refused unread", "[parse][bible]")
+{
+    const seventhslide::test::TempDir tmp;
+    const auto path = tmp.path / "large.xml";
+    {
+        std::ofstream out(path, std::ios::binary);
+        out << "<XMLBIBLE/>";
+    }
+    std::filesystem::resize_file(path, seventhslide::parse::k_max_bible_file_bytes + 1);
+    REQUIRE_THROWS_WITH(parse_bible_file(path), ContainsSubstring("larger than any Bible"));
 }
 
 TEST_CASE("parse_bible_file OpenSong sample matches golden", "[parse][bible]")
