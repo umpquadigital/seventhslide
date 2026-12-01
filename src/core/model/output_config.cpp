@@ -119,8 +119,12 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     }
     read_field(d, "id", oc.id);
     read_field(d, "name", oc.name);
-    oc.canvas_width = json::int_or(d, "canvas_width", oc.canvas_width);
-    oc.canvas_height = json::int_or(d, "canvas_height", oc.canvas_height);
+    // A canvas no output may declare (another computer's, a damaged row) is
+    // the reference canvas, as everything that paints would read it.
+    const auto canvas = geom::canvas_or_reference(json::int_or(d, "canvas_width", oc.canvas_width),
+                                                  json::int_or(d, "canvas_height", oc.canvas_height));
+    oc.canvas_width = canvas.width;
+    oc.canvas_height = canvas.height;
     oc.exempt_from_global_blank = json::bool_or(d, "exempt_from_global_blank", false);
     oc.exempt_from_global_freeze = json::bool_or(d, "exempt_from_global_freeze", false);
     oc.icon = normalize_output_icon(json::str_or(d, "icon", k_default_output_icon));

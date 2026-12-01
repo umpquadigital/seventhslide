@@ -44,13 +44,22 @@ inline constexpr CanvasSize k_reference_canvas{1920, 1080};
 /// Largest canvas an output may declare (8K UHD).
 inline constexpr CanvasSize k_max_canvas{7680, 4320};
 
-/// ``canvas`` when both sides are positive, else the reference canvas.
-[[nodiscard]] constexpr CanvasSize canvas_or_reference(CanvasSize canvas) noexcept
+/// True when an output may declare ``canvas``: both sides positive and
+/// within ``k_max_canvas`` (``canvas_size_problem`` says why not).
+[[nodiscard]] constexpr bool within_limits(CanvasSize canvas) noexcept
 {
-    return canvas.valid() ? canvas : k_reference_canvas;
+    return canvas.valid() && canvas.width <= k_max_canvas.width
+           && canvas.height <= k_max_canvas.height;
 }
 
-/// ``{width, height}`` when both are positive, else the reference canvas.
+/// ``canvas`` when an output may declare it (``within_limits``), else the
+/// reference canvas: a stored or synced canvas no editor makes is read so.
+[[nodiscard]] constexpr CanvasSize canvas_or_reference(CanvasSize canvas) noexcept
+{
+    return within_limits(canvas) ? canvas : k_reference_canvas;
+}
+
+/// ``canvas_or_reference`` of ``{width, height}``.
 [[nodiscard]] constexpr CanvasSize canvas_or_reference(int width, int height) noexcept
 {
     return canvas_or_reference(CanvasSize{width, height});

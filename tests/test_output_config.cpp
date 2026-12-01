@@ -384,3 +384,27 @@ TEST_CASE("audio fades follow the theme priority, tier by tier", "[model][audio]
     CHECK(seventhslide::model::OutputConfig::from_dict(oc.to_persist_dict()).audio_fades
           == AudioFades{0, 600, 0, true});
 }
+
+TEST_CASE("A stored canvas no output may declare reads as the reference canvas", "[model][output]")
+{
+    // Another computer's row, or a damaged one: what the editor refuses is
+    // not read either, and a number no int holds is no cast.
+    for (const char* stored : {R"({"canvas_width":1e300,"canvas_height":1080})",
+                               R"({"canvas_width":5000000000,"canvas_height":1080})",
+                               R"({"canvas_width":-5,"canvas_height":1080})",
+                               R"({"canvas_width":100000,"canvas_height":100000})",
+                               R"({"canvas_width":7681,"canvas_height":4320})"}) {
+        INFO(stored);
+        const auto oc = OutputConfig::from_dict(nlohmann::json::parse(stored));
+        CHECK(oc.canvas_width == seventhslide::geom::k_reference_canvas.width);
+        CHECK(oc.canvas_height == seventhslide::geom::k_reference_canvas.height);
+    }
+    const auto largest =
+        OutputConfig::from_dict(nlohmann::json::parse(R"({"canvas_width":7680,"canvas_height":4320})"));
+    CHECK(largest.canvas_width == 7680);
+    CHECK(largest.canvas_height == 4320);
+    const auto small =
+        OutputConfig::from_dict(nlohmann::json::parse(R"({"canvas_width":1280,"canvas_height":720})"));
+    CHECK(small.canvas_width == 1280);
+    CHECK(small.canvas_height == 720);
+}

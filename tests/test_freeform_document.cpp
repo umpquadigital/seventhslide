@@ -1339,6 +1339,16 @@ TEST_CASE("A document claiming millions of slides and decks is refused at once",
     CHECK_FALSE(load_document(blob, "Limits"));
 }
 
+TEST_CASE("A deck's stored canvas no output may declare reads as the reference canvas",
+          "[freeform][document][limits]")
+{
+    auto blob = stored_with(list_of(1));
+    blob["decks"][0]["canvas"] = {{"width", 100000}, {"height", 100000}};
+    const auto doc = load_document(blob, "Limits");
+    REQUIRE(doc);
+    CHECK(doc->decks[0].canvas == seventhslide::geom::k_reference_canvas);
+}
+
 TEST_CASE("A list's elements that are not objects are no records", "[freeform][document][limits]")
 {
     json slide = slide_of(json::array({1, json{{"id", "o1"}, {"type", "text"}, {"text", "Hi"}}, "x"}));
