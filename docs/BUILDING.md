@@ -173,9 +173,11 @@ tested by CI with MSYS2 (see [CI](#ci)).
 - `linux`, `macos`, `windows-msvc` and `windows-mingw`: Debug builds in
   `build`. Each has a configure, a build and a test preset.
 - `linux-ci`, `macos-ci` and `windows-ci`: Release builds with warnings
-  treated as errors, as CI builds them. `linux-ci` and `windows-ci` have
-  build and test presets. `macos-ci` is a configure preset only, so build
-  with `cmake --build build` and test with `ctest --test-dir build`.
+  treated as errors, as CI builds them. Each has a test preset, which runs
+  four tests at a time (three on macOS) and gives each five minutes; the
+  workflows run `ctest --preset <name>` and pass nothing else. `linux-ci`
+  and `windows-ci` also have build presets. For `macos-ci`, build with
+  `cmake --build build`.
 - `linux-asan`: the core, media and sync tests under AddressSanitizer and
   UBSan, built in a separate directory, `build-asan`.
 - `ubuntu-24.04-deb`, `ubuntu-26.04-deb`, `fedora-rpm`, `macos-dmg` and
@@ -366,7 +368,7 @@ with MSYS2's UCRT64 packages, as the release builds the installer with. It
 builds with the `windows-ci` preset, gathers the program as the installer
 carries it (`packaging/windows/deploy.sh`) and starts it from there
 (`packaging/windows/check.ps1`, below), then runs `ctest --preset
-windows-ci`, four tests at a time, each given five minutes. The browser
+windows-ci`. The browser
 tests are not among them: CMake finds no Node there, so it leaves them out.
 
 `packaging/windows/check.ps1 <folder>` starts the Windows programs in a

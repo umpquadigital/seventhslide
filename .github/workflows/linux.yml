@@ -133,7 +133,8 @@ jobs:
           npx playwright install --with-deps chromium
 
       # The linux-ci test preset: the build folder, the offscreen platform,
-      # the output of a test that fails.
+      # the output of a test that fails, how many run at once and for how
+      # long.
       - name: Test
         run: ctest --preset linux-ci
 
@@ -206,7 +207,7 @@ jobs:
 
       # What runs, and with which options, is the linux-asan test preset.
       - name: Test
-        run: ctest --preset linux-asan --output-on-failure --parallel 4
+        run: ctest --preset linux-asan
 
   # clang-tidy's checks, .clang-tidy's, over src/ and tests/: a function or
   # variable only its own file uses is not seen outside it, and an optional
