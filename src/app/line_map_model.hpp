@@ -36,6 +36,12 @@ public:
         StepsRole,
         /// The step on the current line; -1 on any other.
         CurrentStepRole,
+        /// The line is a section's first (a verse's, a chorus's): it plays
+        /// another entry of the verse order than the line above. The list's
+        /// first line is one; an image folder's pictures are none.
+        SectionStartRole,
+        /// The line is a section's last: the line below starts another.
+        SectionEndRole,
     };
 
     LineMapModel(session::Session& session, session::StackSide side, QObject* parent = nullptr);
@@ -43,6 +49,10 @@ public:
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
+
+    /// How many of the lines ``1..row`` start a section: where the list
+    /// sets sections apart by a gap, the gaps down to ``row``'s line.
+    Q_INVOKABLE int sectionStartsThrough(int row) const;
 
     void reload();
     /// Refresh current / visible / next flags without resetting the model.
@@ -62,6 +72,10 @@ private:
     /// for layout (the label already shows it).
     [[nodiscard]] model::RichLine line_spans(std::size_t row) const;
     [[nodiscard]] bool line_is_visible(int line) const;
+    /// ``section_starts_`` for what is shown now.
+    [[nodiscard]] std::vector<int> count_section_starts() const;
+    /// Line ``row`` starts a section (``SectionStartRole``).
+    [[nodiscard]] bool starts_section(int row) const;
     [[nodiscard]] int next_change_line() const;
     [[nodiscard]] FlagSpan flagged_rows() const;
 
@@ -76,6 +90,10 @@ private:
     /// ``next_change_line()`` as of the last reload / notify; ``IsNextRole`` is
     /// read for every row, and the player scan behind it is the same for all.
     int next_line_ = -1;
+    /// Per line, how many of the lines up to it start a section, its first
+    /// not counted (``sectionStartsThrough``); a line starts one where the
+    /// count steps up. Counted on each reload: only a rebuild moves sections.
+    std::vector<int> section_starts_;
 };
 
 } // namespace seventhslide::app
