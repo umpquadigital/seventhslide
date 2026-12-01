@@ -17,6 +17,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QHttpServer>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -1029,12 +1030,267 @@ TEST_CASE("RemoteServer: a sign-in body over 64 KiB is answered 413", "[remote][
     REQUIRE(fx.listen(QStringLiteral("2468")));
 
     int status = 0;
-    const QByteArray big = R"({"pin":"2468","pad":")" + QByteArray(1024 * 1024, 'x') + R"("})";
+    // Within what a connection may send (a larger one is cut off unread).
+    const QByteArray big = R"({"pin":"2468","pad":")" + QByteArray(128 * 1024, 'x') + R"("})";
     http_post_json(fx.base() + "/api/auth", big, &status);
     CHECK(status == 413);
     // Not a wrong PIN, and the server still signs a device in.
     http_post_json(fx.base() + "/api/auth", R"({"pin":"2468"})", &status);
     CHECK(status == 200);
+}
+
+namespace {
+
+/// A connection to ``port`` on loopback, sent from ``from`` when given.
+/// False when it does not connect, or ``from`` cannot be sent from here.
+bool connect_raw(QTcpSocket& raw, quint16 port, const QHostAddress& from = {})
+{
+    if (!from.isNull() && !raw.bind(from)) {
+        return false;
+    }
+    raw.connectToHost(QHostAddress::LocalHost, port);
+    return raw.waitForConnected(4000);
+}
+
+/// What ``raw`` is sent in answer to a GET of ``path``; empty when the
+/// connection is closed first.
+QByteArray get_raw(QTcpSocket& raw, const QByteArray& path)
+{
+    QByteArray in;
+    const auto conn = QObject::connect(&raw, &QTcpSocket::readyRead, [&] { in += raw.readAll(); });
+    raw.write("GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    wait_until([&] {
+        return raw.state() != QAbstractSocket::ConnectedState
+               || (in.contains("\r\n\r\n") && in.contains("}"));
+    });
+    QObject::disconnect(conn);
+    return in;
+}
+
+bool closed(const QTcpSocket& raw)
+{
+    return raw.state() == QAbstractSocket::UnconnectedState;
+}
+
+RemoteServer::Config with_limits(const std::function<void(RemoteServer::Limits&)>& set)
+{
+    RemoteServer::Config cfg;
+    set(cfg.limits);
+    return cfg;
+}
+
+} // namespace
+
+TEST_CASE("Listener: a connection from an address it does not admit is closed unread",
+          "[remote][limits]")
+{
+    // RemoteServer admits only private networks; loopback is one, so the
+    // listener is tried here with a rule that admits nobody.
+    seventhslide::test::ensure_qt_application();
+    QHttpServer http;
+    int handled = 0;
+    http.route(QStringLiteral("/"), [&handled] {
+        ++handled;
+        return QStringLiteral("served");
+    });
+    auto* listener = new seventhslide::remote::Listener(
+        {}, [](const QHostAddress&) { return false; });
+    REQUIRE(listener->listen(QHostAddress::LocalHost, 0));
+    const quint16 port = listener->serverPort();
+    REQUIRE(http.bind(listener));
+
+    QTcpSocket raw;
+    REQUIRE(connect_raw(raw, port));
+    CHECK(get_raw(raw, "/").isEmpty());
+    REQUIRE(wait_until([&raw] { return closed(raw); }));
+    CHECK(handled == 0);
+}
+
+TEST_CASE("RemoteServer: past the connections it takes, one more is closed as it opens",
+          "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+        l.http.connections = 3;
+        l.http.connections_per_address = 3;
+    })));
+
+    std::vector<std::unique_ptr<QTcpSocket>> held;
+    for (int i = 0; i < 3; ++i) {
+        held.push_back(std::make_unique<QTcpSocket>());
+        REQUIRE(connect_raw(*held.back(), fx.server.port()));
+        CHECK(get_raw(*held.back(), "/api/hello").startsWith("HTTP/1.1 200"));
+    }
+    QTcpSocket one_more;
+    REQUIRE(connect_raw(one_more, fx.server.port()));
+    CHECK(get_raw(one_more, "/api/hello").isEmpty());
+    CHECK(wait_until([&one_more] { return closed(one_more); }));
+
+    // One of them closing makes room again.
+    held.front()->abort();
+    REQUIRE(wait_until([&fx] {
+        QTcpSocket again;
+        return connect_raw(again, fx.server.port())
+               && get_raw(again, "/api/hello").startsWith("HTTP/1.1 200");
+    }));
+    CHECK_FALSE(closed(*held[1]));
+    CHECK_FALSE(closed(*held[2]));
+}
+
+TEST_CASE("RemoteServer: one address holds only its share of the connections", "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+        l.http.connections = 3;
+        l.http.connections_per_address = 2;
+    })));
+    QTcpSocket first;
+    QTcpSocket second;
+    QTcpSocket third;
+    REQUIRE(connect_raw(first, fx.server.port()));
+    REQUIRE(connect_raw(second, fx.server.port()));
+    CHECK(get_raw(second, "/api/hello").startsWith("HTTP/1.1 200"));
+    REQUIRE(connect_raw(third, fx.server.port()));
+    CHECK(get_raw(third, "/api/hello").isEmpty());
+
+    // Another address still gets in, and when all are taken, the address
+    // holding the most gives up its oldest.
+    QTcpSocket other;
+    if (!connect_raw(other, fx.server.port(), QHostAddress(QStringLiteral("127.0.0.2")))) {
+        SKIP("127.0.0.2 is not this computer's here");
+    }
+    CHECK(get_raw(other, "/api/hello").startsWith("HTTP/1.1 200"));
+    QTcpSocket another;
+    REQUIRE(connect_raw(another, fx.server.port(), QHostAddress(QStringLiteral("127.0.0.3"))));
+    CHECK(get_raw(another, "/api/hello").startsWith("HTTP/1.1 200"));
+    CHECK(wait_until([&first] { return closed(first); }));
+    CHECK_FALSE(closed(second));
+}
+
+TEST_CASE("RemoteServer: a request larger than it takes is not read, and is cut off",
+          "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+        l.http.answer_within = std::chrono::seconds(3);
+    })));
+
+    QTcpSocket raw;
+    REQUIRE(connect_raw(raw, fx.server.port()));
+    QByteArray in;
+    QObject::connect(&raw, &QTcpSocket::readyRead, [&] { in += raw.readAll(); });
+    // A body announced and sent far past anything the remote takes. The
+    // network between holds a few MiB of it; the server takes a quarter of
+    // one.
+    constexpr qint64 sent = 64LL * 1024 * 1024;
+    raw.write("POST /api/auth HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: "
+              + QByteArray::number(sent) + "\r\n\r\n");
+    raw.write(QByteArray(sent, 'x'));
+    qint64 unsent = 0;
+    REQUIRE(wait_until([&] {
+        if (!closed(raw)) {
+            unsent = raw.bytesToWrite();
+        }
+        return closed(raw);
+    }, 10'000));
+    CHECK(unsent > sent / 2);
+    CHECK(in.isEmpty());
+
+    int status = 0;
+    http_get(fx.base() + "/api/hello", &status);
+    CHECK(status == 200);
+}
+
+TEST_CASE("RemoteServer: a connection that sends nothing is closed", "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+        l.http.answer_within = std::chrono::seconds(1);
+    })));
+    QTcpSocket raw;
+    REQUIRE(connect_raw(raw, fx.server.port()));
+    QElapsedTimer clock;
+    clock.start();
+    REQUIRE(wait_until([&raw] { return closed(raw); }, 8000));
+    CHECK(clock.elapsed() >= 900);
+}
+
+TEST_CASE("RemoteServer: a connection answered in time is kept for its next request",
+          "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+        l.http.answer_within = std::chrono::seconds(2);
+    })));
+    QTcpSocket raw;
+    REQUIRE(connect_raw(raw, fx.server.port()));
+    // Each answer gives the connection its time again: four requests over
+    // more than the two seconds, all answered on one connection.
+    QElapsedTimer clock;
+    clock.start();
+    for (int i = 0; i < 4; ++i) {
+        CHECK(get_raw(raw, "/api/hello").startsWith("HTTP/1.1 200"));
+        const qint64 next = (i + 1) * 800;
+        wait_until([&] { return clock.elapsed() >= next; });
+    }
+    CHECK(get_raw(raw, "/api/hello").startsWith("HTTP/1.1 200"));
+    // Then left idle, it is closed.
+    CHECK(wait_until([&raw] { return closed(raw); }, 8000));
+}
+
+TEST_CASE("RemoteServer: a WebSocket is not closed for sending no request", "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+        l.http.answer_within = std::chrono::milliseconds(500);
+    })));
+    QWebSocket client;
+    int snapshots = 0;
+    QObject::connect(&client, &QWebSocket::textMessageReceived, [&snapshots](const QString& text) {
+        snapshots += nlohmann::json::parse(text.toStdString()).at("type") == "snapshot" ? 1 : 0;
+    });
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port())));
+    REQUIRE(wait_until([&snapshots] { return snapshots == 1; }));
+    // Several times the time an HTTP connection has.
+    run_events_for(2000);
+    CHECK(client.state() == QAbstractSocket::ConnectedState);
+    CHECK(fx.server.client_count() == 1);
+}
+
+TEST_CASE("RemoteServer: past the sockets it takes, one more is closed as it opens",
+          "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    int total = 3;
+    int per_address = 3;
+    SECTION("from everyone") { per_address = 8; }
+    SECTION("from one address") { total = 32; }
+    REQUIRE(fx.start(with_limits([&](RemoteServer::Limits& l) {
+        l.sockets = total;
+        l.sockets_per_address = per_address;
+    })));
+
+    const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fx.server.port()));
+    std::vector<std::unique_ptr<QWebSocket>> sockets;
+    for (int i = 0; i < 3; ++i) {
+        sockets.push_back(std::make_unique<QWebSocket>());
+        sockets.back()->open(url);
+    }
+    REQUIRE(wait_until([&fx] { return fx.server.client_count() == 3; }));
+    QWebSocket one_more;
+    one_more.open(url);
+    REQUIRE(wait_until([&one_more] {
+        return one_more.state() == QAbstractSocket::UnconnectedState;
+    }));
+    CHECK(one_more.closeCode() == QWebSocketProtocol::CloseCodePolicyViolated);
+    CHECK(fx.server.client_count() == 3);
 }
 
 TEST_CASE("RemoteServer: a failing route answers 500 and keeps serving", "[remote][R8]")
@@ -1368,11 +1624,15 @@ TEST_CASE("RemoteServer draws waiting thumbnails first asked first drawn", "[rem
 TEST_CASE("RemoteServer serves a large deck's gallery of new thumbnails, none turned away",
           "[remote][thumbs]")
 {
-    // A tablet showing a deck of 130 slides asks for them all at once.
+    // A tablet showing a deck of 130 slides asks for them all at once, each
+    // on a connection of its own here, so all wait together.
     seventhslide::test::ensure_qt_application();
     Fixture fx;
     fx.bridge.thumbs = ready_thumb;
-    REQUIRE(fx.start(RemoteServer::Config{}));
+    RemoteServer::Config cfg;
+    cfg.limits.http.connections = 200;
+    cfg.limits.http.connections_per_address = 200;
+    REQUIRE(fx.start(cfg));
 
     std::vector<std::unique_ptr<PendingGet>> gets;
     for (int i = 0; i < 130; ++i) {
@@ -1452,4 +1712,26 @@ TEST_CASE("RemoteServer draws thumbnails with a burst of none", "[remote][thumbs
         REQUIRE(get->finish());
         CHECK(get->status() == 200);
     }
+}
+
+TEST_CASE("RemoteServer: a thumbnail drawn past the time to send a request is still answered",
+          "[remote][limits]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    HeldEncode held;
+    fx.bridge.thumbs = [&held](const ThumbRequest&) { return held.pending(); };
+    REQUIRE(fx.start(with_limits([](RemoteServer::Limits& l) {
+        l.http.answer_within = std::chrono::seconds(1);
+    })));
+
+    PendingGet get(fx.base() + "/api/preview/main?w=160&r=held");
+    REQUIRE(wait_until([&held] { return held.runs == 1; }));
+    // Twice the time a connection has to send, waiting for the server.
+    QElapsedTimer clock;
+    clock.start();
+    wait_until([&clock] { return clock.elapsed() >= 2000; });
+    held.release.set_value();
+    REQUIRE(get.finish());
+    CHECK(get.status() == 200);
 }

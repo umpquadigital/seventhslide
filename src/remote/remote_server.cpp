@@ -9,7 +9,6 @@
 #include <QHttpServer>
 #include <QHttpServerRequest>
 #include <QHttpServerWebSocketUpgradeResponse>
-#include <QNetworkProxy>
 #include <QPointer>
 #include <QRandomGenerator>
 #include <QTcpServer>
@@ -117,17 +116,22 @@ bool RemoteServer::start(const Config& cfg)
                 admitted_tokens_.insert(
                     peer_key(request.remoteAddress(), request.remotePort()), token);
             }
+            if (tcp_ != nullptr) {
+                tcp_->hand_over(request.remoteAddress(), request.remotePort());
+            }
             return QHttpServerWebSocketUpgradeResponse::accept();
         });
 
     connect(http_.get(), &QHttpServer::newWebSocketConnection, this,
             &RemoteServer::on_new_web_socket_connection);
 
-    auto tcp = std::make_unique<QTcpServer>();
-    // Devices on the network connect straight here. Left to Qt, listening on
-    // any address asks for the system's proxy settings, which on Windows can
-    // start WinHTTP's proxy detection for nothing.
-    tcp->setProxy(QNetworkProxy::NoProxy);
+    // Every route checks the peer again (peer_allowed); this closes a
+    // connection from elsewhere before QHttpServer reads any of it.
+    std::function<bool(const QHostAddress&)> admits = [](const QHostAddress&) { return true; };
+    if (cfg_.private_networks_only) {
+        admits = &http::is_private_address;
+    }
+    auto tcp = std::make_unique<Listener>(cfg_.limits.http, std::move(admits));
     if (!tcp->listen(QHostAddress::Any, cfg.port)) {
         last_error_ = tr("Could not listen on port %1: %2")
                           .arg(cfg.port)
@@ -314,6 +318,16 @@ void RemoteServer::on_new_web_socket_connection()
         }
         QWebSocket* socket = owned.release();
         socket->setParent(this);
+        const QString token =
+            admitted_tokens_.take(peer_key(socket->peerAddress(), socket->peerPort()));
+        // Counted here, where each socket arrives: the handshake finishes
+        // after the upgrade was let in, so several may be on their way.
+        if (!room_for_socket(socket->peerAddress())) {
+            socket->close(QWebSocketProtocol::CloseCodePolicyViolated,
+                          QStringLiteral("Too many connections"));
+            socket->deleteLater();
+            continue;
+        }
         socket->setMaxAllowedIncomingMessageSize(k_max_client_message);
         socket->setMaxAllowedIncomingFrameSize(k_max_client_message);
 
@@ -322,15 +336,6 @@ void RemoteServer::on_new_web_socket_connection()
         connect(socket, &QWebSocket::disconnected, this,
                 [this, socket]() { drop_client(socket); });
 
-        // A signed-in device's socket lasts as long as its token: when that
-        // expires, the socket closes and the device asks for the PIN again,
-        // as its next request would.
-        if (const QString token =
-                admitted_tokens_.take(peer_key(socket->peerAddress(), socket->peerPort()));
-            !token.isEmpty()) {
-            close_when_expired(socket, token);
-        }
-
         // A device that reconnects names the tab it had (the client keeps it
         // across a dropped connection or a reload); a new one starts on the
         // console's.
@@ -338,11 +343,28 @@ void RemoteServer::on_new_web_socket_connection()
         client.view.stack =
             QUrlQuery(socket->requestUrl()).queryItemValue(QStringLiteral("tab")).toStdString();
         clients_.push_back(std::move(client));
-        send_json(socket, protocol::hello_frame(boot_));
-        if (Client* c = find(socket)) {
+
+        // A signed-in device's socket lasts as long as its token: when that
+        // expires, the socket closes and the device asks for the PIN again,
+        // as its next request would. One let in before a PIN was set or
+        // changed has none that is good now, and closes at once.
+        close_when_expired(socket, token);
+        Client* c = find(socket);
+        if (c != nullptr && socket->state() == QAbstractSocket::ConnectedState) {
+            send_json(socket, protocol::hello_frame(boot_));
             send_snapshot(*c);
         }
     }
+}
+
+bool RemoteServer::room_for_socket(const QHostAddress& address) const
+{
+    const QString key = http::address_key(address);
+    const auto from_there = std::count_if(clients_.begin(), clients_.end(), [&](const Client& c) {
+        return c.socket != nullptr && http::address_key(c.socket->peerAddress()) == key;
+    });
+    return std::cmp_less(clients_.size(), cfg_.limits.sockets)
+           && from_there < cfg_.limits.sockets_per_address;
 }
 
 void RemoteServer::close_when_expired(QWebSocket* socket, const QString& token)

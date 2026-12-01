@@ -16,6 +16,7 @@
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/remote/remote_auth.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
+#include <seventhslide/remote/remote_listener.hpp>
 #include <seventhslide/remote/remote_thumbs.hpp>
 
 #include <QByteArray>
@@ -42,9 +43,9 @@
 #include <QHttpServerResponse>
 
 QT_BEGIN_NAMESPACE
+class QHostAddress;
 class QHttpServer;
 class QHttpServerRequest;
-class QTcpServer;
 class QWebSocket;
 QT_END_NAMESPACE
 
@@ -54,6 +55,17 @@ class RemoteServer final : public QObject {
     Q_OBJECT
 
 public:
+    /// What any one device, or everyone, may cost the computer.
+    struct Limits {
+        /// HTTP connections, and how much and how long each may send
+        /// (Listener).
+        Listener::Limits http;
+        /// WebSockets open at once, from everyone and from one address
+        /// (http::address_key). One more is closed as it opens.
+        int sockets = 32;
+        int sockets_per_address = 8;
+    };
+
     struct Config {
         quint16 port = static_cast<quint16>(model::k_default_remote_port);
         QString pin;
@@ -76,6 +88,7 @@ public:
         int render_burst = 32;
         std::chrono::milliseconds render_interval{25};
         std::size_t max_waiting_renders = 512;
+        Limits limits;
     };
 
     explicit RemoteServer(IRemoteBridge& bridge, QObject* parent = nullptr);
@@ -133,6 +146,8 @@ private:
     };
 
     void on_new_web_socket_connection();
+    /// Whether one more socket from ``address`` is within Limits.
+    [[nodiscard]] bool room_for_socket(const QHostAddress& address) const;
     void on_text_message(QWebSocket* socket, const QString& text);
     void drop_client(QWebSocket* socket);
     /// Close every client's socket with ``code``.
@@ -195,7 +210,7 @@ private:
     QString last_error_;
 
     std::unique_ptr<QHttpServer> http_;
-    QTcpServer* tcp_ = nullptr;  ///< owned by http_ once bound
+    Listener* tcp_ = nullptr;  ///< owned by http_ once bound
 
     std::vector<Client> clients_;
     Auth auth_;

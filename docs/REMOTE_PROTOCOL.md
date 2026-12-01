@@ -52,6 +52,25 @@ These checks apply to every route, including the web app's static files:
 - A WebSocket upgrade request that carries an `Origin` header is refused
   unless the origin's host and port match those in the `Host` header.
 
+### Connections
+
+What one device, or everyone, may cost the computer is limited before any of
+a request is read:
+
+- A connection from an address the server does not answer (one that is not
+  loopback, link-local or private) is closed as it arrives.
+- At most 64 HTTP connections are open at once, and 16 from one address.
+  When all 64 are taken, a new connection whose address, with it, still holds
+  fewer than the address holding the most closes that address's oldest;
+  otherwise the new connection is closed.
+- A connection has 10 seconds to send a whole request, from when it opens
+  and from each response. One that sends nothing, or too slowly, is closed.
+  Its time does not run while it waits for a thumbnail being drawn.
+- The server reads at most 256 KiB of a request it has not answered. A
+  larger one is read no further, and is closed when its time runs out.
+- At most 32 WebSockets are open at once, and 8 from one address. One more
+  is closed as it opens, with close code 1008.
+
 ### Authentication
 
 When no PIN is set, everything is open and no token is needed.

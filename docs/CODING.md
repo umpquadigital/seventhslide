@@ -849,6 +849,11 @@ update that document too.
 - Every connected device has its own `remote::View` (the stack tab it shows).
   The server keeps the view with the client and passes it to the bridge with
   each section read and each command. The bridge keeps no per-device state.
+- Every connection goes through `Listener` before QHttpServer reads any of
+  it. It closes one from a network the remote does not serve, and bounds how
+  many connections are open, how much each may send unanswered and for how
+  long. What any device may cost is `RemoteServer::Limits`, one struct, which
+  the tests lower. The routes check the peer again.
 
 ### Web client
 
