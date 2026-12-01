@@ -52,10 +52,10 @@ std::vector<StepPlan> plan_steps(const std::vector<ObjectAnimations>& objects)
             start = animation.delay_ms;
             break;
         case canvas::AnimationTrigger::WithPrevious:
-            start = previous_start + animation.delay_ms;
+            start = later_ms(previous_start, animation.delay_ms);
             break;
         case canvas::AnimationTrigger::AfterPrevious:
-            start = previous_end + animation.delay_ms;
+            start = later_ms(previous_end, animation.delay_ms);
             break;
         }
         TimedAnimation play{*entry.object_id, animation, start};

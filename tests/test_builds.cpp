@@ -22,6 +22,8 @@
 #include <QImage>
 #include <QPainter>
 
+#include <algorithm>
+#include <limits>
 #include <set>
 #include <string>
 #include <vector>
@@ -687,4 +689,24 @@ TEST_CASE("A Wipe holds for a text box's words", "[builds][render]")
     };
     CHECK(lit(0, 150) > 0);
     CHECK(lit(250, 400) == 0);
+}
+
+TEST_CASE("Animations one after another end at the latest an int holds", "[freeform][builds]")
+{
+    // Each a minute late and a minute long: past an int's milliseconds long
+    // before the last.
+    ObjectAnimations object{"o1", {}, false};
+    object.animations.push_back(anim(0, AnimationEffect::Fade, AnimationTrigger::OnClick, 60'000));
+    for (int i = 1; i < 20'000; ++i) {
+        object.animations.push_back(
+            anim(i, AnimationEffect::Pulse, AnimationTrigger::AfterPrevious, 60'000, 60'000));
+    }
+    const auto steps = plan_steps({object});
+    REQUIRE(steps.size() == 2);
+    const auto& plays = steps.back().plays;
+    REQUIRE(plays.size() == 20'000);
+    CHECK(steps.back().end_ms == std::numeric_limits<int>::max());
+    CHECK(plays.back().start_ms == std::numeric_limits<int>::max());
+    CHECK(std::is_sorted(plays.begin(), plays.end(),
+                         [](const auto& a, const auto& b) { return a.start_ms < b.start_ms; }));
 }

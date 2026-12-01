@@ -14,11 +14,22 @@
 
 #include "seventhslide/canvas/parts.hpp"
 
+#include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <set>
 #include <string>
 #include <vector>
 
 namespace seventhslide::freeform {
+
+/// ``ms`` then ``more_ms`` (both 0 or more) later: the latest an int holds
+/// rather than past it.
+[[nodiscard]] constexpr int later_ms(int ms, int more_ms) noexcept
+{
+    return static_cast<int>(std::min<std::int64_t>(std::int64_t{ms} + more_ms,
+                                                   std::numeric_limits<int>::max()));
+}
 
 /// An object's animations, by its id: what the planner reads.
 struct ObjectAnimations {
@@ -34,7 +45,7 @@ struct TimedAnimation {
     canvas::Animation animation;
     int start_ms = 0;
 
-    [[nodiscard]] int end_ms() const noexcept { return start_ms + animation.duration_ms; }
+    [[nodiscard]] int end_ms() const noexcept { return later_ms(start_ms, animation.duration_ms); }
     [[nodiscard]] bool operator==(const TimedAnimation&) const noexcept = default;
 };
 

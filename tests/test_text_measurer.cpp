@@ -17,6 +17,7 @@
 #include <QPainter>
 
 #include <filesystem>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +36,16 @@ TEST_CASE("css_line_height_px is ceil(size * factor)", "[layout][metrics]")
     REQUIRE(css_line_height_px(11.0) == 14);  // ceil(13.2)
     REQUIRE(css_line_height_px(0.0) == 1);
     REQUIRE(css_line_height_px(-5.0) == 1);
+}
+
+TEST_CASE("css_line_height_px of a size past any canvas is the most an int holds", "[layout][metrics]")
+{
+    // A stored font size and line height from another computer: no cast past
+    // an int's range.
+    CHECK(css_line_height_px(2e9, 3.0) == std::numeric_limits<int>::max());
+    CHECK(css_line_height_px(std::numeric_limits<double>::infinity()) == std::numeric_limits<int>::max());
+    CHECK(css_line_height_px(std::numeric_limits<double>::quiet_NaN()) == 1);
+    CHECK(css_line_height_px(48.0, std::numeric_limits<double>::quiet_NaN()) == 58);
 }
 
 TEST_CASE("ApproxTextMeasurer uses half-em char width", "[layout][metrics]")

@@ -12,6 +12,7 @@
 //
 // Seam: plain C++20 + nlohmann/json.
 
+#include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/model/transition.hpp"
 
 #include <nlohmann/json.hpp>
@@ -22,6 +23,25 @@
 #include <vector>
 
 namespace seventhslide::canvas {
+
+/// The farthest a place or a length on a canvas reaches, either way: ten
+/// times the largest canvas side. A stored place, size or length (a blur, a
+/// margin, a font size) past it reads as it. The editors' own ranges are
+/// narrower, but a length is scaled with its canvas when an output changes
+/// size, so a stored one may be past them.
+inline constexpr double k_max_reach = 10.0 * geom::k_max_canvas.width;
+/// The farthest a stacking order reaches, either way: far above any stack.
+inline constexpr int k_max_z = 1'000'000;
+
+/// ``v`` brought within ``[low, k_max_reach]``; NaN, which is no length, is
+/// 0 when ``low`` allows it and ``low`` otherwise.
+[[nodiscard]] constexpr double within_reach(double v, double low = 0.0) noexcept
+{
+    if (v != v) {
+        return low < 0.0 ? 0.0 : low;
+    }
+    return v < low ? low : (v > k_max_reach ? k_max_reach : v);
+}
 
 /// A new shape's fill and border: opaque, so it shows plainly when it is
 /// placed. White, outlined in a light grey that still shows on a white slide.

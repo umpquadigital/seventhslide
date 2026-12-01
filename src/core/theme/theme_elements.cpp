@@ -7,10 +7,12 @@
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/transition.hpp"
+#include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace seventhslide::theme {
@@ -367,13 +369,14 @@ void from_json(const nlohmann::json& j, Element& v)
     v.body.chord_shapes = chord_shapes_from_string(str_or(body, "chord_shapes", "sounding"));
     v.body.verse_numbers = bool_or(body, "verse_numbers", false);
     v.body.verse_font_family = str_or(body, "verse_font_family", defaults.verse_font_family);
-    v.body.verse_font_size = size_or(body, "verse_font_size", defaults.verse_font_size);
+    v.body.verse_font_size = std::min(size_or(body, "verse_font_size", defaults.verse_font_size),
+                                      static_cast<int>(canvas::k_max_reach));
     v.body.verse_font_bold = bool_or(body, "verse_font_bold", false);
     v.body.verse_font_italic = bool_or(body, "verse_font_italic", false);
     v.body.verse_color = str_or(body, "verse_color", defaults.verse_color);
     v.body.verse_valign = str_or(body, "verse_valign", defaults.verse_valign);
-    v.body.verse_margin_right_pct =
-        int_or(body, "verse_margin_right_pct", defaults.verse_margin_right_pct);
+    v.body.verse_margin_right_pct = std::clamp(
+        int_or(body, "verse_margin_right_pct", defaults.verse_margin_right_pct), 0, k_max_verse_margin_pct);
 }
 
 const std::vector<Element>& ElementSet::at(ElementContext ctx) const noexcept
@@ -404,6 +407,14 @@ std::vector<Element>& ElementSet::at(ElementContext ctx) noexcept
 
 std::string ElementSet::mint_id()
 {
+    if (next_id < 1) {
+        next_id = 1;
+    }
+    if (next_id == std::numeric_limits<int>::max()) {
+        // Every number is spent: an "x" and random digits are no number, so
+        // they neither match a counted id nor move the count.
+        return "tex" + util::random_hex_id(2);
+    }
     return "te" + std::to_string(next_id++);
 }
 
@@ -447,7 +458,9 @@ ElementSet ElementSet::from_json(const nlohmann::json& j)
             }
             if (el.object.id.rfind("te", 0) == 0) {
                 // A hand-edited id need not parse; ids only have to be unique.
-                if (const auto n = util::parse_leading_int(el.object.id.substr(2))) {
+                // One at the top of an int is no number mint_id counts out.
+                if (const auto n = util::parse_leading_int(el.object.id.substr(2));
+                    n && *n < std::numeric_limits<int>::max()) {
                     highest = std::max(highest, *n);
                 }
             }
@@ -462,7 +475,7 @@ ElementSet ElementSet::from_json(const nlohmann::json& j)
         }
         set.at(ctx) = read_list(j.at(key));
     }
-    set.next_id = std::max(int_or(j, "next_id", 1), highest + 1);
+    set.next_id = std::max({int_or(j, "next_id", 1), highest + 1, 1});
     return set;
 }
 

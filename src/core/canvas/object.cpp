@@ -209,7 +209,7 @@ void map_object_json(nlohmann::json& obj, const geom::CanvasMapping& mapping)
             *it = fn(it->template get<double>());
         }
     };
-    const auto whole = [](double v) { return static_cast<int>(std::lround(v)); };
+    const auto whole = [](double v) { return util::int_from(std::round(v)).value_or(0); };
     const auto length = [&](double v) { return mapping.length(v); };
     update(obj, "x", [&](double v) { return mapping.x(v); });
     update(obj, "y", [&](double v) { return mapping.y(v); });
@@ -510,20 +510,22 @@ void from_json(const nlohmann::json& j, Object& v)
     }
     v.id = str_or(j, "id");
     v.type = object_type_from_string(str_or(j, "type", "text"));
-    v.x = num_or(j, "x", 0);
-    v.y = num_or(j, "y", 0);
-    v.w = num_or(j, "w", 100);
-    v.h = num_or(j, "h", 100);
+    v.x = within_reach(num_or(j, "x", 0), -k_max_reach);
+    v.y = within_reach(num_or(j, "y", 0), -k_max_reach);
+    v.w = within_reach(num_or(j, "w", 100));
+    v.h = within_reach(num_or(j, "h", 100));
     v.rotation = num_or(j, "rotation", 0);
-    v.opacity = num_or(j, "opacity", 1);
-    v.z = int_or(j, "z", 0);
+    v.opacity = std::clamp(num_or(j, "opacity", 1), 0.0, 1.0);
+    v.z = std::clamp(int_or(j, "z", 0), -k_max_z, k_max_z);
     v.group_id = str_or(j, "group_id");
     v.locked = bool_or(j, "locked", false);
     v.flip_h = bool_or(j, "flip_h", false);
     v.flip_v = bool_or(j, "flip_v", false);
     v.text = str_or(j, "text");
     v.font_family = str_or(j, "font_family", k_default_font_family);
-    v.font_size = int_or(j, "font_size", k_default_font_size);
+    // 0 takes the kind's own size (fill_type_defaults).
+    v.font_size =
+        std::clamp(int_or(j, "font_size", k_default_font_size), 0, static_cast<int>(k_max_reach));
     v.font_color = str_or(j, "font_color", k_default_font_color);
     v.bold = bool_or(j, "bold", false);
     v.italic = bool_or(j, "italic", false);
@@ -545,7 +547,10 @@ void from_json(const nlohmann::json& j, Object& v)
     adj.thickness = num_or(j, "shape_thickness", adj_defaults.thickness);
     if (const auto* points = json::member(j, "shape_path"); points != nullptr && points->is_array()) {
         for (const auto& entry : *points) {
-            if (const auto point = path_point_from_json(entry)) {
+            // Shares of the box, as the writer keeps them.
+            if (auto point = path_point_from_json(entry)) {
+                point->x = std::clamp(point->x, 0.0, 1.0);
+                point->y = std::clamp(point->y, 0.0, 1.0);
                 adj.path.push_back(*point);
             }
         }
@@ -587,6 +592,13 @@ void from_json(const nlohmann::json& j, Object& v)
     if (const auto* t = json::find(j, "table");
         t != nullptr && t->is_object() && v.type == ObjectType::Table) {
         v.table = t->get<Table>();
+    }
+    if (v.type == ObjectType::Table && (v.table.rows < 1 || v.table.columns < 1)) {
+        // A table has a cell at least, as every one the editor makes.
+        v.table.rows = std::max(1, v.table.rows);
+        v.table.columns = std::max(1, v.table.columns);
+        v.table.cells.resize(static_cast<std::size_t>(v.table.rows)
+                             * static_cast<std::size_t>(v.table.columns));
     }
     v.indicator_fallback = indicator_fallback_from_string(str_or(j, "indicator_fallback", "slide"));
     v.indicator_gap = clamp_indicator_gap(num_or(j, "indicator_gap", k_default_indicator_gap));

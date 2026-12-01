@@ -199,10 +199,10 @@ void to_json(nlohmann::json& j, const Crop& v)
 void from_json(const nlohmann::json& j, Crop& v)
 {
     const Crop d;
-    v.left = std::clamp(num_or(j, "left", d.left), 0.0, 1.0);
-    v.top = std::clamp(num_or(j, "top", d.top), 0.0, 1.0);
-    v.right = std::clamp(num_or(j, "right", d.right), 0.0, 1.0);
-    v.bottom = std::clamp(num_or(j, "bottom", d.bottom), 0.0, 1.0);
+    v.left = std::clamp(num_or(j, "left", d.left), 0.0, k_max_crop);
+    v.top = std::clamp(num_or(j, "top", d.top), 0.0, k_max_crop);
+    v.right = std::clamp(num_or(j, "right", d.right), 0.0, k_max_crop);
+    v.bottom = std::clamp(num_or(j, "bottom", d.bottom), 0.0, k_max_crop);
 }
 
 void to_json(nlohmann::json& j, const Gradient& v)
@@ -268,8 +268,8 @@ void from_json(const nlohmann::json& j, Shadow& v)
     const Shadow d;
     v.on = bool_or(j, "on", d.on);
     v.color = str_or(j, "color", d.color);
-    v.blur = std::max(0.0, num_or(j, "blur", d.blur));
-    v.distance = std::max(0.0, num_or(j, "distance", d.distance));
+    v.blur = within_reach(num_or(j, "blur", d.blur));
+    v.distance = within_reach(num_or(j, "distance", d.distance));
     v.angle = num_or(j, "angle", d.angle);
 }
 
@@ -303,13 +303,13 @@ void from_json(const nlohmann::json& j, Effects& v)
         const Glow d;
         v.glow.on = bool_or(*g, "on", d.on);
         v.glow.color = str_or(*g, "color", d.color);
-        v.glow.size = std::max(0.0, num_or(*g, "size", d.size));
+        v.glow.size = within_reach(num_or(*g, "size", d.size));
     }
-    v.soft_edge = std::max(0.0, num_or(j, "soft_edge", 0.0));
+    v.soft_edge = within_reach(num_or(j, "soft_edge", 0.0));
     if (const auto* o = json::find(j, "text_outline"); o != nullptr && o->is_object()) {
         const TextOutline d;
         v.text_outline.color = str_or(*o, "color", d.color);
-        v.text_outline.width = std::max(0.0, num_or(*o, "width", d.width));
+        v.text_outline.width = within_reach(num_or(*o, "width", d.width));
     }
     if (const auto* s = json::find(j, "text_shadow"); s != nullptr && s->is_object()) {
         v.text_shadow = s->get<Shadow>();
@@ -353,19 +353,19 @@ void from_json(const nlohmann::json& j, Paragraph& v)
 {
     const Paragraph d;
     v.bullets = enum_or(j, "bullets", k_bullets, d.bullets);
-    v.space_before = std::max(0.0, num_or(j, "space_before", d.space_before));
-    v.space_after = std::max(0.0, num_or(j, "space_after", d.space_after));
-    v.indent = num_or(j, "indent", d.indent);
+    v.space_before = within_reach(num_or(j, "space_before", d.space_before));
+    v.space_after = within_reach(num_or(j, "space_after", d.space_after));
+    v.indent = within_reach(num_or(j, "indent", d.indent), -k_max_reach);
     v.autofit = enum_or(j, "autofit", k_autofits, d.autofit);
     v.margins = {};
     if (const auto* m = json::find(j, "margins"); m != nullptr && m->is_object()) {
-        v.margins.left = std::max(0.0, num_or(*m, "left", 0.0));
-        v.margins.top = std::max(0.0, num_or(*m, "top", 0.0));
-        v.margins.right = std::max(0.0, num_or(*m, "right", 0.0));
-        v.margins.bottom = std::max(0.0, num_or(*m, "bottom", 0.0));
+        v.margins.left = within_reach(num_or(*m, "left", 0.0));
+        v.margins.top = within_reach(num_or(*m, "top", 0.0));
+        v.margins.right = within_reach(num_or(*m, "right", 0.0));
+        v.margins.bottom = within_reach(num_or(*m, "bottom", 0.0));
     }
     v.columns = std::clamp(int_or(j, "columns", d.columns), 1, 8);
-    v.column_gap = std::max(0.0, num_or(j, "column_gap", d.column_gap));
+    v.column_gap = within_reach(num_or(j, "column_gap", d.column_gap));
 }
 
 void to_json(nlohmann::json& j, const Picture& v)
@@ -445,7 +445,7 @@ void from_json(const nlohmann::json& j, Table& v)
     }
     v.cells.resize(count);
     v.border_color = str_or(j, "border_color", d.border_color);
-    v.border_width = std::max(0.0, num_or(j, "border_width", d.border_width));
+    v.border_width = within_reach(num_or(j, "border_width", d.border_width));
     v.header = bool_or(j, "header", d.header);
     v.banding = bool_or(j, "banding", d.banding);
 }
@@ -480,7 +480,7 @@ void from_json(const nlohmann::json& j, LineType& v)
         return;
     }
     v.family = str_or(j, "family");
-    v.size = std::max(0, int_or(j, "size", 0));
+    v.size = std::clamp(int_or(j, "size", 0), 0, static_cast<int>(k_max_reach));
     const auto flag = [&j](const char* key) -> std::optional<bool> {
         const auto it = j.find(key);
         if (it == j.end() || !it->is_boolean()) {
