@@ -43,9 +43,7 @@ YtdlpUpdater::~YtdlpUpdater()
         reply_->disconnect(this);
         reply_->abort();
     }
-    if (part_) {
-        part_->remove();
-    }
+    // A build still downloading is stopped by its own destructor, as a child.
 }
 
 void YtdlpUpdater::set_release_base(const QUrl& base)
@@ -57,6 +55,12 @@ void YtdlpUpdater::set_platform(std::string platform_id, std::string arch)
 {
     platform_id_ = std::move(platform_id);
     arch_ = std::move(arch);
+}
+
+void YtdlpUpdater::set_transfer_timeout(std::chrono::milliseconds timeout)
+{
+    sums_timeout_ = timeout;
+    build_timeout_ = timeout;
 }
 
 const std::string& YtdlpUpdater::platform_id() const
@@ -194,8 +198,10 @@ void YtdlpUpdater::fetch_sums()
     }
     status_ = tr("Checking for updates…");
     failed_ = false;
-    QNetworkRequest request(url_of(QString::fromLatin1(k_sums_name)));
-    reply_ = network_->get(request);
+    // A list of a few dozen lines.
+    constexpr qint64 k_max_sums_bytes = 1024 * 1024;
+    reply_ = get_small(*network_, QNetworkRequest(url_of(QString::fromLatin1(k_sums_name))),
+                       k_max_sums_bytes, sums_timeout_);
     connect(reply_, &QNetworkReply::finished, this, &YtdlpUpdater::on_sums);
     emit changed();
 }
@@ -205,6 +211,11 @@ void YtdlpUpdater::on_sums()
     QNetworkReply* reply = reply_;
     reply_ = nullptr;
     reply->deleteLater();
+    if (reply->error() == QNetworkReply::OperationCanceledError
+        || reply->error() == QNetworkReply::TimeoutError) {
+        done(false, tr("yt-dlp’s releases did not answer. Try again later."));
+        return;
+    }
     if (reply->error() != QNetworkReply::NoError) {
         done(false, tr("Could not reach yt-dlp’s releases: %1").arg(reply->errorString()));
         return;
@@ -218,96 +229,74 @@ void YtdlpUpdater::on_sums()
         done(false, tr("yt-dlp’s latest release has no %1.").arg(asset));
         return;
     }
-    const QString digest = QString::fromStdString(it->second);
     if (installed() && crypto::sha256_hex_of_file(managed_path()) == it->second) {
         QSettings().setValue(k_checked_key, QDateTime::currentDateTimeUtc());
         done(true, tr("Up to date"));
         return;
     }
-    fetch_build(asset, digest);
+    fetch_build(asset, it->second);
 }
 
-void YtdlpUpdater::fetch_build(const QString& asset, const QString& digest)
+void YtdlpUpdater::fetch_build(const QString& asset, const std::string& digest)
 {
     std::error_code ec;
     std::filesystem::create_directories(tools_.search().tools_dir, ec);
-    const auto part_path = tools_.search().tools_dir / ".yt-dlp.download";
-    part_ = std::make_unique<QFile>(QString::fromStdString(part_path.string()));
-    if (!part_->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        part_.reset();
-        done(false, tr("Could not write to %1").arg(QString::fromStdString(
-                        tools_.search().tools_dir.string())));
-        return;
-    }
-    hash_ = std::make_unique<QCryptographicHash>(QCryptographicHash::Sha256);
-    status_ = installed() ? tr("Updating…") : tr("Installing…");
-    reply_ = network_->get(QNetworkRequest(url_of(asset)));
-    connect(reply_, &QNetworkReply::readyRead, this, &YtdlpUpdater::on_build_data);
-    connect(reply_, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 total) {
+    VerifiedDownload::Spec spec;
+    spec.request = QNetworkRequest(url_of(asset));
+    spec.part = tools_.search().tools_dir / ".yt-dlp.download";
+    // In place of the old copy in one step (util::move_file_durably), which
+    // on Windows waits a moment for a reader of the old copy to let go.
+    spec.target = managed_path();
+    spec.sha256 = digest;
+    spec.max_bytes = k_max_build_bytes;
+    spec.timeout = build_timeout_;
+    spec.permissions = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner
+                       | QFileDevice::ReadGroup | QFileDevice::ExeGroup | QFileDevice::ReadOther
+                       | QFileDevice::ExeOther;
+    download_ = new VerifiedDownload(*network_, std::move(spec), this);
+    replacing_ = installed();
+    status_ = replacing_ ? tr("Updating…") : tr("Installing…");
+    connect(download_, &VerifiedDownload::progress, this, [this](qint64 got, qint64 total) {
         if (total > 0) {
-            status_ = (installed() ? tr("Updating… %1%") : tr("Installing… %1%"))
+            status_ = (replacing_ ? tr("Updating… %1%") : tr("Installing… %1%"))
                           .arg(got * 100 / total);
             emit changed();
         }
     });
-    connect(reply_, &QNetworkReply::finished, this, [this, digest] { on_build_done(digest); });
+    connect(download_, &VerifiedDownload::finished, this, &YtdlpUpdater::on_build_done);
     emit changed();
+    download_->start();
 }
 
-void YtdlpUpdater::on_build_data()
+void YtdlpUpdater::on_build_done(VerifiedDownload::Outcome outcome, const QString& detail)
 {
-    if (!reply_ || !part_) {
+    if (download_) {
+        download_->deleteLater();
+    }
+    download_ = nullptr;
+    using Outcome = VerifiedDownload::Outcome;
+    switch (outcome) {
+    case Outcome::saved:
+        break;
+    case Outcome::cancelled:
+    case Outcome::stopped:
+        done(false, tr("The download stopped: %1").arg(detail));
         return;
-    }
-    const QByteArray chunk = reply_->readAll();
-    hash_->addData(chunk);
-    part_->write(chunk);
-}
-
-void YtdlpUpdater::on_build_done(const QString& digest)
-{
-    QNetworkReply* reply = reply_;
-    reply_ = nullptr;
-    reply->deleteLater();
-    // What arrived after the last readyRead.
-    while (part_ && reply->bytesAvailable() > 0) {
-        const QByteArray chunk = reply->readAll();
-        hash_->addData(chunk);
-        part_->write(chunk);
-    }
-    const auto discard = [this] {
-        if (part_) {
-            part_->remove();
-            part_.reset();
-        }
-    };
-    if (reply->error() != QNetworkReply::NoError) {
-        discard();
-        done(false, tr("The download stopped: %1").arg(reply->errorString()));
+    case Outcome::timed_out:
+        done(false, tr("yt-dlp’s release did not answer. Try again later."));
         return;
-    }
-    part_->close();
-    if (QString::fromLatin1(hash_->result().toHex()) != digest) {
-        discard();
+    case Outcome::not_saved:
+        done(false, tr("Could not save yt-dlp: %1").arg(detail));
+        return;
+    case Outcome::not_placed:
+        done(false, tr("Could not put the new yt-dlp in place (is a download running?)"));
+        return;
+    case Outcome::mismatch:
         done(false, tr("The download did not match yt-dlp’s published checksum, so it was "
                        "not used."));
         return;
     }
-    part_->setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner
-                          | QFileDevice::ReadGroup | QFileDevice::ExeGroup
-                          | QFileDevice::ReadOther | QFileDevice::ExeOther);
-    const bool had = installed();
-    // In place of the old copy in one step. std::filesystem::rename will
-    // not replace a file on every Windows (MinGW's), and Windows refuses
-    // while the old copy runs or is being read; move_file_durably replaces,
-    // and waits a moment for a reader to let go.
-    const std::filesystem::path part_path{part_->fileName().toStdU16String()};
-    if (!util::move_file_durably(part_path, managed_path())) {
-        discard();
-        done(false, tr("Could not put the new yt-dlp in place (is a download running?)"));
-        return;
-    }
-    part_.reset();
+    const bool had = replacing_;
     QSettings().setValue(k_checked_key, QDateTime::currentDateTimeUtc());
     tools_.refresh();
     // A copy just installed is news ``installed`` tells by itself.
@@ -318,7 +307,6 @@ void YtdlpUpdater::done(bool ok, const QString& message, bool news)
 {
     status_ = news ? message : QString{};
     failed_ = !ok;
-    hash_.reset();
     emit changed();
     emit finished(ok, message);
     auto waiting = std::move(waiting_);

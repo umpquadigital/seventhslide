@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
@@ -19,6 +20,7 @@
 #include <seventhslide/media/ytdlp.hpp>
 #include <seventhslide/platform/tools.hpp>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -175,6 +177,50 @@ TEST_CASE("A download that does not match the published checksum is never used",
     CHECK(read(f.updater.managed_path()) == k_build_a);
     CHECK_FALSE(fs::exists(f.tmp.path / "tools" / ".yt-dlp.download"));
 }
+
+TEST_CASE("A check that gets no answer gives up, and the downloads waiting on it go on",
+          "[ytdlp][updater]")
+{
+    Fixture f;
+    publish(f.tmp.path / "release", k_build_a);
+    REQUIRE(f.update().first);
+
+    // A network that takes the request and never answers.
+    seventhslide::test::SilentServer github;
+    f.updater.set_release_base(github.url());
+    f.updater.set_transfer_timeout(std::chrono::milliseconds(300));
+    QSettings().setValue(QStringLiteral("tools/ytdlpChecked"),
+                         QDateTime::currentDateTimeUtc().addDays(-2));
+    QSignalSpy finished(&f.updater, &YtdlpUpdater::finished);
+    bool ran = false;
+    f.updater.when_fresh([&ran] { ran = true; });
+    REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
+    REQUIRE(finished.size() == 1);
+    CHECK_FALSE(finished[0][0].toBool());
+    CHECK(finished[0][1].toString().contains(QStringLiteral("did not answer")));
+    CHECK_FALSE(f.updater.busy());
+    CHECK(read(f.updater.managed_path()) == k_build_a);
+}
+
+#if defined(__linux__)
+TEST_CASE("A disk that cannot take the download says so, not that the checksum was wrong",
+          "[ytdlp][updater]")
+{
+    Fixture f;
+    // More than a buffered write holds, so a refused write shows at once.
+    const std::string build = "#!/bin/sh\n#" + std::string(64 * 1024, 'x') + "\n";
+    publish(f.tmp.path / "release", build);
+    fs::create_directories(f.tmp.path / "tools");
+    // A full disk: every write to /dev/full fails with ENOSPC.
+    fs::create_symlink("/dev/full", f.tmp.path / "tools" / ".yt-dlp.download");
+    const auto [ok, message] = f.update();
+    CHECK_FALSE(ok);
+    CHECK(message.startsWith(QStringLiteral("Could not save yt-dlp")));
+    CHECK_FALSE(message.contains(QStringLiteral("checksum")));
+    CHECK_FALSE(f.updater.installed());
+    CHECK_FALSE(fs::is_symlink(f.tmp.path / "tools" / ".yt-dlp.download"));
+}
+#endif
 
 TEST_CASE("A release with no build for this computer, or none at all, says so",
           "[ytdlp][updater]")
