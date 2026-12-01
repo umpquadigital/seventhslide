@@ -782,13 +782,22 @@ Network. It never uses Qt Quick and never links `src/app`.
 - Whether syncing may happen now is decided in one place,
   `SyncNode::follow_pause`.
 - A computer writes in each library under a machine id of its own there,
-  made new each time it founds or joins the library, so nothing it writes
-  can take a number it wrote under before, even when the library was deleted
-  here. `SyncNode` makes and keeps it (`hold_new`, in `machine.json`) and
-  holds the library under it (`hold`); a library with none is not held.
+  made new each time it founds or joins the library, or moves to a new one
+  there (`SyncNode::refresh`), so nothing it writes can take a number it
+  wrote under before, even when the library was deleted here. `SyncNode`
+  makes and keeps it (`hold_new`, in `machine.json`) and holds the library
+  under it (`hold`); a library with none is not held.
   `SyncNode::identity(uid)` gives this computer as it writes in a library;
   `SyncNode::identity()` is the computer itself (its key, its hello), for
   what concerns no library.
+- A library this computer is apart from the others in
+  (`sync/housekeeping.hpp`: away so long that files it applied are gone from
+  every store they reach) syncs no more until it is taken as they have it,
+  under a new machine id (`SyncNode::refresh`), leaving behind what it holds
+  that they never had. Its host decides how: the app asks the operator whether
+  to keep a copy of the library first (never by itself while something is
+  live); the server always keeps one. Edits made between the copy and taking
+  the library are in neither.
 - Each library's shared log (`sync/shared_log.hpp`) holds the Collaboration
   window's messages and a note of each change file sent
   (`sync/change_notes.hpp`). The log changes nothing in the library, so it

@@ -56,6 +56,19 @@ public:
     /// then nothing changes.
     [[nodiscard]] bool forget_machine_id_in(std::string_view library);
 
+    /// This computer is moving from machine id ``from`` to ``to``, new, in
+    /// ``library`` (``link::SyncNode::refresh``): ``to`` is its id there from
+    /// now on, and ``from`` is kept beside it until the move is written or
+    /// given up (``end_move_in``), so a move cut short between the two is
+    /// known for one. False on I/O failure, and then nothing changes.
+    [[nodiscard]] bool start_move_in(std::string_view library, std::string from, std::string to);
+    /// The id a move under way in ``library`` is from; none when none is.
+    [[nodiscard]] std::optional<std::string> moving_from(std::string_view library) const;
+    /// The move under way in ``library`` is written (``moved``): the id it
+    /// moved to stays. Or it was given up: the id it was from is its id there
+    /// again. False on I/O failure, and then nothing changes.
+    [[nodiscard]] bool end_move_in(std::string_view library, bool moved);
+
     /// The settings object last saved, or ``std::nullopt`` when none ever
     /// was on this computer.
     [[nodiscard]] const std::optional<nlohmann::json>& settings() const noexcept
@@ -68,13 +81,19 @@ public:
 
 private:
     [[nodiscard]] bool write(const std::optional<nlohmann::json>& settings,
-                             const std::map<std::string, std::string, std::less<>>& machine_ids) const;
+                             const std::map<std::string, std::string, std::less<>>& machine_ids,
+                             const std::map<std::string, std::string, std::less<>>& moving) const;
+    /// Write these, and keep them once written.
+    [[nodiscard]] bool keep(std::map<std::string, std::string, std::less<>> machine_ids,
+                            std::map<std::string, std::string, std::less<>> moving);
 
     std::filesystem::path data_dir_;
     std::string machine_id_;
     std::optional<nlohmann::json> settings_;
     /// By library uid.
     std::map<std::string, std::string, std::less<>> machine_ids_;
+    /// The id each move under way is from, by library uid.
+    std::map<std::string, std::string, std::less<>> moving_;
 };
 
 }  // namespace seventhslide::library

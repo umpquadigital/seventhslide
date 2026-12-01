@@ -13,6 +13,7 @@
 #include <seventhslide/server/server.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
+#include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/link/discovery.hpp>
 
 #include "../src/server/commands.hpp"
@@ -20,6 +21,7 @@
 #include "server_test_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 
 #include <QProcess>
 #include <QProcessEnvironment>
@@ -1153,4 +1155,194 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
     CHECK(server.exitCode() == 0);
     CHECK_THAT(server.readAllStandardError().toStdString(), ContainsSubstring("The server stopped."));
 #endif
+}
+
+namespace {
+
+/// A server holding the church's library, made apart from the others while
+/// it was off: it let go of the church's files, which a snapshot held, and a
+/// computer wrote a newer snapshot holding none of them, nor the song "It Is
+/// Well". With ``heard``, the church said over a connection that it has what
+/// that snapshot holds; without, nothing here bears it out.
+/// Stopped.
+struct ApartServer {
+    Computer church{"church", "Church PC"};
+    ServerHost host;
+    std::optional<MemberLog::Founded> founded;
+    std::string uid;
+    std::string machine;
+    std::string songs;
+    /// The newer snapshot's name, as the server's store holds it.
+    seventhslide::sync::SnapshotName newer;
+
+    explicit ApartServer(bool heard = true)
+    {
+        founded = put_online(church);
+        keep_at(church, host, founded->admin);
+        REQUIRE(settle_all({&church}, host));
+        uid = church.uid;
+        machine = host.machine(uid);
+        songs = text(church.db, "SELECT COUNT(*) FROM songs");
+        host.stop();
+        REQUIRE(church.engine.snapshot());
+        const auto held = church.store.snapshots().back();
+        auto snapshot = seventhslide::test::read_snapshot(church.store, held);
+        seventhslide::test::write_snapshot(store(), held, snapshot, church.me.key);
+        store().drop_changes_through("church", church.store.sequences(Numbered::Changes, "church").back());
+        snapshot.machine = "laptop";
+        snapshot.files = {{"laptop", held.files + 1}};
+        std::erase_if(snapshot.records, [](const auto& r) {
+            return r.table == "songs" && r.document && r.document->value("title", std::string()) == "It Is Well";
+        });
+        newer = {"laptop", held.files + 1};
+        seventhslide::test::write_snapshot(store(), newer, snapshot, SigningKey::generate());
+        if (heard) {
+            std::ofstream(seventhslide::library::sync_root(host.root(uid)) / "progress.json")
+                << json{{"church", {{"applied", {{"laptop", newer.files}}}, {"at", seventhslide::sync::now_utc()}}}}
+                       .dump();
+        }
+        host.apart_retry_ms = 200;
+    }
+    FolderStore& store()
+    {
+        if (!store_) {
+            store_.emplace(seventhslide::library::sync_root(host.root(uid)));
+        }
+        return *store_;
+    }
+    /// Taken as the others have it: under a new machine id.
+    bool taken() { return host->library(uid) != nullptr && host.machine(uid) != machine && !host->busy(); }
+
+private:
+    std::optional<FolderStore> store_;
+};
+
+}  // namespace
+
+TEST_CASE("A server apart from the others copies the library as it had it, and takes it as they have it, asking "
+          "no one, trying again when it cannot",
+          "[server]")
+{
+    ApartServer a;
+    auto& host = a.host;
+    const auto& uid = a.uid;
+    const auto& machine = a.machine;
+    const auto& songs = a.songs;
+
+    // Where its copies go is blocked at first: it says so, and tries again.
+    // What a copy cut short left there before goes, and is no copy.
+    const auto cut_short = host.data() / "apart.left" / (uid + "-20260101-000000.copying");
+    std::filesystem::create_directories(cut_short);
+    std::ofstream(host.data() / "apart") << "in the way";
+    host.apart_retry_ms = 200;
+    host.start();
+    REQUIRE(seventhslide::test::wait_until([&] { return host.library(uid).contains("apart_problem"); }));
+    CHECK(host.machine(uid) == machine);
+    CHECK_THAT(seventhslide::server::describe_status(host->status()), ContainsSubstring("tried again in a while"));
+    std::filesystem::remove(host.data() / "apart");
+    std::filesystem::rename(host.data() / "apart.left", host.data() / "apart");
+    REQUIRE(seventhslide::test::wait_until([&] { return a.taken(); }));
+    // The copies are looked at off the server's thread, then listed.
+    REQUIRE(seventhslide::test::wait_until([&] {
+        return host.library(uid)["apart_copies"].size() == 1
+               && !std::filesystem::exists(host.data() / "apart" / cut_short.filename());
+    }));
+    const auto lib = host.library(uid);
+    CHECK_FALSE(lib.contains("apart_problem"));
+    const std::filesystem::path copy = lib["apart_copies"][0].get<std::string>();
+    CHECK(copy.parent_path() == host.data() / "apart");
+    CHECK_FALSE(std::filesystem::exists(host.data() / "apart" / cut_short.filename()));
+    CHECK_FALSE(lib["apart"].get<bool>());
+    {
+        auto kept = Database::open_file(seventhslide::library::database_file(copy));
+        CHECK(text(kept, "SELECT COUNT(*) FROM songs") == songs);
+        auto now = host.database(uid);
+        CHECK(text(now, "SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == "0");
+    }
+    CHECK_THAT(seventhslide::server::describe_status(host->status()),
+               ContainsSubstring("Copies kept from when it was apart"));
+    const auto list = seventhslide::sync::read_members(host->library(uid)->store(), uid);
+    CHECK(list.find(machine)->removed);
+    CHECK(list.on_list(host.key()) == std::vector{list.find(host.machine(uid))});
+}
+
+TEST_CASE("A server apart that copied the library and could not take it yet takes it later without copying it again",
+          "[server]")
+{
+    ApartServer a;
+    // The newer snapshot is not all here: copied, then not taken.
+    const auto part = seventhslide::test::read_index(a.store(), a.newer).parts.front().sha256;
+    const auto bytes = a.store().read_part(part);
+    a.store().set_aside_part(part);
+    a.host.start();
+    REQUIRE(seventhslide::test::wait_until([&] { return a.host.library(a.uid).contains("apart_problem"); }));
+    CHECK(a.host.library(a.uid)["apart_copied"] == true);
+    CHECK_THAT(seventhslide::server::describe_status(a.host->status()),
+               ContainsSubstring("though a copy of it as it was here is kept"));
+    REQUIRE(seventhslide::test::wait_until([&] { return a.host.library(a.uid)["apart_copies"].size() == 1; }));
+    a.store().write_part(part, bytes);
+    REQUIRE(seventhslide::test::wait_until([&] { return a.taken(); }));
+    // Taken with no copy made again.
+    CHECK(std::distance(std::filesystem::directory_iterator(a.host.data() / "apart"),
+                        std::filesystem::directory_iterator{})
+          == 1);
+}
+
+TEST_CASE("A server removed while it was apart is shown removed, and neither copies the library nor tries to take it",
+          "[server]")
+{
+    ApartServer a;
+    a.church.members().remove(a.machine, a.founded->admin);
+    const auto have = a.store().sequences(Numbered::Members, "church");
+    for (const auto n : a.church.store.sequences(Numbered::Members, "church")) {
+        if (std::ranges::find(have, n) == have.end()) {
+            a.store().write(Numbered::Members, "church", n, a.church.store.read(Numbered::Members, "church", n));
+        }
+    }
+    a.host.start();
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto* lib = a.host->library(a.uid);
+        return lib != nullptr && lib->report().last_sync.isValid() && !a.host->busy();
+    }));
+    const auto lib = a.host.library(a.uid);
+    CHECK(lib["standing"] == "removed");
+    CHECK_FALSE(lib["apart"].get<bool>());
+    CHECK(lib["apart_copies"].empty());
+    CHECK(a.host.machine(a.uid) == a.machine);
+}
+
+TEST_CASE("A server apart is taken as the newest snapshot borne out has it, not as a newer one nothing bears out",
+          "[server]")
+{
+    ApartServer a;
+    // As the newer one, without a song, from a higher machine id, and
+    // claiming more of its writer's files than anyone said there are.
+    auto snapshot = seventhslide::test::read_snapshot(a.store(), a.newer);
+    std::erase_if(snapshot.records, [](const auto& r) { return r.table == "songs"; });
+    snapshot.machine = "zz";
+    snapshot.files = {{"laptop", a.newer.files + 100}};
+    seventhslide::test::write_snapshot(a.store(), {"zz", a.newer.files + 100}, snapshot, SigningKey::generate());
+    a.host.start();
+    REQUIRE(seventhslide::test::wait_until([&] { return a.taken(); }));
+    auto db = a.host.database(a.uid);
+    CHECK(text(db, "SELECT COUNT(*) FROM songs") != "0");
+    CHECK(text(db, "SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == "0");
+}
+
+TEST_CASE("A server whose newest snapshot claims more than anything else there bears out is not apart, and moves not",
+          "[server]")
+{
+    ApartServer a(false);
+    a.host.start();
+    REQUIRE(seventhslide::test::wait_until([&] {
+        const auto* lib = a.host->library(a.uid);
+        return lib != nullptr && lib->report().last_sync.isValid() && !a.host->busy();
+    }));
+    const auto lib = a.host.library(a.uid);
+    CHECK_FALSE(lib["apart"].get<bool>());
+    CHECK(lib["apart_copies"].empty());
+    CHECK(a.host.machine(a.uid) == a.machine);
+    // Nor does it catch up from it.
+    auto db = a.host.database(a.uid);
+    CHECK(text(db, "SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == "1");
 }

@@ -58,6 +58,14 @@
 // seen join stays on the list beside the new one, the same on every computer,
 // as an earlier entry for an admin to remove (``Members::earlier_entry``).
 //
+// **A computer apart from the others moves** to a machine id new to the
+// library (``MemberLog::move``, ``SyncEngine::refresh``), with no password: it
+// carries on in the place of its own on the list, as that one, which it takes
+// off the list as a leave would. It needs no more say than a leave does, and
+// gains none: what an admin did to the id it left holds for the one it moved
+// to, whichever was placed first, and a removal of the id it left that it had
+// not seen cancels it, so a computer removed while it was away stays removed.
+//
 // **An invite made is said on the list**, without its secret: its id, role
 // and expiry, for every member to show it waiting, to reach out with it where
 // someone said the computer joining is, and for an admin to withdraw it. The
@@ -113,10 +121,9 @@
 
 namespace seventhslide::sync {
 
-/// The entries' format. 2: a join's invite says how many change files of
-/// each computer its maker had (``Invite::files``). An entry of another
-/// format is refused.
-inline constexpr int k_member_format = 2;
+/// The entries' format. 3: a computer moves to a machine id new to the
+/// library (``MemberLog::move``). An entry of another format is refused.
+inline constexpr int k_member_format = 3;
 
 enum class Role { Editor, Viewer };
 
@@ -168,10 +175,12 @@ struct Member {
     /// Where it takes connections, "host:port" each (``parse_address``).
     std::vector<std::string> addresses;
     /// Off the list, for good: it left, an admin removed it, or its computer
-    /// joined again under another machine id. It stays for the files it wrote.
+    /// joined again, or moved, under another machine id. It stays for the
+    /// files it wrote.
     bool removed = false;
-    /// Its own entry that founded the library or joined it, by its number: a
-    /// join by an invite that saw it takes this id off the list.
+    /// Its own entry that founded the library, joined it or moved to this id,
+    /// by its number: a join by an invite that saw it takes this id off the
+    /// list.
     std::int64_t join_entry = 0;
     /// How many of its change files count, from the first: all for an
     /// editor; for a viewer or one off the list, those the computer that made
@@ -248,6 +257,10 @@ struct Members {
     [[nodiscard]] bool earlier_entry(const Member& member) const;
     /// Whether ``machine`` may write snapshots: an editor, not removed.
     [[nodiscard]] bool may_write(std::string_view machine) const;
+    /// Whether ``machine`` is turned away: off the list, or never let on it,
+    /// an entry of its own refused or cancelled (a join or a move a removal
+    /// cancelled). One whose join waits for an entry not here yet is not.
+    [[nodiscard]] bool turned_away(std::string_view machine) const;
 };
 
 /// An address as the member list keeps one: "host:port", or
@@ -350,13 +363,19 @@ struct SignedInvite {
 /// ``machine`` has written no join entry there.
 [[nodiscard]] std::optional<SignedInvite> own_invite(SyncStore& store, std::string_view library,
                                                      std::string_view machine);
+/// The machine id computer ``machine`` moved from in ``library``
+/// (``MemberLog::move``), by its own entry in ``store``, counted or not; none
+/// when it wrote none.
+[[nodiscard]] std::optional<std::string> moved_from(SyncStore& store, std::string_view library,
+                                                    std::string_view machine);
 /// Whether computer ``machine`` joined ``library`` rather than founding it: it
-/// wrote a join entry in ``store``, whether or not that counts by today's
-/// rules (an invite from before invites had to prove themselves does not).
+/// wrote a join entry in ``store``, or moved to it from another id (where it
+/// had founded or joined it), whether or not that counts by today's rules
+/// (an invite from before invites had to prove themselves does not).
 [[nodiscard]] bool joined_here(SyncStore& store, std::string_view library, std::string_view machine);
-/// Whether computer ``machine`` founded ``library`` or joined it in
-/// ``store``: its own entry doing so is there, counted or not. A copy of the
-/// library from before then is no place for it to write.
+/// Whether computer ``machine`` founded ``library``, joined it or moved to it
+/// in ``store``: its own entry doing so is there, counted or not. A copy of
+/// the library from before then is no place for it to write.
 [[nodiscard]] bool came_in_here(SyncStore& store, std::string_view library, std::string_view machine);
 /// Whether ``invite`` has run out, by this computer's clock.
 [[nodiscard]] bool invite_expired(const Invite& invite);
@@ -415,6 +434,16 @@ public:
     /// needed to remove oneself. It joins again by any new invite. Throws
     /// ``std::runtime_error`` when it is not a member.
     void leave();
+    /// Carry on in the library as this computer's machine id ``from`` on the
+    /// list, under this id (``me``), new to the library: the first entry it
+    /// writes. It takes ``from``'s place, with its role, name, picture,
+    /// addresses and admin key, and ``from`` is off the list, its change
+    /// files counting as far as the snapshot the library is taken from holds
+    /// them (``held``): any after are what it leaves behind, which count
+    /// nowhere. No password: ``from`` is this computer's own (its key).
+    /// Throws ``std::runtime_error`` when ``from`` is not this computer on
+    /// the list.
+    void move(std::string_view from, std::int64_t held);
     /// Give this computer ``name`` on the list, and ``picture`` (none for
     /// none), for every computer to show: no password, as a computer only
     /// ever names itself. Throws

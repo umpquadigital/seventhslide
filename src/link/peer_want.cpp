@@ -250,8 +250,8 @@ json Peer::have(const SyncedLibrary& lib) const
              {"admin_keys", lib.store->admin_keys()},
              {"changes", last_of(sync::Numbered::Changes)},
              {"snapshots", std::move(snapshots)}};
-    if (lib.applied) {
-        out["applied"] = lib.applied();
+    if (const auto applied = lib.applied ? lib.applied() : std::nullopt) {
+        out["applied"] = *applied;
     }
     return out;
 }
@@ -375,8 +375,8 @@ void Peer::want_more(const std::string& uid)
     }
     numbered(sync::Numbered::Changes, "changes", store_file_name(StoreFile::Change));
     // Only the newest snapshot they have that may be asked for, newer than any
-    // here, and one at a time: an older one holds nothing more, and each
-    // waits here, index and all, for its parts.
+    // here (``sync::older``), and one at a time: an older one holds nothing
+    // more, and each waits here, index and all, for its parts.
     const auto is_snapshot = [](const std::string& name) { return is_item(StoreFile::Snapshot, name); };
     if (st.waiting.empty() && std::ranges::none_of(st.requested, is_snapshot)
         && std::ranges::none_of(st.storing, is_snapshot)) {
@@ -386,12 +386,12 @@ void Peer::want_more(const std::string& uid)
                 continue;
             }
             const sync::SnapshotName name{s[0].get<std::string>(), s[1].get<std::int64_t>()};
-            if (sync::is_machine_id(name.machine) && (!newest || name.files > newest->files)
+            if (sync::is_machine_id(name.machine) && (!newest || sync::older(*newest, name))
                 && !skip(item(StoreFile::Snapshot, name.machine, name.files))) {
                 newest = name;
             }
         }
-        if (newest && newest->files > newest_snapshot(*lib)) {
+        if (const auto here = newest_snapshot(*lib); newest && (!here || sync::older(*here, *newest))) {
             const auto key = item(StoreFile::Snapshot, newest->machine, newest->files);
             // Fetched by another connection, it is not; nor an older one.
             if (fetches_.claim(uid, key, this)) {
@@ -428,13 +428,11 @@ void Peer::ask_parts(const std::string& uid, json& want)
     }
 }
 
-std::int64_t Peer::newest_snapshot(const SyncedLibrary& lib)
+std::optional<sync::SnapshotName> Peer::newest_snapshot(const SyncedLibrary& lib)
 {
-    std::int64_t newest = 0;
-    for (const auto& s : lib.store->snapshots()) {
-        newest = std::max(newest, s.files);
-    }
-    return newest;
+    const auto all = lib.store->snapshots();
+    const auto newest = std::ranges::max_element(all, sync::older);
+    return newest != all.end() ? std::optional(*newest) : std::nullopt;
 }
 
 void Peer::want_media(const std::string& uid)

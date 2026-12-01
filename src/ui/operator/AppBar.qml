@@ -79,7 +79,7 @@ Rectangle {
     /// Its sync is under way: sending, downloading, or any file going either
     /// way. The icon turns; it keeps on for a moment after (``syncHold``), so
     /// a short sync does not flicker.
-    readonly property bool syncUnderWay: ["starting", "joining", "downloading", "sending"]
+    readonly property bool syncUnderWay: ["starting", "joining", "downloading", "sending", "refreshing"]
                                          .indexOf(bar.syncState.state || "") >= 0
                                          || (bar.syncState.state === "uptodate" && !!bar.syncState.active)
     readonly property bool syncing: bar.syncUnderWay
@@ -101,6 +101,8 @@ Rectangle {
                                                : qsTr("%1 files missing").arg(bar.syncState.missing)
         case "blocked":
             return qsTr("Sync held up")
+        case "apart":
+            return qsTr("Apart too long")
         case "elsewhere":
             return bar.syncState.elsewhere === 1 ? qsTr("Waiting for 1 file")
                                                  : qsTr("Waiting for %1 files").arg(bar.syncState.elsewhere)

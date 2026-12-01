@@ -2,6 +2,7 @@
 // (admin_key.hpp) and the signed envelope (envelope.hpp): who belongs to a
 // synced library, what each may do, and how that is checked.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/crypto/encoding.hpp>
@@ -395,12 +396,12 @@ TEST_CASE("Vouches reads the store only when refreshed, each file once", "[sync]
     seventhslide::sync::Vouches vouches(store);
     store.write(Numbered::Changes, "church", 1, "not a change file");
 
-    CHECK(vouches.up_to("laptop") == 0);
+    CHECK(vouches.up_to("laptop", Members{}) == 0);
     CHECK(store.change_reads == 0);
     vouches.refresh();
     CHECK(store.change_reads == 1);
     vouches.refresh();
-    CHECK(vouches.up_to("laptop") == 0);
+    CHECK(vouches.up_to("laptop", Members{}) == 0);
     CHECK(store.change_reads == 1);
 
     // One just stored is read alone, with no listing of the store; and not
@@ -995,6 +996,12 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
               == "laptop");
         CHECK_THROWS_WITH(gate.snapshot({"laptop", 3}, by(laptop, snapshot_index_to_json(snapshot))),
                           ContainsSubstring("not the snapshot its name says"));
+        // Counting the files of a computer the list knows nothing of: not
+        // yet, as its entries may be on their way.
+        auto unknown = snapshot;
+        unknown.files = {{"church", 2}, {"ghost", 1'000'000}};
+        CHECK_THROWS_AS(gate.snapshot({"laptop", 1'000'002}, by(laptop, snapshot_index_to_json(unknown))),
+                        seventhslide::sync::NotYet);
         snapshot.machine = "pew";
         CHECK_THROWS_WITH(gate.snapshot({"pew", 2}, by(pew, snapshot_index_to_json(snapshot))),
                           ContainsSubstring("may not write snapshots"));
@@ -2009,4 +2016,254 @@ TEST_CASE("A hostile entry is refused, and the list goes on", "[sync][members]")
     f.log.set_size_limit(20, f.admin());
     INFO(describe(f.members()));
     CHECK(f.members().size_limit == 20);
+}
+
+TEST_CASE("A computer moves to a new machine id with its key alone, as itself, the id it left counting its files",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    f.wrote("laptop", 3);
+    f.log.set_role("laptop", Role::Viewer, f.admin());
+    f.log.set_key_holder("laptop", true, f.admin());
+    f.log.set_size_limit(5, f.admin());
+    MemberLog(f.store, laptop, k_library).rename("Laptop");
+    MemberLog(f.store, laptop, k_library).set_addresses({"10.0.0.9:8766"});
+    const auto moved = again_as(laptop, "laptop-2");
+    MemberLog(f.store, moved, k_library).move("laptop", 3);
+
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    const auto* left = m.find("laptop");
+    REQUIRE(left != nullptr);
+    CHECK(left->removed);
+    CHECK(m.may_have_written("laptop", 3));
+    CHECK_FALSE(m.may_have_written("laptop", 4));
+    const auto* now = m.find("laptop-2");
+    REQUIRE(now != nullptr);
+    CHECK_FALSE(now->removed);
+    CHECK(now->role == Role::Viewer);
+    CHECK(now->holds_admin_key);
+    CHECK(now->has_edited);
+    CHECK(now->name == "Laptop");
+    CHECK(now->addresses == std::vector<std::string>{"10.0.0.9:8766"});
+    CHECK(now->joined == left->joined);
+    // A viewer's files from the start of its new id count no more than they
+    // did under the one it left, from when it was made one.
+    CHECK_FALSE(m.may_have_written("laptop-2", 1));
+    CHECK(m.on_list(laptop.key.public_key()) == std::vector{now});
+    CHECK(m.size_limit == 5);
+    CHECK(seventhslide::sync::came_in_here(f.store, k_library, "laptop-2"));
+    CHECK(seventhslide::sync::joined_here(f.store, k_library, "laptop-2"));
+    // The gate lets the move in by the key it gives.
+    seventhslide::test::TempDir dir;
+    FolderStore elsewhere(dir.path / "sync");
+    for (const auto& machine : f.store.machines(Numbered::Members)) {
+        if (machine != "laptop-2") {
+            for (const auto n : f.store.sequences(Numbered::Members, machine)) {
+                elsewhere.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
+            }
+        }
+    }
+    CHECK_NOTHROW(Gate(read_members(elsewhere, k_library))
+                      .member_entry("laptop-2", 1, f.store.read(Numbered::Members, "laptop-2", 1)));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer moves only from an id of its own on the list, and to a new one", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto office = who("office");
+    f.admit(laptop);
+    f.admit(office);
+
+    SECTION("another computer's id")
+    {
+        write_entry(f.store, again_as(office, "office-2"), 1, seen_in(f.store, "office-2"), "move",
+                    {{"computer", {{"machine", "office-2"}, {"key", office.key.public_key().base64()}, {"name", "x"}}},
+                     {"from", "laptop"},
+                     {"files_kept", 0}},
+                    {});
+        const auto m = f.members();
+        CHECK(refused_for(m, "office-2", "not this computer's"));
+        CHECK(m.find("office-2") == nullptr);
+        CHECK_FALSE(m.find("laptop")->removed);
+    }
+    SECTION("an id off the list")
+    {
+        MemberLog(f.store, laptop, k_library).leave();
+        CHECK_THROWS(MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).move("laptop", 0));
+        write_entry(f.store, again_as(laptop, "laptop-2"), 1, seen_in(f.store, "laptop-2"), "move",
+                    {{"computer", {{"machine", "laptop-2"}, {"key", laptop.key.public_key().base64()}, {"name", "x"}}},
+                     {"from", "laptop"},
+                     {"files_kept", 0}},
+                    {});
+        const auto m = f.members();
+        CHECK(refused_for(m, "laptop-2", "off the list"));
+        CHECK(m.find("laptop-2") == nullptr);
+    }
+    SECTION("to an id on the list")
+    {
+        MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).move("laptop", 0);
+        MemberLog(f.store, again_as(laptop, "laptop-3"), k_library).move("laptop-2", 0);
+        write_entry(f.store, again_as(laptop, "laptop-2"), 2, seen_in(f.store, "laptop-2"), "move",
+                    {{"computer", {{"machine", "laptop-2"}, {"key", laptop.key.public_key().base64()}, {"name", "x"}}},
+                     {"from", "laptop-3"},
+                     {"files_kept", 0}},
+                    {});
+        const auto m = f.members();
+        INFO(describe(m));
+        CHECK_FALSE(m.find("laptop-3")->removed);
+        CHECK(m.find("laptop-2")->removed);
+        CHECK(m.refused.size() == 1);
+    }
+    // Signed by another key than the one it gives, it is not let in.
+    SECTION("signed by another")
+    {
+        seventhslide::test::TempDir dir;
+        FolderStore other(dir.path / "sync");
+        write_entry(other, again_as(office, "laptop-2"), 1, seen_in(f.store, "laptop-2"), "move",
+                    {{"computer", {{"machine", "laptop-2"}, {"key", laptop.key.public_key().base64()}, {"name", "x"}}},
+                     {"from", "laptop"},
+                     {"files_kept", 0}},
+                    {});
+        CHECK_THROWS(Gate(f.members()).member_entry("laptop-2", 1, other.read(Numbered::Members, "laptop-2", 1)));
+    }
+}
+
+TEST_CASE("What an admin did to a computer apart from its move holds for the id it moved to, whichever is placed "
+          "first",
+          "[sync][members]")
+{
+    // The office, not having heard of the laptop moving, makes it a viewer
+    // holding the admin key, having two of its files where it had three. Of
+    // two entries neither had seen, the lower machine id's is placed first.
+    const auto check = [](const std::string& machine) {
+        Founded f;
+        const auto office = who("office");
+        const auto laptop = who("laptop");
+        f.admit(office);
+        f.admit(laptop);
+        f.wrote("laptop", 3);
+        seventhslide::test::TempDir dir;
+        FolderStore at_office(dir.path / "office");
+        copy_entries(f.store, at_office);
+        for (std::int64_t n = 1; n <= 2; ++n) {
+            at_office.write(Numbered::Changes, "laptop", n, "{}");
+        }
+        MemberLog(f.store, again_as(laptop, machine), k_library).move("laptop", 3);
+        MemberLog(at_office, office, k_library).set_role("laptop", Role::Viewer, f.admin());
+        MemberLog(at_office, office, k_library).set_key_holder("laptop", true, f.admin());
+        copy_entries(at_office, f.store);
+        const auto m = f.members();
+        INFO(machine << ": " << describe(m));
+        CHECK(m.refused.empty());
+        const auto* now = m.find(machine);
+        REQUIRE(now != nullptr);
+        CHECK_FALSE(now->removed);
+        CHECK(now->role == Role::Viewer);
+        CHECK(now->holds_admin_key);
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.may_have_written("laptop", 2));
+        CHECK_FALSE(m.may_have_written("laptop", 3));
+        CHECK_FALSE(m.may_have_written(machine, 1));
+        check_everywhere(f.store);
+    };
+    SECTION("the move placed first")
+    {
+        check("aa-laptop");
+    }
+    SECTION("the office's entries placed first")
+    {
+        check("zz-laptop");
+    }
+}
+
+TEST_CASE("A computer removed while it was apart stays removed, whichever is placed first", "[sync][members]")
+{
+    const auto check = [](const std::string& machine) {
+        Founded f;
+        const auto office = who("office");
+        const auto laptop = who("laptop");
+        f.admit(office);
+        f.admit(laptop);
+        seventhslide::test::TempDir dir;
+        FolderStore at_office(dir.path / "office");
+        copy_entries(f.store, at_office);
+        MemberLog(f.store, again_as(laptop, machine), k_library).move("laptop", 0);
+        MemberLog(at_office, office, k_library).remove("laptop", f.admin());
+        copy_entries(at_office, f.store);
+        const auto m = f.members();
+        INFO(machine << ": " << describe(m));
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.find(machine) == nullptr);
+        CHECK(m.on_list(laptop.key.public_key()).empty());
+        CHECK(refused_for(m, machine, "removal"));
+        check_everywhere(f.store);
+    };
+    SECTION("the move placed first")
+    {
+        check("aa-laptop");
+    }
+    SECTION("the removal placed first")
+    {
+        check("zz-laptop");
+    }
+}
+
+TEST_CASE("A computer moving keeps of the id it leaves only the change files the snapshot it takes holds",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    f.wrote("laptop", 5);
+    // Let go of past what the snapshot holds here, or not: the same.
+    const auto dropped = GENERATE(std::int64_t{0}, std::int64_t{2}, std::int64_t{4});
+    if (dropped > 0) {
+        f.store.drop_changes_through("laptop", dropped);
+    }
+    MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).move("laptop", 2);
+    const auto m = f.members();
+    CHECK(m.may_have_written("laptop", 2));
+    CHECK_FALSE(m.may_have_written("laptop", 3));
+}
+
+TEST_CASE("A computer is turned away when an entry of its own was refused or cancelled, not while its join waits",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    // Its join saw an entry not here yet: it waits.
+    seventhslide::test::TempDir dir;
+    FolderStore elsewhere(dir.path / "sync");
+    copy_entries(f.store, elsewhere);
+    MemberLog(elsewhere, f.church, k_library).set_size_limit(1, f.admin());
+    MemberLog(elsewhere, laptop, k_library)
+        .join(read_invite(MemberLog(elsewhere, f.church, k_library).invite(Role::Editor, k_expires, f.admin())));
+    for (const auto n : elsewhere.sequences(Numbered::Members, "laptop")) {
+        f.store.write(Numbered::Members, "laptop", n, elsewhere.read(Numbered::Members, "laptop", n));
+    }
+    auto m = f.members();
+    REQUIRE(m.find("laptop") == nullptr);
+    REQUIRE_FALSE(m.waiting.empty());
+    CHECK_FALSE(m.turned_away("laptop"));
+    // The church removed it, and its move made apart from that is cancelled.
+    copy_entries(elsewhere, f.store);
+    REQUIRE(f.members().find("laptop") != nullptr);
+    CHECK_FALSE(f.members().turned_away("laptop"));
+    seventhslide::test::TempDir moved_dir;
+    FolderStore at_laptop(moved_dir.path / "sync");
+    copy_entries(f.store, at_laptop);
+    f.log.remove("laptop", f.admin());
+    MemberLog(at_laptop, again_as(laptop, "laptop-2"), k_library).move("laptop", 0);
+    copy_entries(at_laptop, f.store);
+    m = f.members();
+    CHECK(m.turned_away("laptop"));
+    CHECK(m.find("laptop-2") == nullptr);
+    CHECK(m.turned_away("laptop-2"));
+    CHECK_FALSE(m.turned_away("church"));
 }

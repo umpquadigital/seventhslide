@@ -4216,3 +4216,31 @@ TEST_CASE("The outbox says when a media file is no longer going", "[link]")
         CHECK(out.media_going("lib").empty());
     }
 }
+
+TEST_CASE("Of two snapshots holding as many change files, each computer fetches the one from the higher machine id, "
+          "and only that one",
+          "[link]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(settle({&church, &laptop}));
+    // Written apart, each holding five files.
+    for (auto* c : {&church, &laptop}) {
+        seventhslide::test::Snapshot snapshot;
+        snapshot.library = church.uid;
+        snapshot.machine = c->me.machine;
+        snapshot.files = {{"church", c == &church ? 3 : 2}, {"laptop", c == &church ? 2 : 3}};
+        seventhslide::test::write_snapshot(c->store, {c->me.machine, 5}, snapshot, c->me.key);
+    }
+    church.link.library_changed(church.uid);
+    laptop.link.library_changed(church.uid);
+    REQUIRE(settle({&church, &laptop}));
+    INFO("church refused: " << (church.refused.empty() ? "" : church.refused.front().toStdString()));
+    const auto at_church = church.store.snapshots();
+    const auto at_laptop = laptop.store.snapshots();
+    CHECK(std::ranges::find(at_church, seventhslide::sync::SnapshotName{"laptop", 5}) != at_church.end());
+    CHECK(at_laptop == std::vector<seventhslide::sync::SnapshotName>{{"laptop", 5}});
+}

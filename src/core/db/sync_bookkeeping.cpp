@@ -16,6 +16,7 @@ namespace {
 
 constexpr std::string_view k_counter_key = "counter";
 constexpr std::string_view k_last_sent_key = "last_sent";
+constexpr std::string_view k_sender_key = "sender";
 
 /// A shared copy from its row: document, versions, id_here.
 SharedCopy shared_copy_of(const QSqlQuery& q, int first)
@@ -271,6 +272,16 @@ std::int64_t SyncBookkeeping::last_sent()
 void SyncBookkeeping::set_last_sent(std::int64_t sequence)
 {
     set_state(k_last_sent_key, std::to_string(sequence));
+}
+
+std::optional<std::string> SyncBookkeeping::sender()
+{
+    return state(k_sender_key);
+}
+
+void SyncBookkeeping::set_sender(std::string_view machine)
+{
+    set_state(k_sender_key, std::string(machine));
 }
 
 std::map<std::string, std::int64_t> SyncBookkeeping::applied()

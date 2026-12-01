@@ -4,6 +4,7 @@
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/library/machine_store.hpp"
 #include "seventhslide/link/admin.hpp"
+#include "seventhslide/link/off_thread.hpp"
 #include "seventhslide/link/sync_settings.hpp"
 #include "seventhslide/link/tls.hpp"
 #include "seventhslide/platform/computer_name.hpp"
@@ -38,6 +39,38 @@ namespace fs = std::filesystem;
 constexpr int k_registry_format = 1;
 /// The libraries it holds.
 constexpr std::string_view k_held_filename = "held.json";
+/// Where a library apart from the others is copied as it was (``take_apart``).
+constexpr std::string_view k_apart_dirname = "apart";
+/// How many such copies of each library are kept.
+constexpr std::size_t k_apart_copies = 3;
+
+/// The copies of library ``uid`` in ``folder``, oldest first, the newest
+/// ``k_apart_copies`` of them: older ones go. One being made, or cut short
+/// (``.copying``), is no copy, and is left be: a stale one goes just before
+/// the next copy is made, on the library's thread (``Server::take_apart``).
+std::vector<std::string> keep_copies(const fs::path& folder, const std::string& uid)
+{
+    std::vector<fs::path> copies;
+    std::error_code ec;
+    for (auto it = fs::directory_iterator(folder, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
+        const auto& path = it->path();
+        if (path.filename().string().starts_with(uid + "-") && path.extension() != ".copying") {
+            copies.push_back(path);
+        }
+    }
+    // Named by when, which sorts as it reads.
+    std::ranges::sort(copies);
+    while (copies.size() > k_apart_copies) {
+        std::error_code ignored;
+        fs::remove_all(copies.front(), ignored);
+        copies.erase(copies.begin());
+    }
+    std::vector<std::string> out;
+    for (const auto& copy : copies) {
+        out.push_back(copy.string());
+    }
+    return out;
+}
 
 QString q(const std::string& s)
 {
@@ -197,11 +230,13 @@ Server::Server(ServerOptions options, QObject* parent)
                                  "--address as a name or number, with :port after it if "
                                  "the router forwards another port.");
     }
+    connect(node_.get(), &link::SyncNode::apart, this, [this](const std::string& uid) { take_apart(uid); });
     load_registry();
     for (const auto& [uid, since] : held_) {
         if (node_->hold(uid, options_.data / library::k_libraries_dirname / uid) == nullptr) {
             unheld_.insert(uid);
         }
+        look_at_copies(uid);
     }
     if (options_.control) {
         control_ = std::make_unique<Control>(*this);
@@ -434,6 +469,77 @@ json Server::leave(const std::string& uid)
     return {{"ok", true}, {"kept_at", kept.string()}, {"still_listed", still_listed}};
 }
 
+void Server::take_apart(const std::string& uid)
+{
+    auto& tried = apart_tries_[uid];
+    if (node_->refreshing(uid) || (tried.next.isValid() && QDateTime::currentDateTimeUtc() < tried.next)) {
+        return;
+    }
+    // Copied once while it is apart: a try again takes it without another.
+    std::optional<fs::path> to;
+    if (auto* lib = library(uid); lib != nullptr && !tried.copied) {
+        // What a copy cut short left goes first, on the library's thread,
+        // where the copy is made next.
+        lib->run(
+            [folder = options_.data / k_apart_dirname, uid](sync::SyncStore&, const sync::Identity&) {
+                std::error_code ec;
+                std::vector<fs::path> left;
+                for (auto it = fs::directory_iterator(folder, ec); !ec && it != fs::directory_iterator();
+                     it.increment(ec)) {
+                    if (it->path().filename().string().starts_with(uid + "-") && it->path().extension() == ".copying") {
+                        left.push_back(it->path());
+                    }
+                }
+                for (const auto& path : left) {
+                    std::error_code ignored;
+                    fs::remove_all(path, ignored);
+                }
+                return json{{"ok", true}};
+            },
+            [](const json&) {});
+        const auto when = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")).toStdString();
+        to = options_.data / k_apart_dirname / (uid + "-" + when);
+        qCWarning(lc_server).noquote()
+            << QStringLiteral("This server and the others were apart too long to combine their changes in library "
+                              "%1. It is copied as it is here to %2, and goes on as the others have it.")
+                   .arg(q(uid), q(to->string()));
+    }
+    node_->refresh(uid, to, [this, uid](const link::SyncNode::Refreshed& out) {
+        look_at_copies(uid);
+        if (out.held_again && out.problem.empty()) {
+            apart_tries_.erase(uid);
+            return;
+        }
+        // Tried again after a while, longer each time.
+        auto& again = apart_tries_[uid];
+        again.copied = again.copied || out.copied;
+        again.problem = out.problem;
+        const auto wait = std::min<qint64>(options_.apart_retry_ms << std::min(again.failures, 6),
+                                           60LL * 60 * 1000);
+        ++again.failures;
+        again.next = QDateTime::currentDateTimeUtc().addMSecs(wait);
+        QTimer::singleShot(std::chrono::milliseconds(wait), this, [this, uid] {
+            if (auto* lib = library(uid)) {
+                lib->sync_now();
+            }
+        });
+    });
+}
+
+void Server::look_at_copies(const std::string& uid)
+{
+    // Only the latest look is kept: one that ends after a later one says
+    // nothing new.
+    const auto look = ++copies_looked_[uid];
+    link::run_off_thread(
+        this, files_, [folder = options_.data / k_apart_dirname, uid] { return keep_copies(folder, uid); },
+        [this, uid, look](std::vector<std::string> copies) {
+            if (copies_looked_[uid] == look) {
+                apart_copies_[uid] = std::move(copies);
+            }
+        });
+}
+
 bool Server::busy() const
 {
     return node_->busy();
@@ -462,6 +568,17 @@ json Server::status() const
              {"invites", json::array()},
              {"change_files", 0},
              {"media_bytes", 0}});
+    }
+    for (auto& lib : out["libraries"]) {
+        const auto uid = lib.value("uid", std::string());
+        const auto copies = apart_copies_.find(uid);
+        lib["apart_copies"] = copies != apart_copies_.end() ? json(copies->second) : json::array();
+        if (const auto tried = apart_tries_.find(uid); tried != apart_tries_.end()) {
+            lib["apart_copied"] = tried->second.copied;
+            if (!tried->second.problem.empty()) {
+                lib["apart_problem"] = tried->second.problem;
+            }
+        }
     }
     out["ok"] = true;
     out["server"] = {{"name", me.computer},

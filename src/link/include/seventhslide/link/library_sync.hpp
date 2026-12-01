@@ -19,6 +19,13 @@
 // (``Options::watch_edits``: another connection to the database committed,
 // and something is marked to send), and when asked (``sync_now``). Paused (``set_paused``), it waits; files still arrive.
 //
+// While this computer is apart from the others (``sync/housekeeping.hpp``), a
+// sync applies and sends nothing, and the others are told nothing of what it
+// has applied (``applied_files``), which no longer moves: heard from as one
+// that is away, it holds up their letting old files go no longer than one
+// away does. That lasts until it takes the library as they have it
+// (``start_over``), its work kept first in a copy if wanted (``copy_to``).
+//
 // The library is joined (``SyncEngine::join``) the first time it syncs with
 // its member list here, once the link has nothing more on its way, so it
 // starts from the newest snapshot rather than replaying every change file.
@@ -49,6 +56,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -74,6 +82,9 @@ public:
         /// Shared by the libraries of this computer: how many sync at once.
         /// None: each syncs when it will.
         std::shared_ptr<SyncTurns> turns;
+        /// Run as ``start_over`` has written the move, before the library is
+        /// taken: tests fail there by throwing. None: nothing.
+        std::function<void()> after_move;
     };
 
     /// ``root`` is the library's folder, made when it is not there. ``me`` is
@@ -118,8 +129,9 @@ public:
     /// to go once every member has them.
     void heard_progress(const std::string& machine, const std::map<std::string, std::int64_t>& applied);
     /// What this library has applied of each computer's change files, as of
-    /// the last sync, for the link to tell the others.
-    [[nodiscard]] std::map<std::string, std::int64_t> applied_files() const;
+    /// the last sync, for the link to tell the others; none while it is apart
+    /// (``Report::apart``), when it applies nothing.
+    [[nodiscard]] std::optional<std::map<std::string, std::int64_t>> applied_files() const;
     /// The bytes of media the size limit has room for, as of the last sync;
     /// -1 for no limit. The link fetches no file a change brings that is
     /// larger, before storing the change.
@@ -143,6 +155,39 @@ public:
     /// Admin work (``admin_work``) on the library's thread; ``done`` gets the
     /// reply here.
     void admin(nlohmann::json request, std::function<void(nlohmann::json)> done);
+    /// Copy the library as it is to ``to``, where nothing is yet: its database
+    /// (through the library's thread's connection, as one moment had it), made
+    /// a library of its own, synced with no one, at once
+    /// (``db::SyncBookkeeping::leave_synced_library``), then its media files,
+    /// each a hard link where it can be (none is written in place). It is made
+    /// beside ``to`` and named so only once whole, so a copy cut short is no
+    /// library. ``done`` gets why it could not, for people, or nothing.
+    void copy_to(std::filesystem::path to, std::function<void(std::string)> done);
+    /// What ``start_over`` did.
+    struct StartedOver {
+        /// Whether the library was moved to the new machine id on its member
+        /// list (``sync::MemberLog::move``): from then on this computer writes
+        /// there only under that one, and this object no more.
+        bool moved = false;
+        /// The id it sends under from then on, once moved: ``start_over``'s
+        /// own when it had moved already.
+        std::string machine;
+        /// Whether the library was taken as the others have it, under the new
+        /// id (``sync::SyncEngine::refresh``); it was read again (``applied``).
+        bool taken = false;
+        /// Why it could not, or could not finish; empty when it did.
+        std::string problem;
+    };
+    /// Take the library as the others have it (``sync::SyncEngine::refresh``),
+    /// apart from them, under ``machine``, an id new to it: the snapshot a
+    /// sync goes by (``sync::SyncEngine::newest_attested``), once whole here,
+    /// with the move on the member list written in the same step, before it
+    /// is committed. One that moved already, and was not taken, is only
+    /// taken, under the id it moved to. No sync runs here from now on, unless
+    /// it did not move. A move written, and the step failing after it (the
+    /// commit, say), counts as moved (the store says so): the library stays
+    /// apart under the new id, to be taken again.
+    void start_over(std::string machine, std::function<void(StartedOver)> done);
     /// Run ``work`` with the library's store on its thread (writing this
     /// computer's own member list entries, say); ``done`` gets what it
     /// returned, or ``{"ok": false, "error": why}`` when it threw.
@@ -172,6 +217,12 @@ public:
         /// Changes here not sent yet, as of the last look; after a sync, not
         /// counting what it kept as too large, or with one.
         bool unsent = false;
+        /// Whether this computer is apart from the others
+        /// (``sync/housekeeping.hpp``), as of the last sync, which applied and
+        /// sent nothing: it is to take the library as they have it
+        /// (``SyncNode::refresh``), leaving behind what it holds that they
+        /// never had.
+        bool apart = false;
         /// The media against the size limit (``SyncEngine::media_use``).
         sync::MediaUse media;
         /// The records here too large to sync, as of the last sync
@@ -246,6 +297,8 @@ private:
     bool again_ = false;
     bool paused_ = false;
     bool wanted_while_paused_ = false;
+    /// ``start_over`` was asked: nothing syncs here again.
+    bool starting_over_ = false;
     int running_ = 0;
     /// When the sync now waiting was first asked for.
     QDateTime holding_since_;

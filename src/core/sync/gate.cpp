@@ -67,10 +67,10 @@ void Vouches::read_change(const std::string& machine, std::int64_t sequence, Fou
     try {
         const auto file = change_file_label(
             unseal(store_.read(Numbered::Changes, machine, sequence), "A sync change file").body);
+        auto& seen = found[machine].files[sequence];
         for (const auto& [other, last] : file.seen) {
             if (other != machine) {
-                auto& up = found[other];
-                up = std::max(up, last);
+                seen[other] = last;
             }
         }
     } catch (const std::exception&) {
@@ -86,9 +86,10 @@ void Vouches::read_snapshot(const SnapshotName& name, Found& found)
     try {
         const auto snapshot =
             snapshot_index_label(unseal(store_.read_snapshot(name), "A sync snapshot").body);
+        auto& seen = found[name.machine].snapshots;
         for (const auto& [other, count] : snapshot.files) {
             if (other != name.machine) {
-                auto& up = found[other];
+                auto& up = seen[other];
                 up = std::max(up, count);
             }
         }
@@ -108,12 +109,16 @@ void Vouches::read_new(Found& found)
     }
 }
 
-void Vouches::take(const Found& found)
+void Vouches::take(Found& found)
 {
     std::lock_guard lock(mu_);
-    for (const auto& [machine, last] : found) {
-        auto& up = up_to_[machine];
-        up = std::max(up, last);
+    for (auto& [machine, writer] : found) {
+        auto& had = writers_[machine];
+        had.files.merge(writer.files);
+        for (const auto& [other, count] : writer.snapshots) {
+            auto& up = had.snapshots[other];
+            up = std::max(up, count);
+        }
     }
 }
 
@@ -148,11 +153,28 @@ void Vouches::stored(const SnapshotName& name)
     take(found);
 }
 
-std::int64_t Vouches::up_to(std::string_view machine) const
+std::int64_t Vouches::up_to(std::string_view machine, const Members& list) const
 {
+    const std::string of(machine);
+    std::int64_t out = 0;
+    const auto take_from = [&](const Seen& seen) {
+        if (const auto it = seen.find(of); it != seen.end()) {
+            out = std::max(out, it->second);
+        }
+    };
     std::lock_guard lock(mu_);
-    const auto it = up_to_.find(std::string(machine));
-    return it == up_to_.end() ? 0 : it->second;
+    for (const auto& [writer, made] : writers_) {
+        for (const auto& [sequence, seen] : made.files) {
+            if (!list.may_have_written(writer, sequence)) {
+                break;  // nor any later one
+            }
+            take_from(seen);
+        }
+        if (list.may_write(writer)) {
+            take_from(made.snapshots);
+        }
+    }
+    return out;
 }
 
 bool Gate::may_count(std::string_view machine, std::int64_t sequence) const
@@ -161,7 +183,7 @@ bool Gate::may_count(std::string_view machine, std::int64_t sequence) const
         return true;
     }
     return members_.find(machine) != nullptr && vouches_ != nullptr
-           && vouches_->up_to(machine) >= sequence;
+           && vouches_->up_to(machine, members_) >= sequence;
 }
 
 void Gate::check_writer(const Envelope& envelope, std::string_view machine,
@@ -229,6 +251,15 @@ SnapshotIndex Gate::snapshot(const SnapshotName& name, std::string_view text) co
         }
         if (snapshot.machine != name.machine || snapshot.file_count() != name.files) {
             refuse(what, "it is not the snapshot its name says");
+        }
+        // Only a computer the list knows of has change files: an entry of its
+        // own is here, counted or refused.
+        for (const auto& [machine, n] : snapshot.files) {
+            if (n > 0 && members_.find(machine) == nullptr
+                && std::ranges::none_of(members_.refused,
+                                        [&](const Members::Refused& r) { return r.machine == machine; })) {
+                not_yet(what, "it counts the files of a computer this one does not know");
+            }
         }
         return snapshot;
     });
@@ -314,9 +345,9 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
             }
             return;
         }
-        // A computer not on the list yet: one joining or founding gives its
-        // key in the entry.
-        if (kind == "join" || kind == "found") {
+        // A computer not on the list yet: one joining, founding or moving
+        // gives its key in the entry.
+        if (kind == "join" || kind == "found" || kind == "move") {
             const auto computer = b.find("computer");
             const auto key = computer != b.end() && computer->is_object()
                                  && computer->contains("key") && (*computer)["key"].is_string()

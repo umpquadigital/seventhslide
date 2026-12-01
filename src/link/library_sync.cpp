@@ -1,11 +1,13 @@
 #include "seventhslide/link/library_sync.hpp"
 
 #include "seventhslide/db/database.hpp"
+#include "seventhslide/db/query.hpp"
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_outbox.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/util/atomic_file.hpp"
+#include "seventhslide/util/error_text.hpp"
 #include "seventhslide/util/read_file.hpp"
 #include "seventhslide/link/admin.hpp"
 #include "seventhslide/sync/envelope.hpp"
@@ -14,6 +16,7 @@
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
 #include "seventhslide/sync/shared_log.hpp"
+#include "seventhslide/sync/snapshot.hpp"
 #include "seventhslide/sync/sync_engine.hpp"
 
 #include <QElapsedTimer>
@@ -99,6 +102,8 @@ struct LibrarySync::Work {
         bool joined = false;
         bool arrived = false;
         bool unsent = false;
+        /// Apart from the others: nothing was applied or sent.
+        bool apart = false;
         /// A note of what it sent went in the shared log.
         bool logged = false;
         std::string problem;
@@ -145,21 +150,63 @@ struct LibrarySync::Work {
         if (!engine) {
             return;
         }
+        auto& eng = *engine;
         try {
             const auto list = sync::read_members(store, uid);
-            engine->set_size_limit(list.size_limit);
+            eng.set_size_limit(list.size_limit);
             const auto* self = list.find(me.machine);
             const bool viewer = self != nullptr && self->role != sync::Role::Editor;
-            engine->set_writes_snapshots(!viewer);
-            engine->set_holds_only(viewer && !self->has_edited);
+            eng.set_writes_snapshots(!viewer);
+            eng.set_holds_only(viewer && !self->has_edited);
             // Only an editor writes the snapshot that carries them.
-            engine->set_refused_by_others(viewer ? std::map<std::string, std::int64_t>{}
-                                                 : refused_by_others(list));
+            eng.set_refused_by_others(viewer ? std::map<std::string, std::int64_t>{} : refused_by_others(list));
+            eng.set_counts(counts(list));
         } catch (const std::exception&) {
             // The list says nothing yet: no limit, nothing to hold back, and no
             // one refused.
-            engine->set_refused_by_others({});
+            eng.set_refused_by_others({});
+            eng.set_counts({});
         }
+    }
+
+    /// Which change files count, as the gate decides (``Gate::may_count``),
+    /// worked out once for a sync: an editor's every one, another member's
+    /// as far as the list keeps them or another's file was made on top of
+    /// one. One of a computer not on the list is here only as taken in before
+    /// today's rules turned it away: it counts here, and goes in a snapshot
+    /// (``SyncEngine::set_refused_by_others``).
+    std::function<bool(const std::string&, std::int64_t)> counts(const sync::Members& list)
+    {
+        std::map<std::string, std::int64_t> limits;
+        for (const auto& [machine, m] : list.members) {
+            if (m.removed || m.role != sync::Role::Editor) {
+                limits.emplace(machine, m.files_kept);
+            }
+        }
+        if (!limits.empty()) {
+            vouches.refresh();
+            for (auto& [machine, limit] : limits) {
+                limit = std::max(limit, vouches.up_to(machine, list));
+            }
+        }
+        return [limits = std::move(limits)](const std::string& machine, std::int64_t n) {
+            const auto it = limits.find(machine);
+            return it == limits.end() || n <= it->second;
+        };
+    }
+
+    /// Of what the other computers said they applied (``heard``), what the
+    /// members on the list said: none other's word counts.
+    std::map<std::string, sync::Progress> members_heard(const std::map<std::string, sync::Progress>& heard)
+    {
+        const auto list = sync::read_members(store, uid);
+        std::map<std::string, sync::Progress> out;
+        for (const auto& [machine, said] : heard) {
+            if (const auto* m = list.find(machine); m != nullptr && !m->removed) {
+                out.emplace(machine, said);
+            }
+        }
+        return out;
     }
 
     /// Whether the gate refuses ``machine``'s change file ``n`` now, as the
@@ -331,8 +378,10 @@ struct LibrarySync::Work {
     }
 
     /// ``may_catch_up``: the link has nothing more on its way, so a file not
-    /// here is not coming (``SyncEngine::sync``).
-    Outcome sync(bool may_join, bool may_catch_up)
+    /// here is not coming (``SyncEngine::sync``). ``heard``: what the other
+    /// members said they have applied, for whether this computer is apart
+    /// from them (``sync::apart``), which nothing syncs while it is.
+    Outcome sync(bool may_join, bool may_catch_up, const std::map<std::string, sync::Progress>& heard)
     {
         Outcome out;
         if (!engine) {
@@ -350,7 +399,18 @@ struct LibrarySync::Work {
             }
             out.joined = true;
             read_list();
-            const auto result = eng.sync(may_catch_up);
+            const auto result = eng.sync(may_catch_up, members_heard(heard));
+            if (result.apart) {
+                // Off the list, or not on it, it has nothing to take as the
+                // others have it, and asks nothing.
+                const auto list = sync::read_members(store, uid);
+                const auto* self = list.find(me.machine);
+                out.apart = self != nullptr && !self->removed;
+                out.unsent = unsent();
+                out.arrived = arrived();
+                out.applied = db::SyncBookkeeping(opened_db()).applied();
+                return out;
+            }
             out.files_applied = result.files_applied;
             out.snapshot = result.snapshot_written;
             if (result.files_applied > 0) {
@@ -386,8 +446,10 @@ struct LibrarySync::Work {
             // This connection's own commits leave data_version be; another's
             // during the sync is looked at next time.
         } catch (const std::exception& ex) {
+            qCWarning(lc_library_sync).noquote() << "Library" << QString::fromStdString(uid) << "could not sync:"
+                                                 << ex.what();
             out.joined = joined;
-            out.problem = ex.what();
+            out.problem = util::message_for_people(ex);
         }
         return out;
     }
@@ -573,6 +635,9 @@ bool LibrarySync::busy() const
 
 void LibrarySync::start_sync()
 {
+    if (starting_over_) {
+        return;
+    }
     if (paused_) {
         wanted_while_paused_ = true;
         return;
@@ -618,12 +683,21 @@ void LibrarySync::run_sync()
         const std::lock_guard lock(mutex_);
         arrived_meanwhile_.clear();
     }
-    QMetaObject::invokeMethod(context_, [this, work = work_.get(), quiet] {
-        auto outcome = work->sync(true, quiet);
+    std::map<std::string, sync::Progress> progress;
+    {
+        const std::lock_guard lock(mutex_);
+        progress = progress_;
+    }
+    QMetaObject::invokeMethod(context_, [this, work = work_.get(), quiet, progress = std::move(progress)] {
+        auto outcome = work->sync(true, quiet, progress);
         {
             const std::lock_guard lock(mutex_);
             report_.joined = outcome.joined;
             report_.problem = outcome.problem;
+            // A sync cut short by a problem says nothing of whether it is apart.
+            if (outcome.problem.empty()) {
+                report_.apart = outcome.apart;
+            }
             if (outcome.joined && outcome.problem.empty()) {
                 report_.arrived = outcome.arrived;
                 report_.last_sync = QDateTime::currentDateTimeUtc();
@@ -674,8 +748,8 @@ void LibrarySync::run_sync()
                 }
             }
         }
-        // Now and then, old files go.
-        if (outcome.joined && outcome.problem.empty()
+        // Now and then, old files go; none while apart, when nothing moves.
+        if (outcome.joined && outcome.problem.empty() && !outcome.apart
             && (!work->pruned.isValid() || work->pruned.elapsed() >= work->options.prune_every_ms)) {
             std::map<std::string, sync::Progress> heard;
             {
@@ -753,6 +827,139 @@ void LibrarySync::run(std::function<nlohmann::json(sync::SyncStore&, const sync:
     }, Qt::QueuedConnection);
 }
 
+void LibrarySync::copy_to(std::filesystem::path to, std::function<void(std::string)> done)
+{
+    ++running_;
+    QMetaObject::invokeMethod(context_, [this, work = work_.get(), to = std::move(to), done = std::move(done)] {
+        namespace fs = std::filesystem;
+        // Made beside where it goes, and named only once whole: a copy cut
+        // short is never a library, nor one that syncs.
+        auto staging = to;
+        staging += ".copying";
+        std::error_code ec;
+        fs::remove_all(staging, ec);
+        std::string problem;
+        try {
+            if (fs::exists(to)) {
+                throw std::runtime_error("Something is in the way of the copy: " + to.string());
+            }
+            fs::create_directories(staging);
+            // Through the connection, so the copy is the library as one
+            // moment had it, whatever the window writes meanwhile.
+            db::exec(work->opened_db(), QStringLiteral("VACUUM INTO ?"),
+                     {db::sql_text(library::database_file(staging).string())}, "copy the library");
+            {
+                auto copy = db::Database::open_file(library::database_file(staging));
+                db::SyncBookkeeping(copy).leave_synced_library();
+            }
+            if (!library::link_media(work->root, staging)) {
+                throw std::runtime_error("Its media files could not all be copied.");
+            }
+            fs::rename(staging, to);
+        } catch (const std::exception& ex) {
+            qCWarning(lc_library_sync).noquote() << "The library could not be copied:" << ex.what();
+            problem = util::message_for_people(ex);
+            fs::remove_all(staging, ec);
+        }
+        QMetaObject::invokeMethod(this, [this, problem = std::move(problem), done] {
+            --running_;
+            done(problem);
+        }, Qt::QueuedConnection);
+    }, Qt::QueuedConnection);
+}
+
+void LibrarySync::start_over(std::string machine, std::function<void(StartedOver)> done)
+{
+    starting_over_ = true;
+    debounce_.stop();
+    ++running_;
+    std::map<std::string, sync::Progress> progress;
+    {
+        const std::lock_guard lock(mutex_);
+        progress = progress_;
+    }
+    QMetaObject::invokeMethod(context_, [this, work = work_.get(), machine = std::move(machine),
+                                         progress = std::move(progress), done = std::move(done)] {
+        StartedOver out;
+        try {
+            if (!work->engine || !work->joined) {
+                throw std::runtime_error("The library's database is not open.");
+            }
+            // The snapshot a sync goes by as the others' library, and no other.
+            const auto newest = work->engine->newest_attested(work->members_heard(progress));
+            if (!newest) {
+                throw std::runtime_error("No snapshot of the library here is borne out by what else is known yet; "
+                                         "it is taken once one is.");
+            }
+            // Whole here, before anything is written: index and parts.
+            const auto index = sync::snapshot_index_from_json(
+                sync::unseal(work->store.read_snapshot(newest->name), "A sync snapshot").body);
+            if (!std::ranges::all_of(index.parts, [&](const auto& part) { return work->store.keep_part(part.sha256); })) {
+                throw std::runtime_error("The library's newest snapshot is not all here yet; it is taken once it is.");
+            }
+            // Moved already, and the library not taken: taken now as the id it
+            // moved to, with no move again.
+            const auto& from = work->me.machine;
+            const auto sender = work->engine->sends_as();
+            const bool resume = sender && *sender != from && sync::moved_from(work->store, work->uid, from) == sender;
+            out.moved = resume;
+            out.machine = resume ? from : machine;
+            // The move written once the snapshot is worked out and written,
+            // before that is committed: a snapshot that cannot be taken
+            // writes none. Once it is written, this computer is that id here
+            // (``SyncNode::hold``), and a library not taken stays apart until
+            // it is (``SyncEngine::taken_as_another``).
+            const bool taken = work->engine->refresh(out.machine, newest->name, [&] {
+                if (!resume) {
+                    const auto of_mine = index.files.find(from);
+                    auto moved = work->me;
+                    moved.machine = machine;
+                    sync::MemberLog(work->store, moved, work->uid)
+                        .move(from, of_mine != index.files.end() ? of_mine->second : 0);
+                }
+                if (work->options.after_move) {
+                    work->options.after_move();
+                }
+            });
+            if (!taken) {
+                throw std::runtime_error("The library's newest snapshot here was damaged, and set aside; it is "
+                                         "fetched again.");
+            }
+            out.moved = true;
+            out.taken = true;
+        } catch (const std::exception& ex) {
+            qCWarning(lc_library_sync).noquote()
+                << "The library could not be taken as the others have it:" << ex.what();
+            out.problem = util::message_for_people(ex);
+            // A move written, and what came after it failed (the commit, say):
+            // moved all the same, as the store says, to be taken again.
+            try {
+                out.moved = !out.machine.empty() && sync::came_in_here(work->store, work->uid, out.machine);
+            } catch (const std::exception& unread) {
+                // Unread, it counts as not moved.
+                qCWarning(lc_library_sync).noquote() << "Whether this computer moved could not be read:" << unread.what();
+                out.moved = false;
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, out = std::move(out), done] {
+            --running_;
+            if (!out.moved) {
+                starting_over_ = false;
+                schedule_sync();
+            }
+            if (out.taken) {
+                // Whatever shows the library reads all of it again.
+                sync::Changed all;
+                for (const auto table : db::record_tables_in_order()) {
+                    all.add_all(table);
+                }
+                emit applied(all);
+            }
+            done(out);
+        }, Qt::QueuedConnection);
+    }, Qt::QueuedConnection);
+}
+
 void LibrarySync::admin(nlohmann::json request, std::function<void(nlohmann::json)> done)
 {
     const auto params = options_.box_params;
@@ -817,9 +1024,12 @@ void LibrarySync::heard_progress(const std::string& machine, const std::map<std:
     p.at = sync::now_utc();
 }
 
-std::map<std::string, std::int64_t> LibrarySync::applied_files() const
+std::optional<std::map<std::string, std::int64_t>> LibrarySync::applied_files() const
 {
     const std::lock_guard lock(mutex_);
+    if (report_.apart) {
+        return std::nullopt;
+    }
     return report_.applied;
 }
 

@@ -89,6 +89,55 @@ SnapshotIndex label_of(SyncStore& store, const SnapshotName& name)
     return snapshot_index_label(unseal(store.read_snapshot(name), "A sync snapshot").body);
 }
 
+/// What computer ``machine`` is known to have applied of each computer's
+/// change files, and when it was last heard from: what it said over a
+/// connection (``heard``), and what it wrote, made on top of what it had
+/// applied: its newest change file in ``store``, and its snapshots among
+/// ``snapshots``.
+struct Known {
+    std::map<std::string, std::int64_t> applied;
+    QDateTime latest;
+};
+Known known_of(SyncStore& store, const std::vector<Labelled>& snapshots, const std::string& machine,
+               const std::map<std::string, Progress>& heard)
+{
+    Known out;
+    const auto later = [&](const std::string& at) {
+        if (const auto t = when(at); t.isValid() && (!out.latest.isValid() || t > out.latest)) {
+            out.latest = t;
+        }
+    };
+    if (const auto it = heard.find(machine); it != heard.end()) {
+        take_highest(out.applied, it->second.applied);
+        later(it->second.at);
+    }
+    if (const auto own = store.sequences(Numbered::Changes, machine); !own.empty()) {
+        try {
+            const auto file = change_file_label(
+                unseal(store.read(Numbered::Changes, machine, own.back()), "A sync change file").body);
+            take_highest(out.applied, file.seen);
+            take_highest(out.applied, {{machine, file.sequence}});
+            later(file.time);
+        } catch (const std::exception&) {
+            // its others say
+        }
+    }
+    for (const auto& s : snapshots) {
+        if (s.name.machine == machine) {
+            take_highest(out.applied, s.label.files);
+            later(s.label.time);
+        }
+    }
+    return out;
+}
+
+/// ``applied``'s count for ``machine``; 0 for none.
+std::int64_t count_in(const std::map<std::string, std::int64_t>& applied, const std::string& machine)
+{
+    const auto it = applied.find(machine);
+    return it != applied.end() ? it->second : 0;
+}
+
 }  // namespace
 
 OldFiles old_files(SyncStore& store, const Members& members, std::string_view me,
@@ -112,7 +161,7 @@ OldFiles old_files(SyncStore& store, const Members& members, std::string_view me
     for (const auto& part : parts) {
         sizes.emplace(part.sha256, part.size);
     }
-    const auto most = [](const Labelled& a, const Labelled& b) { return a.name.files < b.name.files; };
+    const auto most = [](const Labelled& a, const Labelled& b) { return older(a.name, b.name); };
     const auto newest = std::ranges::max_element(snapshots, most);
     // One to go by, with its parts here: a computer joining from it takes it
     // whole.
@@ -124,7 +173,7 @@ OldFiles old_files(SyncStore& store, const Members& members, std::string_view me
     const auto basis = std::ranges::max_element(readable, most);
     if (basis != readable.end()) {
         for (const auto& s : snapshots) {
-            if (s.name != basis->name && s.name != newest->name && s.name.files <= basis->name.files) {
+            if (s.name != basis->name && s.name != newest->name && older(s.name, basis->name)) {
                 out.snapshots.push_back(s.name);
             }
         }
@@ -142,8 +191,7 @@ OldFiles old_files(SyncStore& store, const Members& members, std::string_view me
     // As far as the snapshot holds and this computer has applied...
     auto through = basis->label.files;
     for (auto& [machine, n] : through) {
-        const auto here = applied_here.find(machine);
-        n = std::min(n, here != applied_here.end() ? here->second : 0);
+        n = std::min(n, count_in(applied_here, machine));
     }
     // ...and every member heard from lately has applied.
     const auto now_at = when(now);
@@ -151,41 +199,12 @@ OldFiles old_files(SyncStore& store, const Members& members, std::string_view me
         if (member.removed || machine == me) {
             continue;
         }
-        std::map<std::string, std::int64_t> applied;
-        QDateTime latest;
-        const auto later = [&](const std::string& at) {
-            if (const auto t = when(at); t.isValid() && (!latest.isValid() || t > latest)) {
-                latest = t;
-            }
-        };
-        if (const auto it = heard.find(machine); it != heard.end()) {
-            take_highest(applied, it->second.applied);
-            later(it->second.at);
-        }
-        // What it wrote was made on top of what it had applied.
-        if (const auto own = store.sequences(Numbered::Changes, machine); !own.empty()) {
-            try {
-                const auto file = change_file_label(
-                    unseal(store.read(Numbered::Changes, machine, own.back()), "A sync change file").body);
-                take_highest(applied, file.seen);
-                take_highest(applied, {{machine, file.sequence}});
-                later(file.time);
-            } catch (const std::exception&) {
-                // its others say
-            }
-        }
-        for (const auto& s : snapshots) {
-            if (s.name.machine == machine) {
-                take_highest(applied, s.label.files);
-                later(s.label.time);
-            }
-        }
-        if (latest.isValid() && now_at.isValid() && latest.daysTo(now_at) > k_stale_days) {
-            continue;  // away for long: it catches up from a snapshot when it is back
+        const auto known = known_of(store, snapshots, machine, heard);
+        if (known.latest.isValid() && now_at.isValid() && known.latest.daysTo(now_at) > k_stale_days) {
+            continue;  // away for long: when it is back, it catches up, or is apart (``apart``)
         }
         for (auto& [m, n] : through) {
-            const auto had = applied.find(m);
-            n = std::min(n, had != applied.end() ? had->second : 0);
+            n = std::min(n, count_in(known.applied, m));
         }
     }
     for (const auto& [machine, n] : through) {
@@ -194,6 +213,59 @@ OldFiles old_files(SyncStore& store, const Members& members, std::string_view me
         }
     }
     return out;
+}
+
+std::map<std::string, std::int64_t> gone_here(SyncStore& store,
+                                              const std::map<std::string, std::int64_t>& applied_here)
+{
+    std::map<std::string, std::int64_t> gone;
+    for (const auto& [machine, applied] : applied_here) {
+        if (const auto n = std::min(store.dropped_through(machine), applied); n > 0) {
+            gone.emplace(machine, n);
+        }
+    }
+    return gone;
+}
+
+bool attested(SyncStore& store, const std::map<std::string, std::int64_t>& holds,
+              const std::map<std::string, std::int64_t>& applied_here, const std::map<std::string, Progress>& heard)
+{
+    return std::ranges::all_of(holds, [&](const auto& held) {
+        const auto& [machine, n] = held;
+        if (n <= count_in(applied_here, machine) || n <= store.dropped_through(machine)) {
+            return true;
+        }
+        if (const auto here = store.sequences(Numbered::Changes, machine); !here.empty() && n <= here.back()) {
+            return true;
+        }
+        return std::ranges::any_of(heard, [&](const auto& h) { return n <= count_in(h.second.applied, machine); });
+    });
+}
+
+bool apart(SyncStore& store, const SnapshotName& newest, const std::map<std::string, std::int64_t>& newest_holds,
+           const std::map<std::string, std::int64_t>& gone, const std::map<std::string, Progress>& heard)
+{
+    if (gone.empty()) {
+        return false;
+    }
+    // Its writer has at least what it holds: read further only past that.
+    const auto beyond = [&](const std::map<std::string, std::int64_t>& had) {
+        return std::ranges::any_of(gone, [&](const auto& g) { return g.second > count_in(had, g.first); });
+    };
+    if (!beyond(newest_holds)) {
+        return false;
+    }
+    std::vector<Labelled> its;
+    for (const auto& name : store.snapshots()) {
+        if (name.machine == newest.machine) {
+            try {
+                its.push_back({name, label_of(store, name)});
+            } catch (const std::exception&) {
+                // its others say
+            }
+        }
+    }
+    return beyond(known_of(store, its, newest.machine, heard).applied);
 }
 
 void let_go(SyncStore& store, const OldFiles& old)

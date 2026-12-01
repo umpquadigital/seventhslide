@@ -1,7 +1,9 @@
 #include "seventhslide/library/library.hpp"
 
 #include "seventhslide/util/atomic_file.hpp"
+#include "seventhslide/util/file_copy.hpp"
 #include "seventhslide/util/find.hpp"
+#include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/read_file.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -68,6 +70,51 @@ bool is_local_only(const fs::path& relative)
         return first == db + "-wal" || first == db + "-shm" || first == db + "-journal";
     }
     return first == k_media_dirname && part->string() == k_thumbs_dirname;
+}
+
+bool link_or_copy(const fs::path& from, const fs::path& to)
+{
+    std::error_code ec;
+    fs::create_hard_link(from, to, ec);
+    if (!ec) {
+        return true;
+    }
+    const auto staging = to.parent_path()
+                         / (std::string(k_staging_prefix) + util::random_hex_id(1) + std::string(k_staging_suffix));
+    if (util::copy_file_chunked(from, staging, [](std::uintmax_t) { return true; }) != util::CopyOutcome::Copied) {
+        fs::remove(staging, ec);
+        return false;
+    }
+    fs::rename(staging, to, ec);
+    if (ec) {
+        fs::remove(staging, ec);
+        return false;
+    }
+    return true;
+}
+
+bool link_media(const fs::path& from, const fs::path& to)
+{
+    std::error_code ec;
+    const auto media = media_root(from);
+    bool all = true;
+    for (auto it = fs::recursive_directory_iterator(media, ec); !ec && it != fs::end(it); it.increment(ec)) {
+        const auto relative = fs::relative(it->path(), from, ec);
+        // Thumbnails are made again; a file sync is still fetching is not whole.
+        if (ec || is_local_only(relative) || it->path().extension() == ".part") {
+            if (it->is_directory(ec)) {
+                it.disable_recursion_pending();
+            }
+            continue;
+        }
+        if (!it->is_regular_file(ec)) {
+            continue;
+        }
+        const auto target = to / relative;
+        fs::create_directories(target.parent_path(), ec);
+        all = link_or_copy(it->path(), target) && all;
+    }
+    return all && !ec;
 }
 
 std::string slugify(std::string_view name)

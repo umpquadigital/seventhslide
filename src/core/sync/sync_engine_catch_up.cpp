@@ -2,8 +2,9 @@
 //
 // One slice of SyncEngine (declared in sync_engine.hpp): reading the
 // store's snapshots (newest_snapshot, their labels and indexes), joining
-// from the newest whole one (join, restore), and catching up from one this
-// computer is behind (behind, catch_up). Writing one is
+// from the newest whole one (join, restore), catching up from one this
+// computer is behind (behind, catch_up), and taking the newest as it is
+// (refresh). Writing one is
 // sync_engine_snapshot.cpp's.
 // Seam: db and the store's snapshots (snapshot.hpp).
 
@@ -140,6 +141,7 @@ void SyncEngine::join(std::string_view library_uid)
     }
     const auto mine = store_.sequences(Numbered::Changes, machine_);
     book_.set_last_sent(std::max(own, mine.empty() ? std::int64_t{0} : mine.back()));
+    book_.set_sender(machine_);
     book_.set_counter(snapshot.counter);
     book_.clear_marks();
     tx.commit();
@@ -168,9 +170,23 @@ void SyncEngine::restore(const SnapshotName& name, const SnapshotIndex& index)
     records.finish();
 }
 
-std::optional<SnapshotName> SyncEngine::behind()
+std::optional<SyncEngine::Trusted> SyncEngine::newest_attested(const std::map<std::string, Progress>& heard)
 {
-    const auto newest = newest_snapshot();
+    auto all = store_.snapshots();
+    std::ranges::sort(all, [](const SnapshotName& a, const SnapshotName& b) { return older(b, a); });
+    const auto applied = book_.applied();
+    for (const auto& name : all) {
+        if (const auto* label = newest_label(name);
+            label != nullptr && attested(store_, label->files, applied, heard)) {
+            return Trusted{name, label->files};
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<SnapshotName> SyncEngine::behind(const std::optional<SnapshotName>& of)
+{
+    const auto newest = of ? of : newest_snapshot();
     if (!newest) {
         return std::nullopt;
     }
@@ -238,8 +254,10 @@ bool SyncEngine::holds_files(const SnapshotIndex& index)
     });
 }
 
-bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
+bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::optional<std::string_view> afresh_as,
+                          const std::function<void()>& before_commit)
 {
+    const bool keep_unsent = !afresh_as;
     const auto index = read_snapshot_index(name);
     if (!index) {
         return false;
@@ -278,6 +296,11 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
         std::vector<db::MarkedRecord> marks;
         /// What is still unsent here, as read.
         std::map<RecordName, std::optional<json>> pending;
+        /// Not keeping what is unsent here: each record of it, taken as the
+        /// snapshot has it, and those of them never shared that the
+        /// snapshot has not met yet (those left at its end go).
+        std::set<RecordName> unsent;
+        std::set<RecordName> never_shared;
         /// By where the part is in the index.
         std::map<std::size_t, PartPlan> parts;
         std::map<RecordName, json> merged;
@@ -294,6 +317,14 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
         plan.marks = db::marked_records(db_);
         std::set<std::string> pending_names;
         for (const auto& name_of : marked_now()) {
+            if (!keep_unsent) {
+                plan.unsent.insert(name_of);
+                if (!book_.shared(name_of.first, name_of.second)
+                    && db::record_exists(db_, name_of.first, name_of.second)) {
+                    plan.never_shared.insert(name_of);
+                }
+                continue;
+            }
             auto current = db::read_record(db_, name_of.first, name_of.second);
             if (current) {
                 pending_names.merge(db::names_in(name_of.first, name_of.second, *current));
@@ -319,6 +350,7 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
         const auto theirs = [&](const SnapshotRecord& r, std::size_t at, std::size_t entry,
                                 const db::SharedCopy* shared) {
             const RecordName record{r.table, r.key};
+            plan.never_shared.erase(record);
             const auto id = shared && shared->id_here ? shared->id_here : db::record_id(db_, r.table, r.key);
             Write write{entry, What::Nothing, false, id};
             std::optional<json> shared_doc;
@@ -350,7 +382,7 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
             } else if (r.document) {
                 shared_doc = shared_form(r.table, *r.document);
                 const bool same = shared && shared->versions == r.versions && shared->document == shared_doc
-                                  && db::record_exists(db_, r.table, r.key);
+                                  && db::record_exists(db_, r.table, r.key) && !plan.unsent.contains(record);
                 if (!same) {
                     write.what = What::Theirs;
                 }
@@ -428,6 +460,9 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
         });
         for (const auto* r = next(); r != nullptr; r = next()) {
             theirs(*r, at, entry++, nullptr);
+        }
+        for (const auto& [table, key] : plan.never_shared) {
+            go(table, key);
         }
     };
 
@@ -520,13 +555,22 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
     }
     book_.set_counter(std::max(book_.counter(), index->counter));
     // What is marked is what was unsent; and what is kept because something
-    // unsent uses it, to come back everywhere.
+    // unsent uses it, to come back everywhere. Not kept, nothing is, and
+    // nothing was sent from here as the id it sends under now (``refresh``).
     book_.clear_marks();
-    for (const auto& mark : plan.marks) {
-        book_.mark(mark);
+    if (afresh_as) {
+        book_.set_sender(*afresh_as);
+        book_.set_last_sent(0);
+    } else {
+        for (const auto& mark : plan.marks) {
+            book_.mark(mark);
+        }
+        for (const auto& [table, key] : plan.revive) {
+            book_.mark({table, key});
+        }
     }
-    for (const auto& [table, key] : plan.revive) {
-        book_.mark({table, key});
+    if (before_commit) {
+        before_commit();
     }
     tx->commit();
     for (const auto table : db::record_tables_in_order()) {
@@ -536,10 +580,26 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result)
     return true;
 }
 
+bool SyncEngine::refresh(std::string_view machine, const SnapshotName& newest, const std::function<void()>& before_commit)
+{
+    SyncResult result;
+    if (!catch_up(newest, result, machine, before_commit)) {
+        return false;
+    }
+    remove_unowned();
+    return true;
+}
+
+bool SyncEngine::taken_as_another()
+{
+    const auto sender = book_.sender();
+    return sender && *sender != machine_;
+}
+
 std::optional<SnapshotName> SyncEngine::newest_snapshot()
 {
     const auto all = store_.snapshots();
-    const auto it = std::ranges::max_element(all, {}, &SnapshotName::files);
+    const auto it = std::ranges::max_element(all, older);
     return it != all.end() ? std::optional(*it) : std::nullopt;
 }
 

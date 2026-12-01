@@ -54,7 +54,8 @@ void Peer::settle_waiting(const std::string& uid)
     // One no newer than a snapshot stored meanwhile, through any connection,
     // holds nothing more.
     const auto newest = newest_snapshot(*lib);
-    let_go_waiting(uid, [&](const Waiting& w) { return w.files <= newest; }, nullptr);
+    let_go_waiting(
+        uid, [&](const Waiting& w) { return newest && !sync::older(*newest, {w.machine, w.files}); }, nullptr);
     for (auto it = st.waiting.begin(); it != st.waiting.end();) {
         if (!it->needs.empty()) {
             ++it;
