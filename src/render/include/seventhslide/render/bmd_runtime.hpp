@@ -50,6 +50,10 @@ struct BmdDisplayModeInfo {
     [[nodiscard]] int tick_interval_ms() const noexcept;
 };
 
+/// The DeckLink SDK release whose headers this build was made with ("16.6"),
+/// empty where no SDK is built in.
+[[nodiscard]] QString bmd_sdk_version();
+
 /// True when the DeckLink driver was found and the API could be instantiated.
 /// Cached after the first probe; call ``bmd_runtime_refresh()`` to look again.
 /// NOTE: this says the DRIVER is present, not that a card is attached - see

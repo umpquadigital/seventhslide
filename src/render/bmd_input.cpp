@@ -117,18 +117,24 @@ struct BmdReceiver::Impl final : public IDeckLinkInputCallback {
             problem = QCoreApplication::translate("BmdReceiver", "No signal on “%1”.").arg(name);
             return;
         }
-        void* bytes = nullptr;
-        if (video->GetBytes(&bytes) != S_OK || bytes == nullptr) {
-            return;
-        }
         const int w = int(video->GetWidth());
         const int h = int(video->GetHeight());
         const int row = int(video->GetRowBytes());
         QImage picture;
-        if (video->GetPixelFormat() == bmdFormat8BitBGRA) {
-            picture = QImage(static_cast<const uchar*>(bytes), w, h, row, QImage::Format_RGB32).copy();
-        } else {
-            picture = bmd_uyvy_to_image(static_cast<const std::uint8_t*>(bytes), w, h, row);
+        {
+            // The frame's bytes are the driver's only during this call, and
+            // read only under its access: the picture is a copy.
+            const bmd::FrameBytes bytes(video, bmdBufferAccessRead);
+            if (bytes.get() == nullptr) {
+                return;
+            }
+            if (video->GetPixelFormat() == bmdFormat8BitBGRA) {
+                picture = QImage(static_cast<const uchar*>(bytes.get()), w, h, row,
+                                 QImage::Format_RGB32)
+                              .copy();
+            } else {
+                picture = bmd_uyvy_to_image(static_cast<const std::uint8_t*>(bytes.get()), w, h, row);
+            }
         }
         if (interlaced) {
             deinterlace(picture);

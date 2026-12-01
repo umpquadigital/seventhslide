@@ -18,6 +18,11 @@
 
 namespace seventhslide::render {
 
+QString bmd_sdk_version()
+{
+    return {};
+}
+
 bool bmd_runtime_available()
 {
     return false;

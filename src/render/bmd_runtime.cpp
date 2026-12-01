@@ -2,6 +2,8 @@
 
 #include "bmd_internal.hpp"
 
+#include "DeckLinkAPIVersion.h"
+
 #include <algorithm>
 #include <mutex>
 #include <utility>
@@ -89,6 +91,11 @@ void ensure_probed()
 }
 
 }  // namespace
+
+QString bmd_sdk_version()
+{
+    return QStringLiteral(BLACKMAGIC_DECKLINK_API_VERSION_STRING);
+}
 
 bool bmd_runtime_available()
 {

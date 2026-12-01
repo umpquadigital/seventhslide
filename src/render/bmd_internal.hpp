@@ -1,6 +1,7 @@
 #pragma once
 
-// Shared DeckLink internals for bmd_runtime.cpp and bmd_output.cpp.
+// Shared DeckLink internals for bmd_runtime.cpp, bmd_output.cpp and
+// bmd_input.cpp.
 //
 // PRIVATE to src/render - deliberately not under include/. It pulls in the
 // vendored SDK headers, and nothing outside this library may see those (see
@@ -19,12 +20,6 @@
 #include <utility>
 
 namespace seventhslide::render::bmd {
-
-// SDK 11.x renamed IDeckLinkAttributes to IDeckLinkProfileAttributes when
-// profiles arrived. Aliased here so the upgrade is a two-line change - see
-// third_party/decklink/README.md.
-using Attributes = IDeckLinkAttributes;
-#define SEVENTHSLIDE_IID_DECKLINK_ATTRIBUTES IID_IDeckLinkAttributes
 
 /// Minimal COM refcount guard. DeckLink hands back raw AddRef'd pointers and
 /// these paths have several early exits; releasing by hand in each one is how
@@ -66,6 +61,49 @@ public:
 
 private:
     T* p_ = nullptr;
+};
+
+/**
+ * A frame's pixels, for the CPU, for as long as this lives.
+ *
+ * The SDK hands a frame's bytes out only through its IDeckLinkVideoBuffer,
+ * and only between StartAccess and EndAccess with the same flags. This does
+ * both, so every early exit ends the access it started. ``get()`` is null
+ * when the frame offers no buffer or refuses access.
+ */
+class FrameBytes {
+public:
+    FrameBytes(IDeckLinkVideoFrame* frame, BMDBufferAccessFlags access) noexcept
+        : access_(access)
+    {
+        if (frame == nullptr
+            || frame->QueryInterface(IID_IDeckLinkVideoBuffer,
+                                     reinterpret_cast<void**>(buffer_.receive()))
+                   != S_OK
+            || !buffer_ || buffer_->StartAccess(access_) != S_OK) {
+            buffer_.reset();
+            return;
+        }
+        void* bytes = nullptr;
+        if (buffer_->GetBytes(&bytes) == S_OK) {
+            bytes_ = bytes;
+        }
+    }
+    FrameBytes(const FrameBytes&) = delete;
+    FrameBytes& operator=(const FrameBytes&) = delete;
+    ~FrameBytes()
+    {
+        if (buffer_) {
+            buffer_->EndAccess(access_);
+        }
+    }
+
+    [[nodiscard]] void* get() const noexcept { return bytes_; }
+
+private:
+    BMDBufferAccessFlags access_;
+    ComRef<IDeckLinkVideoBuffer> buffer_;
+    void* bytes_ = nullptr;
 };
 
 /// IUnknown's IID, for a callback's QueryInterface: the Linux SDK's COM shim
@@ -164,14 +202,13 @@ template <typename Mode = BMDDisplayMode>
 /// error: older devices simply do not carry all of them.
 inline void read_attributes(IDeckLink* device, BmdDeviceInfo* out)
 {
-    Attributes* raw = nullptr;
-    if (device->QueryInterface(SEVENTHSLIDE_IID_DECKLINK_ATTRIBUTES,
-                               reinterpret_cast<void**>(&raw))
+    IDeckLinkProfileAttributes* raw = nullptr;
+    if (device->QueryInterface(IID_IDeckLinkProfileAttributes, reinterpret_cast<void**>(&raw))
             != S_OK
         || raw == nullptr) {
         return;
     }
-    ComRef<Attributes> attrs(raw);
+    ComRef<IDeckLinkProfileAttributes> attrs(raw);
 
     int64_t io = 0;
     if (attrs->GetInt(BMDDeckLinkVideoIOSupport, &io) == S_OK) {
