@@ -42,12 +42,18 @@ namespace {
     }
 }
 
-[[nodiscard]] std::string replace_all(std::string text, std::string_view from, std::string_view to)
+[[nodiscard]] std::string replace_all(std::string_view text, std::string_view from, std::string_view to)
 {
-    for (auto at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size())) {
-        text.replace(at, from.size(), to);
+    std::string out;
+    out.reserve(text.size());
+    std::size_t start = 0;
+    for (auto at = text.find(from); at != std::string_view::npos; at = text.find(from, start)) {
+        out.append(text.substr(start, at - start));
+        out.append(to);
+        start = at + from.size();
     }
-    return text;
+    out.append(text.substr(start));
+    return out;
 }
 
 /// "LeBlanc, Lenny" -> "Lenny LeBlanc".
@@ -93,11 +99,11 @@ std::vector<ImportedSong> read_songselect_usr(std::string_view text, std::string
         } else if (key == "Author") {
             authors = std::move(value);
         } else if (key == "Copyright") {
-            song.copyright = replace_all(std::move(value), " | ", "; ");
+            song.copyright = replace_all(value, " | ", "; ");
         } else if (key == "Admin") {
             admin = std::move(value);
         } else if (key == "Themes") {
-            themes = replace_all(std::move(value), " | ", "/t");
+            themes = replace_all(value, " | ", "/t");
         } else if (key == "Keys") {
             song.key = util::trim(split_on(value, "/t").front());
         } else if (key == "Fields") {
