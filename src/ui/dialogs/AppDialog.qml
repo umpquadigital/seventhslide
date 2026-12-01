@@ -33,6 +33,8 @@ Item {
 
     property string acceptLabel: qsTr("Delete")
     property string cancelLabel: qsTr("Cancel")
+    /// A second way to accept, beside Cancel: shown when it has a label.
+    property string otherLabel: ""
     property bool acceptEnabled: true
     /// Destructive accept (delete / remove). Primary chrome when false.
     property bool danger: true
@@ -43,6 +45,8 @@ Item {
     default property alias body: bodyCol.data
 
     signal accepted()
+    /// The second way to accept (``otherLabel``).
+    signal otherChosen()
     signal closed()
 
     function close() {
@@ -195,6 +199,17 @@ Item {
                         spacing: 8
 
                         Item { Layout.fillWidth: true }
+
+                        AppButton {
+                            visible: !root.acknowledge && root.otherLabel.length > 0
+                            label: root.otherLabel
+                            ghost: true
+                            minWidth: 88
+                            onClicked: {
+                                root.open = false
+                                root.otherChosen()
+                            }
+                        }
 
                         AppButton {
                             label: root.acknowledge ? qsTr("Close") : root.cancelLabel

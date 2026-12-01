@@ -128,6 +128,26 @@ std::error_code put_sync_aside(const fs::path& root)
     return ec;
 }
 
+/// A folder in ``data``'s libraries folder for a library called ``name``,
+/// where nothing is yet.
+fs::path new_library_folder(const fs::path& data, const std::string& name)
+{
+    auto slug = library::slugify(name);
+    if (slug.empty()) {
+        slug = "library";
+    }
+    const auto parent = data / std::string(library::k_libraries_dirname);
+    for (int n = 1;; ++n) {
+        const auto path = parent / (n == 1 ? slug : slug + "-" + std::to_string(n));
+        std::error_code ec;
+        // What a copy cut short left beside it goes as the copy is made
+        // (``LibrarySync::copy_to``).
+        if (!fs::exists(path, ec)) {
+            return path;
+        }
+    }
+}
+
 QVariantMap reply_map(const json& reply)
 {
     QVariantMap out;
@@ -217,6 +237,9 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
                        library::load_computer_key(options_.data_dir)},
         node);
     connect(node_.get(), &link::SyncNode::changed, this, &SyncController::changed);
+    // Apart, what this computer holds that the others never had would be
+    // left behind: the window asks (``state_of``).
+    connect(node_.get(), &link::SyncNode::apart, this, [this](const std::string&) { changed(); });
     connect(node_.get(), &link::SyncNode::log_changed, this, [this](const std::string& uid) {
         if (const auto* held = open_held(); held != nullptr && held->sync->uid() == uid) {
             log_->refresh();
@@ -270,6 +293,9 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     connect(&facade_, &SessionFacade::sessionChanged, this, &SyncController::follow_live);
     live_grace_.setSingleShot(true);
     connect(&live_grace_, &QTimer::timeout, this, &SyncController::let_live_go);
+    ask_grace_.setSingleShot(true);
+    ask_grace_.setInterval(options_.live_grace_ms);
+    connect(&ask_grace_, &QTimer::timeout, this, &SyncController::changed);
 
     // A transfer that starts or ends says nothing here on its own (one going
     // out, above all): look every second, and tell when what is moving has
@@ -890,6 +916,18 @@ void SyncController::follow_arrivals()
 
 void SyncController::follow_live()
 {
+    // Nothing opens by itself while something is live (``askNow``), nor
+    // for a moment after the last item closes: the next is often about to
+    // start.
+    if (const bool live = facade_.anything_live(); live != live_now_) {
+        live_now_ = live;
+        if (live) {
+            ask_grace_.stop();
+        } else {
+            ask_grace_.start();
+        }
+        changed();
+    }
     // While something is live, nothing syncs: no library takes in or sends
     // changes, and nothing goes either way over the network, so the show has
     // this computer's disk and network to itself. It goes on a moment after
@@ -995,10 +1033,23 @@ QVariantMap SyncController::state_of(const Held& held) const
     QString state;
     QString text;
     const auto& invite = held.invite();
-    if (me != nullptr && me->removed) {
+    // Off the list, or never let on it (a move a removal cancelled): removed
+    // all the same, and asked nothing.
+    const bool removed = list.turned_away(held.sync->machine());
+    const bool ask_apart = report.apart && !removed && !node_->refreshing(uid);
+    // Being taken first: between its move and holding it again under the
+    // new id, its old id is off the list.
+    if (node_->refreshing(uid)) {
+        state = QStringLiteral("refreshing");
+        text = tr("Taking the library as the others have it…");
+    } else if (removed) {
         state = QStringLiteral("removed");
         text = tr("This computer was removed from the library. To come back, stop syncing it here, then "
                   "join with a new invite.");
+    } else if (report.apart) {
+        state = QStringLiteral("apart");
+        text = tr("This computer and the others were apart too long to combine their changes. The library goes "
+                  "on as the others have it.");
     } else if (!report.problem.empty()) {
         state = QStringLiteral("problem");
         text = q(report.problem);
@@ -1082,13 +1133,15 @@ QVariantMap SyncController::state_of(const Held& held) const
     }
     const bool trouble = state == QStringLiteral("problem") || state == QStringLiteral("removed")
                          || state == QStringLiteral("full") || state == QStringLiteral("missing")
-                         || state == QStringLiteral("blocked");
+                         || state == QStringLiteral("blocked") || ask_apart;
     return {{QStringLiteral("state"), state},
             {QStringLiteral("text"), text},
             {QStringLiteral("trouble"), trouble},
             {QStringLiteral("tooLarge"), too_large},
             {QStringLiteral("snapshotProblem"), no_snapshot},
             {QStringLiteral("viewOnly"), me != nullptr && me->role == sync::Role::Viewer},
+            {QStringLiteral("askApart"), ask_apart},
+            {QStringLiteral("askNow"), ask_apart && !live_now_ && !ask_grace_.isActive()},
             {QStringLiteral("active"), active(held)},
             {QStringLiteral("missing"), nowhere},
             {QStringLiteral("elsewhere"), elsewhere}};
@@ -1457,6 +1510,65 @@ QString SyncController::stopSyncing(const QString& id_text)
             }
             await_leave(id, reply.value("sequence", std::int64_t{0}));
         });
+    return {};
+}
+
+QString SyncController::refreshLibrary(const QString& id_text, bool keepCopy)
+{
+    const auto id = id_text.toStdString();
+    auto* held = held_for_id(id);
+    if (held == nullptr) {
+        return tr("That library is not synced.");
+    }
+    if (held->members().turned_away(held->sync->machine())) {
+        return tr("This computer is no longer on the library's list of computers: stop syncing it here, then join "
+                  "it again by a new invite.");
+    }
+    if (!held->sync->report().apart) {
+        return tr("That library is in step with the other computers already.");
+    }
+    if (node_->refreshing(held->sync->uid())) {
+        return tr("That library is being taken as the others have it already.");
+    }
+    // The copy: a library of its own in the libraries folder, listed once it
+    // is whole.
+    std::optional<fs::path> copy_to;
+    std::string copy_name;
+    if (keepCopy) {
+        const auto* registry = facade_.open_library().registry();
+        const auto* entry = registry != nullptr ? registry->find(id) : nullptr;
+        if (entry == nullptr) {
+            return tr("This computer’s list of libraries could not be read.");
+        }
+        copy_name = tr("%1 (copy, %2)")
+                        .arg(q(entry->name), QLocale().toString(QDate::currentDate(), QLocale::ShortFormat))
+                        .toStdString();
+        copy_to = new_library_folder(registry->data_dir(), copy_name);
+    }
+    began();
+    node_->refresh(held->sync->uid(), copy_to,
+                   [this, id, uid = held->sync->uid(), copy_to, copy_name](const link::SyncNode::Refreshed& out) {
+                       // Held again under its new id, it is followed anew.
+                       if (auto* sync = node_->library(uid); out.held_again && sync != nullptr) {
+                           hold(id, *sync);
+                       }
+                       auto reply = out.problem.empty() ? json{{"ok", true}} : failure(out.problem);
+                       if (out.copied && copy_to) {
+                           auto* registry = facade_.open_library().registry();
+                           const auto listed = registry != nullptr ? registry->attach(*copy_to, copy_name)
+                                                                   : library::LibraryResult::failure("");
+                           if (!listed.ok()) {
+                               reply = failure(tr("A copy of the library is in %1, but could not be listed here: "
+                                                  "add it from that folder.")
+                                                   .arg(q(copy_to->string()))
+                                                   .toStdString());
+                           }
+                           facade_.libraries()->refresh();
+                       }
+                       follow_open_library();
+                       done(QStringLiteral("refresh"), reply);
+                   });
+    changed();
     return {};
 }
 

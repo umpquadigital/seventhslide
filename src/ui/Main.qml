@@ -416,6 +416,43 @@ Window {
         }
     }
 
+    // The open library and the other computers were apart too long to
+    // combine their changes: what is here that they never had stays only in a
+    // copy, if one is kept. It asks by itself only while nothing is live;
+    // Settings › Sync asks too.
+    AppDialog {
+        id: apartDialog
+        readonly property var syncState: root.sync && root.session
+                                         ? (root.sync.libraryStates[root.session.libraries.activeId] || ({}))
+                                         : ({})
+        readonly property bool asking: !!apartDialog.syncState.askNow
+        onAskingChanged: apartDialog.open = apartDialog.asking
+        title: qsTr("Apart too long")
+        blurb: qsTr("This computer and the others were apart too long to combine their changes. The library "
+                    + "goes on as the others have it. Keep a copy of it as it is here first, as a library of "
+                    + "its own?")
+        acceptLabel: qsTr("Copy, then refresh")
+        otherLabel: qsTr("Refresh")
+        cancelLabel: qsTr("Not now")
+        danger: false
+        onAccepted: root.refreshApart(true)
+        onOtherChosen: root.refreshApart(false)
+    }
+
+    function refreshApart(keepCopy: bool) {
+        const err = root.sync.refreshLibrary(root.session.libraries.activeId, keepCopy)
+        if (err.length)
+            operationErrorDialog.ask(err)
+    }
+
+    Connections {
+        target: root.sync
+        function onFinished(action, result) {
+            if (action === "refresh" && !result.ok)
+                operationErrorDialog.ask(result.error)
+        }
+    }
+
     // The Windows installer or the macOS disk image is open, and replaces the
     // app only once it has quit: the window closes as it does when the user
     // closes it.

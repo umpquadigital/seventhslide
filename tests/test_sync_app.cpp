@@ -23,8 +23,11 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/sync_outbox.hpp>
+#include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/sync/housekeeping.hpp>
 #include <seventhslide/sync/member_list.hpp>
+#include <seventhslide/sync/sync_engine.hpp>
 #include <seventhslide/util/read_file.hpp>
 
 #include <QDateTime>
@@ -3214,4 +3217,215 @@ TEST_CASE("Collaboration shots", "[.syncshots]")
     shoot(church, "sync", "collaboration_sync_page");
     shoot(church, "sync", "collaboration_picture_menu", true);
     shoot(church, "sync", "collaboration_computers", false, true);
+}
+
+namespace {
+
+/// ``c``'s open library, its sync off, changed by adding ``songs`` and sent,
+/// then a snapshot written and what it holds let go of, as housekeeping does
+/// with every other computer away for long. Its sync folder.
+std::filesystem::path apart_for_long(AppComputer& c, const std::vector<std::string>& songs)
+{
+    const auto uid = c.library_uid();
+    const auto root = c.sync->open_sync()->root();
+    const seventhslide::sync::Identity me{c.sync->open_sync()->machine(), "",
+                                          seventhslide::library::load_computer_key(c.dir.path)};
+    c.sync.reset();
+    seventhslide::sync::FolderStore store(seventhslide::library::sync_root(root));
+    seventhslide::sync::SyncEngine engine(c.db(), store, seventhslide::library::media_root(root), me);
+    for (const auto& title : songs) {
+        c.db().exec("INSERT INTO songs (title, lyrics) VALUES ('" + title + "', '[V1]\nline')");
+        REQUIRE(engine.sync().changes_sent > 0);
+    }
+    REQUIRE(engine.snapshot());
+    const auto members = seventhslide::sync::read_members(store, uid);
+    std::map<std::string, seventhslide::sync::Progress> heard;
+    for (const auto& [machine, m] : members.members) {
+        heard[machine] = {{}, "2026-01-01T00:00:00Z"};
+    }
+    seventhslide::sync::let_go(store, seventhslide::sync::old_files(store, members, me.machine,
+                                                                    seventhslide::db::SyncBookkeeping(c.db()).applied(),
+                                                                    heard, "2099-01-01T00:00:00Z"));
+    return seventhslide::library::sync_root(root);
+}
+
+/// The computer whose sync folder is ``at`` heard ``from`` say over a connection
+/// what it has applied, as it would have once they were connected again.
+void heard(const std::filesystem::path& at, AppComputer& from, const std::string& machine)
+{
+    std::ofstream(at / "progress.json")
+        << nlohmann::json{{machine,
+                           {{"applied", seventhslide::db::SyncBookkeeping(from.db()).applied()},
+                            {"at", "2026-12-01T00:00:00Z"}}}}
+               .dump();
+}
+
+}  // namespace
+
+TEST_CASE("A computer apart from the others too long asks, once nothing is live, whether to keep a copy of the "
+          "library as it is here: it is kept, and the library goes on as the others have it",
+          "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    settle(church, laptop);
+    const auto id = laptop.facade.libraries()->activeLibraryId();
+    const auto name = laptop.facade.libraries()->activeLibraryName();
+    const auto church_machine = q_machine(church).toStdString();
+
+    // Apart for long, each changes the library; the church changes more.
+    const auto at_church = apart_for_long(church, {"Church 0", "Church 1"});
+    const auto at_laptop = apart_for_long(laptop, {"Laptop 0"});
+    heard(at_laptop, church, church_machine);
+    // The church's snapshot reaches the laptop, as the link brings it.
+    seventhslide::sync::FolderStore from(at_church);
+    seventhslide::sync::FolderStore to(at_laptop);
+    for (const auto& snapshot : from.snapshots()) {
+        for (const auto& part : seventhslide::test::read_index(from, snapshot).parts) {
+            to.write_part(part.sha256, from.read_part(part.sha256));
+        }
+        to.write_snapshot(snapshot, from.read_snapshot(snapshot));
+    }
+    church.start();
+    // Live items a moment apart, as in a service.
+    laptop.live_grace_ms = 2000;
+    laptop.start();
+
+    // Nothing syncs, and it asks; not by itself while something is live, nor
+    // between items of a service.
+    REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("askNow")).toBool(); }));
+    CHECK(laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("apart"));
+    CHECK(laptop.state().value(QStringLiteral("trouble")).toBool());
+    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "1");
+    const auto song = std::stoll(laptop.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
+    for (int item = 0; item < 2; ++item) {
+        REQUIRE(laptop.facade.live()->playSong(song));
+        REQUIRE(wait_until([&] { return !laptop.state().value(QStringLiteral("askNow")).toBool(); }));
+        CHECK(laptop.state().value(QStringLiteral("askApart")).toBool());
+        laptop.facade.stacks()->clearAllStacks();
+        REQUIRE(wait_until([&] { return !laptop.facade.anything_live(); }));
+        CHECK_FALSE(laptop.state().value(QStringLiteral("askNow")).toBool());
+    }
+    REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("askNow")).toBool(); }));
+    // The church carries on, having synced since it started.
+    REQUIRE(wait_until([&] {
+        const auto* synced = church.sync->open_sync();
+        return synced != nullptr && synced->report().last_sync.isValid() && !synced->busy();
+    }));
+    CHECK(church.state().value(QStringLiteral("state")).toString() != QStringLiteral("apart"));
+    CHECK_FALSE(church.state().value(QStringLiteral("askApart")).toBool());
+
+    REQUIRE(laptop.sync->refreshLibrary(id, true).isEmpty());
+    const auto done = laptop.await(QStringLiteral("refresh"));
+    INFO(done.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE(done.value(QStringLiteral("ok")).toBool());
+
+    // The library goes on as the church has it, read again in the window.
+    REQUIRE(wait_until([&] {
+        return laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "1"
+               && laptop.state().value(QStringLiteral("state")).toString() != QStringLiteral("apart");
+    }));
+    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "0");
+    CHECK(laptop.facade.libraries()->activeLibraryId() == id);
+    CHECK(std::to_string(laptop.facade.library()->songs()->rowCount()) == church.text("SELECT COUNT(*) FROM songs"));
+    // Beside it, a copy as it was here, a library of its own.
+    const auto* registry = laptop.facade.open_library().registry();
+    const auto copy = std::ranges::find_if(registry->entries(), [&](const auto& e) {
+        return QString::fromStdString(e.name).startsWith(name + QStringLiteral(" (copy, "));
+    });
+    REQUIRE(copy != registry->entries().end());
+    auto kept = seventhslide::db::Database::open_file(seventhslide::library::database_file(copy->root));
+    CHECK(kept.query_int64("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'", -1) == 1);
+    CHECK(seventhslide::db::library_uid(kept) != laptop.library_uid());
+    CHECK(laptop.state_of(QString::fromStdString(copy->id)).isEmpty());
+}
+
+TEST_CASE("A computer that moved to a new machine id while an admin removed it shows it was removed", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    settle(church, laptop);
+    const auto uid = laptop.library_uid();
+    const auto from = laptop.sync->open_sync()->machine();
+    const auto laptop_store = seventhslide::library::sync_root(laptop.sync->open_sync()->root());
+    const auto church_store = seventhslide::library::sync_root(church.sync->open_sync()->root());
+    laptop.sync.reset();
+
+    // The church removes the laptop; the laptop, not having heard, moves to a
+    // new id; then it hears.
+    REQUIRE(church.sync->admin()->removeComputer(QString::fromStdString(from), k_password).isEmpty());
+    REQUIRE(church.await(QStringLiteral("remove")).value(QStringLiteral("ok")).toBool());
+    seventhslide::sync::FolderStore at_laptop(laptop_store);
+    const seventhslide::sync::Identity moved{"0123456789abcdef0123456789abcdef", "Laptop",
+                                             seventhslide::library::load_computer_key(laptop.dir.path)};
+    seventhslide::sync::MemberLog(at_laptop, moved, uid).move(from, 0);
+    REQUIRE(laptop.facade.open_library().machine_store()->set_machine_id_in(uid, moved.machine));
+    seventhslide::sync::FolderStore at_church(church_store);
+    for (const auto& machine : at_church.machines(seventhslide::sync::Numbered::Members)) {
+        const auto have = at_laptop.sequences(seventhslide::sync::Numbered::Members, machine);
+        for (const auto n : at_church.sequences(seventhslide::sync::Numbered::Members, machine)) {
+            if (std::ranges::find(have, n) == have.end()) {
+                at_laptop.write(seventhslide::sync::Numbered::Members, machine, n,
+                                at_church.read(seventhslide::sync::Numbered::Members, machine, n));
+            }
+        }
+    }
+    const auto list = seventhslide::sync::read_members(at_laptop, uid);
+    REQUIRE(list.find(moved.machine) == nullptr);
+
+    laptop.start();
+    REQUIRE(wait_until(
+        [&] { return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("removed"); }));
+    CHECK(laptop.state().value(QStringLiteral("trouble")).toBool());
+}
+
+TEST_CASE("A computer apart from the others that an admin removed meanwhile is shown removed, and asks nothing",
+          "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    settle(church, laptop);
+    const auto id = laptop.facade.libraries()->activeLibraryId();
+    const auto removed = q_machine(laptop);
+    const auto church_machine = q_machine(church).toStdString();
+
+    const auto at_church = apart_for_long(church, {"Church 0", "Church 1"});
+    const auto at_laptop = apart_for_long(laptop, {"Laptop 0"});
+    heard(at_laptop, church, church_machine);
+    church.start();
+    REQUIRE(church.sync->admin()->removeComputer(removed, k_password).isEmpty());
+    REQUIRE(church.await(QStringLiteral("remove")).value(QStringLiteral("ok")).toBool());
+    // The church's snapshot and list reach the laptop, as the link brings them.
+    seventhslide::sync::FolderStore from(at_church);
+    seventhslide::sync::FolderStore to(at_laptop);
+    for (const auto& snapshot : from.snapshots()) {
+        for (const auto& part : seventhslide::test::read_index(from, snapshot).parts) {
+            to.write_part(part.sha256, from.read_part(part.sha256));
+        }
+        to.write_snapshot(snapshot, from.read_snapshot(snapshot));
+    }
+    for (const auto& machine : from.machines(seventhslide::sync::Numbered::Members)) {
+        const auto have = to.sequences(seventhslide::sync::Numbered::Members, machine);
+        for (const auto n : from.sequences(seventhslide::sync::Numbered::Members, machine)) {
+            if (std::ranges::find(have, n) == have.end()) {
+                to.write(seventhslide::sync::Numbered::Members, machine, n,
+                         from.read(seventhslide::sync::Numbered::Members, machine, n));
+            }
+        }
+    }
+    laptop.start();
+    REQUIRE(wait_until([&] {
+        const auto* synced = laptop.sync->open_sync();
+        return synced != nullptr && synced->report().last_sync.isValid() && !synced->busy();
+    }));
+    CHECK(laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("removed"));
+    CHECK_FALSE(laptop.state().value(QStringLiteral("askApart")).toBool());
+    CHECK_FALSE(laptop.state().value(QStringLiteral("askNow")).toBool());
+    CHECK_FALSE(laptop.sync->refreshLibrary(id, false).isEmpty());
 }

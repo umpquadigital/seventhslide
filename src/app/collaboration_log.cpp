@@ -32,7 +32,6 @@ QString q(const std::string& s)
     return QString::fromStdString(s);
 }
 
-/// ``text`` in the operator's words, ``n`` for its plurals.
 /// ``text`` in the operator's words.
 QString say(const char* text)
 {

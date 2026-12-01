@@ -38,6 +38,8 @@ struct ServerHost {
     /// Announcing on this computer's loopback only, to a port of the test's.
     bool discovery = false;
     std::string name = "Church server";
+    /// How soon a library apart that could not be taken is tried again.
+    qint64 apart_retry_ms = 60LL * 1000;
 
     ServerHost() { start(); }
     explicit ServerHost(bool announcing) : discovery(announcing) { start(); }
@@ -56,6 +58,7 @@ struct ServerHost {
         options.discovery = discovery;
         options.discovery_options.port = 0;
         options.discovery_options.targets = {{QHostAddress::LocalHost, 9}};
+        options.apart_retry_ms = apart_retry_ms;
         server = std::make_unique<Server>(std::move(options));
     }
     void stop() { server.reset(); }

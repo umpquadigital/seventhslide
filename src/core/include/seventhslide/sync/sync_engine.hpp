@@ -102,6 +102,18 @@
 // store) gets back what it sent that the snapshot does not hold, and sends
 // nothing until it has.
 //
+// The others' library is the newest snapshot whose counts what else is known
+// here bears out (``newest_attested``, ``sync::attested``): what the store
+// holds or let go of, what is applied here, and what the members, its writer
+// among them, said they applied. One claiming more (a count made up, or not
+// borne out yet) is neither caught up from nor taken as the others carrying
+// on, nor taken afresh: a computer behind it waits rather than catch up
+// wrongly. Until counts are checked where a snapshot comes in, an editor
+// that lies both in its snapshot and in what it says it applied, or claims
+// too few, is believed; the copy kept before a library is taken afresh is the
+// safeguard. Letting old files go (``housekeeping.hpp``), writing a snapshot and joining
+// still go by the counts snapshots claim.
+//
 // A computer behind the newest snapshot whose next file is not here (old
 // files go once every member has them: one away for long missed them)
 // catches up from the snapshot instead (``sync(may_catch_up)``). First it
@@ -111,6 +123,13 @@
 // limit keeps here, and what names it); then it applies every file after the
 // snapshot, its own just sent among them. What only the files it missed held
 // is in the snapshot; what came after is in the files.
+//
+// A computer apart from the others (``housekeeping.hpp``) neither catches up
+// nor merges: files it applied are gone from every store the others can
+// reach. A sync then does nothing but say so (``SyncResult::apart``), and the
+// computer takes the newest snapshot as it is, under a machine id new to the
+// library (``refresh``): what it has not sent, and what it sent that the
+// snapshot does not hold, go.
 //
 // So does a computer whose next file will never come because it refuses it:
 // a file from a computer that is no member by the member list's rules now,
@@ -160,6 +179,7 @@
 #include "seventhslide/sync/change_file.hpp"
 #include "seventhslide/sync/change_notes.hpp"
 #include "seventhslide/sync/changed.hpp"
+#include "seventhslide/sync/housekeeping.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/media_pieces.hpp"
 #include "seventhslide/sync/snapshot.hpp"
@@ -170,6 +190,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <ranges>
@@ -255,6 +276,9 @@ struct SyncResult {
     MediaUse media;
     /// Whether this sync caught up from a snapshot (above).
     bool caught_up = false;
+    /// Whether this computer is apart from the others (above): the sync did
+    /// nothing else, and the library is to be taken afresh (``refresh``).
+    bool apart = false;
     /// What each change it sent did, for the shared log (``change_notes``).
     std::vector<SentRecord> sent;
     /// The records this sync did not send as too large. Each stays here,
@@ -289,7 +313,9 @@ public:
     /// Make this library, new and empty, the other computers' library
     /// ``library_uid``, from what the store here holds of it: it takes that
     /// uid and the newest snapshot's records, and the next sync brings the
-    /// rest. Throws ``std::logic_error`` when the library holds
+    /// rest. It trusts the counts the snapshot claims: a library joining has
+    /// nothing of its own, and nothing else to go by. Throws
+    /// ``std::logic_error`` when the library holds
     /// anything already, and ``std::runtime_error`` (the library left as it
     /// was) when a snapshot belongs to another library, came from a newer
     /// SeventhSlide or holds a record this library cannot take, or when none
@@ -300,10 +326,53 @@ public:
     /// write a snapshot when one is due. First, with ``may_catch_up``, catch
     /// up from the newest snapshot when this computer is behind it and a file
     /// it needs is not here (above): the link has nothing more on its way.
-    /// Throws ``std::runtime_error`` (the database left as it was by the step
-    /// that failed) when the store or a file cannot be read or written, a file
-    /// belongs to another library, or came from a newer SeventhSlide.
-    SyncResult sync(bool may_catch_up = true);
+    /// Nothing at all while it is apart from the others, by what is known of
+    /// what they applied (``heard``, ``sync::apart``), or the library sends
+    /// under another of this computer's machine ids (``taken_as_another``):
+    /// the result says so. Throws ``std::runtime_error`` (the database left as
+    /// it was by the step that failed) when the store or a file cannot be read
+    /// or written, a file belongs to another library, or came from a newer
+    /// SeventhSlide.
+    SyncResult sync(bool may_catch_up = true, const std::map<std::string, Progress>& heard = {});
+
+    /// Take snapshot ``newest`` as this library, as a computer that never
+    /// wrote here (above): what is unsent here, and what this computer sent
+    /// that the snapshot does not hold, go, and the files after the snapshot
+    /// come next. From then on the library sends under ``machine``, an id new
+    /// to it, having sent nothing: an engine as that id syncs it, and one as
+    /// any other does nothing (``taken_as_another``). The media files on the
+    /// disk stay as they are, unchecked: a file's name is opaque and never
+    /// written again, so one here is the one the snapshot means. False, doing
+    /// nothing, when the snapshot turned out damaged (set aside, to be fetched
+    /// again). ``before_commit`` runs once it is all worked out and written,
+    /// before it is committed: the move on the member list, written only
+    /// once the snapshot can be taken. Throws ``std::runtime_error``, the
+    /// library unchanged, when it belongs to another library, holds a record
+    /// this library cannot take, ``before_commit`` throws, or the commit
+    /// fails. A move written by then stays: the library, sending under
+    /// another id than the one moved to (``taken_as_another``), is taken
+    /// again, with no move again.
+    bool refresh(std::string_view machine, const SnapshotName& newest,
+                 const std::function<void()>& before_commit = {});
+    /// A snapshot gone by as the others' library, and its counts.
+    struct Trusted {
+        SnapshotName name;
+        std::map<std::string, std::int64_t> files;
+    };
+    /// The newest snapshot here whose counts what else is known bears out
+    /// (``sync::attested``, ``heard`` as for ``sync``); none when none is.
+    /// Every step that goes by the others' library goes by this one: catching
+    /// up, being apart, and taking it afresh (``refresh``'s caller). Letting
+    /// old files go, writing a snapshot and joining still go by the counts
+    /// snapshots claim.
+    [[nodiscard]] std::optional<Trusted> newest_attested(const std::map<std::string, Progress>& heard);
+    /// The machine id this library here sends under
+    /// (``db::SyncBookkeeping::sender``); none before it first synced.
+    [[nodiscard]] std::optional<std::string> sends_as() { return book_.sender(); }
+    /// Whether this library here sends under another of this computer's
+    /// machine ids than this engine's (``refresh``): the engine syncs it not
+    /// (``SyncResult::apart``), and it is to be taken afresh.
+    [[nodiscard]] bool taken_as_another();
 
     /// Write a snapshot of this library now. False, writing nothing, when
     /// what this computer sent before joining again is not back yet, a
@@ -355,6 +424,16 @@ public:
     /// Write that snapshot now, if it is due (``sync`` does, at its end):
     /// whether it wrote one.
     bool snapshot_refused();
+    /// Whether another computer's change file counts now, as the gate decides
+    /// it (``Gate::may_count``): one that does not, past what the member list
+    /// keeps of a computer off it (one that moved: ``MemberLog::move``), is
+    /// neither applied here nor counted toward a snapshot due, so what a
+    /// computer left behind never comes back by a snapshot holding it. None:
+    /// every one counts.
+    void set_counts(std::function<bool(const std::string& machine, std::int64_t sequence)> counts)
+    {
+        counts_ = std::move(counts);
+    }
     /// What this computer is called in the files it writes from now on.
     void set_computer_name(std::string name) { computer_ = std::move(name); }
     /// The size the snapshots it writes are cut into parts at
@@ -471,7 +550,7 @@ private:
     /// once the index is set aside, for a part gone or not as the index
     /// names it. What it wrote is the caller's to undo.
     void restore(const SnapshotName& name, const SnapshotIndex& index);
-    /// The snapshot in the store holding the most change files.
+    /// The newest snapshot in the store (``older``).
     [[nodiscard]] std::optional<SnapshotName> newest_snapshot();
     /// Whether a snapshot is due (above), given the newest in the store.
     [[nodiscard]] bool snapshot_due(const std::optional<SnapshotName>& newest);
@@ -487,9 +566,10 @@ private:
     [[nodiscard]] bool holds_files(const SnapshotIndex& index);
     /// The label of snapshot ``name``'s index, as ``read_snapshot_index``.
     [[nodiscard]] std::optional<SnapshotIndex> read_snapshot_label(const SnapshotName& name);
-    /// The newest snapshot, when this computer is behind it for some
-    /// computer's files and the next of them is not here, and it can read it.
-    [[nodiscard]] std::optional<SnapshotName> behind();
+    /// Snapshot ``of`` (by default the newest, by its claimed counts), when
+    /// this computer is behind it for some computer's files and the next of
+    /// them is not here, and it can read it.
+    [[nodiscard]] std::optional<SnapshotName> behind(const std::optional<SnapshotName>& of = std::nullopt);
     /// The label of snapshot ``name`` (the newest), read once; null when it
     /// cannot be read (set aside, to be fetched again).
     [[nodiscard]] const SnapshotIndex* newest_label(const SnapshotName& name);
@@ -497,8 +577,15 @@ private:
     [[nodiscard]] bool newest_snapshot_holds(const std::map<std::string, std::int64_t>& files);
     /// Take the snapshot ``name`` as described above; the files it lets go
     /// of are left in ``unowned_`` until the files after it are applied.
-    /// False, doing nothing, when it turned out damaged (set aside).
-    bool catch_up(const SnapshotName& name, SyncResult& result);
+    /// With ``afresh_as``, what is unsent here goes too, and the library
+    /// sends as that machine id from then on, having sent nothing
+    /// (``refresh``). False, doing nothing, when it turned out damaged (set
+    /// aside).
+    /// ``before_commit`` runs last, in its transaction: what it throws
+    /// undoes all of it.
+    bool catch_up(const SnapshotName& name, SyncResult& result,
+                  std::optional<std::string_view> afresh_as = std::nullopt,
+                  const std::function<void()>& before_commit = {});
     /// ``snapshot()``, given how many change files the newest one holds.
     /// ``waits`` says why when a Bible too large to send keeps it from being
     /// written.
@@ -526,11 +613,28 @@ private:
     bool writes_snapshots_ = true;
     std::int64_t size_limit_ = 0;
     std::map<std::string, std::int64_t> refused_by_others_;
+    std::function<bool(const std::string&, std::int64_t)> counts_;
     /// The newest snapshot's label, read once for its name (``behind``).
     std::optional<SnapshotIndex> newest_label_;
-    /// The last change file in the store from each computer, as this sync
-    /// found them and sent one: how many there are, to know when a snapshot
-    /// is due.
+    /// Whether this computer was apart from the others (``sync::apart``) by
+    /// what it went by, read once for that.
+    struct ApartKnown {
+        SnapshotName newest;
+        std::map<std::string, std::int64_t> gone;
+        std::map<std::string, Progress> heard;
+        /// The newest's writer's last change file here.
+        std::int64_t writer_last = 0;
+        bool apart = false;
+
+        [[nodiscard]] bool same(const ApartKnown& o) const
+        {
+            return newest == o.newest && gone == o.gone && heard == o.heard && writer_last == o.writer_last;
+        }
+    };
+    std::optional<ApartKnown> apart_known_;
+    /// The last change file in the store from each computer that counts
+    /// (``set_counts``), as this sync found them and sent one: how many there
+    /// are, to know when a snapshot is due.
     std::map<std::string, std::int64_t> last_in_store_;
     /// How many change files were in the store when a snapshot last failed
     /// to be written: none is due again until ``snapshot_after_`` more have

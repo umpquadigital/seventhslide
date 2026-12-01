@@ -3,7 +3,6 @@
 #include "seventhslide/freeform/media_refs.hpp"
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/model/static_media.hpp"
-#include "seventhslide/util/file_copy.hpp"
 #include "seventhslide/util/random_id.hpp"
 
 #include <algorithm>
@@ -71,32 +70,6 @@ constexpr std::size_t k_title_bytes = 80;
     return (name.size() > library::k_staging_prefix.size() + library::k_staging_suffix.size()
             && name.starts_with(library::k_staging_prefix) && name.ends_with(library::k_staging_suffix))
            || name.ends_with(".part") || name.ends_with(".tmp");
-}
-
-/// ``from`` at ``to``: a hard link, or a copy where there are none. A copy is
-/// made under a staging name beside ``to`` and only then named, so a copy cut
-/// short (a crash, a full disk) never sits under the name of the whole file.
-[[nodiscard]] bool link_or_copy(const fs::path& from, const fs::path& to)
-{
-    std::error_code ec;
-    fs::create_hard_link(from, to, ec);
-    if (!ec) {
-        return true;
-    }
-    const auto staging = to.parent_path()
-                         / (std::string(library::k_staging_prefix) + util::random_hex_id(1)
-                            + std::string(library::k_staging_suffix));
-    if (util::copy_file_chunked(from, staging, [](std::uintmax_t) { return true; })
-        != util::CopyOutcome::Copied) {
-        fs::remove(staging, ec);
-        return false;
-    }
-    fs::rename(staging, to, ec);
-    if (ec) {
-        fs::remove(staging, ec);
-        return false;
-    }
-    return true;
 }
 
 [[nodiscard]] std::string fallback_title(canvas::MediaRefKind kind)
@@ -284,7 +257,7 @@ TakenMedia take_own_media(Document& doc, std::string_view owner, const fs::path&
         const auto to = own_media_path(media_root, mine);
         // A file of another's already taken (the same bytes, by its name),
         // or a new name, which is never one already here.
-        if (!fs::exists(to, ec) && !link_or_copy(from, to)) {
+        if (!fs::exists(to, ec) && !library::link_or_copy(from, to)) {
             ++out.failed;
             return;
         }

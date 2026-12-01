@@ -430,6 +430,22 @@ std::string describe_library_state(const json& lib)
     if (!lib.value("joined", false)) {
         return "Getting the library.";
     }
+    if (lib.value("apart", false) || lib.value("refreshing", false)) {
+        std::string out = "This server and the others were apart too long to combine their changes. The library "
+                          "goes on as the others have it: ";
+        // Copied once while it is apart: a try again takes it alone.
+        const bool copied = lib.value("apart_copied", false);
+        if (lib.value("refreshing", false)) {
+            return out + (copied ? "a copy of it as it was here is kept, and it is being taken as they have it."
+                                 : "it is being copied as it is here, then taken as they have it.");
+        }
+        if (const auto why = text(lib, "apart_problem"); !why.empty()) {
+            return "Problem: " + out + "it could not be taken as they have it (" + why + ")"
+                   + (copied ? ", though a copy of it as it was here is kept" : "") + ", and is tried again in a while.";
+        }
+        return out + (copied ? "a copy of it as it was here is kept, and it is to be taken as they have it."
+                             : "it is to be copied as it is here, then taken as they have it.");
+    }
     if (const auto waiting = lib.find("waiting_on");
         waiting != lib.end() && waiting->is_array() && !waiting->empty()) {
         std::string names;
@@ -595,7 +611,14 @@ std::string describe_status(const json& status)
             out << " (" << describe_size(number(lib, "size_used")) << " of its " << describe_size(number(lib, "size_limit"))
                 << " limit)";
         }
-        out << ", " << number(lib, "change_files") << " change file(s).\n  Computers:\n";
+        out << ", " << number(lib, "change_files") << " change file(s).\n";
+        if (const auto it = lib.find("apart_copies"); it != lib.end() && it->is_array() && !it->empty()) {
+            out << "  Copies kept from when it was apart from the others:\n";
+            for (const auto& copy : *it) {
+                out << "    " << copy.get<std::string>() << '\n';
+            }
+        }
+        out << "  Computers:\n";
         for (const auto& c : lib["computers"]) {
             out << "    " << padded(text(c, "name"), 20);
             out << padded(text(c, "role") + (c.value("holds_admin_key", false) && text(c, "role") == "viewer" ? "+key" : ""), 12);

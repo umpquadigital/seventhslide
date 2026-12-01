@@ -23,6 +23,8 @@
 //   sync_addresses.json  where it last reached each computer
 //   libraries/<uid>/     each an ordinary library folder
 //   left/<uid>-<when>/   a library it stopped holding, kept until deleted
+//   apart/<uid>-<when>/  a library as it was here when it was apart from the
+//                        others (``take_apart``), the newest few of each
 //
 // A library comes to it as to any computer, by an invite (``join``), usually
 // as a viewer, so that its key changes nothing however exposed it is. When it
@@ -51,10 +53,12 @@
 #include <QHostAddress>
 #include <QLockFile>
 #include <QObject>
+#include <QThreadPool>
 
 #include <nlohmann/json.hpp>
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -93,6 +97,10 @@ struct ServerOptions {
     link::Discovery::Options discovery_options;
     /// How it keeps connected to the libraries' other computers.
     link::Reach::Options reach_options;
+    /// A library apart from the others that could not be taken as they have it
+    /// is tried again after this long, then twice as long each time
+    /// (``Server::take_apart``).
+    qint64 apart_retry_ms = 60LL * 1000;
 };
 
 /// The library ``text`` names among ``uids``: the whole uid or enough of its
@@ -173,6 +181,16 @@ public:
 private:
     void load_registry();
     void save_registry() const;
+    /// Library ``uid`` is apart from the others (``link::SyncNode::apart``):
+    /// asked of no one, it is copied as it is here to ``apart/``, a library of
+    /// its own, and taken as they have it. One that could not be is tried
+    /// again after a while (``ServerOptions::apart_retry_ms``), twice as long
+    /// each time up to an hour, what stopped it said in ``status``.
+    void take_apart(const std::string& uid);
+    /// Look again, off this thread, at the copies of ``uid`` in ``apart/``:
+    /// the newest few stay, older ones go, and ``status`` lists those left
+    /// (``apart_copies_``).
+    void look_at_copies(const std::string& uid);
 
     ServerOptions options_;
     QLockFile lock_;
@@ -184,6 +202,24 @@ private:
     /// Those of them not synced, as it has no machine id of its own in them
     /// (``SyncNode::hold``): listed, and let go of, but nothing more.
     std::set<std::string> unheld_;
+    /// Each library that could not be taken as the others have it
+    /// (``take_apart``): how often, when it is tried again, and why.
+    struct ApartTry {
+        int failures = 0;
+        /// It was copied: the tries after take it with no copy.
+        bool copied = false;
+        QDateTime next;
+        std::string problem;
+    };
+    std::map<std::string, ApartTry> apart_tries_;
+    /// The copies of each library in ``apart/``, oldest first, as last looked
+    /// at (``look_at_copies``).
+    std::map<std::string, std::vector<std::string>> apart_copies_;
+    /// How many times each library's copies were looked at: only the latest
+    /// look's answer is kept.
+    std::map<std::string, std::uint64_t> copies_looked_;
+    /// Where the copies are looked at.
+    QThreadPool files_;
     std::unique_ptr<Control> control_;
 };
 

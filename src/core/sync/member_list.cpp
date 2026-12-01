@@ -330,6 +330,9 @@ struct Effect {
     std::optional<crypto::PublicKey> ends_recovery;
     /// It ends an invite (a withdrawal).
     std::optional<std::string> ends_invite;
+    /// The machine id a computer moved on from (``MemberLog::move``), whose
+    /// end ends it.
+    std::optional<std::string> moved_from;
     /// Which wins where two cancel each other: lower first.
     int rank = 3;
     bool founding = false;
@@ -353,7 +356,7 @@ bool cancels(const Effect& e, const Parsed& vp, const Effect& v)
     if (v.founding) {
         return false;
     }
-    if (e.ends_machine && vp.machine == *e.ends_machine) {
+    if (e.ends_machine && (vp.machine == *e.ends_machine || v.moved_from == e.ends_machine)) {
         return true;
     }
     if (e.ends_admin
@@ -492,6 +495,10 @@ private:
             join(i, *computer_key);
             return;
         }
+        if (p.kind == "move") {
+            move(i, *computer_key);
+            return;
+        }
 
         // The writer: a member that may write, or one off the list by an
         // entry it had not seen.
@@ -618,9 +625,20 @@ private:
             }
         } else if (p.kind == "role") {
             bool left = false;
-            auto& target = target_of(b, left);
+            std::vector<Member*> passed;
+            auto& target = target_of(b, left, passed);
             const auto role = role_of(b, "role");
-            const auto kept = role == Role::Viewer ? number_of(b, "files_kept") : k_all_files;
+            auto kept = role == Role::Viewer ? number_of(b, "files_kept") : k_all_files;
+            if (!passed.empty()) {
+                // Its count is the one it names', and it had none of those
+                // its computer moved on to: as if placed before the moves.
+                if (!provisional) {
+                    for (auto* m : passed) {
+                        m->files_kept = std::min(m->files_kept, m == passed.front() ? kept : 0);
+                    }
+                }
+                kept = 0;
+            }
             if (left) {
                 // Of an id its computer left: as of the files it counts.
                 if (!provisional) {
@@ -641,7 +659,8 @@ private:
             }
         } else if (p.kind == "holds_key") {
             bool left = false;
-            auto& target = target_of(b, left);
+            std::vector<Member*> passed;
+            auto& target = target_of(b, left, passed);
             const auto holds = field(b, "holds");
             if (!holds.is_boolean()) {
                 throw Refusal("holds is not yes or no");
@@ -653,8 +672,11 @@ private:
             // One its computer left by joining again is removed all the same,
             // as it would have been, placed before the join.
             bool left = false;
-            auto& target = target_of(b, left);
-            const auto kept = number_of(b, "files_kept");
+            std::vector<Member*> passed;
+            auto& target = target_of(b, left, passed);
+            // Of the id its computer moved on to it had no files; ended, that
+            // move is cancelled (``cancels``), and it is reached again.
+            const auto kept = passed.empty() ? number_of(b, "files_kept") : 0;
             effect.ends_machine = target.machine;
             effect.rank = k_rank_removal;
             if (!provisional) {
@@ -690,18 +712,67 @@ private:
     /// The member an admin's entry is about: on the list, or (``left``) off
     /// it as its computer joined again under another machine id, where the
     /// entry changes only how many of its files count, as it would have,
-    /// placed before the join.
-    Member& target_of(const json& b, bool& left)
+    /// placed before the join. One its computer moved on from (``move``) is
+    /// the one it moved to: what an admin did to a computer holds wherever
+    /// it carries on. The ids passed on the way, the one named first, are
+    /// ``passed``.
+    Member& target_of(const json& b, bool& left, std::vector<Member*>& passed)
     {
-        const auto it = out_.members.find(text_of(b, "target"));
+        auto it = out_.members.find(text_of(b, "target"));
         if (it == out_.members.end()) {
             throw Refusal("about a computer that is not a member");
+        }
+        for (auto to = moved_to_.find(it->first); to != moved_to_.end(); to = moved_to_.find(it->first)) {
+            passed.push_back(&it->second);
+            it = out_.members.find(to->second);
         }
         left = it->second.removed;
         if (left && parsed_[removed_by_.at(it->first)].kind != "join") {
             throw Refusal("about a computer that is not a member");
         }
         return it->second;
+    }
+
+    /// A computer carries on in the library under a machine id new to it,
+    /// in the place of its own on the list (``MemberLog::move``): with its
+    /// role, name, picture, addresses and admin key, and the one it left off
+    /// the list, what it wrote counting as for a leave. Its key is all the
+    /// say it needs, as for a leave. A removal of the one it left that it
+    /// had not seen cancels it (``cancels``).
+    void move(std::size_t i, const crypto::PublicKey& computer_key)
+    {
+        const auto& p = parsed_[i];
+        auto& effect = effects_[i];
+        const auto mover = computer_of(p.envelope.body);
+        if (mover.machine != p.machine || mover.key != computer_key) {
+            throw Refusal("not signed by the computer moving");
+        }
+        const auto from = text_of(p.envelope.body, "from");
+        const auto kept = number_of(p.envelope.body, "files_kept");
+        const auto it = out_.members.find(from);
+        if (it == out_.members.end() || it->second.key != computer_key) {
+            throw Refusal("from a machine id that is not this computer's");
+        }
+        auto& left = it->second;
+        if (left.removed && before(parsed_[removed_by_.at(from)], p)) {
+            throw Refusal("from a machine id off the list");
+        }
+        effect.moved_from = from;
+        if (left.removed) {
+            return;  // off it by an entry the move had not seen
+        }
+        if (out_.find(p.machine) != nullptr) {
+            throw Refusal("a machine id joins once");
+        }
+        auto moved = left;
+        moved.machine = p.machine;
+        moved.join_entry = p.sequence;
+        moved.files_kept = moved.role == Role::Viewer ? 0 : k_all_files;
+        left.removed = true;
+        left.files_kept = std::min(left.files_kept, kept);
+        removed_by_.emplace(from, i);
+        moved_to_.emplace(from, p.machine);
+        out_.members.emplace(p.machine, std::move(moved));
     }
 
     /// A machine id is one computer, and joins once (the files under it
@@ -790,6 +861,8 @@ private:
     std::map<crypto::PublicKey, std::size_t> admin_ended_;
     std::map<crypto::PublicKey, std::size_t> recovery_ended_;
     std::map<std::string, std::size_t> removed_by_;
+    /// Each machine id a computer moved on from, and the one it moved to.
+    std::map<std::string, std::string> moved_to_;
 };
 
 }  // namespace
@@ -906,6 +979,14 @@ bool Members::earlier_entry(const Member& member) const
     return !member.removed && std::ranges::any_of(on_list(member.key), [&](const Member* other) {
                return std::tie(member.joined, member.machine) < std::tie(other->joined, other->machine);
            });
+}
+
+bool Members::turned_away(std::string_view machine) const
+{
+    if (const auto* m = find(machine)) {
+        return m->removed;
+    }
+    return std::ranges::any_of(refused, [&](const Refused& r) { return r.machine == machine; });
 }
 
 bool Members::may_write(std::string_view machine) const
@@ -1292,14 +1373,30 @@ bool wrote_here(SyncStore& store, std::string_view library, std::string_view mac
 
 }  // namespace
 
+std::optional<std::string> moved_from(SyncStore& store, std::string_view library, std::string_view machine)
+{
+    const std::string who(machine);
+    for (const auto n : store.sequences(Numbered::Members, who)) {
+        try {
+            const auto body = unseal(store.read(Numbered::Members, who, n), "A member list entry").body;
+            if (body.value("kind", std::string()) == "move" && body.value("library", std::string()) == library) {
+                return body.value("from", std::string());
+            }
+        } catch (const std::exception&) {
+            // not one to go by
+        }
+    }
+    return std::nullopt;
+}
+
 bool joined_here(SyncStore& store, std::string_view library, std::string_view machine)
 {
-    return wrote_here(store, library, machine, {"join"});
+    return wrote_here(store, library, machine, {"join", "move"});
 }
 
 bool came_in_here(SyncStore& store, std::string_view library, std::string_view machine)
 {
-    return wrote_here(store, library, machine, {"join", "found"});
+    return wrote_here(store, library, machine, {"join", "found", "move"});
 }
 
 bool invite_expired(const Invite& invite)
@@ -1447,6 +1544,22 @@ void MemberLog::leave()
     }
     auto b = body("leave");
     b["files_kept"] = files_here(me_.machine);
+    write(b, {{k_signed_as_computer, &me_.key}});
+}
+
+void MemberLog::move(std::string_view from, std::int64_t held)
+{
+    const auto list = members();
+    const auto* left = list.find(from);
+    if (left == nullptr || left->removed || left->key != me_.key.public_key()) {
+        throw std::runtime_error("This computer is not a member of the library.");
+    }
+    auto b = body("move");
+    b["computer"] = computer_json({me_.machine, me_.key.public_key(), me_.computer});
+    b["from"] = std::string(from);
+    // Those the snapshot holds count; any after are what this computer leaves
+    // behind.
+    b["files_kept"] = std::min(held, files_here(from));
     write(b, {{k_signed_as_computer, &me_.key}});
 }
 

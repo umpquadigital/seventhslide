@@ -139,8 +139,11 @@ namespace seventhslide::link {
 /// member list says the invites made, and takes their withdrawal, which every
 /// computer letting another in must know. 7: a snapshot is an index and its
 /// parts. 8: a computer off a library's list joins it again, under a new
-/// machine id, which every computer must let in and resolve alike.
-inline constexpr int k_protocol_version = 8;
+/// machine id, which every computer must let in and resolve alike. 9: a
+/// computer apart from the others moves to a new machine id
+/// (``sync::MemberLog::move``), and the newest of two snapshots holding as
+/// many change files is the one from the higher machine id (``sync::older``).
+inline constexpr int k_protocol_version = 9;
 /// A library this computer joins through the peer, by an invite: its own join
 /// entry, which it offers.
 struct Joining {
@@ -421,8 +424,8 @@ private:
     /// Put in ``want`` the parts the snapshots waiting here need, as many as
     /// ``k_parts_at_once`` lets be asked for.
     void ask_parts(const std::string& uid, nlohmann::json& want);
-    /// How many files the newest snapshot in ``lib``'s store holds; 0 for none.
-    [[nodiscard]] static std::int64_t newest_snapshot(const SyncedLibrary& lib);
+    /// The newest snapshot in ``lib``'s store (``sync::older``); none for none.
+    [[nodiscard]] static std::optional<sync::SnapshotName> newest_snapshot(const SyncedLibrary& lib);
     /// Put the media of ``uid`` to ask for in ``want``: what the change files
     /// held here wait for, what is owed, and what the library says is missing,
     /// as room allows. What is left to a better connection, as much as it has

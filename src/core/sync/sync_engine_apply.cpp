@@ -74,6 +74,10 @@ void SyncEngine::apply_incoming(SyncResult& result)
     last_in_store_.clear();
     for (const auto& m : store_.machines(Numbered::Changes)) {
         auto sequences = store_.sequences(Numbered::Changes, m);
+        if (m != machine_ && counts_) {
+            // One that counts nowhere is neither applied nor counted.
+            std::erase_if(sequences, [&](std::int64_t n) { return !counts_(m, n); });
+        }
         if (!sequences.empty()) {
             last_in_store_[m] = sequences.back();
         }

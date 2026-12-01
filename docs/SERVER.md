@@ -293,6 +293,20 @@ To bring the server back to a library it left, join it again with
 `seventhslide --server join` and a new invite. It joins as a new member, and the
 library comes to it whole.
 
+## A library apart from the others
+
+When the computers of a library are cut off from each other for longer than 90
+days, each side lets go of old change files the other never had. Once they meet
+again, the side whose library holds more changes carries on, and the other side
+can no longer merge into it. If the server is on that other side, it asks no
+one: it copies the library as it has it into the `apart` folder inside the data
+folder, takes the library as the others have it, and syncs on. Changes that
+reach it between the copy and that are in neither. `status` lists the copies,
+and the server keeps the newest three of each library. A copy is an ordinary
+library folder, synced with no one: open it in SeventhSlide to take anything
+from it. If the library cannot be taken, `status` says why, and the server
+tries again after a minute, then twice as long each time, up to an hour.
+
 ## Reaching the server from outside the local network
 
 Computers at home can reach the server over the internet in one of three ways:

@@ -398,6 +398,24 @@ LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path&
     // it: an older copy would have it write numbers it wrote before.
     auto machine = options_.machines.machine_id_in(uid);
     sync::FolderStore store(library::sync_root(root));
+    if (const auto from = options_.machines.moving_from(uid); machine && from) {
+        if (sync::came_in_here(store, uid, *machine)) {
+            // The move was written, and only this was not noted.
+            (void)options_.machines.end_move_in(uid, true);
+        } else {
+            // A move cut short before it was written: given up, when the id
+            // it was from is this computer's on the list. Its library writes
+            // nothing unless it still sends as that id
+            // (``SyncEngine::taken_as_another``).
+            const auto list = sync::read_members(store, uid);
+            const auto* member = list.find(*from);
+            if (member != nullptr && !member->removed
+                && member->key == identity().key.public_key() && sync::came_in_here(store, uid, *from)
+                && options_.machines.end_move_in(uid, false)) {
+                machine = from;
+            }
+        }
+    }
     if (!machine || !sync::came_in_here(store, uid, *machine)) {
         qCWarning(lc_node).noquote()
             << QStringLiteral("Library %1 is not synced: this computer has no place of its own in it here. Join "
@@ -439,6 +457,7 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     options.watch_edits = options_.watch_edits;
     options.join_wait_ms = options_.join_wait_ms;
     options.turns = turns_;
+    options.after_move = options_.after_move;
     auto me = identity();
     me.machine = std::move(machine);
     auto sync = std::make_unique<LibrarySync>(root, uid, std::move(me), [this] { return link_->busy(); }, options);
@@ -454,6 +473,11 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
         }
         // The list may name this computer now, or by another name.
         follow_self(uid);
+        if (!refreshing_.contains(uid)) {
+            if (const auto report = lib->report(); report.apart) {
+                emit apart(uid);
+            }
+        }
         emit changed();
     });
     connect(lib, &LibrarySync::synced, this, [uid](int applied, bool snapshot, const QString& problem) {
@@ -475,6 +499,92 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     return *lib;
 }
 
+void SyncNode::refresh(const std::string& uid, std::optional<std::filesystem::path> copy_to,
+                       std::function<void(const Refreshed&)> done)
+{
+    auto* lib = library(uid);
+    if (lib == nullptr) {
+        done({false, false, "This library is not synced on this computer."});
+        return;
+    }
+    if (refreshing_.contains(uid)) {
+        done({false, false, "This library is being taken as the others have it already."});
+        return;
+    }
+    // Copied only when asked: never taken without the copy wanted.
+    auto copied = std::make_shared<bool>(false);
+    // Said once: when it ends, or when the library is let go of first
+    // (``let_go``), which drops the reply on its way.
+    refreshing_.emplace(uid, [this, uid, done, copied](bool held_again, const std::string& problem) {
+        if (!problem.empty()) {
+            qCWarning(lc_node).noquote() << QStringLiteral("Library %1 could not be taken as the others have it: %2")
+                                                .arg(q(uid.substr(0, 8)), q(problem));
+        }
+        done({*copied, held_again, problem});
+        emit changed();
+    });
+    const auto finish = [this, uid](bool held_again, const std::string& problem) {
+        if (auto said = end_refresh(uid)) {
+            said(held_again, problem);
+        }
+    };
+    const auto take = [this, uid, finish] {
+        auto* now = library(uid);
+        if (now == nullptr) {
+            finish(false, "This library is not synced on this computer.");
+            return;
+        }
+        // A new id, kept before anything is written under it, with the move
+        // under way beside it (``hold``). One that had moved already is only
+        // taken, and keeps its id (``LibrarySync::start_over``).
+        const auto from = now->machine();
+        const auto machine = library::new_machine_id();
+        if (!options_.machines.start_move_in(uid, from, machine)) {
+            finish(false, "This computer's machine id in the library could not be kept in "
+                              + options_.machines.file().string() + ".");
+            return;
+        }
+        now->start_over(machine, [this, uid, root = now->root(), machine, finish](const LibrarySync::StartedOver& out) {
+            (void)options_.machines.end_move_in(uid, out.moved && out.machine == machine);
+            if (!out.moved) {
+                finish(false, out.problem);
+                return;
+            }
+            // On a turn of its own: holding it again lets go of the library
+            // whose reply this is.
+            QTimer::singleShot(0, this, [this, uid, root, moved = out.machine, problem = out.problem] {
+                // Let go of meanwhile, it was said then.
+                if (!held_.contains(uid)) {
+                    return;
+                }
+                auto said = end_refresh(uid);
+                hold_as(uid, root, moved);
+                if (problem.empty()) {
+                    qCInfo(lc_node).noquote()
+                        << QStringLiteral("Library %1 is as the others have it, this computer under a new machine id")
+                               .arg(q(uid.substr(0, 8)));
+                }
+                if (said) {
+                    said(true, problem);
+                }
+            });
+        });
+    };
+    if (!copy_to) {
+        take();
+        return;
+    }
+    lib->copy_to(*copy_to, [take, finish, copied, to = *copy_to](const std::string& problem) {
+        if (!problem.empty()) {
+            finish(false, "It could not be copied first. " + problem);
+            return;
+        }
+        *copied = true;
+        qCInfo(lc_node).noquote() << "Library copied to" << q(to.string()) << "as it was here";
+        take();
+    });
+}
+
 void SyncNode::share(const std::string& uid)
 {
     auto& held = held_.at(uid);
@@ -492,6 +602,21 @@ void SyncNode::let_go(const std::string& uid)
     }
     link_->remove_library(uid);
     held_.erase(it);  // waits for its thread
+    // Its reply will not come.
+    if (auto said = end_refresh(uid)) {
+        said(false, "The library stopped syncing here before it was taken as the others have it.");
+    }
+}
+
+std::function<void(bool, const std::string&)> SyncNode::end_refresh(const std::string& uid)
+{
+    const auto it = refreshing_.find(uid);
+    if (it == refreshing_.end()) {
+        return {};
+    }
+    auto said = std::move(it->second);
+    refreshing_.erase(it);
+    return said;
 }
 
 LibrarySync* SyncNode::library(const std::string& uid) const
@@ -791,15 +916,20 @@ json SyncNode::status() const
         libraries.push_back(
             {{"uid", uid},
              {"founded", list.founded()},
-             {"standing", !list.founded()             ? "waiting"
-                          : self == nullptr           ? "absent"
-                          : self->removed             ? "removed"
-                                                      : "member"},
+             // Never let on the list where it came in here (a move a removal
+             // cancelled) is removed all the same.
+             {"standing", !list.founded() ? "waiting"
+                          : self == nullptr
+                              ? (list.turned_away(lib->machine()) ? "removed" : "absent")
+                          : self->removed ? "removed"
+                                          : "member"},
+             {"refreshing", refreshing(uid)},
              {"opened", report.opened},
              {"joined", report.joined},
              {"problem", report.problem},
              {"snapshot_problem", report.snapshot_problem},
              {"waiting_on", std::move(waiting_on)},
+             {"apart", report.apart},
              {"last_sync", report.last_sync.isValid() ? report.last_sync.toString(Qt::ISODate).toStdString()
                                                       : std::string()},
              {"files_applied", report.files_applied},

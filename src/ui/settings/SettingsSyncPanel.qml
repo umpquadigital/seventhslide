@@ -251,6 +251,31 @@ ScrollPage {
             }
         }
 
+        // Apart from the others too long: a copy of what is here first, or none.
+        GroupRow {
+            visible: panel.dialog.synced && !!panel.library.askApart
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Keep a copy of it as it is here first, as a library of its own?")
+                color: Style.text
+                font.pixelSize: Style.fontBody
+            }
+            AppButton {
+                size: "control"
+                enabled: !panel.dialog.working
+                label: qsTr("Copy, then refresh")
+                onClicked: panel.dialog.refresh(true)
+            }
+            AppButton {
+                size: "control"
+                ghost: true
+                enabled: !panel.dialog.working
+                label: qsTr("Refresh")
+                onClicked: panel.dialog.refresh(false)
+            }
+        }
+
         // A record too large to sync, while the status says something passing.
         GroupRow {
             visible: panel.dialog.synced && !!panel.library.tooLarge

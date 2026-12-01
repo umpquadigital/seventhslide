@@ -13,7 +13,7 @@
 // (``log/<machine id>/``, ``shared_log.hpp``); a computer writes only its own.
 // Its snapshots' indexes are in another (``snapshot_index/<machine id>/``),
 // each numbered by how many change files it holds, all computers' together, so
-// the one that leaves least to replay is known by its name. A snapshot's parts
+// the one that leaves least to replay is known by its name (``older``). A snapshot's parts
 // (``snapshot.hpp``) are kept by the SHA-256 of their bytes
 // (``snapshot_parts/<sha256>.json``), so one part serves every snapshot that
 // holds it; a part is touched each time it is wanted again, and housekeeping
@@ -55,6 +55,14 @@ struct SnapshotName {
 
     friend bool operator==(const SnapshotName&, const SnapshotName&) = default;
 };
+
+/// The order every computer takes snapshots in: the one holding more change
+/// files is newer, and of two holding as many (written apart), the one from
+/// the higher machine id. Whether ``a`` comes before ``b``.
+[[nodiscard]] inline bool older(const SnapshotName& a, const SnapshotName& b)
+{
+    return a.files != b.files ? a.files < b.files : a.machine < b.machine;
+}
 
 /// A snapshot's part in the store, named by the SHA-256 of its bytes.
 struct PartFile {

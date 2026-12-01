@@ -48,12 +48,45 @@ void SyncEngine::share_everything()
     book_.mark_everything();
 }
 
-SyncResult SyncEngine::sync(bool may_catch_up)
+SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progress>& heard)
 {
     SyncResult result;
+    // The others' library is the newest snapshot as far as what else is known
+    // here bears it out (``newest_attested``): one claiming more, made up or
+    // not yet borne out, is neither caught up from nor taken as the others
+    // carrying on, and a computer behind it waits rather than catch up wrongly.
+    const auto trusted = newest_attested(heard);
+    // Whose this library here sends as: taken afresh under another id and cut
+    // short, it is to be taken again (``refresh``), once there is one to take.
+    // Apart from the others, nothing is merged: catching up would overwrite
+    // what only this side has.
+    if (const auto sender = book_.sender(); !sender) {
+        db::Transaction tx(db_);
+        book_.set_sender(machine_);
+        tx.commit();
+    } else if (*sender != machine_) {
+        result.apart = trusted.has_value();
+        return result;
+    }
+    if (auto gone = gone_here(store_, book_.applied());
+        trusted && !gone.empty() && trusted->name.machine != machine_) {
+        // Worked out again only when what it goes by changed: what was let go
+        // of here, the newest, what its writer said, and its newest change
+        // file.
+        const auto writes = store_.sequences(Numbered::Changes, trusted->name.machine);
+        ApartKnown known{trusted->name, std::move(gone), heard, writes.empty() ? 0 : writes.back(), false};
+        if (!apart_known_ || !apart_known_->same(known)) {
+            known.apart = apart(store_, trusted->name, trusted->files, known.gone, heard);
+            apart_known_ = std::move(known);
+        }
+        if (apart_known_->apart) {
+            result.apart = true;
+            return result;
+        }
+    }
     std::vector<std::string> let_go;
-    if (may_catch_up) {
-        if (const auto snapshot = behind()) {
+    if (may_catch_up && trusted) {
+        if (const auto snapshot = behind(trusted->name)) {
             // What is unsent goes first, to be merged like anyone's.
             send_changes(result);
             if (catch_up(*snapshot, result)) {

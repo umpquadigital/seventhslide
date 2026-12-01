@@ -13,6 +13,7 @@
 #include <seventhslide/link/sync_turns.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/member_list.hpp>
+#include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/sync/snapshot.hpp>
 #include <seventhslide/sync/sync_engine.hpp>
 
@@ -36,7 +37,9 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 
 using seventhslide::link::LibrarySync;
@@ -411,7 +414,7 @@ TEST_CASE("Old files go once every member has said it has them, and what each sa
     sync->sync_now();
     REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").empty(); }));
     CHECK(store.dropped_through("church") == 2);
-    CHECK(sync->applied_files().at("church") == 2);
+    CHECK(sync->applied_files()->at("church") == 2);
 
     // What it said is kept, for after a restart.
     sync.reset();
@@ -517,7 +520,7 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     church->sync_now();
     // Taken in here, it goes in a snapshot straight away: the others refuse it.
     REQUIRE(wait_until([&] { return !church->store().snapshots().empty() && !church->busy(); }));
-    CHECK(church->applied_files().at("fedora") == 1);
+    CHECK(church->applied_files()->at("fedora") == 1);
     CHECK(window.query_int("SELECT COUNT(*) FROM songs WHERE key = 'F'", -1) == 1);
     const auto snapshots = church->store().snapshots();
     REQUIRE(snapshots.size() == 1);
@@ -538,7 +541,7 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
             MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
     send_from(pew, "UPDATE songs SET lyrics = '[V1]\nfrom the pew' WHERE title = 'Amazing Grace'");
     church->sync_now();
-    REQUIRE(wait_until([&] { return church->applied_files().contains("pew") && !church->busy(); }));
+    REQUIRE(wait_until([&] { return church->applied_files()->contains("pew") && !church->busy(); }));
     window.exec("UPDATE services SET name = 'Divine Service'");
     REQUIRE(wait_until([&] {
         return store.sequences(Numbered::Changes, "church").size() == 3 && !church->busy();
@@ -564,7 +567,7 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     REQUIRE(waiting.size() == 1);
     CHECK(waiting.front().machine == "fedora");
     CHECK(waiting.front().name == "Fedora");
-    CHECK(joiner->applied_files().at("church") == 1);
+    CHECK(joiner->applied_files()->at("church") == 1);
 
     // The snapshot comes, its parts first: it catches up from it, and has all
     // the church has.
@@ -574,18 +577,20 @@ TEST_CASE("A computer whose join today's rules refuse holds up no one: its files
     for (const auto& name : church->store().snapshots()) {
         joiner->store().write_snapshot(name, church->store().read_snapshot(name));
     }
+    // Heard from the church, which says it has what its snapshot holds.
+    joiner->heard_progress("church", church->applied_files().value_or(std::map<std::string, std::int64_t>{}));
     joiner->sync_now();
-    REQUIRE(wait_until([&] { return joiner->applied_files().contains("fedora") && !joiner->busy(); }));
-    CHECK(joiner->applied_files().at("church") == 2);
-    CHECK(joiner->applied_files().at("fedora") == 1);
+    REQUIRE(wait_until([&] { return joiner->applied_files()->contains("fedora") && !joiner->busy(); }));
+    CHECK(joiner->applied_files()->at("church") == 2);
+    CHECK(joiner->applied_files()->at("fedora") == 1);
     // The church's third file waits for the pew's, which this computer would
     // take in once it comes: nothing to say.
     CHECK(joiner->report().waiting_on.empty());
 
     copy_files(store, joiner->store(), Numbered::Changes, "fedora");
     joiner->sync_now();
-    REQUIRE(wait_until([&] { return joiner->applied_files().contains("pew") && !joiner->busy(); }));
-    CHECK(joiner->applied_files().at("church") == 3);
+    REQUIRE(wait_until([&] { return joiner->applied_files()->contains("pew") && !joiner->busy(); }));
+    CHECK(joiner->applied_files()->at("church") == 3);
     CHECK(joiner->report().waiting_on.empty());
     joiner.reset();
     church.reset();
@@ -670,4 +675,442 @@ TEST_CASE("Measure many libraries", "[.pi]")
     REQUIRE(wait_until([&] { return many.all_sent(); }, 600000));
     std::cout << n << " libraries: made in " << made_ms << " ms, all sent in " << timer.elapsed()
               << " ms, at most " << turns->most_at_once() << " at once\n";
+}
+
+namespace {
+
+/// Every file ``from``'s store has that ``to``'s lacks, as the link brings
+/// them: member list entries, change files not let go of there, snapshots
+/// (their parts first).
+void bring(FolderStore& from, FolderStore& to)
+{
+    copy_files(from, to, Numbered::Members);
+    for (const auto& machine : from.machines(Numbered::Changes)) {
+        const auto have = to.sequences(Numbered::Changes, machine);
+        for (const auto n : from.sequences(Numbered::Changes, machine)) {
+            if (n > to.dropped_through(machine) && std::ranges::find(have, n) == have.end()) {
+                to.write(Numbered::Changes, machine, n, from.read(Numbered::Changes, machine, n));
+            }
+        }
+    }
+    const auto there = to.snapshots();
+    for (const auto& name : from.snapshots()) {
+        if (std::ranges::find(there, name) != there.end()) {
+            continue;
+        }
+        for (const auto& part : seventhslide::test::read_index(from, name).parts) {
+            to.write_part(part.sha256, from.read_part(part.sha256));
+        }
+        to.write_snapshot(name, from.read_snapshot(name));
+    }
+}
+
+/// A library in a folder, its engine as ``me``.
+struct Folder {
+    std::filesystem::path root;
+    FolderStore store;
+    Identity me;
+    Database db;
+    SyncEngine engine;
+
+    Folder(const std::filesystem::path& at, Identity who)
+        : root(at), store(seventhslide::library::sync_root(at)), me(std::move(who)),
+          db((std::filesystem::create_directories(at), Database::open_file(seventhslide::library::database_file(at)))),
+          engine((seventhslide::db::ensure_schema(db), db), store, seventhslide::library::media_root(at), me)
+    {
+    }
+    std::int64_t count(const std::string& sql) { return db.query_int64(sql, -1); }
+    /// Add a song titled ``title``, and send it.
+    void add_song(const std::string& title)
+    {
+        db.exec("INSERT INTO songs (title, lyrics) VALUES ('" + title + "', '[V1]\nline')");
+        REQUIRE(engine.sync().changes_sent > 0);
+    }
+    /// Write a snapshot, then let go of what it holds as housekeeping does
+    /// with every other member away for long.
+    void snapshot_and_let_go(const std::string& uid)
+    {
+        REQUIRE(engine.snapshot());
+        const auto members = seventhslide::sync::read_members(store, uid);
+        std::map<std::string, seventhslide::sync::Progress> heard;
+        for (const auto& [machine, m] : members.members) {
+            heard[machine] = {{}, "2026-01-01T00:00:00Z"};
+        }
+        seventhslide::sync::let_go(store, seventhslide::sync::old_files(store, members, me.machine,
+                                                                        seventhslide::db::SyncBookkeeping(db).applied(),
+                                                                        heard, "2099-01-01T00:00:00Z"));
+    }
+};
+
+}  // namespace
+
+namespace {
+
+/// A laptop apart from the church: the church put a library online, the
+/// laptop joined it, then each changed it apart for long and let go of its
+/// files, the church more; the church's snapshot has reached the laptop. The
+/// laptop's sync node, not holding it yet.
+struct ApartLaptop {
+    seventhslide::test::QtBootstrap qt;
+    seventhslide::test::TempDir dir;
+    Folder church{dir.path / "church", {"church", "Church PC", SigningKey::generate()}};
+    std::string uid;
+    Folder laptop{dir.path / "laptop", {"laptop", "Laptop", SigningKey::generate()}};
+    seventhslide::library::MachineStore machines{dir.path / "node"};
+    std::unique_ptr<seventhslide::link::SyncNode> node;
+    /// How often the node said the library is apart.
+    int apart = 0;
+    /// Run as a refresh has written the move (``SyncNode::Options::after_move``).
+    std::function<void()> after_move;
+
+    ApartLaptop()
+    {
+        seventhslide::test::fill_library(church.db);
+        uid = seventhslide::db::library_uid(church.db);
+        const auto founded = MemberLog(church.store, church.me, uid).found(k_passphrase, k_quick);
+        church.engine.share_everything();
+        REQUIRE(church.engine.sync().changes_sent > 0);
+        MemberLog(laptop.store, laptop.me, uid)
+            .join(seventhslide::sync::read_invite(
+                MemberLog(church.store, church.me, uid).invite(Role::Editor, k_expires, founded.admin)));
+        bring(laptop.store, church.store);
+        bring(church.store, laptop.store);
+        laptop.engine.join(uid);
+        REQUIRE(laptop.engine.sync().files_applied == 1);
+
+        church.add_song("Church 0");
+        church.add_song("Church 1");
+        church.snapshot_and_let_go(uid);
+        laptop.add_song("Laptop 0");
+        laptop.snapshot_and_let_go(uid);
+        // A media file of the laptop's own, which only a copy keeps.
+        std::filesystem::create_directories(laptop.root / "media" / "images");
+        std::ofstream(laptop.root / "media" / "images" / "aa11.png", std::ios::binary) << "the laptop's";
+        bring(church.store, laptop.store);
+        // The church said over a connection what it applied.
+        std::ofstream(seventhslide::library::sync_root(laptop.root) / "progress.json")
+            << nlohmann::json{{"church",
+                               {{"applied", seventhslide::db::SyncBookkeeping(church.db).applied()},
+                                {"at", seventhslide::sync::now_utc()}}}}
+                   .dump();
+
+        machines.load();
+        REQUIRE(machines.set_machine_id_in(uid, "laptop"));
+        seventhslide::link::SyncNode::Options options{.machines = machines};
+        options.data = dir.path / "node";
+        options.network = false;
+        options.discovery = false;
+        options.box_params = k_quick;
+        options.after_move = [this] {
+            if (after_move) {
+                after_move();
+            }
+        };
+        node = std::make_unique<seventhslide::link::SyncNode>(Identity{"node", "Laptop", laptop.me.key}, options);
+        QObject::connect(node.get(), &seventhslide::link::SyncNode::apart, [this](const std::string&) { ++apart; });
+    }
+
+    /// Held, the library syncs once, and says it is apart.
+    LibrarySync* held_apart()
+    {
+        apart = 0;
+        auto* held = node->hold(uid, laptop.root);
+        REQUIRE(held != nullptr);
+        REQUIRE(wait_until([&] { return apart > 0 && !held->busy(); }));
+        CHECK(held->report().apart);
+        return held;
+    }
+    /// Taken as the church has it, a copy kept at ``copy`` when given.
+    seventhslide::link::SyncNode::Refreshed refresh(const std::optional<std::filesystem::path>& copy)
+    {
+        std::optional<seventhslide::link::SyncNode::Refreshed> done;
+        node->refresh(uid, copy, [&](const seventhslide::link::SyncNode::Refreshed& out) { done = out; });
+        REQUIRE(wait_until([&] { return done.has_value(); }));
+        return *done;
+    }
+    /// The laptop is as the church has it, under machine id ``moved``, and
+    /// syncs.
+    void check_taken(const std::string& moved)
+    {
+        auto* held = node->library(uid);
+        REQUIRE(held != nullptr);
+        CHECK(held->machine() == moved);
+        CHECK(machines.machine_id_in(uid) == moved);
+        REQUIRE(wait_until([&] { return held->report().joined && !held->busy(); }));
+        CHECK_FALSE(held->report().apart);
+        CHECK(held->applied_files());
+        CHECK(laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == 1);
+        CHECK(laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 0);
+        const auto list = seventhslide::sync::read_members(held->store(), uid);
+        CHECK(list.find("laptop")->removed);
+        REQUIRE(list.find(moved) != nullptr);
+        CHECK_FALSE(list.find(moved)->removed);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("A library apart from the others syncs nothing, and is taken as they have it under a new machine id, "
+          "a copy of it as it was kept first",
+          "[librarysync][apart]")
+{
+    ApartLaptop a;
+    // Apart: it applies and sends nothing, and says nothing of what it has
+    // applied, after a restart as before.
+    for (int start = 0; start < 2; ++start) {
+        auto* held = a.held_apart();
+        CHECK_FALSE(held->applied_files());
+        CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Church 0'") == 0);
+        CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 1);
+        a.node->let_go(a.uid);
+    }
+
+    // Copied first, then taken as the church has it.
+    a.held_apart();
+    const auto copy = a.dir.path / "copy";
+    const auto done = a.refresh(copy);
+    CHECK(done.problem.empty());
+    CHECK(done.copied);
+    CHECK(done.held_again);
+    const auto moved = a.machines.machine_id_in(a.uid);
+    REQUIRE(moved);
+    CHECK(*moved != "laptop");
+    a.check_taken(*moved);
+
+    // The copy: the library as the laptop had it, a library of its own, its
+    // media linked, and nothing left of it being made.
+    auto kept = Database::open_file(seventhslide::library::database_file(copy));
+    CHECK(kept.query_int64("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'", -1) == 1);
+    CHECK(kept.query_int64("SELECT COUNT(*) FROM songs WHERE title = 'Church 0'", -1) == 0);
+    CHECK(seventhslide::db::library_uid(kept) != a.uid);
+    CHECK(seventhslide::db::SyncBookkeeping(kept).applied().empty());
+    CHECK_FALSE(seventhslide::db::SyncBookkeeping(kept).sender());
+    CHECK_FALSE(std::filesystem::exists(seventhslide::library::sync_root(copy)));
+    CHECK(std::filesystem::equivalent(copy / "media" / "images" / "aa11.png",
+                                      a.laptop.root / "media" / "images" / "aa11.png"));
+    CHECK_FALSE(std::filesystem::exists(a.dir.path / "copy.copying"));
+}
+
+TEST_CASE("A library that cannot be copied first is not taken: it stays as it was, under the id it had, apart",
+          "[librarysync][apart]")
+{
+    ApartLaptop a;
+    a.held_apart();
+    // Something is where the copy would go.
+    std::ofstream(a.dir.path / "copy") << "in the way";
+    const auto done = a.refresh(a.dir.path / "copy");
+    CHECK_FALSE(done.problem.empty());
+    CHECK_FALSE(done.copied);
+    CHECK_FALSE(done.held_again);
+    CHECK(a.machines.machine_id_in(a.uid) == "laptop");
+    auto* held = a.node->library(a.uid);
+    REQUIRE(held != nullptr);
+    CHECK(held->machine() == "laptop");
+    a.apart = 0;
+    held->sync_now();
+    REQUIRE(wait_until([&] { return a.apart > 0 && !held->busy(); }));
+    CHECK(held->report().apart);
+    CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 1);
+    CHECK_FALSE(std::filesystem::exists(a.dir.path / "copy.copying"));
+}
+
+TEST_CASE("A move to a new machine id cut short is taken up again where it stopped", "[librarysync][apart]")
+{
+    ApartLaptop a;
+    std::string moved;
+    SECTION("its new id kept, and no entry written under it")
+    {
+        // The move given up: held as the id it still sends under, kept
+        // again; apart still.
+        REQUIRE(a.machines.start_move_in(a.uid, "laptop", "laptop-2"));
+        auto* held = a.held_apart();
+        CHECK(held->machine() == "laptop");
+        CHECK(a.machines.machine_id_in(a.uid) == "laptop");
+        CHECK_FALSE(a.machines.moving_from(a.uid));
+        const auto done = a.refresh(std::nullopt);
+        CHECK(done.problem.empty());
+        moved = a.machines.machine_id_in(a.uid).value_or("");
+        CHECK(moved != "laptop");
+    }
+    SECTION("moved, and the library not taken")
+    {
+        // Held as the new id, the library sending as the old one: apart, and
+        // taken as that id, with no move again.
+        MemberLog(a.laptop.store, {"laptop-2", "Laptop", a.laptop.me.key}, a.uid).move("laptop", 0);
+        REQUIRE(a.machines.start_move_in(a.uid, "laptop", "laptop-2"));
+        auto* held = a.held_apart();
+        CHECK(held->machine() == "laptop-2");
+        CHECK_FALSE(a.machines.moving_from(a.uid));
+        CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 1);
+        const auto done = a.refresh(std::nullopt);
+        CHECK(done.problem.empty());
+        moved = "laptop-2";
+        CHECK(a.laptop.store.sequences(Numbered::Members, "laptop-2").size() == 1);
+    }
+    a.check_taken(moved);
+}
+
+TEST_CASE("A library whose move was written, and whose taking failed after it, is held under the id it moved to, "
+          "apart and on the list, and is taken later with no move again",
+          "[librarysync][apart]")
+{
+    ApartLaptop a;
+    a.after_move = [] { throw std::runtime_error("Cut short after the move"); };
+    a.held_apart();
+    const auto done = a.refresh(std::nullopt);
+    CHECK_FALSE(done.problem.empty());
+    CHECK(done.held_again);
+    const auto moved = a.machines.machine_id_in(a.uid);
+    REQUIRE(moved);
+    CHECK(*moved != "laptop");
+    CHECK_FALSE(a.machines.moving_from(a.uid));
+    auto* held = a.node->library(a.uid);
+    REQUIRE(held != nullptr);
+    CHECK(held->machine() == *moved);
+    {
+        const auto list = seventhslide::sync::read_members(held->store(), a.uid);
+        REQUIRE(list.find(*moved) != nullptr);
+        CHECK_FALSE(list.find(*moved)->removed);
+    }
+    // Not taken: as it was, and apart.
+    a.apart = 0;
+    held->sync_now();
+    REQUIRE(wait_until([&] { return a.apart > 0 && !held->busy(); }));
+    CHECK(held->report().apart);
+    CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 1);
+
+    a.after_move = nullptr;
+    const auto again = a.refresh(std::nullopt);
+    CHECK(again.problem.empty());
+    CHECK(a.laptop.store.sequences(Numbered::Members, *moved).size() == 1);
+    a.check_taken(*moved);
+}
+
+TEST_CASE("A snapshot nothing here bears out, come while a library is apart, is not the one it is taken as",
+          "[librarysync][apart]")
+{
+    ApartLaptop a;
+    // As the church's, without its songs, from a higher machine id, and
+    // claiming more of the church's files than there are.
+    const auto church = a.church.store.snapshots().back();
+    auto snapshot = seventhslide::test::read_snapshot(a.laptop.store, church);
+    std::erase_if(snapshot.records, [](const auto& r) { return r.table == "songs"; });
+    snapshot.machine = "zz";
+    snapshot.files["church"] += 100;
+    // A computer the list does not know said it has as many: its word counts
+    // for nothing. The church's, as before, does.
+    const auto progress = seventhslide::library::sync_root(a.laptop.root) / "progress.json";
+    auto said = nlohmann::json::parse(std::ifstream(progress));
+    said["stranger"] = {{"applied", snapshot.files}, {"at", seventhslide::sync::now_utc()}};
+    std::ofstream(progress) << said.dump();
+    a.held_apart();
+    seventhslide::test::write_snapshot(a.laptop.store, {"zz", church.files + 100}, snapshot, SigningKey::generate());
+    const auto done = a.refresh(std::nullopt);
+    CHECK(done.problem.empty());
+    const auto moved = a.machines.machine_id_in(a.uid);
+    REQUIRE(moved);
+    a.check_taken(*moved);
+}
+
+TEST_CASE("A copy of a synced library made under an earlier machine id of this computer is not held", "[librarysync][apart]")
+{
+    // This computer moved from the laptop's id to another, and no move is
+    // under way: the old copy, sending as the laptop's id still, is refused.
+    ApartLaptop a;
+    REQUIRE(a.machines.set_machine_id_in(a.uid, "laptop-2"));
+    CHECK(a.node->hold(a.uid, a.laptop.root) == nullptr);
+    CHECK(a.machines.machine_id_in(a.uid) == "laptop-2");
+    // Nor with a move under way from another id.
+    REQUIRE(a.machines.start_move_in(a.uid, "office", "laptop-2"));
+    CHECK(a.node->hold(a.uid, a.laptop.root) == nullptr);
+}
+
+TEST_CASE("A library apart is taken only once the newest snapshot is all here: before, it does not move",
+          "[librarysync][apart]")
+{
+    ApartLaptop a;
+    a.held_apart();
+    const auto newest = a.church.store.snapshots().back();
+    const auto index = seventhslide::test::read_index(a.laptop.store, newest);
+    REQUIRE_FALSE(index.parts.empty());
+    a.laptop.store.set_aside_part(index.parts.front().sha256);
+    const auto done = a.refresh(std::nullopt);
+    CHECK_FALSE(done.problem.empty());
+    CHECK_FALSE(done.held_again);
+    CHECK(a.machines.machine_id_in(a.uid) == "laptop");
+    CHECK_FALSE(a.machines.moving_from(a.uid));
+    CHECK(a.laptop.store.machines(Numbered::Members).size() == 2);
+    CHECK_FALSE(seventhslide::sync::read_members(a.laptop.store, a.uid).find("laptop")->removed);
+}
+
+TEST_CASE("A library let go of while it is being taken as the others have it says so, and is taken when held again",
+          "[librarysync][apart]")
+{
+    ApartLaptop a;
+    a.held_apart();
+    std::optional<seventhslide::link::SyncNode::Refreshed> done;
+    a.node->refresh(a.uid, a.dir.path / "copy",
+                    [&](const seventhslide::link::SyncNode::Refreshed& out) { done = out; });
+    CHECK(a.node->refreshing(a.uid));
+    a.node->let_go(a.uid);
+    REQUIRE(done);
+    CHECK_FALSE(done->problem.empty());
+    CHECK_FALSE(done->held_again);
+    CHECK_FALSE(a.node->refreshing(a.uid));
+    CHECK(a.node->library(a.uid) == nullptr);
+
+    a.held_apart();
+    const auto again = a.refresh(std::nullopt);
+    CHECK(again.problem.empty());
+    const auto moved = a.machines.machine_id_in(a.uid);
+    REQUIRE(moved);
+    a.check_taken(*moved);
+}
+
+TEST_CASE("A library apart whose newest snapshot holds a record it cannot take is not taken, and does not move",
+          "[librarysync][apart]")
+{
+    ApartLaptop a;
+    // As the church's, but for a song with a field no library has, and from
+    // a higher machine id: the newest.
+    const auto church = a.church.store.snapshots().back();
+    auto snapshot = seventhslide::test::read_snapshot(a.laptop.store, church);
+    const auto song = std::ranges::find_if(snapshot.records, [](const auto& r) { return r.table == "songs" && r.document; });
+    REQUIRE(song != snapshot.records.end());
+    (*song->document)["no_such_field"] = 1;
+    snapshot.machine = "zz";
+    const seventhslide::sync::SnapshotName bad{"zz", church.files};
+    seventhslide::test::write_snapshot(a.laptop.store, bad, snapshot, SigningKey::generate());
+    auto* held = a.held_apart();
+    const auto done = a.refresh(std::nullopt);
+    CHECK_FALSE(done.problem.empty());
+    CHECK_FALSE(done.held_again);
+    CHECK(a.machines.machine_id_in(a.uid) == "laptop");
+    CHECK_FALSE(a.machines.moving_from(a.uid));
+    CHECK(a.laptop.store.machines(Numbered::Members).size() == 2);
+    CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 1);
+    held = a.node->library(a.uid);
+    REQUIRE(held != nullptr);
+    a.apart = 0;
+    held->sync_now();
+    REQUIRE(wait_until([&] { return a.apart > 0 && !held->busy(); }));
+    CHECK(held->report().apart);
+}
+
+TEST_CASE("A problem syncing a library apart leaves it apart", "[librarysync][apart]")
+{
+    ApartLaptop a;
+    auto* held = a.held_apart();
+    // The newest snapshot, of a newer SeventhSlide's, cannot be read: a
+    // problem until it goes.
+    const seventhslide::sync::SnapshotName newer{"zz", 1000};
+    a.laptop.store.write_snapshot(newer, R"({"format":999}
+{})");
+    held->sync_now();
+    REQUIRE(wait_until([&] { return !held->report().problem.empty() && !held->busy(); }));
+    CHECK(held->report().apart);
+    REQUIRE(a.laptop.store.remove_snapshot(newer));
+    held->sync_now();
+    REQUIRE(wait_until([&] { return held->report().problem.empty() && !held->busy(); }));
+    CHECK(held->report().apart);
 }

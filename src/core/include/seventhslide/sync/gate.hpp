@@ -19,14 +19,26 @@
 // to be kept and passed on: the engine says this computer is too old to apply
 // it, and the computers that can read it whole did when they took it.
 //
+// A snapshot's index is let in when it counts the change files only of
+// computers the list knows of (``NotYet`` until it does). How many of each it
+// counts cannot be checked here: its writer may have let go of every one, and
+// so may every computer it reached. The engine catches up from it, or takes
+// it as the others carrying on, only as far as what else is known bears its
+// counts out (``sync::attested``, ``SyncEngine::newest_attested``); letting
+// old files go, writing a snapshot and joining still go by the counts it
+// claims. Until those counts are checked here, an editor that lies both in
+// its snapshot and in what it says it applied, or claims too few, is
+// believed: the copy kept before a library is taken afresh is the safeguard.
+//
 // A snapshot's index is signed; its parts are not. A part is let in when it
 // is what an index let in names, by its hash (``snapshot_part``), and is read
 // whole too, but for one of a newer format, which its hash alone lets in.
 //
 // A member list entry is let in when it is genuine: signed by the computer
-// it is from (a joining one by the key the entry gives). Whether it counts
-// is the list's to resolve (``read_members``), the same on every computer;
-// the gate does not judge it by the list as this computer has it now.
+// it is from (a joining or moving one by the key the entry gives). Whether
+// it counts is the list's to resolve (``read_members``), the same on every
+// computer; the gate does not judge it by the list as this computer has it
+// now.
 //
 // A shared log entry (``shared_log.hpp``) is let in when its writer signed
 // it and is an editor on the list now, under that machine id or another it
@@ -72,7 +84,10 @@ struct NotYet : std::runtime_error {
 
 /// How far other computers built on each computer's change files: for each
 /// computer, the highest of its change files that a change file of another
-/// computer, or a snapshot by another, in the store was made on top of.
+/// computer, or a snapshot by another, in the store was made on top of. Only
+/// a file that counts by the member list alone vouches (``may_have_written``),
+/// and a snapshot by a computer that may write one: files left over past what
+/// the list keeps of two computers off it never keep each other counting.
 /// Reading is ``refresh``'s alone, each file's label once, and may take a
 /// while (a store holds many files): it runs off the window's thread, so a
 /// gate asking ``up_to`` on any thread reads nothing.
@@ -89,11 +104,20 @@ public:
     void stored(std::string_view machine, std::int64_t sequence);
     void stored(const SnapshotName& name);
 
-    /// As of the last refresh; 0 when none was.
-    [[nodiscard]] std::int64_t up_to(std::string_view machine) const;
+    /// By ``list``, as of the last refresh; 0 when none was.
+    [[nodiscard]] std::int64_t up_to(std::string_view machine, const Members& list) const;
 
 private:
-    using Found = std::map<std::string, std::int64_t>;
+    /// What one file or snapshot was made on top of, by computer.
+    using Seen = std::map<std::string, std::int64_t>;
+    /// What a computer's files and snapshots were made on top of.
+    struct Writer {
+        /// By file.
+        std::map<std::int64_t, Seen> files;
+        /// The highest of all its snapshots'.
+        Seen snapshots;
+    };
+    using Found = std::map<std::string, Writer>;
     /// What the files not read yet vouch for, into ``found``.
     void read_new(Found& found);
     /// What change file ``sequence`` of ``machine``, or snapshot ``name``,
@@ -101,7 +125,7 @@ private:
     void read_change(const std::string& machine, std::int64_t sequence, Found& found);
     void read_snapshot(const SnapshotName& name, Found& found);
     /// ``found`` into what ``up_to`` answers.
-    void take(const Found& found);
+    void take(Found& found);
 
     SyncStore& store_;
     /// One refresh at a time; it alone touches ``read_`` and
@@ -110,7 +134,7 @@ private:
     std::set<std::pair<std::string, std::int64_t>> read_;
     std::set<std::pair<std::string, std::int64_t>> read_snapshots_;
     mutable std::mutex mu_;
-    std::map<std::string, std::int64_t> up_to_;
+    Found writers_;
 };
 
 class Gate {
