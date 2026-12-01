@@ -55,6 +55,7 @@ add_library(seventhslide_core STATIC
     music/transpose.cpp
 
     crypto/encoding.cpp
+    crypto/minisign.cpp
     crypto/password_box.cpp
     crypto/random.cpp
     crypto/sha256.cpp
