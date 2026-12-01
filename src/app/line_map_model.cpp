@@ -1,5 +1,7 @@
 #include "line_map_model.hpp"
 
+#include <seventhslide/parse/lyrics_blocks.hpp>
+
 #include <algorithm>
 
 #include <QRegularExpression>
@@ -86,6 +88,64 @@ bool LineMapModel::line_is_visible(int line) const
     return false;
 }
 
+std::vector<int> LineMapModel::count_section_starts() const
+{
+    const auto& stack = shown();
+    if (stack.image_mode_active()) {
+        return {};
+    }
+    const auto& player = stack.player();
+    const auto rows = static_cast<std::size_t>(std::max(0, player.total_lines()));
+    // Each line's verse-order entry, alike on every output: a line split
+    // into parts keeps its verse's, and a chorus sung twice running is two.
+    // A Bible passage has none, and its verse's lines share a label.
+    const auto& outputs = stack.last_build().outputs;
+    const auto* sections = !outputs.empty() && outputs.front().verse_indices.size() >= rows
+                               ? &outputs.front() : nullptr;
+    const auto& labels = player.all_line_labels();
+    const auto differs = [&](std::size_t row) {
+        if (sections != nullptr) {
+            const int a = sections->verse_indices[row - 1];
+            const int b = sections->verse_indices[row];
+            if (a == b) {
+                return false;
+            }
+            const auto& codes = sections->verse_codes;
+            const auto in_codes = [&codes](int i) {
+                return i >= 0 && static_cast<std::size_t>(i) < codes.size();
+            };
+            // A verse's lettered sections (v1a, v1b) are one verse, as the
+            // layout keeps them.
+            return !(in_codes(a) && in_codes(b)
+                     && parse::same_verse_sections(codes[static_cast<std::size_t>(a)],
+                                                   codes[static_cast<std::size_t>(b)]));
+        }
+        return row < labels.size() && labels[row] != labels[row - 1];
+    };
+    std::vector<int> starts(rows, 0);
+    for (std::size_t row = 1; row < rows; ++row) {
+        starts[row] = starts[row - 1] + (differs(row) ? 1 : 0);
+    }
+    return starts;
+}
+
+bool LineMapModel::starts_section(int row) const
+{
+    if (row < 0 || static_cast<std::size_t>(row) >= section_starts_.size()) {
+        return false;
+    }
+    const auto r = static_cast<std::size_t>(row);
+    return row == 0 || section_starts_[r] != section_starts_[r - 1];
+}
+
+int LineMapModel::sectionStartsThrough(int row) const
+{
+    if (row < 0 || section_starts_.empty()) {
+        return 0;
+    }
+    return section_starts_[std::min(static_cast<std::size_t>(row), section_starts_.size() - 1)];
+}
+
 int LineMapModel::next_change_line() const
 {
     const auto next = shown().player().find_next_change_line(
@@ -121,6 +181,9 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
             return false;
         case IsNextRole:
             return row == pl.index + 1;
+        case SectionStartRole:
+        case SectionEndRole:
+            return false;
         default:
             return {};
         }
@@ -159,6 +222,10 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
         return player.steps_at(row);
     case CurrentStepRole:
         return row == player.line_cursor() ? player.step() : -1;
+    case SectionStartRole:
+        return starts_section(row);
+    case SectionEndRole:
+        return row == player.total_lines() - 1 || starts_section(row + 1);
     default:
         return {};
     }
@@ -176,6 +243,8 @@ QHash<int, QByteArray> LineMapModel::roleNames() const
         {RichTextRole, "richText"},
         {StepsRole, "steps"},
         {CurrentStepRole, "currentStep"},
+        {SectionStartRole, "sectionStart"},
+        {SectionEndRole, "sectionEnd"},
     };
 }
 
@@ -236,6 +305,7 @@ void LineMapModel::reload()
 {
     next_line_ = shown().image_mode_active() ? -1 : next_change_line();
     flagged_ = flagged_rows();
+    section_starts_ = count_section_starts();
     // The same lines (an edit elsewhere in the library, another computer's
     // sync): read again where they are, and the list stays where it is.
     const auto& stack = shown();

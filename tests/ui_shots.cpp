@@ -881,6 +881,44 @@ std::vector<Scene> scenes()
                      ui.dock_layout()->movePanel(QStringLiteral("outputs"), QStringLiteral("left"),
                                                  QStringLiteral("library"));
                  }});
+    // Verse starts in the Controller: a hymn of three verses with its chorus
+    // after each, live on a chorus's last line (the next a verse's first)
+    // and on a verse's first line, in each look ``verseMarks`` tries.
+    for (const char* marks : {"", "bold", "heavy", "once", "gap"}) {
+        for (const int line : {7, 8}) {
+            const std::string name = std::string("verse_marks_") + (*marks ? marks : "today")
+                                     + "_line" + std::to_string(line);
+            s.push_back({name, [marks, line](F& facade, OperatorUi& ui, const L&) {
+                             seventhslide::model::Song hymn;
+                             hymn.title = "Blessed Assurance";
+                             hymn.lyrics =
+                                 "---[Verse:1]---\nBlessed assurance, Jesus is mine!\n"
+                                 "O what a foretaste of glory divine!\n"
+                                 "Heir of salvation, purchase of God,\n"
+                                 "Born of His Spirit, washed in His blood.\n\n"
+                                 "---[Chorus:1]---\nThis is my story, this is my song,\n"
+                                 "Praising my Savior all the day long;\n"
+                                 "This is my story, this is my song,\n"
+                                 "Praising my Savior all the day long.\n\n"
+                                 "---[Verse:2]---\nPerfect submission, perfect delight,\n"
+                                 "Visions of rapture now burst on my sight;\n"
+                                 "Angels descending bring from above\n"
+                                 "Echoes of mercy, whispers of love.\n\n"
+                                 "---[Verse:3]---\nPerfect submission, all is at rest,\n"
+                                 "I in my Savior am happy and blest,\n"
+                                 "Watching and waiting, looking above,\n"
+                                 "Filled with His goodness, lost in His love.\n";
+                             hymn.verse_order = "v1 c1 v2 c1 v3 c1";
+                             // Set before the song comes, so the list is placed
+                             // with the gaps it has.
+                             QQuickItem* well = seventhslide::test::program_well(ui.window());
+                             REQUIRE(well != nullptr);
+                             REQUIRE(well->setProperty("verseMarks", QString::fromLatin1(marks)));
+                             facade.live()->play_song(hymn, seventhslide::session::Land::Live);
+                             REQUIRE(facade.program()->jumpToLine(line));
+                         }, 1600, 1000});
+        }
+    }
     // A stack with Preview on: one song live, the next cued beside it, and
     // Transition between them.
     s.push_back({"main_preview", [](F& facade, OperatorUi&, const L&) {

@@ -263,6 +263,66 @@ TEST_CASE("LineMapModel: long labels are truncated for the list column", "[app][
     }
 }
 
+TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line", "[app][line_map]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    facade.set_outputs({make_main()});
+
+    // The chorus sung twice running is two sections, though its lines and
+    // label are the same both times.
+    Song song;
+    song.title = "Sections";
+    song.lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\nD\n\n---[Verse:2]---\nE\nF";
+    song.verse_order = "v1 c1 c1 v2";
+    facade.live()->play_song(std::move(song));
+    auto* map = facade.program()->lines();
+    REQUIRE(map->rowCount() == 8);
+
+    for (int row = 0; row < 8; ++row) {
+        INFO("row " << row);
+        CHECK(role_bool(*map, row, LineMapModel::SectionStartRole) == (row % 2 == 0));
+        CHECK(role_bool(*map, row, LineMapModel::SectionEndRole) == (row % 2 == 1));
+        // The gaps down to the row: one above each start but the first.
+        CHECK(map->sectionStartsThrough(row) == row / 2);
+    }
+    CHECK(map->sectionStartsThrough(-1) == 0);
+    CHECK(map->sectionStartsThrough(100) == 3);
+}
+
+TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][line_map]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    facade.set_outputs({make_main()});
+
+    // Far too long for one slide: its parts are rows of their own, labelled
+    // apart ("V1 (1/3)"), but they are still verse 1.
+    std::string longest;
+    for (int i = 0; i < 400; ++i) {
+        longest += "word ";
+    }
+    Song song;
+    song.title = "Split";
+    song.lyrics = "---[Verse:1]---\nFirst\n" + longest + "\nLast\n\n---[Verse:2]---\nAfter";
+    song.verse_order = "v1 v2";
+    facade.live()->play_song(std::move(song));
+    auto* map = facade.program()->lines();
+    const int rows = map->rowCount();
+    REQUIRE(rows > 4);
+
+    int starts = 0;
+    for (int row = 0; row < rows; ++row) {
+        starts += role_bool(*map, row, LineMapModel::SectionStartRole) ? 1 : 0;
+    }
+    CHECK(starts == 2);
+    CHECK(role_bool(*map, 0, LineMapModel::SectionStartRole));
+    CHECK(role_bool(*map, rows - 1, LineMapModel::SectionStartRole));
+    CHECK(role_bool(*map, rows - 2, LineMapModel::SectionEndRole));
+    CHECK_FALSE(role_bool(*map, 1, LineMapModel::SectionEndRole));
+    CHECK(map->sectionStartsThrough(rows - 2) == 0);
+}
+
 TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities", "[app][line_map]")
 {
     seventhslide::test::ensure_qt_application();
@@ -327,6 +387,12 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
     REQUIRE(role_bool(*map, 1, LineMapModel::IsCurrentRole));
     REQUIRE(role_bool(*map, 2, LineMapModel::IsNextRole));
     REQUIRE_FALSE(role_bool(*map, 1, LineMapModel::IsNextRole));
+
+    // Pictures are numbered, not grouped: none starts a section.
+    for (int row = 0; row < map->rowCount(); ++row) {
+        CHECK_FALSE(role_bool(*map, row, LineMapModel::SectionStartRole));
+    }
+    CHECK(map->sectionStartsThrough(map->rowCount() - 1) == 0);
 
     // Only one image is on screen at a time, so nothing is ever "also visible".
     for (int row = 0; row < map->rowCount(); ++row) {
