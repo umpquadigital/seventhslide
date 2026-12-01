@@ -7,6 +7,7 @@
 // English names the reference parser knows.
 
 #include "bible_readers.hpp"
+#include "xml_text_internal.hpp"
 
 #include <seventhslide/parse/xml_safe.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -157,23 +158,6 @@ constexpr std::array<std::string_view, 21> k_closing_punct{
     return {};
 }
 
-// All the text in ``node``, markup and all (``King James <hi>Version</hi>``).
-[[nodiscard]] std::string all_text(pugi::xml_node node)
-{
-    struct Collect : pugi::xml_tree_walker {
-        std::string text;
-        bool for_each(pugi::xml_node& n) override
-        {
-            if (n.type() == pugi::node_pcdata || n.type() == pugi::node_cdata) {
-                text += n.value();
-            }
-            return true;
-        }
-    } collect;
-    node.traverse(collect);
-    return util::collapse_ws(collect.text);
-}
-
 // The title and rights of the header's ``work`` that the text names
 // (``osisIDWork``), else of its first.
 void read_header(pugi::xml_node osis_text, ParsedBible& out)
@@ -193,11 +177,11 @@ void read_header(pugi::xml_node osis_text, ParsedBible& out)
             break;
         }
     }
-    out.name = all_text(child_named(work, "title"));
+    out.name = util::collapse_ws(xml_text(child_named(work, "title")));
     if (out.name.empty()) {
         out.name = work_id.empty() ? "Unknown Bible" : std::string(work_id);
     }
-    out.copyright = all_text(child_named(work, "rights"));
+    out.copyright = util::collapse_ws(xml_text(child_named(work, "rights")));
 }
 
 // Elements whose text is not verse text, though verse markers in them count.

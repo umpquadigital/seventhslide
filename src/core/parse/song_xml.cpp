@@ -1,6 +1,7 @@
 #include <seventhslide/parse/song_xml.hpp>
 
 #include "song_readers.hpp"
+#include "xml_text_internal.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/transpose.hpp>
@@ -124,21 +125,6 @@ void append_text(std::string& out, std::string_view text, bool fold_line_ends)
     }
 }
 
-[[nodiscard]] std::string text_of(pugi::xml_node node)
-{
-    std::string out;
-    const auto walk = [&](auto&& self, pugi::xml_node n) -> void {
-        if (n.type() == pugi::node_pcdata || n.type() == pugi::node_cdata) {
-            out += n.value();
-        }
-        for (pugi::xml_node c = n.first_child(); c; c = c.next_sibling()) {
-            self(self, c);
-        }
-    };
-    walk(walk, node);
-    return util::collapse_ws(out);
-}
-
 /// Emit descendants with **local** element names (no xmlns / prefixes).
 /// Default-xmlns OpenLyrics files would otherwise serialize ``<b>`` as ``ns0:b``, which the
 /// allowlist then escapes. Local names keep ``<b>/<i>/<u>`` importable.
@@ -161,7 +147,7 @@ void append_inner_xml(pugi::xml_node node, std::string& out, const InlineRead& r
         const auto name = xml_local_name(child.name());
         if (util::iequals(name, "comment")) {
             if (read.notes != nullptr) {
-                if (auto note = text_of(child); !note.empty()) {
+                if (auto note = util::collapse_ws(xml_text(child)); !note.empty()) {
                     read.notes->push_back(std::move(note));
                 }
             }
@@ -372,17 +358,7 @@ void collect_by_local_name(pugi::xml_node root,
         }
     } else {
         // Flattened text fallback.
-        std::string flat;
-        const auto walk = [&](auto&& self, pugi::xml_node n) -> void {
-            if (n.type() == pugi::node_pcdata || n.type() == pugi::node_cdata) {
-                flat += n.value();
-            }
-            for (pugi::xml_node c = n.first_child(); c; c = c.next_sibling()) {
-                self(self, c);
-            }
-        };
-        walk(walk, v_node);
-        flat = util::trim(flat);
+        const auto flat = util::trim(xml_text(v_node));
         if (!flat.empty()) {
             lines.push_back(util::trim(model::normalize_imported_markup(flat)));
         }
