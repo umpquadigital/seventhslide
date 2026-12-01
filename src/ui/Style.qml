@@ -208,7 +208,7 @@ QtObject {
     /// ``shadow``). It is what sets the window apart from the one below, since
     /// the screen dims only once; it is meant to be seen, not noticed.
     readonly property real shadowSoftness: 11
-    readonly property real shadowStrength: 0.33
+    readonly property real shadowStrength: 0.22
     /// Overlay stacking, bottom to top. A settings sheet (Output, Song, App,
     /// Services) sits under the freeform editor, which can open over one; a
     /// theme picker opens from either; a modal confirms over all of them.
