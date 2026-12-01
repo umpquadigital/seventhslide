@@ -643,6 +643,75 @@ TEST_CASE("RemoteServer: a signed-in socket stays open past its token once the P
     CHECK(client.state() == QAbstractSocket::ConnectedState);
 }
 
+namespace {
+
+/// A socket signed in with ``pin`` on ``fx``, greeted; its token in
+/// ``token``.
+void open_signed_in(Fixture& fx, QWebSocket& client, const QString& pin, std::string& token)
+{
+    int status = 0;
+    const QByteArray body = http_post_json(
+        fx.base() + "/api/auth", QByteArray(R"({"pin":")") + pin.toUtf8() + R"("})", &status);
+    REQUIRE(status == 200);
+    token = nlohmann::json::parse(body.toStdString()).at("token").get<std::string>();
+    bool greeted = false;
+    QObject::connect(&client, &QWebSocket::textMessageReceived, [&greeted](const QString& text) {
+        greeted = greeted || nlohmann::json::parse(text.toStdString()).at("type") == "snapshot";
+    });
+    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws?token=%2")
+                         .arg(fx.server.port())
+                         .arg(QString::fromStdString(token))));
+    REQUIRE(wait_until([&greeted] { return greeted; }));
+}
+
+} // namespace
+
+TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devices connected",
+          "[remote][R4]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("4321")));
+    QWebSocket client;
+    std::string token;
+    open_signed_in(fx, client, QStringLiteral("4321"), token);
+
+    // As each save of the settings does, with or without the spaces the
+    // field trims.
+    fx.server.set_pin(QStringLiteral("4321"));
+    fx.server.set_pin(QStringLiteral(" 4321 "));
+    // Time for a close to arrive, which must not.
+    run_events_for(500);
+    CHECK(client.state() == QAbstractSocket::ConnectedState);
+    CHECK(fx.server.client_count() == 1);
+    int status = 0;
+    http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
+    CHECK(status == 200);
+}
+
+TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote][R4]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("4321")));
+    QWebSocket first;
+    QWebSocket second;
+    std::string token;
+    open_signed_in(fx, first, QStringLiteral("4321"), token);
+    open_signed_in(fx, second, QStringLiteral("4321"), token);
+    REQUIRE(fx.server.client_count() == 2);
+
+    fx.server.set_pin(QStringLiteral("8765"));
+    REQUIRE(wait_until([&] {
+        return first.state() == QAbstractSocket::UnconnectedState
+               && second.state() == QAbstractSocket::UnconnectedState;
+    }));
+    CHECK(wait_until([&fx] { return fx.server.client_count() == 0; }));
+    int status = 0;
+    http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
+    CHECK(status == 401);
+}
+
 TEST_CASE("RemoteServer: with no PIN the library is readable", "[remote][R8]")
 {
     seventhslide::test::ensure_qt_application();
