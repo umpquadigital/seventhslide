@@ -466,10 +466,6 @@ QtObject {
     readonly property color thumbNext: "#0e8a0e"
     /// The rule after an idle line's label.
     readonly property color lineRuleIdle: "#2a2a2a"
-    /// The bracket down a section's lines, where only its first is labelled.
-    readonly property color lineSectionBracket: "#4a4a4a"
-    /// The same over the live line.
-    readonly property color lineSectionBracketLive: Qt.rgba(1, 1, 1, 0.45)
     /// A selected cue row.
     readonly property color cueRowSel: "#2a2a2a"
     readonly property color cueRowSelHover: "#333333"

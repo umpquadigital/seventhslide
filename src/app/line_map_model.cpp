@@ -88,7 +88,7 @@ bool LineMapModel::line_is_visible(int line) const
     return false;
 }
 
-std::vector<int> LineMapModel::count_section_starts() const
+std::vector<bool> LineMapModel::find_section_starts() const
 {
     const auto& stack = shown();
     if (stack.image_mode_active()) {
@@ -122,28 +122,14 @@ std::vector<int> LineMapModel::count_section_starts() const
         }
         return row < labels.size() && labels[row] != labels[row - 1];
     };
-    std::vector<int> starts(rows, 0);
+    std::vector<bool> starts(rows, false);
+    if (rows > 0) {
+        starts[0] = true;
+    }
     for (std::size_t row = 1; row < rows; ++row) {
-        starts[row] = starts[row - 1] + (differs(row) ? 1 : 0);
+        starts[row] = differs(row);
     }
     return starts;
-}
-
-bool LineMapModel::starts_section(int row) const
-{
-    if (row < 0 || static_cast<std::size_t>(row) >= section_starts_.size()) {
-        return false;
-    }
-    const auto r = static_cast<std::size_t>(row);
-    return row == 0 || section_starts_[r] != section_starts_[r - 1];
-}
-
-int LineMapModel::sectionStartsThrough(int row) const
-{
-    if (row < 0 || section_starts_.empty()) {
-        return 0;
-    }
-    return section_starts_[std::min(static_cast<std::size_t>(row), section_starts_.size() - 1)];
 }
 
 int LineMapModel::next_change_line() const
@@ -182,7 +168,6 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
         case IsNextRole:
             return row == pl.index + 1;
         case SectionStartRole:
-        case SectionEndRole:
             return false;
         default:
             return {};
@@ -223,9 +208,8 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
     case CurrentStepRole:
         return row == player.line_cursor() ? player.step() : -1;
     case SectionStartRole:
-        return starts_section(row);
-    case SectionEndRole:
-        return row == player.total_lines() - 1 || starts_section(row + 1);
+        return static_cast<std::size_t>(row) < section_starts_.size()
+               && section_starts_[static_cast<std::size_t>(row)];
     default:
         return {};
     }
@@ -244,7 +228,6 @@ QHash<int, QByteArray> LineMapModel::roleNames() const
         {StepsRole, "steps"},
         {CurrentStepRole, "currentStep"},
         {SectionStartRole, "sectionStart"},
-        {SectionEndRole, "sectionEnd"},
     };
 }
 
@@ -305,7 +288,7 @@ void LineMapModel::reload()
 {
     next_line_ = shown().image_mode_active() ? -1 : next_change_line();
     flagged_ = flagged_rows();
-    section_starts_ = count_section_starts();
+    section_starts_ = find_section_starts();
     // The same lines (an edit elsewhere in the library, another computer's
     // sync): read again where they are, and the list stays where it is.
     const auto& stack = shown();
