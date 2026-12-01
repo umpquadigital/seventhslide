@@ -975,6 +975,20 @@ is `NDI_CONFIG_DIR`, the NDI runtime's only way to find its configuration,
 which `render/ndi_runtime` writes only when its value must change, just
 before the runtime loads.
 
+## CI and third-party code
+
+- A workflow step names an action from outside this repository by the
+  40-character commit it runs, with its version in a comment
+  (`uses: actions/checkout@<commit> # v4.4.0`), in the workflows and in the
+  local actions under `.github/actions` alike. A tag or branch can be moved
+  to other code; a commit cannot. Find a version's commit with
+  `git ls-remote --tags https://github.com/<owner>/<repo> <tag> '<tag>^{}'`
+  (the `^{}` line, when there is one, is the commit).
+- Every workflow has a top-level `permissions: contents: read`. A job that
+  needs more (the release job writes the release) grants it on itself.
+
+`tools/actions_pinned.py`, which CI runs, checks both.
+
 ## clang-tidy
 
 CI runs clang-tidy (`docs/BUILDING.md`, "CI") with the two checks that
