@@ -14,8 +14,9 @@
 // Nothing from the reply reaches the user unchecked. Every link kept points
 // under the repository's own releases on github.com (``is_release_url``),
 // and the release notes are shown as plain text in blocks (``notes_blocks``),
-// never as Markdown or HTML. Each file keeps the SHA-256 digest GitHub reports for
-// it, which a download must match before it is used.
+// never as Markdown or HTML. The reply proves nothing about the files: a
+// file's digest is taken only from its release's checksums, signed with the
+// release key (signed_release.hpp).
 //
 // Nothing here opens a connection: the app does, with these.
 //
@@ -68,9 +69,6 @@ struct ReleaseFile {
     /// Its download link, under the repository's releases.
     std::string url;
     std::int64_t size = 0;
-    /// Lower-case hex SHA-256 that GitHub reports for the file; empty when
-    /// it reported none, and then the file is not downloaded by the app.
-    std::string sha256;
 
     [[nodiscard]] bool operator==(const ReleaseFile&) const = default;
 };

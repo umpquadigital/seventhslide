@@ -4,6 +4,7 @@
 
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/platform/paths.hpp>
+#include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/version.hpp>
 
 #include <QCoreApplication>
@@ -16,6 +17,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <system_error>
 #include <utility>
 
@@ -94,7 +96,8 @@ update::Repository AppUpdater::repository()
 AppUpdater::AppUpdater(QObject* parent)
     : QObject(parent)
     , package_file_(package_file())
-    , checks_(update_check_enabled())
+    , key_(update::release_key())
+    , checks_(update_check_enabled() && key_.has_value())
     , releases_url_(QString::fromLatin1(k_releases_url))
     , program_(QCoreApplication::applicationFilePath())
 {
@@ -160,6 +163,17 @@ void AppUpdater::set_build(update::Version running, std::string package_file, bo
 void AppUpdater::set_download_dir(std::filesystem::path dir)
 {
     download_dir_ = std::move(dir);
+}
+
+void AppUpdater::set_release_key(std::optional<crypto::MinisignKey> key)
+{
+    key_ = std::move(key);
+}
+
+void AppUpdater::set_transfer_timeout(std::chrono::milliseconds timeout)
+{
+    list_timeout_ = timeout;
+    download_timeout_ = timeout;
 }
 
 std::filesystem::path AppUpdater::download_dir() const
@@ -255,8 +269,18 @@ QDateTime AppUpdater::lastChecked() const
 
 void AppUpdater::reconsider()
 {
-    const update::Release* offer = update::release_to_offer(releases_, channel_value(), running_);
-    offer_ = offer != nullptr ? std::optional<update::Release>(*offer) : std::nullopt;
+    std::vector<update::Release> releases;
+    releases.reserve(releases_.size());
+    for (const Signed& release : releases_) {
+        releases.push_back(release.release);
+    }
+    const update::Release* offer = update::release_to_offer(releases, channel_value(), running_);
+    offer_.reset();
+    offer_checksums_.clear();
+    if (offer != nullptr) {
+        offer_ = *offer;
+        offer_checksums_ = releases_[static_cast<std::size_t>(offer - releases.data())].checksums;
+    }
     notes_ = offer_ ? notes_list(*offer_) : QVariantList{};
 }
 
@@ -276,7 +300,7 @@ const update::ReleaseFile* AppUpdater::own_file() const
         return nullptr;
     }
     const update::ReleaseFile* file = offer_->file(package_file_);
-    return file != nullptr && !file->sha256.empty() ? file : nullptr;
+    return file != nullptr && offer_checksums_.contains(package_file_) ? file : nullptr;
 }
 
 bool AppUpdater::canDownload() const
@@ -353,8 +377,9 @@ void AppUpdater::fetch_releases()
     // The API answers from where it was asked.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::SameOriginRedirectPolicy);
-    request.setTransferTimeout(30'000);
-    QNetworkReply* reply = network().get(request);
+    // Thirty releases with their notes; far less than this.
+    constexpr qint64 k_max_list_bytes = 8LL * 1024 * 1024;
+    QNetworkReply* reply = get_small(network(), request, k_max_list_bytes, list_timeout_);
     reply_ = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply] { on_releases(reply); });
     report(true, tr("Checking for updates…"));
@@ -390,10 +415,128 @@ void AppUpdater::on_releases(QNetworkReply* reply)
         fail(tr("GitHub’s list of releases could not be read."));
         return;
     }
-    releases_ = std::move(*releases);
+    // The newest release on each channel that is newer than this one: what
+    // either channel could offer.
+    Check check;
+    check.listed = std::move(*releases);
+    for (const update::Channel channel : {update::Channel::stable, update::Channel::beta}) {
+        const update::Release* newer = update::release_to_offer(check.listed, channel, running_);
+        if (newer != nullptr
+            && std::none_of(check.to_verify.begin(), check.to_verify.end(),
+                            [newer](const update::Release& r) { return r.tag == newer->tag; })) {
+            check.to_verify.push_back(*newer);
+        }
+    }
+    check_ = std::move(check);
+    verify_next();
+}
+
+void AppUpdater::fail_check(const QString& message)
+{
+    check_.reset();
+    report(false, message);
+    emit checked(false, message);
+}
+
+void AppUpdater::fetch_release_file(const update::Release& release, std::string_view name,
+                                    void (AppUpdater::*then)(QNetworkReply*))
+{
+    const update::ReleaseFile* file = release.file(name);
+    // Absent files are refused before this is asked.
+    const QUrl url = download_base_.isEmpty()
+                         ? QUrl(from_std(file->url))
+                         : download_base_.resolved(
+                               QUrl(from_std(release.tag + "/" + std::string(name))));
+    // Release files are sent on from github.com to where they are kept: a
+    // redirect to another host, over HTTPS still (Qt's default policy).
+    constexpr qint64 k_max_bytes = 64 * 1024;
+    QNetworkReply* reply = get_small(network(), github_request(url), k_max_bytes, list_timeout_);
+    reply_ = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, then] {
+        reply->deleteLater();
+        if (reply != reply_ || !check_) {
+            return;
+        }
+        reply_ = nullptr;
+        if (reply->error() != QNetworkReply::NoError) {
+            fail_check(tr("Could not reach GitHub: %1").arg(reply->errorString()));
+            return;
+        }
+        (this->*then)(reply);
+    });
+}
+
+void AppUpdater::verify_next()
+{
+    if (!check_) {
+        return;
+    }
+    if (check_->to_verify.empty()) {
+        finish_check();
+        return;
+    }
+    const update::Release& release = check_->to_verify.front();
+    if (!key_ || release.file(update::k_sums_file) == nullptr
+        || release.file(update::k_sums_signature_file) == nullptr) {
+        // Not signed: not offered.
+        check_->to_verify.erase(check_->to_verify.begin());
+        verify_next();
+        return;
+    }
+    fetch_release_file(release, update::k_sums_signature_file, &AppUpdater::on_signature);
+}
+
+void AppUpdater::on_signature(QNetworkReply* reply)
+{
+    if (!check_) {
+        return;
+    }
+    check_->signature = reply->readAll().toStdString();
+    fetch_release_file(check_->to_verify.front(), update::k_sums_file, &AppUpdater::on_checksums);
+}
+
+void AppUpdater::on_checksums(QNetworkReply* reply)
+{
+    if (!check_) {
+        return;
+    }
+    const QByteArray sums = reply->readAll();
+    update::Release release = std::move(check_->to_verify.front());
+    check_->to_verify.erase(check_->to_verify.begin());
+    if (key_) {
+        auto checksums = update::signed_checksums(
+            std::string_view{sums.constData(), static_cast<std::size_t>(sums.size())},
+            check_->signature, *key_, release.version);
+        if (checksums) {
+            check_->verified.push_back({std::move(release), std::move(*checksums)});
+        }
+    }
+    check_->signature.clear();
+    verify_next();
+}
+
+void AppUpdater::finish_check()
+{
+    if (!check_) {
+        return;
+    }
+    Check done = std::move(*check_);
+    check_.reset();
+    releases_ = std::move(done.verified);
     QSettings().setValue(k_checked_key, QDateTime::currentDateTimeUtc());
     reconsider();
     emit changed();
+    // The newest this channel would offer, signed or not: when it is not
+    // the one offered, it was not signed.
+    const update::Release* newest = update::release_to_offer(done.listed, channel_value(), running_);
+    if (newest != nullptr && (!offer_ || offer_->version != newest->version)) {
+        const QString message = tr("SeventhSlide %1 is on GitHub, but it is not signed with "
+                                   "SeventhSlide’s release key, so it is not offered.")
+                                    .arg(from_std(newest->version.text()));
+        report(false, message);
+        emit checked(false, message);
+        return;
+    }
     const QString message = offer_ ? tr("SeventhSlide %1 is available.").arg(latestVersion())
                                    : tr("SeventhSlide is up to date.");
     report(true, message);
@@ -408,7 +551,7 @@ void AppUpdater::download()
     if (busy() || file == nullptr || !offer_ || downloaded()) {
         return;
     }
-    const Target target{offer_->version, *file};
+    const Target target{offer_->version, *file, offer_checksums_.at(file->name)};
     const std::filesystem::path dir = download_dir();
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
@@ -421,17 +564,18 @@ void AppUpdater::download()
     percent_ = -1;
     // GitHub's link sends the download on to where its files are kept: a
     // redirect to another host, over HTTPS still (Qt's default policy).
-    const QUrl url = download_base_.isEmpty() ? QUrl(from_std(file->url))
-                                              : download_base_.resolved(QUrl(from_std(file->name)));
+    const QUrl url = download_base_.isEmpty()
+                         ? QUrl(from_std(file->url))
+                         : download_base_.resolved(QUrl(from_std(offer_->tag + "/" + file->name)));
     VerifiedDownload::Spec spec;
     spec.request = github_request(url);
     spec.part = dir / (file->name + ".part");
     spec.target = dir / file->name;
-    spec.sha256 = file->sha256;
+    spec.sha256 = target.sha256;
     // More than GitHub said the file holds is not the file.
     spec.max_bytes = file->size;
     // Long enough for a slow network, as long as something keeps arriving.
-    spec.timeout = std::chrono::seconds(60);
+    spec.timeout = download_timeout_;
     download_ = new VerifiedDownload(network(), std::move(spec), this);
     const QString version = from_std(target.version.text());
     connect(download_, &VerifiedDownload::progress, this,
@@ -488,8 +632,8 @@ void AppUpdater::on_download_done(const Target& target, VerifiedDownload::Outcom
             break;
         case Outcome::mismatch:
         case Outcome::saved:
-            message = tr("The download did not match the checksum GitHub published for it, so "
-                         "it was not kept.");
+            message = tr("The download did not match the checksum signed for it, so it was "
+                         "not kept.");
             break;
         }
         progress_ = 0.0;
@@ -517,7 +661,7 @@ void AppUpdater::install()
     const QString version = from_std(target.version.text());
     // The file sat in a folder this user can write to since it was checked,
     // and is about to run as an administrator: check it again.
-    if (crypto::sha256_hex_of_file(downloaded_path_) != target.file.sha256) {
+    if (crypto::sha256_hex_of_file(downloaded_path_) != target.sha256) {
         std::error_code ec;
         std::filesystem::remove(downloaded_path_, ec);
         downloaded_.reset();

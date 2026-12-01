@@ -1,15 +1,21 @@
 // SeventhSlide's own updates: the check against GitHub's list of releases,
-// the channels, and the download of this build's file, kept only when it
-// matches the digest GitHub reports and checked again before it is
+// the signature a release must carry to be offered, the channels, and the
+// download of this build's file, kept only when it matches the digest its
+// release's signed checksums give it and checked again before it is
 // installed. A saved reply (fixtures/updates/releases.json), a file://
-// folder and a small HTTP server on this computer stand in for GitHub, so
-// nothing here goes online, and nothing is installed.
+// folder, a throwaway release key and small HTTP servers on this computer
+// stand in for GitHub and the owner, so nothing here goes online, and
+// nothing is installed.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "app_updater.hpp"
+#include "signed_release.hpp"
+#include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+
+#include <seventhslide/update/release_key.hpp>
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -31,6 +37,7 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 using seventhslide::app::AppUpdater;
@@ -39,6 +46,18 @@ using seventhslide::update::parse_version;
 namespace {
 
 const std::string k_deb = "seventhslide-ubuntu-24.04-amd64.deb";
+
+/// The packages of each release in fixtures/updates/releases.json.
+const std::vector<std::string> k_packages = {
+    k_deb, "seventhslide-ubuntu-26.04-amd64.deb", "seventhslide-fedora-x86_64.rpm",
+    "SeventhSlide-macOS-arm64.dmg", "SeventhSlide-Windows-x64-Setup.exe"};
+
+std::string sha256(const std::string& bytes)
+{
+    return QCryptographicHash::hash(QByteArray::fromStdString(bytes), QCryptographicHash::Sha256)
+        .toHex()
+        .toStdString();
+}
 
 std::string read(const fs::path& path)
 {
@@ -56,6 +75,7 @@ QUrl folder_url(const fs::path& dir)
 struct Fixture {
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir tmp;
+    seventhslide::test::TestReleaseKey release_key;
     AppUpdater updater;
 
     explicit Fixture(std::string_view running = "1.3.0", std::string package = k_deb)
@@ -64,12 +84,28 @@ struct Fixture {
             QSettings().remove(QString::fromLatin1(key));
         }
         updater.set_build(*parse_version(running), std::move(package));
+        updater.set_release_key(release_key.key());
         updater.set_releases_url(QUrl::fromLocalFile(
             QString::fromStdString((fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates"
                                     / "releases.json")
                                        .string())));
         updater.set_download_base(folder_url(tmp.path / "release"));
         updater.set_download_dir(tmp.path / "updates");
+        // The releases a check could offer, signed as the owner signs them.
+        sign("v1.3.1", "1.3.1");
+        sign("v1.4.0-beta.1", "1.4.0-beta.1");
+    }
+
+    /// Release ``tag``'s checksums, signed for ``version``: each package's
+    /// digest that of its tag and name, run together.
+    void sign(const std::string& tag, std::string_view version,
+              const std::vector<std::string>& packages = k_packages)
+    {
+        std::vector<std::pair<std::string, std::string>> digests;
+        for (const auto& name : packages) {
+            digests.emplace_back(name, sha256(tag + name));
+        }
+        release_key.publish_sums(tmp.path / "release" / tag, version, digests);
     }
 
     /// ``checkNow`` and wait for its outcome.
@@ -90,31 +126,39 @@ struct Fixture {
         return {finished[0][0].toBool(), finished[0][1].toString()};
     }
 
-    /// The release folder serves ``content`` as ``name``. The fixture's
-    /// digest for a file is that of its tag and name, run together.
-    void publish(const std::string& name, const std::string& content)
+    /// Release ``tag``'s folder serves ``content`` as ``name``.
+    void publish(const std::string& tag, const std::string& name, const std::string& content)
     {
-        fs::create_directories(tmp.path / "release");
-        std::ofstream{tmp.path / "release" / name, std::ios::binary} << content;
+        fs::create_directories(tmp.path / "release" / tag);
+        std::ofstream{tmp.path / "release" / tag / name, std::ios::binary} << content;
+    }
+
+    /// Read the releases from ``json``, written to a file.
+    void list(const std::string& json)
+    {
+        {
+            std::ofstream{tmp.path / "list.json"} << json;
+        }
+        updater.set_releases_url(
+            QUrl::fromLocalFile(QString::fromStdString((tmp.path / "list.json").string())));
     }
 };
 
-std::string sha256(const std::string& bytes)
-{
-    return QCryptographicHash::hash(QByteArray::fromStdString(bytes), QCryptographicHash::Sha256)
-        .toHex()
-        .toStdString();
-}
-
-/// A list of releases holding one, v9.0.0, whose deb is ``size`` bytes
-/// long and has ``content``'s digest.
-std::string one_release(const std::string& content, long long size)
+/// A list of releases holding one, v9.0.0, with a deb ``size`` bytes long
+/// and, unless ``signed_sums`` is false, its checksums and their signature.
+std::string one_release(long long size, bool signed_sums = true)
 {
     const std::string base = "https://github.com/umpquadigital/seventhslide/releases";
-    return R"([{"tag_name": "v9.0.0", "html_url": ")" + base + R"(/tag/v9.0.0", "assets": [{"name": ")"
-           + k_deb + R"(", "size": )" + std::to_string(size) + R"(, "digest": "sha256:)"
-           + sha256(content) + R"(", "browser_download_url": ")" + base + "/download/v9.0.0/" + k_deb
-           + R"("}]}])";
+    const auto asset = [&base](const std::string& name, long long bytes) {
+        return R"({"name": ")" + name + R"(", "size": )" + std::to_string(bytes)
+               + R"(, "browser_download_url": ")" + base + "/download/v9.0.0/" + name + R"("})";
+    };
+    std::string assets = asset(k_deb, size);
+    if (signed_sums) {
+        assets += ", " + asset("SHA2-256SUMS", 100) + ", " + asset("SHA2-256SUMS.sig", 300);
+    }
+    return R"([{"tag_name": "v9.0.0", "html_url": ")" + base + R"(/tag/v9.0.0", "assets": [)"
+           + assets + "]}]";
 }
 
 /// An HTTP server on this computer that answers every request with
@@ -276,7 +320,7 @@ TEST_CASE("This build's file is downloaded and kept once it matches its digest",
 {
     Fixture f;
     REQUIRE(f.check().first);
-    f.publish(k_deb, "v1.3.1" + k_deb);
+    f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
 
     const auto [ok, message] = f.download();
     CHECK(ok);
@@ -302,7 +346,7 @@ TEST_CASE("A download that does not match its digest is not kept", "[app-updater
     fs::create_directories(f.tmp.path / "updates");
     std::ofstream{f.tmp.path / "updates" / "old.deb"} << "old";
 
-    f.publish(k_deb, "something else");
+    f.publish("v1.3.1", k_deb, "something else");
     const auto [ok, message] = f.download();
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("checksum")));
@@ -363,7 +407,7 @@ TEST_CASE("The first check waits while a download runs, and the download finishe
 {
     Fixture f;
     REQUIRE(f.check().first);
-    f.publish(k_deb, "v1.3.1" + k_deb);
+    f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
     QSignalSpy finished(&f.updater, &AppUpdater::downloadFinished);
     f.updater.download();
     REQUIRE(f.updater.downloading());
@@ -379,7 +423,7 @@ TEST_CASE("The channel holds while a download runs", "[app-updater]")
 {
     Fixture f;
     REQUIRE(f.check().first);
-    f.publish(k_deb, "v1.3.1" + k_deb);
+    f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
     QSignalSpy finished(&f.updater, &AppUpdater::downloadFinished);
     f.updater.download();
     REQUIRE(f.updater.busy());
@@ -395,7 +439,7 @@ TEST_CASE("A download's progress leaves the release and its notes alone", "[app-
 {
     Fixture f;
     REQUIRE(f.check().first);
-    f.publish(k_deb, "v1.3.1" + k_deb);
+    f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
     QSignalSpy changed(&f.updater, &AppUpdater::changed);
     QSignalSpy state(&f.updater, &AppUpdater::stateChanged);
     REQUIRE(f.download().first);
@@ -407,7 +451,7 @@ TEST_CASE("A cancelled download keeps nothing", "[app-updater]")
 {
     Fixture f;
     REQUIRE(f.check().first);
-    f.publish(k_deb, "v1.3.1" + k_deb);
+    f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
     QSignalSpy finished(&f.updater, &AppUpdater::downloadFinished);
     f.updater.download();
     f.updater.cancelDownload();
@@ -423,14 +467,12 @@ TEST_CASE("A download longer than GitHub says the file is, is not kept", "[app-u
 {
     Fixture f("8.0.0");
     const std::string content = "the real file";
-    {
-        std::ofstream{f.tmp.path / "one.json"} << one_release(content, 5);
-    }
-    f.updater.set_releases_url(
-        QUrl::fromLocalFile(QString::fromStdString((f.tmp.path / "one.json").string())));
+    f.list(one_release(5));
+    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0",
+                               {{k_deb, sha256(content)}});
     REQUIRE(f.check().first);
     REQUIRE(f.updater.canDownload());
-    f.publish(k_deb, content);
+    f.publish("v9.0.0", k_deb, content);
     const auto [ok, message] = f.download();
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("checksum")));
@@ -441,7 +483,7 @@ TEST_CASE("A downloaded file is checked again before it is installed", "[app-upd
 {
     Fixture f;
     REQUIRE(f.check().first);
-    f.publish(k_deb, "v1.3.1" + k_deb);
+    f.publish("v1.3.1", k_deb, "v1.3.1" + k_deb);
     REQUIRE(f.download().first);
     // Changed where it waits.
     {
@@ -468,4 +510,112 @@ TEST_CASE("Starting removes what an earlier run downloaded", "[app-updater]")
     }
     f.updater.start(std::chrono::hours(1));
     CHECK(fs::is_empty(f.tmp.path / "updates"));
+}
+
+TEST_CASE("A release whose checksums are not signed with the release key is not offered",
+          "[app-updater]")
+{
+    Fixture f;
+    // Signed, but by another key: as by whoever took over the repository.
+    const seventhslide::test::TestReleaseKey other;
+    std::vector<std::pair<std::string, std::string>> digests;
+    for (const auto& name : k_packages) {
+        digests.emplace_back(name, sha256("v1.3.1" + name));
+    }
+    other.publish_sums(f.tmp.path / "release" / "v1.3.1", "1.3.1", digests);
+
+    const auto [ok, message] = f.check();
+    CHECK_FALSE(ok);
+    CHECK(message
+          == QStringLiteral("SeventhSlide 1.3.1 is on GitHub, but it is not signed with "
+                            "SeventhSlide’s release key, so it is not offered."));
+    CHECK(f.updater.failed());
+    CHECK_FALSE(f.updater.available());
+    CHECK_FALSE(f.updater.canDownload());
+    CHECK(f.updater.lastChecked().isValid());
+
+    // The beta, signed with the release key, is offered on its channel.
+    f.updater.setChannel(QStringLiteral("beta"));
+    CHECK(f.updater.available());
+    CHECK(f.updater.latestVersion() == QStringLiteral("1.4.0-beta.1"));
+}
+
+TEST_CASE("A release with no signature, or one for another version, is not offered",
+          "[app-updater]")
+{
+    Fixture f("8.0.0");
+    f.list(one_release(10, false));
+    auto [ok, message] = f.check();
+    CHECK_FALSE(ok);
+    CHECK(message.contains(QStringLiteral("not signed")));
+    CHECK_FALSE(f.updater.available());
+
+    // An earlier release's checksums, signed for it, published again as 9.0.0.
+    f.list(one_release(10));
+    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "8.0.0", {{k_deb, sha256("x")}});
+    std::tie(ok, message) = f.check();
+    CHECK_FALSE(ok);
+    CHECK(message.contains(QStringLiteral("not signed")));
+    CHECK_FALSE(f.updater.available());
+
+    // One byte of the checksums changed after they were signed.
+    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0", {{k_deb, sha256("x")}});
+    {
+        std::ofstream{f.tmp.path / "release" / "v9.0.0" / "SHA2-256SUMS", std::ios::app} << " ";
+    }
+    std::tie(ok, message) = f.check();
+    CHECK_FALSE(ok);
+    CHECK_FALSE(f.updater.available());
+
+    f.release_key.publish_sums(f.tmp.path / "release" / "v9.0.0", "9.0.0", {{k_deb, sha256("x")}});
+    std::tie(ok, message) = f.check();
+    CHECK(ok);
+    CHECK(f.updater.available());
+    CHECK(f.updater.canDownload());
+}
+
+TEST_CASE("A package that its signed checksums do not list cannot be downloaded", "[app-updater]")
+{
+    Fixture f;
+    f.sign("v1.3.1", "1.3.1", {"SeventhSlide-macOS-arm64.dmg"});
+    REQUIRE(f.check().first);
+    CHECK(f.updater.available());
+    CHECK_FALSE(f.updater.canDownload());
+}
+
+TEST_CASE("A build without the release key does not check", "[app-updater]")
+{
+    seventhslide::test::QtBootstrap qt;
+    AppUpdater updater;
+    if (seventhslide::update::k_release_key.empty()) {
+        CHECK_FALSE(updater.checks());
+    }
+    // Made to check all the same, it finds nothing it may offer.
+    Fixture f;
+    f.updater.set_release_key(std::nullopt);
+    const auto [ok, message] = f.check();
+    CHECK_FALSE(ok);
+    CHECK(message.contains(QStringLiteral("not signed")));
+    CHECK_FALSE(f.updater.available());
+}
+
+TEST_CASE("A check that gets no answer gives up", "[app-updater]")
+{
+    Fixture f;
+    seventhslide::test::SilentServer github;
+    f.updater.set_releases_url(github.url());
+    f.updater.set_transfer_timeout(std::chrono::milliseconds(300));
+    const auto [ok, message] = f.check();
+    CHECK_FALSE(ok);
+    CHECK(message.startsWith(QStringLiteral("Could not reach GitHub")));
+    CHECK_FALSE(f.updater.busy());
+
+    // Nor do its checksums.
+    f.updater.set_releases_url(QUrl::fromLocalFile(QString::fromStdString(
+        (fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json").string())));
+    f.updater.set_download_base(github.url());
+    const auto [ok2, message2] = f.check();
+    CHECK_FALSE(ok2);
+    CHECK(message2.startsWith(QStringLiteral("Could not reach GitHub")));
+    CHECK_FALSE(f.updater.busy());
 }

@@ -10,23 +10,32 @@
 // ``status``: nothing ever opens on its own, so nothing interrupts a
 // service. ``channel`` picks stable or beta releases.
 //
+// A release is offered only once its checksums (SHA2-256SUMS) are signed
+// with the release key built into the app, for its own version
+// (``update::signed_checksums``). So the check also reads, for the newest
+// release on each channel that is newer than this one, its checksums and
+// their signature; one without a good signature is not offered, and when it
+// is the newest on the chosen channel the check says so. A build with no
+// release key (``update::release_key``) cannot tell, and does not check.
+//
 // One thing runs at a time: a check, a download or an install. While one
 // does (``busy``), another is not started and the channel does not change,
 // so the release being downloaded or installed stays the one it was.
 //
 // A packaged build knows its own file in each release (``package_file()``,
 // from SEVENTHSLIDE_PACKAGE_FILE). ``download`` fetches that file into the
-// cache's ``updates/`` folder and keeps it only when its SHA-256 matches the
-// digest GitHub reports for it; ``install`` checks it again first. Install
-// then opens the Windows installer or the macOS disk image, and asks the
-// window to close (``quitForInstall``) so it can be replaced, or installs a
-// deb or an rpm through pkexec, which asks for an administrator's password;
-// ``restart`` then opens the new version. A build that was not packaged
-// offers the release page instead. What was downloaded goes when the app
-// next starts.
+// cache's ``updates/`` folder (VerifiedDownload) and keeps it only when its
+// SHA-256 is the one the signed checksums give it; ``install`` checks it
+// again first. Install then opens the Windows installer or the macOS disk
+// image, and asks the window to close (``quitForInstall``) so it can be
+// replaced, or installs a deb or an rpm through pkexec, which asks for an
+// administrator's password; ``restart`` then opens the new version. A build
+// that was not packaged offers the release page instead. What was
+// downloaded goes when the app next starts.
 //
 // A build configured with SEVENTHSLIDE_UPDATE_CHECK off never checks
-// (``checks`` is false): its updates come from whoever packaged it.
+// (``checks`` is false): its updates come from whoever packaged it. Nor does
+// one built without the release key.
 //
 // SessionFacade owns one: `session.updates`. Creating it starts nothing;
 // main calls ``start`` for the app.
@@ -36,6 +45,7 @@
 
 #include "verified_download.hpp"
 
+#include <seventhslide/crypto/minisign.hpp>
 #include <seventhslide/update/releases.hpp>
 
 #include <QtQml/qqmlregistration.h>
@@ -51,8 +61,10 @@
 
 #include <chrono>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class QNetworkAccessManager;
@@ -139,11 +151,16 @@ public:
     /// Read the releases from ``url`` instead of GitHub.
     void set_releases_url(const QUrl& url);
     /// Download a release's files from ``base`` (a folder URL, ending in /)
-    /// instead of their links.
+    /// instead of their links: ``<base>/<tag>/<name>``, as GitHub keeps them.
     void set_download_base(const QUrl& base);
     /// Play another build: its version, its package's file, and whether it
     /// checks.
     void set_build(update::Version running, std::string package_file, bool checks = true);
+    /// Check releases' signatures with ``key`` instead of the release key.
+    void set_release_key(std::optional<crypto::MinisignKey> key);
+    /// Give up on a request after ``timeout`` with nothing arriving, instead
+    /// of 30 seconds for a list and a minute for a package.
+    void set_transfer_timeout(std::chrono::milliseconds timeout);
     /// Keep downloads in ``dir`` instead of the cache's ``updates/``.
     void set_download_dir(std::filesystem::path dir);
 
@@ -180,7 +197,8 @@ public:
     [[nodiscard]] bool installCloses() const noexcept;
     [[nodiscard]] bool busy() const noexcept
     {
-        return reply_ != nullptr || download_ != nullptr || installer_ != nullptr;
+        return check_.has_value() || reply_ != nullptr || download_ != nullptr
+               || installer_ != nullptr;
     }
     [[nodiscard]] QString status() const { return status_; }
     [[nodiscard]] bool failed() const noexcept { return failed_; }
@@ -204,15 +222,46 @@ signals:
     void quitForInstall();
 
 private:
-    /// A release's file, as it was when its download began.
+    /// A release's file, as it was when its download began, and the digest
+    /// its signed checksums give it.
     struct Target {
         update::Version version;
         update::ReleaseFile file;
+        std::string sha256;
+    };
+
+    /// A release whose checksums carry the release key's signature, and
+    /// those checksums: file name to digest.
+    struct Signed {
+        update::Release release;
+        std::map<std::string, std::string> checksums;
+    };
+
+    /// A check under way: the releases GitHub listed, those whose signature
+    /// is still to be read, and those found signed.
+    struct Check {
+        std::vector<update::Release> listed;
+        std::vector<update::Release> to_verify;
+        std::vector<Signed> verified;
+        /// The signature of ``to_verify.front()``, once fetched.
+        std::string signature;
     };
 
     void on_timer();
     void fetch_releases();
     void on_releases(QNetworkReply* reply);
+    /// Read the signature and checksums of the next release to verify, or
+    /// finish the check.
+    void verify_next();
+    void on_signature(QNetworkReply* reply);
+    void on_checksums(QNetworkReply* reply);
+    /// Fetch ``name`` from ``release``; ``then`` gets the finished reply.
+    void fetch_release_file(const update::Release& release, std::string_view name,
+                            void (AppUpdater::*then)(QNetworkReply*));
+    /// The check is over: what it found signed is what is offered.
+    void finish_check();
+    /// The check failed: what was known stays.
+    void fail_check(const QString& message);
     void on_download_done(const Target& target, VerifiedDownload::Outcome outcome,
                           const QString& detail);
     void on_installer_done(int exit_code, QProcess::ExitStatus how);
@@ -234,7 +283,11 @@ private:
 
     update::Version running_;
     std::string package_file_;
+    /// What releases must be signed with.
+    std::optional<crypto::MinisignKey> key_;
     bool checks_ = false;
+    std::chrono::milliseconds list_timeout_{30'000};
+    std::chrono::milliseconds download_timeout_{60'000};
     QUrl releases_url_;
     QUrl download_base_;
     std::filesystem::path download_dir_;
@@ -243,16 +296,19 @@ private:
 
     QNetworkAccessManager* network_ = nullptr;
     QTimer timer_;
-    /// The check under way.
+    std::optional<Check> check_;
+    /// The check's request under way.
     QPointer<QNetworkReply> reply_;
     /// The download under way.
     QPointer<VerifiedDownload> download_;
     QPointer<QProcess> installer_;
 
-    /// The releases the last check read.
-    std::vector<update::Release> releases_;
-    /// A newer release on ``channel``, and its notes laid out.
+    /// The releases the last check found signed.
+    std::vector<Signed> releases_;
+    /// A newer signed release on ``channel``, its checksums, and its notes
+    /// laid out.
     std::optional<update::Release> offer_;
+    std::map<std::string, std::string> offer_checksums_;
     QVariantList notes_;
     /// The file downloaded and checked, and what it is.
     std::filesystem::path downloaded_path_;

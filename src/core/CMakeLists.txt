@@ -77,6 +77,7 @@ add_library(seventhslide_core STATIC
     library/machine_store.cpp
 
     update/releases.cpp
+    update/signed_release.cpp
 
     model/app_settings.cpp
     model/audio_fades.cpp
