@@ -467,7 +467,7 @@ try {
         return refusal::stack_gone();
     }
     if (!session_.transition(id, how)) {
-        return tr("Nothing is cued on that stack.");
+        return tr("Nothing is live or cued on that stack.");
     }
     // An advancing stack gives what came in its whole time, from the end of
     // its transition.

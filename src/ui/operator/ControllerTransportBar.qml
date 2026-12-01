@@ -88,17 +88,19 @@ RowLayout {
                 if (transportBtn.action === "blank")
                     return bar.well.blanked
                 const stack = bar.well.stackEntry
-                return transportBtn.action === "freeze" && !!(stack && stack.live && stack.frozen)
+                return transportBtn.action === "freeze" && !!(stack && stack.frozen)
             }
             toggledKind: transportBtn.stackToggle ? transportBtn.action : ""
             // Previous goes back a page: there is one only after a link.
-            // Blank needs something on the well's side, Freeze a live stack,
-            // and Clear something cued.
+            // Blank needs something on the well's side, Freeze a live stack
+            // (or a frozen one, taken off the air, to let go), and Clear
+            // something cued.
             enabled: bar.well.ready
                      && (transportBtn.action !== "webBack" || bar.well.view.webCanGoBack)
                      && (transportBtn.action !== "blank" || bar.well.canBlank)
                      && (transportBtn.action !== "freeze"
-                         || !!(bar.well.stackEntry && bar.well.stackEntry.live))
+                         || !!(bar.well.stackEntry
+                               && (bar.well.stackEntry.live || bar.well.stackEntry.frozen)))
                      && (transportBtn.action !== "clear" || bar.well.view.occupied)
             objectName: "transport_" + transportBtn.action
             onPressed: bar.well.interacted()

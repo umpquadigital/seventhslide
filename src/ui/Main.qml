@@ -47,8 +47,8 @@ Window {
         enabled: root.operatorKeysEnabled
         onActivated: controller.navigatePrev()
     }
-    // Transition: what is cued on the focused stack goes live, by its theme's
-    // transition.
+    // Transition: what is cued on the focused stack goes live, and what was
+    // live goes back to its Preview, by its theme's transition.
     Shortcut {
         sequence: "T"
         enabled: root.operatorKeysEnabled

@@ -58,16 +58,21 @@ Rectangle {
         const stack = Stacks.findById(session.stacks.all, session.stacks.focusedId)
         return !!(stack && stack.preview)
     }
-    /// Something is cued to take.
-    readonly property bool canTake: root.previewOn && !!root.session && root.session.preview.occupied
+    /// Something is cued in the Preview.
+    readonly property bool cued: root.previewOn && !!root.session && root.session.preview.occupied
+    /// A take would move something: what is cued goes live, or what is live
+    /// goes back to an empty Preview.
+    readonly property bool canTake: root.cued || (root.previewOn && !!root.session
+                                                  && root.session.program.occupied)
     /// Which well the arrow keys drive: "program" or "preview".
     property string keyedSide: "program"
     /// The well they drive: the Preview's once it is worked, while it holds
     /// something to step through; otherwise what is live.
-    readonly property var keyedWell: root.canTake && root.keyedSide === "preview"
+    readonly property var keyedWell: root.cued && root.keyedSide === "preview"
                                      ? previewWell : programWell
 
-    /// Take what is cued live, by the theme's transition (Transition, T).
+    /// Trade the sides, by the theme's transition (Transition, T): what is
+    /// cued goes live, and what was live goes back to the Preview.
     function take() {
         if (!root.canTake)
             return false

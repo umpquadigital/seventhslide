@@ -625,7 +625,10 @@ bool Session::clear(const Slot& slot)
 bool Session::transition(std::string_view stack_id, std::optional<model::Transition> how)
 {
     auto* stack = find_stack(stack_id);
-    if (stack == nullptr || !stack->preview || !stack->preview->occupied()) {
+    // Either side may be empty: an empty Preview takes the stack off the air
+    // and what was live goes back to be cued; both empty, nothing would move.
+    if (stack == nullptr || !stack->preview
+        || (!stack->preview->occupied() && !stack->program.occupied())) {
         return false;
     }
     // Where each side stands now: what is live, to go back to; what is cued,
@@ -1400,6 +1403,12 @@ AdvanceTick Session::tick_auto_advance(std::string_view stack_id)
         return tick;
     }
     const AutoAdvanceState state = it->second;
+    // Taken off the air with what it showed cued: it waits for the take,
+    // neither putting the rundown on air nor switching itself off.
+    if (const auto* stack = find_stack(stack_id); stack != nullptr && !stack->program.occupied()
+                                                  && stack->preview && stack->preview->occupied()) {
+        return tick;
+    }
 
     // Auto-advance moves what is live, Preview or not.
     const Slot live{std::string(stack_id)};

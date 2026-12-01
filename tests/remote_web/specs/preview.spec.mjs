@@ -48,11 +48,12 @@ test('a song sent to a stack with a Preview is cued, worked there, and taken whe
   await observer.waitFor((s) => s.preview.lineCursor === 1, 'the cued song on its second line');
   expect(remote.commands('jumpToLine').at(-1).args).toEqual({ lineIndex: 1, side: 'preview' });
 
-  // Taken: live where it was cued, and the Preview empty again.
+  // Taken: live where it was cued, and the Preview empty again. What is live
+  // can still be taken back.
   await remote.transition.click();
   await expect(remote.currentWords).toHaveText(GRACE_SECOND);
   await expect(remote.previewClear).toBeDisabled();
-  await expect(remote.transition).toBeDisabled();
+  await expect(remote.transition).toBeEnabled();
   await observer.waitFor((s) => s.session.lineCursor === 1 && !s.preview.occupied,
     'the song live on its second line');
   expect(remote.commands('transition')).toEqual([
@@ -141,7 +142,7 @@ test('a service row sent to a stack with a Preview is not marked until it is liv
   await expect(remote.serviceRow('Amazing Grace')).toHaveClass(/\bplaying\b/);
 });
 
-test('the arrows drive what is live; T waits for something cued, and not while typing', async ({ app, remote, observer }) => {
+test('a take with nothing cued sends what is live back; with neither side, nothing to take', async ({ app, remote, observer }) => {
   await sendToStage(app, observer);
   await watchStage(app, observer);
   await remote.playFromLibrary('Songs', 'Amazing Grace');
@@ -149,10 +150,33 @@ test('the arrows drive what is live; T waits for something cued, and not while t
   await remote.page.keyboard.press('t');
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
 
-  // Nothing cued: nothing to take, by button or key.
+  // Nothing cued, something live: the take sends it back to the Preview.
+  await expect(remote.transition).toBeEnabled();
+  await expect(remote.takeMenuButton).toBeEnabled();
+  await remote.page.waitForTimeout(600);
+  await remote.page.keyboard.press('t');
+  await observer.waitFor((s) => s.preview.occupied && !s.preview.liveOccupied,
+    'Grace back in the Preview, nothing live on Stage');
+  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
+
+  // Neither side holds anything: nothing to take, by button or key.
+  await remote.previewClear.click();
+  await observer.waitFor((s) => !s.preview.occupied && !s.preview.liveOccupied,
+    'Stage empty on both sides');
   await expect(remote.transition).toBeDisabled();
   await expect(remote.takeMenuButton).toBeDisabled();
   await remote.page.keyboard.press('t');
+  expect(remote.commands('transition')).toHaveLength(2);
+});
+
+test('the arrows drive what is live; T not while typing', async ({ app, remote, observer }) => {
+  await sendToStage(app, observer);
+  await watchStage(app, observer);
+  await remote.playFromLibrary('Songs', 'Amazing Grace');
+  await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
+  await remote.page.keyboard.press('t');
+  await expect(remote.currentWords).toHaveText(GRACE_FIRST);
+
   // Next is the next slide: Grace's are four lines each.
   await remote.page.keyboard.press('ArrowRight');
   await expect(remote.currentWords).toHaveText(GRACE_FIFTH);

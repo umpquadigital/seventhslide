@@ -346,7 +346,8 @@ on a stack with a Preview, the `play...` commands, `selectServiceItem` and
 `selectServiceItemAtImage` cue their content in the Preview.
 
 `transition` takes what is cued live, at the position it was cued at. What was
-live goes back to the Preview, at the position it had reached.
+live goes back to the Preview, at the position it had reached. Either side may
+be empty.
 
 Each of the `preview`, `previewLines` and `previewImages` sections mirrors a
 Program section (`session`, `lines` and `images`) for the tab's Preview. They
@@ -491,6 +492,7 @@ The tab's Preview.
 | `stackId` | The stack this Preview belongs to. Use it as the `stackId` of `transition` and `clearPreview`, because this section may arrive before `stacks` reports that the tab moved. |
 | `available` | The stack has a Preview. |
 | `occupied` | Something is cued. |
+| `liveOccupied` | Something is live on the stack. With this or `occupied`, a `transition` has something to move. |
 | `hasBuild` | Slides have been built for what is cued. |
 | `blank` | What is cued will go live blanked. |
 
@@ -592,8 +594,10 @@ stack.
 | `setAutoAdvance` | `stackId` string; optional `enabled` bool, `intervalSec` int (1 to 3600), `loop` bool, `through` bool, `stopAtDividers` bool | session, advance |
 
 `transition` is the take. What is cued on stack `stackId` goes live, and what
-was live goes back to the stack's Preview. A take with nothing cued is
-refused.
+was live goes back to the stack's Preview. Either side may be empty: with
+nothing cued, the stack goes off the air and what was live waits in the
+Preview. A take with nothing on either side is refused. A stack that comes on
+or goes off the air cuts, whatever transition is named.
 
 - Without `type`, the change uses the transition of its theme.
 - With `type`, the change uses the named transition: `cut`, `fade`,
