@@ -20,6 +20,10 @@ namespace {
     std::vector<std::string> parts;
     std::size_t pos = 0;
     std::size_t search = 0;
+    // The first ']' at or after the last label searched from. Labels only
+    // start further on, so each byte is searched for a ']' once.
+    std::size_t bracket = 0;
+    bool bracket_known = false;
     bool found = false;
     while (search < lyrics.size()) {
         const auto open = lyrics.find(k_open, search);
@@ -27,16 +31,21 @@ namespace {
             break;
         }
         const auto label_start = open + k_open.size();
-        const auto close = lyrics.find(k_close, label_start);
-        if (close == std::string_view::npos) {
+        // A label holds no ']', so it ends at the first ']' after it, and
+        // that one must start "]---\n".
+        if (!bracket_known || bracket < label_start) {
+            bracket = lyrics.find(']', label_start);
+            bracket_known = true;
+        }
+        if (bracket == std::string_view::npos) {
             break;
         }
-        // Reject labels containing ']'.
-        const auto label = lyrics.substr(label_start, close - label_start);
-        if (label.find(']') != std::string_view::npos) {
+        if (!lyrics.substr(bracket).starts_with(k_close)) {
             search = open + 1;
             continue;
         }
+        const auto close = bracket;
+        const auto label = lyrics.substr(label_start, close - label_start);
         if (!found) {
             parts.emplace_back(lyrics.substr(0, open));
             found = true;
