@@ -19,9 +19,13 @@ constexpr std::string_view k_parts[] = {
 
 /// The length of the longest part of a quality ``s`` has at ``at`` whose
 /// rest, from ``reaches``, is all parts; 0 for none. Besides ``k_parts``, a
-/// part is a run of digits, a ``/`` before a digit (``6/9``), or an ``o``
-/// before one (``o7``: an ``o`` alone would make "Go" a chord).
-[[nodiscard]] std::size_t part_at(std::string_view s, std::size_t at, const std::vector<bool>& reaches)
+/// part is a run of digits (``digits`` long from ``at``), a ``/`` before a
+/// digit (``6/9``), or an ``o`` before one (``o7``: an ``o`` alone would make
+/// "Go" a chord).
+[[nodiscard]] std::size_t part_at(std::string_view s,
+                                  std::size_t at,
+                                  std::size_t digits,
+                                  const std::vector<bool>& reaches)
 {
     const auto rest = s.substr(at);
     std::size_t best = 0;
@@ -30,11 +34,7 @@ constexpr std::string_view k_parts[] = {
             best = length;
         }
     };
-    if (util::is_digit(rest.front())) {
-        std::size_t digits = 1;
-        while (digits < rest.size() && util::is_digit(rest[digits])) {
-            ++digits;
-        }
+    if (digits > 0) {
         fits(digits);
     }
     if (rest.size() >= 2 && (rest.front() == '/' || rest.front() == 'o') && util::is_digit(rest[1])) {
@@ -73,8 +73,11 @@ constexpr std::string_view k_parts[] = {
     std::vector<bool> reaches(n + 1, false);
     std::vector<std::size_t> length(n, 0);
     reaches[n] = true;
+    // How many digits run from ``at``, counted on the way back.
+    std::size_t digits = 0;
     for (std::size_t at = n; at-- > 0;) {
-        length[at] = part_at(quality, at, reaches);
+        digits = util::is_digit(quality[at]) ? digits + 1 : 0;
+        length[at] = part_at(quality, at, digits, reaches);
         reaches[at] = length[at] > 0;
     }
     if (!reaches[0]) {
