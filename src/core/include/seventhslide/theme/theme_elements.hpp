@@ -14,12 +14,14 @@
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
 #include "seventhslide/freeform/document.hpp"
+#include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/overlays.hpp"
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -290,6 +292,10 @@ struct Element {
 {
     return el.object;
 }
+
+/// The most elements one context holds, as a Freeform slide holds objects.
+/// A stored theme's elements past it are not read.
+inline constexpr std::size_t k_max_elements = freeform::k_max_objects_per_slide;
 
 /// The element model of a text theme: as stored, only its kind's contexts
 /// hold elements (``filter_theme_style``); the rest are empty.

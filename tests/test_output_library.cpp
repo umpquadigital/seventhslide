@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -230,4 +231,17 @@ TEST_CASE("an output's icon round-trips, and an unknown one is the default", "[m
     REQUIRE(OutputConfig::from_dict(stored).icon == seventhslide::model::k_default_output_icon);
     stored.erase("icon");
     REQUIRE(OutputConfig::from_dict(stored).icon == seventhslide::model::k_default_output_icon);
+}
+
+TEST_CASE("A list of more outputs than a library has keeps the first of them", "[outputs]")
+{
+    std::vector<OutputConfig> outputs(seventhslide::model::k_max_outputs + 6);
+    for (std::size_t i = 0; i < outputs.size(); ++i) {
+        outputs[i].id = "o" + std::to_string(i);
+    }
+    CHECK(seventhslide::model::trim_outputs(outputs));
+    REQUIRE(outputs.size() == seventhslide::model::k_max_outputs);
+    CHECK(outputs.front().id == "o0");
+    CHECK(outputs.back().id == "o63");
+    CHECK_FALSE(seventhslide::model::trim_outputs(outputs));
 }

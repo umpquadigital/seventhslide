@@ -18,6 +18,7 @@
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/scene/freeform_convert.hpp>
@@ -150,6 +151,11 @@ QVariantMap SessionFacade::save_bible_ref_as_freeform(qint64 bible_id,
 
 QVariantMap SessionFacade::save_converted(freeform::Document doc)
 {
+    // Kept only if it would load again.
+    if (const auto why = freeform::limits_refusal(doc); !why.empty()) {
+        return {{QStringLiteral("id"), static_cast<qint64>(-1)},
+                {QStringLiteral("error"), QString::fromStdString(why)}};
+    }
     // Saved once its slides own their backgrounds: at once,
     // or, where a background theme's own picture or video is copied into the
     // library first, once that is in, and only into the library it came from.

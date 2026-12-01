@@ -5,6 +5,7 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
+#include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/object_properties.hpp>
 #include <seventhslide/freeform/tokens.hpp>
 
@@ -940,4 +941,41 @@ TEST_CASE("A background theme gives a slide its colour, file and fade", "[freefo
     CHECK(library.background.video.empty());
     CHECK(library.copy_from_url == "/static/videos/cd34.mp4");
     CHECK(library.waits_for_copy());
+}
+
+TEST_CASE("An edit that would take a document past a limit is refused", "[freeform][editor][limits]")
+{
+    namespace ff = seventhslide::freeform;
+    auto doc = make_document("Full", {"out-main"});
+    Editor ed;
+    const auto refused_as_it_was = [](const ff::EditResult& r, std::string_view words) {
+        INFO(r.error);
+        CHECK_FALSE(r);
+        CHECK(r.error.find(words) != std::string::npos);
+    };
+    SECTION("objects on a slide")
+    {
+        doc.decks[0].slides[0].objects.resize(ff::k_max_objects_per_slide);
+        ed.load(doc, "out-main");
+        const auto before = ed.document().to_json();
+        refused_as_it_was(ed.add_text(), "at most 500 objects");
+        CHECK(ed.document().to_json() == before);
+        CHECK_FALSE(ed.undo());
+    }
+    SECTION("slides in a deck")
+    {
+        doc.decks[0].slides.resize(ff::k_max_slides_per_deck);
+        ed.load(doc, "out-main");
+        refused_as_it_was(ed.insert_slide(), "at most 2,000 slides");
+        refused_as_it_was(ed.duplicate_slide(), "at most 2,000 slides");
+        CHECK(ed.slide_count() == static_cast<int>(ff::k_max_slides_per_deck));
+    }
+    SECTION("cues")
+    {
+        doc.line_control = true;
+        doc.cues.resize(ff::k_max_cues);
+        ed.load(doc, "out-main");
+        refused_as_it_was(ed.insert_cue("One more"), "at most 500 cues");
+        CHECK(ed.document().cues.size() == ff::k_max_cues);
+    }
 }

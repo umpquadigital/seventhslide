@@ -68,6 +68,15 @@ std::vector<Element>* context_elements(ElementSet& set, const ElementContext& ct
     return &set.at(ctx);
 }
 
+freeform::EditResult Editor::within_limits() const
+{
+    if (doc_.at(ctx_).size() > k_max_elements) {
+        return freeform::EditResult::fail("A design may hold at most "
+                                          + std::to_string(k_max_elements) + " elements.");
+    }
+    return freeform::EditResult::success();
+}
+
 std::string Editor::mint_id(char /*kind*/)
 {
     return doc_.mint_id();

@@ -73,6 +73,9 @@ private:
     {
         return freeform::EditResult::success();
     }
+    /// A context holds at most as many elements as a stored theme keeps
+    /// (``k_max_elements``).
+    [[nodiscard]] freeform::EditResult within_limits() const;
     static void after_edit() noexcept {}
     static void after_restore() noexcept {}
     static void after_gesture() noexcept {}

@@ -536,3 +536,13 @@ TEST_CASE("A Lyrics box shows the chords played, unless set to capo shapes", "[t
     REQUIRE_FALSE(seventhslide::theme::set_element_property(body, "chord_shapes", "sideways").ok);
     REQUIRE(body.body.chord_shapes == ChordShapes::Capo);
 }
+
+TEST_CASE("A stored theme's elements past the most a context holds are not read", "[theme][elements]")
+{
+    nlohmann::json song = nlohmann::json::array();
+    for (std::size_t i = 0; i < seventhslide::theme::k_max_elements + 100; ++i) {
+        song.push_back({{"id", "te" + std::to_string(i + 1)}, {"type", "text"}});
+    }
+    const auto set = ElementSet::from_json({{"song", song}});
+    CHECK(set.song.size() == seventhslide::theme::k_max_elements);
+}

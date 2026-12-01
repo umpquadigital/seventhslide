@@ -20,6 +20,8 @@
 //                                            its context), or none
 //   geom::CanvasSize canvas() const;         what align / nudge fit within
 //   EditResult writable() const;             why the stack may not change now
+//   EditResult within_limits() const;        why the document may not be kept
+//                                            as an edit left it (too large)
 //   void after_edit();                       after a committed edit
 //   void after_restore();                    after undo / redo
 //   void after_gesture();                    after end_gesture
@@ -604,6 +606,10 @@ private:
             put_back();
             return result;
         }
+        if (auto fits = self().within_limits(); !fits) {
+            put_back();
+            return fits;
+        }
         history_.keep();
         self().after_edit();
         history_.refresh_dirty(doc_);
@@ -638,6 +644,10 @@ private:
         if (!result || !kept()) {
             put_back();
             return result;
+        }
+        if (auto fits = self().within_limits(); !fits) {
+            put_back();
+            return fits;
         }
         history_.keep();
         self().after_edit();

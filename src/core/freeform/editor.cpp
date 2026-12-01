@@ -5,6 +5,7 @@
 
 #include "seventhslide/freeform/editor.hpp"
 
+#include "seventhslide/freeform/limits.hpp"
 #include "seventhslide/freeform/object_properties.hpp"
 #include "seventhslide/freeform/tokens.hpp"
 
@@ -83,6 +84,14 @@ std::optional<SlidePlace> Editor::here() const
     }
     return SlidePlace{static_cast<std::size_t>(deck - doc_.decks.data()),
                       static_cast<std::size_t>(slide_index_)};
+}
+
+EditResult Editor::within_limits() const
+{
+    if (auto why = limits_refusal(doc_); !why.empty()) {
+        return EditResult::fail(std::move(why));
+    }
+    return EditResult::success();
 }
 
 EditResult Editor::apply_property(Object& obj, std::string_view name, const nlohmann::json& value)
