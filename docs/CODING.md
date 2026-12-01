@@ -703,6 +703,11 @@ The editor is built in layers. From the document up:
   from it.
   - An edit returns an `EditResult` and either commits in full or changes
     nothing.
+  - An edit that would take the document past what a stored one may hold
+    (`freeform/limits.hpp`; a theme's context holds at most
+    `theme::k_max_elements`) is refused, through the editor's
+    `within_limits`. A document the app made always loads again: a stored
+    one past those limits is refused (`freeform::document_refusal`).
   - An edit of the current slide alone (or of a theme's context) goes through
     `commit_here`, so its undo step covers that slide, not the whole
     document. Anything that writes elsewhere uses `commit`.

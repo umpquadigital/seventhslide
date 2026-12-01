@@ -364,6 +364,7 @@ private:
     }
     [[nodiscard]] static seventhslide::geom::CanvasSize canvas() noexcept { return {1920, 1080}; }
     [[nodiscard]] static EditResult writable() noexcept { return EditResult::success(); }
+    [[nodiscard]] static EditResult within_limits() noexcept { return EditResult::success(); }
     static void after_edit() noexcept {}
     static void after_restore() noexcept {}
     static void after_gesture() noexcept {}

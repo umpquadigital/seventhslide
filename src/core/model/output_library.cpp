@@ -88,6 +88,15 @@ std::string unique_output_name(std::string_view name,
                              util::taken_names(outputs, &OutputConfig::name, exclude_index));
 }
 
+bool trim_outputs(std::vector<OutputConfig>& outputs)
+{
+    if (outputs.size() <= k_max_outputs) {
+        return false;
+    }
+    outputs.resize(k_max_outputs);
+    return true;
+}
+
 std::string new_output_id()
 {
     return util::random_hex_id(1);

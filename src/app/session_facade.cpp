@@ -851,7 +851,8 @@ std::vector<model::OutputConfig> SessionFacade::load_library_outputs(bool made_n
 
 bool SessionFacade::prepare_outputs(std::vector<model::OutputConfig>& outputs)
 {
-    bool changed = model::ensure_output_ids(outputs);
+    bool changed = model::trim_outputs(outputs);
+    changed = model::ensure_output_ids(outputs) || changed;
     for (auto& oc : outputs) {
         changed = theme::seed_default_themes(oc) || changed;
     }

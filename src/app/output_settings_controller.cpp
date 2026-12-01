@@ -250,6 +250,10 @@ QVariantMap OutputSettingsController::describeCanvas(int width, int height) cons
 QVariantMap OutputSettingsController::createOutput(const QString& name)
 try {
     auto& outputs = session_.outputs();
+    if (outputs.size() >= model::k_max_outputs) {
+        return {{QStringLiteral("error"),
+                 tr("A library may have at most %1 outputs.").arg(model::k_max_outputs)}};
+    }
     outputs.push_back(theme::new_output(name.toStdString(), outputs));
     const auto created = QString::fromStdString(outputs.back().name);
     save_outputs();

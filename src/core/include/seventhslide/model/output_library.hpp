@@ -18,6 +18,10 @@ namespace seventhslide::model {
 /// and holds at most this many (freeform/limits.hpp).
 inline constexpr std::size_t k_max_outputs = 64;
 
+/// Keep the first ``k_max_outputs`` of a list of more (another computer's,
+/// or a damaged one). Returns true when any went.
+bool trim_outputs(std::vector<OutputConfig>& outputs);
+
 /// A fresh random output id.
 [[nodiscard]] std::string new_output_id();
 

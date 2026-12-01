@@ -22,6 +22,7 @@
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/media_refs.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/live_source.hpp>
@@ -1475,6 +1476,12 @@ private:
             ++job.skipped;
             job.notes.push_back(
                 ExportController::tr("“%1” is larger than a library item may be, so it is not in the file.").arg(row_title()));
+            return false;
+        }
+        if (const auto why = freeform::limits_refusal(*doc); !why.empty()) {
+            ++job.skipped;
+            job.notes.push_back(ExportController::tr("“%1” is not in the file. %2")
+                                    .arg(row_title(), QString::fromStdString(why)));
             return false;
         }
         doc->name = row.title;

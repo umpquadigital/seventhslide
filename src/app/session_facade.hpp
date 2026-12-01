@@ -519,9 +519,9 @@ private:
     /// Write what opening the library put right while it was read-only: the
     /// outputs and a profile made active. Failures go to ``errorOccurred``.
     void write_open_repairs();
-    /// Bring ``outputs`` to what the app relies on: a stable unique id on
-    /// each, and Base themes + category defaults. Returns true when anything
-    /// changed.
+    /// Bring ``outputs`` to what the app relies on: no more than a library
+    /// has, a stable unique id on each, and Base themes + category defaults.
+    /// Returns true when anything changed.
     static bool prepare_outputs(std::vector<model::OutputConfig>& outputs);
     /// The output a library made from nothing starts with.
     [[nodiscard]] static model::OutputConfig make_default_main();

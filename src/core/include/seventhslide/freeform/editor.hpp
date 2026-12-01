@@ -203,6 +203,9 @@ private:
     /// Canvas of the deck being edited.
     [[nodiscard]] geom::CanvasSize canvas() const { return current_canvas(doc_); }
     [[nodiscard]] static EditResult writable() noexcept { return EditResult::success(); }
+    /// ``limits_refusal`` of the document: an edit never takes it past what
+    /// a stored document may hold.
+    [[nodiscard]] EditResult within_limits() const;
     void after_edit() { clamp_view(); }
     void after_restore() { clamp_view(); }
     static void after_gesture() noexcept {}

@@ -437,6 +437,9 @@ ElementSet ElementSet::from_json(const nlohmann::json& j)
     const auto read_list = [&highest](const nlohmann::json& arr) {
         std::vector<Element> list;
         for (const auto& ej : arr) {
+            if (list.size() == k_max_elements) {
+                break;
+            }
             Element el;
             theme::from_json(ej, el);
             if (el.object.id.empty()) {

@@ -11,6 +11,7 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/library/console_store.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/session/auto_advance.hpp>
 #include <seventhslide/sync/changed.hpp>
@@ -229,6 +230,18 @@ TEST_CASE("Only a library made here starts with an output; one opened keeps what
     REQUIRE(std::filesystem::exists(entry->database_file()));
     auto db = seventhslide::db::Database::open_file(entry->database_file());
     CHECK(db.query_int("SELECT COUNT(*) FROM outputs", -1) == 0);
+}
+
+TEST_CASE("A library refuses an output past the most it may have", "[app][library][outputs]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(tmp.path));
+    facade.session().outputs().resize(seventhslide::model::k_max_outputs);
+    const auto created = facade.outputSettings()->createOutput(QStringLiteral("Spare"));
+    CHECK(created.value(QStringLiteral("error")).toString().contains(QStringLiteral("at most 64 outputs")));
+    CHECK(facade.session().outputs().size() == seventhslide::model::k_max_outputs);
 }
 
 TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app][library]")
