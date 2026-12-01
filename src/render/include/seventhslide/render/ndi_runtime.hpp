@@ -10,6 +10,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 
 namespace seventhslide::render {
 
@@ -67,6 +68,11 @@ void ndi_set_transport(NdiTransport transport, const QString& config_dir);
 /// Operator-facing explanation of why NDI is greyed out, including the
 /// platform-specific install hint. Never empty.
 [[nodiscard]] QString ndi_missing_message();
+
+/// Where the runtime is looked for, in order: whole paths, and on Linux the
+/// library's names for the loader's own search, which never looks in the
+/// current folder.
+[[nodiscard]] QStringList ndi_runtime_candidates();
 
 /// Re-probe for a runtime. Lets an operator install NDI without restarting
 /// SeventhSlide. A runtime that is already loaded is kept as-is.

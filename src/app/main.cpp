@@ -21,6 +21,7 @@
 
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/tls.hpp>
+#include <seventhslide/platform/library_search.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
@@ -57,6 +58,8 @@ Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
 
 int main(int argc, char* argv[])
 {
+    // Before anything loads a library by name, the server included.
+    seventhslide::platform::keep_current_folder_out_of_library_search();
 #if defined(__APPLE__)
     // First, so it goes last: a log out or restart that asked the app to quit
     // hears it has once everything here is closed.

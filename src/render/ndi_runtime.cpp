@@ -13,6 +13,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <filesystem>
 #include <mutex>
 #include <optional>
 
@@ -40,8 +41,7 @@ const char* const k_runtime_env_vars[] = {
     "NDI_RUNTIME_DIR_V4",
 };
 
-/// Bare library names, newest ABI first. Resolved through the normal loader
-/// search path (ldconfig / DYLD / PATH).
+/// The library's file names, newest ABI first.
 [[nodiscard]] QStringList library_names()
 {
 #if defined(_WIN32)
@@ -59,12 +59,29 @@ const char* const k_runtime_env_vars[] = {
 #endif
 }
 
+/// ``dir`` is a whole path (on Windows, from a drive's root or a share): a
+/// relative one would be looked in from the current folder.
+[[nodiscard]] bool is_whole_path(const QString& dir)
+{
+    return !dir.isEmpty() && std::filesystem::path(dir.toStdU16String()).is_absolute();
+}
+
 /// Directories the installers use when they do not touch the loader path.
 [[nodiscard]] QStringList extra_directories()
 {
 #if defined(_WIN32)
-    return {};
+    // The NDI runtime installers' own folders, which their variables name:
+    // looked in when the app started before the runtime was installed, and
+    // so did not get the variables.
+    const QString program_files = qEnvironmentVariable("ProgramFiles");
+    if (!is_whole_path(program_files)) {
+        return {};
+    }
+    return {QDir(program_files).filePath(QStringLiteral("NDI/NDI 6 Runtime/v6")),
+            QDir(program_files).filePath(QStringLiteral("NDI/NDI 5 Runtime/v5"))};
 #elif defined(__APPLE__)
+    // Homebrew's folder belongs to the user, and is trusted as the user's
+    // own programs there are.
     return {QStringLiteral("/usr/local/lib"),
             QStringLiteral("/opt/homebrew/lib"),
             QStringLiteral("/Library/NDI SDK for Apple/lib/macOS"),
@@ -77,6 +94,10 @@ const char* const k_runtime_env_vars[] = {
 #endif
 }
 
+/// Where the runtime is looked for, in order. On Windows and macOS each is a
+/// whole path: a bare name would be looked for in the current folder too
+/// (Windows' LoadLibrary, macOS's dlopen), where any file could be planted.
+/// Linux's dlopen looks for a bare name only in the loader's own folders.
 [[nodiscard]] QStringList candidate_paths()
 {
     QStringList out;
@@ -86,7 +107,7 @@ const char* const k_runtime_env_vars[] = {
     // 1. Wherever the installer said it put things.
     for (const char* var : k_runtime_env_vars) {
         const QString dir = env.value(QString::fromUtf8(var)).trimmed();
-        if (dir.isEmpty()) {
+        if (!is_whole_path(dir)) {
             continue;
         }
         for (const QString& name : names) {
@@ -103,10 +124,12 @@ const char* const k_runtime_env_vars[] = {
         }
     }
 #endif
-    // 3. The normal loader search path.
+#if !defined(_WIN32) && !defined(__APPLE__)
+    // 3. The loader's own search path (ldconfig's folders, LD_LIBRARY_PATH).
     for (const QString& name : names) {
         out.push_back(name);
     }
+#endif
     // 4. Well-known install directories.
     for (const QString& dir : extra_directories()) {
         for (const QString& name : names) {
@@ -120,7 +143,13 @@ const char* const k_runtime_env_vars[] = {
 [[nodiscard]] LibHandle open_library(const QString& path)
 {
 #if defined(_WIN32)
-    return ::LoadLibraryW(reinterpret_cast<const wchar_t*>(path.utf16()));
+    // The library's own folder for what it loads in turn, then the system's:
+    // never the current folder, nor PATH.
+    // Backslashes: LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR takes a path written
+    // Windows' own way only.
+    const QString native = QDir::toNativeSeparators(path);
+    return ::LoadLibraryExW(reinterpret_cast<const wchar_t*>(native.utf16()), nullptr,
+                            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 #else
     return ::dlopen(path.toUtf8().constData(), RTLD_LAZY | RTLD_LOCAL);
 #endif
@@ -208,6 +237,23 @@ TransportWanted g_wanted;
 #endif
 }
 
+/// ``NDI_CONFIG_DIR`` holding ``value``, or unset for none. The environment
+/// is the only way to tell the runtime where its configuration is, and other
+/// threads' libraries read it with no lock, so it is written only when it
+/// does not hold ``value`` already: never while the app leaves the
+/// transport to the runtime, and otherwise once, before the runtime loads.
+void set_config_dir_var(const std::optional<QByteArray>& value)
+{
+    const bool set = qEnvironmentVariableIsSet(k_config_dir_var);
+    if (value) {
+        if (!set || qgetenv(k_config_dir_var) != *value) {
+            qputenv(k_config_dir_var, *value);
+        }
+    } else if (set) {
+        qunsetenv(k_config_dir_var);
+    }
+}
+
 /// Point the runtime about to load at the configuration ``g_wanted`` asks
 /// for, and say what it will send over. Caller holds g_mutex.
 [[nodiscard]] NdiTransport set_up_transport_locked()
@@ -218,12 +264,8 @@ TransportWanted g_wanted;
             g_wanted.own_dir = qgetenv(k_config_dir_var);
         }
     }
-    if (g_wanted.own_dir) {
-        qputenv(k_config_dir_var, *g_wanted.own_dir);
-    } else {
-        qunsetenv(k_config_dir_var);
-    }
     if (g_wanted.transport == NdiTransport::Automatic || g_wanted.config_dir.isEmpty()) {
+        set_config_dir_var(g_wanted.own_dir);
         return NdiTransport::Automatic;
     }
     QFile own(own_config_file(g_wanted.own_dir));
@@ -232,9 +274,10 @@ TransportWanted g_wanted;
     if (!QDir().mkpath(g_wanted.config_dir) || !out.open(QIODevice::WriteOnly)
         || out.write(ndi_config_sending_over(g_wanted.transport, own_json)) < 0
         || !out.commit()) {
+        set_config_dir_var(g_wanted.own_dir);
         return NdiTransport::Automatic;
     }
-    qputenv(k_config_dir_var, QDir::toNativeSeparators(g_wanted.config_dir).toLocal8Bit());
+    set_config_dir_var(QDir::toNativeSeparators(g_wanted.config_dir).toLocal8Bit());
     return g_wanted.transport;
 }
 
@@ -363,6 +406,11 @@ QString ndi_runtime_path()
     ensure_probed();
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_runtime.path;
+}
+
+QStringList ndi_runtime_candidates()
+{
+    return candidate_paths();
 }
 
 void ndi_runtime_refresh()
