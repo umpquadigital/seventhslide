@@ -182,12 +182,19 @@
       "output": {"outputOnFailure": true},
       "environment": {"QT_QPA_PLATFORM": "offscreen"}
     },
+    {
+      "name": "ci",
+      "hidden": true,
+      "description": "What CI runs the tests with: four at a time (the runners have four cores; macOS's three), each given 300 seconds. The workflows pass ctest nothing more than the preset.",
+      "inherits": "base",
+      "execution": {"jobs": 4, "timeout": 300}
+    },
     {"name": "linux", "inherits": "base", "configurePreset": "linux"},
-    {"name": "linux-ci", "inherits": "base", "configurePreset": "linux-ci"},
+    {"name": "linux-ci", "inherits": "ci", "configurePreset": "linux-ci"},
     {
       "name": "linux-asan",
       "description": "The core, media and sync tests under the sanitizers, each given 300 seconds, as on macOS. Leaks are not looked for: Qt, fontconfig and mpv keep what they allocate until the process ends. Left out: the test that uses up every file descriptor, as UBSan then cannot open the pipe it reads memory through, and says a sound object has no vptr; and those that give the player or the link a fixed time, which the sanitizers' slowness outruns (mpv's calls in 50 ms; a snapshot's parts checked within a run of 400 ms). Each is named whole, so a test whose name starts as one does is still run.",
-      "inherits": "base",
+      "inherits": "ci",
       "configurePreset": "linux-asan",
       "environment": {
         "ASAN_OPTIONS": "detect_leaks=0:abort_on_error=1:strict_string_checks=1",
@@ -196,12 +203,12 @@
       "filter": {
         "include": {"label": "^(core|media|sync)$"},
         "exclude": {"name": "^(A computer that ran out of open files takes connections again once it has some|No player call waits on mpv while a video starts, seeks or loops|A large join through the node keeps waiting while its snapshot's parts come|A file too large to pass between computers is not sent, and is said once|A snapshot's parts are asked for at once, not behind the media asked for|A part damaged where it is sent from is set aside there, and said missing|A snapshot whose sender sends no part for a while is fetched from another)$"}
-      },
-      "execution": {"timeout": 300}
+      }
     },
     {"name": "macos", "inherits": "base", "configurePreset": "macos"},
+    {"name": "macos-ci", "inherits": "ci", "configurePreset": "macos-ci", "execution": {"jobs": 3}},
     {"name": "windows-msvc", "inherits": "base", "configurePreset": "windows-msvc"},
     {"name": "windows-mingw", "inherits": "base", "configurePreset": "windows-mingw"},
-    {"name": "windows-ci", "inherits": "base", "configurePreset": "windows-ci"}
+    {"name": "windows-ci", "inherits": "ci", "configurePreset": "windows-ci"}
   ]
 }

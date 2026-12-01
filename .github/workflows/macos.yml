@@ -71,10 +71,9 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      # What runs, and with which options, is the macos-ci test preset.
       - name: Test
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure --timeout 300 --parallel 3
+        run: ctest --preset macos-ci
 
       # A test program that crashed says only SIGSEGV. macOS keeps a report
       # of each crash, with the crashed thread's stack: print those stacks.

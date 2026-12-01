@@ -68,4 +68,4 @@ jobs:
       # Whether or not the package's check passed.
       - name: Test
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ctest --preset windows-ci --timeout 300 --parallel 4
+        run: ctest --preset windows-ci

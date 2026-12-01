@@ -996,6 +996,11 @@ before the runtime loads.
 `tools/actions_pinned.py` and `tools/fetch_pinned.py`, which CI runs, check
 these.
 
+How CI runs the tests, how many at once and how long each may take, is the
+test preset's (the hidden `ci` test preset in `CMakePresets.json`, which the
+`-ci` and `linux-asan` presets inherit). A workflow runs
+`ctest --preset <name>` and passes it nothing else.
+
 ## clang-tidy
 
 CI runs clang-tidy (`docs/BUILDING.md`, "CI") with the two checks that
