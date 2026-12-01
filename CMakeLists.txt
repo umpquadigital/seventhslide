@@ -347,6 +347,14 @@ include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
         " COMPONENT seventhslide)
     endif()
 
+    # Every deb and rpm: the helper the app installs its own updates with, as
+    # root through pkexec (update::k_install_helper names it), outside the
+    # prefix as a deb with its own Qt has /opt/seventhslide.
+    if(SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
+        install(PROGRAMS "${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update"
+            DESTINATION /usr/libexec/seventhslide RENAME install-update COMPONENT seventhslide)
+    endif()
+
     # Every deb: an AppArmor profile that lets Qt WebEngine's sandbox make its
     # user namespaces, as Ubuntu allows only a program a profile names
     # (packaging/linux/apparmor-seventhslide.in). The program, where it is

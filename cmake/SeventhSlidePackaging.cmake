@@ -16,6 +16,8 @@
 #      is in /usr and uses Ubuntu's, whose QML modules and plugins it names
 #      too, as no library says it needs them. An AppArmor profile lets Qt
 #      WebEngine's sandbox run (packaging/linux/apparmor-seventhslide.in).
+# Both carry the helper the app installs its own updates with, as root
+# (packaging/linux/seventhslide-install-update), and need pkexec for it.
 # rpm: one Fedora (SEVENTHSLIDE_RPM_FOR), the one it is built on, against
 #      Fedora's Qt and FFmpeg in /usr; rpm reads the libraries the program
 #      needs itself, by soname, so it installs only on that Fedora. FFmpeg is
@@ -62,9 +64,13 @@ if(SEVENTHSLIDE_PACKAGE STREQUAL "deb")
     set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
     set(CPACK_DEBIAN_PACKAGE_SECTION "video")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    # pkexec runs the app's update helper as root (Ubuntu 24.04 has it on its
+    # own; policykit-1 held it before).
+    set(_ss_deb_depends "pkexec | policykit-1")
     if(SEVENTHSLIDE_BUNDLE_QT)
         # The libraries it carries are found there, not looked for in a package.
         set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "${CMAKE_INSTALL_PREFIX}/lib")
+        set(CPACK_DEBIAN_PACKAGE_DEPENDS "${_ss_deb_depends}")
     else()
         # Ubuntu's Qt: what the program loads, not links. The QML modules
         # src/ui and webengine_renderer.cpp import; the plugins for the
@@ -76,7 +82,8 @@ qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-dialogs, 
 qml6-module-qtquick-effects, qml6-module-qtquick-layouts, qml6-module-qtquick-shapes, \
 qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qt-labs-folderlistmodel, \
 qml6-module-qtwebchannel, qml6-module-qtwebengine, libqt6webenginecore6-bin, \
-libqt6waylandclient6, libqt6wlshellintegration6, qt6-svg-plugins, libqt6sql6-sqlite")
+libqt6waylandclient6, libqt6wlshellintegration6, qt6-svg-plugins, libqt6sql6-sqlite, \
+${_ss_deb_depends}")
         set(CPACK_DEBIAN_PACKAGE_RECOMMENDS
             "qt6-xdgdesktopportal-platformtheme, qt6-gtk-platformtheme")
     endif()
@@ -104,10 +111,12 @@ else()
     # DeckLink) has no SPDX name, and only adds to what the GPL allows.
     set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
     # What rpm cannot read from the libraries: Qt's QML modules (Qt Quick's
-    # controls, layouts and dialogs) and its Wayland platform.
-    set(CPACK_RPM_PACKAGE_REQUIRES "qt6-qtdeclarative, qt6-qtsvg, qt6-qtwayland")
-    # The folders the desktop already owns.
+    # controls, layouts and dialogs) and its Wayland platform; and polkit's
+    # pkexec, which runs the app's update helper as root.
+    set(CPACK_RPM_PACKAGE_REQUIRES "qt6-qtdeclarative, qt6-qtsvg, qt6-qtwayland, polkit")
+    # The folders the system and the desktop already own.
     set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
+        /usr/libexec
         /usr/share/applications
         /usr/share/icons
         /usr/share/icons/hicolor

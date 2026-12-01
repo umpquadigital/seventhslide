@@ -391,19 +391,25 @@ TEST_CASE("Each package is installed its own way", "[update]")
     CHECK(installer_for(".deb") == Installer::none);
     CHECK(installer_for("") == Installer::none);
 
-    CHECK(install_command(Installer::deb, "/home/me/.cache/SeventhSlide/updates/s.deb")
-          == std::vector<std::string>{"/usr/bin/pkexec", "/usr/bin/apt-get", "install", "--yes",
-                                      "-o", "DPkg::Lock::Timeout=120",
-                                      "/home/me/.cache/SeventhSlide/updates/s.deb"});
-    CHECK(install_command(Installer::rpm, "/tmp/s.rpm")
-          == std::vector<std::string>{"/usr/bin/pkexec", "/usr/bin/dnf", "install", "--assumeyes",
-                                      "/tmp/s.rpm"});
-    // A relative path could read as an option: "-o..." is apt-get's.
-    CHECK(install_command(Installer::deb, "-oAPT::x=1").empty());
-    CHECK(install_command(Installer::deb, "s.deb").empty());
-    CHECK(install_command(Installer::windows_setup, "/x/Setup.exe").empty());
-    CHECK(install_command(Installer::disk_image, "/x/s.dmg").empty());
-    CHECK(install_command(Installer::none, "/x/s").empty());
+    // Root checks its own copy of the package, never the user's file, which
+    // could be swapped while the password is asked for.
+    const std::string digest(64, 'a');
+    CHECK(install_command(Installer::deb, "/home/me/.cache/SeventhSlide/updates/s.deb", digest)
+          == std::vector<std::string>{"/usr/bin/pkexec", "/usr/libexec/seventhslide/install-update",
+                                      "/home/me/.cache/SeventhSlide/updates/s.deb", digest, "deb"});
+    CHECK(install_command(Installer::rpm, "/tmp/s.rpm", digest)
+          == std::vector<std::string>{"/usr/bin/pkexec", "/usr/libexec/seventhslide/install-update",
+                                      "/tmp/s.rpm", digest, "rpm"});
+    // A relative path could read as an option.
+    CHECK(install_command(Installer::deb, "-oAPT::x=1", digest).empty());
+    CHECK(install_command(Installer::deb, "s.deb", digest).empty());
+    // A digest that is not one.
+    CHECK(install_command(Installer::deb, "/x/s.deb", std::string(64, 'A')).empty());
+    CHECK(install_command(Installer::deb, "/x/s.deb", std::string(63, 'a')).empty());
+    CHECK(install_command(Installer::deb, "/x/s.deb", "").empty());
+    CHECK(install_command(Installer::windows_setup, "/x/Setup.exe", digest).empty());
+    CHECK(install_command(Installer::disk_image, "/x/s.dmg", digest).empty());
+    CHECK(install_command(Installer::none, "/x/s", digest).empty());
 }
 
 TEST_CASE("A release's checksums are taken only with the release key's signature for its version",

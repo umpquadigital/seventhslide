@@ -442,6 +442,16 @@ target_link_libraries(seventhslide_bench_sync_memory PRIVATE SeventhSlide::core 
 target_compile_features(seventhslide_bench_sync_memory PRIVATE cxx_std_20)
 set_target_properties(seventhslide_bench_sync_memory PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
+# The helper a deb or an rpm installs the app's own updates with, as root
+# (packaging/linux/seventhslide-install-update), run as this user with a
+# stand-in apt-get and dnf.
+if(UNIX AND NOT APPLE)
+    add_test(NAME install_update_helper
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_install_update.sh
+                ${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update)
+    set_tests_properties(install_update_helper PROPERTIES LABELS packaging)
+endif()
+
 # The web remote in a real browser (tests/remote_web, see its README): the app
 # and seventhslide_tests_remote, driven by Playwright. Skipped where Node or the
 # Playwright packages are not installed. It runs its own workers, so alone;

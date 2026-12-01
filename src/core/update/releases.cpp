@@ -449,18 +449,23 @@ Installer installer_for(std::string_view file_name) noexcept
     return Installer::none;
 }
 
-std::vector<std::string> install_command(Installer installer, std::string_view path)
+std::vector<std::string> install_command(Installer installer,
+                                         std::string_view path,
+                                         std::string_view sha256)
 {
-    if (!path.starts_with('/')) {
+    const bool digest = sha256.size() == 64 && std::all_of(sha256.begin(), sha256.end(), [](char c) {
+                            return util::is_digit(c) || (c >= 'a' && c <= 'f');
+                        });
+    if (!path.starts_with('/') || !digest) {
         return {};
     }
     switch (installer) {
     case Installer::deb:
-        // Waiting a while for the lock that unattended upgrades may hold.
-        return {"/usr/bin/pkexec", "/usr/bin/apt-get", "install", "--yes",
-                "-o", "DPkg::Lock::Timeout=120", std::string(path)};
+        return {"/usr/bin/pkexec", std::string(k_install_helper), std::string(path),
+                std::string(sha256), "deb"};
     case Installer::rpm:
-        return {"/usr/bin/pkexec", "/usr/bin/dnf", "install", "--assumeyes", std::string(path)};
+        return {"/usr/bin/pkexec", std::string(k_install_helper), std::string(path),
+                std::string(sha256), "rpm"};
     case Installer::none:
     case Installer::windows_setup:
     case Installer::disk_image:
