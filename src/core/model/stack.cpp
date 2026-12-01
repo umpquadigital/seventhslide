@@ -189,8 +189,11 @@ std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks)
 {
     std::vector<StackDef> out;
     std::unordered_set<std::string> seen_ids;
-    out.reserve(stacks.size());
+    out.reserve(std::min(stacks.size(), k_max_stacks));
     for (auto& s : stacks) {
+        if (out.size() == k_max_stacks) {
+            break;
+        }
         s.id = trim_name(s.id);
         s.name = trim_name(s.name);
         s.icon = normalize_stack_icon(s.icon);
@@ -238,6 +241,10 @@ StackMutationResult add_stack(std::vector<StackDef>& stacks,
                               std::string_view icon)
 {
     StackMutationResult r;
+    if (stacks.size() >= k_max_stacks) {
+        r.message = "A library may have at most " + std::to_string(k_max_stacks) + " stacks.";
+        return r;
+    }
     StackDef s;
     s.id = new_stack_id();
     s.name = unique_stack_name(name_in, stacks);

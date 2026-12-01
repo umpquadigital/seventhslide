@@ -391,3 +391,33 @@ TEST_CASE("release_type_default sends a type back to the fallback stack", "[mode
     REQUIRE_FALSE(release_type_default(defaults, stacks, "bogus", added.id).ok);
     REQUIRE(defaults.for_type("song") == k_default_stack_id);
 }
+
+TEST_CASE("A stored list of more stacks than a library has keeps the first of them", "[model][stacks]")
+{
+    // Another computer's setting, or a damaged one: one name, many times.
+    std::vector<StackDef> many(100'000);
+    for (auto& s : many) {
+        s.name = "Stack";
+    }
+    many[1].name = "Lobby";
+    const auto stacks = normalize_stacks(std::move(many));
+    REQUIRE(stacks.size() == seventhslide::model::k_max_stacks);
+    CHECK(stacks[1].name == "Lobby");
+    std::set<std::string> names;
+    for (const auto& s : stacks) {
+        names.insert(s.name);
+    }
+    CHECK(names.size() == stacks.size());
+}
+
+TEST_CASE("A stack past the most a library has is refused", "[model][stacks]")
+{
+    std::vector<StackDef> stacks = normalize_stacks({});
+    while (stacks.size() < seventhslide::model::k_max_stacks) {
+        REQUIRE(add_stack(stacks).ok);
+    }
+    const auto refused = add_stack(stacks);
+    CHECK_FALSE(refused.ok);
+    CHECK(refused.message == "A library may have at most 64 stacks.");
+    CHECK(stacks.size() == seventhslide::model::k_max_stacks);
+}

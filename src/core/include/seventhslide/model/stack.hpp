@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,6 +19,10 @@ inline constexpr std::string_view k_setting_stack_type_defaults = "stack_type_de
 inline constexpr std::string_view k_default_stack_id = "main";
 inline constexpr std::string_view k_default_stack_name = "Main";
 inline constexpr std::string_view k_default_stack_icon = "display";
+
+/// The most stacks a library has, well above any real setup. A stored list
+/// of more (another computer's, or a damaged one) keeps the first of them.
+inline constexpr std::size_t k_max_stacks = 64;
 
 /// The glyphs a stack may show (its tab, the Send to menu, Settings), in
 /// picker order. Values are stable ids; the art is the app's glyph table.
@@ -83,7 +88,8 @@ private:
 [[nodiscard]] std::string new_stack_id();
 [[nodiscard]] StackDef make_default_stack();
 
-/// Always at least one stack. First-in-list is the back (paint order).
+/// Always at least one stack, and at most ``k_max_stacks``. First-in-list is
+/// the back (paint order).
 [[nodiscard]] std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks);
 
 /// The stack a content type plays on when no other stack takes it: Main while
