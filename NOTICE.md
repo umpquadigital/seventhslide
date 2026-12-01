@@ -52,6 +52,14 @@ SeventhSlide does not include either library. It loads them at run time from
 wherever the user has installed them (see `src/render/ndi_runtime.cpp` and
 `src/render/bmd_runtime.cpp`).
 
+It is built with the API headers and the loader (`DeckLinkAPIDispatch.cpp`)
+of Blackmagic Design's DeckLink SDK, which are in `third_party/decklink`,
+unmodified. Each keeps Blackmagic Design's notice and grant, which permit
+using, copying, modifying and distributing them; the EULA's terms that still
+apply to them (no warranty, limited liability, Blackmagic Design's ownership
+and trademarks) do not limit that. `third_party/decklink/README.md` gives
+the details.
+
 SeventhSlide is also built without any material from the NDI SDK. The parts
 of the NDI interface that it calls are declared by hand in
 `src/render/include/seventhslide/render/ndi_abi.hpp`.
@@ -68,7 +76,7 @@ notices.
 
 | Component | License |
 | --- | --- |
-| Blackmagic DeckLink API headers and dispatch | Boost Software License 1.0 |
+| Blackmagic DeckLink API headers and dispatch (SDK 16.6) | Blackmagic Design's grant in each file, in the words of the Boost Software License 1.0 or under the DeckLink SDK's EULA as it applies to the SDK's include folders; see `third_party/decklink/README.md` |
 | Project Nayuki's QR Code generator | MIT |
 | miniaudio | Public domain (Unlicense) or MIT-0 |
 | The shipped fonts (`third_party/fonts`) | SIL Open Font License 1.1 |

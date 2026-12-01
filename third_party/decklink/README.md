@@ -5,76 +5,139 @@ Build-time only. SeventhSlide links **no** Blackmagic binary.
 ## What this is
 
 The DeckLink API headers plus `DeckLinkAPIDispatch.cpp`, the SDK's own runtime
-loader. The dispatch `dlopen`s `libDeckLinkAPI.so` and returns `NULL` from the
-factory when it is absent, which is what lets the Blackmagic destination type
-grey itself out on a machine with no Desktop Video installed. The shipped
-binary depends on `-ldl` and nothing else — same arrangement as the NDI path
-(`src/render/ndi_runtime.cpp`), except that NDI needs a hand-written `dlsym`
-loader and DeckLink ships one.
+loader. The dispatch loads the driver library and returns `NULL` from each
+factory the driver lacks, which is what lets the Blackmagic destination type
+grey itself out on a machine without a usable Desktop Video. The shipped
+binary depends on `-ldl` and nothing else (CoreFoundation on macOS), the same
+arrangement as the NDI path (`src/render/ndi_runtime.cpp`), except that NDI
+needs a hand-written `dlsym` loader and DeckLink ships one.
 
 The **driver** (Desktop Video) is proprietary, is not redistributable, and is
 not here. The operator installs it themselves from blackmagicdesign.com/support.
 
+## Version and provenance
+
+    DeckLink SDK 16.6 (BLACKMAGIC_DECKLINK_API_VERSION 0x10060000), Linux and macOS
+
+Taken from the official SDK archive, `Blackmagic_DeckLink_SDK_16.6.zip`
+(SHA-256 `b96777b6371f3f9e01a5ebef0bc790f180e35d06fe47e98046c787934016408e`),
+downloaded from Blackmagic Design's developer page
+(https://www.blackmagicdesign.com/desktopvideo_sdk) and added here in
+December 2026. Its files carry build stamps of 28 November 2026.
+
+Each platform's folder holds, unmodified and at the SDK's own paths, a subset
+of the archive's `Linux/include` and `Mac/include`:
+
+- `DeckLinkAPI.h` and the headers it includes: `DeckLinkAPITypes.h`,
+  `DeckLinkAPIModes.h`, `DeckLinkAPIDiscovery.h`,
+  `DeckLinkAPIConfiguration.h`, `DeckLinkAPIDeckControl.h`, and `LinuxCOM.h`
+  on Linux or `DeckLinkAPIStreaming.h` on macOS
+- `DeckLinkAPIVersion.h`, which the version check reads
+- `DeckLinkAPIDispatch.cpp`, the loader
+
+Nothing else is taken: no compatibility headers (`*_vNN.h`) or dispatchers,
+no samples, examples, documentation, or the EULA document itself.
+
 ## Licence
 
-Every file carries a per-file grant that is the Boost Software Licence 1.0
-verbatim — use, reproduce, distribute, and prepare derivative works, provided
-the notice is retained in *source* copies. It explicitly does not require
-attribution in binaries ("solely in the form of machine-executable object
-code"). There is no separate EULA in the SDK; the per-file header is the
-licence.
+This is a summary, not legal advice.
+
+Every file carries its own grant from Blackmagic Design, in one of two forms:
+
+- `DeckLinkAPI.h`, `DeckLinkAPIVersion.h`, `DeckLinkAPIDispatch.cpp` and
+  `LinuxCOM.h`: permission to use, reproduce, display, distribute,
+  sub-license, execute and transmit the files and to prepare derivative works,
+  in accordance with the End User License Agreement for the SDK
+  (https://www.blackmagicdesign.com/EULA/DeckLinkSDK) where they were obtained
+  from Blackmagic Design, or with the terms a third party notifies where they
+  were obtained from that party.
+- The other headers: the same permissions, except sub-licensing, with no
+  reference to the EULA, in the words of the Boost Software License 1.0.
+
+Both forms require the copyright notice and the grant to be kept in every copy
+and derivative work except machine-executable object code, and both disclaim
+any warranty.
+
+The EULA's clause 0.1 says its clauses 1, 4.3, 4.4, 5, 7 and 8 (the
+restrictions on use, copying and modifying, the rules for distributing the
+SDK in full, and termination) do not apply to the files in the SDK's
+`/Linux/Include`, `/Mac/Include` and `/Win/Include` folders. Every file here
+comes from those folders; in 16.6 the dispatch is in them too. What the EULA
+keeps for them is clause 2 (no warranty), 3 (limits on liability), 4.1 and 4.2
+(Blackmagic Design keeps its intellectual property rights) and 6 (its
+trademarks). None of these limits copying, modifying or distributing the
+files.
+
+SeventhSlide passes these files on under the same terms: each file's own
+grant, with the EULA as its clause 0.1 applies it to the SDK's include
+folders. The EULA is not copied here; read it at the address above.
 
 **Do not edit these files.** The notices must stay intact. Upgrading means
 replacing them wholesale from a newer SDK.
 
-## Provenance and version
+## Desktop Video 16.0 or later
 
-    DeckLink SDK 10.11.2 (BLACKMAGIC_DECKLINK_API_VERSION 0x0a0b0200)
+A driver answers only the interface ids of its own SDK release and those
+before it. Of the interfaces SeventhSlide calls, `IDeckLinkOutput`,
+`IDeckLinkInput`, `IDeckLinkProfileAttributes` and `IDeckLinkVideoBuffer` were
+last changed in SDK 16.0 (the 16.6 headers' `*_v15_3_1.h` files hold the
+interfaces before that), and 16.6 itself changed only types. So the build
+needs Desktop Video 16.0 or later; 16.6 or later is what the headers match.
 
-Taken from the copy Vizrt redistributes inside the NDI SDK, at
-`/usr/share/doc/ndi-sdk-devel/examples/C++/NDIlib_Send_BMD/BMDSDK/Linux/include`.
+The probe reads the driver's version first (`IDeckLinkAPIInformation`, which
+every Desktop Video has kept unchanged) and greys Blackmagic out, with a reason
+that names the installed version, for a driver older than 16.0, and for one
+that will not list its devices. The dispatch loads the driver once per
+process, so a Desktop Video installed or updated while SeventhSlide runs is
+found after a restart.
 
-### This should be upgraded
+## Tests without a card
 
-10.11.2 dates from 2018 and was vendored because it was on hand and verified
-working; the current SDK is behind a registration form at
-blackmagicdesign.com/support. It drives a modern driver fine — it was tested
-against Desktop Video reporting API 16.4.0, an eight-year forward-compat span —
-but a current SDK brings newer cards, 12G/8K modes, and current keyer
-attributes.
+`tests/fake_decklink` builds a stand-in `libDeckLinkAPI.so` that the real
+dispatch loads, with one card, and in versions too old or not answering.
+`tests/test_bmd_driver.cpp` runs discovery, display modes, BGRA and 8-bit YUV
+output, the keyer, embedded sound, input, unplugging, and the refused drivers
+through it (Linux only). `tests/test_bmd_runtime.cpp` pins the SDK version,
+and CMake refuses Linux and macOS headers from different releases.
 
-Two known breaks when upgrading past SDK 11.x. Both are deliberately isolated
-to one call site each in `src/render/bmd_runtime.cpp` so the upgrade is small:
+## Not yet verified on hardware
 
-  * `IDeckLinkAttributes` was renamed `IDeckLinkProfileAttributes` in 11.x.
-    See `query_attributes()`.
-  * `DoesSupportVideoMode` changed signature: 10.11.2 takes
-    `BMDDisplayModeSupport*`; 11.x+ takes a `bool*` plus extra parameters.
-    Used by the sink, not the runtime probe.
+The DeckLink code has never run against a real card or driver. A first test
+with one must check:
 
-## macOS
+- [ ] The probe with Desktop Video 16.6 installed reports its version and path,
+      and lists the card
+- [ ] The message for a Desktop Video older than 16.0
+- [ ] Output at 1080p59.94
+- [ ] Output at 2160p
+- [ ] The keyer (internal keying over the card's input)
+- [ ] Embedded audio on the output
+- [ ] Input capture, following a change of signal
+- [ ] Unplugging the card (or changing its profile) while it is live
 
-`mac/` holds the macOS headers and dispatch from DeckLink SDK 10.11.4
-(BLACKMAGIC_DECKLINK_API_VERSION 0x0a0b0400), the same API as the Linux
-10.11.2 copy: the interfaces and IIDs match, 10.11.4 only adds
-`IID_IDeckLinkHDMIInputEDID`. Taken from OBS Studio's vendored copy,
-`plugins/decklink/mac/decklink-sdk` at commit 39c9bc6823ed ("decklink: Update
-SDK to 10.11.4"), unmodified. Only the files `DeckLinkAPI.h` includes are kept.
+## Upgrading
 
-The macOS dispatch loads `/Library/Frameworks/DeckLinkAPI.framework` (installed
-with Desktop Video) through CFBundle, and returns `NULL` when it is missing, as
-the Linux one does for `libDeckLinkAPI.so`.
+Replace both platforms' folders together from one SDK release, keeping only
+the files listed above; CMake refuses a mix. Then:
 
-Upgrade both copies together: the SDK version must match on every platform.
+- update the version pinned in `tests/test_bmd_runtime.cpp`
+- work out the oldest Desktop Video again from the new `*_vNN.h` files and
+  the SDK's ReadMe, and update `bmd_driver_supported` (`src/render/bmd_common.cpp`),
+  its tests, and this file
+- compile both platforms to find what the new SDK renames, keeping every
+  platform difference behind `src/render/bmd_internal.hpp`
 
-## Windows: not yet
+## Platforms
 
-Windows needs its own headers from the platform SDK; until then
-`bmd_unavailable.cpp` stands in. The platforms are not drop-in equivalents:
+The platforms are not drop-in equivalents:
 
-  * String types differ per platform. `GetDisplayName` yields `const char*` on
-    Linux, `CFStringRef` on macOS, `BSTR` on Windows. Every one goes through
-    `bmd::adopt_string()` (`src/render/bmd_internal.hpp`), whose argument type
-    is `bmd::SdkString`.
-  * Windows needs no dispatch file at all — it is real COM, reached through
-    `CoCreateInstance` with the CLSID/IID from the headers.
+- String types differ per platform. `GetDisplayName` yields `const char*` on
+  Linux and `CFStringRef` on macOS. Every one goes through `bmd::adopt_string()`
+  (`src/render/bmd_internal.hpp`), whose argument type is `bmd::SdkString`.
+- The macOS dispatch loads `/Library/Frameworks/DeckLinkAPI.framework`
+  (installed with Desktop Video) through CFBundle and returns `NULL` when it is
+  missing, as the Linux one does for `libDeckLinkAPI.so`.
+- Windows is not supported: `bmd_unavailable.cpp` stands in. The SDK's
+  `Win/include` holds IDL files rather than headers; a Windows build would
+  generate its headers from them with MIDL, and reach the driver through COM
+  (`CoCreateInstance`) with no dispatch file. They are not vendored.
