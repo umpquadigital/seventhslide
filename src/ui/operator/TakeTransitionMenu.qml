@@ -31,7 +31,6 @@ AppMenu {
     MenuItemRow {
         objectName: "takeFade"
         label: TransitionKinds.label("fade")
-        shortcut: TransitionKinds.seconds(menu.fadeMs)
         enabled: menu.column.canTake
         onTriggered: menu.takeBy("fade")
     }
