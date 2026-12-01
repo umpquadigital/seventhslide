@@ -996,6 +996,12 @@ before the runtime loads.
 `tools/actions_pinned.py` and `tools/fetch_pinned.py`, which CI runs, check
 these.
 
+Each platform's packages are written more than once: in docs/BUILDING.md
+(all but MSYS2's), in the workflow or local action that installs them for CI,
+and in release.yml where a release job installs its own. Change them
+together: `tools/package_lists.py`, which CI runs, fails when one copy
+names a package another lacks.
+
 How CI runs the tests, how many at once and how long each may take, is the
 test preset's (the hidden `ci` test preset in `CMakePresets.json`, which the
 `-ci` and `linux-asan` presets inherit). A workflow runs

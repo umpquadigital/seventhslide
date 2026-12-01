@@ -63,6 +63,11 @@ jobs:
           python3 tools/actions_pinned.py
           python3 tools/fetch_pinned.py
 
+      # Each platform's packages, the same in docs/BUILDING.md, CI and the
+      # release.
+      - name: Package lists
+        run: python3 tools/package_lists.py
+
       # Comments and docs that say how things are now: no tag of the deleted
       # editor plan, no path kept for an earlier build, every server command
       # in docs/SERVER.md.
