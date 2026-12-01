@@ -225,6 +225,25 @@ TEST_CASE("A web page reads back in range however it was written", "[web][db][sy
     CHECK(repo.get_item(*pages[0].id) == pages[0]);
 }
 
+TEST_CASE("A web page read from the library with an address the app refuses has none",
+          "[web][db][sync]")
+{
+    Database db = library();
+    WebPageRepository repo(db);
+    // As another computer's copy might arrive by sync: an address no one
+    // could have typed is not loaded, for its thumbnail or on an output.
+    db.exec("INSERT INTO web_pages (name, url, width, height, zoom) VALUES "
+            "('Script', 'javascript:alert(1)', 1920, 1080, 1), "
+            "('Data', 'data:text/html,<p>hi</p>', 1920, 1080, 1), "
+            "('Site', 'https://example.com/a', 1920, 1080, 1)");
+    const auto pages = repo.list_items_in_folder(std::nullopt);
+    REQUIRE(pages.size() == 3);
+    for (const auto& p : pages) {
+        INFO(p.name);
+        CHECK(p.url == (p.name == "Site" ? "https://example.com/a" : ""));
+    }
+}
+
 TEST_CASE("A web page marks the sync outbox under its uid", "[web][db][sync]")
 {
     Database db = library();

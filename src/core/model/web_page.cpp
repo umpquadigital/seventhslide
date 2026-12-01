@@ -132,6 +132,9 @@ std::optional<std::string> web_url_from_text(std::string_view text)
 
 WebPage normalized(WebPage page)
 {
+    // Checked as one typed, before the name is taken from it: a row read from
+    // the library (another computer's) names a page as an item does.
+    page.url = web_url_from_text(page.url).value_or(std::string());
     page.width = std::clamp(page.width, k_web_min_side, k_web_max_side);
     page.height = std::clamp(page.height, k_web_min_side, k_web_max_side);
     page.zoom = std::isfinite(page.zoom) ? std::clamp(page.zoom, k_web_min_zoom, k_web_max_zoom)
@@ -166,9 +169,7 @@ WebPage web_page_from_item_data(const nlohmann::json& data)
     if (const auto id = data.find("page_id"); id != data.end() && id->is_number_integer()) {
         page.id = id->get<std::int64_t>();
     }
-    if (const auto url = data.find("url"); url != data.end() && url->is_string()) {
-        page.url = web_url_from_text(url->get<std::string>()).value_or(std::string());
-    }
+    page.url = json::str_or(data, "url");
     if (const auto name = data.find("name"); name != data.end() && name->is_string()) {
         page.name = name->get<std::string>();
     }
