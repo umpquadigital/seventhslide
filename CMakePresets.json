@@ -157,7 +157,7 @@
     {"name": "linux-ci", "configurePreset": "linux-ci"},
     {"name": "linux-asan", "configurePreset": "linux-asan",
      "targets": ["seventhslide_tests_core", "seventhslide_tests_media", "seventhslide_tests_sync",
-                 "seventhslide_tests_syncapp"]},
+                 "seventhslide_tests_syncapp", "seventhslide_tests_bmd_driver"]},
     {"name": "macos", "configurePreset": "macos", "jobs": 2},
     {"name": "windows-msvc", "configurePreset": "windows-msvc", "jobs": 2},
     {"name": "windows-mingw", "configurePreset": "windows-mingw", "jobs": 2},
@@ -186,7 +186,7 @@
     {"name": "linux-ci", "inherits": "ci", "configurePreset": "linux-ci"},
     {
       "name": "linux-asan",
-      "description": "The core, media and sync tests, and the window with sync on, under the sanitizers, each given 300 seconds, as on macOS. Leaks are not looked for: Qt, fontconfig and mpv keep what they allocate until the process ends. The times the tests give the link are made eight times longer (SEVENTHSLIDE_TEST_TIME_SCALE), as the sanitizers slow it. Left out: the test that uses up every file descriptor, as UBSan then cannot open the pipe it reads memory through, and says a sound object has no vptr; and the one that gives mpv's calls 50 ms, which the sanitizers' slowness outruns. Each is named whole, so a test whose name starts as one does is still run; tools/excluded_tests.py checks that each names a test.",
+      "description": "The core, media, sync and DeckLink driver tests, and the window with sync on, under the sanitizers, each given 300 seconds, as on macOS. Leaks are not looked for: Qt, fontconfig and mpv keep what they allocate until the process ends. The times the tests give the link are made eight times longer (SEVENTHSLIDE_TEST_TIME_SCALE), as the sanitizers slow it. Left out: the test that uses up every file descriptor, as UBSan then cannot open the pipe it reads memory through, and says a sound object has no vptr; and the one that gives mpv's calls 50 ms, which the sanitizers' slowness outruns. Each is named whole, so a test whose name starts as one does is still run; tools/excluded_tests.py checks that each names a test.",
       "inherits": "ci",
       "configurePreset": "linux-asan",
       "environment": {
@@ -195,7 +195,7 @@
         "SEVENTHSLIDE_TEST_TIME_SCALE": "8"
       },
       "filter": {
-        "include": {"label": "^(core|media|sync|syncapp)$"},
+        "include": {"label": "^(core|media|sync|syncapp|bmd_driver)$"},
         "exclude": {"name": "^(A computer that ran out of open files takes connections again once it has some|No player call waits on mpv while a video starts, seeks or loops)$"}
       }
     },

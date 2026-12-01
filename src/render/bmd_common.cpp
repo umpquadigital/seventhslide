@@ -1,5 +1,6 @@
 // What DeckLink's input and output do that needs no driver: a mode's
-// rate, 2vuy to RGB, and the sound kept on a card. Built on every system, so
+// rate, 2vuy to RGB, the sound kept on a card, and which drivers the build
+// can use and what it says about the others. Built on every system, so
 // the tests hold it to the same numbers wherever the SDK is not wired up.
 
 #include <seventhslide/render/bmd_input.hpp>
@@ -15,6 +16,67 @@
 #include <cstdint>
 
 namespace seventhslide::render {
+
+namespace {
+
+/// Desktop Video 16.0: the SDK release that last changed an interface this
+/// build calls (IDeckLinkOutput, IDeckLinkInput, IDeckLinkProfileAttributes,
+/// IDeckLinkVideoBuffer). A driver answers only the interface ids of its own
+/// release and those before it.
+constexpr long long k_oldest_driver = 0x10000000;
+
+}  // namespace
+
+bool bmd_driver_supported(long long api_version) noexcept
+{
+    return api_version >= k_oldest_driver;
+}
+
+BmdDriverState bmd_driver_state(bool answered, long long api_version, bool iterates) noexcept
+{
+    if (!answered && !iterates) {
+        return BmdDriverState::Missing;
+    }
+    if (api_version > 0 && !bmd_driver_supported(api_version)) {
+        return BmdDriverState::Outdated;
+    }
+    return iterates ? BmdDriverState::Ready : BmdDriverState::Unanswering;
+}
+
+QString bmd_api_version_text(long long api_version)
+{
+    return QStringLiteral("%1.%2.%3")
+        .arg((api_version >> 24) & 0xff)
+        .arg((api_version >> 16) & 0xff)
+        .arg((api_version >> 8) & 0xff);
+}
+
+QString bmd_unavailable_message(BmdDriverState state, const QString& version)
+{
+    const QString installed = version.isEmpty()
+                                  ? QStringLiteral("Desktop Video is installed")
+                                  : QStringLiteral("Desktop Video %1 is installed").arg(version);
+    switch (state) {
+    case BmdDriverState::Missing:
+        return QStringLiteral(
+            "Blackmagic driver not found. Install the free Desktop Video software, version "
+            "16.0 or later, from blackmagicdesign.com/support, then restart SeventhSlide. "
+            "SeventhSlide does not bundle it.");
+    case BmdDriverState::Outdated:
+        return QStringLiteral(
+                   "%1, but SeventhSlide needs version 16.0 or later. Update it from "
+                   "blackmagicdesign.com/support, then restart SeventhSlide.")
+            .arg(installed);
+    case BmdDriverState::Unanswering:
+        return QStringLiteral(
+                   "%1, but its driver does not answer. Reinstall it from "
+                   "blackmagicdesign.com/support, then restart SeventhSlide.")
+            .arg(installed);
+    case BmdDriverState::Ready:
+        break;
+    }
+    return {};
+}
 
 double BmdDisplayModeInfo::fps() const noexcept
 {

@@ -1187,3 +1187,37 @@ TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destin
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
+
+// The New menu greys Blackmagic out without a usable driver. With none
+// installed it says to install Desktop Video; with one that is installed but
+// cannot be used (too old, not answering) it gives the driver's own reason.
+TEST_CASE("The New menu says why an installed Desktop Video cannot be used",
+          "[ui][output-edit][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path / "data"));
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    OperatorUi ui(facade);
+    DestinationsTab tab(ui);
+    if (call(tab.dests, "destTypeAvailable", QStringLiteral("bmd")).toBool()) {
+        SKIP("this machine has a usable Desktop Video");
+    }
+    const auto reason = [&] { return call(tab.panel, "unavailableReason", QStringLiteral("bmd")).toString(); };
+
+    REQUIRE(tab.dests->setProperty(
+        "bmdRuntime", QVariantMap{{QStringLiteral("installed"), false},
+                                  {QStringLiteral("message"), QStringLiteral("Blackmagic driver not found.")}}));
+    CHECK(reason() == QStringLiteral("Install Blackmagic Desktop Video to use a DeckLink card."));
+
+    const QString too_old = QStringLiteral("Desktop Video 15.3.1 is installed, but SeventhSlide needs "
+                                           "version 16.0 or later.");
+    REQUIRE(tab.dests->setProperty("bmdRuntime",
+                                   QVariantMap{{QStringLiteral("installed"), true},
+                                               {QStringLiteral("message"), too_old}}));
+    CHECK(reason() == too_old);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}

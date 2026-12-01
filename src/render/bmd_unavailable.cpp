@@ -1,12 +1,12 @@
-// DeckLink where its SDK is not wired up yet (macOS, Windows): the driver is
-// never found, so Blackmagic shows greyed out with a reason, there are no
-// devices and no inputs, and a sink fails to start, as on a Linux machine
-// without Desktop Video. What needs no driver is bmd_common.cpp's.
+// DeckLink where its SDK is not wired up (Windows): the driver is never
+// found, so Blackmagic shows greyed out with a reason, there are no devices
+// and no inputs, and a sink fails to start, as on a Linux machine without
+// Desktop Video. What needs no driver is bmd_common.cpp's.
 //
-// Wiring a system up means its own SDK headers and loader in
-// third_party/decklink (macOS: a CFBundle dispatch; Windows: COM from
-// DeckLinkAPI.idl), building bmd_runtime/bmd_input/bmd_output.cpp there in
-// place of this file, and bmd_internal.hpp's adopt_string for its strings.
+// Wiring a system up means its own SDK headers in third_party/decklink
+// (Windows: generated from the SDK's DeckLinkAPI.idl, the driver reached
+// through COM), building bmd_runtime/bmd_input/bmd_output.cpp there in place
+// of this file, and bmd_internal.hpp's adopt_string for its strings.
 
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/bmd_output.hpp>
@@ -21,6 +21,11 @@ namespace seventhslide::render {
 QString bmd_sdk_version()
 {
     return {};
+}
+
+BmdDriverState bmd_runtime_state()
+{
+    return BmdDriverState::Missing;
 }
 
 bool bmd_runtime_available()
@@ -44,7 +49,7 @@ QString bmd_missing_message()
 {
     return QStringLiteral(
         "Blackmagic devices are not supported on this system yet: SeventhSlide uses "
-        "Desktop Video's devices on Linux only so far.");
+        "Desktop Video's devices on Linux and macOS only so far.");
 }
 
 QString bmd_no_device_message()

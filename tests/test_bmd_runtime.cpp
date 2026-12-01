@@ -8,12 +8,18 @@
 #include <QString>
 
 using seventhslide::render::BmdDisplayModeInfo;
+using seventhslide::render::BmdDriverState;
+using seventhslide::render::bmd_api_version_text;
+using seventhslide::render::bmd_driver_state;
+using seventhslide::render::bmd_driver_supported;
 using seventhslide::render::bmd_list_devices;
 using seventhslide::render::bmd_list_display_modes;
 using seventhslide::render::bmd_missing_message;
 using seventhslide::render::bmd_no_device_message;
 using seventhslide::render::bmd_runtime_available;
 using seventhslide::render::bmd_runtime_refresh;
+using seventhslide::render::bmd_runtime_state;
+using seventhslide::render::bmd_unavailable_message;
 using seventhslide::render::bmd_runtime_version;
 using seventhslide::render::bmd_sdk_version;
 
@@ -32,8 +38,11 @@ TEST_CASE("Blackmagic probe is safe with no driver installed", "[render][bmd]")
         // The driver answered, so it must have told us who it is.
         REQUIRE_FALSE(bmd_runtime_version().isEmpty());
     } else {
-        REQUIRE(bmd_runtime_version().isEmpty());
-        // State (a): enumeration must be empty rather than crash.
+        if (bmd_runtime_state() == BmdDriverState::Missing) {
+            REQUIRE(bmd_runtime_version().isEmpty());
+        }
+        // State (a), or a driver that cannot be used: enumeration must be
+        // empty rather than crash.
         REQUIRE(bmd_list_devices().empty());
     }
 }
@@ -45,9 +54,8 @@ TEST_CASE("Blackmagic probe is stable across calls and refresh", "[render][bmd]"
     const bool first = bmd_runtime_available();
     REQUIRE(bmd_runtime_available() == first);
 
-    // Refresh exists so an operator can install Desktop Video without
-    // restarting. It must never downgrade a driver already loaded, and must
-    // not crash when there is nothing to find.
+    // Refresh must never downgrade a driver already usable, and must not
+    // crash when there is nothing to find.
     bmd_runtime_refresh();
     REQUIRE(bmd_runtime_available() >= first);
 }
@@ -100,7 +108,7 @@ TEST_CASE("display modes are only offered for a device that exists", "[render][b
 // The Linux and macOS copies of the SDK headers are one release: a copy of
 // one platform alone fails this on the other platform's build. When the
 // release pinned here changes, so may the oldest Desktop Video whose
-// interfaces the build calls.
+// interfaces the build calls (bmd_driver_supported).
 TEST_CASE("The DeckLink headers built in are SDK 16.6 wherever there are any", "[render][bmd]")
 {
 #if defined(__linux__) || defined(__APPLE__)
@@ -108,6 +116,46 @@ TEST_CASE("The DeckLink headers built in are SDK 16.6 wherever there are any", "
 #else
     REQUIRE(bmd_sdk_version().isEmpty());
 #endif
+}
+
+// A driver answers only the interface ids of its own SDK release and those
+// before it; the ones this build calls were last changed in 16.0.
+TEST_CASE("A Desktop Video older than 16.0 is refused, and says which it is", "[render][bmd]")
+{
+    CHECK_FALSE(bmd_driver_supported(0x0a0b0200));  // 10.11.2
+    CHECK_FALSE(bmd_driver_supported(0x0f030100));  // 15.3.1
+    CHECK(bmd_driver_supported(0x10000000));        // 16.0
+    CHECK(bmd_driver_supported(0x10060000));        // 16.6
+    CHECK(bmd_driver_supported(0x11000000));        // 17.0
+    CHECK(bmd_api_version_text(0x0f030100) == QStringLiteral("15.3.1"));
+    CHECK(bmd_api_version_text(0x10060000) == QStringLiteral("16.6.0"));
+
+    // Nothing answered: not installed.
+    CHECK(bmd_driver_state(false, 0, false) == BmdDriverState::Missing);
+    // Too old, whether or not it would list devices.
+    CHECK(bmd_driver_state(true, 0x0f030100, true) == BmdDriverState::Outdated);
+    CHECK(bmd_driver_state(true, 0x0a0b0200, false) == BmdDriverState::Outdated);
+    // New enough, or of no known version, but no way to list devices.
+    CHECK(bmd_driver_state(true, 0x10060000, false) == BmdDriverState::Unanswering);
+    CHECK(bmd_driver_state(true, 0, false) == BmdDriverState::Unanswering);
+    CHECK(bmd_driver_state(true, 0x10000000, true) == BmdDriverState::Ready);
+    CHECK(bmd_driver_state(false, 0, true) == BmdDriverState::Ready);
+
+    const QString old = bmd_unavailable_message(BmdDriverState::Outdated, QStringLiteral("15.3.1"));
+    CHECK(old.contains(QStringLiteral("Desktop Video 15.3.1")));
+    CHECK(old.contains(QStringLiteral("16.0")));
+    CHECK(old.contains(QStringLiteral("restart")));
+    const QString silent = bmd_unavailable_message(BmdDriverState::Unanswering, QString());
+    CHECK(silent.contains(QStringLiteral("Desktop Video is installed")));
+    const QString missing = bmd_unavailable_message(BmdDriverState::Missing, QString());
+    CHECK(missing.contains(QStringLiteral("Install")));
+    CHECK(missing.contains(QStringLiteral("16.0")));
+    // Three problems with three fixes, none of them "no card".
+    CHECK(old != silent);
+    CHECK(old != missing);
+    CHECK(silent != missing);
+    CHECK(old != bmd_no_device_message());
+    CHECK(bmd_unavailable_message(BmdDriverState::Ready, QStringLiteral("16.6.0")).isEmpty());
 }
 
 // Pure arithmetic, so this is the one piece of mode handling that can be

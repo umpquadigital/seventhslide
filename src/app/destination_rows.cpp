@@ -346,6 +346,8 @@ QVariantMap bmd_runtime_row()
     const int devices = available ? int(render::bmd_list_devices().size()) : 0;
     QVariantMap m;
     m.insert(QStringLiteral("available"), available);
+    m.insert(QStringLiteral("installed"),
+             render::bmd_runtime_state() != render::BmdDriverState::Missing);
     m.insert(QStringLiteral("version"), render::bmd_runtime_version());
     m.insert(QStringLiteral("path"), render::bmd_runtime_path());
     m.insert(QStringLiteral("deviceCount"), devices);
