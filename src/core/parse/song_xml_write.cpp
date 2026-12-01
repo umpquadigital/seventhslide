@@ -5,6 +5,7 @@
 
 #include <seventhslide/model/author.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/chord_marks.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/util/strings.hpp>
 
@@ -133,31 +134,16 @@ private:
     std::map<std::string, std::size_t> fonts_;
 };
 
-/// Run text into ``parent``: words as text, each ``[X]`` (a ``[`` with a
-/// ``]`` after it, as chord layout reads them) as ``<chord name="X"/>``.
+/// Run text into ``parent``: words as text, each chord mark
+/// (``music::for_each_chord_mark``) as ``<chord name="X"/>``.
 void append_run_text(pugi::xml_node parent, std::string_view text)
 {
-    std::size_t start = 0;
-    const auto words = [&](std::size_t end) {
-        if (end > start) {
-            parent.append_child(pugi::node_pcdata).set_value(std::string(text.substr(start, end - start)).c_str());
-        }
-    };
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        if (text[i] != '[') {
-            continue;
-        }
-        const auto close = text.find(']', i + 1);
-        if (close == std::string_view::npos) {
-            break;
-        }
-        words(i);
-        parent.append_child("chord").append_attribute("name") =
-            std::string(text.substr(i + 1, close - i - 1)).c_str();
-        i = close;
-        start = close + 1;
-    }
-    words(text.size());
+    music::for_each_chord_mark(
+        text,
+        [&](std::string_view words) { parent.append_child(pugi::node_pcdata).set_value(std::string(words).c_str()); },
+        [&](std::string_view chord) {
+            parent.append_child("chord").append_attribute("name") = std::string(chord).c_str();
+        });
 }
 
 /// One lyric line (stored markup) into ``lines``, after a ``<br/>`` unless first.

@@ -4,13 +4,23 @@
 #include "fixture_files.hpp"
 
 #include <seventhslide/layout/chords.hpp>
+#include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/music/chord.hpp>
+#include <seventhslide/music/key.hpp>
+#include <seventhslide/music/note.hpp>
+#include <seventhslide/music/transpose.hpp>
+#include <seventhslide/parse/lyrics_blocks.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <random>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using seventhslide::layout::ChordItemKind;
@@ -371,4 +381,291 @@ TEST_CASE("A change of key is moved, and the chords after it are moved from it",
     CHECK(without_key_changes("[F]Glo[=G]ry") == "[F]Glory");
     CHECK(without_key_changes("[ =G]").empty());
     CHECK(without_key_changes("[=G]").empty());
+}
+
+namespace {
+
+// Each chord function as it reads a mark when every '[' searches for its own
+// ']': written out here, one character at a time, to hold the functions to
+// the one rule (``music::for_each_chord_mark``) on any text at all.
+namespace reference {
+
+namespace layout = seventhslide::layout;
+namespace model = seventhslide::model;
+namespace music = seventhslide::music;
+namespace util = seventhslide::util;
+
+bool has_chords(std::string_view text)
+{
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '[' && text.find(']', i + 1) != std::string_view::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string strip_chords(std::string_view text)
+{
+    std::string out;
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '[') {
+            const auto end = text.find(']', i + 1);
+            if (end != std::string_view::npos) {
+                i = end + 1;
+                continue;
+            }
+        }
+        out.push_back(text[i]);
+        ++i;
+    }
+    return out;
+}
+
+std::vector<std::string> chord_texts_in(std::string_view text)
+{
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '[') {
+            const auto end = text.find(']', i + 1);
+            if (end != std::string_view::npos) {
+                if (const auto chord = music::parse_chord(text.substr(i + 1, end - i - 1))) {
+                    out.push_back(music::chord_text(*chord));
+                }
+                i = end + 1;
+                continue;
+            }
+        }
+        ++i;
+    }
+    return out;
+}
+
+std::string without_key_changes(std::string_view text)
+{
+    std::string out;
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '[') {
+            const auto close = text.find(']', i + 1);
+            if (close != std::string_view::npos && music::key_change_named(text.substr(i + 1, close - i - 1))) {
+                i = close + 1;
+                continue;
+            }
+        }
+        out.push_back(text[i]);
+        ++i;
+    }
+    return out;
+}
+
+std::string transpose_lyrics(std::string_view lyrics, const music::Transposition& t)
+{
+    if (music::pitch_mod(t.semitones) == 0) {
+        return std::string(lyrics);
+    }
+    auto moving = t;
+    std::string out;
+    std::size_t at = 0;
+    while (at <= lyrics.size()) {
+        const auto end = lyrics.find('\n', at);
+        const auto line = lyrics.substr(at, end == std::string_view::npos ? std::string_view::npos : end - at);
+        if (seventhslide::parse::is_verse_header(line)) {
+            out += line;
+        } else {
+            for (std::size_t i = 0; i < line.size();) {
+                if (line[i] == '[') {
+                    const auto close = line.find(']', i + 1);
+                    if (close != std::string_view::npos) {
+                        const auto marker = line.substr(i + 1, close - i - 1);
+                        out += '[';
+                        if (const auto key = music::key_change_named(marker)) {
+                            out += music::key_change_text(music::transposed_key(*key, moving.semitones, moving.spelling));
+                            moving.written = key;
+                        } else {
+                            out += music::transpose_chord_text(marker, moving);
+                        }
+                        out += ']';
+                        i = close + 1;
+                        continue;
+                    }
+                }
+                out.push_back(line[i]);
+                ++i;
+            }
+        }
+        if (end == std::string_view::npos) {
+            break;
+        }
+        out += '\n';
+        at = end + 1;
+    }
+    return out;
+}
+
+layout::ChordMarks take_chord_marks(std::string_view markup)
+{
+    layout::ChordMarks out;
+    out.markup = std::string(markup);
+    if (!has_chords(markup)) {
+        return out;
+    }
+    auto lines = model::parse_markup_lines(markup);
+    std::size_t plain = 0;
+    for (auto& line : lines) {
+        for (auto& span : line) {
+            const std::string& text = span.text;
+            std::string kept;
+            for (std::size_t i = 0; i < text.size();) {
+                if (text[i] == '[') {
+                    const auto end = text.find(']', i + 1);
+                    if (end != std::string::npos) {
+                        out.marks.push_back({plain + kept.size(), text.substr(i + 1, end - i - 1)});
+                        i = end + 1;
+                        continue;
+                    }
+                }
+                kept.push_back(text[i]);
+                ++i;
+            }
+            plain += kept.size();
+            span.text = std::move(kept);
+        }
+        std::erase_if(line, [](const model::TextSpan& span) { return span.text.empty(); });
+    }
+    if (!out.marks.empty()) {
+        out.markup = model::format_markup_lines(lines);
+    }
+    return out;
+}
+
+layout::ChordLine parse_chord_line(std::string_view line)
+{
+    const auto spans = model::parse_inline_markup(line);
+    std::string text;
+    std::vector<std::size_t> span_of;
+    for (std::size_t k = 0; k < spans.size(); ++k) {
+        text += spans[k].text;
+        span_of.insert(span_of.end(), spans[k].text.size(), k);
+    }
+    static const model::TextStyle k_plain;
+    auto style_at = [&](std::size_t i) -> const model::TextStyle& {
+        return i < span_of.size() ? spans[span_of[i]].style : k_plain;
+    };
+    layout::ChordLine result;
+    std::optional<std::string> pending_chord;
+    auto emit = [&](std::string syllable, const model::TextStyle& style) {
+        layout::ChordCell cell;
+        cell.syllable = std::move(syllable);
+        cell.style = style;
+        if (pending_chord) {
+            cell.chord = music::chord_label(*pending_chord);
+        }
+        result.items.push_back(layout::ChordLineItem::make_cell(std::move(cell)));
+        pending_chord.reset();
+    };
+    std::size_t i = 0;
+    while (i < text.size()) {
+        if (text[i] == '[') {
+            const auto end = text.find(']', i + 1);
+            if (end != std::string::npos) {
+                if (pending_chord) {
+                    emit("", style_at(i));
+                }
+                pending_chord = text.substr(i + 1, end - (i + 1));
+                i = end + 1;
+                continue;
+            }
+            emit("[", style_at(i));
+            ++i;
+            continue;
+        }
+        if (util::is_space(text[i])) {
+            std::size_t j = i + 1;
+            while (j < text.size() && util::is_space(text[j])) {
+                ++j;
+            }
+            if (pending_chord) {
+                emit("", style_at(i));
+            }
+            result.items.push_back(layout::ChordLineItem::space());
+            i = j;
+            continue;
+        }
+        std::size_t j = i + 1;
+        while (j < text.size() && text[j] != '[' && !util::is_space(text[j]) && span_of[j] == span_of[i]) {
+            ++j;
+        }
+        emit(text.substr(i, j - i), style_at(i));
+        i = j;
+    }
+    if (pending_chord) {
+        emit("", text.empty() ? k_plain : style_at(text.size() - 1));
+    }
+    while (!result.items.empty() && result.items.front().kind == ChordItemKind::Space) {
+        result.items.erase(result.items.begin());
+    }
+    while (!result.items.empty() && result.items.back().kind == ChordItemKind::Space) {
+        result.items.pop_back();
+    }
+    return result;
+}
+
+}  // namespace reference
+
+/// Text made of pieces that chord marks, changes of key, markup and section
+/// headers are written with, in any order.
+class ChordTextMaker {
+public:
+    std::string next()
+    {
+        static constexpr std::array<std::string_view, 34> k_pieces{
+            "[", "]", "[[", "]]", "[=G]", "[ =Bb ]", "[=", "[=F#m]", "[G]", "[Am7]", "[C/E]", "[x]", "[]",
+            "G", "a", "word", "=", "#", " ", "  ", "\t", "\r", "\n", "<b>", "</b>", "<i>", "</i>",
+            "&lt;", "&amp;", "\xC3\xA9", "---[Verse:1]---", "---[", "]---", "-"};
+        std::uniform_int_distribution<std::size_t> length(0, 24);
+        std::uniform_int_distribution<std::size_t> piece(0, k_pieces.size() - 1);
+        std::string out;
+        for (std::size_t n = length(random_); n > 0; --n) {
+            out += k_pieces[piece(random_)];
+        }
+        return out;
+    }
+
+private:
+    std::mt19937 random_{20261201};
+};
+
+}  // namespace
+
+TEST_CASE("Every chord function reads a mark as an opening bracket and the first closing one after it",
+          "[layout][chords]")
+{
+    using seventhslide::music::Spelling;
+    using seventhslide::music::Transposition;
+    namespace layout = seventhslide::layout;
+
+    const std::array<Transposition, 4> moves{
+        Transposition{2, std::nullopt, Spelling::Auto},
+        Transposition{-3, seventhslide::music::parse_key("G"), Spelling::Flats},
+        Transposition{6, seventhslide::music::parse_key("Eb"), Spelling::Sharps},
+        Transposition{0, std::nullopt, Spelling::Auto},
+    };
+    ChordTextMaker maker;
+    for (int n = 0; n < 20000; ++n) {
+        const auto text = maker.next();
+        INFO(text);
+        REQUIRE(layout::has_chords(text) == reference::has_chords(text));
+        REQUIRE(layout::strip_chords(text) == reference::strip_chords(text));
+        std::vector<std::string> chords;
+        for (const auto& chord : layout::chords_in(text)) {
+            chords.push_back(seventhslide::music::chord_text(chord));
+        }
+        REQUIRE(chords == reference::chord_texts_in(text));
+        REQUIRE(layout::without_key_changes(text) == reference::without_key_changes(text));
+        REQUIRE(layout::take_chord_marks(text) == reference::take_chord_marks(text));
+        REQUIRE(layout::parse_chord_line(text) == reference::parse_chord_line(text));
+        for (const auto& move : moves) {
+            REQUIRE(layout::transpose_lyrics(text, move) == reference::transpose_lyrics(text, move));
+        }
+    }
 }
