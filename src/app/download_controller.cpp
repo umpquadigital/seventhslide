@@ -386,8 +386,23 @@ void DownloadController::finish(qint64 id,
 
 void DownloadController::cancelDownload(qint64 id)
 {
-    // Not started yet (waiting for an update): start() reports it.
-    (void)downloads_.cancel(id, tools_.jobs());
+    if (!downloads_.cancel(id, tools_.jobs())) {
+        return;
+    }
+    // One running reports from its tool job. One still waiting for yt-dlp's
+    // check reports now, from the event loop: the check may take its time,
+    // and start() then finds it gone.
+    const Download* download = downloads_.find(id);
+    if (download != nullptr && download->job_id == 0) {
+        QMetaObject::invokeMethod(
+            this,
+            [self = QPointer(this), id] {
+                if (self) {
+                    self->finish(id, {}, {tr("Stopped")}, false);
+                }
+            },
+            Qt::QueuedConnection);
+    }
 }
 
 QVariantList DownloadController::jobs() const
