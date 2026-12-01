@@ -339,6 +339,21 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote][R3]")
         REQUIRE(d.message->name.empty());
         REQUIRE(d.message->args == nlohmann::json::object());
     }
+    SECTION("nested deeper than any message needs")
+    {
+        // As deep as a message the server takes can be: 64 KiB of brackets,
+        // closed, in a command's arguments. Copying a value that deep
+        // recurses once for each level.
+        const std::string deep = std::string(32 * 1024 - 64, '[') + std::string(32 * 1024 - 64, ']');
+        const auto d = protocol::decode_client_message(
+            R"({"type":"cmd","id":"c1","name":"nextSlide","args":{"a":)" + deep + "}}");
+        REQUIRE_FALSE(d.message);
+        REQUIRE(d.error == "malformed message");
+        // A message as deep as any command's arguments go is read.
+        const auto ok = protocol::decode_client_message(
+            R"({"type":"cmd","name":"reorderServiceItems","args":{"orderedItemIds":[[1]]}})");
+        REQUIRE(ok.message);
+    }
     SECTION("non-object args are kept for validate_args to refuse")
     {
         const auto d =

@@ -854,6 +854,9 @@ update that document too.
   many connections are open, how much each may send unanswered and for how
   long. What any device may cost is `RemoteServer::Limits`, one struct, which
   the tests lower. The routes check the peer again.
+- JSON from the network is parsed with `json::parse_limited`
+  (`json/parse.hpp`), so a value nested deeper than any request needs is
+  refused before anything copies it.
 
 ### Web client
 
