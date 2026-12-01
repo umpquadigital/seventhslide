@@ -20,9 +20,9 @@ Then, after building the project:
     npx playwright test --repeat-each 4      # look for flakiness
 
 They test the build in `../../build` (`SEVENTHSLIDE_BUILD_DIR` for another),
-using its `bin/seventhslide` and `bin/seventhslide_tests_remote`. The app serves
-the client from its resources, so a change to it needs a rebuild before the
-tests see it.
+using its `bin/seventhslide` and `bin/seventhslide_tests_remote_app`. The app
+serves the client from its resources, so a change to it needs a rebuild
+before the tests see it.
 
 `ctest` runs them too, as `remote_web_browser` (label `browser`; `ctest -LE
 browser` leaves them out), and skips them where they are not installed. CI

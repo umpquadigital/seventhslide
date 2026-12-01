@@ -178,8 +178,8 @@ tested by CI with MSYS2 (see [CI](#ci)).
   workflows run `ctest --preset <name>` and pass nothing else. `linux-ci`
   and `windows-ci` also have build presets. For `macos-ci`, build with
   `cmake --build build`.
-- `linux-asan`: the core, media and sync tests and the window with sync on,
-  under AddressSanitizer and UBSan, built in a separate directory,
+- `linux-asan`: the core, media, remote and sync tests and the window with
+  sync on, under AddressSanitizer and UBSan, built in a separate directory,
   `build-asan`. The times the tests give the link are made longer there
   (`SEVENTHSLIDE_TEST_TIME_SCALE`), as the sanitizers slow it.
 - `ubuntu-24.04-deb`, `ubuntu-26.04-deb`, `fedora-rpm`, `macos-dmg` and
@@ -222,11 +222,11 @@ reconfigure from a clean shell.
 ## Tests
 
 The tests are split into one program per layer: `seventhslide_tests_core`,
-`_media`, `_app`, `_remote`, `_sync`, `_ui` and `_syncapp` (the window with
-sync on, which the sanitizers' build runs too). Each program links only the
-libraries its tests use. The core, media and sync programs contain no app
-code, so a test of app code belongs in `_app`, `_remote`, `_ui` or
-`_syncapp`.
+`_media`, `_app`, `_remote`, `_remote_app`, `_sync`, `_ui` and `_syncapp`
+(the window with sync on, which the sanitizers' build runs too). Each program
+links only the libraries its tests use. The core, media, remote and sync
+programs contain no app code, so a test of app code belongs in `_app`,
+`_remote_app`, `_ui` or `_syncapp`.
 
 Run all of the tests with `ctest`, or one program's tests with its label, for
 example `ctest -L sync`.
@@ -271,7 +271,7 @@ a row in this table that lists its programs.
 | `[.sync_make]`   | `seventhslide_bench_sync_memory`                                  | Creates the library the sync timings use    |
 | `[.sync_time]`   | `seventhslide_bench_sync_memory`                                  | Sync timings for a church-sized library     |
 | `[.audit]`       | `seventhslide_tests_core`, `_media`                               | Checks every look's fit, slide by slide     |
-| `[.remote_web]`  | `seventhslide_tests_remote`                                       | The library the browser tests run against   |
+| `[.remote_web]`  | `seventhslide_tests_remote_app`                                   | The library the browser tests run against   |
 | `[.measure]`     | `seventhslide_tests_sync`                                         | The first sync of a large library           |
 | `[.pi]`          | `seventhslide_tests_sync`                                         | A server's workload with many libraries     |
 | `[.scanners]`    | `seventhslide_tests_sync`                                         | What a flood of connections costs the link  |
