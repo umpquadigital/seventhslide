@@ -180,9 +180,6 @@ std::vector<ComputerRow> computer_rows(const Snapshot& now, const std::string& u
         return out;
     }
     for (const auto& c : (*lib)["computers"]) {
-        if (c.value("removed", false)) {
-            continue;
-        }
         const bool viewer = c.value("role", std::string()) == "viewer";
         out.push_back({c.value("machine", std::string()), {}, c.value("name", std::string()),
                        !viewer ? "Editor" : c.value("holds_admin_key", false) ? "Viewer with the admin key" : "Viewer",
@@ -524,7 +521,7 @@ std::vector<Action> ConfigModel::computer_actions(const Snapshot& now, const std
     std::vector<Action> out;
     const auto* lib = library_in(now, uid);
     const auto* computer = lib != nullptr ? computer_in(*lib, machine) : nullptr;
-    if (computer == nullptr || computer->value("removed", false) || computer->value("this_computer", false)) {
+    if (computer == nullptr || computer->value("this_computer", false)) {
         return out;
     }
     const auto name = computer->value("name", std::string());
@@ -590,8 +587,8 @@ std::vector<Action> ConfigModel::computer_actions(const Snapshot& now, const std
 
     auto remove = admin_form(
         "Remove computer",
-        "Remove " + name + " from the library for good? What it already sent stays. It can come back only with a "
-        "new invite after SeventhSlide is installed on it again.",
+        "Remove " + name + " from the library? What it already sent stays. To keep it out, withdraw too any "
+        "invite it may hold.",
         "Remove It", {password_field()},
         [request_for](const std::vector<std::string>& a) {
             auto request = request_for("remove");
@@ -599,7 +596,7 @@ std::vector<Action> ConfigModel::computer_actions(const Snapshot& now, const std
             return request;
         },
         [name](const json&) { return told(name + " was removed from the library."); });
-    out.push_back({"Remove…", "For good", std::move(remove)});
+    out.push_back({"Remove…", "Can rejoin with a new invite", std::move(remove)});
     return out;
 }
 

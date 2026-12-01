@@ -23,10 +23,10 @@ ScrollPage {
     function computerStatus(c) {
         if (c.invite)
             return qsTr("Expires %1").arg(panel.dialog.dateText(c.expires))
+        if (c.earlierEntry)
+            return qsTr("Earlier entry, joined %1: it joined again since").arg(panel.dialog.dateText(c.joined))
         if (c.thisComputer)
             return qsTr("This computer")
-        if (c.removed)
-            return qsTr("Removed")
         if (c.connected)
             return qsTr("Connected")
         if (c.lastHeard)
@@ -392,7 +392,6 @@ ScrollPage {
                     delegate: TableRow {
                         id: computerRow
                         required property var modelData
-                        readonly property bool removed: !!computerRow.modelData.removed
                         width: computerRows.width - computerRows.leftPadding - computerRows.rightPadding
                         implicitHeight: Style.groupRowH
                         selected: panel.dialog.selectedKey === computerRow.modelData.key
@@ -406,7 +405,6 @@ ScrollPage {
                         Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            opacity: computerRow.removed ? Style.offOpacity : 1
                             Avatar {
                                 id: computerPicture
                                 anchors.left: parent.left
@@ -436,7 +434,6 @@ ScrollPage {
                             Layout.preferredWidth: panel.roleW
                             text: computerRow.modelData.role === "viewer" ? qsTr("Viewer") : qsTr("Editor")
                             ink: Style.textSoft
-                            dim: computerRow.removed
                         }
                         TableGroove {}
                         TableTextCell {

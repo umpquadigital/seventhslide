@@ -325,6 +325,31 @@ TEST_CASE("The gate lets in a log entry only from an editor that signed it", "[s
     CHECK_THROWS_AS(gate.log_entry("stranger", 1, entry_text(stranger, 1)), seventhslide::sync::NotYet);
 }
 
+TEST_CASE("A computer's notes under a machine id it left count while it may write under another", "[sync][log]")
+{
+    Library lib;
+    const auto laptop = who("laptop");
+    lib.admit(laptop);
+    const auto note = entry_text(laptop, 1);
+    const Identity again{"laptop-2", "laptop", laptop.key};
+    SECTION("back as an editor: let in")
+    {
+        lib.admit(again);
+        CHECK_NOTHROW(lib.gate().log_entry("laptop", 1, note));
+    }
+    SECTION("back as a viewer: refused, as a viewer's own")
+    {
+        lib.admit(again, Role::Viewer);
+        CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 1, note), ContainsSubstring("may not"));
+    }
+    SECTION("off the list under every id: refused")
+    {
+        lib.admit(again);
+        lib.log.remove("laptop-2", lib.founded.admin);
+        CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 1, note), ContainsSubstring("may not"));
+    }
+}
+
 TEST_CASE("A send notes the records people know, by what changed", "[sync][log]")
 {
     Computer church{"church", "Church PC"};

@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <string>
 
 using seventhslide::library::MachineStore;
 using seventhslide::model::MachineSettings;
@@ -59,6 +60,34 @@ TEST_CASE("MachineStore keeps the settings it is given", "[library][machine]")
     CHECK(MachineSettings::from_json(*reread.settings()) == s);
 }
 
+TEST_CASE("MachineStore keeps the machine id this computer was given in each library", "[library][machine]")
+{
+    const seventhslide::test::TempDir tmp;
+    MachineStore store(tmp.path);
+    store.load();
+    const std::string library(32, 'a');
+    CHECK_FALSE(store.machine_id_in(library).has_value());
+
+    const auto given = seventhslide::library::new_machine_id();
+    CHECK(given.size() == 32);
+    CHECK(given.find_first_not_of("0123456789abcdef") == std::string::npos);
+    CHECK(given != store.machine_id());
+    REQUIRE(store.set_machine_id_in(library, given));
+    CHECK(store.machine_id_in(library) == given);
+    CHECK_FALSE(store.machine_id_in(std::string(32, 'b')).has_value());
+    REQUIRE(store.save_settings(MachineSettings{}.to_json()));
+
+    // Kept beside the settings; joined again, another.
+    MachineStore reread(tmp.path);
+    reread.load();
+    CHECK(reread.machine_id_in(library) == given);
+    CHECK(reread.settings().has_value());
+    const auto again = seventhslide::library::new_machine_id();
+    REQUIRE(store.set_machine_id_in(library, again));
+    reread.load();
+    CHECK(reread.machine_id_in(library) == again);
+}
+
 TEST_CASE("MachineStore reads a damaged file as a new computer", "[library][machine]")
 {
     const seventhslide::test::TempDir tmp;
@@ -92,4 +121,7 @@ TEST_CASE("MachineStore leaves its settings alone when it cannot write", "[libra
     CHECK(store.machine_id().size() == 32);  // for this run, at least
     CHECK_FALSE(store.save_settings(MachineSettings{}.to_json()));
     CHECK_FALSE(store.settings().has_value());
+    const std::string library(32, 'a');
+    CHECK_FALSE(store.set_machine_id_in(library, seventhslide::library::new_machine_id()));
+    CHECK_FALSE(store.machine_id_in(library).has_value());
 }

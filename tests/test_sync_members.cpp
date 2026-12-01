@@ -67,6 +67,13 @@ Identity who(const std::string& machine)
     return {machine, machine, SigningKey::generate()};
 }
 
+/// ``computer`` under machine id ``machine``: the same computer, joining
+/// again.
+Identity again_as(const Identity& computer, const std::string& machine)
+{
+    return {machine, computer.computer, computer.key};
+}
+
 /// A store with a founded library in it, the admin key in hand.
 struct Founded {
     seventhslide::test::TempDir dir{(seventhslide::test::ensure_qt_application(),
@@ -100,9 +107,13 @@ void write_entry(FolderStore& store, const Identity& by, std::int64_t sequence, 
                  const std::string& kind, json fields,
                  std::vector<std::pair<std::string_view, const SigningKey*>> signers)
 {
-    json body{{"format", 1},           {"library", k_library}, {"machine", by.machine},
-              {"sequence", sequence},  {"seen", std::move(seen)},
-              {"time", "2026-01-01T00:00:00Z"}, {"kind", kind}};
+    json body{{"format", seventhslide::sync::k_member_format},
+              {"library", k_library},
+              {"machine", by.machine},
+              {"sequence", sequence},
+              {"seen", std::move(seen)},
+              {"time", "2026-01-01T00:00:00Z"},
+              {"kind", kind}};
     for (auto& [k, v] : fields.items()) {
         body[k] = v;
     }
@@ -153,6 +164,45 @@ void copy_entries(FolderStore& from, FolderStore& to)
                 to.write(Numbered::Members, machine, n, from.read(Numbered::Members, machine, n));
             }
         }
+    }
+}
+
+/// Every entry of ``from`` copied into ``to`` the other way round: the
+/// computers last to first, the newest of each first, the list read after
+/// each, as a link fetching them out of turn would leave it.
+void copy_entries_backwards(FolderStore& from, FolderStore& to)
+{
+    auto machines = from.machines(Numbered::Members);
+    std::ranges::reverse(machines);
+    for (const auto& machine : machines) {
+        auto numbers = from.sequences(Numbered::Members, machine);
+        std::ranges::reverse(numbers);
+        const auto have = to.sequences(Numbered::Members, machine);
+        for (const auto n : numbers) {
+            if (std::ranges::find(have, n) == have.end()) {
+                to.write(Numbered::Members, machine, n, from.read(Numbered::Members, machine, n));
+                (void)read_members(to, k_library);
+            }
+        }
+    }
+}
+
+/// The list ``from`` resolves to, as two other computers have it: one given
+/// the entries in order, the other the other way round.
+void check_everywhere(FolderStore& from)
+{
+    seventhslide::test::TempDir dir;
+    FolderStore in_order(dir.path / "in_order");
+    FolderStore backwards(dir.path / "backwards");
+    copy_entries(from, in_order);
+    copy_entries_backwards(from, backwards);
+    const auto here = read_members(from, k_library);
+    for (auto* store : {&in_order, &backwards}) {
+        const auto there = read_members(*store, k_library);
+        INFO(describe(there));
+        CHECK(there.refused.size() == here.refused.size());
+        CHECK(there.waiting.empty());
+        CHECK(there.members == here.members);
     }
 }
 
@@ -479,16 +529,17 @@ TEST_CASE("An invite admits a computer as the role it names", "[sync][members]")
         CHECK(after.refused[0].machine == "intruder");
         CHECK_THAT(after.refused[0].why, ContainsSubstring("admin key"));
     }
-    SECTION("the same computer joining again is nothing new; a machine id is never two")
+    SECTION("a machine id joins once, and is never two computers")
     {
         f.admit(laptop);
         CHECK(f.members().members.size() == 3);
-        CHECK(f.members().refused.empty());
         f.admit({"laptop", "Laptop (reinstalled)", SigningKey::generate()});
         const auto after = f.members();
         CHECK(after.find("laptop")->key == laptop.key.public_key());
-        REQUIRE(after.refused.size() == 1);
-        CHECK_THAT(after.refused[0].why, ContainsSubstring("machine id"));
+        CHECK_FALSE(after.find("laptop")->removed);
+        REQUIRE(after.refused.size() == 2);
+        CHECK(after.refused[0].why == "a machine id joins once");
+        CHECK(after.refused[1].why == "a machine id joins once");
     }
 }
 
@@ -547,7 +598,7 @@ TEST_CASE("A computer takes itself off the list, viewer or editor, its work kept
     CHECK(m.find("pew")->removed);
     CHECK(m.may_have_written("laptop", 3));
     CHECK_FALSE(m.may_have_written("laptop", 4));
-    // Once off, for good: it leaves no second time, and joins no more.
+    // Once off, it leaves no second time.
     CHECK_THROWS(MemberLog(f.store, laptop, k_library).leave());
     // No other computer can take one off in its name: the entry must be
     // signed by the computer that leaves.
@@ -700,7 +751,7 @@ TEST_CASE("An invite carries the library's name and the computer that made it", 
     CHECK_FALSE(read_invite(f.log.invite(Role::Viewer, k_expires, f.admin())).invite.from.has_value());
 }
 
-TEST_CASE("Roles change, and a removal is final", "[sync][members]")
+TEST_CASE("Roles change, and nothing about a removed computer counts after", "[sync][members]")
 {
     Founded f;
     const auto laptop = who("laptop");
@@ -1447,6 +1498,439 @@ TEST_CASE("An invite admits one computer, or two that used it apart", "[sync][me
         CHECK(m.find("second") != nullptr);
         CHECK(m.refused.empty());
     }
+}
+
+TEST_CASE("A computer joining again under a new machine id leaves the one it was on the list under",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    f.wrote("laptop", 3);
+    MemberLog(f.store, laptop, k_library).rename("Laptop");
+    const auto code = f.log.invite(Role::Editor, k_expires, f.admin());
+
+    // Its library deleted, it joins again with none of it here.
+    seventhslide::test::TempDir dir;
+    FolderStore fresh(dir.path / "sync");
+    const auto again = again_as(laptop, "laptop-2");
+    MemberLog(fresh, again, k_library).join(read_invite(code));
+    CHECK(fresh.sequences(Numbered::Members, "laptop-2") == std::vector<std::int64_t>{1});
+    copy_entries(fresh, f.store);
+    copy_entries(f.store, fresh);
+    for (auto* store : {&f.store, &fresh}) {
+        const auto m = read_members(*store, k_library);
+        INFO(describe(m));
+        CHECK(m.refused.empty());
+        CHECK(m.waiting.empty());
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.find("laptop")->name == "Laptop");
+        // What it wrote there counts as it did.
+        CHECK(m.may_have_written("laptop", 3));
+        CHECK_FALSE(m.may_write("laptop"));
+        CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find("laptop-2")});
+        CHECK(m.may_write("laptop-2"));
+        CHECK(m.invites_used.contains(read_invite(code).invite.id));
+    }
+    // What it writes now goes under the new id, and counts everywhere.
+    MemberLog(fresh, again, k_library).rename("Laptop again");
+    copy_entries(fresh, f.store);
+    CHECK(f.members().find("laptop-2")->name == "Laptop again");
+    check_everywhere(f.store);
+    // The id it left is never on the list again.
+    MemberLog(f.store, laptop, k_library).join(read_invite(f.log.invite(Role::Editor, k_expires, f.admin())));
+    CHECK(f.members().find("laptop")->removed);
+    CHECK(refused_for(f.members(), "laptop", "a machine id joins once"));
+}
+
+TEST_CASE("What a computer wrote under the id it left counts, but what it wrote there after joining again",
+          "[sync][members]")
+{
+    // Of two entries neither had seen, the lower machine id's is placed first.
+    const auto check = [](const std::string& machine) {
+        Founded f;
+        const auto laptop = who("laptop");
+        f.admit(laptop);
+        const auto apart = seen_in(f.store, "laptop");
+        const auto code = f.log.invite(Role::Editor, k_expires, f.admin());
+        seventhslide::test::TempDir dir;
+        FolderStore fresh(dir.path / "sync");
+        MemberLog(fresh, again_as(laptop, machine), k_library).join(read_invite(code));
+        // Written before it joined again, and not seen by the invite: by its
+        // writer's lights, it was on the list.
+        write_entry(f.store, laptop, 2, apart, "name", {{"name", "Before"}}, {});
+        copy_entries(fresh, f.store);
+        auto m = f.members();
+        INFO(machine << ": " << describe(m));
+        CHECK(m.refused.empty());
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.find("laptop")->name == "Before");
+        CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find(machine)});
+        // Written having seen its join again: refused.
+        write_entry(f.store, laptop, 3, seen_in(f.store, "laptop"), "name", {{"name", "After"}}, {});
+        m = f.members();
+        CHECK(m.find("laptop")->name == "Before");
+        CHECK(refused_for(m, "laptop", "had been removed"));
+        check_everywhere(f.store);
+    };
+    SECTION("the join placed first")
+    {
+        check("aa-laptop");
+    }
+    SECTION("the entry placed first")
+    {
+        check("zz-laptop");
+    }
+}
+
+TEST_CASE("A computer that left joins again by any new invite, under a new machine id", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    f.wrote("laptop", 3);
+    const auto made_before = f.log.invite(Role::Viewer, k_expires, f.admin());
+    MemberLog(f.store, laptop, k_library).leave();
+    REQUIRE(f.members().find("laptop")->removed);
+
+    MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).join(read_invite(made_before));
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK(m.find("laptop")->removed);
+    CHECK(m.find("laptop")->files_kept == 3);
+    REQUIRE(m.on_list(laptop.key.public_key()) == std::vector{m.find("laptop-2")});
+    CHECK(m.find("laptop-2")->role == Role::Viewer);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer removed joins again by any invite it holds, under a new machine id", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    const auto apart = seen_in(f.store, "laptop");
+    const auto made_before = f.log.invite(Role::Editor, k_expires, f.admin());
+    f.log.remove("laptop", f.admin());
+    REQUIRE(f.members().find("laptop")->removed);
+    const auto& key = laptop.key.public_key();
+
+    SECTION("an invite made before its removal, as any other: withdrawing it keeps it out")
+    {
+        MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).join(read_invite(made_before));
+        const auto m = f.members();
+        INFO(describe(m));
+        CHECK(m.refused.empty());
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.on_list(key) == std::vector{m.find("laptop-2")});
+        check_everywhere(f.store);
+    }
+    SECTION("what it wrote apart from its removal does not count")
+    {
+        write_entry(f.store, laptop, 2, apart, "name", {{"name", "Written apart"}}, {});
+        const auto m = f.members();
+        CHECK(m.find("laptop")->name == "laptop");
+        CHECK(refused_for(m, "laptop", "apart from its computer's removal"));
+    }
+    SECTION("under its old machine id, or another computer under it: refused")
+    {
+        MemberLog(f.store, laptop, k_library).join(read_invite(f.log.invite(Role::Editor, k_expires, f.admin())));
+        f.admit({"laptop", "Laptop (reinstalled)", SigningKey::generate()});
+        const auto m = f.members();
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.find("laptop")->key == key);
+        CHECK(std::ranges::count_if(m.refused, [](const Members::Refused& r) {
+                  return r.machine == "laptop" && r.why == "a machine id joins once";
+              }) == 2);
+    }
+}
+
+TEST_CASE("An invite used again under a new machine id admits its computer again beside its other ids, the same "
+          "everywhere",
+          "[sync][members]")
+{
+    // The laptop joined as an editor (J1) and left, and was invited again as
+    // a viewer (J2). It writes a join under another id by the invite it
+    // first joined by (J3), as if made then: two uses of an invite made
+    // apart, both admitted.
+    const auto check = [](const std::string& machine) {
+        Founded f;
+        const auto laptop = who("laptop");
+        const auto first = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+        MemberLog(f.store, laptop, k_library).join(first);
+        f.wrote("laptop", 3);
+        MemberLog(f.store, laptop, k_library).leave();
+        MemberLog(f.store, again_as(laptop, "laptop-2"), k_library)
+            .join(read_invite(f.log.invite(Role::Viewer, k_expires, f.admin())));
+        write_entry(f.store, again_as(laptop, machine), 1, json(first.invite.seen), "join",
+                    {{"computer", {{"machine", machine}, {"key", laptop.key.public_key().base64()}, {"name", "laptop"}}},
+                     {"invite", first.sealed}},
+                    {{seventhslide::sync::k_signed_as_invite, &*first.secret}});
+        const auto m = f.members();
+        INFO(machine << ": " << describe(m));
+        CHECK(m.refused.empty());
+        // What it did before counts: its join, its files, its leave.
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.may_have_written("laptop", 3));
+        CHECK_FALSE(m.may_have_written("laptop", 4));
+        // On the list under both later ids, for an admin to remove one.
+        const auto on = m.on_list(laptop.key.public_key());
+        CHECK(on.size() == 2);
+        // Its join placed first or last, the one the invite used again made
+        // is the earlier entry: the one to remove.
+        CHECK(m.earlier_entry(*m.find(machine)));
+        CHECK_FALSE(m.earlier_entry(*m.find("laptop-2")));
+        CHECK(m.find("laptop-2")->role == Role::Viewer);
+        CHECK(m.find(machine)->role == Role::Editor);
+        check_everywhere(f.store);
+    };
+    SECTION("its join placed first")
+    {
+        check("aa-laptop");
+    }
+    SECTION("its join placed last")
+    {
+        check("zz-laptop");
+    }
+}
+
+TEST_CASE("A computer joining again by an invite that had not seen it join stays on the list under both ids, the "
+          "same everywhere",
+          "[sync][members]")
+{
+    // The office makes the invite, not having the laptop's join yet.
+    Founded f;
+    const auto office = who("office");
+    f.admit(office);
+    seventhslide::test::TempDir dir;
+    FolderStore at_office(dir.path / "office");
+    copy_entries(f.store, at_office);
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    const auto code = MemberLog(at_office, office, k_library).invite(Role::Editor, k_expires, f.admin());
+    REQUIRE_FALSE(read_invite(code).invite.seen.contains("laptop"));
+
+    FolderStore fresh(dir.path / "laptop");
+    MemberLog(fresh, again_as(laptop, "laptop-2"), k_library).join(read_invite(code));
+    for (auto* from : {&fresh, &at_office}) {
+        copy_entries(*from, f.store);
+    }
+    for (auto* to : {&fresh, &at_office}) {
+        copy_entries(f.store, *to);
+    }
+    for (auto* store : {&f.store, &at_office, &fresh}) {
+        const auto m = read_members(*store, k_library);
+        INFO(describe(m));
+        CHECK(m.refused.empty());
+        CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find("laptop"), m.find("laptop-2")});
+        CHECK(m.earlier_entry(*m.find("laptop")));
+        CHECK_FALSE(m.earlier_entry(*m.find("laptop-2")));
+    }
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A computer joins again by a new invite, the library deleted there or stopped", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    f.log.set_role("laptop", Role::Viewer, f.admin());
+    f.log.set_role("laptop", Role::Editor, f.admin());
+    seventhslide::test::TempDir dir;
+    FolderStore fresh(dir.path / "sync");
+    SECTION("deleted there: its old id still on the list")
+    {
+        MemberLog(fresh, again_as(laptop, "laptop-2"), k_library)
+            .join(read_invite(f.log.invite(Role::Editor, k_expires, f.admin())));
+    }
+    SECTION("stopped there: it left")
+    {
+        MemberLog(f.store, laptop, k_library).leave();
+        MemberLog(fresh, again_as(laptop, "laptop-2"), k_library)
+            .join(read_invite(f.log.invite(Role::Editor, k_expires, f.admin())));
+    }
+    copy_entries(fresh, f.store);
+    const auto m = f.members();
+    INFO(describe(m));
+    CHECK(m.refused.empty());
+    CHECK(m.find("laptop")->removed);
+    CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find("laptop-2")});
+    CHECK(m.find("laptop-2")->role == Role::Editor);
+    check_everywhere(f.store);
+}
+
+TEST_CASE("A machine id a computer leaves by joining again keeps the change files its invite's maker had",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    f.wrote("laptop", 3);
+    const auto rejoin = [&](const std::string& machine, Role role) {
+        MemberLog(f.store, again_as(laptop, machine), k_library).join(read_invite(f.log.invite(role, k_expires, f.admin())));
+    };
+
+    SECTION("as an editor, then as a viewer: neither id it left counts more")
+    {
+        rejoin("laptop-2", Role::Editor);
+        f.wrote("laptop-2", 2);
+        rejoin("laptop-3", Role::Viewer);
+        const auto m = f.members();
+        INFO(describe(m));
+        CHECK(m.refused.empty());
+        CHECK(m.may_have_written("laptop", 3));
+        CHECK_FALSE(m.may_have_written("laptop", 4));
+        CHECK_FALSE(m.may_have_written("laptop", 10));
+        CHECK(m.may_have_written("laptop-2", 2));
+        CHECK_FALSE(m.may_have_written("laptop-2", 3));
+        CHECK_FALSE(m.may_have_written("laptop-3", 1));
+    }
+    SECTION("as a viewer: the editor's files it had up to then still count")
+    {
+        rejoin("laptop-2", Role::Viewer);
+        const auto m = f.members();
+        CHECK(m.may_have_written("laptop", 3));
+        CHECK_FALSE(m.may_have_written("laptop", 4));
+    }
+    check_everywhere(f.store);
+}
+
+TEST_CASE("Removing or demoting one of a computer's ids leaves its other one's files as they were",
+          "[sync][members]")
+{
+    // The laptop on the list twice: an earlier entry, and a later join by
+    // an invite that had not seen it.
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto made_first = f.log.invite(Role::Editor, k_expires, f.admin());
+    f.admit(laptop);
+    MemberLog(f.store, again_as(laptop, "laptop-2"), k_library).join(read_invite(made_first));
+    REQUIRE(f.members().on_list(laptop.key.public_key()).size() == 2);
+    f.wrote("laptop", 2);
+    f.wrote("laptop-2", 2);
+
+    f.log.remove("laptop", f.admin());
+    f.wrote("laptop-2", 4);
+    auto m = f.members();
+    CHECK(m.may_have_written("laptop", 2));
+    CHECK_FALSE(m.may_have_written("laptop", 3));
+    CHECK(m.may_have_written("laptop-2", 4));
+    f.log.set_role("laptop-2", Role::Viewer, f.admin());
+    m = f.members();
+    CHECK(m.may_have_written("laptop-2", 4));
+    CHECK_FALSE(m.may_have_written("laptop-2", 5));
+    check_everywhere(f.store);
+}
+
+TEST_CASE("An admin's change to an id its computer left by joining again, made apart, counts as placed before the "
+          "join, whichever is",
+          "[sync][members]")
+{
+    // The office, not having heard of the laptop joining again, makes its
+    // old id a viewer and removes it, having two of its files where the
+    // invite's maker had three. Of two entries neither had seen, the lower
+    // machine id's is placed first.
+    const auto check = [](const std::string& machine) {
+        Founded f;
+        const auto office = who("office");
+        const auto laptop = who("laptop");
+        f.admit(office);
+        f.admit(laptop);
+        f.wrote("laptop", 3);
+        seventhslide::test::TempDir dir;
+        FolderStore at_office(dir.path / "office");
+        copy_entries(f.store, at_office);
+        for (std::int64_t n = 1; n <= 2; ++n) {
+            at_office.write(Numbered::Changes, "laptop", n, "{}");
+        }
+        const auto code = f.log.invite(Role::Editor, k_expires, f.admin());
+        FolderStore fresh(dir.path / "laptop");
+        MemberLog(fresh, again_as(laptop, machine), k_library).join(read_invite(code));
+        MemberLog(at_office, office, k_library).set_role("laptop", Role::Viewer, f.admin());
+        MemberLog(at_office, office, k_library).set_key_holder("laptop", true, f.admin());
+        MemberLog(at_office, office, k_library).remove("laptop", f.admin());
+        copy_entries(fresh, f.store);
+        copy_entries(at_office, f.store);
+        const auto m = f.members();
+        INFO(machine << ": " << describe(m));
+        CHECK(m.refused.empty());
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.may_have_written("laptop", 2));
+        CHECK_FALSE(m.may_have_written("laptop", 3));
+        CHECK(m.on_list(laptop.key.public_key()) == std::vector{m.find(machine)});
+        check_everywhere(f.store);
+    };
+    SECTION("the join placed first")
+    {
+        check("aa-laptop");
+    }
+    SECTION("the office's entries placed first")
+    {
+        check("zz-laptop");
+    }
+}
+
+TEST_CASE("A leave made apart from a join again keeps no more files than the join's invite, whichever is placed first",
+          "[sync][members]")
+{
+    // The laptop, deleted there, joins again by an invite made when the
+    // church had three of its files; its leave, written with five where it
+    // was, had not reached the church.
+    const auto check = [](const std::string& machine) {
+        Founded f;
+        const auto laptop = who("laptop");
+        f.admit(laptop);
+        f.wrote("laptop", 3);
+        seventhslide::test::TempDir dir;
+        FolderStore at_laptop(dir.path / "laptop");
+        copy_entries(f.store, at_laptop);
+        for (std::int64_t n = 1; n <= 5; ++n) {
+            at_laptop.write(Numbered::Changes, "laptop", n, "{}");
+        }
+        const auto code = f.log.invite(Role::Editor, k_expires, f.admin());
+        MemberLog(at_laptop, laptop, k_library).leave();
+        FolderStore fresh(dir.path / "again");
+        MemberLog(fresh, again_as(laptop, machine), k_library).join(read_invite(code));
+        copy_entries(at_laptop, f.store);
+        copy_entries(fresh, f.store);
+        const auto m = f.members();
+        INFO(machine << ": " << describe(m));
+        CHECK(m.refused.empty());
+        CHECK(m.find("laptop")->removed);
+        CHECK(m.may_have_written("laptop", 3));
+        CHECK_FALSE(m.may_have_written("laptop", 4));
+        check_everywhere(f.store);
+    };
+    SECTION("the join placed first")
+    {
+        check("aa-laptop");
+    }
+    SECTION("the leave placed first")
+    {
+        check("zz-laptop");
+    }
+}
+
+TEST_CASE("A member list entry or an invite of an earlier SeventhSlide is refused: the library is to be synced anew",
+          "[sync][members]")
+{
+    Founded f;
+    auto body = unseal(f.store.read(Numbered::Members, "church", 1), "A member list entry").body;
+    body["format"] = seventhslide::sync::k_member_format - 1;
+    seventhslide::test::TempDir dir;
+    FolderStore earlier(dir.path / "sync");
+    earlier.write(Numbered::Members, "church", 1,
+                  seal(body, {{k_signed_as_computer, &f.church.key}, {k_signed_as_admin, &f.admin()}}));
+    const auto m = read_members(earlier, k_library);
+    CHECK_FALSE(m.founded());
+    CHECK(m.members.empty());
+    CHECK(refused_for(m, "church", "synced anew"));
+    // An invite that does not say how many files its maker had is one of an
+    // earlier SeventhSlide too.
+    auto invite = read_invite(f.log.invite(Role::Editor, k_expires, f.admin())).invite.to_json();
+    invite.erase("files");
+    CHECK_THROWS_WITH(read_invite(seal(invite, {{k_signed_as_admin, &f.admin()}})),
+                      ContainsSubstring("older SeventhSlide"));
 }
 
 TEST_CASE("An entry that saw one not here waits for it", "[sync][members]")

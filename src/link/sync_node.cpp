@@ -362,7 +362,7 @@ void SyncNode::post_message(const std::string& uid, std::string text, std::funct
     }
     run_off_thread(
         this, log_pool_,
-        [store = lib->shared_store(), me = identity(), uid, text = std::move(text)]() -> std::string {
+        [store = lib->shared_store(), me = identity(uid), uid, text = std::move(text)]() -> std::string {
             try {
                 sync::LogBook(*store, me, uid).post_message(text);
                 return {};
@@ -385,7 +385,51 @@ void SyncNode::post_message(const std::string& uid, std::string text, std::funct
         });
 }
 
-LibrarySync& SyncNode::hold(const std::string& uid, const std::filesystem::path& root)
+sync::Identity SyncNode::identity(const std::string& uid) const
+{
+    auto me = identity();
+    me.machine = held_.at(uid).sync->machine();
+    return me;
+}
+
+LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path& root)
+{
+    // Its id there, and the copy of the library it joined or founded with
+    // it: an older copy would have it write numbers it wrote before.
+    auto machine = options_.machines.machine_id_in(uid);
+    sync::FolderStore store(library::sync_root(root));
+    if (!machine || !sync::came_in_here(store, uid, *machine)) {
+        qCWarning(lc_node).noquote()
+            << QStringLiteral("Library %1 is not synced: this computer has no place of its own in it here. Join "
+                              "it again by a new invite.")
+                   .arg(q(uid.substr(0, 8)));
+        let_go(uid);
+        return nullptr;
+    }
+    return &hold_as(uid, root, std::move(*machine));
+}
+
+LibrarySync* SyncNode::hold_new(const std::string& uid, const std::filesystem::path& root)
+{
+    auto machine = library::new_machine_id();
+    if (!options_.machines.set_machine_id_in(uid, machine)) {
+        qCWarning(lc_node).noquote() << "This computer's machine id in library" << q(uid.substr(0, 8))
+                                     << "could not be kept in" << q(options_.machines.file().string());
+        return nullptr;
+    }
+    return &hold_as(uid, root, std::move(machine));
+}
+
+void SyncNode::forget(const std::string& uid)
+{
+    let_go(uid);
+    if (!options_.machines.forget_machine_id_in(uid)) {
+        qCWarning(lc_node).noquote() << "This computer's machine id in library" << q(uid.substr(0, 8))
+                                     << "could not be forgotten in" << q(options_.machines.file().string());
+    }
+}
+
+LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::path& root, std::string machine)
 {
     // Held again: the one before goes first, so one library is never open on
     // two threads.
@@ -395,8 +439,9 @@ LibrarySync& SyncNode::hold(const std::string& uid, const std::filesystem::path&
     options.watch_edits = options_.watch_edits;
     options.join_wait_ms = options_.join_wait_ms;
     options.turns = turns_;
-    auto sync = std::make_unique<LibrarySync>(root, uid, identity(), [this] { return link_->busy(); },
-                                              options);
+    auto me = identity();
+    me.machine = std::move(machine);
+    auto sync = std::make_unique<LibrarySync>(root, uid, std::move(me), [this] { return link_->busy(); }, options);
     auto* lib = sync.get();
     lib->set_paused(paused());  // taken on while paused: it waits too
     connect(lib, &LibrarySync::wrote, this, [this, uid] { link_->library_changed(uid); });
@@ -434,8 +479,8 @@ void SyncNode::share(const std::string& uid)
 {
     auto& held = held_.at(uid);
     auto* lib = held.sync.get();
-    link_->add_library({uid, lib->shared_store(), lib->media(), lib->pieces(), [lib] { return lib->missing_media(); },
-                        [lib] { return lib->media_room(); },
+    link_->add_library({uid, lib->machine(), lib->shared_store(), lib->media(), lib->pieces(),
+                        [lib] { return lib->missing_media(); }, [lib] { return lib->media_room(); },
                         [lib] { return lib->applied_files(); }});
 }
 
@@ -550,13 +595,13 @@ void SyncNode::watch_sync_now()
 
 bool SyncNode::joining() const
 {
-    return std::ranges::any_of(held_, [this](const auto& entry) {
+    return std::ranges::any_of(held_, [](const auto& entry) {
         const auto& [uid, held] = entry;
         auto& store = held.sync->store();
         if (sync::read_members(store, uid).founded()) {
             return false;
         }
-        const auto invite = sync::own_invite(store, uid, identity().machine);
+        const auto invite = sync::own_invite(store, uid, held.sync->machine());
         return invite && !sync::invite_expired(invite->invite);
     });
 }
@@ -606,7 +651,7 @@ void SyncNode::follow_self(const std::string& uid)
         return;
     }
     auto& held = it->second;
-    const auto& me = identity();
+    const auto me = identity(uid);
     const auto list = sync::read_members(held.sync->store(), uid);
     const auto* self = list.find(me.machine);
     if (self == nullptr || self->removed) {
@@ -700,8 +745,14 @@ json SyncNode::status() const
         const auto list = sync::read_members(lib->store(), uid);
         const auto report = lib->report();
         const auto here = connected.find(uid);
+        // Those on the list: one off it (removed, left, or joined again under
+        // another machine id) is kept there for the files it sent, and shown
+        // no more.
         json computers = json::array();
         for (const auto& [machine, m] : list.members) {
+            if (m.removed) {
+                continue;
+            }
             const bool on = here != connected.end()
                             && std::ranges::find(here->second, m.key) != here->second.end();
             // A computer connected is heard from now.
@@ -710,12 +761,13 @@ json SyncNode::status() const
                                  {"name", m.name},
                                  {"role", std::string(sync::role_name(m.role))},
                                  {"holds_admin_key", m.role == sync::Role::Editor || m.holds_admin_key},
-                                 {"removed", m.removed},
-                                 {"this_computer", machine == identity().machine},
+                                 {"this_computer", machine == lib->machine()},
                                  {"addresses", m.addresses},
                                  {"typed_addresses", typed_addresses(m)},
                                  {"connected", on},
-                                 {"last_heard", last}});
+                                 {"last_heard", last},
+                                 {"joined", m.joined},
+                                 {"earlier_entry", list.earlier_entry(m)}});
         }
         json invites = json::array();
         for (const auto& made : sync::waiting_invites(list)) {
@@ -726,7 +778,7 @@ json SyncNode::status() const
                                {"made_by", by != nullptr ? by->name : made.made_by},
                                {"addresses", reach_->invite_addresses(uid, made.id)}});
         }
-        const auto* self = list.find(identity().machine);
+        const auto* self = list.find(lib->machine());
         std::int64_t change_files = 0;
         for (const auto& machine : lib->store().machines(sync::Numbered::Changes)) {
             change_files += static_cast<std::int64_t>(

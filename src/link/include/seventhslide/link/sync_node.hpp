@@ -35,6 +35,7 @@
 
 #include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/crypto/signing.hpp"
+#include "seventhslide/library/machine_store.hpp"
 #include "seventhslide/link/discovery.hpp"
 #include "seventhslide/link/library_sync.hpp"
 #include "seventhslide/link/link.hpp"
@@ -112,6 +113,10 @@ class SyncNode final : public QObject {
     Q_OBJECT
 public:
     struct Options {
+        /// Where this computer's machine id in each library is kept
+        /// (``hold``, ``hold_new``): its host's, which outlives the node. Read
+        /// and written on this thread, as the host's settings are.
+        library::MachineStore& machines;
         /// Where the node keeps what is its own.
         std::filesystem::path data;
         /// Take connections, announce itself and reach out; off in tests
@@ -181,7 +186,11 @@ public:
     SyncNode(const SyncNode&) = delete;
     SyncNode& operator=(const SyncNode&) = delete;
 
+    /// This computer: its machine id, name and key, as it connects.
     [[nodiscard]] const sync::Identity& identity() const noexcept { return link_->identity(); }
+    /// This computer as it writes in library ``uid``, which is held: its
+    /// machine id there, with its name and key.
+    [[nodiscard]] sync::Identity identity(const std::string& uid) const;
     [[nodiscard]] Link& link() noexcept { return *link_; }
     [[nodiscard]] const Link& link() const noexcept { return *link_; }
     [[nodiscard]] Reach& reach() noexcept { return *reach_; }
@@ -218,12 +227,24 @@ public:
     /// not, or nothing. Not syncing automatically, it syncs now too.
     void post_message(const std::string& uid, std::string text, std::function<void(std::string)> done);
 
-    /// Sync library ``uid``, whose folder is ``root``. The library is shared
-    /// over the link at once, paused when the node is; one held already is let
-    /// go of first.
-    LibrarySync& hold(const std::string& uid, const std::filesystem::path& root);
+    /// Sync library ``uid``, whose folder is ``root``, as this computer's
+    /// machine id there (``Options::machines``), which all it writes there
+    /// goes under. The library is shared over the link at once, paused when
+    /// the node is; one held already is let go of first. Null, the library
+    /// not held, when this computer has no machine id there, or the library's
+    /// folder holds no entry founding or joining it under that id (a copy
+    /// from before then): it is to join again by a new invite.
+    LibrarySync* hold(const std::string& uid, const std::filesystem::path& root);
+    /// ``hold`` ``uid`` under a machine id new to it, kept from now on: as
+    /// this computer founds or joins it, so nothing it writes there takes a
+    /// number it wrote under before. Null when the id could not be kept.
+    LibrarySync* hold_new(const std::string& uid, const std::filesystem::path& root);
     /// Stop syncing ``uid``: off the link, its thread waited for.
     void let_go(const std::string& uid);
+    /// Let go of ``uid`` for good, no longer synced here (stopped, deleted,
+    /// left): this computer's machine id there is forgotten, so neither a
+    /// copy of it found later nor a join again writes under it.
+    void forget(const std::string& uid);
     [[nodiscard]] LibrarySync* library(const std::string& uid) const;
     [[nodiscard]] std::vector<std::string> library_uids() const;
 
@@ -286,6 +307,7 @@ private:
         std::optional<std::vector<std::string>> addressed_as;
     };
 
+    LibrarySync& hold_as(const std::string& uid, const std::filesystem::path& root, std::string machine);
     void share(const std::string& uid);
     /// Put the name this computer goes by on ``uid``'s member list, when
     /// the list has another (``MemberLog::rename``), and the addresses it

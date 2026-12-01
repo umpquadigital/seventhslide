@@ -86,9 +86,10 @@ bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
     if (!list.founded()) {
         return false;  // only the computers this one joins through, above
     }
-    if (const auto* member = list.with_key(*key_)) {
-        return !member->removed;
+    if (!list.on_list(*key_).empty()) {
+        return true;
     }
+    // A computer joining by an invite: new to the library, or off its list.
     const auto entry = offered.find("join");
     if (entry == offered.end() || !entry->is_string()) {
         return false;
@@ -122,9 +123,13 @@ bool Peer::may_hold_admin_key(const SyncedLibrary& lib)
         return false;
     }
     const auto& list = members(lib);
-    if (const auto* member = list.with_key(*key_)) {
-        return !member->removed && (member->role != sync::Role::Viewer || member->holds_admin_key);
+    if (const auto on = list.on_list(*key_); !on.empty()) {
+        // Under any of its machine ids there.
+        return std::ranges::any_of(on, [](const sync::Member* member) {
+            return member->role != sync::Role::Viewer || member->holds_admin_key;
+        });
     }
+    // Not on the list: as the invite it joins by says.
     const auto invited = invited_.find(lib.uid);
     return invited != invited_.end() && invited->second.role != sync::Role::Viewer;
 }

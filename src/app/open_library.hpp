@@ -162,6 +162,7 @@ public:
     {
         return machine_store_.get();
     }
+    [[nodiscard]] library::MachineStore* machine_store() noexcept { return machine_store_.get(); }
 
     // --- what went wrong ---------------------------------------------------
     /// Why the last open failed, or a profile write that failed on the way

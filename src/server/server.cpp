@@ -12,6 +12,7 @@
 #include "seventhslide/server/settings_edit.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
+#include "seventhslide/sync/sync_store.hpp"
 #include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/read_file.hpp"
 #include "seventhslide/version.hpp"
@@ -152,9 +153,9 @@ Server::Server(ServerOptions options, QObject* parent)
                                  + ".");
     }
 
-    library::MachineStore machine(options_.data);
-    machine.load();
-    if (machine.machine_id().empty()) {
+    machines_ = std::make_unique<library::MachineStore>(options_.data);
+    machines_->load();
+    if (machines_->machine_id().empty()) {
         throw std::runtime_error("The server's id could not be written in " + shown);
     }
     // The same settings as a window's Sync page; a flag overrides one for this
@@ -168,7 +169,7 @@ Server::Server(ServerOptions options, QObject* parent)
         name = "SeventhSlide server";
     }
     const auto wanted_port = options_.port ? *options_.port : settings.port.value_or(link::k_usual_port);
-    link::SyncNode::Options node;
+    link::SyncNode::Options node{.machines = *machines_};
     node.data = options_.data;
     node.listen = options_.listen;
     node.port = wanted_port;
@@ -185,7 +186,7 @@ Server::Server(ServerOptions options, QObject* parent)
     node.syncs_at_once = options_.syncs_at_once;
     node.box_params = options_.box_params;
     node_ = std::make_unique<link::SyncNode>(
-        sync::Identity{machine.machine_id(), name, library::load_computer_key(options_.data)}, node);
+        sync::Identity{machines_->machine_id(), name, library::load_computer_key(options_.data)}, node);
     if (!node_->listening()) {
         throw std::runtime_error("The server cannot listen on port " + std::to_string(wanted_port)
                                  + ". Another program may be using it: choose another with "
@@ -198,7 +199,9 @@ Server::Server(ServerOptions options, QObject* parent)
     }
     load_registry();
     for (const auto& [uid, since] : held_) {
-        hold(uid);
+        if (node_->hold(uid, options_.data / library::k_libraries_dirname / uid) == nullptr) {
+            unheld_.insert(uid);
+        }
     }
     if (options_.control) {
         control_ = std::make_unique<Control>(*this);
@@ -239,17 +242,22 @@ void Server::join(const std::string& code, std::function<void(json)> done)
         done({{"ok", false}, {"error", "This invite is not for a library."}});
         return;
     }
-    if (library(uid) != nullptr) {
+    if (held_.contains(uid)) {
         done({{"ok", false}, {"error", "This server holds that library already."}});
         return;
     }
     const auto root = options_.data / library::k_libraries_dirname / uid;
     std::error_code ec;
     const bool was_there = fs::exists(root, ec);
+    auto* lib = node_->hold_new(uid, root);
+    if (lib == nullptr) {
+        done({{"ok", false},
+              {"error", "The server's id in the library could not be written in " + machines_->file().string() + "."}});
+        return;
+    }
     held_[uid] = sync::now_utc();
     save_registry();
-    hold(uid);
-    library(uid)->run(
+    lib->run(
         [uid, code](sync::SyncStore& store, const sync::Identity& me) {
             sync::MemberLog(store, me, uid).join(sync::read_invite(code));
             return json{{"ok", true}, {"wrote", true}};
@@ -259,7 +267,7 @@ void Server::join(const std::string& code, std::function<void(json)> done)
             // reply this is.
             QTimer::singleShot(0, this, [this, uid, root, was_there, done, reply = std::move(reply)]() mutable {
                 if (!reply.value("ok", false)) {
-                    node_->let_go(uid);
+                    node_->forget(uid);
                     held_.erase(uid);
                     save_registry();
                     if (!was_there) {
@@ -285,16 +293,13 @@ void Server::sync_now()
     node_->sync_now();
 }
 
-void Server::hold(const std::string& uid)
-{
-    if (library(uid) == nullptr) {
-        (void)node_->hold(uid, options_.data / library::k_libraries_dirname / uid);
-    }
-}
-
 std::vector<std::string> Server::library_uids() const
 {
-    return node_->library_uids();
+    std::vector<std::string> out;
+    for (const auto& [uid, since] : held_) {
+        out.push_back(uid);
+    }
+    return out;
 }
 
 link::LibrarySync* Server::library(const std::string& uid) const
@@ -314,8 +319,7 @@ void Server::admin(const std::string& uid, json request, std::function<void(json
     if (action == "invite") {
         // The computer joining may find no other, or may be reached out to
         // from here.
-        const auto& me = identity();
-        request["from"] = {{"machine", me.machine}, {"key", me.key.public_key().base64()}, {"addresses", addresses()}};
+        request["from"] = {{"addresses", addresses()}};
         if (const auto it = request.find("joining_at"); it != request.end()) {
             if (!it->is_array() || !std::ranges::all_of(*it, [](const json& a) { return a.is_string(); })) {
                 done({{"ok", false}, {"error", "Where the computer joining is: a list of addresses."}});
@@ -381,7 +385,7 @@ json Server::reach_at(const std::string& uid, const std::string& who,
                 {"invite", invite.invite->id},
                 {"addresses", reach().invite_addresses(uid, invite.invite->id)}};
     }
-    if (found.member->machine == identity().machine) {
+    if (found.member->machine == lib->machine()) {
         return {{"ok", false}, {"error", "That is this server. Give it where it is with --address."}};
     }
     const auto fingerprint = found.member->key.fingerprint();
@@ -398,15 +402,23 @@ json Server::reach_at(const std::string& uid, const std::string& who,
 json Server::leave(const std::string& uid)
 {
     auto* lib = library(uid);
-    if (lib == nullptr) {
+    if (lib == nullptr && !unheld_.contains(uid)) {
         return {{"ok", false}, {"error", "This server holds no library " + uid + "."}};
     }
-    const auto list = sync::read_members(lib->store(), uid);
-    const auto* self = list.find(identity().machine);
-    const bool still_listed = self != nullptr && !self->removed;
-    const auto root = lib->root();
-    node_->let_go(uid);  // waits for its thread
+    const auto root = options_.data / library::k_libraries_dirname / uid;
+    // Not synced, it wrote no leave; it is listed still if its key is.
+    bool still_listed = false;
+    if (lib != nullptr) {
+        const auto list = sync::read_members(lib->store(), uid);
+        const auto* self = list.find(lib->machine());
+        still_listed = self != nullptr && !self->removed;
+    } else {
+        sync::FolderStore store(library::sync_root(root));
+        still_listed = !sync::read_members(store, uid).on_list(identity().key.public_key()).empty();
+    }
+    node_->forget(uid);  // waits for its thread
     held_.erase(uid);
+    unheld_.erase(uid);
     save_registry();
 
     const auto left = options_.data / "left";
@@ -437,9 +449,22 @@ json Server::status() const
         addresses.push_back(a);
     }
     auto out = node_->status();
+    for (const auto& uid : unheld_) {
+        out["libraries"].push_back(
+            {{"uid", uid},
+             {"founded", false},
+             {"standing", "not_synced"},
+             {"joined", false},
+             {"problem", "this server has no place of its own in this library, so it does not sync it. "
+                         "Let it go (seventhslide --server leave " + uid.substr(0, 8)
+                             + "), then join it again by a new invite."},
+             {"computers", json::array()},
+             {"invites", json::array()},
+             {"change_files", 0},
+             {"media_bytes", 0}});
+    }
     out["ok"] = true;
     out["server"] = {{"name", me.computer},
-                     {"machine", me.machine},
                      {"fingerprint", short_fingerprint(me.key.public_key())},
                      {"version", seventhslide::version_string()},
                      {"port", port()},

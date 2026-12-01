@@ -229,12 +229,18 @@ Connected now: Main PC.
 ```
 
 In the list of computers, `viewer+key` marks a viewer that holds the locked
-admin key.
+admin key. A computer that joined again by an invite made before its earlier
+join reached the computer making the invite is listed twice: the older row says
+`earlier entry`, and that is the one to remove.
 
 When something is wrong with a library, `status` reports it under the library's
 id, on a line that starts with `Problem:`. Problems include the following:
 
 - The server is not on the library's member list, or has been removed from it.
+  A removed server can join again by a new invite.
+- The server has no place of its own in the library (its `machine.json` was
+  lost, or the library's folder came from elsewhere), so it does not sync it.
+  Let it go with `leave`, then join it again by a new invite.
 - The library was changed by a newer version of SeventhSlide: "This library was
   changed by a newer version of SeventhSlide. Update SeventhSlide on this
   computer to keep it in sync."
@@ -261,7 +267,7 @@ seventhslide --server admin LIB invite viewer --at far.example.org
 seventhslide --server admin LIB withdraw 3f9c           withdraw a waiting invite, so it lets no one in
 seventhslide --server admin LIB role "Laptop" viewer    change a computer's role
 seventhslide --server admin LIB key "Bridge" on         give a viewer the admin key (off takes it away)
-seventhslide --server admin LIB remove "Old laptop"     remove a computer permanently
+seventhslide --server admin LIB remove "Old laptop"     remove a computer (withdraw any invite it holds, too)
 seventhslide --server admin LIB limit 50GB              set the size limit (or none)
 seventhslide --server admin LIB password                set a new admin password
 seventhslide --server admin LIB password --recovery     ... using the recovery code
@@ -282,6 +288,10 @@ when you no longer need it.
 Also take the server off the library's member list, either with
 `admin LIB remove "Main server"` or on an editor computer. Otherwise the
 library's computers keep looking for it.
+
+To bring the server back to a library it left, join it again with
+`seventhslide --server join` and a new invite. It joins as a new member, and the
+library comes to it whole.
 
 ## Reaching the server from outside the local network
 

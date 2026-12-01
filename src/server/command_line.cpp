@@ -219,7 +219,8 @@ between the computers that sync them.
       role COMPUTER editor|viewer       change a computer's role
       key COMPUTER on|off               whether a viewer holds the locked admin key,
                                         for admin work there with the password
-      remove COMPUTER                   remove a computer for good
+      remove COMPUTER                   remove a computer; a new invite brings it
+                                        back
       limit SIZE|none                   the library's size limit ("50GB")
       password [--recovery]             a new admin password, with the current
                                         one or the recovery code

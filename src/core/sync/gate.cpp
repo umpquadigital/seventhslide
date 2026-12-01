@@ -273,7 +273,10 @@ void Gate::log_entry(std::string_view machine, std::int64_t sequence, std::strin
     if (read.library != members_.library) {
         refuse(what, "it belongs to another library");
     }
-    if (!members_.may_write(machine)) {
+    // Its computer an editor on the list now, under whichever machine id: a
+    // note it wrote under one it left stays in the log.
+    if (std::ranges::none_of(members_.on_list(member->key),
+                             [&](const Member* now) { return members_.may_write(now->machine); })) {
         refuse(what, "it is from a computer that may not write to this library");
     }
 }

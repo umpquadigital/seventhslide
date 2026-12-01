@@ -781,6 +781,14 @@ Network. It never uses Qt Quick and never links `src/app`.
   setting or action exists in both, or the code says why it does not.
 - Whether syncing may happen now is decided in one place,
   `SyncNode::follow_pause`.
+- A computer writes in each library under a machine id of its own there,
+  made new each time it founds or joins the library, so nothing it writes
+  can take a number it wrote under before, even when the library was deleted
+  here. `SyncNode` makes and keeps it (`hold_new`, in `machine.json`) and
+  holds the library under it (`hold`); a library with none is not held.
+  `SyncNode::identity(uid)` gives this computer as it writes in a library;
+  `SyncNode::identity()` is the computer itself (its key, its hello), for
+  what concerns no library.
 - Each library's shared log (`sync/shared_log.hpp`) holds the Collaboration
   window's messages and a note of each change file sent
   (`sync/change_notes.hpp`). The log changes nothing in the library, so it

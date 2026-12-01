@@ -138,8 +138,9 @@ namespace seventhslide::link {
 /// The protocol both ends speak: a hello that says another is refused. 6: the
 /// member list says the invites made, and takes their withdrawal, which every
 /// computer letting another in must know. 7: a snapshot is an index and its
-/// parts.
-inline constexpr int k_protocol_version = 7;
+/// parts. 8: a computer off a library's list joins it again, under a new
+/// machine id, which every computer must let in and resolve alike.
+inline constexpr int k_protocol_version = 8;
 /// A library this computer joins through the peer, by an invite: its own join
 /// entry, which it offers.
 struct Joining {

@@ -529,8 +529,7 @@ void Link::introduce(const std::string& library)
             continue;
         }
         const auto port = peer->asks_introductions(library);
-        const auto* member = list.with_key(*peer->key());
-        if (!port || member == nullptr || member->removed) {
+        if (!port || list.on_list(*peer->key()).empty()) {
             continue;
         }
         // Never an address of this place's own networks to another network.

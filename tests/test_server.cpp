@@ -82,7 +82,7 @@ TEST_CASE("A computer joins a second library over its connection to the server",
     const auto second = std::make_shared<FolderStore>(laptop.root.path / "second" / "sync");
     FolderStore& second_store = *second;
     const auto second_media = laptop.root.path / "second" / "media";
-    laptop.link.add_library({school.uid, second, second_media, {}, {}, {}});
+    laptop.link.add_library({school.uid, "laptop", second, second_media, {}, {}, {}});
     MemberLog(second_store, laptop.me, school.uid).join(seventhslide::sync::read_invite(code));
     const auto own = seventhslide::sync::own_invite(second_store, school.uid, "laptop");
     REQUIRE(own.has_value());
@@ -242,9 +242,9 @@ TEST_CASE("A server joins by an invite, and keeps the library as a library of it
     CHECK(lib["change_files"] == 1);
     CHECK(host.computer(church.uid, "church")["connected"] == true);
     CHECK(host.computer(church.uid, "church")["role"] == "editor");
-    CHECK(host.computer(church.uid, host->identity().machine)["this_computer"] == true);
-    CHECK(host.computer(church.uid, host->identity().machine)["role"] == "viewer");
-    CHECK(host.computer(church.uid, host->identity().machine)["holds_admin_key"] == true);
+    CHECK(host.computer(church.uid, host.machine(church.uid))["this_computer"] == true);
+    CHECK(host.computer(church.uid, host.machine(church.uid))["role"] == "viewer");
+    CHECK(host.computer(church.uid, host.machine(church.uid))["holds_admin_key"] == true);
 
     // Joining what it holds is refused, and leaves it as it was.
     const auto again = host.join(invite_to_reach(church, founded.admin));
@@ -452,7 +452,7 @@ TEST_CASE("Computers that never meet sync through the server", "[server]")
     CHECK(host.computer(church.uid, "laptop")["connected"] == true);
     CHECK_FALSE(host.computer(church.uid, "laptop")["last_heard"].get<std::string>().empty());
     // It passed all of that on, and wrote none of it.
-    const auto holder = host->identity().machine;
+    const auto holder = host.machine(church.uid);
     CHECK(church.store.sequences(Numbered::Changes, holder).empty());
     CHECK(std::ranges::none_of(church.store.snapshots(), [&](const seventhslide::sync::SnapshotName& name) {
         return name.machine == holder;
@@ -592,6 +592,19 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
     CHECK(list.find("stage")->removed);
     CHECK(list.size_limit == 50'000'000'000);
     CHECK(list.refused.empty());
+    // Kept on the list for what it sent, and shown no more.
+    const auto status = host->status();
+    REQUIRE(status["libraries"].size() == 1);
+    for (const auto& c : status["libraries"][0]["computers"]) {
+        CHECK(c["machine"] != "stage");
+    }
+    // Among the library's computers, that is: a connection still open is
+    // said apart from them.
+    const auto said = seventhslide::server::describe_status(status);
+    const auto computers = said.find("Computers:");
+    REQUIRE(computers != std::string::npos);
+    CHECK_THAT(said.substr(computers, said.find("Connected now", computers) - computers),
+               !ContainsSubstring("Stage display"));
 
     // A new recovery code, then a new password with it: the code is spent
     // and another made; the old password no longer unlocks anything.
@@ -624,7 +637,7 @@ TEST_CASE("The server comes back as it was, and lets a library go", "[server]")
     const auto founded = put_online(church);
     keep_at(church, host, founded.admin);
     REQUIRE(settle_all({&church}, host));
-    const auto server_machine = host->identity().machine;
+    const auto server_machine = host.machine(church.uid);
     const auto server_key = host.key();
 
     // Stopped and started again: the same server, holding the same library;
@@ -633,7 +646,7 @@ TEST_CASE("The server comes back as it was, and lets a library go", "[server]")
     REQUIRE(settle({&church}));
     CHECK(std::filesystem::exists(host.data() / "held.json"));
     host.start();
-    CHECK(host->identity().machine == server_machine);
+    CHECK(host.machine(church.uid) == server_machine);
     CHECK(host.key() == server_key);
     REQUIRE(host->library_uids() == std::vector<std::string>{church.uid});
     CHECK_FALSE(host.computer(church.uid, "church")["last_heard"].get<std::string>().empty());
@@ -669,6 +682,53 @@ TEST_CASE("The server comes back as it was, and lets a library go", "[server]")
     host.stop();
     host.start();
     CHECK(host->library_uids().empty());
+
+    // Joined again by a new invite: a new member, the library whole again.
+    REQUIRE(host.join(invite_to_reach(church, founded.admin))["ok"] == true);
+    church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
+    REQUIRE(settle_all({&church}, host));
+    INFO("church closed: " << why(church));
+    const auto again = host.machine(church.uid);
+    CHECK(again != server_machine);
+    const auto list = church.list();
+    CHECK(list.find(server_machine)->removed);
+    CHECK(list.on_list(server_key) == std::vector{list.find(again)});
+    CHECK(list.refused.empty());
+    {
+        auto db = host.database(church.uid);
+        CHECK(text(db, "SELECT name FROM services") == "Divine Service");
+    }
+}
+
+TEST_CASE("A library the server has no machine id in is listed with its problem, and let go of", "[server]")
+{
+    Computer church{"church", "Church PC"};
+    ServerHost host;
+    const auto founded = put_online(church);
+    keep_at(church, host, founded.admin);
+    REQUIRE(settle_all({&church}, host));
+
+    // As a server whose machine.json was lost: no id of its own there.
+    host.stop();
+    {
+        seventhslide::library::MachineStore machines(host.data());
+        machines.load();
+        std::ofstream(machines.file()) << json{{"version", 1}, {"machine_id", machines.machine_id()}}.dump();
+    }
+    host.start();
+    CHECK(host->library(church.uid) == nullptr);
+    REQUIRE(host->library_uids() == std::vector<std::string>{church.uid});
+    const auto lib = host.library(church.uid);
+    REQUIRE(lib.is_object());
+    CHECK_THAT(lib["problem"].get<std::string>(), ContainsSubstring("join it again by a new invite"));
+    CHECK_THAT(seventhslide::server::describe_status(host->status()),
+               ContainsSubstring("Problem: this server has no place of its own"));
+
+    const auto left = host->leave(church.uid);
+    REQUIRE(left["ok"] == true);
+    CHECK(left["still_listed"] == true);
+    CHECK(host->library_uids().empty());
+    CHECK_FALSE(std::filesystem::exists(host.root(church.uid)));
 }
 
 TEST_CASE("A server given a new name goes by it on its libraries' lists", "[server]")
@@ -680,7 +740,7 @@ TEST_CASE("A server given a new name goes by it on its libraries' lists", "[serv
     const auto founded = put_online(church);
     keep_at(church, host, founded.admin);
     REQUIRE(settle_all({&church}, host));
-    const auto machine = host->identity().machine;
+    const auto machine = host.machine(church.uid);
     REQUIRE(church.list().find(machine) != nullptr);
     CHECK(church.list().find(machine)->name == "Church server");
 
@@ -699,8 +759,9 @@ TEST_CASE("How a computer is reached is always what the list can keep", "[server
 {
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
+    seventhslide::library::MachineStore machines(dir.path);
     const auto node_with = [&](std::vector<std::string> addresses, bool network) {
-        seventhslide::link::SyncNode::Options options;
+        seventhslide::link::SyncNode::Options options{.machines = machines};
         options.data = dir.path;
         options.network = network;
         options.listen = QHostAddress::LocalHost;
@@ -762,7 +823,8 @@ TEST_CASE("Of the IPv6 addresses a computer finds, it gives the global ones that
     // What this computer finds, each one the list takes.
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir dir;
-    seventhslide::link::SyncNode::Options options;
+    seventhslide::library::MachineStore machines(dir.path);
+    seventhslide::link::SyncNode::Options options{.machines = machines};
     options.data = dir.path;
     options.listen = QHostAddress::LocalHost;
     options.port = 0;
@@ -800,7 +862,7 @@ TEST_CASE("An address that is not one is said, and takes no address's place", "[
     const auto founded = put_online(church);
     keep_at(church, host, founded.admin);
     REQUIRE(settle_all({&church}, host));
-    const auto machine = host->identity().machine;
+    const auto machine = host.machine(church.uid);
     const auto before = church.list().find(machine)->addresses;
     REQUIRE_FALSE(before.empty());
     host->node().set_addresses({"my host.org"});
@@ -900,7 +962,7 @@ TEST_CASE("A server says where it is on its libraries' lists, and invites name i
     const auto founded = put_online(church);
     keep_at(church, host, founded.admin);
     REQUIRE(settle_all({&church}, host));
-    const auto machine = host->identity().machine;
+    const auto machine = host.machine(church.uid);
     REQUIRE(church.list().find(machine) != nullptr);
     // Once in, it says where it is: its join, then that.
     CHECK(church.list().find(machine)->addresses == host->addresses());
@@ -1055,7 +1117,14 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
                 QByteArray(k_passphrase) + "\n");
     CHECK(no_key_code == 1);
     CHECK_THAT(no_key, ContainsSubstring("holds no copy of the library's admin key"));
-    church.members().set_key_holder(status["server"]["machine"].get<std::string>(), true, founded.admin);
+    // Its machine id in the library.
+    std::string here;
+    for (const auto& c : lib["computers"]) {
+        if (c["this_computer"] == true) {
+            here = c["machine"].get<std::string>();
+        }
+    }
+    church.members().set_key_holder(here, true, founded.admin);
     church.link.library_changed(church.uid);
     int invite_code = 1;
     std::string invite;

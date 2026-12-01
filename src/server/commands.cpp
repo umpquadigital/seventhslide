@@ -83,7 +83,7 @@ std::string computer_names(const json& lib)
 {
     std::string out;
     for (const auto& c : lib["computers"]) {
-        if (!c.value("removed", false) && !c.value("this_computer", false)) {
+        if (!c.value("this_computer", false)) {
             out += (out.empty() ? "" : ", ") + text(c, "name");
         }
     }
@@ -152,8 +152,7 @@ int admin(const CommandLine& cl)
         std::ostringstream out;
         out << "Library " << uid << "\n";
         for (const auto& c : lib["computers"]) {
-            out << "  " << padded(text(c, "name"), 20) << padded(text(c, "role"), 8)
-                << (c.value("removed", false) ? "removed" : text(c, "machine")) << '\n';
+            out << "  " << padded(text(c, "name"), 20) << padded(text(c, "role"), 8) << text(c, "machine") << '\n';
         }
         if (const auto it = lib.find("invites"); it != lib.end() && !it->empty()) {
             out << "\nInvites waiting:\n";
@@ -200,8 +199,8 @@ int admin(const CommandLine& cl)
         takes(2, "remove COMPUTER");
         request["computer"] = action[1];
         if (!cl.yes && !confirm("Remove \"" + action[1]
-                                + "\" from the library for good? It can be invited again only "
-                                  "after a reinstall. Type yes to go on: ")) {
+                                + "\" from the library? To keep it out, withdraw too any invite it may "
+                                  "hold. Type yes to go on: ")) {
             std::cout << "Nothing was changed.\n";
             return 1;
         }
@@ -423,7 +422,7 @@ std::string describe_library_state(const json& lib)
     }
     if (standing == "removed") {
         return "Problem: this server was removed from the library. To let it go: "
-               "seventhslide --server leave " + uid.substr(0, 8);
+               "seventhslide --server leave " + uid.substr(0, 8) + ". It can join again by a new invite.";
     }
     if (!problem.empty()) {
         return "Problem: " + problem;
@@ -476,8 +475,8 @@ std::string describe_library_state(const json& lib)
 
 std::string describe_computer_state(const json& computer)
 {
-    if (computer.value("removed", false)) {
-        return "Removed";
+    if (computer.value("earlier_entry", false)) {
+        return "Earlier entry, joined " + describe_when(text(computer, "joined")) + ": it joined again since";
     }
     if (computer.value("this_computer", false)) {
         return "This computer";
@@ -599,12 +598,10 @@ std::string describe_status(const json& status)
         out << ", " << number(lib, "change_files") << " change file(s).\n  Computers:\n";
         for (const auto& c : lib["computers"]) {
             out << "    " << padded(text(c, "name"), 20);
-            if (c.value("removed", false)) {
-                out << "removed\n";
-                continue;
-            }
             out << padded(text(c, "role") + (c.value("holds_admin_key", false) && text(c, "role") == "viewer" ? "+key" : ""), 12);
-            if (c.value("this_computer", false)) {
+            if (c.value("earlier_entry", false)) {
+                out << "earlier entry, joined " << describe_when(text(c, "joined")) << ": it joined again since";
+            } else if (c.value("this_computer", false)) {
                 out << "this server";
             } else if (c.value("connected", false)) {
                 out << "connected now";

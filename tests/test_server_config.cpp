@@ -517,7 +517,7 @@ TEST_CASE("A library's work, from the forms, reaches the computers", "[server][c
                                [&](const auto& row) { return row.invite == waiting_id; }));
 
     // A computer: this one has nothing done to it, the others do.
-    CHECK(model.computer_actions(now, uid, host->identity().machine).empty());
+    CHECK(model.computer_actions(now, uid, host.machine(uid)).empty());
     auto of_stage = model.computer_actions(now, uid, "stage");
     CHECK(labels_of(of_stage) == std::vector<std::string>{"Addresses…", "Make an Editor…", "Give the Admin Key…", "Remove…"});
     CHECK(labels_of(model.computer_actions(now, uid, "laptop"))
@@ -569,6 +569,8 @@ TEST_CASE("A library's work, from the forms, reaches the computers", "[server][c
     now = look();
     CHECK(action_named(model.library_actions(now, uid), "Size Limit…")->form.fields.at(0).value == "50.0 GB");
     CHECK(model.computer_actions(now, uid, "stage").empty());  // removed
+    CHECK(std::ranges::none_of(seventhslide::server::computer_rows(now, uid),
+                               [](const auto& row) { return row.machine == "stage"; }));
 
     // The password: its checks, then with the current one, then forgotten.
     const auto& change = action_named(of_library, "Change Password…")->form;
@@ -601,7 +603,7 @@ TEST_CASE("Without the admin key, there is no admin work to be offered", "[serve
     REQUIRE(host.join(invite_to_reach(church, founded.admin))["ok"] == true);
     church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
     REQUIRE(settle_all({&church}, host));
-    REQUIRE(church.list().find(host->identity().machine) != nullptr);
+    REQUIRE(church.list().find(host.machine(church.uid)) != nullptr);
 
     const ConfigModel model(host.data());
     const auto now = off_thread([&] { return model.snapshot(); });
