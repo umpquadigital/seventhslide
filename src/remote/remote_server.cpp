@@ -10,6 +10,7 @@
 #include <QHttpServerRequest>
 #include <QHttpServerWebSocketUpgradeResponse>
 #include <QNetworkProxy>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QTcpServer>
 #include <QUrlQuery>
@@ -192,14 +193,28 @@ int RemoteServer::client_count() const
 void RemoteServer::set_pin(const QString& pin)
 {
     cfg_.pin = pin;
-    auth_.set_pin(pin);
+    // Settings are saved for many reasons; the same PIN again changes
+    // nothing, and every signed-in device stays.
+    if (!auth_.set_pin(pin)) {
+        return;
+    }
     admitted_tokens_.clear();
-    // Tokens are gone; drop anyone the new PIN no longer admits.
+    // Tokens are gone; drop anyone the new PIN no longer admits. Closing a
+    // socket may drop its client at once, so not while walking clients_.
     if (!auth_.open_access()) {
-        for (Client& c : clients_) {
-            if (c.socket != nullptr) {
-                c.socket->close();
-            }
+        close_all(QWebSocketProtocol::CloseCodeNormal);
+    }
+}
+
+void RemoteServer::close_all(QWebSocketProtocol::CloseCode code)
+{
+    std::vector<QPointer<QWebSocket>> sockets;
+    for (const Client& c : clients_) {
+        sockets.emplace_back(c.socket);
+    }
+    for (const QPointer<QWebSocket>& socket : sockets) {
+        if (socket != nullptr) {
+            socket->close(code);
         }
     }
 }

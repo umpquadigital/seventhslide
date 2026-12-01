@@ -26,6 +26,7 @@
 #include <QString>
 #include <QThreadPool>
 #include <QTimer>
+#include <QWebSocketProtocol>
 #include <QtGlobal>
 
 #include <chrono>
@@ -91,7 +92,8 @@ public:
     [[nodiscard]] QString last_error() const { return last_error_; }
 
     /// Update the PIN without restarting. Clearing it opens access; changing it
-    /// invalidates every existing token.
+    /// invalidates every existing token and closes every socket. The same PIN
+    /// again changes nothing.
     void set_pin(const QString& pin);
 
     /// Note that a section changed. Patches are coalesced and flushed on a
@@ -133,6 +135,8 @@ private:
     void on_new_web_socket_connection();
     void on_text_message(QWebSocket* socket, const QString& text);
     void drop_client(QWebSocket* socket);
+    /// Close every client's socket with ``code``.
+    void close_all(QWebSocketProtocol::CloseCode code);
     /// Close ``socket`` once ``token``, which admitted it, is no longer
     /// valid: at once if it already is not, else when it expires. Not while
     /// no PIN is set: then every device may stay.
