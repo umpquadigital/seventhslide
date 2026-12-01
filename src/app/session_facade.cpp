@@ -985,7 +985,7 @@ QStringList SessionFacade::list_remote_candidate_urls(int port) const
 {
     QStringList urls;
     port = model::normalize_remote_port(port);
-    for (const QString& addr : lan_addresses()) {
+    for (const QString& addr : remote_addresses()) {
         urls.push_back(QStringLiteral("http://%1:%2/").arg(addr).arg(port));
     }
     return urls;

@@ -315,6 +315,7 @@ seventhslide_add_tests(app APP
         test_freeform_edit_refresh.cpp
         test_freeform_editor_models.cpp
         test_gui_thread.cpp
+        test_lan_addresses.cpp
         test_library_models.cpp
         test_live_source_list_model.cpp
         test_live_sources.cpp
