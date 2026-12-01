@@ -435,7 +435,13 @@ std::optional<model::BibleRef> parse_bible_reference(
 
 ParsedBible parse_bible_file(const std::filesystem::path& path)
 {
-    return with_xml_errors<BibleXmlError>([&] { return parse_bytes(read_file_bytes(path)); });
+    std::string bytes;
+    try {
+        bytes = read_file_bytes(path);
+    } catch (const std::runtime_error& e) {
+        throw BibleXmlError(e.what(), "SeventhSlide could not open that file.");
+    }
+    return parse_bible_bytes(bytes);
 }
 
 ParsedBible parse_bible_bytes(std::string_view data)

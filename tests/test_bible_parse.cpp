@@ -5,6 +5,7 @@
 
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/parse/xml_safe.hpp>
+#include <seventhslide/util/error_text.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -143,6 +144,32 @@ TEST_CASE("parse_bible_file missing file throws", "[parse][bible]")
 {
     REQUIRE_THROWS_AS(
         parse_bible_file(fixtures_dir() / "no_such_bible.xml"), BibleXmlError);
+}
+
+TEST_CASE("A Bible file that cannot be read is reported in words for people", "[parse][bible]")
+{
+    // The parser's words are the log's; the operator is told what happened.
+    const auto words_for = [](const std::filesystem::path& path) {
+        try {
+            (void)parse_bible_file(path);
+        } catch (const BibleXmlError& e) {
+            INFO(e.what());
+            return seventhslide::util::message_for_people(e);
+        }
+        FAIL("no error");
+        return std::string();
+    };
+    const auto refused = words_for(fixtures_dir() / "doctype_rejected.xml");
+    CHECK(refused == "This file is not a Bible SeventhSlide can read.");
+    CHECK(refused.find("XML") == std::string::npos);
+
+    const seventhslide::test::TempDir tmp;
+    {
+        std::ofstream out(tmp.path / "damaged.xml", std::ios::binary);
+        out << "<bible><b n=";
+    }
+    CHECK(words_for(tmp.path / "damaged.xml") == "This file is not a Bible SeventhSlide can read.");
+    CHECK(words_for(fixtures_dir() / "no_such_bible.xml") == "SeventhSlide could not open that file.");
 }
 
 TEST_CASE("resolve_bible_book aliases and prefixes", "[parse][bible]")
