@@ -52,18 +52,6 @@ ColumnLayout {
     property var pendingScroll: null
 
     readonly property int lineRowHeight: 36
-    /// The label column at a line's left (V1, C1, a verse number).
-    readonly property int lineLabelWidth: 42
-    /// How a section's first line (a verse's, a chorus's) is set apart from
-    /// the rest of the section. A trial of four looks:
-    ///   "bold" - its label larger and heavier, the section's others faded;
-    ///   "heavy" - the same at the labels' own size;
-    ///   "once" - only its label shown, a bracket down the section's others;
-    ///   "gap"  - a gap above it.
-    /// "" leaves every line alike.
-    property string verseMarks: ""
-    /// The gap above a section's first line, beyond the rows' spacing.
-    readonly property int sectionGap: well.verseMarks === "gap" ? 10 : 0
 
     /// Video or audio -> seek strip + Play/Pause-Blank-Freeze-Restart transport.
     readonly property bool mediaControls: !!(well.view && well.view.mediaTransport)
@@ -617,15 +605,7 @@ ColumnLayout {
             /// rather than contentHeight, which a reset leaves stale until
             /// the view lays out again.
             function maxContentY() {
-                return Math.max(0, count * (well.lineRowHeight + spacing) - spacing
-                                   + gapsThrough(count - 1) - height)
-            }
-
-            /// The section gaps above line ``index``'s row, and its own.
-            function gapsThrough(index) {
-                if (well.sectionGap <= 0 || index < 1 || !well.ready)
-                    return 0
-                return well.sectionGap * well.view.lines.sectionStartsThrough(index)
+                return Math.max(0, count * (well.lineRowHeight + spacing) - spacing - height)
             }
 
             /// Where it stands, or where the follow under way will stop.
@@ -644,7 +624,7 @@ ColumnLayout {
                     return contentY
                 const itemH = well.lineRowHeight
                 const stride = itemH + spacing
-                const ideal = index * stride + gapsThrough(index) - (height - itemH) * followAnchor
+                const ideal = index * stride - (height - itemH) * followAnchor
                 return Math.max(0, Math.min(ideal, maxContentY()))
             }
 
@@ -674,7 +654,7 @@ ColumnLayout {
             onCountChanged: if (visible && count > 0)
                                 well.placeList()
 
-            delegate: Item {
+            delegate: Rectangle {
                 id: row
                 required property int lineIndex
                 required property string text
@@ -683,22 +663,13 @@ ColumnLayout {
                 required property bool isCurrent
                 required property bool isVisible
                 required property bool isNext
-                /// The line is its section's first, or its last.
+                /// The line is its section's first (a verse's, a chorus's).
                 required property bool sectionStart
-                required property bool sectionEnd
                 /// Marked next: only in the well the keys drive.
                 readonly property bool marksNext: row.isNext && well.keyed
-                /// A section's first line, set apart as ``well.verseMarks`` says.
-                readonly property bool marksStart: row.sectionStart && well.verseMarks.length > 0
-                /// A section's first label is the heavier, its others faded.
-                readonly property bool boldMarks: well.verseMarks === "bold"
-                                                  || well.verseMarks === "heavy"
-                /// The gap above the row: a section's first line, not the list's.
-                readonly property int gapAbove: row.sectionStart && row.lineIndex > 0
-                                                ? well.sectionGap : 0
 
                 width: lineList.width - Style.scrollGutter(lineList)
-                height: well.lineRowHeight + row.gapAbove
+                height: well.lineRowHeight
                 // Shared ink for label and lyric; hover brightens the whole row.
                 readonly property color lineInk: {
                     if (row.isCurrent)
@@ -711,125 +682,86 @@ ColumnLayout {
                 // The live lyric is DemiBold; the label is already bold.
                 readonly property int lineWeight: row.isCurrent ? Font.DemiBold
                                                                 : Font.Normal
+                color: {
+                    // Live blue kept a touch darker than Style.accent so the
+                    // row sits quieter against the panel chrome.
+                    if (row.isCurrent)
+                        return lineHover.containsMouse ? Style.lineLiveHover : Style.lineLive
+                    if (row.marksNext)
+                        return lineHover.containsMouse ? Style.lineNextHover : Style.lineNext
+                    if (row.isVisible)
+                        return lineHover.containsMouse ? Style.lineShownHover : Style.lineShown
+                    return lineHover.containsMouse ? Style.lineIdleHover : Style.lineIdle
+                }
+                radius: Style.radiusSmall
+                clip: true
 
-                Rectangle {
-                    id: rowFace
-                    y: row.gapAbove
-                    width: parent.width
-                    height: well.lineRowHeight
-                    color: {
-                        // Live blue kept a touch darker than Style.accent so the
-                        // row sits quieter against the panel chrome.
-                        if (row.isCurrent)
-                            return lineHover.containsMouse ? Style.lineLiveHover : Style.lineLive
-                        if (row.marksNext)
-                            return lineHover.containsMouse ? Style.lineNextHover : Style.lineNext
-                        if (row.isVisible)
-                            return lineHover.containsMouse ? Style.lineShownHover : Style.lineShown
-                        return lineHover.containsMouse ? Style.lineIdleHover : Style.lineIdle
-                    }
-                    radius: Style.radiusSmall
-                    clip: true
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 0
 
-                    RowLayout {
-                        anchors.fill: parent
-                        spacing: 0
+                    // Verse / section label.
+                    Rectangle {
+                        Layout.preferredWidth: 42
+                        Layout.fillHeight: true
+                        color: "transparent"
 
-                        // Verse / section label.
-                        Rectangle {
-                            Layout.preferredWidth: well.lineLabelWidth
-                            Layout.fillHeight: true
-                            color: "transparent"
-
-                            BadgeText {
-                                anchors.centerIn: parent
-                                width: parent.width - 4
-                                horizontalAlignment: Text.AlignHCenter
-                                text: row.label.toUpperCase()
-                                color: row.lineInk
-                                font.pixelSize: well.verseMarks === "bold" && row.marksStart
-                                                ? Style.fontBody : Style.fontCaption
-                                font.weight: row.boldMarks && row.marksStart ? Font.Black
-                                                                             : Font.Bold
-                                font.letterSpacing: 0.3
-                                elide: Text.ElideRight
-                                // "bold": the section's other labels fade back.
-                                // "once": only its first line's shows.
-                                opacity: row.boldMarks && !row.sectionStart ? 0.45 : 1
-                                visible: well.verseMarks !== "once" || row.sectionStart
-                            }
-
-                            Rectangle {
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                anchors.right: parent.right
-                                width: 1
-                                color: {
-                                    if (row.isCurrent)
-                                        return Style.lineRuleLive
-                                    if (row.marksNext)
-                                        return Style.lineRuleNext
-                                    if (row.isVisible)
-                                        return Style.rowHoverBar
-                                    return Style.lineRuleIdle
-                                }
-                            }
-                        }
-
-                        Text {
-                            text: row.text.length ? row.richText : qsTr("(empty)")
-                            textFormat: Text.StyledText
-                            color: row.text.length ? row.lineInk : Style.textMuted
-                            font.pixelSize: Style.fontTitle
-                            font.weight: row.lineWeight
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.leftMargin: 10
-                            Layout.rightMargin: 10
-                            verticalAlignment: Text.AlignVCenter
+                        BadgeText {
+                            anchors.centerIn: parent
+                            width: parent.width - 4
+                            horizontalAlignment: Text.AlignHCenter
+                            text: row.label.toUpperCase()
+                            color: row.lineInk
+                            font.pixelSize: Style.fontCaption
+                            // A section's first label is the heavier, so where
+                            // each verse starts reads down the column; the
+                            // section's others fade back.
+                            font.weight: row.sectionStart ? Font.Black : Font.Bold
+                            font.letterSpacing: 0.3
                             elide: Text.ElideRight
-                            opacity: row.text.length ? 1.0 : 0.5
+                            opacity: row.sectionStart ? 1 : 0.45
+                        }
+
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.right: parent.right
+                            width: 1
+                            color: {
+                                if (row.isCurrent)
+                                    return Style.lineRuleLive
+                                if (row.marksNext)
+                                    return Style.lineRuleNext
+                                if (row.isVisible)
+                                    return Style.rowHoverBar
+                                return Style.lineRuleIdle
+                            }
                         }
                     }
 
-                    MouseArea {
-                        id: lineHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: well.interacted()
-                        onClicked: well.jumpToLineFromList(row.lineIndex)
+                    Text {
+                        text: row.text.length ? row.richText : qsTr("(empty)")
+                        textFormat: Text.StyledText
+                        color: row.text.length ? row.lineInk : Style.textMuted
+                        font.pixelSize: Style.fontTitle
+                        font.weight: row.lineWeight
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.leftMargin: 10
+                        Layout.rightMargin: 10
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        opacity: row.text.length ? 1.0 : 0.5
                     }
                 }
 
-                // "once": a bracket down the section from under its label,
-                // through the spacing between rows, closing on its last line.
-                Item {
-                    id: bracket
-                    objectName: "sectionBracket"
-                    visible: well.verseMarks === "once" && !(row.sectionStart && row.sectionEnd)
-                    // Down the label column's middle.
-                    x: well.lineLabelWidth / 2 - 1
-                    y: rowFace.y
-                    width: 8
-                    height: rowFace.height
-                    readonly property color ink: row.isCurrent ? Style.lineSectionBracketLive
-                                                               : Style.lineSectionBracket
-                    Rectangle {
-                        width: 2
-                        // From under the label, which sits in the row's middle.
-                        y: row.sectionStart ? well.lineRowHeight / 2 + 9 : 0
-                        height: (row.sectionEnd ? parent.height / 2 + 1
-                                                : parent.height + lineList.spacing) - y
-                        color: bracket.ink
-                    }
-                    Rectangle {
-                        visible: row.sectionEnd
-                        y: parent.height / 2 - 1
-                        width: parent.width
-                        height: 2
-                        color: bracket.ink
-                    }
+                MouseArea {
+                    id: lineHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onPressed: well.interacted()
+                    onClicked: well.jumpToLineFromList(row.lineIndex)
                 }
             }
         }

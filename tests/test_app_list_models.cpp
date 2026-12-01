@@ -282,12 +282,7 @@ TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line
     for (int row = 0; row < 8; ++row) {
         INFO("row " << row);
         CHECK(role_bool(*map, row, LineMapModel::SectionStartRole) == (row % 2 == 0));
-        CHECK(role_bool(*map, row, LineMapModel::SectionEndRole) == (row % 2 == 1));
-        // The gaps down to the row: one above each start but the first.
-        CHECK(map->sectionStartsThrough(row) == row / 2);
     }
-    CHECK(map->sectionStartsThrough(-1) == 0);
-    CHECK(map->sectionStartsThrough(100) == 3);
 }
 
 TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][line_map]")
@@ -318,9 +313,6 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
     CHECK(starts == 2);
     CHECK(role_bool(*map, 0, LineMapModel::SectionStartRole));
     CHECK(role_bool(*map, rows - 1, LineMapModel::SectionStartRole));
-    CHECK(role_bool(*map, rows - 2, LineMapModel::SectionEndRole));
-    CHECK_FALSE(role_bool(*map, 1, LineMapModel::SectionEndRole));
-    CHECK(map->sectionStartsThrough(rows - 2) == 0);
 }
 
 TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities", "[app][line_map]")
@@ -392,7 +384,6 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
     for (int row = 0; row < map->rowCount(); ++row) {
         CHECK_FALSE(role_bool(*map, row, LineMapModel::SectionStartRole));
     }
-    CHECK(map->sectionStartsThrough(map->rowCount() - 1) == 0);
 
     // Only one image is on screen at a time, so nothing is ever "also visible".
     for (int row = 0; row < map->rowCount(); ++row) {
