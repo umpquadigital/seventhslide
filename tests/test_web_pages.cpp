@@ -148,6 +148,17 @@ TEST_CASE("A web page's item carries a snapshot of the page", "[web]")
     CHECK(seventhslide::model::web_page_from_item_data(nlohmann::json::array()).url.empty());
 }
 
+TEST_CASE("A web page item's size no int holds reads as the default size", "[web]")
+{
+    const auto huge = seventhslide::model::web_page_from_item_data(
+        nlohmann::json::parse(R"({"url":"https://example.com","width":1e300,"height":-1e300})"));
+    CHECK(huge.width == seventhslide::model::k_web_default_width);
+    CHECK(huge.height == seventhslide::model::k_web_default_height);
+    const auto wide = seventhslide::model::web_page_from_item_data(
+        nlohmann::json::parse(R"({"url":"https://example.com","width":5000000000})"));
+    CHECK(wide.width == seventhslide::model::k_web_default_width);
+}
+
 TEST_CASE("Web pages are stored, edited, filed and removed", "[web][db]")
 {
     Database db = library();

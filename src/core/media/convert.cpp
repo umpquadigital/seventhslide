@@ -1,5 +1,6 @@
 #include "seventhslide/media/convert.hpp"
 
+#include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <nlohmann/json.hpp>
@@ -484,14 +485,15 @@ std::optional<ConvertChoice> audio_choice(const std::string& format, const nlohm
         }
         c.format = row->id;
     }
-    c.bitrate_kbps = std::max(0, static_cast<int>(number_or(j, "bitrate", 0)));
+    c.bitrate_kbps = std::max(0, util::int_from(number_or(j, "bitrate", 0)).value_or(0));
     const auto codec = codec_or_auto<AudioCodec>(j, "codec", audio_codec_from);
     if (!codec || !audio_codec_fits(c.format, *codec)) {
         return std::nullopt;
     }
     c.codec = *codec;
-    c.sample_rate = static_cast<int>(number_or(j, "sampleRate", 0));
-    c.channels = static_cast<int>(number_or(j, "channels", 0));
+    // A number no int holds reads as -1, which is refused below.
+    c.sample_rate = util::int_from(number_or(j, "sampleRate", 0)).value_or(-1);
+    c.channels = util::int_from(number_or(j, "channels", 0)).value_or(-1);
     if (c.sample_rate < 0 || (c.sample_rate > 0 && (c.sample_rate < 8000 || c.sample_rate > 192000))
         || c.channels < 0 || c.channels > 2) {
         return std::nullopt;
@@ -503,7 +505,7 @@ std::optional<ConvertChoice> audio_choice(const std::string& format, const nlohm
 /// even, as the codecs want them.
 std::optional<int> height_from(const nlohmann::json& j, bool even)
 {
-    int height = static_cast<int>(number_or(j, "height", 0));
+    int height = util::int_from(number_or(j, "height", 0)).value_or(-1);
     if (height == 0) {
         return 0;
     }
@@ -590,8 +592,8 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
                 continue;
             }
             probe.has_video = true;
-            probe.width = static_cast<int>(number_or(stream, "width", 0));
-            probe.height = static_cast<int>(number_or(stream, "height", 0));
+            probe.width = util::int_from(number_or(stream, "width", 0)).value_or(0);
+            probe.height = util::int_from(number_or(stream, "height", 0)).value_or(0);
             probe.rotation = stream_rotation(stream);
             if (probe.rotation == 90 || probe.rotation == 270) {
                 // Stored sideways, played upright: give it as it plays.
@@ -605,13 +607,13 @@ std::optional<MediaProbe> parse_probe(std::string_view json_text)
         } else if (type == "audio" && !probe.has_audio) {
             probe.has_audio = true;
             probe.audio_codec = string_or(stream, "codec_name");
-            probe.sample_rate = static_cast<int>(number_or(stream, "sample_rate", 0));
-            probe.channels = static_cast<int>(number_or(stream, "channels", 0));
+            probe.sample_rate = util::int_from(number_or(stream, "sample_rate", 0)).value_or(0);
+            probe.channels = util::int_from(number_or(stream, "channels", 0)).value_or(0);
         }
     }
     probe.duration_s = number_or(*format, "duration", 0.0);
-    probe.size_bytes = static_cast<std::int64_t>(number_or(*format, "size", 0.0));
-    probe.bit_rate = static_cast<std::int64_t>(number_or(*format, "bit_rate", 0.0));
+    probe.size_bytes = util::int_from<std::int64_t>(number_or(*format, "size", 0.0)).value_or(0);
+    probe.bit_rate = util::int_from<std::int64_t>(number_or(*format, "bit_rate", 0.0)).value_or(0);
     return probe;
 }
 
@@ -640,7 +642,7 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         }
         c.height = *height;
         c.exact_height = bool_or_false(j, "exactHeight");
-        c.fps = static_cast<int>(number_or(j, "fps", 0));
+        c.fps = util::int_from(number_or(j, "fps", 0)).value_or(-1);
         if (c.fps < 0 || c.fps > 240) {
             return std::nullopt;
         }
@@ -664,7 +666,7 @@ std::optional<ConvertChoice> convert_choice_from_json(std::string_view kind,
         }
         c.video_codec = *video;
         c.audio_codec = *audio;
-        c.audio_bitrate_kbps = std::max(0, static_cast<int>(number_or(j, "audioBitrate", 0)));
+        c.audio_bitrate_kbps = std::max(0, util::int_from(number_or(j, "audioBitrate", 0)).value_or(0));
         return c;
     }
     if (kind == "image") {
