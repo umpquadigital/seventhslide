@@ -10,12 +10,25 @@ on:
 permissions:
   contents: read
 
+# One run at a time for each branch or pull request: a new push cancels the
+# run still going for the one before. Each commit on main keeps its own run,
+# as a release is made from a commit whose runs passed, and a run started by
+# hand cancels none started by a push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     # macOS 26 at least: the app needs it (CMakeLists.txt,
     # CMAKE_OSX_DEPLOYMENT_TARGET), and Homebrew's bottles there are built
     # for it.
     runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -40,6 +53,17 @@ jobs:
         run: |
           sudo ifconfig lo0 alias 127.0.0.2 up
           for i in 1 2 3 4 5 6 7 8 9; do sudo ifconfig lo0 alias "127.0.1.$i" up; done
+
+      # Compiles cached between runs (ccache), keyed by this job. Only main's
+      # runs save the cache, which every branch's runs start from, and it
+      # keeps only what this run compiled.
+      - name: Compiler cache
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+        with:
+          key: ${{ runner.os }}-${{ github.job }}
+          max-size: 1G
+          evict-old-files: job
+          save: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Configure
         run: cmake --preset macos-ci -DCMAKE_PREFIX_PATH="$HOMEBREW_PREFIX/opt/qt"

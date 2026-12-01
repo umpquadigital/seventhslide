@@ -329,6 +329,13 @@ for i in 1 2 3 4 5 6 7 8 9; do sudo ifconfig lo0 alias "127.0.1.$i" up; done
 
 There are four workflows in `.github/workflows`.
 
+In `linux.yml`, `macos.yml` and `windows.yml`, a new push to a branch or pull
+request cancels the run still going for the one before; each commit on
+`main` keeps its own run. Every job has a time limit (`timeout-minutes`).
+The jobs that compile on Linux and macOS cache their compiles with ccache:
+only runs on `main` save the cache, and every run starts from it. The
+release workflow uses no compile cache and downloads its own Qt.
+
 `linux.yml` runs on every push and pull request. It runs on Ubuntu 24.04
 with Qt 6.8.3 installed by aqt (`.github/actions/linux-deps`), and has these
 jobs:
