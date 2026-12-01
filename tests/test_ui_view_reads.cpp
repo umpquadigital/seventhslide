@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "export_controller.hpp"
 #include "font_controller.hpp"
 #include "glyphs.hpp"
 #include "library_controller.hpp"
@@ -28,11 +29,13 @@
 #include "wav_fixture.hpp"
 
 #include <seventhslide/db/bible_repository.hpp>
+#include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/stack.hpp>
+#include <seventhslide/util/zip_reader.hpp>
 
 #include <QElapsedTimer>
 #include <QLocale>
@@ -1633,6 +1636,8 @@ TEST_CASE("Service panel: ⋯ Close Service closes the open service", "[ui][serv
     QQuickItem* overlay = ui.window()->contentItem();
     QQuickItem* label = visible_text_under(overlay, QStringLiteral("Close Service"));
     REQUIRE(label != nullptr);
+    // Exporting is Service Settings' Export page, not this menu's.
+    CHECK(visible_text_under(overlay, QStringLiteral("Export service…")) == nullptr);
     click(ui.window(), centre_of(label));
     QTest::qWait(30);
     CHECK(facade.openServiceId() < 0);
@@ -1640,6 +1645,115 @@ TEST_CASE("Service panel: ⋯ Close Service closes the open service", "[ui][serv
     // The menu closed, and ⋯ is off with no service open.
     CHECK(visible_text_under(overlay, QStringLiteral("Close Service")) == nullptr);
     CHECK_FALSE(more->isEnabled());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Service Settings: Export saves the service as the kind picked, and tells a failure "
+          "after the window closes",
+          "[ui][services][export]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    OperatorUi ui(facade);
+    QObject* settings = ui.find_component("ServiceSettingsDialog");
+    REQUIRE(settings != nullptr);
+    auto* root = qobject_cast<QQuickItem*>(settings);
+    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    REQUIRE(settings->setProperty("tab", QStringLiteral("export")));
+    QTest::qWait(30);
+    QObject* state = qml_object(settings, "ServiceExportState");
+    REQUIRE(state != nullptr);
+    QObject* error = settings->findChild<QObject*>(QStringLiteral("serviceExportError"));
+    QObject* notes = settings->findChild<QObject*>(QStringLiteral("serviceExportNotes"));
+    REQUIRE(error != nullptr);
+    REQUIRE(notes != nullptr);
+    auto* exporter = facade.exporter();
+    const auto url_of = [](const std::filesystem::path& file) {
+        return QUrl::fromLocalFile(QString::fromStdString(file.string())).toString();
+    };
+    // Exports into ``file``; what the "Exported" dialog then says, closing
+    // it, or "" when it stayed closed.
+    const auto export_to = [&](const std::filesystem::path& file) {
+        call(state, "exportTo", url_of(file));
+        // Counted in what the bottom bar shows.
+        CHECK(exporter->exporting());
+        REQUIRE(QTest::qWaitFor([exporter] { return !exporter->exporting(); }, 60000));
+        QTest::qWait(30);
+        INFO(error->property("blurb").toString().toStdString());
+        CHECK_FALSE(error->property("open").toBool());
+        if (!notes->property("open").toBool())
+            return QString();
+        call(notes, "close");
+        return notes->property("blurb").toString();
+    };
+    const auto entries_of = [](const std::filesystem::path& file) {
+        std::string why;
+        const auto zip = seventhslide::util::ZipReader::open(file, why);
+        INFO(why);
+        REQUIRE(zip);
+        std::vector<std::string> names;
+        for (const auto& entry : zip->entries())
+            names.push_back(entry.name);
+        return names;
+    };
+    const auto is_png = [](const std::string& name) { return name.ends_with(".png"); };
+
+    // A package unless images are picked: no settings of its own.
+    CHECK(state->property("kind").toString() == QStringLiteral("package"));
+    CHECK(visible_text_under(root, QStringLiteral("Slides as shown on")) == nullptr);
+    // The sample's slides use a font the library does not have: the package
+    // says so.
+    CHECK(export_to(dir.path / "package.zip").contains(QStringLiteral("Liberation Sans")));
+    {
+        std::string why;
+        const auto opened = seventhslide::exchange::open_freeform_file(dir.path / "package.zip", why);
+        INFO(why);
+        REQUIRE(opened);
+        CHECK(opened->package);
+    }
+
+    // Images: the output they are shown on is asked for too.
+    REQUIRE(state->setProperty("kind", QStringLiteral("images")));
+    QTest::qWait(30);
+    CHECK(visible_text_under(root, QStringLiteral("Slides as shown on")) != nullptr);
+    CHECK(export_to(dir.path / "images.zip").isEmpty());
+    const auto images = entries_of(dir.path / "images.zip");
+    CHECK_FALSE(images.empty());
+    CHECK(std::ranges::all_of(images, is_png));
+
+    // What a finished export says beyond that it is done: a package's own
+    // notes name what it left out, so only images count it.
+    const QVariantMap skipped{{QStringLiteral("ok"), true},
+                              {QStringLiteral("skipped"), 2},
+                              {QStringLiteral("notes"), QStringList{QStringLiteral("“A” is left out.")}}};
+    CHECK(call(state, "notesOf", QStringLiteral("package"), skipped).toString()
+          == QStringLiteral("“A” is left out."));
+    const QString counted = call(state, "notesOf", QStringLiteral("images"), skipped).toString();
+    CHECK(counted.startsWith(QStringLiteral("“A” is left out.\n2 item")));
+    CHECK(call(state, "notesOf", QStringLiteral("images"),
+               QVariantMap{{QStringLiteral("ok"), true}, {QStringLiteral("skipped"), 0}})
+              .toString()
+              .isEmpty());
+
+    // One that fails once the window has closed still says why.
+    std::filesystem::create_directory(dir.path / "taken.zip");
+    call(state, "exportTo", url_of(dir.path / "taken.zip"));
+    call(settings, "close");
+    REQUIRE(QTest::qWaitFor([error] { return error->property("open").toBool(); }, 60000));
+    CHECK_FALSE(settings->property("open").toBool());
+    CHECK_FALSE(error->property("blurb").toString().isEmpty());
+    CHECK(qobject_cast<QQuickItem*>(error)->isVisible());
+    CHECK_FALSE(notes->property("open").toBool());
+    call(error, "close");
+
+    // Opened again, on another service, the kind picked stays.
+    call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
+    CHECK(state->property("kind").toString() == QStringLiteral("images"));
+    CHECK(state->property("serviceId").toLongLong() == lib.other_service);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

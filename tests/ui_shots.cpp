@@ -1066,6 +1066,14 @@ std::vector<Scene> scenes()
                      call(component(ui, "ServiceSettingsDialog"), "openDialog",
                           QStringLiteral("export"));
                  }});
+    // Export as images: the output they are shown on under the kind.
+    s.push_back({"service_settings_export_images", [](F&, OperatorUi& ui, const L&) {
+                     QObject* dialog = component(ui, "ServiceSettingsDialog");
+                     call(dialog, "openDialog", QStringLiteral("export"));
+                     QObject* state = seventhslide::test::qml_object(dialog, "ServiceExportState");
+                     REQUIRE(state != nullptr);
+                     set(state, "kind", QStringLiteral("images"));
+                 }});
     for (const char* tab : {"lyrics", "authors", "topics", "themes"}) {
         s.push_back({std::string("song_edit_") + tab, [tab](F&, OperatorUi& ui, const L& lib) {
                          QObject* dialog = component(ui, "SongEditDialog");
