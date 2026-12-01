@@ -73,8 +73,10 @@ namespace {
             out.push_back(text[i]);
             continue;
         }
-        const std::size_t semi = text.find(';', i + 1);
-        if (semi == std::string_view::npos || semi - i > 32) {
+        // An entity is short, so its ';' is looked for only this far.
+        constexpr std::size_t k_max_entity_bytes = 32;
+        const std::size_t semi = text.substr(0, i + 1 + k_max_entity_bytes).find(';', i + 1);
+        if (semi == std::string_view::npos) {
             out.push_back('&');
             continue;
         }
@@ -102,9 +104,9 @@ namespace {
         if (text[i] == '<') {
             const std::size_t end = text.find('>', i + 1);
             if (end == std::string_view::npos) {
-                out.push_back(text[i]);
-                ++i;
-                continue;
+                // No '>' is left, so neither is a tag.
+                out.append(text.substr(i));
+                break;
             }
             std::string_view tok = text.substr(i, end - i + 1);
             // Match ``<(ns:)?br\s*/?>`` case-insensitive.
@@ -166,9 +168,11 @@ struct HtmlStyleTag {
 
 /// ``s`` begins with '<'. Only formatting elements qualify, and every
 /// attribute must be ``name=value``, so text such as ``< b and c >`` or
-/// ``<b and c>`` never matches.
+/// ``<b and c>`` never matches. One longer than ``k_max_html_tag_bytes`` is
+/// text.
 [[nodiscard]] std::optional<HtmlStyleTag> match_html_style_tag(std::string_view s)
 {
+    s = s.substr(0, k_max_html_tag_bytes);
     std::size_t i = 1;
     const bool close = i < s.size() && s[i] == '/';
     if (close) {
