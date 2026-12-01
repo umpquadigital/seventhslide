@@ -21,7 +21,7 @@ export const appBinary = process.env.SEVENTHSLIDE_APP_BINARY || path.join(
   buildDir, 'bin',
   process.platform === 'darwin' ? 'seventhslide.app/Contents/MacOS/seventhslide' : `seventhslide${exe}`);
 export const testsBinary = process.env.SEVENTHSLIDE_TESTS_BINARY
-  || path.join(buildDir, 'bin', `seventhslide_tests_remote${exe}`);
+  || path.join(buildDir, 'bin', `seventhslide_tests_remote_app${exe}`);
 
 const START_TIMEOUT_MS = 20_000;
 const STOP_TIMEOUT_MS = 10_000;

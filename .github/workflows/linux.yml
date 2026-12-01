@@ -182,9 +182,9 @@ jobs:
           python3 tools/qml_defaults.py
           QMLLINT="$QT_ROOT_DIR/bin/qmllint" QMLLINT_I=build/qml python3 tools/qml_stray_ids.py $(find src/ui -name '*.qml')
 
-  # The core, media and sync tests, and the window with sync on, under
-  # AddressSanitizer and UBSan, which find a read past an end, a use after
-  # free or a signed overflow where the tests above pass by luck. The
+  # The core, media, remote and sync tests, and the window with sync on,
+  # under AddressSanitizer and UBSan, which find a read past an end, a use
+  # after free or a signed overflow where the tests above pass by luck. The
   # linux-asan preset builds those programs, in build-asan, and what they
   # depend on: the sync tests run the app itself as a server, so the whole
   # app is built too.

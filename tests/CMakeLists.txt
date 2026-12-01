@@ -358,15 +358,19 @@ seventhslide_add_tests(app APP
         test_ytdlp_updater.cpp
 )
 
-# The web remote's server and bridge, and the library its browser tests run
-# against (remote_web_fixture.cpp).
-seventhslide_add_tests(remote APP LIBS SeventhSlide::devsupport SOURCES
-        remote_web_fixture.cpp
+# The web remote's server, without the app, so the sanitizers run it.
+seventhslide_add_tests(remote LIBS SeventhSlide::remote SOURCES
         test_remote_auth.cpp
         test_remote_http_util.cpp
         test_remote_protocol.cpp
         test_remote_server.cpp
         test_remote_thumbs.cpp
+)
+
+# The app's side of the remote (its bridge), and the library the browser
+# tests run against (remote_web_fixture.cpp).
+seventhslide_add_tests(remote_app APP LIBS SeventhSlide::devsupport SOURCES
+        remote_web_fixture.cpp
         test_session_remote_bridge.cpp
 )
 
@@ -513,14 +517,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # The web remote in a real browser (tests/remote_web, see its README): the app
-# and seventhslide_tests_remote, driven by Playwright. Skipped where Node or the
+# and seventhslide_tests_remote_app, driven by Playwright. Skipped where Node or the
 # Playwright packages are not installed. It runs its own workers, so alone;
 # `ctest -LE browser` leaves it out.
 find_program(SEVENTHSLIDE_NODE node)
 if(SEVENTHSLIDE_NODE)
     # The programs by their real paths: an .exe, a macOS bundle, a
     # multi-config generator's bin/<Config>/.
-    set(_ss_web_programs SEVENTHSLIDE_TESTS_BINARY=$<TARGET_FILE:seventhslide_tests_remote>)
+    set(_ss_web_programs SEVENTHSLIDE_TESTS_BINARY=$<TARGET_FILE:seventhslide_tests_remote_app>)
     if(TARGET seventhslide)
         list(APPEND _ss_web_programs SEVENTHSLIDE_APP_BINARY=$<TARGET_FILE:seventhslide>)
     endif()
