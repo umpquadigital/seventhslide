@@ -41,6 +41,14 @@ export const test = base.extend({
   remotePage: async ({ page, app }, use, testInfo) => {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.stack || String(err)));
+    // What the page's Content-Security-Policy refuses is an error in the page.
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (e) => {
+        setTimeout(() => {
+          throw new Error(`Content-Security-Policy refused ${e.blockedURI} (${e.violatedDirective})`);
+        });
+      });
+    });
     // Not this suite's doing, but it explains a request that failed.
     page.on('requestfailed', (request) => {
       if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED') {

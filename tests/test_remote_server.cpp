@@ -17,6 +17,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QHash>
 #include <QHttpServer>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -711,6 +712,100 @@ TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote][R4]
     int status = 0;
     http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
     CHECK(status == 401);
+}
+
+namespace {
+
+/// The headers of the answer to a GET of ``url``.
+QHash<QByteArray, QByteArray> headers_of(const QString& url, int* status = nullptr)
+{
+    QNetworkAccessManager nam;
+    QNetworkReply* reply = nam.get(QNetworkRequest{QUrl(url)});
+    wait_until([reply] { return reply->isFinished(); });
+    if (status != nullptr) {
+        *status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    }
+    QHash<QByteArray, QByteArray> out;
+    for (const auto& [name, value] : reply->rawHeaderPairs()) {
+        out.insert(name.toLower(), value);
+    }
+    reply->deleteLater();
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote][R2]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    fx.bridge.thumbs = [](const ThumbRequest&) {
+        return PendingThumb{[] {
+            ThumbResult out;
+            out.ok = true;
+            out.mime = "image/jpeg";
+            out.bytes = "jpeg";
+            return out;
+        }};
+    };
+    REQUIRE(fx.listen());
+
+    struct Expect {
+        const char* path;
+        int status;
+        const char* cache;
+    };
+    for (const Expect& e : {Expect{"/", 200, "no-cache"},
+                            Expect{"/js/main.js", 200, "no-cache"},
+                            Expect{"/api/hello", 200, "no-store"},
+                            Expect{"/api/library/songs", 200, "no-store"},
+                            Expect{"/api/thumb/images/a.png?w=160&r=1", 200,
+                                   "private, max-age=31536000, immutable"},
+                            Expect{"/nothing/here", 404, nullptr}}) {
+        INFO(e.path);
+        int status = 0;
+        const auto headers = headers_of(fx.base() + QString::fromLatin1(e.path), &status);
+        CHECK(status == e.status);
+        CHECK(headers.value("x-content-type-options") == "nosniff");
+        CHECK(headers.value("referrer-policy") == "no-referrer");
+        const QByteArray csp = headers.value("content-security-policy");
+        CHECK(csp.contains("default-src 'self'"));
+        CHECK(csp.contains("frame-ancestors 'none'"));
+        CHECK(csp.contains("connect-src 'self' ws://127.0.0.1:" + QByteArray::number(fx.server.port())
+                           + ";"));
+        if (e.cache != nullptr) {
+            CHECK(headers.value("cache-control") == e.cache);
+        }
+    }
+}
+
+TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and costs no wait",
+          "[remote][R4]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("2468")));
+
+    for (const char* origin : {"http://evil.example", "null"}) {
+        INFO(origin);
+        QNetworkAccessManager nam;
+        QNetworkRequest request{QUrl(fx.base() + "/api/auth")};
+        request.setHeader(QNetworkRequest::ContentTypeHeader, "text/plain");
+        request.setRawHeader("Origin", origin);
+        QNetworkReply* reply = nam.post(request, QByteArray(R"({"pin":"0000"})"));
+        REQUIRE(wait_until([reply] { return reply->isFinished(); }));
+        CHECK(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 403);
+        reply->deleteLater();
+    }
+    // Its own page may, and nothing was counted against this device.
+    QNetworkAccessManager nam;
+    QNetworkRequest request{QUrl(fx.base() + "/api/auth")};
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    request.setRawHeader("Origin", fx.base().toLatin1());
+    QNetworkReply* reply = nam.post(request, QByteArray(R"({"pin":"2468"})"));
+    REQUIRE(wait_until([reply] { return reply->isFinished(); }));
+    CHECK(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200);
+    reply->deleteLater();
 }
 
 TEST_CASE("RemoteServer: with no PIN the library is readable", "[remote][R8]")

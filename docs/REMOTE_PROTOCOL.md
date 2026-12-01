@@ -49,8 +49,16 @@ These checks apply to every route, including the web app's static files:
 - If the request has a `Host` header, its host must be an IP address,
   `localhost`, a `.local` name, or this computer's own host name. Any other
   host gets `403`.
-- A WebSocket upgrade request that carries an `Origin` header is refused
-  unless the origin's host and port match those in the `Host` header.
+- A WebSocket upgrade request, or a `POST /api/auth`, that carries an
+  `Origin` header is refused unless the origin's host and port match those in
+  the `Host` header.
+
+Every response carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer` and a `Content-Security-Policy` that lets the
+page load only its own scripts and styles and connect only to this server,
+and that no other page may frame it in (`frame-ancestors 'none'`). A response
+under `/api/` without a cache rule of its own carries
+`Cache-Control: no-store`.
 
 ### Connections
 
