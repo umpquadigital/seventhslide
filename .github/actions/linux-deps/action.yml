@@ -9,6 +9,13 @@ inputs:
       so only the job that tests it asks.
     required: false
     default: 'false'
+  qt-cache:
+    description: >-
+      'false' to download Qt rather than restore it from the Actions cache,
+      which any run on the default branch can write. The release, which
+      ships this Qt, asks.
+    required: false
+    default: 'true'
 
 runs:
   using: composite
@@ -59,4 +66,4 @@ runs:
         modules: >-
           qthttpserver qtwebsockets qtshadertools
           ${{ inputs.webengine == 'true' && 'qtwebengine qtwebchannel qtpositioning' || '' }}
-        cache: true
+        cache: ${{ inputs.qt-cache == 'true' }}

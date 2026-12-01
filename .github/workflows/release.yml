@@ -68,10 +68,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Qt downloaded for this build, not a tree a CI run put in the cache:
+      # this deb carries it.
       - name: Install the dependencies
         uses: ./.github/actions/linux-deps
         with:
           webengine: 'true'
+          qt-cache: 'false'
 
       # dpkg-shlibdeps names what the program and its Qt need from the system
       # by the packages those libraries are in, so each must be installed
