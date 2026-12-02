@@ -1,10 +1,8 @@
 #include "seventhslide/library/library.hpp"
 
-#include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/file_copy.hpp"
 #include "seventhslide/util/find.hpp"
 #include "seventhslide/util/random_id.hpp"
-#include "seventhslide/util/read_file.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
@@ -186,12 +184,13 @@ fs::path LibraryEntry::media_root() const
 
 LibraryRegistry::LibraryRegistry(fs::path data_dir)
     : data_dir_(std::move(data_dir))
+    , file_(data_dir_ / std::string{k_registry_filename})
 {
 }
 
 fs::path LibraryRegistry::registry_file() const
 {
-    return data_dir_ / std::string{k_registry_filename};
+    return file_.path();
 }
 
 void LibraryRegistry::load()
@@ -210,18 +209,22 @@ void LibraryRegistry::load()
                       + std::string(advice) + ".";
     };
 
-    const auto text = util::read_file(file);
-    if (!text) {
-        // Not there is a first run; there but not readable is refused.
-        std::error_code ec;
-        if (fs::exists(file, ec) || ec) {
-            refuse("cannot be read");
-        }
+    const auto got = file_.read();
+    // Not there is a first run; there but not readable is refused.
+    switch (got.state) {
+    case StoreFileRead::State::Missing:
         return;
+    case StoreFileRead::State::Unreadable:
+        refuse("cannot be read");
+        return;
+    case StoreFileRead::State::Damaged:
+        refuse("is damaged");
+        return;
+    case StoreFileRead::State::Read:
+        break;
     }
-    const nlohmann::json doc = nlohmann::json::parse(*text, nullptr, /*allow_exceptions=*/false);
-    if (!doc.is_object() || !doc.contains("version") || !doc.contains("libraries")
-        || !doc.at("libraries").is_array()) {
+    const auto& doc = got.doc;
+    if (!doc.contains("version") || !doc.contains("libraries") || !doc.at("libraries").is_array()) {
         refuse("is damaged");
         return;
     }
@@ -262,11 +265,7 @@ bool LibraryRegistry::save() const
     for (const auto& entry : entries_) {
         doc["libraries"].push_back(entry.to_json());
     }
-
-    std::error_code ec;
-    fs::create_directories(data_dir_, ec);
-
-    return util::write_file_atomically(registry_file(), doc.dump(2) + '\n');
+    return file_.write(doc);
 }
 
 const LibraryEntry* LibraryRegistry::find(std::string_view id) const

@@ -9,6 +9,8 @@
 //
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
+#include "seventhslide/library/store_file.hpp"
+
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
@@ -131,8 +133,9 @@ public:
     /// Why the last ``load`` refused the registry file, for the operator; empty
     /// when it read it or there was none.
     [[nodiscard]] const std::string& load_error() const noexcept { return load_error_; }
-    /// Write the registry atomically (temp file + rename). False on I/O failure,
-    /// and while ``load_error`` is set.
+    /// Write the registry atomically (temp file + rename), readable by this
+    /// computer's user alone. False on I/O failure, while ``load_error`` is
+    /// set, and before ``load``.
     bool save() const;
 
     [[nodiscard]] const std::vector<LibraryEntry>& entries() const noexcept { return entries_; }
@@ -169,6 +172,7 @@ private:
     LibraryResult add_entry(LibraryEntry entry, std::string_view could_not);
 
     std::filesystem::path data_dir_;
+    JsonStoreFile file_;
     std::vector<LibraryEntry> entries_;
     std::string active_id_;
     std::string load_error_;
