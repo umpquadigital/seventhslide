@@ -129,7 +129,10 @@ public:
     /// stays in the library. Empty = ok.
     Q_INVOKABLE QString closeService();
 
-    /// Create a service dated now, and open it. -1 when it could not be.
+    /// Create a service dated now, and open it. Its id once it is made, even
+    /// if it could not then be opened; -1 when it could not be made: no
+    /// library, a blank name, or a failure, which ``errorOccurred`` reports
+    /// (as it does one to open it).
     Q_INVOKABLE qint64 createService(const QString& name);
 
     Q_INVOKABLE QString renameService(qint64 service_id, const QString& name);

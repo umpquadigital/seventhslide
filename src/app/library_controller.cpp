@@ -1294,9 +1294,9 @@ try {
     }
     const auto id = service_repo_->create_service(trimmed.toStdString());
     refresh_services();
-    if (!openService(static_cast<qint64>(id))) {
-        return -1;
-    }
+    // Made, and in the list, whether or not it opens: openService says why
+    // it did not.
+    (void)openService(static_cast<qint64>(id));
     return static_cast<qint64>(id);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));

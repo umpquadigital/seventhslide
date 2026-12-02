@@ -1791,6 +1791,32 @@ TEST_CASE("Services: New makes a service and opens its settings, the cursor in i
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("Services: New on a library that takes no change says why, once", "[ui][services]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("ServicePickerDialog");
+    QObject* state = qml_object(dialog, "ServicesState");
+    REQUIRE(state != nullptr);
+    call(dialog, "show");
+    QTest::qWait(30);
+
+    facade.set_read_only(true);
+    QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
+    QSignalSpy reported(state, SIGNAL(reported(QString)));
+    call(state, "createService");
+    QTest::qWait(30);
+    // The library's own words, in the window's error dialog; nothing of the
+    // Services window's own beside them.
+    CHECK(errors.count() == 1);
+    for (const auto& args : reported) {
+        CHECK(args.at(0).toString().isEmpty());
+    }
+    CHECK(state->property("selectedId").toLongLong() < 0);
+}
+
 TEST_CASE("Settings > Stacks keeps a name being typed when the list changes under it", "[ui][settings]")
 {
     seventhslide::test::ensure_qt_application();
