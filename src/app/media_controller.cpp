@@ -302,8 +302,14 @@ try {
 void MediaController::remove_library_files(db::MediaKind kind,
                                            const std::vector<std::string>& filenames)
 {
+    delete_unlisted_files(kind, unlist_library_files(kind, filenames));
+}
+
+std::vector<std::string> MediaController::unlist_library_files(
+    db::MediaKind kind, const std::vector<std::string>& filenames)
+{
     if (!media_repo_ || filenames.empty()) {
-        return;
+        return {};
     }
     std::vector<std::string> names;
     names.reserve(filenames.size());
@@ -313,7 +319,7 @@ void MediaController::remove_library_files(db::MediaKind kind,
         }
     }
     if (names.empty()) {
-        return;
+        return {};
     }
     // One pass over the stored services and Freeforms for the whole selection.
     // Only images are kept for what still shows them; a kind that refuses
@@ -340,11 +346,14 @@ void MediaController::remove_library_files(db::MediaKind kind,
         }
         tx.commit();
     }
+    return removed;
+}
 
-    // Files go only once the rows are committed, so a failed delete cannot
-    // leave rows pointing at missing files.
+void MediaController::delete_unlisted_files(db::MediaKind kind,
+                                            const std::vector<std::string>& removed)
+{
     const auto media_dir = library_.media_root();
-    if (media_dir.empty()) {
+    if (media_dir.empty() || removed.empty()) {
         return;
     }
     const auto dir = media_dir / db::media_subdir(kind);
@@ -379,22 +388,29 @@ QString MediaController::delete_media_file(db::MediaKind kind, const QString& fi
 
 QString MediaController::delete_folder(db::MediaKind kind, std::int64_t folder_id)
 {
-    // Checked up front so a refusal leaves the whole folder untouched.
-    const auto in_folder = media_repo_->list_folder_tree_filenames(kind, folder_id);
-    if (auto why = in_service_refusal(kind, in_folder, true); !why.isEmpty()) {
-        return why;
-    }
-    const auto filenames = media_repo_->delete_folder_tree(kind, folder_id);
-    // Same rules as deleting the files one by one. A file still filed in a
-    // folder outside the deleted tree is left alone.
-    const auto still_linked = media_repo_->list_linked_filenames(kind);
-    std::vector<std::string> released;
-    for (const auto& fn : filenames) {
-        if (!still_linked.contains(fn)) {
-            released.push_back(fn);
+    // The folders and their files' rows go together or not at all: a refusal,
+    // or a write that fails part-way, leaves the whole folder as it was.
+    std::vector<std::string> removed;
+    {
+        db::Transaction tx(*library_.database());
+        const auto filenames = media_repo_->delete_folder_tree(kind, folder_id);
+        if (auto why = in_service_refusal(kind, filenames, true); !why.isEmpty()) {
+            return why;
         }
+        // Same rules as deleting the files one by one. A file still filed in
+        // a folder outside the deleted tree is left alone.
+        const auto still_linked = media_repo_->list_linked_filenames(kind);
+        std::vector<std::string> released;
+        for (const auto& fn : filenames) {
+            if (!still_linked.contains(fn)) {
+                released.push_back(fn);
+            }
+        }
+        removed = unlist_library_files(kind, released);
+        tx.commit();
     }
-    remove_library_files(kind, released);
+    // Off the disk only once the rows are committed.
+    delete_unlisted_files(kind, removed);
     refresh_listing(kind, Reread::Files);
     return {};
 }

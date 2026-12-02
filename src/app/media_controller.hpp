@@ -396,6 +396,14 @@ private:
     /// hidden and kept instead. Callers have refused first where the kind
     /// refuses (``in_service_refusal``).
     void remove_library_files(db::MediaKind kind, const std::vector<std::string>& filenames);
+    /// ``remove_library_files``' rows, in a transaction of their own, or in
+    /// the caller's when there is one: the names whose files are to go off
+    /// the disk once that commits (``delete_unlisted_files``).
+    [[nodiscard]] std::vector<std::string> unlist_library_files(
+        db::MediaKind kind, const std::vector<std::string>& filenames);
+    /// The files ``unlist_library_files`` took out of the library, and their
+    /// thumbnails, off the disk.
+    void delete_unlisted_files(db::MediaKind kind, const std::vector<std::string>& removed);
     /// Delete a library file. Empty return = ok.
     /// An image still shown by a service or a Freeform is hidden (kept on
     /// disk); an orphan is removed from disk. A video or audio file is removed
