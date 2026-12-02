@@ -133,17 +133,19 @@ struct RawPeer {
     void send_bytes(const QByteArray& b) { socket.write(seventhslide::link::encode_bytes(b)); }
     /// The join entry the invite ``code`` makes for this computer, written by
     /// hand: an expired invite's too.
-    [[nodiscard]] std::string join_entry(const std::string& library, const std::string& code) const
+    [[nodiscard]] std::string join_entry(const std::string& library, const std::string& code,
+                                         const std::string& machine = {}) const
     {
         const auto invite = seventhslide::sync::read_invite(code);
+        const auto as = machine.empty() ? me.machine : machine;
         const nlohmann::json body{{"format", seventhslide::sync::k_member_format},
                                   {"library", library},
-                                  {"machine", me.machine},
+                                  {"machine", as},
                                   {"sequence", 1},
                                   {"seen", nlohmann::json::object()},
                                   {"time", "2026-01-01T00:00:00Z"},
                                   {"kind", "join"},
-                                  {"computer", {{"machine", me.machine}, {"key", me.key.public_key().base64()}, {"name", me.computer}}},
+                                  {"computer", {{"machine", as}, {"key", me.key.public_key().base64()}, {"name", me.computer}}},
                                   {"invite", invite.sealed}};
         return seventhslide::sync::seal(body, {{seventhslide::sync::k_signed_as_computer, &me.key},
                                                {seventhslide::sync::k_signed_as_invite, &*invite.secret}});
@@ -732,9 +734,10 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
         const auto made_before = church.members().invite(Role::Editor, k_expires, founded.admin);
         church.members().remove("laptop", founded.admin);
         church.link.library_changed(church.uid);
-        REQUIRE(settle({&church, &laptop}));
-        laptop.link.peers().front()->close("the day ends");
-        REQUIRE(settle({&church, &laptop}));
+        // The connection it has is taken back, once it has the entry that
+        // removed it.
+        CHECK(seventhslide::test::wait_until([&] { return church.link.peers().empty() && laptop.link.peers().empty(); }));
+        CHECK(laptop.list().find("laptop")->removed);
         laptop.link.connect_to("127.0.0.1", church.port(), church.key());
         REQUIRE(settle({&church, &laptop}));
         CHECK(laptop.link.peers().empty());
@@ -769,7 +772,9 @@ TEST_CASE("Only members get a connection, and a viewer no admin key", "[link]")
         laptop.link.library_changed(church.uid);
         REQUIRE(settle({&church, &laptop}));
         REQUIRE(church.list().find("laptop")->removed);
-        laptop.link.peers().front()->close("the day ends");
+        for (auto* peer : laptop.link.peers()) {
+            peer->close("the day ends");
+        }
         REQUIRE(settle({&church, &laptop}));
 
         RawPeer again("laptop-2", laptop.me.key);
@@ -989,6 +994,161 @@ TEST_CASE("A computer says hello once: another closes the connection", "[link][h
     REQUIRE(seventhslide::test::wait_until([&] { return !raw.connected(); }, seventhslide::test::scaled(5000)));
     CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("second hello"));
     CHECK(ready == 1);
+}
+
+namespace {
+
+/// What ``raw`` asks of ``library``: the church's change file ``n``, and the
+/// member list entries ``members`` (machine, number).
+void ask(RawPeer& raw, const std::string& library, std::int64_t n,
+         const std::vector<std::pair<std::string, std::int64_t>>& members = {})
+{
+    nlohmann::json entries = nlohmann::json::array();
+    for (const auto& [machine, sequence] : members) {
+        entries.push_back(nlohmann::json::array({machine, sequence}));
+    }
+    raw.send({{"type", "want"},
+              {"library", library},
+              {"changes", nlohmann::json::array({nlohmann::json::array({"church", n})})},
+              {"members", std::move(entries)}});
+}
+
+/// ``raw``, its library taken back, is sent the church's member list entries
+/// it asks for and nothing else; once it says it has them all, its connection
+/// closes.
+void listed_only(RawPeer& raw, Computer& church)
+{
+    // Every entry here, the one that took it back the church's last.
+    nlohmann::json heads = nlohmann::json::object();
+    for (const auto& machine : church.store.machines(Numbered::Members)) {
+        heads[machine] = church.store.sequences(Numbered::Members, machine).back();
+    }
+    const auto removal = heads.at("church").get<std::int64_t>();
+    raw.got.clear();
+    ask(raw, church.uid, 2, {{"church", removal}});
+    REQUIRE(raw.run_until("member"));
+    CHECK(raw.first("member")->at("sequence") == removal);
+    CHECK(raw.first("change") == nullptr);
+    CHECK(raw.connected());
+    raw.send({{"type", "have"}, {"library", church.uid}, {"members", heads}});
+    CHECK(seventhslide::test::wait_until([&] {
+        raw.read();
+        return !raw.connected();
+    }));
+    CHECK(raw.first("change") == nullptr);
+    CHECK(raw.first("admin_key") == nullptr);
+    REQUIRE_FALSE(church.closed.empty());
+    CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("no longer share"));
+}
+
+}  // namespace
+
+TEST_CASE("A computer removed while connected is sent nothing more but the member list, and its connection closes",
+          "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    join_raw(raw, church, founded);
+    // A member is sent what it asks for.
+    ask(raw, church.uid, 1);
+    REQUIRE(raw.run_until("change"));
+
+    raw.got.clear();
+    church.members().remove("raw", founded.admin);
+    church.link.library_changed(church.uid);
+    church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.sync().changes_sent == 1);
+    listed_only(raw, church);
+}
+
+TEST_CASE("An invite withdrawn while its computer joins by it takes back the library", "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    raw.hello(church.uid, code);
+    REQUIRE(raw.run_until("have"));
+
+    raw.got.clear();
+    church.members().withdraw_invite(seventhslide::sync::read_invite(code).invite.id, founded.admin);
+    church.link.library_changed(church.uid);
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"admin_keys", {founded.admin.public_key().fingerprint()}}});
+    listed_only(raw, church);
+}
+
+TEST_CASE("A computer let in by an invite is taken back once the password changes before its join counts",
+          "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
+    REQUIRE(raw.run_until("have"));
+
+    raw.got.clear();
+    const auto changed = church.members().replace_admin("cedars of lebanon", founded.admin, k_quick);
+    church.link.library_changed(church.uid);
+    // Not the new locked admin key, nor anything else but the list.
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"admin_keys", {changed.admin.public_key().fingerprint()}}});
+    listed_only(raw, church);
+}
+
+TEST_CASE("A computer that pastes a new invite while connected is let in by that one from then on",
+          "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    const auto first = church.members().invite(Role::Editor, k_expires, founded.admin);
+    raw.hello(church.uid, first);
+    REQUIRE(raw.run_until("have"));
+    // A second invite, pasted under a new machine id: offered again with it.
+    const auto second = church.members().invite(Role::Editor, k_expires, founded.admin);
+    raw.send({{"type", "offer"}, {"library", church.uid}, {"join", raw.join_entry(church.uid, second, "raw-2")}});
+    raw.got.clear();
+    REQUIRE(raw.run_until("have"));
+    // The first is withdrawn: the second still lets it in.
+    church.members().withdraw_invite(seventhslide::sync::read_invite(first).invite.id, founded.admin);
+    church.link.library_changed(church.uid);
+    raw.got.clear();
+    ask(raw, church.uid, 1);
+    CHECK(raw.run_until("change"));
+    CHECK(raw.connected());
+}
+
+TEST_CASE("A computer taken back is sent no entry written since, and is closed after a while whatever it says",
+          "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    church.link.shared().taken_back_ms = seventhslide::test::scaled(1000);
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    join_raw(raw, church, founded);
+    church.members().remove("raw", founded.admin);
+    const auto removal = church.store.sequences(Numbered::Members, "church").back();
+    church.link.library_changed(church.uid);
+    // An entry written after it was taken back: who is where now.
+    church.members().set_addresses({"192.0.2.7:7433"});
+    church.link.library_changed(church.uid);
+    raw.got.clear();
+    ask(raw, church.uid, 1, {{"church", removal + 1}});
+    CHECK(seventhslide::test::wait_until([&] {
+        raw.read();
+        return !raw.connected();
+    }));
+    CHECK(raw.first("member") == nullptr);
+    CHECK(raw.first("change") == nullptr);
+    REQUIRE_FALSE(church.closed.empty());
+    CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("no longer share"));
 }
 
 TEST_CASE("Member list entries, log entries and admin keys are taken only when asked for", "[link][hardening]")
@@ -4832,6 +4992,10 @@ TEST_CASE("Of two snapshots holding as many change files, each computer fetches 
         snapshot.library = church.uid;
         snapshot.machine = c->me.machine;
         snapshot.files = {{"church", c == &church ? 3 : 2}, {"laptop", c == &church ? 2 : 3}};
+        for (auto* of : {&church, &laptop}) {
+            snapshot.stamps[of->me.machine] = seventhslide::sync::stamp_file(
+                of->me.key, church.uid, of->me.machine, snapshot.files.at(of->me.machine));
+        }
         seventhslide::test::write_snapshot(c->store, {c->me.machine, 5}, snapshot, c->me.key);
     }
     church.link.library_changed(church.uid);

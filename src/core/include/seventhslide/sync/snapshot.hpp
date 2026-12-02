@@ -8,22 +8,26 @@
 // the SHA-256 of their bytes:
 //
 //   {
-//     "format": 3, "schema": 12, "library": "<library uid>",
+//     "format": 4, "schema": 12, "library": "<library uid>",
 //     "machine": "<machine id>", "computer": "Church PC",
 //     "time": "2026-10-24T20:15:00Z", "counter": 240,
 //     "files": {"<machine id>": 31, ...},
+//     "stamps": {"<machine id>": "<base64>", ...},
 //     "parts": [{"sha256": "<64 hex>", "size": 4190211}, ...],
 //     "records": 8123, "held": 2, "media": 1450
 //   }
 //
 // ``files`` is the change files it holds, from each computer (its own among
 // them): 1 to that number. That is always every file each of those was made
-// on top of, so the files after it apply to it in order. ``counter`` is the
-// highest counter of any of them: no version a part holds is later.
+// on top of, so the files after it apply to it in order. ``stamps`` holds,
+// for each computer it holds a file of, the stamp of the last
+// (``ChangeFile::stamp``): that computer's word that the file is its, checked
+// where the snapshot comes in (``Gate::snapshot``). ``counter`` is the highest
+// counter of any of them: no version a part holds is later.
 //
 // A part, unsigned, holds entries of three kinds:
 //
-//   {"format": 3,
+//   {"format": 4,
 //    "records": [{"table": "songs", "key": "<uid>", "document": {...},
 //                 "versions": {"title": [12, "<machine id>"], ...}},
 //                {"table": "songs", "key": "<uid>", "deleted": true,
@@ -83,8 +87,8 @@
 namespace seventhslide::sync {
 
 /// The snapshot format this build writes and reads. A snapshot of a later
-/// one came from a newer SeventhSlide.
-inline constexpr int k_snapshot_format = 3;
+/// one came from a newer SeventhSlide. 4: an index carries its stamps.
+inline constexpr int k_snapshot_format = 4;
 
 struct SnapshotRecord {
     std::string table;
@@ -111,6 +115,9 @@ struct SnapshotIndex {
     std::string time;
     std::int64_t counter = 0;
     std::map<std::string, std::int64_t> files;
+    /// For each computer ``files`` counts any of, the stamp of the last; any
+    /// other stamp an index gives is not read.
+    std::map<std::string, std::string> stamps;
     std::vector<SnapshotPartRef> parts;
     std::int64_t records = 0;
     std::int64_t held = 0;
@@ -129,7 +136,8 @@ struct SnapshotIndex {
 /// schema.
 [[nodiscard]] SnapshotIndex snapshot_index_from_json(const nlohmann::json& j);
 /// The index's label, of this format or any later one: all but the counts
-/// and the counter. Every later format keeps ``parts`` as this one has it, so
+/// and the counter. Every later format keeps ``files``, ``stamps`` and
+/// ``parts`` as this one has them, so the gate checks any index's counts, and
 /// housekeeping knows which parts any index names.
 [[nodiscard]] SnapshotIndex snapshot_index_label(const nlohmann::json& j);
 

@@ -139,6 +139,8 @@ bool SyncEngine::write_snapshot(std::int64_t newest, std::string& waits)
             return false;
         }
         std::erase_if(applied, [](const auto& entry) { return entry.second == 0; });
+        auto stamps = book_.applied_stamps();
+        std::erase_if(stamps, [&](const auto& entry) { return !applied.contains(entry.first); });
         index.files = std::move(applied);
         name.files = index.file_count();
         if (name.files <= newest) {
@@ -213,6 +215,7 @@ bool SyncEngine::write_snapshot(std::int64_t newest, std::string& waits)
         auto files = std::move(index.files);
         index = parts.finish();
         index.files = std::move(files);
+        index.stamps = std::move(stamps);
         index.counter = book_.counter();
         index.library = db::library_uid(db_);
         index.machine = machine_;

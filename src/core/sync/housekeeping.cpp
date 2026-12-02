@@ -234,21 +234,6 @@ std::map<std::string, std::int64_t> gone_here(SyncStore& store,
     return gone;
 }
 
-bool attested(SyncStore& store, const std::map<std::string, std::int64_t>& holds,
-              const std::map<std::string, std::int64_t>& applied_here, const std::map<std::string, Progress>& heard)
-{
-    return std::ranges::all_of(holds, [&](const auto& held) {
-        const auto& [machine, n] = held;
-        if (n <= count_in(applied_here, machine) || n <= store.dropped_through(machine)) {
-            return true;
-        }
-        if (const auto here = store.sequences(Numbered::Changes, machine); !here.empty() && n <= here.back()) {
-            return true;
-        }
-        return std::ranges::any_of(heard, [&](const auto& h) { return n <= count_in(h.second.applied, machine); });
-    });
-}
-
 bool apart(SyncStore& store, const SnapshotName& newest, const std::map<std::string, std::int64_t>& newest_holds,
            const std::map<std::string, std::int64_t>& gone, const std::map<std::string, Progress>& heard)
 {

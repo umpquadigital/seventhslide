@@ -225,6 +225,10 @@ ChangeFile Gate::read_change_file(std::string_view machine, std::int64_t sequenc
         if (file.machine != machine || file.sequence != sequence) {
             refuse(what, "it is not the file its name says");
         }
+        // Its writer is a member (``check_writer``).
+        if (!is_stamp(members_.find(machine)->key, file.stamp, members_.library, machine, sequence)) {
+            refuse(what, "its stamp is not its writer's");
+        }
         return file;
     });
 }
@@ -252,13 +256,20 @@ SnapshotIndex Gate::snapshot(const SnapshotName& name, std::string_view text) co
         if (snapshot.machine != name.machine || snapshot.file_count() != name.files) {
             refuse(what, "it is not the snapshot its name says");
         }
-        // Only a computer the list knows of has change files: an entry of its
-        // own is here, counted or refused.
+        // Each count is its computer's word: only a computer the list knows
+        // of has change files, an entry of its own here, counted or refused.
         for (const auto& [machine, n] : snapshot.files) {
-            if (n > 0 && members_.find(machine) == nullptr
-                && std::ranges::none_of(members_.refused,
-                                        [&](const Members::Refused& r) { return r.machine == machine; })) {
+            if (n == 0) {
+                continue;
+            }
+            const auto* key = members_.key_of(machine);
+            if (key == nullptr) {
                 not_yet(what, "it counts the files of a computer this one does not know");
+            }
+            const auto stamp = snapshot.stamps.find(machine);  // one for each it counts (``snapshot_index_label``)
+            if (stamp == snapshot.stamps.end()
+                || !is_stamp(*key, stamp->second, members_.library, machine, n)) {
+                refuse(what, "it counts files of a computer that did not stamp them");
             }
         }
         return snapshot;
@@ -316,6 +327,9 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
                         std::string_view text) const
 {
     constexpr std::string_view what = "A sync member list entry";
+    if (text.size() > k_largest_member_entry) {
+        refuse(what, "it is larger than any is");
+    }
     guarded(what, [&] {
         const auto envelope = unseal(text, what);
         const auto& b = envelope.body;
@@ -332,6 +346,12 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
             refuse(what, "it belongs to another library");
         }
         const auto kind = text_at("kind");
+        if (kind == "name" && text.size() > k_largest_name_entry) {
+            refuse(what, "it is larger than any is");
+        }
+        if (kind == "name" && !is_computer_name(text_at("name"))) {
+            refuse(what, "it names its computer by no name a computer may go by");
+        }
         if (kind == "found" && members_.founded()) {
             refuse(what, "this library was founded already");
         }
@@ -347,19 +367,41 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
         }
         // A computer not on the list yet: one joining, founding or moving
         // gives its key in the entry.
-        if (kind == "join" || kind == "found" || kind == "move") {
-            const auto computer = b.find("computer");
-            const auto key = computer != b.end() && computer->is_object()
-                                 && computer->contains("key") && (*computer)["key"].is_string()
-                                 ? crypto::PublicKey::from_base64(
-                                       (*computer)["key"].get<std::string>())
-                                 : std::nullopt;
-            if (!key || *key != *signer) {
-                refuse(what, "it is not signed by the computer it adds");
-            }
-            return;
+        if (kind != "join" && kind != "found" && kind != "move") {
+            not_yet(what, "it is from a computer this one does not know as a member");
         }
-        not_yet(what, "it is from a computer this one does not know as a member");
+        const auto computer = b.find("computer");
+        const auto key = computer != b.end() && computer->is_object() && computer->contains("key")
+                                 && (*computer)["key"].is_string()
+                             ? crypto::PublicKey::from_base64((*computer)["key"].get<std::string>())
+                             : std::nullopt;
+        if (!key || *key != *signer) {
+            refuse(what, "it is not signed by the computer it adds");
+        }
+        if (kind == "found") {
+            if (founding_ && crypto::sha256_hex(text) != *founding_) {
+                refuse(what, "it is not the founding this computer's invite names");
+            }
+        } else if (kind == "join") {
+            SignedInvite invite;
+            try {
+                invite = read_invite(text_at("invite"));
+            } catch (const std::runtime_error& ex) {
+                refuse(what, std::string("its invite could not be read (") + ex.what() + ")");
+            }
+            const auto* proof = envelope.signed_as(k_signed_as_invite);
+            if (invite.invite.library != members_.library || proof == nullptr || *proof != invite.invite.proof) {
+                refuse(what, "it does not prove it holds an invite to this library");
+            }
+            if (!members_.admins.contains(invite.admin)) {
+                not_yet(what, "its invite is signed by an admin key this computer does not know");
+            }
+        } else {
+            const auto* from = members_.find(text_at("from"));
+            if (from == nullptr || from->key != *signer) {
+                not_yet(what, "it moves from a computer this one does not know as its own");
+            }
+        }
     });
 }
 

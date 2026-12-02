@@ -992,32 +992,6 @@ TEST_CASE("A library whose move was written, and whose taking failed after it, i
     a.check_taken(*moved);
 }
 
-TEST_CASE("A snapshot nothing here bears out, come while a library is apart, is not the one it is taken as",
-          "[librarysync][apart]")
-{
-    ApartLaptop a;
-    // As the church's, without its songs, from a higher machine id, and
-    // claiming more of the church's files than there are.
-    const auto church = a.church.store.snapshots().back();
-    auto snapshot = seventhslide::test::read_snapshot(a.laptop.store, church);
-    std::erase_if(snapshot.records, [](const auto& r) { return r.table == "songs"; });
-    snapshot.machine = "zz";
-    snapshot.files["church"] += 100;
-    // A computer the list does not know said it has as many: its word counts
-    // for nothing. The church's, as before, does.
-    const auto progress = seventhslide::library::sync_root(a.laptop.root) / "progress.json";
-    auto said = nlohmann::json::parse(std::ifstream(progress));
-    said["stranger"] = {{"applied", snapshot.files}, {"at", seventhslide::sync::now_utc()}};
-    std::ofstream(progress) << said.dump();
-    a.held_apart();
-    seventhslide::test::write_snapshot(a.laptop.store, {"zz", church.files + 100}, snapshot, SigningKey::generate());
-    const auto done = a.refresh(std::nullopt);
-    CHECK(done.problem.empty());
-    const auto moved = a.machines.machine_id_in(a.uid);
-    REQUIRE(moved);
-    a.check_taken(*moved);
-}
-
 TEST_CASE("A copy of a synced library made under an earlier machine id of this computer is not held", "[librarysync][apart]")
 {
     // This computer moved from the laptop's id to another, and no move is

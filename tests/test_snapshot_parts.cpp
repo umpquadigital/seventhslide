@@ -38,7 +38,7 @@ TEST_CASE("A part is kept by the hash of its bytes, once", "[sync][parts]")
 {
     seventhslide::test::TempDir dir;
     FolderStore store(dir.path / "sync");
-    const std::string bytes = R"({"format":3,"records":[],"held":[],"media":[]})";
+    const std::string bytes = R"({"format":4,"records":[],"held":[],"media":[]})";
     const auto name = sha256_hex(bytes);
 
     CHECK(store.parts().empty());
@@ -311,7 +311,7 @@ std::size_t entries(const seventhslide::sync::SnapshotPart& part)
 }
 
 /// A part with nothing in it: what a part holds beside its entries.
-constexpr std::string_view k_empty_part = R"({"format":3,"records":[],"held":[],"media":[]})";
+constexpr std::string_view k_empty_part = R"({"format":4,"records":[],"held":[],"media":[]})";
 
 /// The bytes ``r`` takes in a part, as an entry.
 std::int64_t entry_bytes(const SnapshotRecord& r)
@@ -414,7 +414,7 @@ TEST_CASE("A record in a part is its JSON as dumped", "[sync][parts]")
     const auto one = write({song, deleted});
     REQUIRE(one.parts.size() == 1);
     CHECK(one.parts[0].second
-          == R"({"format":3,"records":[)" + as_json(song) + "," + as_json(deleted) + R"(],"held":[],"media":[]})");
+          == R"({"format":4,"records":[)" + as_json(song) + "," + as_json(deleted) + R"(],"held":[],"media":[]})");
 }
 
 TEST_CASE("The same entries make the same parts on any computer", "[sync][parts]")
@@ -649,11 +649,11 @@ TEST_CASE("A part that is not the one named, or not a part, is refused", "[sync]
     CHECK_THROWS_AS(read_snapshot_part(bytes + " ", ref.sha256), std::runtime_error);
     CHECK_THROWS_AS(read_snapshot_part(bytes, sha256_hex("another")), std::runtime_error);
 
-    CHECK_NOTHROW(read(R"({"format":3,"records":[],"held":[],"media":[]})"));
-    CHECK_THROWS_AS(read(R"({"format":4,"records":[],"held":[],"media":[]})"),
+    CHECK_NOTHROW(read(R"({"format":4,"records":[],"held":[],"media":[]})"));
+    CHECK_THROWS_AS(read(R"({"format":5,"records":[],"held":[],"media":[]})"),
                     seventhslide::sync::NewerFormat);
     CHECK_THROWS_AS(read(R"({"format":2,"records":[],"held":[],"media":[]})"), std::runtime_error);
-    CHECK_THROWS_AS(read(R"({"format":3,"records":[],"held":[]})"), std::runtime_error);
+    CHECK_THROWS_AS(read(R"({"format":4,"records":[],"held":[]})"), std::runtime_error);
     CHECK_THROWS_AS(read("not JSON"), std::runtime_error);
 
     const std::string a(32, 'a');
@@ -665,7 +665,7 @@ TEST_CASE("A part that is not the one named, or not a part, is refused", "[sync]
     const std::string song_b = entry("songs", b);
     const std::string service = entry("services", a);
     const auto part = [](const std::string& records, const std::string& held, const std::string& media) {
-        return R"({"format":3,"records":[)" + records + R"(],"held":[)" + held + R"(],"media":[)" + media
+        return R"({"format":4,"records":[)" + records + R"(],"held":[)" + held + R"(],"media":[)" + media
                + "]}";
     };
     CHECK_NOTHROW(read(part(song_a + "," + song_b + "," + service, "", "")));
@@ -798,22 +798,33 @@ TEST_CASE("A snapshot's index reads back, and any later one's parts are known", 
     index.time = "2026-10-24T20:15:00Z";
     index.counter = 240;
     index.files = {{"church", 31}, {"laptop", 4}};
+    index.stamps = {{"church", "c31"}, {"laptop", "l4"}};
     index.parts = {{std::string(64, 'a'), 4190211}, {std::string(64, 'b'), 12}};
     index.records = 8123;
     index.held = 2;
     index.media = 1450;
     const auto j = snapshot_index_to_json(index);
-    CHECK(j.at("format") == 3);
+    CHECK(j.at("format") == 4);
     CHECK(snapshot_index_from_json(j) == index);
     CHECK(index.file_count() == 35);
 
     const auto label = snapshot_index_label(j);
     CHECK(label.parts == index.parts);
     CHECK(label.files == index.files);
+    CHECK(label.stamps == index.stamps);
+    // A stamp of a computer it counts no file of is not read; one it counts
+    // files of without a stamp has none, for the gate to refuse.
+    auto odd = j;
+    odd["stamps"]["pew"] = "p1";
+    odd["stamps"].erase("laptop");
+    CHECK(snapshot_index_label(odd).stamps == std::map<std::string, std::string>{{"church", "c31"}});
+    auto no_stamps = j;
+    no_stamps.erase("stamps");
+    CHECK_THROWS_AS(snapshot_index_label(no_stamps), std::runtime_error);
 
     // A later format: refused, but its label is read.
     auto later = j;
-    later["format"] = 4;
+    later["format"] = 5;
     later["parts"][0]["pieces"] = 3;
     later.erase("records");
     CHECK_THROWS_AS(snapshot_index_from_json(later), seventhslide::sync::NewerFormat);

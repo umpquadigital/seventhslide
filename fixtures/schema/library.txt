@@ -1,4 +1,4 @@
-user_version 17
+user_version 18
 
 table app_settings
   key TEXT pk1
@@ -145,6 +145,7 @@ table style_profiles autoincrement
 table sync_applied
   machine_id TEXT pk1
   sequence INTEGER not-null
+  stamp TEXT
 
 table sync_held without-rowid
   record_table TEXT not-null pk1

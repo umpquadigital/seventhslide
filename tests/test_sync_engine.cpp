@@ -145,8 +145,7 @@ std::optional<SnapshotName> apart_in(SyncStore& store, const std::string& me,
     }
     const auto label = seventhslide::sync::snapshot_index_label(
         seventhslide::sync::unseal(store.read_snapshot(*newest), "A test").body);
-    if (!seventhslide::sync::attested(store, label.files, applied, heard)
-        || !seventhslide::sync::apart(store, *newest, label.files, seventhslide::sync::gone_here(store, applied), heard)) {
+    if (!seventhslide::sync::apart(store, *newest, label.files, seventhslide::sync::gone_here(store, applied), heard)) {
         return std::nullopt;
     }
     return *newest;
@@ -156,6 +155,14 @@ std::optional<SnapshotName> apart_in(SyncStore& store, const std::string& me,
 std::string sealed(const Identity& who, const json& body)
 {
     return seventhslide::sync::seal(body, {{seventhslide::sync::k_signed_as_computer, &who.key}});
+}
+
+/// Change file ``file`` as ``who`` would write it to the store: stamped, and
+/// sealed.
+std::string written(const Identity& who, seventhslide::sync::ChangeFile file)
+{
+    file.stamp = seventhslide::sync::stamp_file(who.key, file.library, file.machine, file.sequence);
+    return sealed(who, seventhslide::sync::change_file_to_json(file));
 }
 
 /// A computer's store, with what a test needs to go wrong: a write that fails
@@ -942,19 +949,19 @@ TEST_CASE("A change file from another library or a newer SeventhSlide is not app
     {
         file.library = "00000000000000000000000000000000";
         s.laptop.store.write(Numbered::Changes, "office", 1,
-                             sealed(office, seventhslide::sync::change_file_to_json(file)));
+                             written(office, file));
         said = "another library";
     }
     SECTION("a newer SeventhSlide")
     {
         file.format = seventhslide::sync::k_change_format + 1;
         s.laptop.store.write(Numbered::Changes, "office", 1,
-                             sealed(office, seventhslide::sync::change_file_to_json(file)));
+                             written(office, file));
         said = "newer version of SeventhSlide";
     }
     SECTION("an envelope of a newer SeventhSlide")
     {
-        const auto text = sealed(office, seventhslide::sync::change_file_to_json(file));
+        const auto text = written(office, file);
         const auto end_of_head = text.find('\n');
         auto head = json::parse(text.substr(0, end_of_head));
         head["format"] = seventhslide::sync::k_envelope_format + 1;
@@ -965,7 +972,7 @@ TEST_CASE("A change file from another library or a newer SeventhSlide is not app
     {
         file.schema = seventhslide::db::k_schema_version + 1;
         s.laptop.store.write(Numbered::Changes, "office", 1,
-                             sealed(office, seventhslide::sync::change_file_to_json(file)));
+                             written(office, file));
         said = "newer version of SeventhSlide";
     }
     s.church.db.exec("UPDATE songs SET key = 'B' WHERE title = 'Amazing Grace'");
@@ -1006,7 +1013,7 @@ void send_from_office(Shared& s, std::int64_t sequence, std::vector<seventhslide
     file.seen = {{"church", 1}};
     file.changes = std::move(changes);
     s.church.store.write(Numbered::Changes, "office", sequence,
-                         sealed(office, seventhslide::sync::change_file_to_json(file)));
+                         written(office, file));
     s.link.all();
 }
 
@@ -3254,8 +3261,8 @@ TEST_CASE("A join that finds a part of the newest snapshot damaged takes the nex
     // as itself.
     pew.engine.join(s.library);
     auto as_pew = everything(office);
-    for (const auto& [office_line, pew_line] : {std::pair<std::string, std::string>{"sync_applied office 0\n",
-                                                                                    "sync_applied pew 0\n"},
+    for (const auto& [office_line, pew_line] : {std::pair<std::string, std::string>{"sync_applied office 0 \n",
+                                                                                    "sync_applied pew 0 \n"},
                                                 {"sync_state sender office\n", "sync_state sender pew\n"}}) {
         REQUIRE(as_pew.find(office_line) != std::string::npos);
         as_pew.replace(as_pew.find(office_line), office_line.size(), pew_line);
@@ -3411,7 +3418,7 @@ TEST_CASE("A part goes once no snapshot that stays names it, and no one has want
     std::ranges::set_difference(part_names(first.parts), part_names(second.parts), std::back_inserter(only_first));
     REQUIRE_FALSE(only_first.empty());
     // A part a writer stopped part way left: no snapshot names it.
-    const std::string stray_text = R"({"format":3,"records":[],"held":[],"media":[]})";
+    const std::string stray_text = R"({"format":4,"records":[],"held":[],"media":[]})";
     const auto stray = seventhslide::crypto::sha256_hex(stray_text);
     s.church.store.write_part(stray, stray_text);
 
@@ -3508,7 +3515,7 @@ TwoSnapshots two_snapshots(Shared& s)
 TEST_CASE("A part a snapshot arriving wants as it is let go of stays", "[sync][housekeeping]")
 {
     Shared s;
-    const std::string stray_text = R"({"format":3,"records":[],"held":[],"media":[]})";
+    const std::string stray_text = R"({"format":4,"records":[],"held":[],"media":[]})";
     const auto stray = seventhslide::crypto::sha256_hex(stray_text);
     s.church.store.write_part(stray, stray_text);
     std::filesystem::last_write_time(part_file(s.church, stray),
@@ -3590,7 +3597,7 @@ TEST_CASE("The parts of a snapshot that will not go stay with it", "[sync][house
 TEST_CASE("No part goes while a snapshot here cannot be read", "[sync][housekeeping]")
 {
     Shared s;
-    const std::string stray_text = R"({"format":3,"records":[],"held":[],"media":[]})";
+    const std::string stray_text = R"({"format":4,"records":[],"held":[],"media":[]})";
     const auto stray = seventhslide::crypto::sha256_hex(stray_text);
     s.church.store.write_part(stray, stray_text);
     const auto later = days_from_now(seventhslide::sync::k_part_grace_days + 1);
@@ -4866,8 +4873,53 @@ TEST_CASE("A church in three parts for long: the two holding less are apart, and
     }
 }
 
-TEST_CASE("A snapshot claiming more change files than anything else here says is neither caught up from nor taken "
-          "as the others carrying on",
+TEST_CASE("An editor stamping far more files of its own than it wrote hides only its own later files: the others "
+          "catch up, keep what they have not sent, and go on",
+          "[sync][apart]")
+{
+    Shared s;
+    Computer office("office", "Office");
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    s.settle();
+    // An edit on the laptop, not sent yet.
+    s.laptop.db.exec("INSERT INTO songs (title, lyrics) VALUES ('Laptop unsent', '[V1]\nline')");
+    // The office's snapshot, as it is, but for a count of its own files far
+    // past what it wrote, which it stamps: its word, which the gate takes.
+    REQUIRE(office.engine.snapshot());
+    const auto real = office.store.snapshots().back();
+    auto snapshot = seventhslide::test::read_snapshot(office.store, real);
+    constexpr std::int64_t k_claimed = 1'000'000;
+    snapshot.files["office"] = k_claimed;
+    snapshot.stamps["office"] = seventhslide::sync::stamp_file(office.me.key, s.library, "office", k_claimed);
+    std::int64_t count = 0;
+    for (const auto& [machine, n] : snapshot.files) {
+        count += n;
+    }
+    const SnapshotName name{"office", count};
+    seventhslide::test::write_snapshot(office.store, name, snapshot, office.me.key);
+    s.link.refused.clear();
+    s.link.all();
+    const auto at_laptop = s.laptop.store.snapshots();
+    REQUIRE(std::ranges::find(at_laptop, name) != at_laptop.end());
+
+    const auto result = s.sync(s.laptop);
+    CHECK(result.caught_up);
+    CHECK_FALSE(result.apart);
+    CHECK(seventhslide::db::SyncBookkeeping(s.laptop.db).applied().at("office") == k_claimed);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop unsent'") == 1);
+    // The church's next file comes through as ever, and the laptop's edit
+    // reaches the church.
+    add_song(s, s.church, "Church later");
+    s.sync(s.laptop);
+    s.sync(s.church);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Church later'") == 1);
+    CHECK(s.church.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop unsent'") == 1);
+}
+
+TEST_CASE("A snapshot counting change files their computers did not stamp is refused at the gate, and the files "
+          "after it still come",
           "[sync][apart]")
 {
     Shared s;
@@ -4878,17 +4930,45 @@ TEST_CASE("A snapshot claiming more change files than anything else here says is
     s.settle();
     // The laptop let go of the church's files, which its snapshot holds.
     snapshot_and_let_go(s, s.laptop);
-    // The office writes a snapshot claiming far more files of its own than
-    // it wrote, and is off.
-    seventhslide::test::Snapshot inflated;
-    inflated.library = s.library;
-    inflated.machine = "office";
-    inflated.files = {{"office", 1'000'000'000'000}};
-    const SnapshotName name{"office", 1'000'000'000'000};
-    seventhslide::test::write_snapshot(office.store, name, inflated, office.me.key);
+    // The office writes snapshots counting files no computer has, and is
+    // off: far more of the church's than there are, with the church's stamp
+    // of its last real one; as many stamped by the office's own key in the
+    // church's name; and those of a computer never on the list.
+    const auto church_files = seventhslide::db::SyncBookkeeping(office.db).applied().at("church");
+    const auto church_stamp = seventhslide::db::SyncBookkeeping(office.db).applied_stamps().at("church");
+    REQUIRE(church_files > 0);
+    std::vector<SnapshotName> made_up;
+    const auto write = [&](std::map<std::string, std::int64_t> files, std::map<std::string, std::string> stamps) {
+        seventhslide::test::Snapshot snapshot;
+        snapshot.library = s.library;
+        snapshot.machine = "office";
+        snapshot.files = std::move(files);
+        snapshot.stamps = std::move(stamps);
+        std::int64_t count = 0;
+        for (const auto& [machine, n] : snapshot.files) {
+            count += n;
+        }
+        made_up.push_back({"office", count});
+        seventhslide::test::write_snapshot(office.store, made_up.back(), snapshot, office.me.key);
+    };
+    write({{"church", 1'000'000'000'000}}, {{"church", church_stamp}});
+    write({{"church", 1'000'000'000'001}},
+          {{"church", seventhslide::sync::stamp_file(office.me.key, s.library, "church", 1'000'000'000'001)}});
+    write({{"church", church_files}, {"ghost", 1'000'000'000'002}},
+          {{"church", church_stamp},
+           {"ghost", seventhslide::sync::stamp_file(office.me.key, s.library, "ghost", 1'000'000'000'002)}});
+    s.link.refused.clear();
     s.link.all();
-    const auto at_laptop = s.laptop.store.snapshots();
-    REQUIRE(std::ranges::find(at_laptop, name) != at_laptop.end());
+    for (const auto& name : made_up) {
+        const auto at_laptop = s.laptop.store.snapshots();
+        CHECK(std::ranges::find(at_laptop, name) == at_laptop.end());
+        const auto at_church = s.church.store.snapshots();
+        CHECK(std::ranges::find(at_church, name) == at_church.end());
+    }
+    CHECK(std::ranges::count_if(s.link.refused, [](const std::string& why) {
+              return why.find("did not stamp them") != std::string::npos;
+          })
+          >= 2);
     s.link.computers = {&s.church, &s.laptop};
 
     CHECK_FALSE(apart(s, s.laptop));
@@ -4920,6 +5000,7 @@ TEST_CASE("A change naming no record of a table that syncs is refused at the gat
         file.computer = "Laptop";
         file.sequence = 1;
         file.counter = 5;
+        file.stamp = seventhslide::sync::stamp_file(s.laptop.me.key, s.library, "laptop", 1);
         auto j = seventhslide::sync::change_file_to_json(file);
         j["changes"] = json::array({json{{"table", table},
                                          {"key", key},
@@ -5081,7 +5162,7 @@ TEST_CASE("A change file of an earlier schema is applied without what this schem
     seventhslide::sync::Change dropped{"no_such_table", "x", false, {}, json::object(), {}, {}};
     const auto offer = [&] {
         s.laptop.store.write(Numbered::Changes, "office", 1,
-                             sealed(identity("office"), seventhslide::sync::change_file_to_json(file)));
+                             written(identity("office"), file));
         seventhslide::sync::SyncResult result;
         REQUIRE_NOTHROW(result = s.sync(s.laptop));
         return result;
@@ -5259,7 +5340,7 @@ TEST_CASE("A change file or snapshot counted far past any counter here is not ta
         }
         file.changes = {song};
         office.store.write(Numbered::Changes, "office", 1,
-                           sealed(office.me, seventhslide::sync::change_file_to_json(file)));
+                           written(office.me, file));
         s.link.all();
         REQUIRE(s.laptop.store.sequences(Numbered::Changes, "office") == std::vector<std::int64_t>{1});
 
@@ -5374,7 +5455,7 @@ TEST_CASE("A delete of an earlier schema goes through, though it and what it saw
     file.seen = book.applied();
     file.changes = {gone};
     s.laptop.store.write(Numbered::Changes, "office", 1,
-                         sealed(identity("office"), seventhslide::sync::change_file_to_json(file)));
+                         written(identity("office"), file));
 
     const auto result = s.sync(s.laptop);
     CHECK(result.not_applied.empty());

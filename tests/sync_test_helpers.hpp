@@ -114,6 +114,7 @@ struct Snapshot {
     std::string time;
     std::int64_t counter = 0;
     std::map<std::string, std::int64_t> files;
+    std::map<std::string, std::string> stamps;
     std::vector<sync::SnapshotRecord> records;
     std::vector<db::HeldChange> held;
     std::vector<db::MediaDigest> media;
@@ -147,6 +148,7 @@ inline sync::SnapshotIndex write_snapshot(sync::SyncStore& store, const sync::Sn
     index.time = snapshot.time;
     index.counter = snapshot.counter;
     index.files = snapshot.files;
+    index.stamps = snapshot.stamps;
     store.write_snapshot(name, sync::seal(sync::snapshot_index_to_json(index), {{sync::k_signed_as_computer, &key}}));
     return index;
 }
@@ -162,7 +164,7 @@ inline Snapshot read_snapshot(sync::SyncStore& store, const sync::SnapshotName& 
 {
     const auto index = read_index(store, name);
     Snapshot out{index.format, index.schema, index.library, index.machine, index.computer,
-                       index.time,   index.counter, index.files, {}, {}, {}};
+                 index.time,   index.counter, index.files,   index.stamps, {}, {}, {}};
     sync::PartReader reader(index);
     for (const auto& ref : index.parts) {
         auto part = reader.next(store.read_part(ref.sha256));

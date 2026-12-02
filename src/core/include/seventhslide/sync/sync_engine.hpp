@@ -123,17 +123,11 @@
 // store) gets back what it sent that the snapshot does not hold, and sends
 // nothing until it has.
 //
-// The others' library is the newest snapshot whose counts what else is known
-// here bears out (``newest_attested``, ``sync::attested``): what the store
-// holds or let go of, what is applied here, and what the members, its writer
-// among them, said they applied. One claiming more (a count made up, or not
-// borne out yet) is neither caught up from nor taken as the others carrying
-// on, nor taken afresh: a computer behind it waits rather than catch up
-// wrongly. Until counts are checked where a snapshot comes in, an editor
-// that lies both in its snapshot and in what it says it applied, or claims
-// too few, is believed; the copy kept before a library is taken afresh is the
-// safeguard. Letting old files go (``housekeeping.hpp``), writing a snapshot and joining
-// still go by the counts snapshots claim.
+// The others' library is the newest snapshot: each count in it is stamped by
+// the computer whose files it counts, checked where it came in (``Gate``).
+// The engine keeps the stamp of the last file it applied of each computer
+// (``db::SyncBookkeeping::applied_stamps``), from the file or the snapshot it
+// caught up from, for a snapshot it writes to carry.
 //
 // A computer behind the newest snapshot whose next file is not here (old
 // files go once every member has them: one away for long missed them)
@@ -362,13 +356,12 @@ public:
     /// Make this library, new and empty, the other computers' library
     /// ``library_uid``, from what the store here holds of it: it takes that
     /// uid and the newest snapshot's records, and the next sync brings the
-    /// rest. It trusts the counts the snapshot claims: a library joining has
-    /// nothing of its own, and nothing else to go by. One no computer can
-    /// take (``UnusableSnapshot``) is passed over for the next-newest, and
-    /// stays. Throws ``std::logic_error`` when the library holds anything
-    /// already, and ``std::runtime_error`` (the library left as it was) when
-    /// a snapshot came from a newer SeventhSlide, or when none can be taken
-    /// whole and the change files one holds are not all here.
+    /// rest. One no computer can take (``UnusableSnapshot``) is passed over
+    /// for the next-newest, and stays. Throws ``std::logic_error`` when the
+    /// library holds anything already, and ``std::runtime_error`` (the
+    /// library left as it was) when a snapshot came from a newer SeventhSlide,
+    /// or when none can be taken whole and the change files one holds are not
+    /// all here.
     void join(std::string_view library_uid);
 
     /// Apply what the other computers sent, then send what changed here, then
@@ -404,18 +397,8 @@ public:
     /// move again.
     bool refresh(std::string_view machine, const SnapshotName& newest,
                  const std::function<void()>& before_commit = {});
-    /// A snapshot gone by as the others' library, and its counts.
-    struct Trusted {
-        SnapshotName name;
-        std::map<std::string, std::int64_t> files;
-    };
-    /// The newest snapshot here whose counts what else is known bears out
-    /// (``sync::attested``, ``heard`` as for ``sync``); none when none is.
-    /// Every step that goes by the others' library goes by this one: catching
-    /// up, being apart, and taking it afresh (``refresh``'s caller). Letting
-    /// old files go, writing a snapshot and joining still go by the counts
-    /// snapshots claim.
-    [[nodiscard]] std::optional<Trusted> newest_attested(const std::map<std::string, Progress>& heard);
+    /// The newest snapshot in the store (``older``): the others' library.
+    [[nodiscard]] std::optional<SnapshotName> newest_snapshot();
     /// The machine id this library here sends under
     /// (``db::SyncBookkeeping::sender``); none before it first synced.
     [[nodiscard]] std::optional<std::string> sends_as() { return book_.sender(); }
@@ -603,8 +586,6 @@ private:
     /// once the index is set aside, ``std::runtime_error`` for a part gone or
     /// not as the index names it. What it wrote is the caller's to undo.
     void restore(const SnapshotName& name, const SnapshotIndex& index);
-    /// The newest snapshot in the store (``older``).
-    [[nodiscard]] std::optional<SnapshotName> newest_snapshot();
     /// Whether a snapshot is due (above), given the newest in the store.
     [[nodiscard]] bool snapshot_due(const std::optional<SnapshotName>& newest);
     /// ``machine``'s change file ``n``, read whole and checked to be where it
@@ -623,10 +604,9 @@ private:
     [[nodiscard]] std::optional<std::string> not_takeable(const SnapshotIndex& index, std::string_view library);
     /// The label of snapshot ``name``'s index, as ``read_snapshot_index``.
     [[nodiscard]] std::optional<SnapshotIndex> read_snapshot_label(const SnapshotName& name);
-    /// Snapshot ``of`` (by default the newest, by its claimed counts), when
-    /// this computer is behind it for some computer's files and the next of
-    /// them is not here, and it can read it.
-    [[nodiscard]] std::optional<SnapshotName> behind(const std::optional<SnapshotName>& of = std::nullopt);
+    /// The newest snapshot, when this computer is behind it for some
+    /// computer's files and the next of them is not here, and it can read it.
+    [[nodiscard]] std::optional<SnapshotName> behind();
     /// The label of snapshot ``name`` (the newest), read once; null when it
     /// cannot be read (set aside, to be fetched again).
     [[nodiscard]] const SnapshotIndex* newest_label(const SnapshotName& name);

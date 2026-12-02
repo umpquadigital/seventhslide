@@ -104,7 +104,7 @@ struct Founded {
 
 /// An entry written by hand, as a computer bent on getting round the rules
 /// could: ``seen`` whatever it likes, signed by ``signers``.
-void write_entry(FolderStore& store, const Identity& by, std::int64_t sequence, json seen,
+void write_entry(seventhslide::sync::SyncStore& store, const Identity& by, std::int64_t sequence, json seen,
                  const std::string& kind, json fields,
                  std::vector<std::pair<std::string_view, const SigningKey*>> signers)
 {
@@ -443,6 +443,7 @@ TEST_CASE("An invite admits a computer as the role it names", "[sync][members]")
         forged.library = k_library;
         forged.expires = k_expires;
         forged.id = "0000000000000000";
+        forged.founding = f.members().founding;
         const auto code = seventhslide::sync::invite_code(forged, SigningKey::generate());
         MemberLog(f.store, who("intruder"), k_library).join(read_invite(code));
         const auto after = f.members();
@@ -909,9 +910,9 @@ TEST_CASE("Changing the password replaces the admin key, and the old one signs n
     REQUIRE(m.refused.size() == 1);
     CHECK_THAT(m.refused[0].why, ContainsSubstring("admin key"));
     // An invite made with the old key admits nobody either.
-    MemberLog(f.store, who("late"), k_library)
-        .join(read_invite(seventhslide::sync::invite_code(
-            {k_library, Role::Editor, k_expires, "0000000000000000", {}}, old_admin)));
+    seventhslide::sync::Invite late{k_library, Role::Editor, k_expires, "0000000000000000", {}};
+    late.founding = m.founding;
+    MemberLog(f.store, who("late"), k_library).join(read_invite(seventhslide::sync::invite_code(late, old_admin)));
     CHECK(f.members().find("late") == nullptr);
 
     SECTION("the recovery code sets a new password, and nothing else")
@@ -956,10 +957,15 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
     file.library = k_library;
     file.machine = "laptop";
     file.sequence = 1;
-    const auto body = seventhslide::sync::change_file_to_json(file);
     const auto by = [&](const Identity& id, const json& j) {
         return seal(j, {{k_signed_as_computer, &id.key}});
     };
+    // ``c`` as ``id`` writes it: stamped by its key.
+    const auto stamped = [](seventhslide::sync::ChangeFile c, const Identity& id) {
+        c.stamp = seventhslide::sync::stamp_file(id.key, c.library, c.machine, c.sequence);
+        return seventhslide::sync::change_file_to_json(c);
+    };
+    const auto body = stamped(file, laptop);
 
     CHECK(gate.change_file("laptop", 1, by(laptop, body)).machine == "laptop");
     CHECK_THROWS_WITH(gate.change_file("laptop", 1, by(stranger, body)),
@@ -967,15 +973,35 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
     CHECK_THROWS_WITH(gate.change_file("laptop", 2, by(laptop, body)),
                       ContainsSubstring("not the file its name says"));
     file.machine = "stranger";
-    CHECK_THROWS_AS(gate.change_file("stranger", 1, by(stranger, change_file_to_json(file))),
+    CHECK_THROWS_AS(gate.change_file("stranger", 1, by(stranger, stamped(file, stranger))),
                     seventhslide::sync::NotYet);
     file.machine = "pew";
-    CHECK_THROWS_WITH(gate.change_file("pew", 1, by(pew, change_file_to_json(file))),
+    CHECK_THROWS_WITH(gate.change_file("pew", 1, by(pew, stamped(file, pew))),
                       ContainsSubstring("may not change"));
     file.machine = "laptop";
     file.library = "ffffffffffffffffffffffffffffffff";
-    CHECK_THROWS_WITH(gate.change_file("laptop", 1, by(laptop, change_file_to_json(file))),
+    CHECK_THROWS_WITH(gate.change_file("laptop", 1, by(laptop, stamped(file, laptop))),
                       ContainsSubstring("another library"));
+    file.library = k_library;
+
+    SECTION("a change file without its writer's stamp")
+    {
+        // None, another file's, another computer's, another library's.
+        auto unstamped = file;
+        CHECK_THROWS_WITH(gate.change_file("laptop", 1, by(laptop, change_file_to_json(unstamped))),
+                          ContainsSubstring("its stamp is not its writer's"));
+        unstamped.stamp = seventhslide::sync::stamp_file(laptop.key, k_library, "laptop", 2);
+        CHECK_THROWS_WITH(gate.change_file("laptop", 1, by(laptop, change_file_to_json(unstamped))),
+                          ContainsSubstring("its stamp is not its writer's"));
+        unstamped.stamp = seventhslide::sync::stamp_file(pew.key, k_library, "laptop", 1);
+        CHECK_THROWS_WITH(gate.change_file("laptop", 1, by(laptop, change_file_to_json(unstamped))),
+                          ContainsSubstring("its stamp is not its writer's"));
+        unstamped.stamp =
+            seventhslide::sync::stamp_file(laptop.key, "ffffffffffffffffffffffffffffffff", "laptop", 1);
+        CHECK_THROWS_WITH(gate.change_file("laptop", 1, by(laptop, change_file_to_json(unstamped))),
+                          ContainsSubstring("its stamp is not its writer's"));
+        CHECK_NOTHROW(gate.change_file("laptop", 1, by(laptop, stamped(file, laptop))));
+    }
 
     SECTION("snapshots")
     {
@@ -983,6 +1009,7 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
         snapshot.library = k_library;
         snapshot.machine = "laptop";
         snapshot.files = {{"church", 2}};
+        snapshot.stamps = {{"church", seventhslide::sync::stamp_file(f.church.key, k_library, "church", 2)}};
         CHECK(gate.snapshot({"laptop", 2}, by(laptop, snapshot_index_to_json(snapshot))).machine
               == "laptop");
         CHECK_THROWS_WITH(gate.snapshot({"laptop", 3}, by(laptop, snapshot_index_to_json(snapshot))),
@@ -993,6 +1020,41 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
         unknown.files = {{"church", 2}, {"ghost", 1'000'000}};
         CHECK_THROWS_AS(gate.snapshot({"laptop", 1'000'002}, by(laptop, snapshot_index_to_json(unknown))),
                         seventhslide::sync::NotYet);
+        // Each count is the word of the computer whose files it counts: not
+        // past the file it stamped, nor stamped by another, nor unstamped.
+        const auto refused = ContainsSubstring("did not stamp them");
+        auto inflated = snapshot;
+        inflated.files = {{"church", 1'000'000}};
+        CHECK_THROWS_WITH(gate.snapshot({"laptop", 1'000'000}, by(laptop, snapshot_index_to_json(inflated))), refused);
+        auto borrowed = snapshot;
+        borrowed.stamps = {{"church", seventhslide::sync::stamp_file(laptop.key, k_library, "church", 2)}};
+        CHECK_THROWS_WITH(gate.snapshot({"laptop", 2}, by(laptop, snapshot_index_to_json(borrowed))), refused);
+        auto unstamped = snapshot;
+        unstamped.stamps.clear();
+        CHECK_THROWS_WITH(gate.snapshot({"laptop", 2}, by(laptop, snapshot_index_to_json(unstamped))), refused);
+        // Of its own files, whatever its writer stamps: as it may delete them.
+        auto own = snapshot;
+        own.files["laptop"] = 1'000'000;
+        own.stamps["laptop"] = seventhslide::sync::stamp_file(laptop.key, k_library, "laptop", 1'000'000);
+        CHECK_NOTHROW(gate.snapshot({"laptop", 1'000'002}, by(laptop, snapshot_index_to_json(own))));
+        // Of a computer whose joining was refused, by the key it joined with.
+        const auto turned = who("turned");
+        seventhslide::sync::Invite forged;
+        forged.library = k_library;
+        forged.expires = k_expires;
+        forged.id = "0000000000000000";
+        forged.founding = f.members().founding;
+        MemberLog(f.store, turned, k_library)
+            .join(read_invite(seventhslide::sync::invite_code(forged, SigningKey::generate())));
+        const Gate later_gate(f.members());
+        REQUIRE(later_gate.members().find("turned") == nullptr);
+        auto of_refused = snapshot;
+        of_refused.files["turned"] = 3;
+        of_refused.stamps["turned"] = seventhslide::sync::stamp_file(turned.key, k_library, "turned", 3);
+        CHECK_NOTHROW(later_gate.snapshot({"laptop", 5}, by(laptop, snapshot_index_to_json(of_refused))));
+        of_refused.stamps["turned"] = seventhslide::sync::stamp_file(laptop.key, k_library, "turned", 3);
+        CHECK_THROWS_WITH(later_gate.snapshot({"laptop", 5}, by(laptop, snapshot_index_to_json(of_refused))),
+                          refused);
         snapshot.machine = "pew";
         CHECK_THROWS_WITH(gate.snapshot({"pew", 2}, by(pew, snapshot_index_to_json(snapshot))),
                           ContainsSubstring("may not write snapshots"));
@@ -1010,15 +1072,15 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
     SECTION("snapshots' parts")
     {
         using seventhslide::sync::Gate;
-        const std::string part = R"({"format":3,"records":[],"held":[],"media":[]})";
+        const std::string part = R"({"format":4,"records":[],"held":[],"media":[]})";
         const auto sha256 = seventhslide::crypto::sha256_hex(part);
         CHECK_NOTHROW(Gate::snapshot_part(sha256, part));
         CHECK_THROWS_WITH(Gate::snapshot_part(sha256, part + " "), ContainsSubstring("not the part its snapshot names"));
-        const std::string broken = R"({"format":3,"records":[1],"held":[],"media":[]})";
+        const std::string broken = R"({"format":4,"records":[1],"held":[],"media":[]})";
         CHECK_THROWS_WITH(Gate::snapshot_part(seventhslide::crypto::sha256_hex(broken), broken),
                           ContainsSubstring("could not be read"));
         // A later format's, by its hash alone.
-        const std::string later = R"({"format":4,"whatever":"comes"})";
+        const std::string later = R"({"format":5,"whatever":"comes"})";
         CHECK_NOTHROW(Gate::snapshot_part(seventhslide::crypto::sha256_hex(later), later));
     }
     SECTION("the key of a viewer with the admin key writes none of the library")
@@ -1027,15 +1089,14 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
         f.admit(server, Role::Viewer);
         f.log.set_key_holder("server", true, f.admin());
         const Gate after(f.members());
-        file.library = k_library;
         file.machine = "server";
-        file.sequence = 1;
-        CHECK_THROWS_AS(after.change_file("server", 1, by(server, change_file_to_json(file))),
+        CHECK_THROWS_AS(after.change_file("server", 1, by(server, stamped(file, server))),
                         seventhslide::sync::NotYet);
         seventhslide::sync::SnapshotIndex snapshot;
         snapshot.library = k_library;
         snapshot.machine = "server";
         snapshot.files = {{"church", 2}};
+        snapshot.stamps = {{"church", seventhslide::sync::stamp_file(f.church.key, k_library, "church", 2)}};
         CHECK_THROWS_WITH(after.snapshot({"server", 2}, by(server, snapshot_index_to_json(snapshot))),
                           ContainsSubstring("may not write snapshots"));
         // Its own entry still goes: where it is, what it is called.
@@ -1057,13 +1118,7 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
         CHECK_THROWS_WITH(gate.member_entry("usurper", 1, other.read(Numbered::Members, "usurper", 1)),
                           ContainsSubstring("founded already"));
         // Genuine entries are let in, whether or not they count: that is the
-        // list's to resolve, the same everywhere. A join on a forged invite,
-        // a viewer's admin work.
-        MemberLog(other, who("intruder"), k_library)
-            .join(read_invite(seventhslide::sync::invite_code(
-                {k_library, Role::Editor, k_expires, "0000000000000000", {}},
-                SigningKey::generate())));
-        CHECK_NOTHROW(gate.member_entry("intruder", 1, other.read(Numbered::Members, "intruder", 1)));
+        // list's to resolve, the same everywhere. A viewer's admin work.
         MemberLog(other, pew, k_library).set_size_limit(1, f.admin());
         CHECK_NOTHROW(gate.member_entry("pew", 1, other.read(Numbered::Members, "pew", 1)));
         // Not genuine: under another name, signed by another, from nobody known.
@@ -1096,6 +1151,251 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
     }
 }
 
+TEST_CASE("A computer joining lets in no founding but the one its invite names", "[sync][members]")
+{
+    Founded f;
+    const auto invite = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    // The founding entry as stored, by its digest.
+    const auto founding = f.store.read(Numbered::Members, "church", 1);
+    CHECK(invite.invite.founding == seventhslide::crypto::sha256_hex(founding));
+    CHECK(f.members().founding == invite.invite.founding);
+
+    seventhslide::test::TempDir dir;
+    FolderStore laptop(dir.path / "laptop");
+    MemberLog(laptop, who("laptop"), k_library).join(invite);
+    // A computer it joins through founds a library of its own under the
+    // library's uid, under a machine id that comes before any other.
+    FolderStore forged(dir.path / "forged");
+    MemberLog(forged, {"-", "Usurper", SigningKey::generate()}, k_library).found(k_passphrase, k_quick);
+    const auto gate = [&] { return Gate(read_members(laptop, k_library), nullptr, invite.invite.founding); };
+    CHECK_THROWS_WITH(gate().member_entry("-", 1, forged.read(Numbered::Members, "-", 1)),
+                      ContainsSubstring("not the founding this computer's invite names"));
+    // Nor is any let in without an invite to name one.
+    CHECK_THROWS_WITH(Gate(read_members(laptop, k_library), nullptr, std::string()).member_entry("church", 1, founding),
+                      ContainsSubstring("not the founding"));
+    // The church's entries come, each through the gate as the list stands.
+    for (const auto& machine : f.store.machines(Numbered::Members)) {
+        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
+            const auto text = f.store.read(Numbered::Members, machine, n);
+            REQUIRE_NOTHROW(gate().member_entry(machine, n, text));
+            laptop.write(Numbered::Members, machine, n, text);
+        }
+    }
+    const auto list = read_members(laptop, k_library);
+    INFO(describe(list));
+    REQUIRE(list.founded());
+    CHECK(*list.admin == f.admin().public_key());
+    REQUIRE(list.find("church") != nullptr);
+    CHECK(list.find("church")->founded);
+    CHECK(list.find("-") == nullptr);
+    REQUIRE(list.find("laptop") != nullptr);
+    CHECK_FALSE(list.find("laptop")->removed);
+    CHECK_THROWS_WITH(gate().member_entry("-", 1, forged.read(Numbered::Members, "-", 1)),
+                      ContainsSubstring("founded already"));
+}
+
+TEST_CASE("A member list entry is of a size an honest one is, and a computer joins by an invite the list's admin "
+          "key signed",
+          "[sync][members]")
+{
+    Founded f;
+    const auto pew = who("pew");
+    f.admit(pew, Role::Viewer);
+    const Gate gate(f.members());
+    seventhslide::test::TempDir dir;
+    FolderStore other(dir.path / "other");
+
+    // A viewer names itself, with its picture.
+    const auto named = [&](const std::string& name, const std::string& image) {
+        json body{{"format", seventhslide::sync::k_member_format},
+                  {"library", k_library},
+                  {"machine", "pew"},
+                  {"sequence", 2},
+                  {"seen", seen_in(f.store, "pew")},
+                  {"time", "2026-01-01T00:00:00Z"},
+                  {"kind", "name"},
+                  {"name", name}};
+        if (!image.empty()) {
+            body["picture"] = {{"image", image}};
+        }
+        return seal(body, {{k_signed_as_computer, &pew.key}});
+    };
+    CHECK_NOTHROW(gate.member_entry("pew", 2, named("Pew", {})));
+    CHECK_NOTHROW(gate.member_entry("pew", 2, named("Pew", std::string(seventhslide::sync::k_largest_picture, 'A'))));
+    const auto too_large = ContainsSubstring("larger than any is");
+    CHECK_THROWS_WITH(gate.member_entry("pew", 2, named(std::string(1024 * 1024, 'a'), {})), too_large);
+    CHECK_THROWS_WITH(gate.member_entry("pew", 2, named("Pew", std::string(seventhslide::sync::k_largest_name_entry, 'A'))),
+                      too_large);
+    CHECK_THROWS_WITH(gate.member_entry("pew", 2, named(std::string(seventhslide::sync::k_longest_computer_name + 1, 'a'), {})),
+                      ContainsSubstring("no name a computer may go by"));
+    // Any other entry has room for what an honest one says, and no more.
+    write_entry(other, pew, 2, seen_in(f.store, "pew"), "addresses",
+                {{"addresses", json::array()}, {"pad", std::string(seventhslide::sync::k_largest_member_entry, 'a')}}, {});
+    CHECK_THROWS_WITH(gate.member_entry("pew", 2, other.read(Numbered::Members, "pew", 2)), too_large);
+    // Nor is one written here that no other computer would take.
+    CHECK_THROWS(MemberLog(f.store, pew, k_library)
+                     .rename("Pew", {{}, {}, std::string(seventhslide::sync::k_largest_name_entry, 'A')}));
+
+    // Joining under a new machine id: by an invite the list's admin key
+    // signed, that the entry proves it holds.
+    MemberLog(other, who("good"), k_library).join(read_invite(f.log.invite(Role::Editor, k_expires, f.admin())));
+    CHECK_NOTHROW(gate.member_entry("good", 1, other.read(Numbered::Members, "good", 1)));
+    // By one no admin key of the list's signed: not yet, as a password
+    // changed may be on its way.
+    seventhslide::sync::Invite forged;
+    forged.library = k_library;
+    forged.expires = k_expires;
+    forged.id = "0000000000000000";
+    forged.founding = f.members().founding;
+    MemberLog(other, who("forger"), k_library)
+        .join(read_invite(seventhslide::sync::invite_code(forged, SigningKey::generate())));
+    CHECK_THROWS_AS(gate.member_entry("forger", 1, other.read(Numbered::Members, "forger", 1)),
+                    seventhslide::sync::NotYet);
+    // Without proof of holding it, or an invite at all: refused.
+    const auto cheat = who("cheat");
+    const auto real = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    const auto one_time = SigningKey::generate();
+    const json computer{{"machine", "cheat"}, {"key", cheat.key.public_key().base64()}};
+    write_entry(other, cheat, 1, json::object(), "join", {{"computer", computer}, {"invite", real.sealed}},
+                {{seventhslide::sync::k_signed_as_invite, &one_time}});
+    CHECK_THROWS_WITH(gate.member_entry("cheat", 1, other.read(Numbered::Members, "cheat", 1)),
+                      ContainsSubstring("does not prove it holds an invite"));
+    write_entry(other, cheat, 2, json::object(), "join", {{"computer", computer}, {"invite", "none"}}, {});
+    CHECK_THROWS_WITH(gate.member_entry("cheat", 2, other.read(Numbered::Members, "cheat", 2)),
+                      ContainsSubstring("could not be read"));
+    // Moving from a machine id that is not its computer's: not yet.
+    const auto mover = who("mover");
+    write_entry(other, mover, 1, json::object(), "move",
+                {{"computer", {{"machine", "mover"}, {"key", mover.key.public_key().base64()}}},
+                 {"from", "pew"},
+                 {"files_kept", 0}},
+                {});
+    CHECK_THROWS_AS(gate.member_entry("mover", 1, other.read(Numbered::Members, "mover", 1)),
+                    seventhslide::sync::NotYet);
+    write_entry(other, again_as(pew, "pew-2"), 1, json::object(), "move",
+                {{"computer", {{"machine", "pew-2"}, {"key", pew.key.public_key().base64()}}},
+                 {"from", "pew"},
+                 {"files_kept", 0}},
+                {});
+    CHECK_NOTHROW(gate.member_entry("pew-2", 1, other.read(Numbered::Members, "pew-2", 1)));
+}
+
+namespace {
+
+/// A store of member list entries held in memory, each read counted: one
+/// entries are written to by the thousand without a disk.
+class EntryStore final : public seventhslide::sync::SyncStore {
+public:
+    int member_reads = 0;
+
+    std::vector<std::string> machines(Numbered kind) override
+    {
+        std::vector<std::string> out;
+        for (const auto& [name, text] : files_) {
+            if (name.kind == kind && (out.empty() || out.back() != name.machine)) {
+                out.push_back(name.machine);
+            }
+        }
+        return out;
+    }
+    std::vector<std::int64_t> sequences(Numbered kind, std::string_view machine) override
+    {
+        std::vector<std::int64_t> out;
+        for (const auto& [name, text] : files_) {
+            if (name.kind == kind && name.machine == machine) {
+                out.push_back(name.sequence);
+            }
+        }
+        return out;
+    }
+    std::string read(Numbered kind, std::string_view machine, std::int64_t sequence) override
+    {
+        member_reads += kind == Numbered::Members ? 1 : 0;
+        return files_.at({kind, std::string(machine), sequence});
+    }
+    void write(Numbered kind, std::string_view machine, std::int64_t sequence, std::string_view contents) override
+    {
+        files_.emplace(Name{kind, std::string(machine), sequence}, std::string(contents));
+    }
+    void set_aside(Numbered kind, std::string_view machine, std::int64_t sequence) override
+    {
+        files_.erase({kind, std::string(machine), sequence});
+    }
+    void set_aside_snapshot(const seventhslide::sync::SnapshotName&) override {}
+    void drop_changes_through(std::string_view, std::int64_t) override {}
+    std::int64_t dropped_through(std::string_view) override { return 0; }
+    std::vector<seventhslide::sync::SnapshotName> snapshots() override { return {}; }
+    std::string read_snapshot(const seventhslide::sync::SnapshotName&) override { throw std::runtime_error("none"); }
+    void write_snapshot(const seventhslide::sync::SnapshotName&, std::string_view) override {}
+    bool remove_snapshot(const seventhslide::sync::SnapshotName&) override { return true; }
+    std::vector<seventhslide::sync::PartFile> parts() override { return {}; }
+    bool keep_part(std::string_view) override { return false; }
+    std::string read_part(std::string_view) override { throw std::runtime_error("none"); }
+    void write_part(std::string_view, std::string_view) override {}
+    bool remove_part(std::string_view, std::filesystem::file_time_type) override { return true; }
+    void set_aside_part(std::string_view) override {}
+    std::vector<std::string> admin_keys() override { return {}; }
+    std::string read_admin_key(std::string_view) override { throw std::runtime_error("none"); }
+    void write_admin_key(std::string_view, std::string_view) override {}
+
+private:
+    struct Name {
+        Numbered kind;
+        std::string machine;
+        std::int64_t sequence = 0;
+        friend auto operator<=>(const Name&, const Name&) = default;
+    };
+    std::map<Name, std::string> files_;
+};
+
+}  // namespace
+
+TEST_CASE("A thousand turns of entries two computers wrote are placed as before, each entry read once",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    EntryStore store;
+    std::int64_t entries = 0;
+    for (const auto& machine : f.store.machines(Numbered::Members)) {
+        for (const auto n : f.store.sequences(Numbered::Members, machine)) {
+            store.write(Numbered::Members, machine, n, f.store.read(Numbered::Members, machine, n));
+            ++entries;
+        }
+    }
+    // Each renames itself having seen the other's last: every entry comes
+    // after one of the other's, the deepest order there is.
+    constexpr int k_turns = 1000;
+    auto church_n = store.sequences(Numbered::Members, "church").back();
+    std::int64_t laptop_n = 1;
+    for (int i = 0; i < k_turns; ++i) {
+        ++church_n;
+        write_entry(store, f.church, church_n, {{"laptop", laptop_n}}, "name",
+                    {{"name", "Church " + std::to_string(i)}}, {});
+        ++laptop_n;
+        write_entry(store, laptop, laptop_n, {{"church", church_n}}, "name",
+                    {{"name", "Laptop " + std::to_string(i)}}, {});
+        entries += 2;
+    }
+    const auto m = read_members(store, k_library);
+    INFO(describe(m));
+    CHECK(m.waiting.empty());
+    CHECK(m.refused.empty());
+    CHECK(m.find("church")->name == "Church " + std::to_string(k_turns - 1));
+    CHECK(m.find("laptop")->name == "Laptop " + std::to_string(k_turns - 1));
+    CHECK(m.heads.at("church") == church_n);
+    CHECK(m.heads.at("laptop") == laptop_n);
+    CHECK(store.member_reads == entries);
+    // One more comes: only it is read, and the list resolved again from
+    // what was read already.
+    write_entry(store, laptop, laptop_n + 1, {{"church", church_n}}, "name", {{"name", "Laptop"}}, {});
+    const auto again = read_members(store, k_library);
+    CHECK(again.find("laptop")->name == "Laptop");
+    CHECK(again.heads.at("laptop") == laptop_n + 1);
+    CHECK(store.member_reads == entries + 1);
+}
+
 TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a snapshot's part", "[sync][members]")
 {
     Founded f;
@@ -1104,9 +1404,10 @@ TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a 
     f.admit(laptop);
     f.admit(pew, Role::Viewer);
     const Gate gate(f.members());
-    // As deep as six hundred kilobytes of brackets go, signed as it is, in
-    // a field no version reads: what no JSON library here would write.
-    const std::string deep = std::string(200000, '[') + std::string(200000, ']');
+    // As deep as forty kilobytes of brackets go (within what an entry may
+    // be), signed as it is, in a field no version reads: what no JSON
+    // library here would write.
+    const std::string deep = std::string(20000, '[') + std::string(20000, ']');
     const auto padded = [&](const json& body) {
         auto text = body.dump();
         text.pop_back();
@@ -1136,12 +1437,13 @@ TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a 
     file.library = k_library;
     file.machine = "laptop";
     file.sequence = 1;
+    file.stamp = seventhslide::sync::stamp_file(laptop.key, k_library, "laptop", 1);
     const auto change = seventhslide::sync::change_file_to_json(file);
     CHECK(gate.change_file("laptop", 1, sealed(change.dump(), laptop.key)).machine == "laptop");
     CHECK_THROWS_WITH(gate.change_file("laptop", 1, sealed(padded(change), laptop.key)),
                       ContainsSubstring("nested too deep"));
 
-    const auto part = padded(json{{"format", 3}, {"records", json::array()}, {"held", json::array()}, {"media", json::array()}});
+    const auto part = padded(json{{"format", 4}, {"records", json::array()}, {"held", json::array()}, {"media", json::array()}});
     CHECK_THROWS_WITH(Gate::snapshot_part(seventhslide::crypto::sha256_hex(part), part),
                       ContainsSubstring("nested too deep"));
 }
@@ -1549,6 +1851,82 @@ TEST_CASE("An invite admits one computer, or two that used it apart", "[sync][me
         CHECK(m.find("second") != nullptr);
         CHECK(m.refused.empty());
     }
+}
+
+TEST_CASE("A copy of a used invite code joins beside its first computer, until a password change made apart from "
+          "it cancels it",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto invite = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    MemberLog(f.store, laptop, k_library).join(invite);
+    // Whoever kept a copy of the laptop's code writes a join under an id of
+    // its own, saying it saw only what the invite saw.
+    const Identity copy{"-", "copy", SigningKey::generate()};
+    const auto join_by_copy = [&] {
+        write_entry(f.store, copy, 1, json(invite.invite.seen), "join",
+                    {{"computer", {{"machine", "-"}, {"key", copy.key.public_key().base64()}}},
+                     {"invite", invite.sealed}},
+                    {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+    };
+    SECTION("made apart from the first use: on the list beside it, for an admin to remove")
+    {
+        join_by_copy();
+        const auto m = f.members();
+        INFO(describe(m));
+        CHECK(m.find("laptop") != nullptr);
+        CHECK(m.find("-") != nullptr);
+        check_everywhere(f.store);
+    }
+    SECTION("made apart from a password change: cancelled; the join the change saw stands")
+    {
+        const auto changed = f.log.replace_admin("cedars of lebanon", f.admin(), k_quick);
+        join_by_copy();
+        const auto m = f.members();
+        INFO(describe(m));
+        CHECK(m.find("-") == nullptr);
+        CHECK(refused_for(m, "-", "admin key replaced meanwhile"));
+        REQUIRE(m.find("laptop") != nullptr);
+        CHECK_FALSE(m.find("laptop")->removed);
+        CHECK(*m.admin == changed.admin.public_key());
+        check_everywhere(f.store);
+    }
+}
+
+TEST_CASE("Joins written in numbers on an invite whose use they saw let no one in, and make no later entry larger",
+          "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto invite = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    MemberLog(f.store, laptop, k_library).join(invite);
+    REQUIRE(f.members().find("laptop") != nullptr);
+    // The laptop's code, kept: a join under each of many new ids, each a
+    // computer of its own, each having seen the laptop's.
+    const auto seen = seen_in(f.store, "");
+    for (unsigned n = 0; n < 400; ++n) {
+        char machine[33];
+        std::snprintf(machine, sizeof machine, "%032x", n);
+        const Identity junk{machine, "junk", SigningKey::generate()};
+        write_entry(f.store, junk, 1, seen, "join",
+                    {{"computer", {{"machine", junk.machine}, {"key", junk.key.public_key().base64()}}},
+                     {"invite", invite.sealed}},
+                    {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+        CHECK_NOTHROW(Gate(f.members()).member_entry(junk.machine, 1, f.store.read(Numbered::Members, junk.machine, 1)));
+    }
+    const auto m = f.members();
+    INFO(describe(m).substr(0, 2000));
+    CHECK(m.members.size() == 2);
+    CHECK(m.find("laptop") != nullptr);
+    CHECK(m.refused.size() == 400);
+    CHECK(m.heads.size() == 2);
+    // The admin's work goes on: its entries name the two computers alone.
+    const auto before = f.store.sequences(Numbered::Members, "church").back();
+    f.log.remove("laptop", f.admin());
+    const auto entry = f.store.read(Numbered::Members, "church", before + 1);
+    CHECK(entry.size() < 2048);
+    CHECK(f.members().find("laptop")->removed);
 }
 
 TEST_CASE("A computer joining again under a new machine id leaves the one it was on the list under",

@@ -35,12 +35,6 @@
 // go of a file cannot be undone, and one may still be made to count by a file
 // built on it arriving late (``Vouches``).
 //
-// Being apart, and the snapshot taken then, go by the newest snapshot whose
-// counts what else is known bears out (``attested``,
-// ``SyncEngine::newest_attested``); a computer behind one claiming more waits
-// rather than catch up wrongly. Letting old files go, below, still goes by the
-// counts snapshots claim.
-//
 // The snapshot kept is the newest this SeventhSlide can read with all its
 // parts here, and the newest of all when that is another: a computer that
 // cannot read the newest still has one to catch up from. Files are let go of
@@ -109,21 +103,6 @@ struct OldFiles {
                                  std::int64_t counter_here, const std::map<std::string, Progress>& heard,
                                  std::string_view now);
 
-/// Whether ``holds``, the counts of each computer's change files that a
-/// snapshot claims, claim none past what is otherwise known here: the files
-/// the store holds or let go of, those applied here (``applied_here``), and
-/// those a member said over a connection that it applied (``heard``, which
-/// its caller gives only for the members on the list, the snapshot's writer
-/// among them). A count cannot be checked against the files themselves (its
-/// writer may have let go of every one, and so may every computer it
-/// reached), so a snapshot is trusted no further than this
-/// (``SyncEngine::newest_attested``). What remains until counts are checked
-/// where a snapshot comes in: an editor that lies both in its snapshot and in
-/// what it says it applied, or that claims fewer files than it has, is
-/// believed; the copy kept before a library is taken afresh is the safeguard.
-[[nodiscard]] bool attested(SyncStore& store, const std::map<std::string, std::int64_t>& holds,
-                            const std::map<std::string, std::int64_t>& applied_here,
-                            const std::map<std::string, Progress>& heard);
 /// Of the change files a computer applied (``applied_here``, by computer),
 /// how far ``store`` let go of each: no computer reached through this one
 /// gets those from it. Each computer's that it let go of none of is left out.
