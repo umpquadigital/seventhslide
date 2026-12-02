@@ -456,7 +456,7 @@ TEST_CASE("EditHistory: a step that could not be added leaves the gesture withou
 
     h.begin_gesture();
     BrittlePage second{1, doc.pages[1]};
-    BrittlePage::moves_until_throw = 1;  // into the step, but not onto the stack
+    BrittlePage::moves_until_throw = 0;  // the step is built on the stack: its one move fails
     CHECK_THROWS(h.push(second, doc));
     REQUIRE(h.push(doc));
     doc.text = "TITLE";
