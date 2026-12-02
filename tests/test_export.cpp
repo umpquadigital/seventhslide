@@ -24,8 +24,10 @@
 #include <cstdint>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -244,6 +246,30 @@ TEST_CASE("unique_file_name numbers a name already taken", "[export][file_name]"
     CHECK(unique_file_name("Other", ".xml", taken) == "Other.xml");
     CHECK(unique_file_name("Song", ".xml", taken) == "Song 3.xml");
     CHECK(unique_file_name("Folder", "", taken) == "Folder 2");
+}
+
+TEST_CASE("A name found taken as a file is put there is numbered, and the file there kept",
+          "[export][file_name]")
+{
+    using seventhslide::util::NewFile;
+    using seventhslide::util::place_at_free_name;
+    const seventhslide::test::TempDir tmp;
+    // Taken since the folder was looked at (or by a name the folder's file
+    // system holds as the same): not in what was seen.
+    std::ofstream(tmp.path / "Song.xml") << "theirs";
+    std::unordered_set<std::string> seen;
+    const auto put = [&](const std::string& name) {
+        return seventhslide::util::write_new_file_atomically(tmp.path / name, "ours");
+    };
+    CHECK(place_at_free_name(seen, "Song", ".xml", put) == std::optional<std::string>("Song 2.xml"));
+    CHECK(read_file(tmp.path / "Song.xml") == "theirs");
+    CHECK(read_file(tmp.path / "Song 2.xml") == "ours");
+    // Each name tried is taken from then on.
+    CHECK(seen.contains("song.xml"));
+    CHECK(place_at_free_name(seen, "Song", ".xml", put) == std::optional<std::string>("Song 3.xml"));
+    // A step that fails ends it.
+    CHECK_FALSE(place_at_free_name(seen, "Song", ".xml",
+                                   [](const std::string&) { return NewFile::Failed; }));
 }
 
 TEST_CASE("still_frames gives a frame per slide, per image, and none for media",
@@ -466,6 +492,35 @@ TEST_CASE("Export songs as OpenLyrics files that import as the same songs", "[ex
     CHECK(back[0].verse_order == song.verse_order);
     CHECK(seventhslide::parse::labelled_verses(back[0].lyrics)
           == seventhslide::parse::labelled_verses(song.lyrics));
+}
+
+TEST_CASE("Export never writes over a file whose name differs only in case", "[export][app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    // Only a folder that holds names in any case can show it: macOS and
+    // Windows, as they come.
+    const fs::path probe(u8"\u00e9case-probe");
+    std::ofstream(tmp.path / probe) << "x";
+    const bool folds_case = fs::exists(tmp.path / fs::path(u8"\u00c9CASE-PROBE"));
+    fs::remove(tmp.path / probe);
+    if (!folds_case) {
+        SKIP("this folder tells names apart by case");
+    }
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto song = two_verse_song();
+    song.title = "\xC3\x89lan";  // "Élan", in UTF-8
+    const auto id = facade.song_repo()->insert(song);
+    const fs::path theirs(u8"\u00e9lan.xml");
+    std::ofstream(tmp.path / theirs) << "theirs";
+
+    auto& exporter = *facade.exporter();
+    const auto result = wait_for_export(
+        exporter, exporter.exportSongXml({QVariant::fromValue<qint64>(id)}, url_of(tmp.path)));
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    CHECK(read_file(tmp.path / theirs) == "theirs");
+    CHECK(fs::exists(tmp.path / fs::path(u8"\u00c9lan 2.xml")));
 }
 
 TEST_CASE("Export media files under their titles, a folder as a folder", "[export][app]")

@@ -476,4 +476,18 @@ void remove_old_temps(const std::filesystem::path& dir, std::chrono::seconds age
     });
 }
 
+NewFile move_new_file_durably(const std::filesystem::path& from, const std::filesystem::path& to)
+{
+    if (!sync_path(from)) {
+        return NewFile::Failed;
+    }
+    const auto placed = detail::place_new_file(from, to);
+#if !defined(_WIN32)
+    if (placed == NewFile::Written) {
+        sync_folder_of(to);
+    }
+#endif
+    return placed;
+}
+
 }  // namespace seventhslide::util

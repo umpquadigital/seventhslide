@@ -118,7 +118,8 @@ private:
               + ".part");
 }
 
-/// What ``dir`` already holds, by lower-case name, for ``unique_file_name``.
+/// What ``dir`` already holds, by lower-case name, for ``unique_file_name``
+/// and ``place_at_free_name``: a first guess at the names taken.
 [[nodiscard]] std::unordered_set<std::string> names_in(const fs::path& dir)
 {
     std::unordered_set<std::string> taken;
@@ -400,8 +401,11 @@ struct LaidOut {
             return out;
         }
         const auto& song = songs[i];
-        const auto name = claim_name(taken, util::portable_file_name(song.title, "Song"), ".xml");
-        if (util::write_file_atomically(dir / name, parse::write_song_xml(song, created_in))) {
+        const auto xml = parse::write_song_xml(song, created_in);
+        const auto name = util::place_at_free_name(
+            taken, util::portable_file_name(song.title, "Song"), ".xml",
+            [&](const std::string& n) { return util::write_new_file_atomically(dir / n, xml); });
+        if (name) {
             ++out.count;
         } else {
             out.errors.push_back(ExportController::tr("%1: could not be written")
@@ -425,25 +429,28 @@ struct SheetsJob {
     bool separate = false;
 };
 
-/// Write ``sheets`` as one PDF at ``file``, titled ``title``: painted in
-/// memory, then saved whole (``util::write_file_atomically``). ``song_done``
-/// as ``write_song_sheets_pdf`` takes it. False with nothing left behind when
-/// it could not be written or was stopped.
-[[nodiscard]] bool write_sheets_file(const fs::path& file,
-                                     const std::vector<build::SongSheet>& sheets,
-                                     PreviewResources& previews,
-                                     const QPageSize& paper,
-                                     const QString& title,
-                                     const std::function<bool(std::size_t)>& song_done)
+/// ``sheets`` as one PDF, titled ``title``, painted in memory. ``song_done``
+/// as ``write_song_sheets_pdf`` takes it. Nullopt when it could not be
+/// painted or was stopped.
+[[nodiscard]] std::optional<QByteArray> paint_sheets(const std::vector<build::SongSheet>& sheets,
+                                                     PreviewResources& previews,
+                                                     const QPageSize& paper,
+                                                     const QString& title,
+                                                     const std::function<bool(std::size_t)>& song_done)
 {
     QByteArray bytes;
     QBuffer out(&bytes);
     if (!out.open(QIODevice::WriteOnly)
         || !write_song_sheets_pdf(out, sheets, previews.measurer(), paper, title, song_done)) {
-        return false;
+        return std::nullopt;
     }
     out.close();
-    return util::write_file_atomically(file, std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
+    return bytes;
+}
+
+[[nodiscard]] std::string_view bytes_of(const QByteArray& bytes)
+{
+    return {bytes.constData(), static_cast<std::size_t>(bytes.size())};
 }
 
 /// Worker thread.
@@ -467,7 +474,9 @@ struct SheetsJob {
             progress.report(static_cast<double>(done) / total);
             return !progress.stopped();
         };
-        if (write_sheets_file(job.target, sheets, previews, job.paper, title, song_done)) {
+        // The file chosen to save as: saved whole, over the one there.
+        const auto pdf = paint_sheets(sheets, previews, job.paper, title, song_done);
+        if (pdf && util::write_file_atomically(job.target, bytes_of(*pdf))) {
             out.count = static_cast<int>(sheets.size());
         } else if (progress.stopped()) {
             out.stopped = true;
@@ -484,9 +493,16 @@ struct SheetsJob {
             return out;
         }
         const auto& sheet = sheets[i];
-        const auto name = claim_name(taken, util::portable_file_name(sheet.title, "Song"), ".pdf");
-        if (write_sheets_file(job.target / name, {sheet}, previews, job.paper,
-                              QString::fromStdString(sheet.title), {})) {
+        const auto pdf = paint_sheets({sheet}, previews, job.paper,
+                                      QString::fromStdString(sheet.title), {});
+        const auto name =
+            pdf ? util::place_at_free_name(taken, util::portable_file_name(sheet.title, "Song"), ".pdf",
+                                           [&](const std::string& n) {
+                                               return util::write_new_file_atomically(job.target / n,
+                                                                                      bytes_of(*pdf));
+                                           })
+                : std::nullopt;
+        if (name) {
             ++out.count;
         } else {
             out.errors.push_back(ExportController::tr("%1: could not be written")
@@ -559,14 +575,22 @@ public:
             }
         }
         for (const auto& sub : folder.folders) {
-            const auto sub_dir = dir / claim_name(taken, util::portable_file_name(sub.name, "Folder"), "");
-            std::error_code ec;
-            if (!fs::create_directory(sub_dir, ec) && ec) {
+            // A folder of its own, made new: never one that is there already.
+            const auto made = util::place_at_free_name(
+                taken, util::portable_file_name(sub.name, "Folder"), "", [&](const std::string& n) {
+                    std::error_code ec;
+                    if (fs::create_directory(dir / n, ec)) {
+                        return util::NewFile::Written;
+                    }
+                    return !ec || fs::exists(dir / n, ec) ? util::NewFile::There
+                                                          : util::NewFile::Failed;
+                });
+            if (!made) {
                 out_.errors.push_back(ExportController::tr("%1: the folder could not be made")
                                           .arg(QString::fromStdString(sub.name)));
                 continue;
             }
-            if (!copy_into(sub_dir, sub)) {
+            if (!copy_into(dir / *made, sub)) {
                 return false;
             }
         }
@@ -604,9 +628,12 @@ private:
         case util::CopyOutcome::Copied:
             break;
         }
-        const auto name = claim_name(taken, media_file_stem(file), file.extension);
-        fs::rename(staged, dir / name, ec);
-        if (ec) {
+        // Under the first name free when it is put there, whatever has
+        // come into the folder while it copied.
+        const auto name = util::place_at_free_name(
+            taken, media_file_stem(file), file.extension,
+            [&](const std::string& n) { return util::move_new_file_durably(staged, dir / n); });
+        if (!name) {
             fs::remove(staged, ec);
             out_.errors.push_back(ExportController::tr("%1: could not be saved").arg(title));
             return true;
