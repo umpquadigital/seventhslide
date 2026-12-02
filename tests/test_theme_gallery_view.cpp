@@ -126,6 +126,84 @@ TEST_CASE("Theme gallery view leads the unfiltered list with the Inherit tiles",
     CHECK(!g.ids("items").startsWith(QLatin1Char(',')));
 }
 
+TEST_CASE("Theme gallery view narrows to every tag picked in its tag menu", "[ui][gallery]")
+{
+    using seventhslide::test::centre_of;
+    using seventhslide::test::visible_text_under;
+    GalleryWindow g;
+    auto* window = qobject_cast<QQuickWindow*>(g.window);
+    REQUIRE(window != nullptr);
+    QTest::qWait(50);
+    const auto toggle = [&](const char* tag) {
+        REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QString::fromLatin1(tag))));
+    };
+
+    // The menu lists each tag with how many themes carry it.
+    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleFilterMenu"));
+    QTest::qWait(30);
+    QObject* menu = g.view->findChild<QObject*>(QStringLiteral("themeTagMenu"));
+    REQUIRE(menu != nullptr);
+    REQUIRE(g.view->property("menuOpen").toBool());
+    CHECK(g.view->property("searchFocused").toBool());
+    auto* list = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuList")));
+    REQUIRE(list != nullptr);
+    QQuickItem* live = visible_text_under(list, QStringLiteral("live"));
+    REQUIRE(live != nullptr);
+    CHECK(visible_text_under(list, QStringLiteral("2")) != nullptr);
+
+    // A tag picked narrows the cards, leaves the list for a chip and keeps
+    // the menu open; a second narrows to the themes with both.
+    seventhslide::test::click(window, centre_of(live));
+    QTest::qWait(30);
+    CHECK(g.view->property("filterTags").toStringList() == QStringList{QStringLiteral("live")});
+    CHECK(g.ids("matches") == QStringLiteral("b,a"));
+    CHECK(g.view->property("menuOpen").toBool());
+    auto* chips = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuChips")));
+    REQUIRE(chips != nullptr);
+    CHECK(visible_text_under(chips, QStringLiteral("live")) != nullptr);
+    CHECK(visible_text_under(list, QStringLiteral("live")) == nullptr);
+    toggle("STAGE");  // any case: as the catalog spells it
+    CHECK(g.view->property("filterTags").toStringList()
+          == (QStringList{QStringLiteral("live"), QStringLiteral("stage")}));
+    CHECK(g.ids("matches") == QStringLiteral("a"));
+    CHECK(g.view->property("filtered").toBool());
+    QTest::qWait(30);
+    CHECK(visible_text_under(window->contentItem(), QStringLiteral("2 tags")) != nullptr);
+    // A tag no theme carries is not narrowed to.
+    toggle("nowhere");
+    CHECK(g.view->property("filterTags").toStringList().size() == 2);
+
+    // Defaults only follows the tags in the same menu, and leaves it open.
+    toggle("live");
+    toggle("stage");
+    QTest::qWait(30);
+    QQuickItem* defaults =visible_text_under(window->contentItem(), QStringLiteral("Defaults only"));
+    REQUIRE(defaults != nullptr);
+    CHECK(defaults->mapToScene(QPointF(0, 0)).y() > list->mapToScene(QPointF(0, 0)).y());
+    seventhslide::test::click(window, centre_of(defaults));
+    QTest::qWait(30);
+    CHECK(g.view->property("defaultsOnly").toBool());
+    CHECK(g.view->property("menuOpen").toBool());
+    CHECK(g.ids("matches") == QStringLiteral("c"));
+    g.view->setProperty("defaultsOnly", false);
+    toggle("live");
+    toggle("stage");
+
+    // Picking one again drops it; reset drops them all.
+    toggle("live");
+    CHECK(g.view->property("filterTags").toStringList() == QStringList{QStringLiteral("stage")});
+    REQUIRE(QMetaObject::invokeMethod(g.view, "reset"));
+    CHECK(g.view->property("filterTags").toStringList().isEmpty());
+    CHECK(g.ids("matches") == QStringLiteral("b,a,c"));
+
+    // A tag no theme carries any more is no longer narrowed to.
+    toggle("stage");
+    g.view->setProperty("themes", QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("a")},
+                                                           {QStringLiteral("name"), QStringLiteral("Beta")},
+                                                           {QStringLiteral("tags"), QVariantList{}}}});
+    CHECK(g.view->property("filterTags").toStringList().isEmpty());
+}
+
 TEST_CASE("Theme gallery view keeps its card list while only the selection moves", "[ui][gallery]")
 {
     // The Repeater rebuilds every card when its model changes identity, so the
@@ -135,7 +213,7 @@ TEST_CASE("Theme gallery view keeps its card list while only the selection moves
     g.view->setProperty("selectedId", QStringLiteral("a"));
     CHECK(g.call_bool("stillHeld"));
 
-    g.view->setProperty("sortAsc", false);
+    REQUIRE(QMetaObject::invokeMethod(g.view, "toggleTag", Q_ARG(QVariant, QStringLiteral("live"))));
     CHECK(!g.call_bool("stillHeld"));
 }
 

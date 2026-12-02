@@ -7,12 +7,13 @@ import SeventhSlide
 import "../js/ThemeGallery.js" as ThemeGallery
 import "../js/ThemeMap.js" as ThemeMap
 
-// A scrolling gallery of theme cards: a search field fused with a filter
-// button (tags, sort, defaults only) over a dark well of same-size cards, each
-// a preview over its name. The Output window's theme library pages and the
-// theme picker both show this; ThemeGallery.js holds the browsing rules.
+// A scrolling gallery of theme cards, by name: a search field fused with a
+// tag button (TagFilterMenu, then defaults only) over a dark well of
+// same-size cards, each a preview over its name. The Output window's theme
+// library pages and the theme picker both show this; ThemeGallery.js holds
+// the browsing rules.
 //
-// The view owns how the owner's themes are browsed (query, sort, tag filter,
+// The view owns how the owner's themes are browsed (query, tags narrowed to,
 // its menus). The owner supplies the themes and the category defaults and owns
 // the selection: a click emits ``picked``, a double click ``activated``, and
 // ``selectedId`` is read back. With ``editable``, each card shows under the
@@ -60,11 +61,9 @@ Item {
 
     // --- Browsing ---
     property string searchText: ""
-    property string sortKey: "name" // name | added
-    property bool sortAsc: true
     property bool defaultsOnly: false
-    property string tagFilter: ""
-    property string tagSearch: ""
+    /// The tags the gallery narrows to: the themes with every one. None, all.
+    property var filterTags: []
 
     /// The output's canvas, width over height: the cards take its shape. Read
     /// again with the themes, which reload when the output is edited.
@@ -76,9 +75,9 @@ Item {
     }
 
     readonly property bool menuOpen: filterMenu.visible
-    readonly property bool searchFocused: search.inputFocused || tagSearchField.activeFocus
+    readonly property bool searchFocused: search.inputFocused || filterMenu.searchFocused
     readonly property bool filtered: view.searchText.trim().length > 0
-                                     || view.tagFilter.length > 0
+                                     || view.filterTags.length > 0
                                      || view.defaultsOnly
     /// The well bar's count: how many there are, or "1 of 3" while
     /// searching or filtering.
@@ -86,17 +85,16 @@ Item {
             ? qsTr("%1 of %2").arg(view.matches.length).arg(view.themes.length)
             : String(view.themes.length)
 
-    /// Search and filter cleared, scrolled to the top; sort is kept.
+    /// Search and tags cleared, scrolled to the top.
     function reset() {
         view.searchText = ""
-        view.tagFilter = ""
+        view.filterTags = []
         grid.contentY = 0
         view.closeMenus()
     }
 
     function closeMenus() {
         filterMenu.close()
-        view.tagSearch = ""
         view.menusClosed()
     }
 
@@ -104,19 +102,24 @@ Item {
         search.blur()
     }
 
-    function toggleFilterMenu(field) {
-        if (filterMenu.visible) {
-            filterMenu.close()
-            return
-        }
-        filterMenu.anchorItem = field.filterButton
-        filterMenu.openAt()
+    function toggleFilterMenu() {
+        filterMenu.toggle()
     }
 
-    function setTagFilter(tag) {
-        view.tagFilter = String(tag || "")
-        view.tagSearch = ""
-        filterMenu.close()
+    /// Narrow to tag ``name`` too, or no longer. Only a tag in use is
+    /// narrowed to, as the catalog spells it: one no theme carries would
+    /// show nothing.
+    function toggleTag(name) {
+        const lower = String(name).toLowerCase()
+        if (view.filterTags.some(function (t) { return t.toLowerCase() === lower })) {
+            view.filterTags = view.filterTags.filter(function (t) {
+                return t.toLowerCase() !== lower
+            })
+            return
+        }
+        const inUse = view.tagCatalog.find(function (t) { return t.name.toLowerCase() === lower })
+        if (inUse)
+            view.filterTags = view.filterTags.concat([inUse.name])
     }
 
     // Each list is a property, computed once per change of what it reads and
@@ -131,11 +134,9 @@ Item {
     })
     readonly property var matches: ThemeGallery.filterAndSort(view.themes, {
         query: view.searchText,
-        tagFilter: view.tagFilter,
+        filterTags: view.filterTags,
         defaultsOnly: view.defaultsOnly,
         defaultIds: view._defaultIds,
-        sortKey: view.sortKey,
-        sortAsc: view.sortAsc,
         tagsOf: view.tagsOf
     })
     readonly property var items: (view.inheritTiles.length && !view.filtered)
@@ -146,9 +147,16 @@ Item {
                                               caption: String(tile.caption || "") }
                                  }).concat(view.matches)
                                  : view.matches
+    /// The tags in use, each with how many themes carry it ({name, count}).
     readonly property var tagCatalog: ThemeGallery.tagCatalog(view.themes, view.tagsOf)
-    readonly property var tagMenuItems: ThemeGallery.tagMenuItems(view.tagCatalog, view.tagSearch,
-                                                                  qsTr("All tags"))
+    // A tag no theme carries any more is no longer narrowed to.
+    onTagCatalogChanged: {
+        const kept = view.filterTags.filter(function (name) {
+            return view.tagCatalog.some(function (t) { return t.name === name })
+        })
+        if (kept.length !== view.filterTags.length)
+            view.filterTags = kept
+    }
 
     /// Tags for a card through the stored rule (theme::normalize_theme_tags).
     function tagsOf(theme) {
@@ -208,11 +216,11 @@ Item {
                 id: search
                 implicitWidth: 220
                 text: view.searchText
-                filtering: view.tagFilter.length > 0 || view.defaultsOnly
-                filterLabel: view.tagFilter
+                filtering: view.filterTags.length > 0 || view.defaultsOnly
+                filterLabel: filterMenu.summary
                 onEdited: function (v) { view.searchText = v }
                 onEscaped: view.searchEscaped()
-                onFilterClicked: view.toggleFilterMenu(search)
+                onFilterClicked: view.toggleFilterMenu()
             }
             Item { Layout.fillWidth: true }
             Row {
@@ -468,75 +476,22 @@ Item {
         }
     }
 
-    // Tags, sort and defaults only, from the filter button.
-    AppMenu {
+    // The tags, from the search field's tag button, then defaults only.
+    TagFilterMenu {
         id: filterMenu
-        alignRight: true
-        keepAnchorClear: true
-        minWidth: 220
-        onClosed: view.tagSearch = ""
+        objectName: "themeTagMenu"
+        anchorItem: search.filterButton
+        tags: view.tagCatalog
+        picked: view.filterTags
+        emptyDetail: qsTr("Tag a theme where you edit it.")
+        onToggled: function (name) { view.toggleTag(name) }
 
-        MenuHeading { text: qsTr("Tags") }
-        Item {
-            visible: view.tagCatalog.length > 8
-            width: parent ? parent.width : 0
-            height: 34
-            DialogField {
-                id: tagSearchField
-                anchors.fill: parent
-                anchors.margins: 4
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                placeholder: qsTr("Find a tag…")
-                text: view.tagSearch
-                onEdited: function (v) { view.tagSearch = v }
-            }
-        }
-        Repeater {
-            model: view.tagMenuItems
-            delegate: MenuItemRow {
-                required property var modelData
-                checkable: true
-                checked: modelData.tag === view.tagFilter
-                label: modelData.label
-                onTriggered: view.setTagFilter(modelData.tag)
-            }
-        }
-        MenuItemRow {
-            visible: view.tagMenuItems.length === 0
-            enabled: false
-            label: qsTr("No matching tags")
-        }
-        MenuRule {}
-        MenuHeading { text: qsTr("Sort") }
-        Repeater {
-            model: [
-                { key: "name", asc: true, label: qsTr("Name, A to Z") },
-                { key: "name", asc: false, label: qsTr("Name, Z to A") },
-                { key: "added", asc: false, label: qsTr("Newest first") },
-                { key: "added", asc: true, label: qsTr("Oldest first") }
-            ]
-            delegate: MenuItemRow {
-                required property var modelData
-                checkable: true
-                checked: view.sortKey === modelData.key && view.sortAsc === modelData.asc
-                label: modelData.label
-                onTriggered: {
-                    view.sortKey = modelData.key
-                    view.sortAsc = modelData.asc
-                    filterMenu.close()
-                }
-            }
-        }
         MenuRule {}
         MenuItemRow {
             checkable: true
             checked: view.defaultsOnly
             label: qsTr("Defaults only")
-            onTriggered: {
-                view.defaultsOnly = !view.defaultsOnly
-                filterMenu.close()
-            }
+            onTriggered: view.defaultsOnly = !view.defaultsOnly
         }
     }
 }

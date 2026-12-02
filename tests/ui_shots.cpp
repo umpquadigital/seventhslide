@@ -1019,7 +1019,9 @@ std::vector<Scene> scenes()
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
                      call(dialog, "toggleTagMenu");
-                     set(dialog, "tagSearch", QStringLiteral("ve"));
+                     QObject* menu = dialog->findChild<QObject*>(QStringLiteral("serviceTagMenu"));
+                     REQUIRE(menu != nullptr);
+                     set(menu, "search", QStringLiteral("ve"));
                  }});
     // Two tags picked: the services with both, the menu open on their chips.
     s.push_back({"service_picker_two_tags", [](F& facade, OperatorUi& ui, const L&) {
@@ -1078,8 +1080,10 @@ std::vector<Scene> scenes()
                          call(state, "toggleTag", QString::fromLatin1(name));
                      }
                      call(dialog, "toggleTagMenu");
-                     call(dialog, "stepTagCursor", 1);
-                     call(dialog, "stepTagCursor", 4);
+                     QObject* menu = dialog->findChild<QObject*>(QStringLiteral("serviceTagMenu"));
+                     REQUIRE(menu != nullptr);
+                     call(menu, "step", 1);
+                     call(menu, "step", 4);
                  }});
     s.push_back({"service_picker_empty", [](F& facade, OperatorUi& ui, const L& lib) {
                      REQUIRE(facade.library()->deleteService(lib.service).isEmpty());
@@ -1797,6 +1801,17 @@ std::vector<Scene> scenes()
                                                            - QPoint(0, 40));
                      }});
     }
+    // The song gallery's tag menu, one tag picked: its chip, the rest with
+    // their counts, then Defaults only.
+    s.push_back({"output_song_gallery_tag_menu", [](F& facade, OperatorUi& ui, const L&) {
+                     add_tagged_themes(facade, "song");
+                     QObject* dialog = component(ui, "OutputEditDialog");
+                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("song"));
+                     Shooter::settle(*ui.window());
+                     QQuickItem* gallery = drawn_component(dialog, "OutputThemeGallery");
+                     call(gallery, "toggleTag", QStringLiteral("hymn"));
+                     call(gallery, "toggleFilterMenu");
+                 }});
     // The output's icon picker, open: the outputs' glyphs.
     s.push_back({"output_icons", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = component(ui, "OutputEditDialog");
@@ -2767,6 +2782,35 @@ std::vector<Scene> scenes()
                          map, "openPicker", Q_ARG(QVariant, QString::fromStdString(out.id)),
                          Q_ARG(QVariant, QString::fromStdString(out.name)),
                          Q_ARG(QVariant, QVariant(slot))));
+                 }});
+    // The theme picker's tag menu, as the song editor opens the picker,
+    // one tag picked.
+    s.push_back({"theme_picker_tag_menu", [](F& facade, OperatorUi& ui, const L&) {
+                     add_tagged_themes(facade, "song");
+                     QObject* song = component(ui, "SongEditDialog");
+                     const auto id = facade.serviceItems()->data(
+                         facade.serviceItems()->index(0, 0),
+                         seventhslide::app::ServiceItemModel::ItemIdRole);
+                     call(song, "openItem", id);
+                     set(song, "tab", QStringLiteral("themes"));
+                     QObject* map = nullptr;
+                     for (QObject* o : song->findChildren<QObject*>()) {
+                         if (QByteArray(o->metaObject()->className()).startsWith("ThemeMapEditor_QMLTYPE"))
+                             map = o;
+                     }
+                     REQUIRE(map != nullptr);
+                     const auto& out = facade.session().outputs().front();
+                     const QVariantMap slot{{QStringLiteral("category"), QStringLiteral("song")},
+                                            {QStringLiteral("field"), QStringLiteral("theme")},
+                                            {QStringLiteral("kind"), QStringLiteral("song")}};
+                     REQUIRE(QMetaObject::invokeMethod(
+                         map, "openPicker", Q_ARG(QVariant, QString::fromStdString(out.id)),
+                         Q_ARG(QVariant, QString::fromStdString(out.name)),
+                         Q_ARG(QVariant, QVariant(slot))));
+                     Shooter::settle(*ui.window());
+                     QQuickItem* gallery = drawn_component(static_cast<QObject*>(ui.window()->contentItem()), "ThemeGalleryView");
+                     call(gallery, "toggleTag", QStringLiteral("hymn"));
+                     call(gallery, "toggleFilterMenu");
                  }});
     // Insert › Image in the slide editor, over a document.
     s.push_back({"image_picker", [mock_deck](F& facade, OperatorUi& ui, const L&) {

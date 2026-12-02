@@ -198,6 +198,7 @@ qt_add_qml_module(seventhslide_ui
         controls/StatusBadge.qml
         controls/TagChip.qml
         controls/TagField.qml
+        controls/TagFilterMenu.qml
         controls/WellPane.qml
         controls/WindowShell.qml
         dialogs/ThemeGalleryView.qml
