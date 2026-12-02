@@ -43,9 +43,11 @@
 #include <QPoint>
 #include <QSet>
 #include <QQuickItem>
+#include <QQuickTextDocument>
 #include <QQuickWindow>
 #include <QStringList>
 #include <QTest>
+#include <QTextDocument>
 #include <QUrl>
 #include <QtQml/qqmlextensionplugin.h>
 
@@ -1546,6 +1548,104 @@ TEST_CASE("The song editor renumbers and retypes verses", "[ui][song-edit]")
     const auto verses = state->property("verses").toList();
     CHECK(verses.at(1).toMap().value(QStringLiteral("content"))
           == verses.at(0).toMap().value(QStringLiteral("content")));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The verse editor shows the words of the verse at the picked place, also
+// when another verse comes to that place: a verse dragged there without being
+// clicked first, or the verse after the picked one when it is removed. What
+// is typed next goes into that verse, and every other verse keeps its words.
+TEST_CASE("A verse moved or removed in the song editor shows its own words to type into",
+          "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Three Verses";
+    song.lyrics = "---[Verse:1]---\nAmazing grace\n---[Verse:2]---\nHow sweet the sound\n"
+                  "---[Verse:3]---\nThat saved a wretch";
+    song.verse_order = "v1 v2 v3";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    const auto open = [&] {
+        REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                          Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    };
+    open();
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    QObject* editor = qml_object(dialog, "SongVerseEditor");
+    REQUIRE(editor != nullptr);
+    auto* text = editor->property("textEdit").value<QObject*>();
+    REQUIRE(text != nullptr);
+    auto* document = text->property("textDocument").value<QQuickTextDocument*>();
+    REQUIRE(document != nullptr);
+
+    const auto call = [&](const char* fn, const QVariant& arg) {
+        REQUIRE(QMetaObject::invokeMethod(state, fn, Q_ARG(QVariant, arg)));
+    };
+    // What the verse editor shows, once it has loaded: its own document's
+    // text, without the holders that keep a chord with no word.
+    const auto shows = [&](const QString& words) {
+        return QTest::qWaitFor([&] {
+            QString shown = document->textDocument()->toPlainText();
+            shown.remove(QChar(0x200B));
+            return !state->property("verseEditorLoading").toBool() && shown == words;
+        }, 5000);
+    };
+    const auto type_at_end = [&](const QString& typed) {
+        REQUIRE(QMetaObject::invokeMethod(text, "insert",
+                                          Q_ARG(int, text->property("length").toInt()),
+                                          Q_ARG(QString, typed)));
+    };
+    const auto picked_chip = [&] {
+        const QStringList order = state->property("orderChips").toStringList();
+        const int at = state->property("selectedOrderIndex").toInt();
+        return at >= 0 && at < order.size() ? order.at(at) : QString();
+    };
+    const auto saved_lyrics = [&] {
+        return facade.library()->getSong(id).value(QStringLiteral("lyrics")).toString();
+    };
+
+    // Verse 2 picked; verse 1 dragged, not clicked, into the place after
+    // verse 2, which is verse 2's place, so the picked place stays the same.
+    call("selectVerse", 1);
+    REQUIRE(shows(QStringLiteral("How sweet the sound")));
+    call("beginVerseOrderDrag", 0);
+    REQUIRE(state->setProperty("verseDropInsert", 2));
+    REQUIRE(QMetaObject::invokeMethod(state, "finishVerseOrderDrag"));
+    REQUIRE(state->property("selectedVerse").toInt() == 1);
+    CHECK(shows(QStringLiteral("Amazing grace")));
+    CHECK(picked_chip() == QStringLiteral("V1"));
+    type_at_end(QStringLiteral("!"));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    CHECK_FALSE(dialog->property("open").toBool());
+    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:1]---\nAmazing grace!\n")));
+    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:2]---\nHow sweet the sound\n")));
+    CHECK_FALSE(saved_lyrics().contains(QStringLiteral("How sweet the sound!")));
+
+    // Verse 2, now first, removed while picked: verse 1 comes to its place.
+    open();
+    call("selectVerse", 0);
+    REQUIRE(shows(QStringLiteral("How sweet the sound")));
+    REQUIRE(QMetaObject::invokeMethod(state, "removeSelectedVerse"));
+    REQUIRE(state->property("selectedVerse").toInt() == 0);
+    CHECK(shows(QStringLiteral("Amazing grace!")));
+    type_at_end(QStringLiteral("!"));
+    // The order no longer plays the removed verse, so the song can be saved.
+    REQUIRE(state->setProperty("orderChips", QVariantList{"V1", "V3"}));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
+    INFO("error: " << state->property("errorText").toString().toStdString());
+    CHECK_FALSE(dialog->property("open").toBool());
+    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:1]---\nAmazing grace!!\n")));
+    CHECK_FALSE(saved_lyrics().contains(QStringLiteral("How sweet the sound")));
+    CHECK(saved_lyrics().contains(QStringLiteral("---[Verse:3]---\nThat saved a wretch")));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
