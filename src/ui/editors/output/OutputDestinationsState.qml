@@ -28,6 +28,11 @@ QtObject {
     property string selectedDestId: ""
     property var ndiRuntime: ({ available: false, version: "", path: "", message: "" })
     property var bmdRuntime: ({ available: false, version: "", path: "", message: "", deviceCount: 0 })
+    /// What each kind of destination is on this computer now
+    /// (session.destinations.types()), read again with the runtimes as the
+    /// editor opens and as the New menu does (``refreshRuntimes``): a runtime
+    /// installed meanwhile shows.
+    property var destTypes: []
     property var bmdDevices: []
     property var bmdModes: []
     property var cameras: []
@@ -164,24 +169,26 @@ QtObject {
     }
 
     function destTypeAvailable(type) {
-        if (!state.session)
-            return type === "display"
-        const raw = state.session.destinations.types() || []
-        for (let i = 0; i < raw.length; ++i) {
-            if (raw[i].type === type)
-                return !!raw[i].available
-        }
-        return type === "display"
+        const info = state.destTypeInfo(type)
+        return info ? !!info.available : type === "display"
     }
 
     /// The C++ row for ``type`` from destinations.types(), or null.
     function destTypeInfo(type) {
-        const raw = state.session ? (state.session.destinations.types() || []) : []
+        const raw = state.destTypes
         for (let i = 0; i < raw.length; ++i) {
             if (raw[i].type === type)
                 return raw[i]
         }
         return null
+    }
+
+    /// Read what each kind of destination is on this computer again.
+    function loadDestTypes() {
+        const next = state.session ? (state.session.destinations.types() || []) : []
+        // Unchanged, the New menu keeps its rows.
+        if (JSON.stringify(next) !== JSON.stringify(state.destTypes))
+            state.destTypes = next
     }
 
     /// The types the "add destination" menu offers: those this system can
@@ -636,6 +643,7 @@ QtObject {
             return
         state.ndiRuntime = state.session.destinations.refreshNdiRuntime() || state.ndiRuntime
         state.bmdRuntime = state.session.destinations.refreshBmdRuntime() || state.bmdRuntime
+        state.loadDestTypes()
     }
 
     readonly property Connections destinationsWatch: Connections {

@@ -264,6 +264,47 @@ TEST_CASE("Each destination kind shows its own pickers and opens its own menu",
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("The New menu offers each kind as this computer has it when the menu opens",
+          "[ui][output-edit][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path / "data"));
+    OperatorUi ui(facade);
+    DestinationsTab tab(ui);
+
+    // What was read as the editor opened, gone stale since: NDI as it is
+    // not here now. (No test can install or remove a runtime.)
+    const bool ndi_here = seventhslide::render::ndi_runtime_available();
+    QVariantList stale;
+    for (const auto& row : facade.destinations()->types()) {
+        auto type = row.toMap();
+        if (type.value(QStringLiteral("type")).toString() == QStringLiteral("ndi")) {
+            type.insert(QStringLiteral("available"), !ndi_here);
+        }
+        stale.push_back(type);
+    }
+    REQUIRE(tab.dests->setProperty("destTypes", stale));
+    REQUIRE(call(tab.dests, "destTypeAvailable", QStringLiteral("ndi")).toBool() == !ndi_here);
+
+    QObject* button = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewButton"));
+    REQUIRE(button != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(button, "clicked"));
+    QTest::qWait(20);
+    QObject* menu = tab.panel->findChild<QObject*>(QStringLiteral("destinationsNewMenu"));
+    REQUIRE(menu != nullptr);
+    REQUIRE(menu->property("visible").toBool());
+    auto* content = menu->property("contentItem").value<QQuickItem*>();
+    REQUIRE(content != nullptr);
+    QQuickItem* ndi = visible_text_under(content, QStringLiteral("NDI"));
+    while (ndi != nullptr && !is_qml_type(ndi, "MenuItemRow")) {
+        ndi = ndi->parentItem();
+    }
+    REQUIRE(ndi != nullptr);
+    CHECK(ndi->isEnabled() == ndi_here);
+}
+
 TEST_CASE("Each destination setter reports a refusal and reloads or says it was not taken",
           "[ui][output-edit][destinations]")
 {
