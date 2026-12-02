@@ -580,10 +580,20 @@ TEST_CASE("The stage reads a slide's picture at the size it shows, off the windo
 {
     EditorWindow w;
     w.open_freeform("Card");
+    // A new library copies in the shipped fonts on a thread of its own: over
+    // before the reads are timed, as it is work beside them.
+    REQUIRE(QTest::qWaitFor(
+        [&] { return seventhslide::db::FontRepository(*w.facade.open_library().database()).bundled_taken(); },
+        20000));
     const auto images = w.facade.media_root() / "images";
     std::filesystem::create_directories(images);
+    // Larger than this window's stage shows them at one pixel a point at any
+    // zoom here (754 x 424 at 1, 1508 x 848 at 2), and no larger: each read
+    // decodes the whole file, and the sorter's thumbnail reads it again.
+    constexpr int k_width = 2400;
+    constexpr int k_height = 1800;
     for (const auto& [file, colour] : {std::pair{"big.png", Qt::blue}, std::pair{"other.png", Qt::green}}) {
-        QImage picture(4000, 3000, QImage::Format_RGB32);
+        QImage picture(k_width, k_height, QImage::Format_RGB32);
         picture.fill(colour);
         REQUIRE(picture.save(QString::fromStdString((images / file).string())));
     }
@@ -596,22 +606,28 @@ TEST_CASE("The stage reads a slide's picture at the size it shows, off the windo
     const auto status = [&] { return picture->property("status").toInt(); };
     const auto source = [&] { return picture->property("source").toUrl().toString(); };
     // ``file`` read, and if not, what it was given and how far it got (0
-    // none, 2 loading, 3 an error), for the check after to say.
+    // none, 2 loading, 3 an error), for the check after to say. Qt reads on
+    // one thread of the lowest priority, the sorter's thumbnails too, and
+    // Windows gives that thread little time while other tests run beside
+    // this one: a read there has not finished in ten seconds.
     const auto ready = [&](const char* file) {
+        QElapsedTimer waited;
+        waited.start();
         const bool read = QTest::qWaitFor(
-            [&] { return status() == k_ready && source().contains(QLatin1String(file)); }, 10000);
+            [&] { return status() == k_ready && source().contains(QLatin1String(file)); }, 30000);
         UNSCOPED_INFO("picture status " << status() << ", source '" << source().toStdString() << "', "
-                      << picture->width() << "x" << picture->height());
+                      << picture->width() << "x" << picture->height() << ", after "
+                      << waited.elapsed() << " ms");
         return read;
     };
     REQUIRE(w.edit()->slides()->setBackground(QStringLiteral("image"), QStringLiteral("big.png")).isEmpty());
     CHECK(picture->property("asynchronous").toBool());
     REQUIRE(ready("big.png"));
     CHECK(picture->isVisible());
-    // Read to cover the stage, not at its own 4000 x 3000.
+    // Read to cover the stage, not at its own size.
     const qreal dpr = picture->window()->devicePixelRatio();
     CHECK(picture->implicitWidth() <= std::ceil(picture->width() * dpr) + 1);
-    CHECK(picture->implicitHeight() < 3000);
+    CHECK(picture->implicitHeight() < k_height);
 
     // Zoomed, it is read again at the new size, and shows meanwhile.
     w.state->setProperty("zoom", 2.0);
