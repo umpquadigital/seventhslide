@@ -26,8 +26,9 @@
 // long one holds up neither the operator nor the outputs. Each export reports
 // exactly once, from the event loop, on ``exportFinished``. Nothing is ever
 // left half written under a name: every file is written beside its place
-// under a hidden name and moved there once whole, and an existing file in an
-// export folder is never replaced (the new one is numbered instead).
+// under a temporary name and moved there once whole, and an existing file in
+// an export folder is never replaced: the new one is numbered instead, in the
+// step that puts it there (``util::place_at_free_name``).
 //
 // SessionFacade owns one and exposes it as `session.exporter`.
 

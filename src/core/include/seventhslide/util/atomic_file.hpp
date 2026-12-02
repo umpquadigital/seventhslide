@@ -75,6 +75,13 @@ enum class Placement { Best, Link, LookThenRename };
 [[nodiscard]] bool move_file_durably(const std::filesystem::path& from,
                                      const std::filesystem::path& to);
 
+/// ``move_file_durably`` that never replaces a file: ``from`` is put at
+/// ``to`` in a step that refuses when anything is there (``There``, and
+/// ``from`` stays where it is), as ``write_new_file_atomically`` puts its
+/// file in place.
+[[nodiscard]] NewFile move_new_file_durably(const std::filesystem::path& from,
+                                            const std::filesystem::path& to);
+
 /// Remove the file at ``path``: true once it is gone, or was never there. On
 /// Windows a file that something has open (a reader, a virus scanner) refuses
 /// to go; it is tried again for about a second. False when it still stays.

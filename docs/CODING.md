@@ -504,6 +504,13 @@ An export paints a slide the way it plays (`session::still_frames`,
 to print is `build::song_sheet`, painted as a PDF by `song_sheet_pdf.hpp`,
 which places its chords as the slides do (`layout::place_chord_items`).
 
+A file or folder an export puts in a folder never replaces what is there. It
+goes in under a name of its own with `util::place_at_free_name`, which
+numbers it past any name it finds taken in the step that puts it there
+(`util::write_new_file_atomically`, `util::move_new_file_durably`), so a
+name in another case, or one taken while the export ran, is not written
+over. Only a file the operator chose in a save dialog is replaced.
+
 ### Windowing system access
 
 The object through which the app asks the windowing system for things

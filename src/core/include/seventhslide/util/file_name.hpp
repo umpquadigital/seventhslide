@@ -5,7 +5,11 @@
 //
 // Plain C++20 (no Qt).
 
+#include "seventhslide/util/atomic_file.hpp"
+
 #include <cstddef>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -35,5 +39,19 @@ inline constexpr std::size_t k_portable_name_max_bytes = 160;
 [[nodiscard]] std::string unique_file_name(std::string_view stem,
                                            std::string_view extension,
                                            const std::unordered_set<std::string>& taken);
+
+/// Put something in a folder as ``stem`` + ``extension``, or under the first
+/// free numbered name after it (``unique_file_name``), never over anything
+/// there. ``taken``, what the folder was seen to hold, is only a first guess:
+/// ``place`` puts it at one name in a step that refuses when that name is
+/// taken, and ``There`` (taken since, or the same name to the folder's file
+/// system in another case or another Unicode form) tries the next. Each name
+/// placed or found taken is added to ``taken``. The name it went under; nullopt when
+/// ``place`` failed, or no name was free.
+[[nodiscard]] std::optional<std::string> place_at_free_name(
+    std::unordered_set<std::string>& taken,
+    std::string_view stem,
+    std::string_view extension,
+    const std::function<NewFile(const std::string& name)>& place);
 
 }  // namespace seventhslide::util

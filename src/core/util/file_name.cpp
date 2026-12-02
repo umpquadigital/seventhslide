@@ -100,4 +100,27 @@ std::string unique_file_name(std::string_view stem,
     return candidate;
 }
 
+std::optional<std::string> place_at_free_name(
+    std::unordered_set<std::string>& taken,
+    std::string_view stem,
+    std::string_view extension,
+    const std::function<NewFile(const std::string& name)>& place)
+{
+    // Far past any folder people keep: a file system that says every name is
+    // taken stops here.
+    constexpr int k_tries = 1000;
+    for (int tried = 0; tried < k_tries; ++tried) {
+        auto name = unique_file_name(stem, extension, taken);
+        const auto placed = place(name);
+        if (placed == NewFile::Failed) {
+            return std::nullopt;
+        }
+        taken.insert(to_lower(name));
+        if (placed == NewFile::Written) {
+            return name;
+        }
+    }
+    return std::nullopt;
+}
+
 }  // namespace seventhslide::util

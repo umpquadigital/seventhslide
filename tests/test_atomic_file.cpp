@@ -363,6 +363,25 @@ TEST_CASE("A link refused as there already, though it was made, is a new file wr
 }
 #endif
 
+TEST_CASE("A file moved to a new name never replaces one there", "[util][atomic_file]")
+{
+    using seventhslide::util::move_new_file_durably;
+    using seventhslide::util::NewFile;
+    TempDir dir;
+    const auto staged = dir.path / ".staged";
+    const auto file = dir.path / "song.xml";
+    std::ofstream(staged, std::ios::binary) << "new";
+    REQUIRE(move_new_file_durably(staged, file) == NewFile::Written);
+    CHECK(read_all(file) == "new");
+    CHECK_FALSE(fs::exists(staged));
+
+    std::ofstream(staged, std::ios::binary) << "newer";
+    CHECK(move_new_file_durably(staged, file) == NewFile::There);
+    CHECK(read_all(file) == "new");
+    CHECK(read_all(staged) == "newer");  // left where it was, for the caller
+    CHECK(move_new_file_durably(dir.path / "missing", dir.path / "x") == NewFile::Failed);
+}
+
 TEST_CASE("remove_stale_cache_temps clears what a crashed writer left", "[util][atomic_file]")
 {
     TempDir dir;
