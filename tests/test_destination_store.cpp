@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "store_file_helpers.hpp"
+
 #include <seventhslide/library/destination_store.hpp>
 
 #include <nlohmann/json.hpp>
@@ -12,6 +14,9 @@
 #include <string>
 
 using seventhslide::library::DestinationStore;
+using seventhslide::test::file_bytes;
+using seventhslide::test::UnreadableFile;
+using seventhslide::test::write_file_bytes;
 using nlohmann::json;
 
 namespace {
@@ -53,19 +58,50 @@ TEST_CASE("DestinationStore keeps libraries and outputs apart", "[library][desti
     REQUIRE(store.remove_library("never-existed"));
 }
 
-TEST_CASE("DestinationStore reads a damaged file as empty", "[library][destinations]")
+TEST_CASE("A damaged destinations file is never written over", "[library][destinations]")
 {
     QTemporaryDir tmp;
     REQUIRE(tmp.isValid());
     const DestinationStore store(tmp.path().toStdString());
-    {
-        std::ofstream out(store.file());
-        out << "{ not json";
-    }
-    REQUIRE(store.load("default").empty());
-    // And the next save replaces it with a good one.
+    const std::string damaged = R"({"libraries": {"default": {"out-main": [)";
+    write_file_bytes(store.file(), damaged);
+
+    // Read, it is none; every change is refused, nothing written.
+    CHECK(store.load("default").empty());
+    CHECK(store.outputs_off("default").empty());
+    CHECK_FALSE(store.save("default", {{"out-main", json::array({record("Sanctuary")})}}));
+    CHECK_FALSE(store.set_output_on("default", "out-main", false));
+    // Nothing to do, as it reads; but what it holds is not known.
+    CHECK_FALSE(store.set_output_on("default", "out-main", true));
+    CHECK_FALSE(store.remove_output("default", "out-main"));
+    CHECK_FALSE(store.remove_library("default"));
+    CHECK(file_bytes(store.file()) == damaged);
+
+    // Put right, it is written again.
+    write_file_bytes(store.file(), R"({"version": 1})");
     REQUIRE(store.save("default", {{"out-main", json::array({record("Sanctuary")})}}));
-    REQUIRE(store.load("default").size() == 1);
+    CHECK(store.load("default").size() == 1);
+}
+
+TEST_CASE("A destinations file that cannot be read is never written over",
+          "[library][destinations]")
+{
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const DestinationStore store(tmp.path().toStdString());
+    REQUIRE(store.save("default", {{"out-main", json::array({record("Sanctuary")})}}));
+    const auto kept = file_bytes(store.file());
+
+    UnreadableFile locked(store.file());
+    if (!locked.unreadable()) {
+        SKIP("Every file can be read here (Windows, or root)");
+    }
+    CHECK(store.load("default").empty());
+    CHECK_FALSE(store.save("kids", {{"out-main", json::array({record("Kids Room")})}}));
+    CHECK_FALSE(store.remove_library("default"));
+    locked.restore();
+    CHECK(file_bytes(store.file()) == kept);
+    CHECK(store.load("default").size() == 1);
 }
 
 TEST_CASE("DestinationStore keeps which outputs are off, per library", "[library][destinations]")
