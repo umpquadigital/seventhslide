@@ -34,7 +34,7 @@ test.describe('pictures', () => {
     await remote.libraryRow('city.png').dblclick();
     await observer.waitFor((s) => s.session.mode === 'image' && s.images.images[0] === 'city.png',
       'city.png live');
-    await expect(remote.mediaPreview).toHaveAttribute('src', '/api/thumb/images/city.png?w=960');
+    await expect(remote.mediaPreview).toHaveAttribute('src', '/api/thumb/images/city.png?w=640');
     await expectLoaded(remote.mediaPreview);
   });
 

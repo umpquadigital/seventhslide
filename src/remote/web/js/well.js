@@ -334,7 +334,7 @@ export function makeWell({ box, side, sections, cursor, ask = () => {}, advancin
       return;
     }
     if (files.length === 1) {
-      const src = `/api/thumb/images/${encodeURIComponent(files[0])}?w=960`;
+      const src = `/api/thumb/images/${encodeURIComponent(files[0])}?w=640`;
       const img = ensureMediaStage('image-single', files[0]);
       if (img.getAttribute('src') !== src) {
         img.src = src;
