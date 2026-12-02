@@ -834,19 +834,26 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     // composites, and the window's thread only snapshots and asks. Timed:
     // what asking costs that thread, and how long until every picture is in.
     QObject receiver;
+    // A window and a card on each output.
+    std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
+    for (auto& presenter : outputs) {
+        seats.push_back(presenter->seat(0));
+        seats.push_back(presenter->seat(0));
+    }
     double asking = 0.0;
     double arriving = 0.0;
     constexpr int k_frames = 40;
     for (int i = 0; i < k_frames; ++i) {
         const QImage& frame = frames[++tick % frames.size()];
         int waiting = 0;
+        std::size_t seat = 0;
         const auto start = std::chrono::steady_clock::now();
         for (auto& presenter : outputs) {
             presenter->set_background_video_frame(frame);
             for (const QSize size : {QSize(1920, 1080), QSize(320, 180)}) {
                 ++waiting;
-                presenter->request(size, size == QSize(1920, 1080) ? black : clear, &receiver,
-                                   [&waiting](QImage) { --waiting; });
+                presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
+                                   &receiver, [&waiting](QImage) { --waiting; });
             }
         }
         asking += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
@@ -1838,19 +1845,27 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
     });
 
     QObject receiver;
+    // A destination for each size on each output.
+    std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
+    for (auto& presenter : outputs) {
+        for (std::size_t n = 0; n < sizes.size(); ++n) {
+            seats.push_back(presenter->seat(0));
+        }
+    }
     double asking = 0.0;
     double arriving = 0.0;
     constexpr int k_frames = 60;
     for (int i = 0; i < k_frames; ++i) {
         const QImage& frame = frames[++tick % frames.size()];
         int left = 0;
+        std::size_t seat = 0;
         const auto start = std::chrono::steady_clock::now();
         for (auto& presenter : outputs) {
             presenter->set_background_video_frame(frame);
             for (const QSize size : sizes) {
                 ++left;
-                presenter->request(size, size == QSize(1920, 1080) ? black : clear, &receiver,
-                                   [&left](QImage) { --left; });
+                presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
+                                   &receiver, [&left](QImage) { --left; });
             }
         }
         asking += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)

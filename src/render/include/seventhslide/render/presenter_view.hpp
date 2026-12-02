@@ -34,6 +34,7 @@ class QTimer;
 
 namespace seventhslide::render {
 
+class PresenterSeat;
 class ScenePresenter;
 
 class PresenterView final : public QQuickItem {
@@ -87,6 +88,9 @@ private:
     QTimer* timer_ = nullptr;
     /// The presenter's calls to ``wake``, while held.
     std::shared_ptr<void> watch_;
+    /// This view at the presenter, with no cadence of its own: it paints as
+    /// its window does.
+    std::shared_ptr<PresenterSeat> seat_;
     /// A look is queued from ``wake``.
     bool wake_queued_ = false;
     /// Its window's ``sceneGraphInvalidated``, to ``show_again``.
