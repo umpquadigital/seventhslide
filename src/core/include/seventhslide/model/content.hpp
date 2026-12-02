@@ -88,7 +88,8 @@ struct Service {
     /// service with no date.
     std::string service_at;
     /// The audio fades it sets for every audio item while it is open, over
-    /// each output's (``set_audio_fades``: only the fields it sets).
+    /// each output's, by output (``set_service_audio_fades``: only the
+    /// fields it sets).
     nlohmann::json audio_fades = nlohmann::json::object();
 };
 

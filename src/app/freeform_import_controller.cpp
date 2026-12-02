@@ -25,6 +25,7 @@
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/live_source.hpp>
@@ -256,6 +257,9 @@ struct FreeformImportController::Extracted {
     /// Off only in tests: each further item's file is copied, as on a file
     /// system with no hard links.
     bool link_copies = true;
+    /// The service's audio fades, each output's under the library output its
+    /// output goes to (``model::rekey_service_audio_fades``).
+    nlohmann::json audio_fades = nlohmann::json::object();
 
     std::vector<Need> needs;
     std::vector<std::size_t> fonts;
@@ -890,8 +894,8 @@ private:
         if (looks_like_service_date(r.service_at)) {
             services_.set_service_at(service_id_, r.service_at);
         }
-        if (r.audio_fades.is_object() && !r.audio_fades.empty()) {
-            services_.set_service_audio_fades(service_id_, r.audio_fades);
+        if (!plan_.audio_fades.empty()) {
+            services_.set_service_audio_fades(service_id_, plan_.audio_fades);
         }
         std::map<std::size_t, std::int64_t> row_id;  // place in the rundown -> the row made
         std::vector<json> data_of(r.rows.size());
@@ -1317,6 +1321,22 @@ try {
         if (const auto why = exchange::mapping_refusal(m.outputs, outputs, mapping); !why.empty()) {
             return refuse_import(q(why));
         }
+    }
+    // The service's fades go where the decks would: each file output's to
+    // the library output chosen for it, or suggested when none were chosen.
+    if (plan->add_service) {
+        const auto to_output = mapping.size() == m.outputs.size()
+                                    ? mapping
+                                    : exchange::suggest_mapping(m.outputs, outputs);
+        std::map<std::string, std::string, std::less<>> to;
+        for (std::size_t i = 0; i < m.outputs.size(); ++i) {
+            const bool known = std::ranges::any_of(
+                outputs, [&](const exchange::LibraryOutput& o) { return o.id == to_output[i]; });
+            if (known) {
+                to.emplace(m.outputs[i].id, to_output[i]);
+            }
+        }
+        plan->audio_fades = model::rekey_service_audio_fades(read_->rundown->audio_fades, to);
     }
 
     // Each item chosen, landed on the outputs chosen; its files stay named

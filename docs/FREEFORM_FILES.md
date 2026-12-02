@@ -197,7 +197,7 @@ service package. It holds the service's rundown.
 | `name` | string | The service's name. |
 | `tags` | array of strings | The service's tags. |
 | `service_at` | string | When the service is held, as `yyyy-MM-ddTHH:mm:ss`. Empty when it has no date. |
-| `audio_fades` | object | How the service fades audio in and out (the General page of Service settings), exactly as the service stores it. `{}` when there are none. |
+| `audio_fades` | object | How the service fades audio in and out on each output (the Themes page of Service settings), exactly as the service stores it: by output id, each output's `fade_in_ms`, `fade_out_ms`, `overlap_ms` and `on_play_pause` that it sets. On import they follow the file's outputs to the library outputs chosen for them (`outputs` in the manifest); an output's fades whose output is not imported are left out. `{}` when there are none. |
 | `rows` | array | The rundown's rows, in order. |
 
 No theme choices are carried, either for a row or for the service, because

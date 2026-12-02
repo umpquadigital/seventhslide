@@ -475,6 +475,9 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     (void)services->add_item(service_id, model::k_item_type_image_folder,
                              nlohmann::json{{"folder_id", 7}, {"folder_name", "Notices"},
                                             {"images", {"p1.png", "p2.png"}}});
+    // Fades on its output, and on one the library no longer has.
+    services->set_service_audio_fades(service_id, {{"src-main", {{"fade_in_ms", 500}}},
+                                                   {"gone", {{"overlap_ms", 100}}}});
     // The song goes live with the video.
     {
         auto item = *services->get_item(song_row);
@@ -512,6 +515,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         REQUIRE(opened->items.size() == 1);
         REQUIRE(opened->items[0].document);
         CHECK(opened->items[0].document->decks.size() == 1);
+        CHECK(opened->rundown->audio_fades["src-main"] == nlohmann::json{{"fade_in_ms", 500}});
     }
 
     SessionFacade to;
@@ -541,6 +545,8 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     const auto imported = to.service_repo()->get_service(imported_id);
     REQUIRE(imported);
     CHECK(imported->name == "Sunday 30 November");
+    // Its fades went with its output, to the output chosen for it here.
+    CHECK(imported->audio_fades == nlohmann::json{{"dst-hd", {{"fade_in_ms", 500}}}});
     const auto rows = to.service_repo()->list_items(imported_id);
     REQUIRE(rows.size() == 6);
     CHECK(rows[0].kind() == model::ContentKind::Freeform);

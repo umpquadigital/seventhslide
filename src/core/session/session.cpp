@@ -1379,15 +1379,16 @@ ByOutput<model::AudioFades> Session::audio_fades_on(std::string_view stack_id) c
         }
     }
     for (const auto& oc : outputs_) {
-        out[oc.id] = model::resolve_audio_fades(oc.audio_fades, service_audio_fades_, *file,
-                                                theme_priority_);
+        out[oc.id] = model::resolve_audio_fades(
+            oc.audio_fades, model::service_audio_fades_on(service_audio_fades_, oc.id), *file,
+            theme_priority_);
     }
     return out;
 }
 
 void Session::set_service_audio_fades(nlohmann::json fades)
 {
-    service_audio_fades_ = model::set_audio_fades(fades);
+    service_audio_fades_ = model::set_service_audio_fades(fades);
 }
 
 void Session::set_audio_file_fades(std::map<std::string, nlohmann::json, std::less<>> by_file)

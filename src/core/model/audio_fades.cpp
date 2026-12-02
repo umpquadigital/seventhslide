@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace seventhslide::model {
 
@@ -57,6 +58,42 @@ nlohmann::json set_audio_fades(const nlohmann::json& j)
     }
     if (const auto* v = json::find(j, k_on_play_pause); v != nullptr && v->is_boolean()) {
         out[k_on_play_pause] = v->get<bool>();
+    }
+    return out;
+}
+
+nlohmann::json set_service_audio_fades(const nlohmann::json& j)
+{
+    nlohmann::json out = nlohmann::json::object();
+    if (!j.is_object()) {
+        return out;
+    }
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (it.key().empty()) {
+            continue;
+        }
+        if (auto fields = set_audio_fades(it.value()); !fields.empty()) {
+            out[it.key()] = std::move(fields);
+        }
+    }
+    return out;
+}
+
+nlohmann::json service_audio_fades_on(const nlohmann::json& j, std::string_view output_id)
+{
+    const auto* own = output_id.empty() ? nullptr : json::member(j, output_id);
+    return own != nullptr ? set_audio_fades(*own) : nlohmann::json::object();
+}
+
+nlohmann::json rekey_service_audio_fades(
+    const nlohmann::json& j, const std::map<std::string, std::string, std::less<>>& to)
+{
+    const auto kept = set_service_audio_fades(j);
+    nlohmann::json out = nlohmann::json::object();
+    for (auto it = kept.begin(); it != kept.end(); ++it) {
+        if (const auto target = to.find(it.key()); target != to.end() && !target->second.empty()) {
+            out[target->second] = it.value();
+        }
     }
     return out;
 }

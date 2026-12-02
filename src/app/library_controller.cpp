@@ -1340,7 +1340,7 @@ try {
     }
     std::optional<nlohmann::json> fades;
     if (has("audioFades")) {
-        fades = model::set_audio_fades(to_json(value("audioFades")));
+        fades = model::set_service_audio_fades(to_json(value("audioFades")));
     }
     std::optional<theme::OutputThemeMap> themes;
     if (has("themeMap")) {

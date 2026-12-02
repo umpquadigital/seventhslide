@@ -61,7 +61,7 @@ model::Service service_from_row(QSqlQuery& q)
     s.tags = model::normalize_service_tags(json::strings_in(tags));
     s.created_at = q.value(4).toString().toStdString();
     s.service_at = q.value(5).toString().toStdString();  // NULL: no date
-    s.audio_fades = model::set_audio_fades(
+    s.audio_fades = model::set_service_audio_fades(
         parse_json_text(q.value(6).toString(), nlohmann::json::object()));
     return s;
 }
@@ -141,7 +141,7 @@ void ServiceRepository::set_service_theme_map(std::int64_t id, const nlohmann::j
 void ServiceRepository::set_service_audio_fades(std::int64_t id, const nlohmann::json& fades)
 {
     exec(db_, QStringLiteral("UPDATE services SET audio_fades = ? WHERE id = ?"),
-         {json_to_qstring(model::set_audio_fades(fades)), static_cast<qint64>(id)},
+         {json_to_qstring(model::set_service_audio_fades(fades)), static_cast<qint64>(id)},
          "set service audio fades");
 }
 

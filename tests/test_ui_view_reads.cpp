@@ -1275,6 +1275,41 @@ QQuickItem* visible_named(QQuickItem* root, const QString& name)
     return nullptr;
 }
 
+/// Service Settings' Audio tile for output ``output_id``, shown on its
+/// Themes page; null when it is not.
+QQuickItem* service_audio_of(QQuickItem* settings, const std::string& output_id)
+{
+    for (QQuickItem* item : seventhslide::test::visible_items_of(settings, "QQuickItem")) {
+        if (seventhslide::test::is_qml_type(item, "ServiceAudioSlot")
+            && item->property("outputId").toString().toStdString() == output_id) {
+            return item;
+        }
+    }
+    return nullptr;
+}
+
+/// Output ``output_id``'s audio fades dialog, opened from its tile on
+/// Service Settings' Themes page.
+QQuickItem* open_service_audio(QQuickWindow* window, QObject* settings,
+                               const std::string& output_id)
+{
+    QQuickItem* slot = service_audio_of(qobject_cast<QQuickItem*>(settings), output_id);
+    REQUIRE(slot != nullptr);
+    QQuickItem* tile = nullptr;
+    for (QQuickItem* item : seventhslide::test::visible_items_of(slot, "QQuickItem")) {
+        if (item->objectName() == QStringLiteral("serviceAudioSlot")) {
+            tile = item;
+        }
+    }
+    REQUIRE(tile != nullptr);
+    click(window, centre_of(tile));
+    auto* dialog = qobject_cast<QQuickItem*>(qml_object(settings, "ServiceAudioDialog"));
+    REQUIRE(dialog != nullptr);
+    REQUIRE(dialog->property("open").toBool());
+    QTest::qWait(30);
+    return dialog;
+}
+
 /// Replace what ``field`` (a DialogField or a NumberField) holds with
 /// ``text``, typed.
 void type_into(QQuickWindow* window, QQuickItem* field, const std::string& text)
@@ -1371,7 +1406,8 @@ TEST_CASE("Service Settings: General's date is typed in three fields, each movin
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("Service Settings: General sets the service's audio fades, each empty for the outputs'",
+TEST_CASE("Service Settings: Themes sets the service's audio fades on each output, each empty for "
+          "the output's",
           "[ui][services][audio]")
 {
     seventhslide::test::ensure_qt_application();
@@ -1384,40 +1420,133 @@ TEST_CASE("Service Settings: General sets the service's audio fades, each empty 
     REQUIRE(settings != nullptr);
     auto* root = qobject_cast<QQuickItem*>(settings);
     const auto stored = [&] { return facade.service_repo()->get_service(lib.service)->audio_fades; };
-    const auto main_fades = [&] {
-        return facade.session().audio_fades_on("main").at(facade.session().outputs().front().id);
+    const auto output = facade.session().outputs().front().id;
+    const auto main_fades = [&] { return facade.session().audio_fades_on("main").at(output); };
+    const auto open_themes = [&] {
+        call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+        REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+        QTest::qWait(30);
     };
-
-    // The open service, none set: each field empty, the outputs' showing.
+    // Not on General any more.
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
     QTest::qWait(30);
-    QQuickItem* fade_out = visible_named(root, QStringLiteral("serviceAudio_fade_out_ms"));
+    CHECK(visible_named(root, QStringLiteral("serviceAudio_fade_out_ms")) == nullptr);
+
+    // The open service, none set: the tile says the output's, and each field
+    // is empty.
+    open_themes();
+    QQuickItem* slot = service_audio_of(root, output);
+    REQUIRE(slot != nullptr);
+    CHECK_FALSE(slot->property("adjusted").toBool());
+    QQuickItem* dialog = open_service_audio(ui.window(), settings, output);
+    QQuickItem* fade_out = visible_named(dialog, QStringLiteral("serviceAudio_fade_out_ms"));
     REQUIRE(fade_out != nullptr);
     CHECK(fade_out->property("text").toString().isEmpty());
     type_into(ui.window(), fade_out, "1.5");
-    // Play/pause follows the outputs' until it is picked.
-    REQUIRE(visible_named(root, QStringLiteral("serviceAudio_on_play_pause")) != nullptr);
-    QObject* general = qml_object(settings, "ServiceGeneralState");
-    call(general, "setFade", QStringLiteral("on_play_pause"), QStringLiteral("on"));
+    // Play/pause follows the output's until it is picked.
+    REQUIRE(visible_named(dialog, QStringLiteral("serviceAudio_on_play_pause")) != nullptr);
+    call(dialog, "setFade", QStringLiteral("on_play_pause"), QStringLiteral("on"));
+    // Done: the tile says the timing is adjusted; nothing is kept until Save.
+    call(dialog, "submit");
+    CHECK_FALSE(dialog->property("open").toBool());
+    CHECK(slot->property("adjusted").toBool());
     CHECK(stored().empty());
+    CHECK(settings->property("open").toBool());
 
-    // Saved: the service has it, and so does every audio item while it is open.
+    // Cancelled, what was typed is not the service's.
+    dialog = open_service_audio(ui.window(), settings, output);
+    type_into(ui.window(), visible_named(dialog, QStringLiteral("serviceAudio_fade_in_ms")), "2");
+    call(dialog, "close");
+    CHECK(slot->property("adjusted").toBool());
+
+    // Saved: the service has it on that output, and so does every audio item
+    // there while it is open.
     call(settings, "save");
     CHECK_FALSE(settings->property("open").toBool());
-    CHECK(stored() == nlohmann::json{{"fade_out_ms", 1500}, {"on_play_pause", true}});
+    CHECK(stored()
+          == nlohmann::json{{output, {{"fade_out_ms", 1500}, {"on_play_pause", true}}}});
     CHECK(main_fades().fade_out_ms == 1500);
     CHECK(main_fades().on_play_pause);
 
-    // Emptied again, it is the outputs' once more.
-    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
-    QTest::qWait(30);
-    fade_out = visible_named(root, QStringLiteral("serviceAudio_fade_out_ms"));
+    // Emptied again, it is the output's once more.
+    open_themes();
+    dialog = open_service_audio(ui.window(), settings, output);
+    fade_out = visible_named(dialog, QStringLiteral("serviceAudio_fade_out_ms"));
+    REQUIRE(fade_out != nullptr);
     CHECK(fade_out->property("text").toString() == QStringLiteral("1.5 s"));
     type_into(ui.window(), fade_out, "");
-    call(general, "setFade", QStringLiteral("on_play_pause"), QString());
+    call(dialog, "setFade", QStringLiteral("on_play_pause"), QString());
+    call(dialog, "submit");
     call(settings, "save");
     CHECK(stored().empty());
     CHECK(main_fades().fade_out_ms == 0);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Service Settings: one output's audio fades leave another's, ask before they are lost, "
+          "and Escape closes their dialog first",
+          "[ui][services][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    REQUIRE(facade.outputSettings()
+                ->createOutput(QStringLiteral("Stage"))
+                .value(QStringLiteral("error"))
+                .toString()
+                .isEmpty());
+    REQUIRE(facade.session().outputs().size() >= 2);
+    const auto main_id = facade.session().outputs().front().id;
+    const auto stage_id = facade.session().outputs().back().id;
+    // Stage has its own already.
+    REQUIRE(facade.library()
+                ->updateService(lib.service,
+                                {{QStringLiteral("audioFades"),
+                                  QVariantMap{{QString::fromStdString(stage_id),
+                                               QVariantMap{{QStringLiteral("overlap_ms"), 700}}}}}})
+                .isEmpty());
+    OperatorUi ui(facade);
+    QObject* settings = ui.find_component("ServiceSettingsDialog");
+    REQUIRE(settings != nullptr);
+    auto* root = qobject_cast<QQuickItem*>(settings);
+    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+    QTest::qWait(30);
+
+    // Each output's tile says its own.
+    QQuickItem* main_slot = service_audio_of(root, main_id);
+    QQuickItem* stage_slot = service_audio_of(root, stage_id);
+    REQUIRE(main_slot != nullptr);
+    REQUIRE(stage_slot != nullptr);
+    CHECK_FALSE(main_slot->property("adjusted").toBool());
+    CHECK(stage_slot->property("adjusted").toBool());
+    CHECK_FALSE(call(settings, "hasChanges").toBool());
+
+    // Escape closes the dialog, not Service Settings; again, Service Settings.
+    QQuickItem* dialog = open_service_audio(ui.window(), settings, main_id);
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK_FALSE(dialog->property("open").toBool());
+    CHECK(settings->property("open").toBool());
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    CHECK_FALSE(settings->property("open").toBool());
+
+    // A fade set on Main alone is a change to ask about before it is lost.
+    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+    QTest::qWait(30);
+    dialog = open_service_audio(ui.window(), settings, main_id);
+    call(dialog, "setFade", QStringLiteral("fade_in_ms"), QStringLiteral("500"));
+    call(dialog, "submit");
+    CHECK(call(settings, "hasChanges").toBool());
+
+    // Saved: Main's set, Stage's as it was.
+    call(settings, "save");
+    CHECK_FALSE(settings->property("open").toBool());
+    CHECK(facade.service_repo()->get_service(lib.service)->audio_fades
+          == nlohmann::json{{main_id, {{"fade_in_ms", 500}}}, {stage_id, {{"overlap_ms", 700}}}});
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -1434,23 +1563,17 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("ServiceSettingsDialog");
     REQUIRE(settings != nullptr);
-    auto* root = qobject_cast<QQuickItem*>(settings);
     call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     QTest::qWait(30);
-    // The page at its foot, where the fades are.
-    QObject* page = qml_object(settings, "ServiceGeneralPage");
-    REQUIRE(page != nullptr);
-    REQUIRE(page->setProperty("contentY",
-                              std::max(0.0, page->property("contentHeight").toReal()
-                                                - page->property("height").toReal())));
-    QTest::qWait(30);
-    QObject* general = qml_object(settings, "ServiceGeneralState");
-    const auto draft = [general](const char* key) {
-        return general->property("draftFades").toMap().value(QString::fromLatin1(key)).toString();
+    QQuickItem* dialog =
+        open_service_audio(ui.window(), settings, facade.session().outputs().front().id);
+    const auto draft = [dialog](const char* key) {
+        return dialog->property("typed").toMap().value(QString::fromLatin1(key)).toString();
     };
     const auto text_of = [](QQuickItem* field) { return field->property("text").toString(); };
-    QQuickItem* fade_in = visible_named(root, QStringLiteral("serviceAudio_fade_in_ms"));
-    QQuickItem* fade_out = visible_named(root, QStringLiteral("serviceAudio_fade_out_ms"));
+    QQuickItem* fade_in = visible_named(dialog, QStringLiteral("serviceAudio_fade_in_ms"));
+    QQuickItem* fade_out = visible_named(dialog, QStringLiteral("serviceAudio_fade_out_ms"));
     REQUIRE(fade_in != nullptr);
     REQUIRE(fade_out != nullptr);
     auto* up = fade_in->findChild<QQuickItem*>(QStringLiteral("stepUp"));
@@ -1497,7 +1620,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     CHECK(text_of(fade_out) == QStringLiteral("60 s"));
 
     // A length between the tenths shows as it is.
-    call(general, "setFade", QStringLiteral("fade_out_ms"), QStringLiteral("250"));
+    call(dialog, "setFade", QStringLiteral("fade_out_ms"), QStringLiteral("250"));
     QTest::qWait(10);
     CHECK(text_of(fade_out) == QStringLiteral("0.25 s"));
     INFO(ui.warnings());

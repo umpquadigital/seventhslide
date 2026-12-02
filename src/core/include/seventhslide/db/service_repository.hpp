@@ -32,9 +32,9 @@ public:
     [[nodiscard]] std::int64_t create_service(std::string_view name);
     void rename_service(std::int64_t id, std::string_view name);
     void set_service_theme_map(std::int64_t id, const nlohmann::json& theme_map);
-    /// The audio fades service ``id`` sets for its audio (only the fields
-    /// ``fades`` sets, ``model::set_audio_fades``); an empty object sets
-    /// none, leaving each output's.
+    /// The audio fades service ``id`` sets for its audio, by output id (only
+    /// the fields ``fades`` sets on each, ``model::set_service_audio_fades``);
+    /// an empty object sets none, leaving each output's own.
     void set_service_audio_fades(std::int64_t id, const nlohmann::json& fades);
     /// ``iso`` is local ``yyyy-MM-ddTHH:mm:ss``; empty for no date. Throws if
     /// unparseable.
