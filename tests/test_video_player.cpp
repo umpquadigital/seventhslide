@@ -106,17 +106,120 @@ long waits_so_far()
 #endif
 }
 
+/// Whether waits_so_far() tells a wait from being set aside. Where it does
+/// not, a call slowed only because another thread or program had the
+/// processor counts the same as one that waited.
+#ifdef __linux__
+constexpr bool k_waits_told_apart = true;
+#else
+constexpr bool k_waits_told_apart = false;
+#endif
+
 /// The longest a call may take: a wait of 50 ms is one too long. A
 /// player's first load is held to it too: it makes the player's mpv core on
 /// another thread (making one took 53 to 64 ms on CI's Windows runner, and
-/// the first in a program up to 350 ms on macOS).
+/// the first in a program up to 0.6 s on macOS).
 constexpr double k_longest_ms = 50.0;
 
-/// The slowest call timed: which, and how long it took.
+/// Where waits are not told apart, the longest a call set aside on a busy
+/// computer is taken to have been (51 to 56 ms on CI's Windows runner).
+/// Slower, it is a wait however it came about: waits on mpv as a file
+/// opened took 107 ms and more on macOS.
+constexpr double k_longest_set_aside_ms = 100.0;
+
+/// The slowest call timed: which, how long it took, and when it started, in
+/// ms from the player's first load.
 struct Slowest {
     double ms = 0.0;
     std::string call;
+    double at_ms = 0.0;
 };
+
+/// The slowest calls of one run, apart: those from the player's first load
+/// until a call took its core up, and those after.
+struct Run {
+    Slowest making_core;
+    Slowest after;
+    /// The clip went round within the time its calls were timed.
+    bool looped = false;
+};
+
+/// What a failure says of the slowest call.
+std::string describe(const Slowest& slowest)
+{
+    if (slowest.call.empty()) {
+        return "none";
+    }
+    return slowest.call + ", " + std::to_string(slowest.ms) + " ms at "
+           + std::to_string(slowest.at_ms) + " ms";
+}
+
+/// Plays a looping clip on a new player as the app does, and loads another
+/// file after it, timing every call.
+Run time_player_calls()
+{
+    MpvMediaPlayer p;
+    Run run;
+    QElapsedTimer since_load;
+    bool loaded = false;
+    bool core_taken = false;
+    // A call counts only if it stopped to wait: on a busy computer one that
+    // was set aside for other work can take as long without waiting at all.
+    const auto timed = [&](const char* call, auto&& fn) {
+        // making_core() is as of the last call: this one may take it up.
+        core_taken = core_taken || (loaded && !p.making_core());
+        Slowest& into = core_taken ? run.after : run.making_core;
+        const double at = static_cast<double>(since_load.nsecsElapsed()) / 1e6;
+        const long waits = waits_so_far();
+        const double ms = ms_taken(fn);
+        if (waits_so_far() != waits && ms > into.ms) {
+            into = {ms, call, at};
+        }
+    };
+    // 3 s long, looping.
+    since_load.start();
+    timed("load", [&] {
+        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4", true));
+    });
+    loaded = true;
+    timed("play", [&] { p.play(); });
+    bool sought = false;
+    double before = 0.0;
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < 4000) {
+        // As the playback tick asks.
+        double position = 0.0;
+        timed("current_frame", [&] { (void)p.current_frame(); });
+        timed("position_sec", [&] { position = p.position_sec(); });
+        timed("is_playing", [&] { (void)p.is_playing(); });
+        timed("clock_running", [&] { (void)p.clock_running(); });
+        timed("duration_sec", [&] { (void)p.duration_sec(); });
+        timed("frame_rate", [&] { (void)p.frame_rate(); });
+        // As the app tells it: lip sync sets the speed every tick, and the
+        // session sends play again after each live change.
+        timed("set_speed", [&] { p.set_speed(1.0); });
+        timed("play again", [&] { p.play(); });
+        // Past the 2 s sought to, then back near the start: it has gone round.
+        run.looped = run.looped || (before > 2.05 && position < 1.0);
+        before = position;
+        // Once it plays, so it reaches mpv as a seek, and late in the clip,
+        // so it goes round a second later, well within the 4 s.
+        if (!sought && clock.elapsed() > 1000 && (position > 0.2 || clock.elapsed() > 2000)) {
+            sought = true;
+            timed("seek", [&] { p.seek(2.0); });
+        }
+        QThread::msleep(10);
+    }
+    timed("pause", [&] { p.pause(); });
+    timed("unload", [&] { p.unload(); });
+    // A second file, as a looping cue gives way to the next.
+    timed("load again", [&] {
+        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
+    });
+    timed("unload again", [&] { p.unload(); });
+    return run;
+}
 
 }  // namespace
 
@@ -126,59 +229,32 @@ struct Slowest {
 TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[media][mpv]")
 {
     seventhslide::test::ensure_qt_application();
-    // No mpv warmed up first: run alone, this player's core is the program's
-    // first, which takes mpv longest to make.
-    MpvMediaPlayer p;
-    Slowest first_load;
-    Slowest slowest;
-    // A call counts only if it stopped to wait: on a busy computer one that
-    // was set aside for other work can take as long without waiting at all.
-    const auto timed_into = [&](Slowest& into, const char* call, auto&& fn) {
-        const long waits = waits_so_far();
-        const double ms = ms_taken(fn);
-        if (waits_so_far() != waits && ms > into.ms) {
-            into = {ms, call};
-        }
-    };
-    const auto timed = [&](const char* call, auto&& fn) { timed_into(slowest, call, fn); };
-    // 3 s long, looping: it goes round once in the 4 s below. Timed apart,
-    // so the message says which was slow.
-    timed_into(first_load, "load", [&] {
-        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_3s_sound_at_500ms.mp4", true));
-    });
-    timed("play", [&] { p.play(); });
-    bool sought = false;
-    QElapsedTimer clock;
-    clock.start();
-    while (clock.elapsed() < 4000) {
-        // As the playback tick asks.
-        timed("current_frame", [&] { (void)p.current_frame(); });
-        timed("position_sec", [&] { (void)p.position_sec(); });
-        timed("is_playing", [&] { (void)p.is_playing(); });
-        timed("clock_running", [&] { (void)p.clock_running(); });
-        timed("duration_sec", [&] { (void)p.duration_sec(); });
-        timed("frame_rate", [&] { (void)p.frame_rate(); });
-        // As the app tells it: lip sync sets the speed every tick, and the
-        // session sends play again after each live change.
-        timed("set_speed", [&] { p.set_speed(1.0); });
-        timed("play again", [&] { p.play(); });
-        if (!sought && clock.elapsed() > 1500) {
-            sought = true;
-            timed("seek", [&] { p.seek(0.5); });
-        }
-        QThread::msleep(10);
+    // No mpv warmed up first: run alone, the first run's core is the
+    // program's first, which takes mpv longest to make.
+    const Run first = time_player_calls();
+    INFO("until the core was taken up: " << describe(first.making_core));
+    INFO("after: " << describe(first.after));
+    CHECK(first.looped);
+    // Only this run makes the program's first core, so what waits on that
+    // is checked here, with no second run.
+    CHECK(first.making_core.ms < k_longest_ms);
+    if (k_waits_told_apart || first.after.ms < k_longest_ms
+        || first.after.ms >= k_longest_set_aside_ms) {
+        CHECK(first.after.ms < k_longest_ms);
+        return;
     }
-    timed("pause", [&] { p.pause(); });
-    timed("unload", [&] { p.unload(); });
-    INFO("first load: " << first_load.ms << " ms");
-    CHECK(first_load.ms < k_longest_ms);
-    // A second file, as a looping cue gives way to the next.
-    timed("load again", [&] {
-        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", false));
-    });
-    timed("unload again", [&] { p.unload(); });
-    INFO("slowest other: " << slowest.call << ", " << slowest.ms << " ms");
-    CHECK(slowest.ms < k_longest_ms);
+    // Where waits are not told apart, a call a little too slow may have
+    // been set aside, which seldom happens twice: a new player plays it all
+    // again, and fails if a call is too slow there too. A wait the player
+    // causes on every run still fails; one it causes only sometimes is
+    // caught here less often than on Linux, which needs no second run.
+    WARN("A call took " << first.after.ms << " ms; timing every call again");
+    const Run again = time_player_calls();
+    INFO("again, until the core was taken up: " << describe(again.making_core));
+    INFO("again, after: " << describe(again.after));
+    CHECK(again.looped);
+    CHECK(again.making_core.ms < k_longest_ms);
+    CHECK(again.after.ms < k_longest_ms);
 }
 
 TEST_CASE("A player loaded at a place starts there, and loops round to the file's start",
