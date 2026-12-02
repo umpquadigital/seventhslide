@@ -215,6 +215,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_song_xml.cpp
         test_songbook.cpp
         test_stack.cpp
+        test_store_file.cpp
         test_strings.cpp
         test_style_profiles.cpp
         test_text_measurer.cpp
