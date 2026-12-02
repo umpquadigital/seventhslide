@@ -93,14 +93,24 @@ Item {
             }
             AppButton {
                 id: newButton
+                objectName: "destinationsNewButton"
                 size: "control"
                 primary: true
                 label: qsTr("New")
                 iconSource: Icons.url("plus", ink)
-                onClicked: newMenu.visible ? newMenu.close() : newMenu.openAt()
+                onClicked: {
+                    if (newMenu.visible) {
+                        newMenu.close()
+                        return
+                    }
+                    // What can be added now: a runtime may have come since.
+                    panel.dialog.refreshRuntimes()
+                    newMenu.openAt()
+                }
 
                 AppMenu {
                     id: newMenu
+                    objectName: "destinationsNewMenu"
                     anchorItem: newButton
                     minWidth: 260
                     Repeater {
