@@ -133,6 +133,19 @@ TEST_CASE("create registers a directory under the data dir", "[library]")
     REQUIRE_FALSE(registry.create("   ").ok());
 }
 
+#if !defined(_WIN32)
+TEST_CASE("The library list is this computer's user's alone", "[library]")
+{
+    TempDir tmp;
+    LibraryRegistry registry(tmp.path);
+    registry.load();
+    registry.ensure_default();
+    const auto perms = fs::status(registry.registry_file()).permissions();
+    CHECK((perms & fs::perms::group_all) == fs::perms::none);
+    CHECK((perms & fs::perms::others_all) == fs::perms::none);
+}
+#endif
+
 TEST_CASE("set_active and remove keep one usable library", "[library]")
 {
     TempDir tmp;
