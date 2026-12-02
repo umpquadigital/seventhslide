@@ -6,6 +6,8 @@
 #include "seventhslide/sync/media_pieces.hpp"
 #include "seventhslide/sync/member_list.hpp"
 
+#include <QNetworkProxy>
+
 #ifdef Q_OS_WIN
 #include <winsock2.h>
 #else
@@ -96,6 +98,10 @@ Link::Link(sync::Identity me, QObject* parent)
         }
     };
     shared_.stored = [this](const std::string& uid) { stored(uid); };
+    // Other computers connect straight here. Left to Qt, listening asks for
+    // the system's proxy settings, which on Windows can start WinHTTP's proxy
+    // detection for nothing.
+    server_.setProxy(QNetworkProxy::NoProxy);
     // When accept() fails other than for a moment (out of open files:
     // EMFILE), QTcpServer pauses accepting and never starts again by itself,
     // so this computer would take no connection until it restarts. Try
