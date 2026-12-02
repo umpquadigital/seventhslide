@@ -148,11 +148,11 @@ QtObject {
             return
         state.search = ""
         state.filterTags = []
+        // A failure is reported by the library itself, in its own words.
+        state.reported("")
         const id = state.session.library.createService(qsTr("New Service"))
-        if (id < 0) {
-            state.reported(qsTr("Could not create a service."))
+        if (id < 0)
             return
-        }
         state.selectedId = id
         state.reported("")
         state.created(id)
