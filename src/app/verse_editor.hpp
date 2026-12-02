@@ -1,7 +1,9 @@
 #pragma once
 
-// Guided song-editor document helpers. Storage is inline markup
-// (`<b>/<i>/<u>`, `[G]`, `[---][---]`); the QTextDocument is WYSIWYG.
+// Guided song-editor document helpers. Storage is inline markup (tags,
+// `[G]` chords, `[---][---]` breaks). The QTextDocument carries every text
+// style the markup stores, so a verse loaded and written back keeps all of
+// it; it draws bold, italic, underline, size and colour.
 
 #include <QString>
 #include <QVariantList>
