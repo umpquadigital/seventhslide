@@ -1435,8 +1435,10 @@ TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][de
     const auto devices = audio::playback_devices(Backend::Null);
     REQUIRE_FALSE(devices.empty());
 
-    audio::AudioEngine engine(Backend::Null);
+    // Before the engine, so a failed REQUIRE stops the engine's timer before
+    // the source it reads goes.
     ConstSource half(0.5f, 0.5f);
+    audio::AudioEngine engine(Backend::Null);
     engine.mixer().set_routing({{"main"}, {{"out", {"main"}}}});
     engine.mixer().add_source("main", &half);
     engine.start_timer();
@@ -1446,11 +1448,31 @@ TEST_CASE("DeviceSink plays an output's mix on a device of its own", "[audio][de
     REQUIRE(sink.running());
     REQUIRE(sink.device_name() == devices.front().name);
     // The device takes what the mixer gives it, at its own pace, and the
-    // buffer between them settles near its target.
+    // buffer between them stays under three times its target: past that,
+    // smoothed over half a second, it trims back. Watched over a further half
+    // second the device plays, not read once. When the timer wakes late on a
+    // busy machine the device runs dry, and the timer's catch-up (up to
+    // 100 ms) can fill the buffer again to just under that limit, which it
+    // then reads away only slowly; one reading taken while the device is a
+    // pull or two late lands above it. At least 40 readings: after a long
+    // stall the device catches up half a second in one go.
     REQUIRE(wait_until([&] { return sink.frames_played() > audio::k_sample_rate / 2; }, 5s));
-    const auto fill = sink.buffer().fill();
-    CHECK(fill > 0);
-    CHECK(fill < 3 * sink.buffer().target());
+    const auto settled_at = sink.frames_played();
+    std::vector<std::size_t> fills;
+    REQUIRE(wait_until(
+        [&] {
+            fills.push_back(sink.buffer().fill());
+            return sink.frames_played() > settled_at + audio::k_sample_rate / 2
+                && fills.size() >= 40;
+        },
+        5s));
+    std::ranges::sort(fills);
+    const auto median = fills[fills.size() / 2];
+    INFO(fills.size() << " readings from " << fills.front() << " to " << fills.back()
+                      << ", median " << median << "; " << sink.buffer().underruns()
+                      << " underruns, " << sink.buffer().overruns() << " overruns");
+    CHECK(median > 0);
+    CHECK(median < 3 * sink.buffer().target());
 
     sink.stop();
     CHECK_FALSE(sink.running());
