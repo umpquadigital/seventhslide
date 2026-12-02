@@ -21,7 +21,9 @@ QtObject {
     readonly property AuthorListModel authorModel: AuthorListModel {}
     readonly property SongbookListModel songbookModel: SongbookListModel {}
 
-    /// The verse editor should reload from ``draftContent``.
+    /// The verse editor should reload from ``draftContent``: asked whenever
+    /// the draft is loaded from another verse, also one that comes to the
+    /// selected place while the index stays the same.
     signal verseEditorReloadRequested()
     /// Verse ``index`` should be scrolled into view.
     signal verseShown(int index)
@@ -1357,8 +1359,10 @@ QtObject {
         } else if (state.selectedVerse > index) {
             state.selectedVerse -= 1
         }
-        if (wasSelected)
+        if (wasSelected) {
+            state.verseEditorReloadRequested()
             state.pickVerseInOrder(state.selectedVerse)
+        }
     }
 
     function moveVerse(from, insertBefore) {
@@ -1367,9 +1371,14 @@ QtObject {
             return
         state.commitDraft()
         const item = state.verses[from]
+        const wasSelected = state.selectedVerse === from
         state.verses = Reorder.moved(state.verses, from, to)
         state.selectedVerse = to
         state.draftContent = item.content || ""
+        state.verseEditorReloadRequested()
+        // The moved verse is picked, in the order too, as a click picks it.
+        if (!wasSelected)
+            state.pickVerseInOrder(to)
     }
 
     /// The verses with the one being typed into as it stands (what
