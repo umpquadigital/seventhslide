@@ -953,6 +953,36 @@ TEST_CASE("growing a linked span promotes upcoming cues to active", "[freeform][
     REQUIRE(grown->lines[4].front().style.color.empty());
 }
 
+TEST_CASE("slide_preview_key holds every cue a box showing upcoming cues may show",
+          "[freeform][compile][preview][link]")
+{
+    // A box with room for its own cue alone, by one measurer's reckoning. The
+    // thumbnail is painted with another, which may fit the next cue in too, so
+    // the key changes with that cue whatever any measurer fits.
+    auto doc = make_document("x", {"out-main"});
+    REQUIRE(insert_slide(doc, 1));
+    REQUIRE(set_line_control(doc, true));
+    REQUIRE(rename_cue(doc, 0, "Now"));
+    REQUIRE(rename_cue(doc, 1, "Next"));
+    auto obj = make_text_object(doc, {1920, 1080});
+    obj.cue_linked = true;
+    obj.show_upcoming = true;
+    obj.font_size = 24;
+    obj.w = 1600;
+    obj.h = 20;
+    REQUIRE(add_object(doc, "out-main", 0, obj));
+    const auto& deck = doc.decks[0];
+
+    ApproxTextMeasurer measurer;
+    const auto built = compile(doc, &measurer);
+    REQUIRE(built.decks[0].slides[0].objects[0].text);
+    REQUIRE(built.decks[0].slides[0].objects[0].text->lines.size() == 1);
+
+    const auto before = slide_preview_key(doc, deck, 0);
+    REQUIRE(rename_cue(doc, 1, "Next, reworded"));
+    CHECK(slide_preview_key(doc, deck, 0) != before);
+}
+
 TEST_CASE("slide_preview_key tracks linked cue text", "[freeform][compile][preview][link]")
 {
     auto doc = make_document("x", {"out-main"});

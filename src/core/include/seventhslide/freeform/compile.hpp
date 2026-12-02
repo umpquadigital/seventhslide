@@ -136,8 +136,10 @@ struct ResolvedText {
                                                 layout::ITextMeasurer& measurer);
 
 /// Opaque cache key for a slide's painted pixels: objects, field substitution,
-/// deck background theme, and live indicator content (cue verses). Ignores
-/// document name and selection.
+/// deck background theme, and live indicator content (cue verses). A linked
+/// box that shows upcoming cues is keyed by every cue after its own, not by
+/// those one measurer fits, so the key holds whichever measurer paints it.
+/// Ignores document name and selection.
 [[nodiscard]] std::string slide_preview_key(const Document& doc, const Deck& deck,
                                             int slide_index);
 
@@ -182,6 +184,9 @@ private:
     [[nodiscard]] const std::string& key_of(const Document& doc, const Deck& deck, int slide_index);
 
     Context context_;
+    /// What the cues from each one on may show in a box that shows upcoming
+    /// cues, for ``context_``.
+    std::vector<std::string> upcoming_;
     /// By slide id, for the deck last asked about.
     std::map<std::string, Entry> entries_;
 };
