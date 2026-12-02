@@ -216,7 +216,8 @@ int main(int argc, char* argv[])
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &session, [&session]() {
         // That write would wait for a shipped Bible's.
         session.library()->stop_taking_bibles();
-        session.profiles()->capture_active_profile();
+        // The window is going, so a failure is only logged.
+        (void)session.profiles()->capture_active_profile();
     });
     // Release image-provider workers blocked on the GUI thread before the
     // engine joins them on teardown.

@@ -65,18 +65,19 @@ QString ProfileController::activeProfileName() const
     return {};
 }
 
-void ProfileController::capture_active_profile()
+QString ProfileController::capture_active_profile()
 {
     auto* service = library_.profile_service();
     // A library this computer only views keeps what its editors wrote.
     if (service == nullptr || library_.read_only()) {
-        return;
+        return {};
     }
     try {
         service->capture_active();
+        return {};
     } catch (const std::exception& ex) {
-        // Never block a shutdown / library switch on a profile write.
-        library_.set_last_error(report_entry_error(__func__, ex));
+        return tr("The style profile in use was not saved: %1")
+            .arg(report_entry_error(__func__, ex));
     }
 }
 
