@@ -22,7 +22,9 @@
 #include <seventhslide/render/live_painter.hpp>
 #include <seventhslide/render/ndi_output.hpp>
 #include <seventhslide/render/ndi_receive.hpp>
+#include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
+#include <seventhslide/render/scene_presenter.hpp>
 
 #include <QCoreApplication>
 #include <QDeadlineTimer>
@@ -124,6 +126,477 @@ TEST_CASE("A live source's picture fills the Video area, contained", "[live][ren
     CHECK(seventhslide::render::render_scene_frame_image(frame, 192, 108, QColor(Qt::black), res)
               .pixelColor(144, 54)
           == QColor(Qt::black));
+}
+
+namespace {
+
+/// A live source's frame on a 1920x1080 canvas, its Video area the right
+/// half, over the black the scene builder gives media. ``clear``: its theme
+/// lets go of it once its signal is lost.
+seventhslide::scene::SceneFrame camera_frame(const std::string& source, bool clear = true)
+{
+    namespace scene = seventhslide::scene;
+    scene::SceneFrame frame;
+    frame.canvas_width = 1920;
+    frame.canvas_height = 1080;
+    frame.mode = scene::SceneMode::Live;
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = "#000000";
+    frame.live = scene::SceneLiveMedia{.source = source, .name = source};
+    frame.live->area = {.enabled = true, .x = 960, .y = 0, .width = 960, .height = 1080};
+    frame.live->clear_when_lost = clear;
+    return frame;
+}
+
+/// ``pres`` over nothing (a keyed output's transparency), small unless told.
+QImage keyed(const seventhslide::render::ScenePresentation& pres,
+             const seventhslide::render::SourceFrames& frames,
+             QSize size = {192, 108})
+{
+    seventhslide::render::SceneResources res;
+    res.source_frames = &frames;
+    return seventhslide::render::render_scene_presentation_image(
+        pres, size.width(), size.height(), QColor(Qt::transparent), res);
+}
+
+/// What every media theme of ``output`` has a live source show once its
+/// signal is lost: "hold" or "clear".
+void set_signal_loss(SessionFacade& facade, const QString& output, const QString& loss)
+{
+    const QString media = QStringLiteral("media");
+    const auto themes = facade.themes()->list(output, media);
+    REQUIRE_FALSE(themes.isEmpty());
+    for (const auto& row : themes) {
+        const auto id = row.toMap().value(QStringLiteral("id")).toString();
+        const auto theme = facade.themes()->theme_map(output, media, id);
+        auto style = theme.value(QStringLiteral("style")).toMap();
+        style.insert(QStringLiteral("live_signal_loss"), loss);
+        REQUIRE(facade.themes()
+                    ->update_theme(output, media, id, theme.value(QStringLiteral("name")).toString(),
+                                   seventhslide::app::to_json(QVariant(style)))
+                    .isEmpty());
+    }
+}
+
+} // namespace
+
+TEST_CASE("A live source shown clear paints nothing, so the stack beneath shows", "[live][render]")
+{
+    seventhslide::test::ensure_qt_application();
+    namespace scene = seventhslide::scene;
+    namespace render = seventhslide::render;
+    using render::ScenePresentation;
+    QImage square(100, 100, QImage::Format_RGB32);
+    square.fill(Qt::green);
+    const render::SourceFrames sending{{"ndi:CAM", {square, {}}}};
+    // Lost: its last picture kept, for a theme that holds it.
+    const render::SourceFrames lost{{"ndi:CAM", {square, {}, /*lost=*/true}}};
+
+    // The lowest stack, its theme holding a lost source: its last picture over
+    // black.
+    const scene::SceneFrame holds = camera_frame("ndi:CAM", /*clear=*/false);
+    QImage out = keyed(ScenePresentation::still(holds), lost);
+    CHECK(out.pixelColor(144, 54) == QColor(Qt::green));
+    CHECK(out.pixelColor(40, 54) == QColor(Qt::black));
+    CHECK_FALSE(render::live_shown_clear(holds, &lost));
+
+    // Its theme letting go: sending, as ever; lost, nothing at all for a
+    // keyed output.
+    const scene::SceneFrame alone = camera_frame("ndi:CAM");
+    CHECK_FALSE(render::live_shown_clear(alone, &sending));
+    CHECK(render::live_shown_clear(alone, &lost));
+    out = keyed(ScenePresentation::still(alone), sending);
+    CHECK(out.pixelColor(144, 54) == QColor(Qt::green));
+    CHECK(out.pixelColor(40, 54) == QColor(Qt::black));
+    out = keyed(ScenePresentation::still(alone), lost);
+    CHECK(out.pixelColor(144, 54).alpha() == 0);
+    CHECK(out.pixelColor(40, 54).alpha() == 0);
+    // Lost before any picture came: the same.
+    const render::SourceFrames never{{"ndi:CAM", {QImage(), {}, /*lost=*/true}}};
+    CHECK(keyed(ScenePresentation::still(alone), never).pixelColor(144, 54).alpha() == 0);
+
+    // A stack above another, as the session layers it (no black of its own
+    // round the Video area): its picture over its plate hides what is
+    // beneath there; shown clear, what is beneath shows there too.
+    scene::SceneFrame below;
+    below.canvas_width = 1920;
+    below.canvas_height = 1080;
+    below.mode = scene::SceneMode::Empty;
+    below.background.type = seventhslide::layout::BackgroundType::Color;
+    below.background.color = "#ff0000";
+    scene::SceneFrame above = camera_frame("ndi:CAM");
+    above.background = scene::SceneBackground{};
+    above.stacked_below.push_back(scene::share_frame(below));
+    out = keyed(ScenePresentation::still(above), sending);
+    CHECK(out.pixelColor(144, 54) == QColor(Qt::green));
+    CHECK(out.pixelColor(40, 54) == QColor(Qt::red));
+    out = keyed(ScenePresentation::still(above), lost);
+    CHECK(out.pixelColor(144, 54) == QColor(Qt::red));
+    CHECK(out.pixelColor(40, 54) == QColor(Qt::red));
+    // With black of its own, it hides what is beneath until it is shown clear.
+    // At the canvas's own size, where what is hidden is not painted at all.
+    const QSize full(1920, 1080);
+    above.background = alone.background;
+    CHECK(keyed(ScenePresentation::still(above), sending, full).pixelColor(400, 540)
+          == QColor(Qt::black));
+    CHECK(keyed(ScenePresentation::still(above), lost, full).pixelColor(400, 540)
+          == QColor(Qt::red));
+    // Coming in over it from another shown clear, it hides it only as it comes.
+    scene::SceneFrame sends = camera_frame("ndi:OTHER");
+    sends.stacked_below = above.stacked_below;
+    ScenePresentation coming;
+    coming.current = &sends;
+    coming.outgoing = &above;
+    coming.content_progress = 0.5;
+    const render::SourceFrames one_lost{{"ndi:CAM", {square, {}, /*lost=*/true}},
+                                        {"ndi:OTHER", {square, {}}}};
+    const int red = keyed(coming, one_lost, full).pixelColor(400, 540).red();
+    CHECK(red > 50);
+    CHECK(red < 205);
+
+    // Its picture and the black behind it alone: the design's other objects
+    // stay.
+    scene::SceneFrame with_shape = alone;
+    scene::SceneObject box;
+    box.z = 1;
+    box.object.emplace();
+    box.object->type = seventhslide::canvas::ObjectType::Shape;
+    box.object->shape_kind = seventhslide::geom::ShapeKind::Rectangle;
+    box.object->x = 0;
+    box.object->y = 0;
+    box.object->w = 960;
+    box.object->h = 1080;
+    box.object->fill.color = "#ffff00";
+    with_shape.objects.push_back(box);
+    out = keyed(ScenePresentation::still(with_shape), lost);
+    CHECK(out.pixelColor(40, 54) == QColor(Qt::yellow));
+    CHECK(out.pixelColor(144, 54).alpha() == 0);
+
+    // Lost is a change of what it shows, the picture the same.
+    CHECK(render::source_shown_key(lost, "ndi:CAM") != render::source_shown_key(sending, "ndi:CAM"));
+    CHECK(render::source_shown_key(never, "ndi:CAM") != render::source_shown_key({}, "ndi:CAM"));
+}
+
+TEST_CASE("The black behind a live source shown clear comes and goes with the change",
+          "[live][render]")
+{
+    seventhslide::test::ensure_qt_application();
+    namespace scene = seventhslide::scene;
+    namespace render = seventhslide::render;
+    QImage square(100, 100, QImage::Format_RGB32);
+    square.fill(Qt::green);
+    // Camera A lost; camera B sending. Both frames' themes let go of a lost
+    // source.
+    const render::SourceFrames frames{{"ndi:A", {square, {}, /*lost=*/true}},
+                                      {"ndi:B", {square, {}}}};
+    const scene::SceneFrame a = camera_frame("ndi:A");
+    const scene::SceneFrame b = camera_frame("ndi:B");
+    // Left of the Video area: only the background paints there.
+    const auto black_at = [&](const render::ScenePresentation& pres) {
+        return keyed(pres, frames).pixelColor(40, 54).alpha();
+    };
+
+    // Taken from A to B, half way: the black (the same background on both
+    // sides) comes in with B rather than all at once.
+    render::ScenePresentation take;
+    take.current = &b;
+    take.outgoing = &a;
+    take.content_progress = 0.5;
+    const int halfway = black_at(take);
+    CHECK(halfway > 0);
+    CHECK(halfway < 255);
+    // And back from B to A: it goes with B.
+    take.current = &a;
+    take.outgoing = &b;
+    CHECK(black_at(take) > 0);
+    CHECK(black_at(take) < 255);
+    // Neither shown clear: the black stays, whole.
+    const render::SourceFrames sending{{"ndi:A", {square, {}}}, {"ndi:B", {square, {}}}};
+    CHECK(keyed(take, sending).pixelColor(40, 54) == QColor(Qt::black));
+    // A lost, but its frame's theme holds it: the same.
+    const scene::SceneFrame a_held = camera_frame("ndi:A", /*clear=*/false);
+    take.current = &a_held;
+    CHECK(keyed(take, frames).pixelColor(40, 54) == QColor(Qt::black));
+
+    // A lost all along, held on one side and clear on the other (its theme
+    // changed): its picture and its black go together, not the picture first.
+    take.current = &a;
+    take.outgoing = &a_held;
+    take.content_progress = 0.02;
+    QImage going = keyed(take, frames);
+    CHECK(going.pixelColor(144, 54).green() > 200);
+    CHECK(going.pixelColor(40, 54).alpha() > 200);
+    take.content_progress = 0.98;
+    going = keyed(take, frames);
+    CHECK(going.pixelColor(144, 54).alpha() < 50);
+    CHECK(going.pixelColor(40, 54).alpha() < 50);
+
+    // A background fade outlasting the change from A to a slide with none:
+    // A's black, going out after A's frame has, is still A's, and shows
+    // nothing while A is lost.
+    scene::SceneFrame slide;
+    slide.canvas_width = 1920;
+    slide.canvas_height = 1080;
+    slide.mode = scene::SceneMode::Empty;
+    const scene::SceneBackground black = a.background;
+    render::ScenePresentation fade;
+    fade.current = &slide;
+    fade.background_outgoing = &black;
+    fade.background_progress = 0.5;
+    fade.background_outgoing_live = "ndi:A";
+    CHECK(black_at(fade) == 0);
+    // Another frame's black fades out as ever.
+    fade.background_outgoing_live = {};
+    CHECK(black_at(fade) > 0);
+}
+
+TEST_CASE("An output repaints as its live source is lost, its picture the same", "[live][render]")
+{
+    seventhslide::test::ensure_qt_application();
+    namespace render = seventhslide::render;
+    namespace scene = seventhslide::scene;
+    QImage square(100, 100, QImage::Format_RGB32);
+    square.fill(Qt::green);
+    const render::SourceFrames sending{{"ndi:CAM", {square, {}}}};
+    const render::SourceFrames lost{{"ndi:CAM", {square, {}, /*lost=*/true}}};
+    const auto alpha = [](render::ScenePresenter& presenter) {
+        return presenter.surface(QSize(192, 108), QColor(Qt::transparent)).pixelColor(40, 54).alpha();
+    };
+
+    scene::SceneFrame camera = camera_frame("ndi:CAM");
+    render::ScenePresenter presenter;
+    presenter.present(scene::share_frame(camera));
+    presenter.set_source_frames(sending);
+    REQUIRE(alpha(presenter) == 255);
+    auto before = presenter.revision();
+    presenter.set_source_frames(lost);
+    CHECK(presenter.revision() > before);
+    CHECK(alpha(presenter) == 0);
+    before = presenter.revision();
+    presenter.set_source_frames(sending);
+    CHECK(presenter.revision() > before);
+    CHECK(alpha(presenter) == 255);
+
+    // Frozen, it holds what it showed; thawed, it shows what it is now.
+    camera.is_frozen = true;
+    presenter.present(scene::share_frame(camera));
+    presenter.set_source_frames(lost);
+    CHECK(alpha(presenter) == 255);
+    camera.is_frozen = false;
+    presenter.present(scene::share_frame(camera));
+    CHECK(alpha(presenter) == 0);
+
+    // Off to a slide with no background, fading: the black that was not
+    // showing does not come back to fade out. It does for a theme that holds.
+    for (const bool clear : {true, false}) {
+        render::ScenePresenter fading;
+        fading.present(scene::share_frame(camera_frame("ndi:CAM", clear)));
+        fading.set_source_frames(lost);
+        scene::SceneFrame slide;
+        slide.canvas_width = 1920;
+        slide.canvas_height = 1080;
+        slide.mode = scene::SceneMode::Song;
+        slide.transition_key = "song";
+        slide.background_transition = seventhslide::model::transition_from_fade(true, 500);
+        fading.present(scene::share_frame(slide));
+        REQUIRE(fading.is_fading());
+        fading.set_fade_progress_for_test(0.5);
+        CHECK((alpha(fading) == 0) == clear);
+    }
+}
+
+TEST_CASE("A live source shown clear stays clear on its output through a cut away",
+          "[app][live][theme]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+    const auto main = QString::fromStdString(facade.session().primary_output()->name);
+    const auto out_id = QString::fromStdString(facade.session().primary_output()->id);
+    set_signal_loss(facade, main, QStringLiteral("clear"));
+    auto* presenter = host.hold_presenter(out_id);
+    // As a destination over nothing has it (a keyed output).
+    const auto shown = [&] {
+        return centre(presenter->surface(QSize(160, 90), QColor(Qt::transparent)));
+    };
+
+    REQUIRE(facade.liveLibrary()->playSource(QStringLiteral("ndi"), QStringLiteral("CAM"),
+                                             /*live=*/true));
+    auto* camera = receivers.last();
+    camera->draw(QColor(Qt::blue));
+    QCoreApplication::processEvents();  // the present pass the play queued
+    presenter->settle();
+    REQUIRE(shown() == QColor(Qt::blue));
+    camera->lose();
+    REQUIRE(shown().alpha() == 0);
+    camera->draw(QColor(Qt::green));
+    REQUIRE(shown() == QColor(Qt::green));
+    camera->lose();
+    REQUIRE(shown().alpha() == 0);
+
+    // Cleared: what each repaint shows until the stack's new frame comes, as
+    // a destination takes it (after the change that asked for it).
+    const std::string key = "ndi:CAM";
+    std::vector<int> alphas;
+    QObject destination;
+    const auto watch = presenter->watch([&] {
+        QMetaObject::invokeMethod(
+            &destination, [&] { alphas.push_back(shown().alpha()); }, Qt::QueuedConnection);
+    });
+    REQUIRE(facade.stacks()->clearStack(facade.stacks()->focusedStackId()).isEmpty());
+    CHECK(receivers.running() == 0);
+    CHECK(facade.live_sources()->output_frames().contains(key));
+    QCoreApplication::processEvents();
+    REQUIRE(presenter->current_frame() != nullptr);
+    CHECK_FALSE(presenter->current_frame()->live.has_value());
+    alphas.push_back(shown().alpha());
+    for (const int alpha : alphas) {
+        CHECK(alpha == 0);
+    }
+    // Then let go of.
+    CHECK(QTest::qWaitFor([&] { return facade.live_sources()->output_frames().empty(); }, 3000));
+    host.release_presenter(out_id);
+}
+
+TEST_CASE("A live source whose signal is lost holds its last picture, or shows clear by its theme",
+          "[app][live][theme]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+    REQUIRE(facade.liveLibrary()->playSource(QStringLiteral("ndi"), QStringLiteral("CAM"),
+                                             /*live=*/true));
+    REQUIRE(receivers.running() == 1);
+    auto* camera = receivers.last();
+    camera->draw(QColor(Qt::blue));
+    auto* sources = facade.live_sources();
+    const std::string key = "ndi:CAM";
+    const auto main = QString::fromStdString(facade.session().primary_output()->name);
+    const auto out_id = QString::fromStdString(facade.session().primary_output()->id);
+    const auto shown = [&] {
+        return centre(facade.outputPreviews()->render_output_preview(out_id, QSize(160, 90)));
+    };
+    REQUIRE(shown() == QColor(Qt::blue));
+    // The theme's choice is on the live source's frame.
+    const auto clear_when_lost = [&] {
+        const auto frames = facade.session().scene_frames();
+        REQUIRE_FALSE(frames.empty());
+        REQUIRE(frames[0].live.has_value());
+        return frames[0].live->clear_when_lost;
+    };
+    CHECK_FALSE(clear_when_lost());
+
+    // Held, as a theme is made: lost, its last picture stays, marked lost.
+    camera->lose();
+    CHECK(facade.program()->liveSourceLost());
+    REQUIRE(sources->output_frames().contains(key));
+    CHECK(sources->output_frames().at(key).lost);
+    CHECK(shown() == QColor(Qt::blue));
+    // The Controller holds it whatever the outputs do, its rim saying lost.
+    CHECK(facade.outputPreviews()->live_source_frame(facade.program()->live_source_key()).size()
+          == QSize(1280, 720));
+
+    // The theme set to let go of it while it is lost: the output does at once.
+    set_signal_loss(facade, main, QStringLiteral("clear"));
+    CHECK(clear_when_lost());
+    CHECK(shown() != QColor(Qt::blue));
+
+    // It sends again: back, and no longer lost.
+    camera->draw(QColor(Qt::green));
+    CHECK_FALSE(sources->output_frames().at(key).lost);
+    CHECK(shown() == QColor(Qt::green));
+
+    // Lost again, it goes as it is lost; the theme holding it again, its last
+    // picture comes back.
+    camera->lose();
+    CHECK(shown() != QColor(Qt::green));
+    set_signal_loss(facade, main, QStringLiteral("hold"));
+    CHECK(shown() == QColor(Qt::green));
+}
+
+TEST_CASE("Each output's theme says what a lost live source shows there", "[app][live][theme]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+    const auto created = facade.outputSettings()->createOutput(QStringLiteral("Stream"));
+    REQUIRE_FALSE(created.contains(QStringLiteral("error")));
+    const auto main = QString::fromStdString(facade.session().primary_output()->name);
+    const auto output_id = [&](const QString& name) {
+        return facade.outputSettings()->getOutputSettings(name).value(QStringLiteral("id")).toString();
+    };
+    const auto shown = [&](const QString& name) {
+        return centre(facade.outputPreviews()->render_output_preview(output_id(name), QSize(160, 90)));
+    };
+    // The stream lets go of a lost source; the room holds it.
+    set_signal_loss(facade, QStringLiteral("Stream"), QStringLiteral("clear"));
+
+    REQUIRE(facade.liveLibrary()->playSource(QStringLiteral("ndi"), QStringLiteral("CAM"),
+                                             /*live=*/true));
+    auto* camera = receivers.last();
+    camera->draw(QColor(Qt::blue));
+    REQUIRE(shown(main) == QColor(Qt::blue));
+    REQUIRE(shown(QStringLiteral("Stream")) == QColor(Qt::blue));
+
+    // One camera lost, received once: each output as its theme says.
+    camera->lose();
+    CHECK(receivers.running() == 1);
+    CHECK(shown(main) == QColor(Qt::blue));
+    CHECK(shown(QStringLiteral("Stream")) != QColor(Qt::blue));
+    camera->draw(QColor(Qt::green));
+    CHECK(shown(main) == QColor(Qt::green));
+    CHECK(shown(QStringLiteral("Stream")) == QColor(Qt::green));
+}
+
+TEST_CASE("A live source shown clear lets the stack beneath it show on the outputs",
+          "[app][live][theme]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+    REQUIRE(facade.stacks()->addStack(QStringLiteral("Upper")).isEmpty());
+    // The first stack is beneath the one added after it.
+    const auto lower = QString::fromStdString(facade.session().stack_defs().front().id);
+    const auto upper = QString::fromStdString(facade.session().stack_defs().back().id);
+    REQUIRE(lower != upper);
+
+    REQUIRE(facade.liveLibrary()->playSource(QStringLiteral("ndi"), QStringLiteral("WIDE"),
+                                             /*live=*/true, lower));
+    auto* wide = receivers.last();
+    wide->draw(QColor(Qt::blue));
+    REQUIRE(facade.liveLibrary()->playSource(QStringLiteral("ndi"), QStringLiteral("CLOSE"),
+                                             /*live=*/true, upper));
+    REQUIRE(receivers.running() == 2);
+    auto* close = receivers.last();
+    REQUIRE(close != wide);
+    close->draw(QColor(Qt::green));
+    REQUIRE(facade.session().occupied_stacks().size() == 2);
+    const auto out_id = QString::fromStdString(facade.session().primary_output()->id);
+    const auto shown = [&] {
+        return centre(facade.outputPreviews()->render_output_preview(out_id, QSize(160, 90)));
+    };
+    REQUIRE(shown() == QColor(Qt::green));
+
+    // Held: the upper camera's last picture still covers the lower one.
+    close->lose();
+    CHECK(shown() == QColor(Qt::green));
+
+    // Clear: the lower camera shows through, until the upper one sends again.
+    set_signal_loss(facade, QString::fromStdString(facade.session().primary_output()->name),
+                    QStringLiteral("clear"));
+    CHECK(shown() == QColor(Qt::blue));
+    close->draw(QColor(Qt::yellow));
+    CHECK(shown() == QColor(Qt::yellow));
 }
 
 TEST_CASE("The Live tab lists the sources found, by name", "[app][live]")

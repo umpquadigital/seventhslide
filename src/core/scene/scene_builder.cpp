@@ -128,9 +128,12 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme)
         frame.web->area = scene_area_of(theme.web);
         frame.web->fit = theme.web.fit;
     }
-    // A live source fills the Video area, as a video does.
+    // A live source fills the Video area, as a video does, and its theme says
+    // what shows once its signal is lost.
     if (frame.live) {
         frame.live->area = scene_area_of(theme.live);
+        frame.live->clear_when_lost =
+            theme.behavior.live_signal_loss == theme::LiveSignalLoss::Clear;
     }
 }
 

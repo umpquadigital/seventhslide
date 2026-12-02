@@ -25,6 +25,8 @@ Item {
     readonly property bool effectable: side.has && side.dialog.selSupports("effects")
     readonly property bool lyrics: side.dialog.isTextTheme && side.binding === "lyrics"
     readonly property bool passage: side.dialog.isTextTheme && side.binding === "bible_text"
+    /// The box a theme's live sources play in.
+    readonly property bool liveArea: side.dialog.themeContext === "live" && side.binding === "video_area"
     /// A theme's lines follow: the active one in its own type.
     readonly property bool following: Number(side.dialog.setting("follow_lines")) > 0
     /// A box whose words are styled run by run.
@@ -1535,6 +1537,28 @@ Item {
                         objectName: "sideClockSeconds"
                         dialog: side.dialog
                         prop: "clock_seconds"
+                    }
+                }
+            }
+
+            // ---- a theme's live source: what shows once its signal is lost
+            SidebarSection {
+                visible: side.liveArea
+                dialog: side.dialog
+                sectionId: "live"
+                title: qsTr("Live source")
+                SidebarRow {
+                    label: qsTr("Signal lost")
+                    SidebarChoice {
+                        objectName: "sideLiveSignalLoss"
+                        dialog: side.dialog
+                        from: "setting"
+                        prop: "live_signal_loss"
+                        fieldWidth: 160
+                        options: [
+                            { value: "hold", label: qsTr("Hold the last picture") },
+                            { value: "clear", label: qsTr("Show clear") }
+                        ]
                     }
                 }
             }

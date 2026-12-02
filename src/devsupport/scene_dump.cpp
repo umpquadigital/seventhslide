@@ -35,6 +35,7 @@ nlohmann::json serialize_resolved_style(const theme::ResolvedTheme& theme)
         {"elements", theme.elements.to_json()},
         {"fluid_slides", b.fluid_slides},
         {"follow_lines", b.follow_lines},
+        {"live_signal_loss", theme::to_string(b.live_signal_loss)},
         {"prevent_mixed_active", b.prevent_mixed_active},
         {"show_title_slides", b.show_title_slides},
         {"title_slide_show_lines", b.title_slide_show_lines},

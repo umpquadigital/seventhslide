@@ -13,11 +13,24 @@ QRectF live_area_rect(const scene::SceneFrame& frame)
     return QRectF(area.x, area.y, area.width, area.height);
 }
 
+std::string_view live_let_go_when_lost(const scene::SceneFrame& frame)
+{
+    if (frame.mode != scene::SceneMode::Live || !frame.live || !frame.live->clear_when_lost) {
+        return {};
+    }
+    return frame.live->source;
+}
+
+bool live_shown_clear(const scene::SceneFrame& frame, const SourceFrames* frames)
+{
+    return source_lost(frames, live_let_go_when_lost(frame));
+}
+
 void paint_live_media(QPainter& painter, const scene::SceneFrame& frame,
                       const SourceFrames* frames)
 {
     if (frame.mode != scene::SceneMode::Live || frame.is_blank || !frame.live
-        || !frame.live->area.enabled) {
+        || !frame.live->area.enabled || live_shown_clear(frame, frames)) {
         return;
     }
     const QRectF area = live_area_rect(frame);

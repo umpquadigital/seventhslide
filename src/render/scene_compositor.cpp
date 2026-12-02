@@ -45,6 +45,45 @@ void paint_background_pass(QPainter& painter,
     painter.restore();
 }
 
+/// No background at all: what a live source shown clear paints behind it.
+[[nodiscard]] const scene::SceneBackground& no_background()
+{
+    static const scene::SceneBackground none{};
+    return none;
+}
+
+/// ``layer``'s incoming background as painted: none for a live source shown
+/// clear, so the stacks beneath show.
+[[nodiscard]] const scene::SceneBackground& shown_incoming_background(
+    const LayerPresentation& layer, const SceneResources& res)
+{
+    return live_shown_clear(*layer.current, res.source_frames) ? no_background()
+                                                               : layer.incoming_background();
+}
+
+/// ``layer``'s outgoing background as painted: none when it is the
+/// background of a live source shown clear. Requires ``background_fading``.
+[[nodiscard]] const scene::SceneBackground& shown_outgoing_background(
+    const LayerPresentation& layer, const SceneResources& res)
+{
+    return source_lost(res.source_frames, layer.background_outgoing_live)
+               ? no_background()
+               : *layer.background_outgoing;
+}
+
+/// Whether ``layer``'s background comes or goes with its content in this
+/// change, though the background itself is not changing: a live source shown
+/// clear on one side of the change and not on the other (the black behind
+/// live sources and other media is one background, so going from one to
+/// another changes no background). It changes as the content does.
+[[nodiscard]] bool background_follows_content(const LayerPresentation& layer,
+                                              const SceneResources& res)
+{
+    return layer.content_fading() && !layer.background_fading()
+           && live_shown_clear(*layer.current, res.source_frames)
+                  != live_shown_clear(*layer.outgoing, res.source_frames);
+}
+
 /// Whether ``a`` and ``b`` show the same picture, video, page or source, so
 /// it plays on through a change of their words rather than changing too. A
 /// video is the same item, not only the same file: one sent again starts
@@ -60,6 +99,16 @@ void paint_background_pass(QPainter& painter,
     };
     return a.image == b.image && same_video(a.video, b.video) && same_web(a.web, b.web)
            && same_web(a.live, b.live);
+}
+
+/// Whether ``layer``'s media plays on through its content change: the same on
+/// both sides, and shown alike. A lost live source one side holds and the
+/// other shows clear changes with the rest.
+[[nodiscard]] bool media_plays_on(const LayerPresentation& layer, const SceneResources& res)
+{
+    return same_media(*layer.outgoing, *layer.current)
+           && live_shown_clear(*layer.outgoing, res.source_frames)
+                  == live_shown_clear(*layer.current, res.source_frames);
 }
 
 /// The area ``frame``'s media paints in, in canvas coordinates.
@@ -527,7 +576,7 @@ void paint_dissolving(QPainter& painter,
     const bool per_object = scene_objects_have_ids(current) || scene_objects_have_ids(outgoing);
     const auto order =
         scene::paint_order(outgoing, current,
-                           {.match_objects = per_object, .same_media = same_media(outgoing, current)});
+                           {.match_objects = per_object, .same_media = media_plays_on(layer, res)});
     const auto ops = plan_change(order, [&](const scene::PaintStep& step) {
         return step.part == scene::PaintPart::Media
                || (per_object && step.part == scene::PaintPart::Object);
@@ -602,8 +651,21 @@ void paint_layer(QPainter& painter,
                  bool top)
 {
     const QImage* bg_video = top ? res.background_video_frame : nullptr;
-    const scene::SceneBackground& bg_in = layer.incoming_background();
-    if (layer.background_fading()) {
+    const scene::SceneBackground& bg_in = shown_incoming_background(layer, res);
+    if (background_follows_content(layer, res)) {
+        // In or out with the side of the change that is not shown clear, at
+        // that side's strength: a moving type fades it, as a background does.
+        const auto blend = model::blend_at(model::transition_moves(layer.content_type)
+                                               ? model::TransitionType::Fade
+                                               : layer.content_type,
+                                           layer.content_progress);
+        const bool coming = !live_shown_clear(*layer.current, res.source_frames);
+        painter.save();
+        painter.setOpacity(painter.opacity() * (coming ? blend.incoming : blend.outgoing));
+        paint_background_pass(painter, layer.incoming_background(), fit, viewport, canvas, res,
+                              bg_video);
+        painter.restore();
+    } else if (layer.background_fading()) {
         // A background changes where it is: a moving type fades it.
         const auto blend = model::blend_at(model::transition_moves(layer.background_type)
                                                ? model::TransitionType::Fade
@@ -611,8 +673,8 @@ void paint_layer(QPainter& painter,
                                            layer.background_progress);
         painter.save();
         painter.setOpacity(painter.opacity() * blend.outgoing);
-        paint_background_pass(painter, *layer.background_outgoing, fit, viewport, canvas, res,
-                              bg_video);
+        paint_background_pass(painter, shown_outgoing_background(layer, res), fit, viewport,
+                              canvas, res, bg_video);
         painter.restore();
         painter.save();
         painter.setOpacity(painter.opacity() * blend.incoming);
@@ -718,9 +780,11 @@ void paint_scene_presentation(QPainter& painter,
     // Hide the stacks below only when the top background paints opaque
     // pixels across the viewport. A no-op fill (transparent, or a video with
     // no frame and no poster) still has to let them show, and mid-fade the
-    // background is partly transparent for the whole transition.
-    const bool stacks_hidden = !pres.background_fading()
-        && background_hides_stacks(pres.incoming_background(), fit, res.background_video_frame);
+    // background is partly transparent for the whole transition, as it is
+    // while it comes or goes with a live source shown clear.
+    const bool stacks_hidden = !pres.background_fading() && !background_follows_content(pres, res)
+        && background_hides_stacks(shown_incoming_background(pres, res), fit,
+                                   res.background_video_frame);
     if (!stacks_hidden) {
         if (!pres.below.empty()) {
             for (const auto& layer : pres.below) {

@@ -16,6 +16,10 @@
 // the cue strip of a stack it is cued on (``audio::cue_strip_id``), staying
 // on the strip it has while that still holds. WebSources does the same for
 // web pages, by tab.
+//
+// A source whose signal is lost (``LiveReceiver::lost``) keeps its last
+// picture and is marked lost (``render::SourceFrame::lost``): each output's
+// media theme then says whether it shows that picture or nothing there.
 
 #include "live_receiver.hpp"
 #include "source_routing.hpp"
@@ -83,13 +87,16 @@ signals:
     /// ``source`` is about to be received: whatever else holds it (a device
     /// opens for one reader) lets go now.
     void aboutToReceive(const QString& source);
-    /// A source sent a new picture, or a source started or stopped.
+    /// A source sent a new picture, was lost or came back, started or stopped.
     void framesChanged();
     /// A source started, stopped, or its ``problem()`` or ``lost()`` changed.
     void stateChanged();
 
 private:
     void take_frame(const std::string& source);
+    /// Hand ``source``'s picture to the routing: its receiver's latest, and
+    /// whether its signal is lost.
+    void show(const std::string& source, const LiveReceiver& receiver);
 
     const session::Session& session_;
     LiveReceiverFactory factory_;

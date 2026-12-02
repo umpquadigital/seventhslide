@@ -6,17 +6,19 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace seventhslide::app {
 
 namespace {
 
-/// The same sources, with the same pictures.
+/// The same sources, with the same pictures, each lost or not alike.
 [[nodiscard]] bool same_pictures(const render::SourceFrames& a, const render::SourceFrames& b)
 {
     return std::ranges::equal(a, b, [](const auto& x, const auto& y) {
-        return x.first == y.first && x.second.image.cacheKey() == y.second.image.cacheKey();
+        return x.first == y.first && x.second.lost == y.second.lost
+               && x.second.image.cacheKey() == y.second.image.cacheKey();
     });
 }
 
@@ -65,9 +67,7 @@ void SourceRouting::set_on_air(std::map<std::string, std::string, std::less<>> o
         if (on_air.contains(source)) {
             continue;
         }
-        if (const int change_ms = session_.transition_ms_on(stack); change_ms > 0) {
-            going_until_[source] = now + change_ms;
-        }
+        going_until_[source] = now + session_.transition_ms_on(stack) + k_keep_last_picture_ms;
     }
     // On the air again before it had gone: it is simply on the air.
     for (const auto& [source, stack] : on_air) {
@@ -77,12 +77,14 @@ void SourceRouting::set_on_air(std::map<std::string, std::string, std::less<>> o
     on_air_ = std::move(on_air);
 }
 
-void SourceRouting::set_picture(const std::string& source, QImage picture)
+void SourceRouting::set_picture(const std::string& source, QImage picture, bool lost)
 {
-    if (picture.isNull()) {
+    if (picture.isNull() && !lost) {
         frames_.erase(source);
     } else {
-        frames_[source].image = std::move(picture);
+        auto& frame = frames_[source];
+        frame.image = std::move(picture);
+        frame.lost = lost;
     }
 }
 
@@ -139,7 +141,10 @@ render::SourceFrames SourceRouting::select()
         ++it;
     }
     if (next >= 0) {
-        timer_->start(static_cast<int>(next - now));
+        // A change may be as long as a timer runs, and this is longer: early,
+        // it is only set again.
+        timer_->start(
+            static_cast<int>(std::min<qint64>(next - now, std::numeric_limits<int>::max())));
     } else {
         timer_->stop();
     }

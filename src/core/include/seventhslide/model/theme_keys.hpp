@@ -52,8 +52,8 @@ inline constexpr std::string_view k_output_intrinsic_keys[] = {
  *
  * A text theme's design is ``elements`` (only its own design contexts). What
  * is left here is the handful of settings that are not attached to any one
- * object: packing policy and the content fade (``transitions``, only its own
- * contexts'). Geometry and typography live on the elements and are read from
+ * object: packing policy, what a lost live source shows, and the content fade
+ * (``transitions``, only its own contexts'). Geometry and typography live on the elements and are read from
  * ``theme::ResolvedTheme`` after resolve.
  */
 inline constexpr std::string_view k_song_theme_keys[] = {
@@ -77,6 +77,7 @@ inline constexpr std::string_view k_bible_theme_keys[] = {
 
 inline constexpr std::string_view k_media_theme_keys[] = {
     "elements",
+    "live_signal_loss",
     "transitions",
 };
 

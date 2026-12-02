@@ -165,6 +165,7 @@ TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
                                   {"transitions", transitions},
                                   {"follow_lines", 2},
                                   {"bible_fluid_verses", true},
+                                  {"live_signal_loss", "clear"},
                                   {"audio", {{"fade_in_ms", 500}}},
                                   {"background_color", "#000000"}};
     const auto keys = [](const nlohmann::json& obj) {
@@ -188,7 +189,7 @@ TEST_CASE("a stored theme holds only its kind's design and settings", "[theme]")
     CHECK(keys(bible["transitions"]) == std::vector<std::string>{"bible"});
 
     const auto media = filter_theme_style(ThemeKind::Media, style);
-    CHECK(keys(media) == std::vector<std::string>{"elements", "transitions"});
+    CHECK(keys(media) == std::vector<std::string>{"elements", "live_signal_loss", "transitions"});
     CHECK(keys(media["elements"])
           == std::vector<std::string>{"canvas", "image", "live", "next_id", "video", "web"});
     CHECK(keys(media["transitions"])

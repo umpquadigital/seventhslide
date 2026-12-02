@@ -1426,6 +1426,35 @@ TEST_CASE("A frame changes by its own content type's transition", "[scene][trans
     CHECK(video.video->area.x == 0);
 }
 
+TEST_CASE("A live source's frame takes what it shows once lost from its media theme",
+          "[scene][live]")
+{
+    ApproxTextMeasurer measurer;
+    OutputConfig oc = make_song_oc();
+    SlideBuildInput in;
+    in.kind = BuildKind::Empty;
+    in.selection.kind = ContentKind::Live;
+    const auto live_frame = [&](const OutputConfig& output) {
+        in.outputs = {output};
+        const auto built = build_slides(in, measurer);
+        seventhslide::scene::SceneExtras extras;
+        extras.live = seventhslide::scene::SceneLiveMedia{.source = "ndi:CAM", .name = "CAM"};
+        return build_scene_frame({built.outputs[0], SceneMode::Live, 1920, 1080, 0, extras});
+    };
+
+    // Held, as a theme is made.
+    auto held = live_frame(oc);
+    REQUIRE(held.live.has_value());
+    CHECK_FALSE(held.live->clear_when_lost);
+
+    // Clear, when the media theme says so.
+    oc.media_themes.front().style["live_signal_loss"] = "clear";
+    const auto clear = live_frame(oc);
+    REQUIRE(clear.live.has_value());
+    CHECK(clear.live->clear_when_lost);
+    CHECK(clear.live->area == held.live->area);
+}
+
 TEST_CASE("Each slot of a theme carries its element's place in the stack onto the frame",
           "[scene][paint_order]")
 {

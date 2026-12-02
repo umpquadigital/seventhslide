@@ -96,8 +96,25 @@ struct MediaRect {
 /// context, by the context's name (``{"song": {type, duration_ms}, ...}``).
 inline constexpr std::string_view k_transitions_key = "transitions";
 
-/// Layout policy stored on the text theme, not on any one element, and the
-/// transition of each content type.
+/// What a live source (a camera) shows in its Video area once its signal is
+/// lost: no picture for long enough that it is not a moment's drop. Each
+/// output's media theme says, so one output can hold the picture while another
+/// lets go of it.
+enum class LiveSignalLoss {
+    /// Its last picture, held until it sends again.
+    Hold,
+    /// Nothing, not even the black behind its picture, until it sends again:
+    /// the stacks beneath show through. The design's other elements stay.
+    Clear,
+};
+
+/// ``"hold"`` / ``"clear"``, as stored.
+[[nodiscard]] std::string_view to_string(LiveSignalLoss loss) noexcept;
+/// What ``key`` names; anything else reads as Hold.
+[[nodiscard]] LiveSignalLoss live_signal_loss_from_string(std::string_view key) noexcept;
+
+/// What is stored on the text theme, not on any one element: layout policy,
+/// what a lost live source shows, and the transition of each content type.
 struct ThemeBehavior {
     bool balance_wrapped_lines = false;
     int balance_wrapped_strength = 100;
@@ -107,6 +124,7 @@ struct ThemeBehavior {
     std::array<model::Transition, std::size(k_content_contexts)> transitions{};
     bool fluid_slides = false;
     int follow_lines = 0;
+    LiveSignalLoss live_signal_loss = LiveSignalLoss::Hold;
     bool prevent_mixed_active = false;
     bool show_title_slides = true;
     bool title_slide_show_lines = true;

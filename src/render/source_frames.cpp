@@ -59,6 +59,26 @@ const QImage* source_image(const SourceFrames* frames, std::string_view key)
     return it != frames->end() && !it->second.image.isNull() ? &it->second.image : nullptr;
 }
 
+bool source_lost(const SourceFrames* frames, std::string_view key)
+{
+    if (frames == nullptr || key.empty()) {
+        return false;
+    }
+    const auto it = frames->find(key);
+    return it != frames->end() && it->second.lost;
+}
+
+qint64 source_shown_key(const SourceFrames& frames, std::string_view key)
+{
+    const auto it = frames.find(key);
+    if (it == frames.end()) {
+        return 0;
+    }
+    // A cache key is never negative, so a lost one's mark is no other's.
+    const qint64 picture = it->second.image.cacheKey();
+    return it->second.lost ? -1 - picture : picture;
+}
+
 const SourceClock* video_clock_of(const scene::SceneFrame& frame, const SourceFrames* frames)
 {
     if (frames == nullptr || !frame.video || frame.video->source.empty()) {

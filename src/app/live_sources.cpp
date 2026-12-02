@@ -30,6 +30,11 @@ void LiveSources::set_output_host(render::OutputWindowHost* host)
     routing_.set_output_host(host);
 }
 
+void LiveSources::show(const std::string& source, const LiveReceiver& receiver)
+{
+    routing_.set_picture(source, receiver.frame(), receiver.lost());
+}
+
 LiveReceiver* LiveSources::receiver(std::string_view source) const
 {
     const auto it = receivers_.find(source);
@@ -106,10 +111,18 @@ void LiveSources::sync()
             auto* r = receiver.get();
             connect(r, &LiveReceiver::frameChanged, this, [this, key] { take_frame(key); });
             connect(r, &LiveReceiver::problemChanged, this, &LiveSources::stateChanged);
-            connect(r, &LiveReceiver::lostChanged, this, &LiveSources::stateChanged);
+            connect(r, &LiveReceiver::lostChanged, this, [this, key] {
+                // Lost or back: an output whose theme lets go of a lost
+                // source changes with it.
+                if (const auto* found = this->receiver(key); found != nullptr) {
+                    show(key, *found);
+                    routing_.publish(true);
+                }
+                emit stateChanged();
+            });
             // A receiver may have a picture already (a source it shares with
             // another): shown from the start, not from its next one.
-            routing_.set_picture(key, r->frame());
+            show(key, *r);
             receivers_.emplace(key, std::move(receiver));
             changed = true;
         }
@@ -142,7 +155,7 @@ void LiveSources::take_frame(const std::string& source)
     if (r == nullptr) {
         return;
     }
-    routing_.set_picture(source, r->frame());
+    show(source, *r);
     routing_.publish(true);
 }
 

@@ -8,8 +8,11 @@
 // Pictures: every source's latest one is the previews' (``frames``). The
 // outputs are given those of the sources on a Program now, and of those that
 // have left one until the change their stack made then is over, since the
-// outgoing side of that change still paints them (``output_frames``). A
-// source stopped meanwhile leaves its last picture there for that time. A
+// outgoing side of that change still paints them (``output_frames``), and a
+// moment longer, since the outputs are given the change itself only after the
+// sources are told of it: a cut too must not paint the outgoing side without
+// them. A source stopped meanwhile leaves its last picture there for that
+// time. A
 // source on a Preview alone is the previews' only, and the outputs are given
 // their pictures again only when those change.
 //
@@ -63,9 +66,10 @@ public:
     /// them, for a source on several). One no longer here goes out with the
     /// change its stack makes now: call after the session has changed.
     void set_on_air(std::map<std::string, std::string, std::less<>> on_air);
-    /// ``source``'s latest picture; a null one forgets it. Given to the
-    /// outputs at the next ``publish``.
-    void set_picture(const std::string& source, QImage picture);
+    /// ``source``'s latest picture, and whether its signal is lost
+    /// (``render::SourceFrame::lost``); a null picture of a source not lost
+    /// forgets it. Given to the outputs at the next ``publish``.
+    void set_picture(const std::string& source, QImage picture, bool lost = false);
     /// ``source`` stops (nothing shows it any more): its sound comes off the
     /// mixer, and its last picture stays on the outputs while it is still
     /// going out.
@@ -110,6 +114,9 @@ private:
     render::SourceFrames output_frames_;
     /// By source: the stack it is on the air on.
     std::map<std::string, std::string, std::less<>> on_air_;
+    /// How much longer than the change it went out with a source's picture
+    /// stays on the outputs (a cut has no length of its own).
+    static constexpr qint64 k_keep_last_picture_ms = 1000;
     /// By source: until when (``clock_``) it is still on the outputs.
     std::map<std::string, qint64, std::less<>> going_until_;
     /// The last pictures of sources stopped while going out.

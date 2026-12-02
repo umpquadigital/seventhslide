@@ -241,6 +241,10 @@ struct SceneLiveMedia {
     std::string source;
     std::string name;
     SceneMediaArea area;
+    /// When set, its picture and the black behind it are not painted once its
+    /// signal is lost (the theme's ``LiveSignalLoss::Clear``); otherwise its
+    /// last picture stays. The frame's other objects paint either way.
+    bool clear_when_lost = false;
 
     [[nodiscard]] bool operator==(const SceneLiveMedia&) const noexcept = default;
 };
