@@ -633,8 +633,12 @@ double normalized_rotation(double degrees) noexcept
     if (!std::isfinite(degrees)) {
         return 0.0;
     }
-    const double wrapped = std::fmod(degrees, 360.0);
-    return wrapped < 0.0 ? wrapped + 360.0 : wrapped;
+    double wrapped = std::fmod(degrees, 360.0);
+    if (wrapped < 0.0) {
+        wrapped += 360.0;  // a tiny negative angle can round up to a whole turn
+    }
+    // Plus zero, so -0 (a flipped upright box) is stored as 0.
+    return wrapped >= 360.0 ? 0.0 : wrapped + 0.0;
 }
 
 }  // namespace seventhslide::canvas
