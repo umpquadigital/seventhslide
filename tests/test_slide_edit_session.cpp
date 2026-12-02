@@ -754,3 +754,18 @@ TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-e
     CHECK(edit->revision() == revision);
     CHECK_FALSE(edit->objects()->selection().value(QStringLiteral("bold")).toBool());
 }
+
+TEST_CASE("A background theme copy that fails at once is reported to the caller alone",
+          "[app][slide-edit][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    QSignalSpy errors(edit, &SlideEditSession::errorOccurred);
+
+    CHECK_FALSE(edit->slides()->copyBackgroundTheme(QStringLiteral("no-such-theme")).isEmpty());
+    CHECK(errors.count() == 0);
+}
