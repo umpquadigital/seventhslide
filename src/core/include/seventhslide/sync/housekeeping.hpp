@@ -95,10 +95,19 @@ struct OldFiles {
 
 /// What ``store`` may let go of now (``now``, ISO 8601 UTC): ``me`` is this
 /// computer, ``applied_here`` what it has applied (its own sent among them),
-/// ``heard`` what each other member said over a connection, by machine id.
+/// ``counter_here`` the highest version counter it holds, ``heard`` what each
+/// other member said over a connection, by machine id. A snapshot whose
+/// counter is past ``k_counter_leap`` of ``counter_here`` is not gone by: no
+/// computer joins or catches up from it. One whose parts hold what no
+/// computer takes (``UnusableSnapshot``) is known only by reading them all,
+/// which this does not: it is gone by as any snapshot an editor writes is,
+/// editors being trusted with snapshots (``gate.hpp``), and a computer joining
+/// once the files it holds are gone waits for one it can take
+/// (``SyncEngine::join``).
 [[nodiscard]] OldFiles old_files(SyncStore& store, const Members& members, std::string_view me,
                                  const std::map<std::string, std::int64_t>& applied_here,
-                                 const std::map<std::string, Progress>& heard, std::string_view now);
+                                 std::int64_t counter_here, const std::map<std::string, Progress>& heard,
+                                 std::string_view now);
 
 /// Whether ``holds``, the counts of each computer's change files that a
 /// snapshot claims, claim none past what is otherwise known here: the files

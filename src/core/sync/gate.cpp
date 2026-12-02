@@ -1,7 +1,6 @@
 #include "seventhslide/sync/gate.hpp"
 
 #include "seventhslide/crypto/sha256.hpp"
-#include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/admin_key.hpp"
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/shared_log.hpp"
@@ -367,10 +366,9 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
 void Gate::admin_key(std::string_view fingerprint, std::string_view text) const
 {
     constexpr std::string_view what = "A sync locked admin key";
-    const auto locked = LockedAdminKey::from_json(
-        json::parse_limited(text, json::k_max_depth).value_or(nlohmann::json()));
+    const auto locked = read_locked_admin_key(text);
     if (!locked) {
-        refuse(what, "it is not one");
+        refuse(what, "it is not one signed by the key it locks");
     }
     if (locked->admin.fingerprint() != fingerprint) {
         refuse(what, "it is not the key its name says");

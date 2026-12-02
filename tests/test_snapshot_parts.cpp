@@ -7,6 +7,7 @@
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/snapshot.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
@@ -212,6 +213,17 @@ SnapshotRecord record(const std::string& table, int n, std::int64_t bytes, char 
             {{"title", SyncVersion{n + 1, "church"}}}};
 }
 
+/// A change to ``table``'s record ``key`` held from ``machine``'s file
+/// ``sequence``, as the engine keeps one.
+HeldChange held_change(const std::string& table, const std::string& key, const std::string& machine,
+                       std::int64_t sequence)
+{
+    auto change = seventhslide::sync::change_to_json(
+        {table, key, false, {{"title", std::nullopt}}, nlohmann::json{{"title", "x"}}, {}, {}});
+    change["counter"] = sequence;
+    return {table, key, machine, sequence, change};
+}
+
 /// Sizes from ``low`` to ``high``, the same ones each run.
 class Sizes {
 public:
@@ -325,9 +337,9 @@ TEST_CASE("A snapshot's parts hold its entries in order, and read back", "[sync]
     records.push_back(record("app_settings", 1, 20));
     sort(records);
     const std::vector<HeldChange> held{
-        {"service_items", "b1", "laptop", 3, nlohmann::json{{"op", "put"}}},
-        {"service_items", "a1", "laptop", 4, nlohmann::json{{"op", "put"}}},
-        {"songs", "c1", "office", 1, nlohmann::json{{"op", "delete"}}},
+        held_change("service_items", std::string(32, 'b'), "laptop", 3),
+        held_change("service_items", std::string(32, 'a'), "laptop", 4),
+        held_change("songs", std::string(32, 'c'), "office", 1),
     };
     const std::vector<MediaDigest> media{
         {"images/a.png", 10, std::string(64, 'a'), SyncVersion{3, "church"}},
@@ -644,9 +656,14 @@ TEST_CASE("A part that is not the one named, or not a part, is refused", "[sync]
     CHECK_THROWS_AS(read(R"({"format":3,"records":[],"held":[]})"), std::runtime_error);
     CHECK_THROWS_AS(read("not JSON"), std::runtime_error);
 
-    const std::string song_a = R"({"table":"songs","key":"a","document":{},"versions":{}})";
-    const std::string song_b = R"({"table":"songs","key":"b","document":{},"versions":{}})";
-    const std::string service = R"({"table":"services","key":"a","document":{},"versions":{}})";
+    const std::string a(32, 'a');
+    const std::string b(32, 'b');
+    const auto entry = [](const std::string& table, const std::string& key) {
+        return R"({"table":")" + table + R"(","key":")" + key + R"(","document":{},"versions":{}})";
+    };
+    const std::string song_a = entry("songs", a);
+    const std::string song_b = entry("songs", b);
+    const std::string service = entry("services", a);
     const auto part = [](const std::string& records, const std::string& held, const std::string& media) {
         return R"({"format":3,"records":[)" + records + R"(],"held":[)" + held + R"(],"media":[)" + media
                + "]}";
@@ -655,12 +672,20 @@ TEST_CASE("A part that is not the one named, or not a part, is refused", "[sync]
     CHECK_THROWS_AS(read(part(song_b + "," + song_a, "", "")), std::runtime_error);
     CHECK_THROWS_AS(read(part(song_a + "," + song_a, "", "")), std::runtime_error);
     CHECK_THROWS_AS(read(part(service + "," + song_b, "", "")), std::runtime_error);
-    CHECK_THROWS_AS(read(part(R"({"table":"verses","key":"a","document":{},"versions":{}})", "", "")),
-                    std::runtime_error);
+    CHECK_THROWS_AS(read(part(entry("verses", a), "", "")), std::runtime_error);
+    // A record no table that syncs keys so.
+    CHECK_THROWS_AS(read(part(entry("songs", "a"), "", "")), std::runtime_error);
+    CHECK_THROWS_AS(read(part(entry("image_files", "../a.png"), "", "")), std::runtime_error);
 
-    const std::string held_1 = R"({"table":"songs","key":"a","machine":"laptop","sequence":1,"change":{}})";
-    const std::string held_2 = R"({"table":"songs","key":"a","machine":"laptop","sequence":2,"change":{}})";
+    const auto held = [&](int sequence, const std::string& change) {
+        return R"({"table":"songs","key":")" + a + R"(","machine":"laptop","sequence":)" + std::to_string(sequence)
+               + R"(,"change":)" + change + "}";
+    };
+    const std::string change = R"({"table":"songs","key":")" + a + R"(","base":{},"document":{}})";
+    const std::string held_1 = held(1, change);
+    const std::string held_2 = held(2, change);
     CHECK_NOTHROW(read(part("", held_1 + "," + held_2, "")));
+    CHECK_THROWS_AS(read(part("", held(1, "{}"), "")), std::runtime_error);
     CHECK_THROWS_AS(read(part("", held_2 + "," + held_1, "")), std::runtime_error);
     CHECK_THROWS_AS(read(part("", held_1 + "," + held_1, "")), std::runtime_error);
 
@@ -688,6 +713,7 @@ TEST_CASE("Parts are read as their index names them: in order across them, each 
         writer.add(r);
     }
     written.index = writer.finish();
+    written.index.counter = 40;  // as many as its songs' versions count
     REQUIRE(written.parts.size() >= 3);
     const auto read_all = [&](const SnapshotIndex& index) {
         PartReader reader(index);
@@ -751,6 +777,12 @@ TEST_CASE("Parts are read as their index names them: in order across them, each 
     {
         PartReader reader(written.index);
         CHECK_THROWS_AS((void)reader.next(written.parts[1].second), std::runtime_error);
+    }
+    SECTION("a version later than its snapshot's counter")
+    {
+        auto index = written.index;
+        index.counter = 1;
+        CHECK_THROWS_AS(read_all(index), seventhslide::sync::UnusableSnapshot);
     }
 }
 

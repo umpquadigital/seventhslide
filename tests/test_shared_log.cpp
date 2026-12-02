@@ -155,6 +155,63 @@ TEST_CASE("An answer comes after what it answers, whatever the clocks say", "[sy
     CHECK(answer.order == 2);
 }
 
+TEST_CASE("An entry ordered at the ceiling stops no later entry, and none larger than any written is read",
+          "[sync][log]")
+{
+    Library lib;
+    const auto laptop = who("laptop");
+    lib.admit(laptop);
+    const auto written = [&](const LogEntry& e) {
+        return seventhslide::sync::seal(seventhslide::sync::log_entry_to_json(e, k_library),
+                                        {{k_signed_as_computer, &laptop.key}});
+    };
+    LogEntry ceiling;
+    ceiling.machine = "laptop";
+    ceiling.sequence = 1;
+    ceiling.order = seventhslide::sync::k_max_counter - 1;
+    ceiling.time = "2026-11-05T15:00:00Z";
+    ceiling.kind = "message";
+    ceiling.text = "At the ceiling";
+    REQUIRE_NOTHROW(lib.gate().log_entry("laptop", 1, written(ceiling)));
+    lib.store.write(Numbered::Log, "laptop", 1, written(ceiling));
+
+    // Every computer's next entries are read, after it.
+    const auto answer = LogBook(lib.store, lib.church, k_library).post_message("Below it");
+    CHECK(answer.order == seventhslide::sync::k_max_counter - 1);
+    LogBook(lib.store, laptop, k_library).post_message("And another");
+    const auto read = LogReader(k_library).read_new(lib.store);
+    REQUIRE(read.size() == 3);
+    CHECK(read[0].text == "At the ceiling");
+    CHECK(read[1].text == "Below it");
+    CHECK(read[2].text == "And another");
+
+    // A message longer than any is posted, more items than any note names,
+    // an entry larger than any: refused at the gate, and not read.
+    auto large = ceiling;
+    large.sequence = 4;
+    large.order = 1;
+    large.text = std::string(100 * 1000, 'a');
+    CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 4, written(large)), ContainsSubstring("longer than any"));
+    large.kind = "changes";
+    large.text.clear();
+    large.items.assign(seventhslide::sync::k_most_log_items + 1, {"song", "u1", "Song", "changed", {}});
+    CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 4, written(large)), ContainsSubstring("more items than any"));
+    large.items.assign(1, {"song", "u1", std::string(seventhslide::sync::k_largest_log_entry, 'a'), "changed", {}});
+    CHECK_THROWS_WITH(lib.gate().log_entry("laptop", 4, written(large)), ContainsSubstring("larger than any"));
+    lib.store.write(Numbered::Log, "laptop", 4, written(large));
+    CHECK(LogReader(k_library).read_new(lib.store).size() == 3);
+
+    // What a note names is cut to what any entry holds.
+    const auto noted = LogBook(lib.store, laptop, k_library)
+                           .post_changes(std::vector<seventhslide::sync::LogItem>(
+                                             seventhslide::sync::k_most_log_items + 5,
+                                             {"song", "u1", std::string(10 * 1000, 'b'), "changed", {"lyrics"}}),
+                                         {{"song", {{"changed", 105}}}});
+    CHECK(noted.items.size() == seventhslide::sync::k_most_log_items);
+    CHECK(noted.items.front().title.size() == seventhslide::sync::k_longest_log_title);
+    CHECK(LogReader(k_library).read_new(lib.store).size() == 4);
+}
+
 TEST_CASE("Two threads writing this computer's entries at once each keep every one", "[sync][log]")
 {
     // A message posted (the link's log thread) as a change is noted (the

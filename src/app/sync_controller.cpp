@@ -381,6 +381,10 @@ QString SyncController::setComputerName(const QString& name)
     if (trimmed.isEmpty()) {
         return tr("Give this computer a name the others will know it by.");
     }
+    if (!sync::is_computer_name(trimmed.toStdString())) {
+        return tr("A computer's name is at most %n character(s), with no line breaks or invisible characters.",
+                  nullptr, static_cast<int>(sync::k_longest_computer_name));
+    }
     auto settings = settings_;
     settings.computer_name = trimmed.toStdString();
     if (auto why = keep_settings(std::move(settings)); !why.isEmpty()) {
@@ -1030,6 +1034,17 @@ QVariantMap SyncController::state_of(const Held& held) const
         no_snapshot =
             tr("%1. Old change files are kept until a snapshot can be written. Sync goes on.").arg(why);
     }
+    // Likewise what could not be applied: the rest syncs meanwhile.
+    QString not_applied;
+    if (!report.not_applied.empty()) {
+        auto why = q(report.not_applied.front());
+        if (why.endsWith(u'.')) {
+            why.chop(1);
+        }
+        const auto more = static_cast<int>(std::max<std::size_t>(report.not_applied_count, 1)) - 1;
+        not_applied = more == 0 ? tr("%1. The rest syncs meanwhile.").arg(why)
+                                : tr("%1, and %n more. The rest syncs meanwhile.", nullptr, more).arg(why);
+    }
     QString state;
     QString text;
     const auto& invite = held.invite();
@@ -1109,6 +1124,9 @@ QVariantMap SyncController::state_of(const Held& held) const
     } else if (going > 0) {
         state = QStringLiteral("sending");
         text = tr("Sending %n file(s)", nullptr, going);
+    } else if (!not_applied.isEmpty()) {
+        state = QStringLiteral("problem");
+        text = not_applied;
     } else if (!too_large.isEmpty()) {
         state = QStringLiteral("problem");
         text = too_large;

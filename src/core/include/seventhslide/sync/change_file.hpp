@@ -43,7 +43,11 @@
 // ``time`` are for people (a record's history); nothing is ordered by them. ``schema`` is the schema of the
 // library the file was made from: a file of a later schema, or a later
 // format, came from a newer SeventhSlide and is refused, saying so; one of an
-// earlier schema is taken, the fields it lacks keeping what they have.
+// earlier schema is taken, the fields it lacks keeping what they have, and
+// what it holds that this schema has not (a table or field dropped since)
+// left out. A change's key is of the form its table's keys have
+// (``db::is_sync_key``), so no key holds a path or anything else a record
+// could not be named by.
 //
 // Seam: nlohmann/json; versions are db's (``sync_bookkeeping.hpp``).
 
@@ -113,7 +117,8 @@ struct ChangeFile {
 };
 
 [[nodiscard]] nlohmann::json change_to_json(const Change& change);
-/// Throws ``std::runtime_error`` for anything but a change.
+/// Throws ``std::runtime_error`` for anything but a change of a table that
+/// syncs by record, keyed as its records are.
 [[nodiscard]] Change change_from_json(const nlohmann::json& j);
 
 [[nodiscard]] nlohmann::json change_file_to_json(const ChangeFile& file);

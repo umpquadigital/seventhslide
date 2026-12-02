@@ -8,14 +8,17 @@
 
 #include "seventhslide/sync/sync_engine.hpp"
 
+#include "seventhslide/db/database.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
+#include "seventhslide/util/error_text.hpp"
 
 #include <QLoggingCategory>
 
 #include <algorithm>
 #include <cctype>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 
 namespace seventhslide::sync {
@@ -55,6 +58,63 @@ inline std::string record_name(std::string_view table, std::string_view key)
 {
     return std::string(table) + " " + std::string(key);
 }
+
+/// Whether ``ex`` is this computer's failing and not what was being written:
+/// the database busy, read-only, full, failing or damaged, refused access, or
+/// out of memory.
+/// SQLite may have rolled the whole transaction back for one of these.
+inline bool about_this_computer(const db::DatabaseError& ex)
+{
+    switch (ex.code()) {
+    case 3:   // SQLITE_PERM
+    case 4:   // SQLITE_ABORT
+    case 5:   // SQLITE_BUSY
+    case 6:   // SQLITE_LOCKED
+    case 7:   // SQLITE_NOMEM
+    case 8:   // SQLITE_READONLY
+    case 9:   // SQLITE_INTERRUPT
+    case 10:  // SQLITE_IOERR
+    case 11:  // SQLITE_CORRUPT
+    case 13:  // SQLITE_FULL
+    case 14:  // SQLITE_CANTOPEN
+    case 15:  // SQLITE_PROTOCOL
+    case 17:  // SQLITE_SCHEMA
+    case 22:  // SQLITE_NOLFS
+    case 23:  // SQLITE_AUTH
+    case 26:  // SQLITE_NOTADB
+        return true;
+    default:
+        return false;
+    }
+}
+
+/// Run ``step``, in a transaction or savepoint of its caller's that is rolled
+/// back when it throws. Nothing when it went through; why not when it threw
+/// for what it was given: a field its table has not, a write the database
+/// refuses for what it holds. What is this computer's failing and not what
+/// it was given (``about_this_computer``) is thrown on.
+template <typename Step>
+std::optional<NotApplied> not_applicable(Step&& step)
+{
+    try {
+        step();
+        return std::nullopt;
+    } catch (const db::DatabaseError& ex) {
+        if (about_this_computer(ex)) {
+            throw;
+        }
+        return NotApplied{{}, 0, util::message_for_people(ex), ex.what()};
+    } catch (const std::invalid_argument& ex) {
+        return NotApplied{{}, 0, ex.what(), ex.what()};
+    } catch (const std::runtime_error& ex) {
+        return NotApplied{{}, 0, util::message_for_people(ex), ex.what()};
+    }
+}
+
+/// ``change``, of a library of an earlier schema, as this one has its
+/// records: the fields this schema has not (dropped since) left out. False,
+/// leaving it be, when its table is one this schema has not.
+bool as_this_schema(db::Database& db, Change& change);
 
 /// A table whose records others point at by their key, which they hold: a
 /// uid, or a file's name. Pointing at one counts as using it, which wins over
@@ -135,9 +195,11 @@ inline std::vector<std::string> without(const std::vector<std::string>& a,
 /// own table: folders and service items, which are small.
 class RecordWriter {
 public:
-    /// ``what`` begins what a record it cannot write throws.
-    RecordWriter(db::Database& db, db::SyncBookkeeping& book, std::string what)
-        : db_(db), book_(book), what_(std::move(what))
+    /// ``what`` begins what a record it cannot write throws: of a snapshot,
+    /// ``UnusableSnapshot`` (no computer can take it); otherwise
+    /// ``std::runtime_error``.
+    RecordWriter(db::Database& db, db::SyncBookkeeping& book, std::string what, bool of_snapshot)
+        : db_(db), book_(book), what_(std::move(what)), of_snapshot_(of_snapshot)
     {
     }
 
@@ -173,13 +235,12 @@ public:
         return broken;
     }
 
-    /// Write what waits. Throws ``std::runtime_error``, after ``what``, for a
-    /// record this library cannot take, or one that needs a record the
-    /// snapshot lacks.
+    /// Write what waits. Throws, after ``what``, for a record this library
+    /// cannot take, or one that needs a record the snapshot lacks.
     void finish()
     {
         if (const auto broken = write_waiting(); !broken.empty()) {
-            throw std::runtime_error(what_ + ": " + broken.front() + " needs a record it does not hold");
+            refuse(what_ + ": " + broken.front() + " needs a record it does not hold");
         }
     }
 
@@ -197,8 +258,7 @@ private:
         try {
             return db::write_record(db_, w.table, w.key, w.document, id_here);
         } catch (const std::invalid_argument& ex) {
-            throw std::runtime_error(what_ + ": a record in it is not one this library can take (" + ex.what()
-                                     + ")");
+            refuse(what_ + ": a record in it is not one this library can take (" + ex.what() + ")");
         }
     }
 
@@ -243,7 +303,16 @@ private:
 
     db::Database& db_;
     db::SyncBookkeeping& book_;
+    [[noreturn]] void refuse(const std::string& why) const
+    {
+        if (of_snapshot_) {
+            throw UnusableSnapshot(why);
+        }
+        throw std::runtime_error(why);
+    }
+
     std::string what_;
+    bool of_snapshot_;
     std::string table_;
     std::vector<Waiting> waiting_;
     std::vector<Waiting> again_;

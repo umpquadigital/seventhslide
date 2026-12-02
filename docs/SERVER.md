@@ -90,7 +90,7 @@ To keep the server running across restarts, run it as a service. See
   Without `--address`, the server gives out its local addresses, and also its
   IPv6 internet addresses if it has any (see [IPv6](#ipv6)).
 - `--name NAME`: The name other computers show for the server, such as "Main
-  server". The default is the computer's name.
+  server", of at most 64 characters. The default is the computer's name.
 - `--no-discovery`: The server neither announces itself on the local network nor
   listens for other computers' announcements. Computers can then reach it only
   at its address.
@@ -255,7 +255,11 @@ id, on a line that starts with `Problem:`. Problems include the following:
   Let it go with `leave`, then join it again by a new invite.
 - The library was changed by a newer version of SeventhSlide: "This library was
   changed by a newer version of SeventhSlide. Update SeventhSlide on this
-  computer to keep it in sync."
+  computer to keep it in sync." Only that computer's later changes wait; the
+  rest of the library syncs.
+- A change file from one computer could not be applied here. The message names
+  the computer and the file. That computer's later changes wait, the rest of the
+  library syncs, and the file is tried again at each sync.
 - The server is "waiting on changes from" a computer. Those changes arrive once
   a computer with this version of SeventhSlide or later sends a copy of the
   whole library.

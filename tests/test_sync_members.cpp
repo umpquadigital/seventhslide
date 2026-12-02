@@ -346,13 +346,21 @@ TEST_CASE("The admin key unlocks with the password alone", "[sync][members]")
     }
     SECTION("a damaged locked key is told from a wrong password")
     {
-        // Another key locked under the password, under the admin key's name.
+        // Another key locked under the password, under the admin key's name
+        // and signed by it.
         const auto other = SigningKey::generate();
         auto locked = seventhslide::sync::lock_admin_key(other, k_passphrase, k_quick);
         locked.admin = f.admin().public_key();
         std::ofstream(f.dir.path / "sync" / "admin_keys"
                       / (f.admin().public_key().fingerprint() + ".json"))
-            << locked.to_json().dump();
+            << seventhslide::sync::seal_admin_key(locked, f.admin());
+        CHECK_THROWS_WITH(f.log.unlock_admin(k_passphrase), ContainsSubstring("damaged"));
+    }
+    SECTION("a locked key the admin key did not sign is damaged")
+    {
+        std::ofstream(f.dir.path / "sync" / "admin_keys"
+                      / (f.admin().public_key().fingerprint() + ".json"))
+            << seventhslide::sync::lock_admin_key(f.admin(), k_passphrase, k_quick).to_json().dump();
         CHECK_THROWS_WITH(f.log.unlock_admin(k_passphrase), ContainsSubstring("damaged"));
     }
 }
@@ -558,6 +566,76 @@ TEST_CASE("A computer gives itself a new name on the list, viewer or editor, and
     // Off the list, it names itself no more.
     MemberLog(f.store, laptop, k_library).leave();
     CHECK_THROWS(MemberLog(f.store, laptop, k_library).rename("Gone"));
+}
+
+TEST_CASE("A name no computer may go by is refused on the list, and a computer joining by one is let in unnamed",
+          "[sync][members]")
+{
+    Founded f;
+    const auto pew = who("pew");
+    f.admit(pew, Role::Viewer);
+    MemberLog(f.store, pew, k_library).rename("Stage Display");
+    // A terminal's escape, a line break, a name past the longest: each
+    // refused, and the name before stands.
+    const std::vector<std::string> bad{"\x1b]52;c;cm0gLXJmIH4K\x07", "Stage\nDisplay",
+                                       std::string(seventhslide::sync::k_longest_computer_name + 1, 'a')};
+    std::int64_t sequence = 2;
+    for (const auto& name : bad) {
+        write_entry(f.store, pew, ++sequence, seen_in(f.store, "pew"), "name", json{{"name", name}}, {});
+    }
+    const auto m = f.members();
+    CHECK(m.find("pew")->name == "Stage Display");
+    CHECK(std::ranges::count_if(m.refused, [](const Members::Refused& r) {
+              return r.machine == "pew" && std::string_view(r.why).find("not one a computer may go by") != std::string_view::npos;
+          }) == 3);
+    CHECK_THROWS_AS(MemberLog(f.store, pew, k_library).rename(bad.front()), std::invalid_argument);
+    CHECK_NOTHROW(MemberLog(f.store, pew, k_library).rename(std::string(seventhslide::sync::k_longest_computer_name, 'a')));
+
+    // One joining by such a name is let in, under none.
+    const auto laptop = who("laptop");
+    const auto invite = read_invite(f.log.invite(Role::Editor, k_expires, f.admin()));
+    write_entry(f.store, laptop, 1, json(invite.invite.seen), "join",
+                {{"computer", {{"machine", "laptop"}, {"key", laptop.key.public_key().base64()}, {"name", bad.front()}}},
+                 {"invite", invite.sealed}},
+                {{seventhslide::sync::k_signed_as_invite, &*invite.secret}});
+    const auto joined = f.members();
+    INFO(describe(joined));
+    REQUIRE(joined.find("laptop") != nullptr);
+    CHECK(joined.find("laptop")->name.empty());
+    // A computer writes its own name as it may go by it.
+    const Identity office{"office", "Office\x1b[2J", SigningKey::generate()};
+    f.admit(office);
+    REQUIRE(f.members().find("office") != nullptr);
+    CHECK(f.members().find("office")->name == "Office[2J");
+}
+
+TEST_CASE("A locked admin key that the admin key did not sign is refused, and admin work goes on with the real one",
+          "[sync][members]")
+{
+    Founded f;
+    const auto fingerprint = f.admin().public_key().fingerprint();
+    // Boxes under the admin key's name, of another key sealed under another
+    // password: unsigned, and signed by another key.
+    auto forged = seventhslide::sync::lock_admin_key(SigningKey::generate(), "another password", k_quick);
+    forged.admin = f.admin().public_key();
+    const auto other = SigningKey::generate();
+    const std::vector<std::string> forgeries{forged.to_json().dump(), seventhslide::sync::seal_admin_key(forged, other),
+                                             seal(forged.to_json(), {{k_signed_as_computer, &f.church.key}})};
+
+    // A computer that holds none yet takes only the real one.
+    seventhslide::test::TempDir dir;
+    FolderStore store(dir.path / "sync");
+    copy_entries(f.store, store);
+    const Gate gate(read_members(store, k_library));
+    for (const auto& text : forgeries) {
+        CHECK_THROWS_WITH(gate.admin_key(fingerprint, text), ContainsSubstring("signed by the key it locks"));
+    }
+    const auto real = f.store.read_admin_key(fingerprint);
+    REQUIRE_NOTHROW(gate.admin_key(fingerprint, real));
+    store.write_admin_key(fingerprint, real);
+    const auto unlocked = MemberLog(store, who("laptop"), k_library).unlock_admin(k_passphrase);
+    REQUIRE(unlocked.has_value());
+    CHECK(*unlocked == f.admin());
 }
 
 TEST_CASE("A member says where it takes connections, and invites name each that does",
@@ -1007,9 +1085,8 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
                           ContainsSubstring("not the key its name says"));
         const auto other = SigningKey::generate();
         CHECK_THROWS_WITH(gate.admin_key(other.public_key().fingerprint(),
-                                         seventhslide::sync::lock_admin_key(other, "x", k_quick)
-                                             .to_json()
-                                             .dump()),
+                                         seventhslide::sync::seal_admin_key(
+                                             seventhslide::sync::lock_admin_key(other, "x", k_quick), other)),
                           ContainsSubstring("not this library's admin key"));
         CHECK_THROWS_WITH(gate.admin_key(fingerprint, "{}"), ContainsSubstring("not one"));
         // A computer joining through several may be sent it before the list

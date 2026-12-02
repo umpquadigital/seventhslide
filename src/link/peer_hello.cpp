@@ -6,21 +6,13 @@
 #include "peer_internal.hpp"
 
 #include "seventhslide/link/tls.hpp"
+#include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
-#include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <utility>
 
 namespace seventhslide::link {
-namespace {
-
-/// The most of the name a computer gives itself that is kept: it may say
-/// anything.
-constexpr std::size_t k_longest_name = 64;
-
-}  // namespace
 
 void Peer::on_encrypted()
 {
@@ -138,7 +130,7 @@ void Peer::note_name(const SyncedLibrary& lib)
     // Called by the list's name for it, not what it says it is.
     const auto list = members(lib);
     if (const auto on = list.on_list(*key_); !on.empty()) {
-        listed_name_ = util::printable(on.front()->name, k_longest_name);
+        listed_name_ = sync::fit_computer_name(on.front()->name);
     }
 }
 
@@ -248,7 +240,7 @@ void Peer::take_hello(const json& message)
         malformed("a machine id that is not one");
     }
     if (const auto name = message.find("name"); name != message.end() && name->is_string()) {
-        name_ = util::printable(name->get_ref<const std::string&>(), k_longest_name);
+        name_ = sync::fit_computer_name(name->get_ref<const std::string&>());
     }
     if (const auto replaces = message.find("replaces"); replaces != message.end() && replaces->is_boolean()) {
         replaces_ = replaces_ || replaces->get<bool>();
@@ -291,7 +283,7 @@ void Peer::take_offer(const std::string& uid, const json& message)
         return;
     }
     if (const auto name = message.find("name"); name != message.end() && name->is_string()) {
-        name_ = util::printable(name->get_ref<const std::string&>(), k_longest_name);
+        name_ = sync::fit_computer_name(name->get_ref<const std::string&>());
     }
     if (offered_.insert(uid).second) {
         send({{"type", "offer"}, {"library", uid}, {"name", me_.computer}});

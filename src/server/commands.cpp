@@ -6,6 +6,7 @@
 #include "seventhslide/server/settings_edit.hpp"
 #include "seventhslide/sync/admin_key.hpp"
 #include "seventhslide/util/strings.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 #include "terminal.hpp"
 
 #include <QDateTime>
@@ -29,19 +30,33 @@ struct NotDone : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
-json ask(const CommandLine& cl, const json& request)
+/// ``value``'s text as it may be shown on the terminal: other computers chose
+/// much of what the server says (their names, what made an invite, where
+/// they are), and a control character among it would be the terminal's to
+/// act on (``util::printable``). Empty for anything but text.
+std::string shown(const json& value)
 {
-    auto reply = ask_server(cl.data, request);
-    if (!reply.value("ok", false)) {
-        throw NotDone(reply.value("error", std::string("The server could not do that.")));
+    if (!value.is_string()) {
+        return {};
     }
-    return reply;
+    const auto& text = value.get_ref<const std::string&>();
+    return util::printable(text, text.size());
 }
 
 std::string text(const json& j, const char* name)
 {
     const auto it = j.find(name);
-    return it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
+    return it != j.end() ? shown(*it) : std::string();
+}
+
+json ask(const CommandLine& cl, const json& request)
+{
+    auto reply = ask_server(cl.data, request);
+    if (!reply.value("ok", false)) {
+        const auto error = text(reply, "error");
+        throw NotDone(error.empty() ? std::string("The server could not do that.") : error);
+    }
+    return reply;
 }
 
 std::int64_t number(const json& j, const char* name)
@@ -273,7 +288,7 @@ int address(const CommandLine& cl)
     const auto reply = ask(cl, request);
     std::string where;
     for (const auto& a : reply.value("addresses", json::array())) {
-        where += (where.empty() ? "" : ", ") + a.get<std::string>();
+        where += (where.empty() ? "" : ", ") + shown(a);
     }
     if (reply.contains("invite")) {
         std::cout << (where.empty() ? "The computer invite " + text(reply, "invite")
@@ -467,6 +482,15 @@ std::string describe_library_state(const json& lib)
                + ", which this server can't accept. They come once another computer with this version "
                  "of SeventhSlide or later sends a copy of the whole library.";
     }
+    if (const auto it = lib.find("not_applied"); it != lib.end() && it->is_array() && !it->empty()) {
+        auto why = shown(it->front());
+        if (why.ends_with('.')) {
+            why.pop_back();
+        }
+        const auto more = std::max<std::int64_t>(number(lib, "not_applied_count"), 1) - 1;
+        return "Problem: " + why + (more > 0 ? " (and " + std::to_string(more) + " more)" : std::string())
+               + ". The rest syncs meanwhile.";
+    }
     if (number(lib, "over_limit") > 0) {
         return "Over its size limit: " + std::to_string(number(lib, "over_limit"))
                + " media file(s) are not kept here until there is room.";
@@ -528,7 +552,7 @@ std::string describe_setting(const json& value)
         }
         return out;
     }
-    return value.is_string() ? value.get<std::string>() : value.dump();
+    return value.is_string() ? shown(value) : value.dump();
 }
 
 std::string describe_upload_cap(std::int64_t kbit)
@@ -579,7 +603,7 @@ std::string describe_status(const json& status)
         << "  Key " << text(s, "fingerprint") << "; listening on port " << number(s, "port") << "\n"
         << "  Computers reach it at:";
     for (const auto& a : s["addresses"]) {
-        out << ' ' << a.get<std::string>();
+        out << ' ' << shown(a);
     }
     out << "\n  Data: " << text(s, "data");
     const auto free = number(s, "disk_free");
@@ -615,7 +639,7 @@ std::string describe_status(const json& status)
         if (const auto it = lib.find("apart_copies"); it != lib.end() && it->is_array() && !it->empty()) {
             out << "  Copies kept from when it was apart from the others:\n";
             for (const auto& copy : *it) {
-                out << "    " << copy.get<std::string>() << '\n';
+                out << "    " << shown(copy) << '\n';
             }
         }
         out << "  Computers:\n";
@@ -635,7 +659,7 @@ std::string describe_status(const json& status)
             }
             std::string typed;
             for (const auto& a : c.value("typed_addresses", json::array())) {
-                typed += (typed.empty() ? "" : ", ") + a.get<std::string>();
+                typed += (typed.empty() ? "" : ", ") + shown(a);
             }
             if (!typed.empty()) {
                 out << ", set to be reached at " << typed;
@@ -649,7 +673,7 @@ std::string describe_status(const json& status)
                     << describe_when(text(i, "expires")) << ", made by " << text(i, "made_by");
                 std::string at;
                 for (const auto& a : i.value("addresses", json::array())) {
-                    at += (at.empty() ? "" : ", ") + a.get<std::string>();
+                    at += (at.empty() ? "" : ", ") + shown(a);
                 }
                 if (!at.empty()) {
                     out << ", reached out to at " << at;

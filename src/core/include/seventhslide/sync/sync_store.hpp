@@ -48,8 +48,22 @@
 namespace seventhslide::sync {
 
 /// No version counter or file's number reaches this; one past it could
-/// overflow.
+/// overflow. A shared log entry's ``order`` is one past the highest the
+/// writer has, but never this or more (``shared_log.hpp``): an entry at the
+/// ceiling only ties with the ones after it, which time then orders.
 inline constexpr std::int64_t k_max_counter = std::int64_t{1} << 62;
+
+/// How far past the highest version counter this computer holds a change
+/// file's counter, or a snapshot's, may be and be taken. Every counter is one
+/// past the highest its writer had applied, or a copy of one, so an honest
+/// one is never more than the number of change files the library ever had,
+/// and whatever raised its writer's counter is applied here before it (a file
+/// waits for those it was made on top of; a snapshot holds them). One further
+/// on would take every computer's counter to ``k_max_counter``, after which
+/// none could write a file: such a file is not applied, and its writer's
+/// later ones wait behind it; such a snapshot is neither joined from nor
+/// caught up from.
+inline constexpr std::int64_t k_counter_leap = std::int64_t{1} << 32;
 
 /// A snapshot in the store: the computer that wrote it, and how many change
 /// files it holds.

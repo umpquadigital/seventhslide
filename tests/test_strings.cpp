@@ -136,9 +136,16 @@ TEST_CASE("util::printable keeps what is seen, as many characters as asked", "[u
     // Soft hyphen, grapheme joiner, Hangul fillers, Mongolian vowel
     // separator, variation selectors, interlinear annotation marks, tags.
     CHECK(printable("P\xc2\xad" "e\xcd\x8f" "w\xe1\x85\x9f\xe1\x85\xa0\xe3\x85\xa4\xe1\xa0\x8e"
-                    "\xef\xb8\x80\xef\xb8\x8f\xef\xbf\xb9\xef\xbf\xbb\xf3\xa0\x80\x81\xf3\xa0\x81\xbf!",
+                    "\xef\xb8\x80\xef\xb8\x8d\xef\xbf\xb9\xef\xbf\xbb\xf3\xa0\x80\x81\xf3\xa0\x81\xbf!",
                     64)
           == "Pew!");
+    // What emoji are made of stays: a heart in colour, a family of three
+    // joined, each kept as it is.
+    const std::string heart = "\xe2\x9d\xa4\xef\xb8\x8f";
+    const std::string family = "\xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x91\xa7";
+    CHECK(printable(heart + " Church " + family, 64) == heart + " Church " + family);
+    CHECK(seventhslide::util::is_printable(heart + " Church " + family, 64));
+    CHECK_FALSE(seventhslide::util::is_printable("Church\xe2\x80\x8bPC", 64));
     // Characters, not bytes; what is not UTF-8 goes.
     CHECK(printable("\xc3\xa9\xc3\xa9\xc3\xa9", 2) == "\xc3\xa9\xc3\xa9");
     CHECK(printable("a\xff\xc3" "b", 64) == "ab");

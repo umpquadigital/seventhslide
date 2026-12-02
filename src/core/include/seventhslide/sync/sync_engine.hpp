@@ -54,6 +54,27 @@
 // again from a computer that has it whole. One from a newer SeventhSlide is
 // kept (``NewerFormat``).
 //
+// A file that cannot be applied here (one from a newer SeventhSlide, one
+// holding a field this library has not, one the database refuses for what it
+// holds, one whose version counter is far past any here, ``k_counter_leap``)
+// holds up only its writer's files: it and the ones after it wait, everyone
+// else's are applied and what changed here is sent, and it is said
+// (``SyncResult::not_applied``) and tried again at the next sync. A held
+// change that cannot be applied stays held, and is said. A snapshot that
+// cannot be caught up from is not, and is said, and the rest of the sync goes
+// on, no snapshot written meanwhile; it is tried again at the next sync,
+// unless it is one no computer can take (``UnusableSnapshot``: a version
+// later than its counter, a counter far past any here, another library's, a
+// record this schema refuses): that one is tried again only once a newer one
+// comes, or the engine is made anew. Joining passes over such a one to the
+// next-newest. A failure that is this computer's and not the file's (the
+// database busy, full, read-only or failing) stops the sync, as before: it is
+// not the file's to be held up for.
+//
+// A file of an earlier schema is applied without what this schema has not:
+// the tables and fields dropped since. So are a snapshot's records and held
+// changes, but one holding a table dropped since is not taken.
+//
 // Merging is field by field. An arriving change to a field takes it, unless:
 //   - a change to that field with a later version is already applied here (it
 //     wins on every computer alike);
@@ -197,6 +218,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -247,6 +269,26 @@ struct MediaUse {
     std::vector<Over> over;
 };
 
+/// Something a sync could not apply.
+struct NotApplied {
+    /// The computer whose change file it is, and the file's number; empty
+    /// and 0 for a held change or a snapshot.
+    std::string machine;
+    std::int64_t file = 0;
+    /// Why, in words for people, naming no computer: for a change file, what
+    /// is wrong with it; otherwise what it is too, and whether it is tried
+    /// again.
+    std::string why;
+    /// What threw, for the log, as it may be shown (another computer may
+    /// have chosen some of it).
+    std::string detail;
+
+    friend bool operator==(const NotApplied&, const NotApplied&) = default;
+};
+
+/// The most a sync says it could not apply (``SyncResult::not_applied``).
+inline constexpr std::size_t k_most_not_applied = 20;
+
 struct SyncResult {
     /// Change files applied from other computers.
     int files_applied = 0;
@@ -294,6 +336,13 @@ struct SyncResult {
     /// to send changed here. Empty when none is due or it was written. The
     /// sync's other work is done all the same.
     std::string snapshot_problem;
+    /// What this sync could not apply, the first ``k_most_not_applied``: a
+    /// change file (its writer's later files wait behind it), a held change
+    /// (it stays held), the snapshot to catch up from (what is here stands).
+    /// Each is tried again. The sync's other work is done all the same.
+    std::vector<NotApplied> not_applied;
+    /// How many more it could not apply.
+    std::size_t not_applied_more = 0;
 };
 
 class SyncEngine {
@@ -314,12 +363,12 @@ public:
     /// ``library_uid``, from what the store here holds of it: it takes that
     /// uid and the newest snapshot's records, and the next sync brings the
     /// rest. It trusts the counts the snapshot claims: a library joining has
-    /// nothing of its own, and nothing else to go by. Throws
-    /// ``std::logic_error`` when the library holds
-    /// anything already, and ``std::runtime_error`` (the library left as it
-    /// was) when a snapshot belongs to another library, came from a newer
-    /// SeventhSlide or holds a record this library cannot take, or when none
-    /// is whole and the change files one holds are not all here.
+    /// nothing of its own, and nothing else to go by. One no computer can
+    /// take (``UnusableSnapshot``) is passed over for the next-newest, and
+    /// stays. Throws ``std::logic_error`` when the library holds anything
+    /// already, and ``std::runtime_error`` (the library left as it was) when
+    /// a snapshot came from a newer SeventhSlide, or when none can be taken
+    /// whole and the change files one holds are not all here.
     void join(std::string_view library_uid);
 
     /// Apply what the other computers sent, then send what changed here, then
@@ -329,10 +378,10 @@ public:
     /// Nothing at all while it is apart from the others, by what is known of
     /// what they applied (``heard``, ``sync::apart``), or the library sends
     /// under another of this computer's machine ids (``taken_as_another``):
-    /// the result says so. Throws ``std::runtime_error`` (the database left as
-    /// it was by the step that failed) when the store or a file cannot be read
-    /// or written, a file belongs to another library, or came from a newer
-    /// SeventhSlide.
+    /// the result says so. A file or snapshot that cannot be applied is said
+    /// (``SyncResult::not_applied``). Throws ``std::runtime_error`` (the
+    /// database left as it was by the step that failed) when the store
+    /// cannot be read or written.
     SyncResult sync(bool may_catch_up = true, const std::map<std::string, Progress>& heard = {});
 
     /// Take snapshot ``newest`` as this library, as a computer that never
@@ -348,10 +397,11 @@ public:
     /// before it is committed: the move on the member list, written only
     /// once the snapshot can be taken. Throws ``std::runtime_error``, the
     /// library unchanged, when it belongs to another library, holds a record
-    /// this library cannot take, ``before_commit`` throws, or the commit
-    /// fails. A move written by then stays: the library, sending under
-    /// another id than the one moved to (``taken_as_another``), is taken
-    /// again, with no move again.
+    /// this library cannot take, has a version counter far past any here
+    /// (``k_counter_leap``), ``before_commit`` throws, or the commit fails.
+    /// A move written by then stays: the library, sending under another id
+    /// than the one moved to (``taken_as_another``), is taken again, with no
+    /// move again.
     bool refresh(std::string_view machine, const SnapshotName& newest,
                  const std::function<void()>& before_commit = {});
     /// A snapshot gone by as the others' library, and its counts.
@@ -488,8 +538,11 @@ private:
     /// Try the held changes again until none more can be applied: every one,
     /// or with ``arrived`` only those naming a record in it (``db::names_in``),
     /// as a held change waits for a record that is not here. What comes
-    /// meanwhile joins ``arrived``.
+    /// meanwhile joins ``arrived``. One that throws stays held, and is said
+    /// (``not_applied``).
     void retry_held(std::optional<std::set<std::string>> arrived = std::nullopt);
+    /// Say ``what`` was not applied, once in a sync.
+    void not_applied(NotApplied what);
     void send_changes(SyncResult& result);
     /// Every record marked, parents first: the mark for all outputs is each
     /// one here and each one shared (one deleted here is no longer listed).
@@ -546,9 +599,9 @@ private:
     void bring_back_used(const Change& change);
     /// Write snapshot ``name``'s records, versions, held changes and media
     /// into this library, new and empty, a part at a time. Throws
-    /// ``std::runtime_error`` for a record this library cannot take, and,
-    /// once the index is set aside, for a part gone or not as the index
-    /// names it. What it wrote is the caller's to undo.
+    /// ``UnusableSnapshot`` for a record this library cannot take, and,
+    /// once the index is set aside, ``std::runtime_error`` for a part gone or
+    /// not as the index names it. What it wrote is the caller's to undo.
     void restore(const SnapshotName& name, const SnapshotIndex& index);
     /// The newest snapshot in the store (``older``).
     [[nodiscard]] std::optional<SnapshotName> newest_snapshot();
@@ -564,6 +617,10 @@ private:
     /// Whether every change file ``index`` holds is here: what joining
     /// without it replays.
     [[nodiscard]] bool holds_files(const SnapshotIndex& index);
+    /// Why no computer can take the snapshot of ``index`` here, by its index
+    /// alone: it is of another library than ``library``, or counted far past
+    /// any counter here (``k_counter_leap``). None when it may be taken.
+    [[nodiscard]] std::optional<std::string> not_takeable(const SnapshotIndex& index, std::string_view library);
     /// The label of snapshot ``name``'s index, as ``read_snapshot_index``.
     [[nodiscard]] std::optional<SnapshotIndex> read_snapshot_label(const SnapshotName& name);
     /// Snapshot ``of`` (by default the newest, by its claimed counts), when
@@ -580,7 +637,9 @@ private:
     /// With ``afresh_as``, what is unsent here goes too, and the library
     /// sends as that machine id from then on, having sent nothing
     /// (``refresh``). False, doing nothing, when it turned out damaged (set
-    /// aside).
+    /// aside), or a part changed after what it changes was worked out, or
+    /// could not be read then (tried again at the next sync). Throws
+    /// ``UnusableSnapshot`` for one no computer can take.
     /// ``before_commit`` runs last, in its transaction: what it throws
     /// undoes all of it.
     bool catch_up(const SnapshotName& name, SyncResult& result,
@@ -633,8 +692,9 @@ private:
     };
     std::optional<ApartKnown> apart_known_;
     /// The last change file in the store from each computer that counts
-    /// (``set_counts``), as this sync found them and sent one: how many there
-    /// are, to know when a snapshot is due.
+    /// (``set_counts``), as this sync found them and sent one, or for a
+    /// computer whose next file could not be applied, its last applied: how
+    /// many there are, to know when a snapshot is due.
     std::map<std::string, std::int64_t> last_in_store_;
     /// How many change files were in the store when a snapshot last failed
     /// to be written: none is due again until ``snapshot_after_`` more have
@@ -642,6 +702,15 @@ private:
     std::optional<std::int64_t> snapshot_failed_at_;
     /// Why the last snapshot due was not written (``SyncResult``).
     std::string snapshot_problem_;
+    /// What the sync under way could not apply (``SyncResult::not_applied``).
+    std::vector<NotApplied> not_applied_;
+    std::size_t not_applied_more_ = 0;
+    /// Each said this sync, said or counted once: computer, file, why.
+    std::set<std::tuple<std::string, std::int64_t, std::string>> not_applied_said_;
+    /// The last snapshot this engine found it could not take
+    /// (``UnusableSnapshot``), and why: not tried again until a newer one is
+    /// the one to catch up from.
+    std::optional<std::pair<SnapshotName, NotApplied>> catch_up_failed_;
     /// The keys of the records added here since the file being applied began
     /// (``retry_held``).
     std::set<std::string> arrived_;

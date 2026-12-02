@@ -3,8 +3,9 @@
 // One slice of SyncEngine (declared in sync_engine.hpp): reading a change
 // file, applying each computer's files in order once every file each was
 // made on top of is applied (apply_incoming, apply_file), and trying held
-// changes again (retry_held). How one change merges is
-// sync_engine_merge.cpp's.
+// changes again (retry_held). A file that cannot be applied holds up its
+// writer's files alone, and a held change that cannot stays held. How one
+// change merges is sync_engine_merge.cpp's.
 // Seam: db and the store (SyncStore).
 
 #include "seventhslide/sync/sync_engine.hpp"
@@ -13,13 +14,45 @@
 
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/sync/envelope.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
+#include <optional>
+#include <set>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace seventhslide::sync {
+
+bool as_this_schema(db::Database& db, Change& change)
+{
+    if (!db::syncs_as_records(change.table)) {
+        return false;
+    }
+    const auto known = db::record_fields(db, change.table);
+    const auto drop = [](auto& fields, const std::set<std::string>& kept) {
+        std::erase_if(fields, [&](const auto& field) { return !kept.contains(field.first); });
+    };
+    // A delete's base too: it holds every field the record had there, and is
+    // held to every field it has here (``saw_every_field``).
+    drop(change.base, known);
+    drop(change.before, known);
+    if (change.document.is_object()) {
+        for (auto field = change.document.begin(); field != change.document.end();) {
+            field = known.contains(field.key()) ? std::next(field) : change.document.erase(field);
+        }
+    }
+    // Likewise what pointed at a record deleted, as the deleting computer saw it.
+    for (auto& referrer : change.referrers) {
+        if (db::syncs_as_records(referrer.table)) {
+            drop(referrer.versions, db::record_fields(db, referrer.table));
+        }
+    }
+    return true;
+}
 
 std::optional<ChangeFile> SyncEngine::read_change_file(const std::string& machine, std::int64_t n)
 {
@@ -87,6 +120,15 @@ void SyncEngine::apply_incoming(SyncResult& result)
         files.emplace(m, std::move(sequences));
     }
 
+    // The computers whose next file this sync could not apply: the files
+    // after it wait, and it is tried again at the next sync.
+    std::set<std::string> stopped;
+    const auto stop = [&](const std::string& m, std::int64_t n, NotApplied why) {
+        stopped.insert(m);
+        why.machine = m;
+        why.file = n;
+        not_applied(std::move(why));
+    };
     // What the next file of each computer that waits was made on top of.
     std::map<std::string, std::map<std::string, std::int64_t>> waits_on;
     for (bool progress = true; progress;) {
@@ -94,15 +136,22 @@ void SyncEngine::apply_incoming(SyncResult& result)
         for (auto& [m, sequences] : files) {
             for (;;) {
                 const auto next = applied[m] + 1;
-                if (std::ranges::find(sequences, next) == sequences.end()) {
+                if (stopped.contains(m) || std::ranges::find(sequences, next) == sequences.end()) {
                     break;
                 }
-                const auto read = read_change_file(m, next);
+                std::optional<ChangeFile> read;
+                const auto unread = not_applicable([&] { read = read_change_file(m, next); });
+                if (unread) {
+                    // One from a newer SeventhSlide is kept, to be applied
+                    // once this computer is updated.
+                    stop(m, next, *unread);
+                    break;
+                }
                 if (!read) {
                     std::erase(sequences, next);  // damaged, set aside: fetched again
                     break;
                 }
-                const ChangeFile& file = *read;
+                ChangeFile& file = *read;
                 const bool ready = std::ranges::all_of(file.seen, [&](const auto& seen) {
                     return applied[seen.first] >= seen.second
                            || (seen.first == machine_ && applied[machine_] >= last_sent);
@@ -112,31 +161,57 @@ void SyncEngine::apply_incoming(SyncResult& result)
                     break;
                 }
                 waits_on.erase(m);
+                if (file.counter > book_.counter() + k_counter_leap) {
+                    constexpr std::string_view why = "its version counter is far past any this library has";
+                    stop(m, next, {{}, 0, std::string(why), std::string(why)});
+                    break;
+                }
+                // Applied whole or not at all: one that throws takes back what
+                // it wrote, and holds up only its writer's files.
                 unowned_.clear();
-                db::Transaction tx(db_);
-                for (auto digest : file.media) {
-                    digest.version = file.version();  // the file's, whatever it says
-                    book_.set_media_digest(digest);
-                }
-                try {
-                    apply_file(file);
-                    for (const auto& change : file.changes) {
-                        result.changed.add(change.table, change.key);
+                const auto refused = not_applicable([&] {
+                    if (file.schema < db::k_schema_version) {
+                        std::vector<Change> known;
+                        for (auto& change : file.changes) {
+                            if (as_this_schema(db_, change)) {
+                                known.push_back(std::move(change));
+                            }
+                        }
+                        file.changes = std::move(known);
                     }
-                } catch (const std::invalid_argument& ex) {
-                    throw std::runtime_error(std::string("A sync change file could not be "
-                                                         "applied: ")
-                                             + ex.what());
+                    db::Transaction tx(db_);
+                    for (auto digest : file.media) {
+                        digest.version = file.version();  // the file's, whatever it says
+                        book_.set_media_digest(digest);
+                    }
+                    apply_file(file);
+                    book_.set_applied(m, next);
+                    book_.set_counter(std::max(book_.counter(), file.counter));
+                    tx.commit();
+                });
+                if (refused) {
+                    // Rolled back: no file it let go of goes, and what it
+                    // added or marked is read afresh.
+                    unowned_.clear();
+                    arrived_.clear();
+                    marked_.forget();
+                    stop(m, next, *refused);
+                    break;
                 }
-                book_.set_applied(m, next);
-                book_.set_counter(std::max(book_.counter(), file.counter));
-                tx.commit();
+                for (const auto& change : file.changes) {
+                    result.changed.add(change.table, change.key);
+                }
                 remove_unowned();
                 applied[m] = next;
                 ++result.files_applied;
                 progress = true;
             }
         }
+    }
+    // A computer's files held up here count toward a snapshot only as far
+    // as they are applied: no snapshot would hold the rest.
+    for (const auto& m : stopped) {
+        last_in_store_[m] = applied[m];
     }
     for (const auto& [m, sequences] : files) {
         result.files_waiting += static_cast<int>(
@@ -162,6 +237,24 @@ void SyncEngine::apply_incoming(SyncResult& result)
     // copies conflicts kept.
     result.changed.add(std::exchange(changed_, {}));
     marked_.forget();
+}
+
+void SyncEngine::not_applied(NotApplied what)
+{
+    // In words that may be shown as they are: a field's name, say, is the
+    // writer's to choose.
+    constexpr std::size_t k_longest_why = 300;
+    constexpr std::size_t k_longest_detail = 1000;
+    what.why = util::printable(what.why, k_longest_why);
+    what.detail = util::printable(what.detail, k_longest_detail);
+    if (!not_applied_said_.emplace(what.machine, what.file, what.why).second) {
+        return;
+    }
+    if (not_applied_.size() < k_most_not_applied) {
+        not_applied_.push_back(std::move(what));
+    } else {
+        ++not_applied_more_;
+    }
 }
 
 void SyncEngine::apply_file(const ChangeFile& file)
@@ -216,10 +309,31 @@ void SyncEngine::retry_held(std::optional<std::set<std::string>> arrived)
                                 {},
                                 {},
                                 h.change.value("computer", std::string())};
-            if (apply_change(change_from_json(h.change), origin)) {
-                changed_.add(h.table, h.key);
-                book_.release(h);
-                progress = true;
+            // Each on its own: one that throws stays held, what it wrote
+            // taken back, and the rest are tried. One that needs a record not
+            // here keeps what bringing back the records it uses wrote.
+            const auto unowned = unowned_.size();
+            const auto deleted_here = deleted_here_;
+            auto refused = not_applicable([&] {
+                db::Transaction attempt(db_);
+                const bool applied = apply_change(change_from_json(h.change), origin);
+                if (applied) {
+                    book_.release(h);
+                }
+                attempt.commit();
+                if (applied) {
+                    changed_.add(h.table, h.key);
+                    progress = true;
+                }
+            });
+            if (refused) {
+                unowned_.resize(unowned);
+                deleted_here_ = deleted_here;
+                marked_.forget();
+                refused->why = "A change to " + record_name(h.table, h.key)
+                               + " that waits could not be applied, and is tried again at each sync: "
+                               + refused->why;
+                not_applied(std::move(*refused));
             }
         }
         if (arrived) {

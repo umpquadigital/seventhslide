@@ -88,6 +88,9 @@
 // A computer's name entry may carry its picture (``Picture``), shown beside
 // what it says and does in the shared log: a later name entry without one
 // takes it away. A picture that is not one is no picture; it refuses nothing.
+// A name that is not one a computer may go by (``is_computer_name``: control
+// characters, or too long) is refused in a name entry; in the entry a
+// computer joins, founds or moves by, it is no name, and the entry stands.
 //
 // A member may also say where it takes connections (``set_addresses``), no
 // password needed, as for its name: an invite names every member that has, for
@@ -446,7 +449,8 @@ public:
     void move(std::string_view from, std::int64_t held);
     /// Give this computer ``name`` on the list, and ``picture`` (none for
     /// none), for every computer to show: no password, as a computer only
-    /// ever names itself. Throws
+    /// ever names itself. Throws ``std::invalid_argument`` for a name a
+    /// computer may not go by (``is_computer_name``), and
     /// ``std::runtime_error`` when it is not a member.
     void rename(std::string_view name, const Picture& picture = {});
     /// Say where this computer takes connections (``addresses``, each

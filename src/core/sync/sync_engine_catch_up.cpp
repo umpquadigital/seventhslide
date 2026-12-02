@@ -17,9 +17,11 @@
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_outbox.hpp"
 #include "seventhslide/sync/envelope.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <stdexcept>
 #include <utility>
@@ -27,20 +29,51 @@
 namespace seventhslide::sync {
 namespace {
 
+
 /// Thrown once a snapshot whose parts are not as its index names them is set
 /// aside (``PartsInOrder``).
 struct SetAside : std::runtime_error {
     SetAside() : std::runtime_error("A snapshot in this library's sync folder was damaged, and set aside") {}
 };
 
+/// ``part``, of a snapshot of a library of an earlier schema, as this one has
+/// its records: the fields this schema has not (dropped since) left out of
+/// its records and held changes. A table this schema has not, the part does
+/// not hold (``read_snapshot_part``).
+void part_as_this_schema(db::Database& db, SnapshotPart& part)
+{
+    for (auto& r : part.records) {
+        const auto known = db::record_fields(db, r.table);
+        std::erase_if(r.versions, [&](const auto& v) { return !v.first.empty() && !known.contains(v.first); });
+        if (r.document) {
+            for (auto field = r.document->begin(); field != r.document->end();) {
+                field = known.contains(field.key()) ? std::next(field) : r.document->erase(field);
+            }
+        }
+    }
+    for (auto& held : part.held) {
+        auto change = change_from_json(held.change);
+        (void)as_this_schema(db, change);  // of a table here (``read_snapshot_part``)
+        auto fitted = change_to_json(change);
+        for (const char* kept : {"counter", "computer"}) {
+            if (const auto it = held.change.find(kept); it != held.change.end()) {
+                fitted[kept] = *it;
+            }
+        }
+        held.change = std::move(fitted);
+    }
+}
+
 /// Reads snapshot ``name``'s parts in order, each checked (``PartReader``),
-/// one at a time. One that is not there, or not what ``index`` names, sets
-/// the index aside, with a part damaged here, and throws ``SetAside``: the
-/// next-newest is tried, and this one fetched again.
+/// one at a time, each as this schema has its records. One that is not there,
+/// or not what ``index`` names, sets the index aside, with a part damaged
+/// here, and throws ``SetAside``: the next-newest is tried, and this one
+/// fetched again. One whole that cannot be taken throws ``UnusableSnapshot``,
+/// and stays.
 class PartsInOrder {
 public:
-    PartsInOrder(SyncStore& store, SnapshotName name, const SnapshotIndex& index)
-        : store_(store), name_(std::move(name)), index_(index), reader_(index)
+    PartsInOrder(db::Database& db, SyncStore& store, SnapshotName name, const SnapshotIndex& index)
+        : db_(db), store_(store), name_(std::move(name)), index_(index), reader_(index)
     {
     }
 
@@ -62,8 +95,11 @@ public:
         } catch (const std::exception&) {
             set_aside();
         }
+        SnapshotPart part;
         try {
-            return reader_.next(text);
+            part = reader_.next(text);
+        } catch (const UnusableSnapshot&) {
+            throw;  // as its writer wrote it: no copy is better
         } catch (const std::exception&) {
             // Damaged here, or not as the index said.
             if (crypto::sha256_hex(text) != ref.sha256) {
@@ -71,6 +107,10 @@ public:
             }
             set_aside();
         }
+        if (index_.schema < db::k_schema_version) {
+            part_as_this_schema(db_, part);
+        }
+        return part;
     }
     /// Where the part ``next`` gave last is among the index's.
     [[nodiscard]] std::size_t at() const { return read_ - 1; }
@@ -82,6 +122,7 @@ private:
         throw SetAside();
     }
 
+    db::Database& db_;
     SyncStore& store_;
     SnapshotName name_;
     const SnapshotIndex& index_;
@@ -104,24 +145,39 @@ void SyncEngine::join(std::string_view library_uid)
              "take the library's uid");
 
     SnapshotIndex snapshot;
-    // The newest that is whole. One with a part damaged or gone is set aside
-    // as it is written, what it wrote undone, and the next-newest is tried.
+    // The newest that is whole and can be taken. One with a part damaged or
+    // gone is set aside as it is written, what it wrote undone, and the
+    // next-newest is tried; so is one no computer can take, which stays.
     bool taken = false;
-    bool files_gone = false;  // a snapshot set aside held change files not here
-    for (auto newest = newest_snapshot(); newest; newest = newest_snapshot()) {
+    bool files_gone = false;  // a snapshot passed over held change files not here
+    std::vector<SnapshotName> passed;
+    std::string unusable;  // why the last one passed over could not be taken
+    const auto next = [&]() -> std::optional<SnapshotName> {
+        auto all = store_.snapshots();
+        std::erase_if(all, [&](const SnapshotName& n) { return std::ranges::find(passed, n) != passed.end(); });
+        const auto it = std::ranges::max_element(all, older);
+        return it != all.end() ? std::optional(*it) : std::nullopt;
+    };
+    for (auto newest = next(); newest; newest = next()) {
         auto index = read_snapshot_index(*newest);
         if (!index) {
             continue;
         }
-        if (index->library != library_uid) {
-            throw std::runtime_error("A snapshot in this library's sync folder belongs to "
-                                     "another library");
-        }
         try {
+            if (const auto why = not_takeable(*index, library_uid)) {
+                throw UnusableSnapshot(*why);
+            }
             db::Transaction attempt(db_);
             restore(*newest, *index);
             attempt.commit();
         } catch (const SetAside&) {
+            files_gone = files_gone || !holds_files(*index);
+            continue;
+        } catch (const UnusableSnapshot& ex) {
+            qCWarning(lc_engine).noquote() << "A snapshot is passed over in joining:"
+                                           << QString::fromStdString(util::printable(ex.what(), 1000));
+            passed.push_back(*newest);
+            unusable = ex.what();
             files_gone = files_gone || !holds_files(*index);
             continue;
         }
@@ -130,8 +186,13 @@ void SyncEngine::join(std::string_view library_uid)
         break;
     }
     if (!taken && files_gone) {
-        throw std::runtime_error("This library's snapshots in its sync folder were damaged, and set aside, and "
-                                 "the change files they hold are not all here: it can join once one comes again");
+        throw std::runtime_error(
+            unusable.empty() ? std::string("This library's snapshots in its sync folder were damaged, and set aside, "
+                                           "and the change files they hold are not all here: it can join once one "
+                                           "comes again")
+                             : "This library can join once a snapshot it can take comes, or the change files are all "
+                               "here: "
+                                   + unusable);
     }
     // This computer's own files, when it had the library before: those the
     // snapshot does not hold are replayed, and its next file comes after all.
@@ -149,8 +210,8 @@ void SyncEngine::join(std::string_view library_uid)
 
 void SyncEngine::restore(const SnapshotName& name, const SnapshotIndex& index)
 {
-    RecordWriter records(db_, book_, "This library's snapshot could not be applied");
-    PartsInOrder parts(store_, name, index);
+    RecordWriter records(db_, book_, "This library's snapshot could not be applied", true);
+    PartsInOrder parts(db_, store_, name, index);
     while (auto part = parts.next()) {
         for (auto& r : part->records) {
             if (r.document) {
@@ -245,6 +306,17 @@ std::optional<SnapshotIndex> SyncEngine::read_snapshot_index(const SnapshotName&
     }
 }
 
+std::optional<std::string> SyncEngine::not_takeable(const SnapshotIndex& index, std::string_view library)
+{
+    if (index.library != library) {
+        return "A snapshot in this library's sync folder belongs to another library";
+    }
+    if (index.counter > book_.counter() + k_counter_leap) {
+        return "A snapshot in this library's sync folder has a version counter far past any this library has";
+    }
+    return std::nullopt;
+}
+
 bool SyncEngine::holds_files(const SnapshotIndex& index)
 {
     return std::ranges::all_of(index.files, [&](const auto& entry) {
@@ -262,8 +334,8 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
     if (!index) {
         return false;
     }
-    if (index->library != db::library_uid(db_)) {
-        throw std::runtime_error("A snapshot in this library's sync folder belongs to another library");
+    if (const auto why = not_takeable(*index, db::library_uid(db_))) {
+        throw UnusableSnapshot(*why);
     }
 
     // What catching up changes here: worked out from a read of the library,
@@ -418,7 +490,7 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
             }
         };
 
-        PartsInOrder parts(store_, name, *index);
+        PartsInOrder parts(db_, store_, name, *index);
         std::optional<SnapshotPart> part;
         std::size_t at = 0;
         std::size_t entry = 0;
@@ -515,12 +587,21 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
         unowned_.insert(unowned_.end(), files.begin(), files.end());
     }
     book_.release_all();
-    RecordWriter records(db_, book_, "This library could not catch up from its snapshot");
+    RecordWriter records(db_, book_, "This library could not catch up from its snapshot", true);
     for (auto& [at, todo] : plan.parts) {
-        // Read again: one not what it was when planned throws, and nothing
-        // of this is kept.
+        // Read again: one not what it was when planned, or not read now,
+        // keeps nothing of this, and the next sync tries again.
         const auto& ref = index->parts[at];
-        auto part = read_snapshot_part(store_.read_part(ref.sha256), ref.sha256);
+        SnapshotPart part;
+        try {
+            part = read_snapshot_part(store_.read_part(ref.sha256), ref.sha256);
+        } catch (const std::runtime_error&) {
+            unowned_.clear();
+            return false;
+        }
+        if (index->schema < db::k_schema_version) {
+            part_as_this_schema(db_, part);
+        }
         for (const auto& w : todo.writes) {
             auto& r = part.records.at(w.entry);
             std::optional<db::SharedCopy> copy;

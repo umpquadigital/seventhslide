@@ -3245,6 +3245,7 @@ std::filesystem::path apart_for_long(AppComputer& c, const std::vector<std::stri
     }
     seventhslide::sync::let_go(store, seventhslide::sync::old_files(store, members, me.machine,
                                                                     seventhslide::db::SyncBookkeeping(c.db()).applied(),
+                                                                    seventhslide::db::SyncBookkeeping(c.db()).counter(),
                                                                     heard, "2099-01-01T00:00:00Z"));
     return seventhslide::library::sync_root(root);
 }

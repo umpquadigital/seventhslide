@@ -134,7 +134,10 @@ Member computer_of(const json& j)
         if (!name->is_string()) {
             throw Refusal("computer's name is not text");
         }
-        m.name = name->get<std::string>();
+        // One it may not go by is none: a computer is not kept out by it.
+        if (is_computer_name(name->get_ref<const std::string&>())) {
+            m.name = name->get<std::string>();
+        }
     }
     return m;
 }
@@ -164,7 +167,7 @@ bool is_base64(std::string_view text)
 
 json computer_json(const Member& m)
 {
-    return {{"machine", m.machine}, {"key", m.key.base64()}, {"name", m.name}};
+    return {{"machine", m.machine}, {"key", m.key.base64()}, {"name", fit_computer_name(m.name)}};
 }
 
 /// A member list entry as the store holds it.
@@ -531,8 +534,8 @@ private:
             // A computer names itself: no password, as it can only ever be
             // itself. Its later names come after, each with its picture.
             const auto name = text_of(b, "name");
-            if (name.empty()) {
-                throw Refusal("its name is empty");
+            if (!is_computer_name(name)) {
+                throw Refusal("its name is not one a computer may go by");
             }
             if (!provisional) {
                 auto& self = out_.members.at(p.machine);
@@ -1471,7 +1474,7 @@ MemberLog::Founded MemberLog::found(std::string_view passphrase, crypto::BoxPara
     auto admin = crypto::SigningKey::generate();
     const auto recovery = crypto::SigningKey::generate();
     const auto locked = lock_admin_key(admin, passphrase, params);
-    store_.write_admin_key(admin.public_key().fingerprint(), locked.to_json().dump());
+    store_.write_admin_key(admin.public_key().fingerprint(), seal_admin_key(locked, admin));
     auto b = body("found");
     b["computer"] = computer_json({me_.machine, me_.key.public_key(), me_.computer});
     b["admin"] = admin.public_key().base64();
@@ -1572,6 +1575,10 @@ void MemberLog::rename(std::string_view name, const Picture& picture)
     if (self == nullptr || self->removed) {
         throw std::runtime_error("This computer is not a member of the library.");
     }
+    if (!is_computer_name(name)) {
+        throw std::invalid_argument("A computer's name is at most " + std::to_string(k_longest_computer_name)
+                                    + " characters, with no line breaks or invisible characters.");
+    }
     auto b = body("name");
     b["name"] = std::string(name);
     if (!picture.empty()) {
@@ -1625,7 +1632,7 @@ MemberLog::Founded MemberLog::replace_admin(std::string_view passphrase,
     const bool recovering = current.recovery == signer.public_key();
     auto admin = crypto::SigningKey::generate();
     const auto locked = lock_admin_key(admin, passphrase, params);
-    store_.write_admin_key(admin.public_key().fingerprint(), locked.to_json().dump());
+    store_.write_admin_key(admin.public_key().fingerprint(), seal_admin_key(locked, admin));
     auto b = body("admin");
     b["admin"] = admin.public_key().base64();
     std::string code;
@@ -1670,9 +1677,7 @@ std::optional<crypto::SigningKey> MemberLog::unlock_admin(std::string_view passp
                                  "views the library, or has not caught up with a password change. "
                                  "Admin work is done on an editor computer, or a viewer given the key.");
     }
-    const auto locked = LockedAdminKey::from_json(
-        seventhslide::json::parse_limited(store_.read_admin_key(fingerprint), seventhslide::json::k_max_depth)
-            .value_or(json()));
+    const auto locked = read_locked_admin_key(store_.read_admin_key(fingerprint));
     if (!locked || locked->admin != *current.admin) {
         throw std::runtime_error("The library's locked admin key here is damaged. Another "
                                  "computer's copy of the library may still have a good one.");

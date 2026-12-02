@@ -13,8 +13,12 @@
 // faces the internet cannot write its contents even with its key in the wrong
 // hands: what it passes on, the computers that wrote it signed.
 //
-// A file is read whole, so one the engine could not apply is never let in;
-// but of a file from a newer SeventhSlide only its label is read
+// A file is read whole, and each record it names is of a table that syncs,
+// keyed as that table's records are (``db::is_sync_key``): a file's name, a
+// uid, never a path. Whether every field is one its table has here is left
+// to the engine, which knows the library's schema: a file it cannot apply
+// holds up only its writer's files, and is said (``SyncEngine::sync``). Of a
+// file from a newer SeventhSlide only its label is read
 // (``change_file_label``, ``snapshot_index_label``), and it is let in by that,
 // to be kept and passed on: the engine says this computer is too old to apply
 // it, and the computers that can read it whole did when they took it.
@@ -179,8 +183,9 @@ public:
     /// ``NotYet`` while its writer is not known here, or
     /// ``std::runtime_error`` saying why it is refused.
     void log_entry(std::string_view machine, std::int64_t sequence, std::string_view text) const;
-    /// A locked admin key is let in when it is the admin key's own. Throws
-    /// ``NotYet`` while the list that names the admin key is not here.
+    /// A locked admin key is let in when it is the admin key's own, and that
+    /// key signed it. Throws ``NotYet`` while the list that names the admin
+    /// key is not here.
     void admin_key(std::string_view fingerprint, std::string_view text) const;
 
 private:

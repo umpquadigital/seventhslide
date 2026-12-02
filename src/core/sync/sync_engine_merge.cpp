@@ -311,7 +311,7 @@ void SyncEngine::bring_back_used(const Change& change)
         }
     }
     std::ranges::stable_sort(order, {}, [&](std::size_t i) { return table_rank(deleted_here_[i].table); });
-    RecordWriter records(db_, book_, "A record deleted here could not be brought back");
+    RecordWriter records(db_, book_, "A record deleted here could not be brought back", false);
     for (const auto i : order) {
         auto& d = deleted_here_[i];
         marked_.came_back(d.table, d.key);

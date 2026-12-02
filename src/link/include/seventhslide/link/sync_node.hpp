@@ -223,7 +223,9 @@ public:
     /// not said; what the list has stands if none of those given can be.
     [[nodiscard]] std::vector<std::string> unusable_addresses() const;
     /// What this computer is called, from now on: to every connection, in
-    /// what each library writes, and on each library's member list.
+    /// what each library writes, and on each library's member list; as a
+    /// computer may go by it (``sync::fit_computer_name``), as is the name
+    /// it is made with.
     void set_computer_name(std::string name);
     /// This computer's picture, from now on, on each library's member list.
     void set_computer_picture(sync::Picture picture);
