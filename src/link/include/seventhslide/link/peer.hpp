@@ -163,8 +163,9 @@ namespace seventhslide::link {
 /// (``sync::MemberLog::move``), and the newest of two snapshots holding as
 /// many change files is the one from the higher machine id (``sync::older``).
 /// 10: a ``have`` says how far each computer's change files were let go of
-/// there (``dropped``), and none of those is asked of it.
-inline constexpr int k_protocol_version = 10;
+/// there (``dropped``), and none of those is asked of it. 11: a locked admin
+/// key is signed by the admin key it locks (``sync/admin_key.hpp``).
+inline constexpr int k_protocol_version = 11;
 /// A library this computer joins through the peer, by an invite: its own join
 /// entry, which it offers.
 struct Joining {

@@ -117,6 +117,9 @@ struct LibrarySync::Work {
         std::vector<sync::TooLarge> too_large;
         int kept_with_too_large = 0;
         std::string snapshot_problem;
+        /// What could not be applied, in words, each with what threw.
+        std::vector<std::pair<std::string, std::string>> not_applied;
+        std::size_t not_applied_count = 0;
     };
 
     /// When old files last went; invalid before they first did.
@@ -133,8 +136,8 @@ struct LibrarySync::Work {
                 heard[machine] = sync::Progress{{}, now};
             }
         }
-        sync::let_go(store, sync::old_files(store, members, me.machine, db::SyncBookkeeping(opened_db()).applied(),
-                                            heard, now));
+        db::SyncBookkeeping book(opened_db());
+        sync::let_go(store, sync::old_files(store, members, me.machine, book.applied(), book.counter(), heard, now));
         // Snapshots of the format before parts, which nothing reads now.
         if (store.remove_old_snapshots()) {
             qCInfo(lc_library_sync).noquote()
@@ -236,6 +239,20 @@ struct LibrarySync::Work {
             }
         }
         return out;
+    }
+
+    /// ``what``, in words for people: a change file named with its writer, by
+    /// its name on ``list``.
+    static std::string said(const sync::Members& list, const sync::NotApplied& what)
+    {
+        if (what.machine.empty()) {
+            return what.why;
+        }
+        const auto* writer = list.find(what.machine);
+        const auto who = writer != nullptr && !writer->name.empty() ? "\"" + writer->name + "\""
+                                                                    : "computer " + what.machine.substr(0, 8);
+        return "Change file " + std::to_string(what.file) + " from " + who
+               + " is not applied, nor any after it from there, and is tried again at each sync: " + what.why;
     }
 
     /// What computer ``machine`` called itself in the member list entries it
@@ -428,6 +445,13 @@ struct LibrarySync::Work {
             out.too_large = result.too_large;
             out.kept_with_too_large = static_cast<int>(result.kept_with_too_large.size());
             out.snapshot_problem = result.snapshot_problem;
+            if (!result.not_applied.empty()) {
+                const auto list = sync::read_members(store, uid);
+                for (const auto& n : result.not_applied) {
+                    out.not_applied.emplace_back(said(list, n), n.detail);
+                }
+            }
+            out.not_applied_count = result.not_applied.size() + result.not_applied_more;
             out.unsent = unsent_after(result);
             out.arrived = arrived();
             out.applied = db::SyncBookkeeping(opened_db()).applied();
@@ -735,6 +759,17 @@ void LibrarySync::run_sync()
                         << "was not written:" << QString::fromStdString(outcome.snapshot_problem);
                 }
                 report_.snapshot_problem = std::move(outcome.snapshot_problem);
+                std::vector<std::string> not_applied;
+                for (auto& [why, detail] : outcome.not_applied) {
+                    if (std::ranges::find(report_.not_applied, why) == report_.not_applied.end()) {
+                        qCWarning(lc_library_sync).nospace().noquote()
+                            << "Library " << QString::fromStdString(uid_) << ": " << QString::fromStdString(why)
+                            << " (" << QString::fromStdString(detail) << ")";
+                    }
+                    not_applied.push_back(std::move(why));
+                }
+                report_.not_applied = std::move(not_applied);
+                report_.not_applied_count = outcome.not_applied_count;
                 // Waiting for good only once nothing more is on its way; meanwhile
                 // only what has come since lets one off.
                 if (quiet) {

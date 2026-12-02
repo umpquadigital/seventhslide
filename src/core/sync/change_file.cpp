@@ -1,6 +1,7 @@
 #include "seventhslide/sync/change_file.hpp"
 
 #include "json_read.hpp"
+#include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <stdexcept>
@@ -43,7 +44,10 @@ json change_to_json(const Change& c)
 
 namespace {
 
-Change read_change(const json& c)
+/// ``this_schema``: the change is of a file made from a library of this
+/// schema, whose every table is one here. A file of an earlier schema may
+/// name a table dropped since, which the engine leaves out.
+Change read_change(const json& c, bool this_schema)
 {
     if (!c.is_object()) {
         k_read.malformed("a change is not an object");
@@ -51,6 +55,9 @@ Change read_change(const json& c)
     Change change;
     change.table = k_read.text(c, "table");
     change.key = k_read.text(c, "key");
+    if ((this_schema || db::syncs_as_records(change.table)) && !db::is_sync_key(change.table, change.key)) {
+        k_read.malformed("a change names no record of a table that syncs");
+    }
     change.deleted = k_read.optional_flag(c, "deleted", false);
     const auto& base = k_read.member(c, "base");
     if (!base.is_object()) {
@@ -99,7 +106,7 @@ Change read_change(const json& c)
 
 Change change_from_json(const json& c)
 {
-    return k_read.whole(c, read_change);
+    return k_read.whole(c, [](const json& j) { return read_change(j, true); });
 }
 
 json change_file_to_json(const ChangeFile& file)
@@ -173,7 +180,7 @@ ChangeFile read_change_file(const json& j)
         k_read.malformed("changes is not a list");
     }
     for (const auto& c : changes) {
-        file.changes.push_back(read_change(c));
+        file.changes.push_back(read_change(c, file.schema == db::k_schema_version));
     }
     return file;
 }

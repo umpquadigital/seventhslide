@@ -26,11 +26,15 @@
 // ``order`` puts the entries in one order on every computer: each is one
 // past the highest of the entries its writer had (each computer's last), so an
 // answer always comes after what it answers, whatever the computers' clocks
-// say. ``time`` is the writer's clock, for people. A "changes" entry is written
-// with each change file a computer sends (``ChangeNotes``): ``items`` names the
-// records (the first ``k_most_log_items``), by what they are to people, the
-// fields by their columns; ``counts`` counts all of them, by kind and action.
-// The words people read are the app's to choose.
+// say; but never ``k_max_counter`` or more, so one entry at that ceiling only
+// ties with those after it, which ``time`` then orders. ``time`` is the
+// writer's clock, for people. A "changes" entry is written with each change
+// file a computer sends (``ChangeNotes``): ``items`` names the records (the
+// first ``k_most_log_items``), by what they are to people (their titles cut
+// to ``k_longest_log_title`` characters), the fields by their columns;
+// ``counts`` counts all of them, by kind and action. The words people read
+// are the app's to choose. An entry read is no larger than these allow
+// (``k_largest_log_entry``).
 //
 // Seam: nlohmann/json, the store and the envelope.
 
@@ -56,6 +60,11 @@ inline constexpr int k_log_format = 1;
 inline constexpr std::size_t k_longest_message = 4000;
 /// The most records a "changes" entry names; ``counts`` counts the rest.
 inline constexpr std::size_t k_most_log_items = 100;
+/// The longest title a "changes" entry gives a record, in characters.
+inline constexpr std::size_t k_longest_log_title = 100;
+/// The largest entry, as the store keeps it, in bytes: room for the most
+/// items, each with its longest title and every field of its table.
+inline constexpr std::size_t k_largest_log_entry = 256 * 1024;
 
 inline constexpr std::string_view k_log_message = "message";
 inline constexpr std::string_view k_log_changes = "changes";
@@ -109,8 +118,9 @@ struct ReadLogEntry {
 };
 
 /// Read and check ``text``, as the store keeps it. Throws
-/// ``std::runtime_error`` when it is not a log entry, or its signature is not
-/// its key's. An entry of a later format is read as far as its label
+/// ``std::runtime_error`` when it is not a log entry (or one larger, or with a
+/// longer message or more items, than any is written), or its signature is
+/// not its key's. An entry of a later format is read as far as its label
 /// (``machine``, ``sequence``, ``order``, ``time``, ``kind``).
 [[nodiscard]] ReadLogEntry read_log_entry(std::string_view text);
 
@@ -124,7 +134,8 @@ public:
     /// when it cannot be written.
     LogEntry post_message(std::string_view text);
     /// Note the records a change file sent: the first ``k_most_log_items`` of
-    /// ``items``, and ``counts`` of all of them.
+    /// ``items``, each title cut to ``k_longest_log_title``, and ``counts``
+    /// of all of them.
     LogEntry post_changes(std::vector<LogItem> items, LogCounts counts);
 
 private:

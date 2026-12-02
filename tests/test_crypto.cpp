@@ -7,7 +7,11 @@
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
 
+#include <stdexcept>
 #include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 using namespace seventhslide::crypto;
 // lock and unlock are called by their full names: a std::string argument
@@ -137,6 +141,35 @@ TEST_CASE("A secret locked under a passphrase opens with it alone", "[crypto]")
         bad["log2_n"] = 0;
         CHECK_FALSE(LockedBox::from_json(bad).has_value());
         CHECK_FALSE(LockedBox::from_json("text").has_value());
+    }
+    SECTION("a box of a cost this computer would not pay")
+    {
+        // The default's cost is paid, and so is the most: twice its memory,
+        // four times over. A box of that cost opens.
+        auto j = crypto::lock(secret, "pass", k_box_params_quick).to_json();
+        j["log2_n"] = crypto::k_box_params.log2_n;
+        j["r"] = crypto::k_box_params.r;
+        CHECK(LockedBox::from_json(j).has_value());
+        j["log2_n"] = 20;
+        j["r"] = 2;
+        j["p"] = 4;
+        CHECK(LockedBox::from_json(j).has_value());
+        const auto most = crypto::lock(secret, "pass", {20, 2, 1});
+        CHECK(crypto::unlock(most, "pass") == secret);
+        // More passes, more memory or more blocks are not, nor more blocks
+        // than OpenSSL takes of so few bytes each.
+        for (const auto& [log2_n, r, p] :
+             std::vector<std::tuple<int, int, int>>{{20, 2, 64}, {17, 64, 1}, {25, 1, 1}, {21, 2, 1}, {16, 1, 1}}) {
+            INFO(log2_n << " " << r << " " << p);
+            auto costly = j;
+            costly["log2_n"] = log2_n;
+            costly["r"] = r;
+            costly["p"] = p;
+            CHECK_FALSE(LockedBox::from_json(costly).has_value());
+        }
+        auto costly = box;
+        costly.params.p = 64;
+        CHECK_THROWS_AS(crypto::unlock(costly, "correct horse battery staple"), std::runtime_error);
     }
     SECTION("an empty secret")
     {

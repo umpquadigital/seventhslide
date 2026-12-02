@@ -89,6 +89,11 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
                          const nlohmann::json& document,
                          std::optional<std::int64_t> id_here = std::nullopt);
 
+/// The fields a document of ``table``'s records holds (above): what
+/// ``write_record`` takes. Throws ``std::invalid_argument`` for a table that
+/// does not sync on its own.
+[[nodiscard]] std::set<std::string> record_fields(Database& db, std::string_view table);
+
 /// The id here of ``table``'s record ``key``, for a table that syncs by uid;
 /// nullopt for one that is not here, or a table of another kind.
 [[nodiscard]] std::optional<std::int64_t> record_id(Database& db, std::string_view table,

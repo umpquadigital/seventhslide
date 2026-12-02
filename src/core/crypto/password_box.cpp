@@ -20,11 +20,29 @@ constexpr std::size_t k_tag_size = 16;
 constexpr std::size_t k_key_size = 32;
 // scrypt needs 128 * r * N bytes; allow for the default and a little over.
 constexpr std::uint64_t k_max_memory = std::uint64_t{512} * 1024 * 1024;
+// The most times over that memory is gone through (scrypt's p).
+constexpr int k_most_passes = 4;
+
+/// Whether ``params`` names a cost this computer pays, as OpenSSL takes one
+/// (``EVP_PBE_scrypt``: N under 2^(16 * r); memory of 128 * r bytes for each
+/// of N + 2 blocks and each of p passes within ``k_max_memory``), so a box
+/// taken can always be opened, gone through at most ``k_most_passes`` times. So the
+/// slowest box anyone can hand it takes at most eight times the default's
+/// work (twice its memory, four passes), not minutes.
+bool affordable(const BoxParams& params)
+{
+    if (params.log2_n < 1 || params.log2_n > 30 || params.r < 1 || params.r > 64 || params.log2_n >= 16 * params.r
+        || params.p < 1 || params.p > k_most_passes) {
+        return false;
+    }
+    const auto block = std::uint64_t{128} * static_cast<std::uint64_t>(params.r);
+    const auto n = std::uint64_t{1} << params.log2_n;
+    return block * (n + 2) + block * static_cast<std::uint64_t>(params.p) <= k_max_memory;
+}
 
 std::string derive_key(std::string_view passphrase, const LockedBox& box)
 {
-    if (box.params.log2_n < 1 || box.params.log2_n > 24 || box.params.r < 1
-        || box.params.p < 1) {
+    if (!affordable(box.params)) {
         throw std::runtime_error("The locked box names a cost that cannot be paid");
     }
     std::string key(k_key_size, '\0');
@@ -86,7 +104,7 @@ std::optional<LockedBox> LockedBox::from_json(const nlohmann::json& j)
     const auto nonce = bytes("nonce");
     const auto sealed = bytes("sealed");
     if (!log2_n || !r || !p || !salt || !nonce || !sealed || salt->size() != k_salt_size
-        || nonce->size() != k_nonce_size || sealed->size() < k_tag_size) {
+        || nonce->size() != k_nonce_size || sealed->size() < k_tag_size || !affordable({*log2_n, *r, *p})) {
         return std::nullopt;
     }
     return LockedBox{{*log2_n, *r, *p}, *salt, *nonce, *sealed};

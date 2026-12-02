@@ -35,7 +35,9 @@
 // Seam: plain C++20 (no Qt).
 
 #include "seventhslide/model/static_media.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -501,12 +503,63 @@ inline constexpr auto k_sync_parts = [] {
 }
 
 /// A file's own name, safe to use under a folder: no folders in it, nothing
-/// that leaves the folder.
+/// that leaves the folder, and no ':' (on Windows, a drive or a stream of
+/// another file; no name SeventhSlide makes has one).
 [[nodiscard]] inline bool is_media_file_name(std::string_view name)
 {
     return !name.empty() && name != "." && name != ".."
-           && name.find_first_of(std::string_view("/\\\0", 3)) == std::string_view::npos;
+           && name.find_first_of(std::string_view("/\\:\0", 4)) == std::string_view::npos;
 }
+
+/// Whether ``text`` is a uid, as ``index_uid`` makes them (``schema.cpp``):
+/// 32 lower-case hex digits.
+[[nodiscard]] constexpr bool is_uid(std::string_view text)
+{
+    return text.size() == 32
+           && std::ranges::all_of(text, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+}
+
+/// The longest key of a record named by text of its own (a setting's key, an
+/// output's id), in bytes.
+inline constexpr std::size_t k_longest_sync_key = 256;
+
+/// Whether ``key`` names a record of ``table`` as sync names one: for a table
+/// that syncs by uid, a uid (32 lower-case hex digits); for a file's record,
+/// the file's own name (``is_media_file_name``); for a folder's entry, its
+/// folder's uid and its file's name, "<uid>/<name>"; for the rest (a
+/// setting's key, an output's id), text that can be shown, of at most
+/// ``k_longest_sync_key`` bytes. False for a table that does not sync by
+/// record.
+[[nodiscard]] inline bool is_sync_key(std::string_view table, std::string_view key)
+{
+    const auto* t = sync_table(table);
+    if (t == nullptr || !syncs_as_records(table)) {
+        return false;
+    }
+    if (t->as == SyncAs::Record) {
+        return is_uid(key);
+    }
+    if (is_file_table(table)) {
+        return is_media_file_name(key);
+    }
+    if (t->as == SyncAs::Key && t->key.find(',') != std::string_view::npos) {
+        // A folder's entry, as every key of two columns is (below).
+        const auto slash = key.find('/');
+        return slash != std::string_view::npos && is_uid(key.substr(0, slash))
+               && is_media_file_name(key.substr(slash + 1));
+    }
+    return !key.empty() && key.size() <= k_longest_sync_key && util::is_printable(key, key.size());
+}
+
+// A key of two columns is a folder's entry: its folder, a record that syncs
+// by uid, then a file's name (``is_sync_key``).
+static_assert(std::ranges::all_of(k_sync_tables, [](const SyncTable& t) {
+    if (t.as != SyncAs::Key || t.key.find(',') == std::string_view::npos) {
+        return true;
+    }
+    const auto* folder = column_reference(t.table, "folder_id");
+    return t.key == "folder_id, filename" && folder != nullptr && syncs_by_uid(folder->target);
+}));
 
 /// Whether ``path`` names a media file as sync does, "<folder>/<name>": the
 /// folder of one of ``k_sync_files``, and a file's own name under it; for a

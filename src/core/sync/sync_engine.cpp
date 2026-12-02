@@ -51,6 +51,9 @@ void SyncEngine::share_everything()
 SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progress>& heard)
 {
     SyncResult result;
+    not_applied_.clear();
+    not_applied_more_ = 0;
+    not_applied_said_.clear();
     // The others' library is the newest snapshot as far as what else is known
     // here bears it out (``newest_attested``): one claiming more, made up or
     // not yet borne out, is neither caught up from nor taken as the others
@@ -85,12 +88,47 @@ SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progr
         }
     }
     std::vector<std::string> let_go;
+    // Behind the newest snapshot and not caught up: a snapshot written here
+    // would hold less than the others have, so none is.
+    bool behind_still = false;
     if (may_catch_up && trusted) {
         if (const auto snapshot = behind(trusted->name)) {
             // What is unsent goes first, to be merged like anyone's.
             send_changes(result);
-            if (catch_up(*snapshot, result)) {
-                let_go = std::exchange(unowned_, {});
+            behind_still = true;
+            if (catch_up_failed_ && catch_up_failed_->first == *snapshot) {
+                // As its writer wrote it, it would fail the same way: worked
+                // out again only once a newer one comes.
+                not_applied(catch_up_failed_->second);
+            } else {
+                bool unusable = false;
+                auto refused = not_applicable([&] {
+                    try {
+                        if (catch_up(*snapshot, result)) {
+                            let_go = std::exchange(unowned_, {});
+                            behind_still = false;
+                        }
+                    } catch (const UnusableSnapshot&) {
+                        unusable = true;
+                        throw;
+                    }
+                });
+                if (refused) {
+                    // Nothing of it was kept: what is here stands, and the
+                    // files that can be applied to it are.
+                    unowned_.clear();
+                    if (unusable) {
+                        refused->why = "The newest snapshot cannot be taken here, nor is it tried again until a newer "
+                                       "one comes: "
+                                       + refused->why;
+                        catch_up_failed_.emplace(*snapshot, *refused);
+                    } else {
+                        refused->why = "The newest snapshot could not be caught up from, and is tried again at the "
+                                       "next sync: "
+                                       + refused->why;
+                    }
+                    not_applied(std::move(*refused));
+                }
             }
         }
     }
@@ -107,12 +145,12 @@ SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progr
     // What came in and went out is done by now: a snapshot that cannot be
     // written is said, and the sync goes on.
     try {
-        if (const auto newest = newest_snapshot(); snapshot_due(newest)) {
+        if (const auto newest = newest_snapshot(); !behind_still && snapshot_due(newest)) {
             snapshot_problem_.clear();
             result.snapshot_written = write_snapshot(newest ? newest->files : 0, snapshot_problem_);
             snapshot_failed_at_.reset();
         }
-        if (!result.snapshot_written) {
+        if (!behind_still && !result.snapshot_written) {
             result.snapshot_written = snapshot_refused();
         }
     } catch (const std::exception& ex) {
@@ -123,6 +161,9 @@ SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progr
         snapshot_problem_.clear();
     }
     result.snapshot_problem = snapshot_problem_;
+    result.not_applied = std::move(not_applied_);
+    result.not_applied_more = not_applied_more_;
+    not_applied_.clear();
     return result;
 }
 

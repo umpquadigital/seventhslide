@@ -3,7 +3,9 @@
 // The library's admin key, locked under the admin password, and the recovery
 // key whose code goes on paper. The locked key travels with the library to
 // every editor computer and server; the password unlocks it on any of them for
-// one change, and is never kept.
+// one change, and is never kept. It is kept signed by the admin key it locks
+// (``envelope.hpp``), which whoever locks it holds, so no other computer can
+// put another box in its place.
 //
 // Seam: the crypto module; nlohmann/json for the file form.
 
@@ -38,6 +40,12 @@ struct LockedAdminKey {
 [[nodiscard]] LockedAdminKey lock_admin_key(const crypto::SigningKey& admin,
                                             std::string_view passphrase,
                                             crypto::BoxParams params = crypto::k_box_params);
+
+/// ``locked`` as the store keeps it: signed by ``admin``, the key it locks.
+[[nodiscard]] std::string seal_admin_key(const LockedAdminKey& locked, const crypto::SigningKey& admin);
+/// A locked admin key as the store keeps it, read and checked; nullopt for
+/// anything but one signed by the admin key it locks.
+[[nodiscard]] std::optional<LockedAdminKey> read_locked_admin_key(std::string_view text);
 
 /// The admin key, or ``std::nullopt`` for the wrong password. Throws
 /// ``std::runtime_error`` when the box opens to something that is not the

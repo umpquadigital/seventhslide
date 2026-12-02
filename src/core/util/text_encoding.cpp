@@ -116,15 +116,18 @@ std::size_t utf8_char(std::string_view bytes, char32_t& cp) noexcept
 /// Whether ``cp`` is seen where it stands: not a control character (C0, DEL,
 /// C1, the line and paragraph separators), nor one that turns the text
 /// around or is not seen at all (bidirectional overrides and isolates,
-/// zero-width spaces and joiners, marks of direction, soft hyphens, blank
-/// Hangul fillers, variation selectors, tags, the byte order mark), with
-/// which a name could pass for another.
+/// zero-width spaces and non-joiners, marks of direction, soft hyphens,
+/// blank Hangul fillers, variation selectors, tags, the byte order mark),
+/// with which a name could pass for another. The joiner and the two
+/// selectors of emoji (U+200D, U+FE0E, U+FE0F) stay: they make an emoji of
+/// emoji, and no letter looks like another by them.
 bool shown(char32_t cp) noexcept
 {
     const auto in = [cp](char32_t first, char32_t last) { return cp >= first && cp <= last; };
     return cp >= 0x20 && !in(0x7F, 0x9F) && cp != 0x00AD && cp != 0x034F && cp != 0x061C && !in(0x115F, 0x1160)
-           && cp != 0x180E && !in(0x200B, 0x200F) && !in(0x2028, 0x202E) && !in(0x2060, 0x2069) && cp != 0x3164
-           && !in(0xFE00, 0xFE0F) && cp != 0xFEFF && !in(0xFFF9, 0xFFFB) && !in(0xE0000, 0xE007F);
+           && cp != 0x180E && !in(0x200B, 0x200C) && !in(0x200E, 0x200F) && !in(0x2028, 0x202E)
+           && !in(0x2060, 0x2069) && cp != 0x3164 && !in(0xFE00, 0xFE0D) && cp != 0xFEFF && !in(0xFFF9, 0xFFFB)
+           && !in(0xE0000, 0xE007F);
 }
 
 }  // namespace
@@ -160,6 +163,20 @@ std::string printable(std::string_view text, std::size_t most)
         i += len;
     }
     return out;
+}
+
+bool is_printable(std::string_view text, std::size_t most) noexcept
+{
+    std::size_t kept = 0;
+    char32_t cp = 0;
+    for (std::size_t i = 0; i < text.size(); ++kept) {
+        const auto len = utf8_char(text.substr(i), cp);
+        if (len == 0 || !shown(cp) || kept == most) {
+            return false;
+        }
+        i += len;
+    }
+    return true;
 }
 
 std::string decode_text(std::string_view bytes)

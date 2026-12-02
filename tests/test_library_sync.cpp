@@ -743,6 +743,7 @@ struct Folder {
         }
         seventhslide::sync::let_go(store, seventhslide::sync::old_files(store, members, me.machine,
                                                                         seventhslide::db::SyncBookkeeping(db).applied(),
+                                                                        seventhslide::db::SyncBookkeeping(db).counter(),
                                                                         heard, "2099-01-01T00:00:00Z"));
     }
 };

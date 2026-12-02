@@ -234,6 +234,12 @@ public:
         /// last sync (``SyncResult::snapshot_problem``); empty for nothing.
         /// Syncing goes on meanwhile, but old change files are not let go of.
         std::string snapshot_problem;
+        /// What could not be applied, in words, as of the last sync
+        /// (``SyncResult::not_applied``, the first of them); the rest syncs
+        /// meanwhile.
+        std::vector<std::string> not_applied;
+        /// How many things could not be applied, those said among them.
+        std::size_t not_applied_count = 0;
         /// What it has applied of each computer's change files.
         std::map<std::string, std::int64_t> applied;
         struct Computer {

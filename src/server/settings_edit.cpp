@@ -3,6 +3,7 @@
 #include "seventhslide/link/sync_node.hpp"
 #include "seventhslide/server/control.hpp"
 #include "seventhslide/server/data_folder.hpp"
+#include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -10,6 +11,7 @@
 #include <QString>
 
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace seventhslide::server {
@@ -80,6 +82,10 @@ std::string apply_settings_changes(link::SyncSettings& settings, const json& cha
             const auto trimmed = value.is_string() ? util::trim(value.get<std::string>()) : std::string();
             if (trimmed.empty()) {
                 return "Give this computer a name the others will know it by.";
+            }
+            if (!sync::is_computer_name(trimmed)) {
+                return "A computer's name is at most " + std::to_string(sync::k_longest_computer_name)
+                       + " characters, with no line breaks or invisible characters.";
             }
             out.computer_name = trimmed;
         } else if (name == "addresses") {

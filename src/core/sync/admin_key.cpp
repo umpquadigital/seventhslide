@@ -1,6 +1,7 @@
 #include "seventhslide/sync/admin_key.hpp"
 
 #include "seventhslide/crypto/encoding.hpp"
+#include "seventhslide/sync/envelope.hpp"
 
 #include <stdexcept>
 
@@ -53,6 +54,26 @@ LockedAdminKey lock_admin_key(const crypto::SigningKey& admin, std::string_view 
                               crypto::BoxParams params)
 {
     return {admin.public_key(), crypto::lock(admin.seed(), passphrase, params)};
+}
+
+std::string seal_admin_key(const LockedAdminKey& locked, const crypto::SigningKey& admin)
+{
+    return seal(locked.to_json(), {{k_signed_as_admin, &admin}});
+}
+
+std::optional<LockedAdminKey> read_locked_admin_key(std::string_view text)
+{
+    try {
+        const auto envelope = unseal(text, "A sync locked admin key");
+        auto locked = LockedAdminKey::from_json(envelope.body);
+        const auto* signer = envelope.signed_as(k_signed_as_admin);
+        if (!locked || signer == nullptr || *signer != locked->admin) {
+            return std::nullopt;
+        }
+        return locked;
+    } catch (const std::runtime_error&) {
+        return std::nullopt;
+    }
 }
 
 std::optional<crypto::SigningKey> unlock_admin_key(const LockedAdminKey& locked,

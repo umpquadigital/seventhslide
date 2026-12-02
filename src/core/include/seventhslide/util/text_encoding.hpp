@@ -23,7 +23,12 @@ namespace seventhslide::util {
 /// line of a log or a window: its first ``most`` characters, without control
 /// characters (a line break among them), characters that turn the text
 /// around or are not seen (bidirectional overrides, zero-width spaces,
-/// variation selectors, tags and the like), or what is not UTF-8.
+/// variation selectors, tags and the like, but for those emoji are made of),
+/// or what is not UTF-8.
 [[nodiscard]] std::string printable(std::string_view text, std::size_t most);
+
+/// Whether ``text`` is as ``printable`` leaves it: UTF-8 of at most ``most``
+/// characters, each one that is seen where it stands.
+[[nodiscard]] bool is_printable(std::string_view text, std::size_t most) noexcept;
 
 }  // namespace seventhslide::util

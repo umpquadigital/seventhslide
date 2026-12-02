@@ -84,9 +84,16 @@ bool whole(const SnapshotIndex& label, const std::map<std::string, std::int64_t>
 }
 
 /// The label of snapshot ``name``'s index in ``store``.
+/// Snapshot ``name``'s label; the whole index, its counter too, of one this
+/// SeventhSlide reads whole.
 SnapshotIndex label_of(SyncStore& store, const SnapshotName& name)
 {
-    return snapshot_index_label(unseal(store.read_snapshot(name), "A sync snapshot").body);
+    const auto body = unseal(store.read_snapshot(name), "A sync snapshot").body;
+    auto label = snapshot_index_label(body);
+    if (label.format > k_snapshot_format || label.schema > db::k_schema_version) {
+        return label;
+    }
+    return snapshot_index_from_json(body);
 }
 
 /// What computer ``machine`` is known to have applied of each computer's
@@ -141,7 +148,7 @@ std::int64_t count_in(const std::map<std::string, std::int64_t>& applied, const 
 }  // namespace
 
 OldFiles old_files(SyncStore& store, const Members& members, std::string_view me,
-                   const std::map<std::string, std::int64_t>& applied_here,
+                   const std::map<std::string, std::int64_t>& applied_here, std::int64_t counter_here,
                    const std::map<std::string, Progress>& heard, std::string_view now)
 {
     OldFiles out;
@@ -168,7 +175,7 @@ OldFiles old_files(SyncStore& store, const Members& members, std::string_view me
     std::vector<Labelled> readable;
     std::ranges::copy_if(snapshots, std::back_inserter(readable), [&](const Labelled& s) {
         return s.label.format <= k_snapshot_format && s.label.schema <= db::k_schema_version
-               && whole(s.label, sizes);
+               && s.label.counter <= counter_here + k_counter_leap && whole(s.label, sizes);
     });
     const auto basis = std::ranges::max_element(readable, most);
     if (basis != readable.end()) {

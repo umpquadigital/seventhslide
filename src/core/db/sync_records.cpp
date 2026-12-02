@@ -737,6 +737,21 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
     return out;
 }
 
+std::set<std::string> record_fields(Database& db, std::string_view table)
+{
+    const auto& t = record_table(table);
+    std::set<std::string> out;
+    for (const auto& c : db.table_columns(table)) {
+        if (!left_out(t, c)) {
+            out.insert(c.name);
+        }
+    }
+    for (const auto& part : parts_of(table)) {
+        out.emplace(part.table);
+    }
+    return out;
+}
+
 std::optional<std::int64_t> record_id(Database& db, std::string_view table, std::string_view key)
 {
     const auto& t = record_table(table);

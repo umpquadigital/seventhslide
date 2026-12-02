@@ -97,9 +97,12 @@ json log_entry_to_json(const LogEntry& entry, std::string_view library)
 
 ReadLogEntry read_log_entry(std::string_view text)
 {
+    const JsonRead r{std::string(k_what)};
+    if (text.size() > k_largest_log_entry) {
+        r.malformed("it is larger than any entry is");
+    }
     const auto envelope = unseal(text, k_what);
     const auto* signer = envelope.signed_as(k_signed_as_computer);
-    const JsonRead r{std::string(k_what)};
     if (signer == nullptr) {
         r.malformed("it is not signed by a computer");
     }
@@ -125,10 +128,16 @@ ReadLogEntry read_log_entry(std::string_view text)
         }
         if (e.kind == k_log_message) {
             e.text = r.text(b, "text");
+            if (e.text.size() > k_longest_message) {
+                r.malformed("its message is longer than any is");
+            }
         } else if (e.kind == k_log_changes) {
             if (const auto items = b.find("items"); items != b.end()) {
                 if (!items->is_array()) {
                     r.malformed("items is not a list");
+                }
+                if (items->size() > k_most_log_items) {
+                    r.malformed("it names more items than any does");
                 }
                 for (const auto& item : *items) {
                     e.items.push_back(item_from_json(r, item));
@@ -165,6 +174,9 @@ LogEntry LogBook::post_changes(std::vector<LogItem> items, LogCounts counts)
     if (items.size() > k_most_log_items) {
         items.resize(k_most_log_items);
     }
+    for (auto& item : items) {
+        item.title = util::printable(item.title, k_longest_log_title);
+    }
     LogEntry entry;
     entry.kind = std::string(k_log_changes);
     entry.items = std::move(items);
@@ -199,7 +211,7 @@ LogEntry LogBook::write(LogEntry entry)
             }
         }
         entry.sequence = std::max(sequence, taken) + 1;
-        entry.order = order + 1;
+        entry.order = std::min(order + 1, k_max_counter - 1);
         try {
             store_.write(Numbered::Log, me_.machine, entry.sequence,
                          seal(log_entry_to_json(entry, library_), {{k_signed_as_computer, &me_.key}}));

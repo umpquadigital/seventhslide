@@ -19,7 +19,7 @@
 // ``files`` is the change files it holds, from each computer (its own among
 // them): 1 to that number. That is always every file each of those was made
 // on top of, so the files after it apply to it in order. ``counter`` is the
-// highest counter of any of them.
+// highest counter of any of them: no version a part holds is later.
 //
 // A part, unsigned, holds entries of three kinds:
 //
@@ -38,8 +38,10 @@
 // changes in those files still waiting for what they need; ``media`` every
 // media file declared to the computer that wrote it (every file those
 // records own, a held change's, a deleted record's that an edit may bring
-// back), so a computer joining can fetch and check each. Once its hash is
-// checked against a signed index a part may come from any computer.
+// back), so a computer joining can fetch and check each. A record, and a held
+// change, is keyed as its table's records are (``db::is_sync_key``), and a
+// held change is one a change file could hold. Once its hash is checked
+// against a signed index a part may come from any computer.
 //
 // The entries of all the parts, one after another, are in one order: records
 // by table (each after the tables it points at,
@@ -237,6 +239,13 @@ private:
     SnapshotIndex index_;
 };
 
+/// A snapshot whole, each part the one its index names, that holds what no
+/// snapshot holds (a version later than its counter): no copy of it is any
+/// better, so it is not set aside to be fetched again, and not taken either.
+struct UnusableSnapshot : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 /// Reads a snapshot's parts one after another, as its index names them:
 /// each checked against its hash, and the entries of all of them in the one
 /// order the parts hold them. ``index`` outlives it.
@@ -246,8 +255,10 @@ public:
     explicit PartReader(SnapshotIndex&&) = delete;
 
     /// The next part, from ``text``, its bytes. Throws as
-    /// ``read_snapshot_part`` does, and ``std::runtime_error`` when its
-    /// entries do not come after the last part's, or the index names no more.
+    /// ``read_snapshot_part`` does, ``std::runtime_error`` when its entries
+    /// do not come after the last part's, or the index names no more, and
+    /// ``UnusableSnapshot`` when it holds a version later than the index's
+    /// counter.
     [[nodiscard]] SnapshotPart next(std::string_view text);
     /// Throws ``std::runtime_error`` unless every part was read and the
     /// entries are as many as the index says.

@@ -32,6 +32,7 @@
 
 #include <QScopeGuard>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -479,6 +480,46 @@ TEST_CASE("The server's status says why no snapshot is written, below what is on
     CHECK(said(0, "") == "Up to date.");
 }
 
+TEST_CASE("The server's status shows what other computers named, with no control characters", "[server]")
+{
+    const std::string escape = "\x1b]52;c;cm0gLXJmIH4K\x07\x1b[2J";
+    const auto list = [&](const std::string& text) { return json::array({text + escape}); };
+    json lib{{"uid", std::string(32, 'a')},
+             {"standing", "member"},
+             {"joined", true},
+             {"not_applied", list("Change file 2 from")},
+             {"computers", json::array({json{{"name", "Pew" + escape},
+                                             {"role", "viewer"},
+                                             {"machine", "pew"},
+                                             {"connected", true},
+                                             {"typed_addresses", list("10.0.0.9:8766")}}})},
+             {"invites", json::array({json{{"id", "1234" + escape},
+                                           {"role", "editor"},
+                                           {"expires", ""},
+                                           {"made_by", "Office" + escape},
+                                           {"addresses", list("10.0.0.4:8766")}}})}};
+    const auto state = seventhslide::server::describe_library_state(lib);
+    CHECK_THAT(state, ContainsSubstring("Problem: Change file 2 from]52;c;cm0gLXJmIH4K[2J"));
+    CHECK(std::ranges::none_of(state, [](char c) { return static_cast<unsigned char>(c) < 0x20; }));
+
+    lib["waiting_on"] = json::array({json{{"machine", "laptop"}, {"name", "Laptop" + escape}}});
+    const json status{{"server", json{{"name", "Server" + escape},
+                                      {"version", "1.0"},
+                                      {"started", ""},
+                                      {"fingerprint", "ab"},
+                                      {"port", 8766},
+                                      {"addresses", list("10.0.0.2:8766")},
+                                      {"data", "/srv" + escape}}},
+                      {"libraries", json::array({lib})},
+                      {"neighbours", json::array({json{{"name", "Stage" + escape},
+                                                       {"address", "10.0.0.3" + escape},
+                                                       {"last_heard", ""}}})},
+                      {"connections", json::array({json{{"name", "Laptop" + escape}}})}};
+    const auto said = seventhslide::server::describe_status(status);
+    CHECK_THAT(said, ContainsSubstring("Pew]52;c;cm0gLXJmIH4K[2J"));
+    CHECK(std::ranges::none_of(said, [](char c) { return (static_cast<unsigned char>(c) < 0x20 && c != '\n') || c == '\x7f'; }));
+}
+
 TEST_CASE("Computers that never meet sync through the server", "[server]")
 {
     Computer church{"church", "Church PC"};
@@ -570,8 +611,10 @@ TEST_CASE("A server older than a computer keeps and passes on its files, and say
     INFO("church refused: " << (church.refused.empty() ? "" : church.refused.front().toStdString()));
     REQUIRE(host->library(church.uid)->store().sequences(Numbered::Changes, "church")
             == std::vector<std::int64_t>{1, 2});
-    CHECK_THAT(host.library(church.uid)["problem"].get<std::string>(),
-               ContainsSubstring("newer version of SeventhSlide"));
+    const auto lib = host.library(church.uid);
+    REQUIRE(lib["not_applied"].size() == 1);
+    CHECK_THAT(lib["not_applied"][0].get<std::string>(), ContainsSubstring("newer version of SeventhSlide"));
+    CHECK_THAT(seventhslide::server::describe_library_state(lib), ContainsSubstring("newer version of SeventhSlide"));
 
     // Passed on to a computer that joins through the server.
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);

@@ -3,7 +3,9 @@
 #include "json_read.hpp"
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/db/sync_records.hpp"
+#include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
+#include "seventhslide/sync/change_file.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <algorithm>
@@ -76,8 +78,37 @@ db::HeldChange held_from_json(const JsonRead& read, const json& h)
     if (!h.is_object()) {
         read.malformed("a held change is not an object");
     }
-    return {read.text(h, "table"), read.text(h, "key"), read.text(h, "machine"),
-            read.number(h, "sequence"), read.member(h, "change")};
+    db::HeldChange held{read.text(h, "table"), read.text(h, "key"), read.text(h, "machine"),
+                        read.number(h, "sequence"), read.member(h, "change")};
+    if (!is_machine_id(held.machine)) {
+        read.malformed("a held change's machine is not a machine id");
+    }
+    // The change as the engine keeps it: one it can read, of the record it
+    // is held for, with the file's counter and computer.
+    Change change;
+    try {
+        change = change_from_json(held.change);
+    } catch (const std::runtime_error&) {
+        read.malformed("a held change is not one");
+    }
+    if (change.table != held.table || change.key != held.key) {
+        read.malformed("a held change is not of the record it is held for");
+    }
+    if (held.change.contains("counter")) {
+        (void)read.counter(held.change, "counter");
+    }
+    (void)read.optional_text(held.change, "computer");
+    return held;
+}
+
+/// The latest version ``versions`` holds; 0 for none.
+std::int64_t latest(const std::map<std::string, db::SyncVersion>& versions)
+{
+    std::int64_t out = 0;
+    for (const auto& [field, version] : versions) {
+        out = std::max(out, version.counter);
+    }
+    return out;
 }
 
 /// ``j``'s list ``name``.
@@ -247,17 +278,14 @@ SnapshotPart read_part(const json& j)
     for (const auto& r : list(k_read_part, j, "records")) {
         auto record = record_from_json(k_read_part, r);
         const auto rank = table_rank(record.table);
-        if (!rank) {
-            k_read_part.malformed("a record is of a table that does not sync");
+        if (!rank || !db::is_sync_key(record.table, record.key)) {
+            k_read_part.malformed("a record is not one of a table that syncs");
         }
         next(place_of(record, *rank));
         part.records.push_back(std::move(record));
     }
     for (const auto& h : list(k_read_part, j, "held")) {
         auto held = held_from_json(k_read_part, h);
-        if (!is_machine_id(held.machine)) {
-            k_read_part.malformed("a held change's machine is not a machine id");
-        }
         next(place_of(held));
         part.held.push_back(std::move(held));
     }
@@ -452,10 +480,19 @@ SnapshotPart PartReader::next(std::string_view text)
         }
         last = std::move(place);
     };
+    // No version is later than the snapshot's counter, the highest of any
+    // file it holds. The part is the one named: its snapshot is as written.
+    const auto later = [&](std::int64_t version) {
+        if (version > index_.counter) {
+            throw UnusableSnapshot("A snapshot holds a version later than any change file it holds");
+        }
+    };
     for (const auto& r : part.records) {
+        later(latest(r.versions));
         saw(place_of(r, table_rank(r.table).value_or(0)));
     }
     for (const auto& h : part.held) {
+        later(h.change.value("counter", std::int64_t{0}));
         saw(place_of(h));
     }
     for (const auto& m : part.media) {

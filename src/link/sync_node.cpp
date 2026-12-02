@@ -69,6 +69,13 @@ bool same_addresses(const std::vector<std::string>& a, const std::vector<std::st
     return std::set<std::string>(a.begin(), a.end()) == std::set<std::string>(b.begin(), b.end());
 }
 
+/// ``me``, going by its name as a computer may (``sync::fit_computer_name``).
+sync::Identity named_fit(sync::Identity me)
+{
+    me.computer = sync::fit_computer_name(me.computer);
+    return me;
+}
+
 }  // namespace
 
 bool disk_nearly_full(std::int64_t free, std::int64_t total)
@@ -106,7 +113,7 @@ bool ipv6_to_give(const QNetworkAddressEntry& entry)
 
 SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
     : QObject(parent), options_(std::move(options)),
-      link_(std::make_unique<Link>(std::move(me))),
+      link_(std::make_unique<Link>(named_fit(std::move(me)))),
       turns_(std::make_shared<SyncTurns>(options_.syncs_at_once))
 {
     log_pool_.setMaxThreadCount(1);
@@ -336,6 +343,7 @@ void SyncNode::set_addresses(std::vector<std::string> addresses)
 
 void SyncNode::set_computer_name(std::string name)
 {
+    name = sync::fit_computer_name(name);
     link_->set_computer_name(name);
     for (auto& [uid, held] : held_) {
         held.sync->set_computer_name(name);
@@ -928,6 +936,8 @@ json SyncNode::status() const
              {"joined", report.joined},
              {"problem", report.problem},
              {"snapshot_problem", report.snapshot_problem},
+             {"not_applied", report.not_applied},
+             {"not_applied_count", report.not_applied_count},
              {"waiting_on", std::move(waiting_on)},
              {"apart", report.apart},
              {"last_sync", report.last_sync.isValid() ? report.last_sync.toString(Qt::ISODate).toStdString()

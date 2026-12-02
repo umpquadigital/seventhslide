@@ -16,6 +16,7 @@
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/crypto/sha256.hpp>
@@ -926,54 +927,58 @@ TEST_CASE("An edit in the window never waits while a library is sent, and none i
           == 0);
 }
 
-TEST_CASE("A change file from another library or a newer SeventhSlide is refused", "[sync]")
+TEST_CASE("A change file from another library or a newer SeventhSlide is not applied, and holds up only its writer's",
+          "[sync]")
 {
     Shared s;
     const auto office = identity("office");
     seventhslide::sync::ChangeFile file;
+    file.library = seventhslide::db::library_uid(s.church.db);
     file.machine = "office";
     file.sequence = 1;
     file.counter = 1;
+    std::string said;
     SECTION("another library")
     {
         file.library = "00000000000000000000000000000000";
         s.laptop.store.write(Numbered::Changes, "office", 1,
                              sealed(office, seventhslide::sync::change_file_to_json(file)));
-        CHECK_THROWS_WITH(s.sync(s.laptop),
-                          Catch::Matchers::ContainsSubstring("another library"));
+        said = "another library";
     }
     SECTION("a newer SeventhSlide")
     {
-        file.library = seventhslide::db::library_uid(s.church.db);
         file.format = seventhslide::sync::k_change_format + 1;
         s.laptop.store.write(Numbered::Changes, "office", 1,
                              sealed(office, seventhslide::sync::change_file_to_json(file)));
-        CHECK_THROWS_WITH(s.sync(s.laptop),
-                          Catch::Matchers::ContainsSubstring("newer version of SeventhSlide"));
-        // Kept, to be applied once this computer is updated.
-        CHECK(s.laptop.store.sequences(Numbered::Changes, "office") == std::vector<std::int64_t>{1});
+        said = "newer version of SeventhSlide";
     }
     SECTION("an envelope of a newer SeventhSlide")
     {
-        file.library = seventhslide::db::library_uid(s.church.db);
         const auto text = sealed(office, seventhslide::sync::change_file_to_json(file));
         const auto end_of_head = text.find('\n');
         auto head = json::parse(text.substr(0, end_of_head));
         head["format"] = seventhslide::sync::k_envelope_format + 1;
         s.laptop.store.write(Numbered::Changes, "office", 1, head.dump() + text.substr(end_of_head));
-        CHECK_THROWS_WITH(s.sync(s.laptop),
-                          Catch::Matchers::ContainsSubstring("newer version of SeventhSlide"));
-        CHECK(s.laptop.store.sequences(Numbered::Changes, "office") == std::vector<std::int64_t>{1});
+        said = "newer version of SeventhSlide";
     }
     SECTION("a library of a newer schema")
     {
-        file.library = seventhslide::db::library_uid(s.church.db);
         file.schema = seventhslide::db::k_schema_version + 1;
         s.laptop.store.write(Numbered::Changes, "office", 1,
                              sealed(office, seventhslide::sync::change_file_to_json(file)));
-        CHECK_THROWS_WITH(s.sync(s.laptop),
-                          Catch::Matchers::ContainsSubstring("newer version of SeventhSlide"));
+        said = "newer version of SeventhSlide";
     }
+    s.church.db.exec("UPDATE songs SET key = 'B' WHERE title = 'Amazing Grace'");
+    s.sync(s.church);
+    seventhslide::sync::SyncResult result;
+    REQUIRE_NOTHROW(result = s.sync(s.laptop));
+    REQUIRE(result.not_applied.size() == 1);
+    CHECK(result.not_applied.front().machine == "office");
+    CHECK_THAT(result.not_applied.front().why, Catch::Matchers::ContainsSubstring(said));
+    // The others' files are applied; it is kept, to be applied once this
+    // computer is updated.
+    CHECK(s.laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "B");
+    CHECK(s.laptop.store.sequences(Numbered::Changes, "office") == std::vector<std::int64_t>{1});
 }
 
 TEST_CASE("Only a new, empty library joins a synced library", "[sync]")
@@ -2122,7 +2127,7 @@ TEST_CASE("A copy made before joining again is not made twice", "[sync]")
     seventhslide::test::check_same_records(again.db, s.laptop.db);
 }
 
-TEST_CASE("A snapshot from another library or a newer SeventhSlide is refused", "[sync]")
+TEST_CASE("A snapshot from another library is passed over, and one from a newer SeventhSlide refused", "[sync]")
 {
     Shared s;
     seventhslide::test::Snapshot snapshot;
@@ -2131,12 +2136,16 @@ TEST_CASE("A snapshot from another library or a newer SeventhSlide is refused", 
     SECTION("another library")
     {
         snapshot.library = "00000000000000000000000000000000";
+        snapshot.files = {{"office", 9}};
         Computer pew{"pew"};
         seventhslide::test::write_snapshot(pew.store, {"office", 9}, snapshot, identity("office").key);
         const auto before = seventhslide::db::library_uid(pew.db);
+        // With the change files it says it holds not here, there is nothing
+        // to join from yet.
         CHECK_THROWS_WITH(pew.engine.join(seventhslide::db::library_uid(s.church.db)),
                           Catch::Matchers::ContainsSubstring("another library"));
         CHECK(seventhslide::db::library_uid(pew.db) == before);
+        CHECK(pew.store.snapshots() == std::vector<SnapshotName>{{"office", 9}});
     }
     SECTION("a newer SeventhSlide")
     {
@@ -2729,6 +2738,7 @@ TEST_CASE("A computer away while old files went catches up from the newest snaps
     // has them: the laptop, not heard from for long, holds nothing up.
     const auto old = seventhslide::sync::old_files(
         s.church.store, s.members(), "church", seventhslide::db::SyncBookkeeping(s.church.db).applied(),
+        seventhslide::db::SyncBookkeeping(s.church.db).counter(),
         {{"laptop", {{{"church", 1}}, "2026-01-01T00:00:00Z"}}}, "2026-06-01T00:00:00Z");
     REQUIRE(old.changes_through.contains("church"));
     seventhslide::sync::let_go(s.church.store, old);
@@ -2780,6 +2790,7 @@ void away_while(Shared& s, const std::function<void()>& meanwhile, std::int64_t 
     REQUIRE(s.snapshot(s.church));
     const auto old = seventhslide::sync::old_files(
         s.church.store, s.members(), "church", seventhslide::db::SyncBookkeeping(s.church.db).applied(),
+        seventhslide::db::SyncBookkeeping(s.church.db).counter(),
         {{"laptop", {{{"church", 1}}, "2026-01-01T00:00:00Z"}}}, "2026-04-15T00:00:00Z");
     REQUIRE(old.changes_through.contains("church"));
     seventhslide::sync::let_go(s.church.store, old);
@@ -2978,19 +2989,26 @@ TEST_CASE("An edit in the window while catching up is worked out is kept, and th
     seventhslide::test::check_same_records(s.laptop.db, s.church.db);
 }
 
-TEST_CASE("A part changed after catching up is worked out stops it, with nothing applied",
+TEST_CASE("A part changed, or not read, after catching up is worked out stops it, with nothing applied",
           "[sync][parts][catchup]")
 {
     Shared s;
     away_while(s, [&] { s.church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'"); }, 64);
     const auto before = everything(s.laptop);
+    const bool unread = GENERATE(false, true);
+    CAPTURE(unread);
     std::map<std::string, int> reads;
     s.laptop.store.on_read_part = [&](std::string_view sha256, std::string& bytes) {
         if (++reads[std::string(sha256)] == 2) {
+            if (unread) {
+                throw std::runtime_error("the file is in use");  // as a virus scanner may hold one
+            }
             bytes += " ";  // damaged since it was read to plan
         }
     };
-    CHECK_THROWS_AS(s.laptop.engine.sync(true, s.heard_by(s.laptop)), std::runtime_error);
+    const auto stopped = s.laptop.engine.sync(true, s.heard_by(s.laptop));
+    CHECK_FALSE(stopped.caught_up);
+    CHECK(stopped.not_applied.empty());
     CHECK(everything(s.laptop) == before);
     // Read whole again, it catches up.
     s.laptop.store.on_read_part = nullptr;
@@ -3306,6 +3324,12 @@ std::map<std::string, std::int64_t> applied_by(Computer& c)
     return seventhslide::db::SyncBookkeeping(c.db).applied();
 }
 
+/// The highest version counter ``c`` holds.
+std::int64_t counter_of(Computer& c)
+{
+    return seventhslide::db::SyncBookkeeping(c.db).counter();
+}
+
 constexpr const char* k_now = "2026-06-01T00:00:00Z";
 
 }  // namespace
@@ -3322,7 +3346,8 @@ TEST_CASE("Old files go once a snapshot holds them and every member has applied 
     REQUIRE(s.church.store.sequences(Numbered::Changes, "church").size() == 4);
     const auto church_applied = applied_by(s.church);
     const auto old = [&](const std::map<std::string, seventhslide::sync::Progress>& heard) {
-        return seventhslide::sync::old_files(s.church.store, s.members(), "church", church_applied, heard, k_now);
+        return seventhslide::sync::old_files(s.church.store, s.members(), "church", church_applied,
+                                             counter_of(s.church), heard, k_now);
     };
     const seventhslide::sync::Progress laptop_now{applied_by(s.laptop), k_now};
 
@@ -3359,7 +3384,7 @@ TEST_CASE("Old files go once a snapshot holds them and every member has applied 
     const auto applied_now = applied_by(s.church);
     const auto since = [&](const char* at) {
         return seventhslide::sync::old_files(s.church.store, s.members(), "church", applied_now,
-                                             {{"laptop", {{{"church", 4}}, at}}}, k_now);
+                                             counter_of(s.church), {{"laptop", {{{"church", 4}}, at}}}, k_now);
     };
     CHECK(since("2026-05-20T00:00:00Z").changes_through.empty());
     CHECK(since("2026-02-01T00:00:00Z").changes_through == std::map<std::string, std::int64_t>{{"church", 6}});
@@ -3395,7 +3420,7 @@ TEST_CASE("A part goes once no snapshot that stays names it, and no one has want
     };
     const auto old = [&](const std::string& now) {
         return seventhslide::sync::old_files(s.church.store, s.members(), "church", applied_by(s.church),
-                                             {{"laptop", {applied_by(s.laptop), now}}}, now);
+                                             counter_of(s.church), {{"laptop", {applied_by(s.laptop), now}}}, now);
     };
     // Within the grace, every part stays; the older snapshot goes.
     const auto soon = old(days_on(1));
@@ -3429,7 +3454,7 @@ TEST_CASE("A part goes once no snapshot that stays names it, and no one has want
         Computer pew{"pew"};
         pew.store.write_part(stray, stray_text);
         const auto now = days_on(seventhslide::sync::k_part_grace_days + 1);
-        CHECK(seventhslide::sync::old_files(pew.store, s.members(), "pew", {}, {}, now).parts
+        CHECK(seventhslide::sync::old_files(pew.store, s.members(), "pew", {}, 0, {}, now).parts
               == std::vector<std::string>{stray});
     }
 }
@@ -3490,7 +3515,7 @@ TEST_CASE("A part a snapshot arriving wants as it is let go of stays", "[sync][h
                                      std::filesystem::file_time_type::clock::now() - std::chrono::days(30));
     const auto now = days_from_now(0);
     const auto old = seventhslide::sync::old_files(s.church.store, s.members(), "church", applied_by(s.church),
-                                                   {{"laptop", {applied_by(s.laptop), now}}}, now);
+                                                   counter_of(s.church), {{"laptop", {applied_by(s.laptop), now}}}, now);
     REQUIRE(old.parts == std::vector<std::string>{stray});
     // Meanwhile the link, for an index arriving that names it, keeps it.
     s.church.store.on_remove_part = [&](std::string_view sha256) { CHECK(s.church.store.keep_part(sha256)); };
@@ -3511,7 +3536,7 @@ TEST_CASE("Old files go only by a snapshot whose parts are all here", "[sync][ho
     const auto two = two_snapshots(s);
     const auto old = [&] {
         return seventhslide::sync::old_files(s.church.store, s.members(), "church", applied_by(s.church),
-                                             {{"laptop", {applied_by(s.laptop), k_now}}}, k_now);
+                                             counter_of(s.church), {{"laptop", {applied_by(s.laptop), k_now}}}, k_now);
     };
     const auto first_files = seventhslide::test::read_index(s.church.store, two.first).files;
     const auto second_files = seventhslide::test::read_index(s.church.store, two.second).files;
@@ -3538,7 +3563,7 @@ TEST_CASE("The parts of a snapshot that will not go stay with it", "[sync][house
     const auto two = two_snapshots(s);
     const auto later = days_from_now(seventhslide::sync::k_part_grace_days + 1);
     const auto old = seventhslide::sync::old_files(s.church.store, s.members(), "church", applied_by(s.church),
-                                                   {{"laptop", {applied_by(s.laptop), later}}}, later);
+                                                   counter_of(s.church), {{"laptop", {applied_by(s.laptop), later}}}, later);
     REQUIRE(old.snapshots == std::vector<SnapshotName>{two.first});
     auto going = old.parts;
     std::ranges::sort(going);
@@ -3571,7 +3596,7 @@ TEST_CASE("No part goes while a snapshot here cannot be read", "[sync][housekeep
     const auto later = days_from_now(seventhslide::sync::k_part_grace_days + 1);
     const auto old = [&] {
         return seventhslide::sync::old_files(s.church.store, s.members(), "church", applied_by(s.church),
-                                             {{"laptop", {applied_by(s.laptop), later}}}, later)
+                                             counter_of(s.church), {{"laptop", {applied_by(s.laptop), later}}}, later)
             .parts;
     };
     REQUIRE(old() == std::vector<std::string>{stray});
@@ -3589,7 +3614,7 @@ TEST_CASE("No part goes while a snapshot here cannot be read", "[sync][housekeep
     CHECK(old().empty());
     seventhslide::sync::let_go(s.church.store, seventhslide::sync::old_files(
                                                    s.church.store, s.members(), "church", applied_by(s.church),
-                                                   {{"laptop", {applied_by(s.laptop), later}}}, later));
+                                                   counter_of(s.church), {{"laptop", {applied_by(s.laptop), later}}}, later));
     CHECK(s.church.store.read_part(stray) == stray_text);
 }
 
@@ -3609,6 +3634,7 @@ TEST_CASE("A computer removed after its old files went keeps every file it wrote
     seventhslide::sync::let_go(
         s.church.store,
         seventhslide::sync::old_files(s.church.store, s.members(), "church", applied_by(s.church),
+                                      counter_of(s.church),
                                       {{"laptop", {applied_by(s.laptop), k_now}}, {"office", {applied_by(office), k_now}}},
                                       k_now));
     REQUIRE(s.church.store.sequences(Numbered::Changes, "office").empty());
@@ -3704,7 +3730,8 @@ TEST_CASE("A computer back after months, while the password changed, a computer 
     for (auto* c : {&s.church, &office}) {
         seventhslide::sync::let_go(
             c->store, seventhslide::sync::old_files(c->store, s.members(), c->machine,
-                                                    seventhslide::db::SyncBookkeeping(c->db).applied(), heard,
+                                                    seventhslide::db::SyncBookkeeping(c->db).applied(),
+                                                    seventhslide::db::SyncBookkeeping(c->db).counter(), heard,
                                                     "2026-06-01T00:00:00Z"));
     }
     REQUIRE(s.church.store.sequences(Numbered::Changes, "church").empty());
@@ -4411,7 +4438,8 @@ void snapshot_and_let_go(Shared& s, Computer& c)
     }
     const auto applied = seventhslide::db::SyncBookkeeping(c.db).applied();
     seventhslide::sync::let_go(c.store,
-                               seventhslide::sync::old_files(c.store, members, c.machine, applied, heard, k_much_later));
+                               seventhslide::sync::old_files(c.store, members, c.machine, applied, counter_of(c), heard,
+                                                             k_much_later));
 }
 
 /// The newest snapshot, when ``c`` is apart from the others.
@@ -4874,4 +4902,516 @@ TEST_CASE("A snapshot claiming more change files than anything else here says is
     s.sync(s.laptop);
     CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Office 0'") == 1);
     CHECK(seventhslide::db::SyncBookkeeping(s.laptop.db).applied().at("office") == 1);
+}
+
+TEST_CASE("A change naming no record of a table that syncs is refused at the gate; a field is the engine's to find",
+          "[sync][hardening]")
+{
+    Shared s;
+    const auto song = s.church.text("SELECT uid FROM songs WHERE title = 'Amazing Grace'");
+    const auto folder = s.church.text("SELECT uid FROM image_folders WHERE name = 'Easter'");
+    // The laptop's first file, holding one change.
+    const auto offered = [&](const std::string& table, const std::string& key,
+                             int schema = seventhslide::db::k_schema_version) {
+        seventhslide::sync::ChangeFile file;
+        file.schema = schema;
+        file.library = s.library;
+        file.machine = "laptop";
+        file.computer = "Laptop";
+        file.sequence = 1;
+        file.counter = 5;
+        auto j = seventhslide::sync::change_file_to_json(file);
+        j["changes"] = json::array({json{{"table", table},
+                                         {"key", key},
+                                         {"base", {{"title", nullptr}}},
+                                         {"document", {{"title", "x"}, {"no_such_field", 1}}}}});
+        return Gate(s.members()).read_change_file("laptop", 1, sealed(s.laptop.me, j));
+    };
+    const auto refused = Catch::Matchers::ContainsSubstring("names no record of a table that syncs");
+    CHECK_THROWS_WITH(offered("nope", song), refused);
+    CHECK_THROWS_WITH(offered("verses", song), refused);
+    CHECK_THROWS_WITH(offered("sync_state", song), refused);
+    CHECK_THROWS_WITH(offered("songs", "x"), refused);
+    CHECK_THROWS_WITH(offered("songs", "ABCDEF0123456789ABCDEF0123456789"), refused);
+    CHECK_THROWS_WITH(offered("image_files", "../x.png"), refused);
+    CHECK_THROWS_WITH(offered("image_files", "C:x.png"), refused);
+    CHECK_THROWS_WITH(offered("image_files", ""), refused);
+    CHECK_THROWS_WITH(offered("image_folder_items", folder + "/../x.png"), refused);
+    CHECK_THROWS_WITH(offered("image_folder_items", "x/ab12.png"), refused);
+    CHECK_THROWS_WITH(offered("app_settings", "songs\nsort"), refused);
+    CHECK_THROWS_WITH(offered("app_settings", std::string(seventhslide::db::k_longest_sync_key + 1, 'a')), refused);
+    // As the tables name their records, whatever the fields: whether each is
+    // one this library has is the engine's to find.
+    CHECK_NOTHROW(offered("songs", song));
+    CHECK_NOTHROW(offered("image_files", "ab12.png"));
+    CHECK_NOTHROW(offered("image_folder_items", folder + "/ab12.png"));
+    CHECK_NOTHROW(offered("app_settings", "songs_sort"));
+    CHECK_NOTHROW(offered("outputs", "main"));
+    // A file of an earlier schema may name a table dropped since, keyed as
+    // anything; one this schema has, keyed as its records are.
+    CHECK_NOTHROW(offered("nope", "x", seventhslide::db::k_schema_version - 1));
+    CHECK_THROWS_WITH(offered("songs", "x", seventhslide::db::k_schema_version - 1), refused);
+}
+
+TEST_CASE("A snapshot's part holding a held change that is not one a change file could hold is refused",
+          "[sync][hardening]")
+{
+    using seventhslide::sync::Change;
+    const std::string item = "0123456789abcdef0123456789abcdef";
+    auto change = seventhslide::sync::change_to_json(
+        Change{"service_items", item, false, {{"song_id", std::nullopt}}, json{{"song_id", item}}, {}, {}});
+    change["counter"] = 3;
+    change["computer"] = "Church PC";
+    const seventhslide::db::HeldChange good{"service_items", item, "church", 2, change};
+    const auto part = [](const seventhslide::db::HeldChange& held) {
+        std::pair<std::string, std::string> out;
+        seventhslide::sync::PartWriter writer(
+            [&](const seventhslide::sync::SnapshotPartRef& ref, std::string_view bytes) {
+                out = {ref.sha256, std::string(bytes)};
+            },
+            seventhslide::sync::k_snapshot_part_bytes);
+        writer.add(held);
+        (void)writer.finish();
+        return out;
+    };
+    const auto [sha, text] = part(good);
+    CHECK_NOTHROW(Gate::snapshot_part(sha, text));
+
+    auto bad = good;
+    SECTION("a table that does not sync")
+    {
+        bad.table = "nope";
+        bad.change["table"] = "nope";
+    }
+    SECTION("a key no record has")
+    {
+        bad.key = "../x";
+        bad.change["key"] = "../x";
+    }
+    SECTION("held for another record than its own")
+    {
+        bad.change["key"] = std::string(32, 'f');
+    }
+    SECTION("a change that is none")
+    {
+        bad.change = "a change";
+    }
+    SECTION("a counter that is none")
+    {
+        bad.change["counter"] = "three";
+    }
+    SECTION("a computer's name that is not text")
+    {
+        bad.change["computer"] = 5;
+    }
+    const auto [bad_sha, bad_text] = part(bad);
+    CHECK_THROWS_WITH(Gate::snapshot_part(bad_sha, bad_text), Catch::Matchers::ContainsSubstring("was refused"));
+}
+
+TEST_CASE("A file this computer cannot apply holds up only its writer's files, is said, and is applied once it can be",
+          "[sync][hardening]")
+{
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    s.church.db.exec("UPDATE songs SET key = 'B' WHERE title = 'Amazing Grace'");
+    s.sync(s.church);
+    // A snapshot of what the laptop has, and one due after three more files.
+    s.sync(s.laptop);
+    REQUIRE(s.snapshot(s.laptop));
+    s.laptop.engine.set_snapshot_after(3);
+    // The laptop's database refuses the office's first song, which its
+    // second file comes after.
+    s.laptop.db.exec("CREATE TRIGGER refuse_song BEFORE INSERT ON songs WHEN NEW.title = 'Refused' "
+                     "BEGIN SELECT RAISE(ABORT, 'refused here'); END");
+    add_song(s, office, "Refused");
+    add_song(s, office, "After it");
+    s.laptop.db.exec("INSERT INTO songs (title, lyrics) VALUES ('From the laptop', '[V1]\nline')");
+
+    seventhslide::sync::SyncResult result;
+    REQUIRE_NOTHROW(result = s.sync(s.laptop));
+    REQUIRE(result.not_applied.size() == 1);
+    CHECK(result.not_applied.front().machine == "office");
+    CHECK(result.not_applied.front().file == 1);
+    CHECK_FALSE(result.not_applied.front().why.empty());
+    CHECK_THAT(result.not_applied.front().detail, Catch::Matchers::ContainsSubstring("refused here"));
+    CHECK(result.files_waiting == 2);
+    // The files held up are none a snapshot would hold: none is due for them.
+    CHECK_FALSE(result.snapshot_written);
+    // The others' files are applied, and what changed here is sent.
+    CHECK(s.laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "B");
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title IN ('Refused', 'After it')") == 0);
+    CHECK(result.changes_sent > 0);
+    s.sync(s.church);
+    CHECK(s.church.count("SELECT COUNT(*) FROM songs WHERE title = 'From the laptop'") == 1);
+
+    // Tried again at each sync, and applied once it can be.
+    CHECK(s.sync(s.laptop).not_applied.size() == 1);
+    s.laptop.db.exec("DROP TRIGGER refuse_song");
+    const auto later = s.sync(s.laptop);
+    CHECK(later.not_applied.empty());
+    CHECK(later.files_applied == 2);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title IN ('Refused', 'After it')") == 2);
+    s.settle();
+    s.sync(office);
+    seventhslide::test::check_same_records(s.laptop.db, s.church.db);
+    seventhslide::test::check_same_records(office.db, s.church.db);
+}
+
+TEST_CASE("A change file of an earlier schema is applied without what this schema has not, and one of this schema "
+          "with a field it has not waits",
+          "[sync][hardening]")
+{
+    Shared s;
+    seventhslide::sync::ChangeFile file;
+    file.library = s.library;
+    file.machine = "office";
+    file.computer = "Office";
+    file.sequence = 1;
+    file.counter = 3;
+    seventhslide::sync::Change song;
+    song.table = "songs";
+    song.key = std::string(32, 'a');
+    song.document = {{"title", "Before a column went"}, {"lyrics", "[V1]\nline"}, {"no_such_field", 1}};
+    for (const auto& [field, value] : song.document.items()) {
+        song.base.emplace(field, std::nullopt);
+    }
+    seventhslide::sync::Change dropped{"no_such_table", "x", false, {}, json::object(), {}, {}};
+    const auto offer = [&] {
+        s.laptop.store.write(Numbered::Changes, "office", 1,
+                             sealed(identity("office"), seventhslide::sync::change_file_to_json(file)));
+        seventhslide::sync::SyncResult result;
+        REQUIRE_NOTHROW(result = s.sync(s.laptop));
+        return result;
+    };
+    SECTION("an earlier schema")
+    {
+        file.schema = seventhslide::db::k_schema_version - 1;
+        file.changes = {dropped, song};
+        const auto result = offer();
+        CHECK(result.not_applied.empty());
+        CHECK(result.files_applied == 1);
+        CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Before a column went'") == 1);
+    }
+    SECTION("this schema")
+    {
+        file.changes = {song};
+        const auto result = offer();
+        REQUIRE(result.not_applied.size() == 1);
+        CHECK_THAT(result.not_applied.front().why, Catch::Matchers::ContainsSubstring("songs has no field no_such_field"));
+        CHECK(result.files_applied == 0);
+        CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Before a column went'") == 0);
+        CHECK(s.laptop.store.sequences(Numbered::Changes, "office") == std::vector<std::int64_t>{1});
+    }
+}
+
+namespace {
+
+/// The laptop away while the church changes a song, writes a snapshot and
+/// lets go of the files it holds: back, the laptop is to catch up from it.
+/// The snapshot.
+SnapshotName away_past_a_snapshot(Shared& s)
+{
+    s.link.computers = {&s.church};
+    s.church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+    s.sync(s.church);
+    REQUIRE(s.snapshot(s.church));
+    const auto old = seventhslide::sync::old_files(
+        s.church.store, s.members(), "church", seventhslide::db::SyncBookkeeping(s.church.db).applied(),
+        seventhslide::db::SyncBookkeeping(s.church.db).counter(),
+        {{"laptop", {{{"church", 1}}, "2026-01-01T00:00:00Z"}}}, "2026-06-01T00:00:00Z");
+    REQUIRE(old.changes_through.contains("church"));
+    seventhslide::sync::let_go(s.church.store, old);
+    const auto all = s.church.store.snapshots();
+    return *std::ranges::max_element(all, seventhslide::sync::older);
+}
+
+}  // namespace
+
+TEST_CASE("A snapshot that cannot be caught up from is not, is said, and is tried again at the next sync",
+          "[sync][catchup][hardening]")
+{
+    Shared s;
+    away_past_a_snapshot(s);
+    // The laptop's database refuses what catching up writes.
+    s.laptop.db.exec("CREATE TRIGGER refuse_song BEFORE UPDATE ON songs BEGIN SELECT RAISE(ABORT, 'refused here'); END");
+    s.laptop.db.exec("INSERT INTO services (name) VALUES ('Laptop service')");
+    s.link.computers = {&s.church, &s.laptop};
+    s.link.all();
+
+    seventhslide::sync::SyncResult back;
+    REQUIRE_NOTHROW(back = s.sync(s.laptop));
+    CHECK_FALSE(back.caught_up);
+    REQUIRE(back.not_applied.size() == 1);
+    CHECK_THAT(back.not_applied.front().why, Catch::Matchers::ContainsSubstring("could not be caught up from"));
+    CHECK_THAT(back.not_applied.front().detail, Catch::Matchers::ContainsSubstring("refused here"));
+    CHECK(s.laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") != "D");
+    CHECK(back.changes_sent > 0);
+    s.sync(s.church);
+    CHECK(s.church.count("SELECT COUNT(*) FROM services WHERE name = 'Laptop service'") == 1);
+
+    // What this computer's database refused may go through once it changes.
+    s.laptop.db.exec("DROP TRIGGER refuse_song");
+    const auto again = s.sync(s.laptop);
+    CHECK(again.caught_up);
+    CHECK(again.not_applied.empty());
+    CHECK(s.laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "D");
+}
+
+TEST_CASE("A snapshot holding a version later than its counter is said, and stays, neither taken nor fetched again",
+          "[sync][catchup][hardening]")
+{
+    Shared s;
+    const auto name = away_past_a_snapshot(s);
+    // The one the laptop has under that name says it holds no change later
+    // than its first.
+    auto forged = s.church.snapshot(name);
+    forged.counter = 1;
+    seventhslide::test::write_snapshot(s.laptop.store, name, forged, s.church.me.key);
+    s.link.computers = {&s.church, &s.laptop};
+    s.link.all();
+
+    // Said at each sync, worked out once: as written, it would fail the same
+    // way again.
+    int parts_read = 0;
+    s.laptop.store.on_read_part = [&](std::string_view, std::string&) { ++parts_read; };
+    for (int sync = 0; sync < 2; ++sync) {
+        INFO(sync);
+        const auto back = s.sync(s.laptop);
+        CHECK_FALSE(back.caught_up);
+        REQUIRE(back.not_applied.size() == 1);
+        CHECK_THAT(back.not_applied.front().why, Catch::Matchers::ContainsSubstring("later than any change file"));
+        CHECK_FALSE(back.snapshot_written);
+        // Whole as it was written: not set aside, so not fetched again.
+        const auto here = s.laptop.store.snapshots();
+        CHECK(std::ranges::find(here, name) != here.end());
+        CHECK_FALSE(std::filesystem::exists(s.laptop.root.path / "sync" / "damaged"));
+        if (sync == 0) {
+            CHECK(parts_read > 0);
+            parts_read = 0;
+        } else {
+            CHECK(parts_read == 0);
+        }
+    }
+    s.laptop.store.on_read_part = nullptr;
+    // The engine made anew works it out again.
+    SyncEngine anew(s.laptop.db, s.laptop.store, s.laptop.media, s.laptop.me);
+    CHECK(anew.sync(true, s.heard_by(s.laptop)).not_applied.size() == 1);
+}
+
+TEST_CASE("Joining passes over a snapshot no computer can take for the next-newest, which it takes",
+          "[sync][hardening]")
+{
+    Shared s;
+    REQUIRE(s.snapshot(s.church));
+    const auto older_one = s.church.store.snapshots().front();
+    s.church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+    s.sync(s.church);
+    REQUIRE(s.snapshot(s.church));
+    auto all = s.church.store.snapshots();
+    const auto newest = *std::ranges::max_element(all, seventhslide::sync::older);
+    REQUIRE(newest != older_one);
+
+    Computer pew{"pew"};
+    seventhslide::test::write_snapshot(pew.store, older_one, s.church.snapshot(older_one), s.church.me.key);
+    // The newest, as no computer can take it: counted far past any counter,
+    // or holding a version later than its counter.
+    auto forged = s.church.snapshot(newest);
+    forged.counter = GENERATE(seventhslide::sync::k_max_counter - 1, std::int64_t{1});
+    CAPTURE(forged.counter);
+    seventhslide::test::write_snapshot(pew.store, newest, forged, s.church.me.key);
+
+    REQUIRE_NOTHROW(pew.engine.join(s.library));
+    CHECK(pew.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "G");
+    CHECK(seventhslide::db::SyncBookkeeping(pew.db).applied().at("church") == older_one.files);
+    // It stays: whole, as its writer wrote it.
+    all = pew.store.snapshots();
+    CHECK(std::ranges::find(all, newest) != all.end());
+}
+
+TEST_CASE("A change file or snapshot counted far past any counter here is not taken, and the rest syncs",
+          "[sync][hardening]")
+{
+    using Catch::Matchers::ContainsSubstring;
+    Shared s;
+    const auto counter_here = [](Computer& c) { return seventhslide::db::SyncBookkeeping(c.db).counter(); };
+    SECTION("a change file")
+    {
+        Computer office{"office", "Office"};
+        s.add(office);
+        // The office's first file, counted at the ceiling: every computer
+        // taking it could write no file after it.
+        seventhslide::sync::ChangeFile file;
+        file.library = s.library;
+        file.machine = "office";
+        file.computer = "Office";
+        file.sequence = 1;
+        file.counter = seventhslide::sync::k_max_counter - 1;
+        file.seen = {{"church", 1}};
+        seventhslide::sync::Change song;
+        song.table = "songs";
+        song.key = std::string(32, 'c');
+        song.document = {{"title", "Ceiling"}, {"lyrics", "[V1]\nline"}};
+        for (const auto& [field, value] : song.document.items()) {
+            song.base.emplace(field, std::nullopt);
+        }
+        file.changes = {song};
+        office.store.write(Numbered::Changes, "office", 1,
+                           sealed(office.me, seventhslide::sync::change_file_to_json(file)));
+        s.link.all();
+        REQUIRE(s.laptop.store.sequences(Numbered::Changes, "office") == std::vector<std::int64_t>{1});
+
+        const auto at_church = s.sync(s.church);
+        REQUIRE(at_church.not_applied.size() == 1);
+        CHECK(at_church.not_applied.front().machine == "office");
+        CHECK_THAT(at_church.not_applied.front().why, ContainsSubstring("far past"));
+        s.church.db.exec("UPDATE songs SET key = 'B' WHERE title = 'Amazing Grace'");
+        s.sync(s.church);
+        const auto at_laptop = s.sync(s.laptop);
+        CHECK(at_laptop.not_applied.size() == 1);
+        CHECK(s.laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "B");
+        CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Ceiling'") == 0);
+        CHECK(counter_here(s.laptop) < seventhslide::sync::k_counter_leap);
+        s.laptop.db.exec("UPDATE songs SET key = 'C' WHERE title = 'It Is Well'");
+        s.sync(s.laptop);
+        s.sync(s.church);
+        CHECK(s.church.text("SELECT key FROM songs WHERE title = 'It Is Well'") == "C");
+    }
+    SECTION("a snapshot to catch up from")
+    {
+        const auto name = away_past_a_snapshot(s);
+        // The one the laptop has under that name is counted at the ceiling.
+        auto forged = s.church.snapshot(name);
+        forged.counter = seventhslide::sync::k_max_counter - 1;
+        seventhslide::test::write_snapshot(s.laptop.store, name, forged, s.church.me.key);
+        s.link.computers = {&s.church, &s.laptop};
+        s.link.all();
+        const auto back = s.sync(s.laptop);
+        CHECK_FALSE(back.caught_up);
+        REQUIRE(back.not_applied.size() == 1);
+        CHECK_THAT(back.not_applied.front().why, ContainsSubstring("far past"));
+        CHECK(counter_here(s.laptop) < seventhslide::sync::k_counter_leap);
+        // Nor are the files it holds let go of by it.
+        const auto old = seventhslide::sync::old_files(
+            s.laptop.store, s.members(), "laptop", seventhslide::db::SyncBookkeeping(s.laptop.db).applied(),
+            counter_here(s.laptop), {{"church", {seventhslide::db::SyncBookkeeping(s.church.db).applied(), k_much_later}}},
+            k_much_later);
+        CHECK(old.changes_through.empty());
+    }
+    SECTION("a snapshot to join from")
+    {
+        REQUIRE(s.snapshot(s.church));
+        const auto all = s.church.store.snapshots();
+        const auto name = *std::ranges::max_element(all, seventhslide::sync::older);
+        auto forged = s.church.snapshot(name);
+        forged.counter = seventhslide::sync::k_max_counter - 1;
+        Computer pew{"pew"};
+        seventhslide::test::write_snapshot(pew.store, name, forged, s.church.me.key);
+        CHECK_THROWS_WITH(pew.engine.join(s.library), ContainsSubstring("far past"));
+        CHECK(counter_here(pew) == 0);
+    }
+}
+
+TEST_CASE("A held change that cannot be applied stays held, is said, and gets through once it can", "[sync][hardening]")
+{
+    Shared s;
+    send_from_office(s, 1, {new_item(s)});
+    REQUIRE(s.sync(s.laptop).held.size() == 1);
+    // The laptop's database refuses the item once its song is here.
+    s.laptop.db.exec("CREATE TRIGGER refuse_item BEFORE INSERT ON service_items WHEN NEW.order_num = 9 "
+                     "BEGIN SELECT RAISE(ABORT, 'refused here'); END");
+    send_from_office(s, 2, {new_song()});
+    seventhslide::sync::SyncResult result;
+    REQUIRE_NOTHROW(result = s.sync(s.laptop));
+    // The file that brought the song is applied all the same.
+    CHECK(result.files_applied == 1);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == 1);
+    CHECK(result.held == std::vector<std::string>{"service_items " + k_new_item});
+    REQUIRE(result.not_applied.size() == 1);
+    CHECK_THAT(result.not_applied.front().why, Catch::Matchers::ContainsSubstring("service_items " + k_new_item));
+    CHECK_THAT(result.not_applied.front().detail, Catch::Matchers::ContainsSubstring("refused here"));
+
+    s.laptop.db.exec("DROP TRIGGER refuse_item");
+    const auto later = s.sync(s.laptop);
+    CHECK(later.held.empty());
+    CHECK(later.not_applied.empty());
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM service_items WHERE order_num = 9") == 1);
+}
+
+TEST_CASE("A delete of an earlier schema goes through, though it and what it saw name a field dropped since",
+          "[sync][hardening]")
+{
+    Shared s;
+    seventhslide::db::SyncBookkeeping book(s.laptop.db);
+    const auto song = s.laptop.text("SELECT uid FROM songs WHERE title = 'It Is Well'");
+    const auto profile = s.laptop.text("SELECT uid FROM style_profiles");
+    const auto song_copy = book.shared("songs", song);
+    const auto profile_copy = book.shared("style_profiles", profile);
+    REQUIRE(song_copy);
+    REQUIRE(profile_copy);
+    // As the deleting computer had them: every field, and one dropped since.
+    const seventhslide::db::SyncVersion dropped{1, "office"};
+    seventhslide::sync::Change gone;
+    gone.table = "songs";
+    gone.key = song;
+    gone.deleted = true;
+    for (const auto& [field, version] : song_copy->versions) {
+        gone.base.emplace(field, version);
+    }
+    gone.base.emplace("no_such_field", dropped);
+    auto profile_versions = profile_copy->versions;
+    profile_versions.emplace("no_such_field", dropped);
+    gone.referrers = {{"style_profiles", profile, profile_versions}};
+    seventhslide::sync::ChangeFile file;
+    file.schema = seventhslide::db::k_schema_version - 1;
+    file.library = s.library;
+    file.machine = "office";
+    file.computer = "Office";
+    file.sequence = 1;
+    file.counter = book.counter() + 1;
+    file.seen = book.applied();
+    file.changes = {gone};
+    s.laptop.store.write(Numbered::Changes, "office", 1,
+                         sealed(identity("office"), seventhslide::sync::change_file_to_json(file)));
+
+    const auto result = s.sync(s.laptop);
+    CHECK(result.not_applied.empty());
+    CHECK(result.files_applied == 1);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == 0);
+}
+
+TEST_CASE("A snapshot of an earlier schema is joined from without the fields dropped since, its held changes too",
+          "[sync][hardening]")
+{
+    Shared s;
+    REQUIRE(s.snapshot(s.church));
+    const auto all = s.church.store.snapshots();
+    const auto name = *std::ranges::max_element(all, seventhslide::sync::older);
+    auto snapshot = s.church.snapshot(name);
+    snapshot.schema = seventhslide::db::k_schema_version - 1;
+    const auto song = std::ranges::find_if(snapshot.records, [](const auto& r) { return r.table == "songs"; });
+    REQUIRE(song != snapshot.records.end());
+    REQUIRE(song->document);
+    (*song->document)["no_such_field"] = 1;
+    song->versions.emplace("no_such_field", seventhslide::db::SyncVersion{1, "church"});
+    // A service item waiting for its song, with a field dropped since.
+    auto item = new_item(s);
+    item.document["no_such_field"] = 1;
+    item.base.emplace("no_such_field", std::nullopt);
+    auto change = seventhslide::sync::change_to_json(item);
+    change["counter"] = 1;
+    change["computer"] = "Office";
+    snapshot.held = {{"service_items", k_new_item, "office", 1, change}};
+
+    Computer pew{"pew"};
+    seventhslide::test::write_snapshot(pew.store, name, snapshot, s.church.me.key);
+    REQUIRE_NOTHROW(pew.engine.join(s.library));
+    CHECK(pew.count("SELECT COUNT(*) FROM songs WHERE uid = '" + song->key + "'") == 1);
+    const auto held = seventhslide::db::SyncBookkeeping(pew.db).held();
+    REQUIRE(held.size() == 1);
+    CHECK_FALSE(held.front().change.at("document").contains("no_such_field"));
+    CHECK_FALSE(held.front().change.at("base").contains("no_such_field"));
+    CHECK(held.front().change.at("counter") == 1);
 }

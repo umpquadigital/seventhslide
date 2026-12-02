@@ -324,6 +324,7 @@ TEST_CASE("A computer says what it has applied, and old files let go of are not 
     seventhslide::sync::let_go(
         church.store, seventhslide::sync::old_files(church.store, church.list(), "church",
                                                     seventhslide::db::SyncBookkeeping(church.db).applied(),
+                                                    seventhslide::db::SyncBookkeeping(church.db).counter(),
                                                     {{"laptop", {laptop_said, now}}}, now));
     REQUIRE(church.store.sequences(Numbered::Changes, "church").empty());
     // The laptop still has them, and says so: they are not fetched back.

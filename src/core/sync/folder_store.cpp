@@ -1,6 +1,7 @@
 #include "seventhslide/sync/sync_store.hpp"
 
 #include "seventhslide/crypto/sha256.hpp"
+#include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/read_file.hpp"
 
@@ -36,9 +37,7 @@ bool is_part_name(std::string_view name)
 
 bool is_library_uid(std::string_view uid)
 {
-    return uid.size() == 32 && std::ranges::all_of(uid, [](char c) {
-               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-           });
+    return db::is_uid(uid);
 }
 
 namespace {
