@@ -156,28 +156,30 @@ struct ImageFormatFacts {
     std::string_view extension;
     std::string_view label;
     std::string_view muxer;
+    std::string_view encoder;    ///< ffmpeg's -c:v
 };
 
 constexpr std::array<ImageFormatFacts, 3> k_image_format_facts = {{
-    {ImageFormat::Jpeg, "jpg", ".jpg", "JPEG", "image2"},
-    {ImageFormat::Png, "png", ".png", "PNG", "image2"},
-    {ImageFormat::Webp, "webp", ".webp", "WebP", "webp"},
+    {ImageFormat::Jpeg, "jpg", ".jpg", "JPEG", "image2", "mjpeg"},
+    {ImageFormat::Png, "png", ".png", "PNG", "image2", "png"},
+    {ImageFormat::Webp, "webp", ".webp", "WebP", "webp", "libwebp"},
 }};
 
 struct VideoCodecFacts {
     VideoCodec id;
     std::string_view key;
     std::string_view tag;        ///< as a title tags it
+    std::string_view encoder;    ///< ffmpeg's -c:v; none for Auto (its format's) and Copy
 };
 
 constexpr std::array<VideoCodecFacts, 7> k_video_codec_facts = {{
-    {VideoCodec::Auto, "auto", "H.264"},
-    {VideoCodec::Copy, "copy", "H.264"},
-    {VideoCodec::H264, "h264", "H.264"},
-    {VideoCodec::H265, "h265", "H.265"},
-    {VideoCodec::Vp9, "vp9", "VP9"},
-    {VideoCodec::Av1, "av1", "AV1"},
-    {VideoCodec::ProRes, "prores", "ProRes"},
+    {VideoCodec::Auto, "auto", "H.264", ""},
+    {VideoCodec::Copy, "copy", "H.264", ""},
+    {VideoCodec::H264, "h264", "H.264", "libx264"},
+    {VideoCodec::H265, "h265", "H.265", "libx265"},
+    {VideoCodec::Vp9, "vp9", "VP9", "libvpx-vp9"},
+    {VideoCodec::Av1, "av1", "AV1", "libsvtav1"},
+    {VideoCodec::ProRes, "prores", "ProRes", "prores_ks"},
 }};
 
 struct AudioCodecFacts {
@@ -185,18 +187,19 @@ struct AudioCodecFacts {
     std::string_view key;
     std::string_view tag;
     int bitrate_kbps;            ///< a lossy codec's when none is chosen; 0 for the others
+    std::string_view encoder;    ///< ffmpeg's -c:a; none for Auto (its format's) and Copy
 };
 
 constexpr std::array<AudioCodecFacts, 9> k_audio_codec_facts = {{
-    {AudioCodec::Auto, "auto", "", 0},
-    {AudioCodec::Copy, "copy", "", 0},
-    {AudioCodec::Aac, "aac", "AAC", 192},
-    {AudioCodec::Mp3, "mp3", "", 192},
-    {AudioCodec::Opus, "opus", "Opus", 128},
-    {AudioCodec::Vorbis, "vorbis", "Vorbis", 160},
-    {AudioCodec::Flac, "flac", "", 0},
-    {AudioCodec::Pcm, "pcm", "", 0},
-    {AudioCodec::Alac, "alac", "ALAC", 0},
+    {AudioCodec::Auto, "auto", "", 0, ""},
+    {AudioCodec::Copy, "copy", "", 0, ""},
+    {AudioCodec::Aac, "aac", "AAC", 192, "aac"},
+    {AudioCodec::Mp3, "mp3", "", 192, "libmp3lame"},
+    {AudioCodec::Opus, "opus", "Opus", 128, "libopus"},
+    {AudioCodec::Vorbis, "vorbis", "Vorbis", 160, "libvorbis"},
+    {AudioCodec::Flac, "flac", "", 0, "flac"},
+    {AudioCodec::Pcm, "pcm", "", 0, "pcm_s16le"},
+    {AudioCodec::Alac, "alac", "ALAC", 0, "alac"},
 }};
 
 template <typename Table>
@@ -295,6 +298,100 @@ AudioCodec resolved(AudioFormat format, AudioCodec codec)
     return codec == AudioCodec::Auto ? facts(format).codec : codec;
 }
 
+/// ffmpeg has the encoder ``facts`` names (Auto and Copy name none).
+template <typename Facts>
+bool encodable(const Facts& facts, const MissingEncoders& missing)
+{
+    return std::ranges::find(missing, facts.encoder) == missing.end();
+}
+
+constexpr bool is_auto_or_copy(VideoCodec c) { return c == VideoCodec::Auto || c == VideoCodec::Copy; }
+constexpr bool is_auto_or_copy(AudioCodec c) { return c == AudioCodec::Auto || c == AudioCodec::Copy; }
+
+/// The first of ``codecs`` (a menu's) ``fits`` and ffmpeg has the encoder of;
+/// nullopt for none.
+template <typename Codecs, typename Fits>
+auto first_made(const Codecs& codecs, const Fits& fits, const MissingEncoders& missing)
+    -> std::optional<typename Codecs::value_type>
+{
+    for (const auto codec : codecs) {
+        if (!is_auto_or_copy(codec) && fits(codec) && encodable(facts(codec), missing)) {
+            return codec;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<VideoCodec> first_video_made(VideoFormat format, const MissingEncoders& missing)
+{
+    return first_made(k_video_codecs,
+                      [format](VideoCodec c) { return video_codec_fits(format, c); }, missing);
+}
+
+template <typename Format>
+std::optional<AudioCodec> first_audio_made(Format format, const MissingEncoders& missing)
+{
+    return first_made(k_audio_codecs,
+                      [format](AudioCodec c) { return audio_codec_fits(format, c); }, missing);
+}
+
+/// What ``codec`` is made as: itself, or for Auto whose usual codec has no
+/// encoder here, ``other``.
+template <typename Codec>
+Codec made_as(Codec codec, Codec usual, std::optional<Codec> other, const MissingEncoders& missing)
+{
+    if (codec != Codec::Auto || encodable(facts(usual), missing)) {
+        return codec;
+    }
+    return other.value_or(codec);
+}
+
+/// A menu of ``codecs``: the ones that fit and can be made, Auto where there
+/// is one of those, and Copy, which needs no encoder.
+template <typename Codecs, typename Fits>
+auto offered(const Codecs& codecs, const Fits& fits, const MissingEncoders& missing)
+{
+    using Codec = typename Codecs::value_type;
+    const bool any = first_made(codecs, fits, missing).has_value();
+    std::vector<Codec> out;
+    for (const Codec codec : codecs) {
+        if (codec == Codec::Auto ? any : fits(codec) && encodable(facts(codec), missing)) {
+            out.push_back(codec);
+        }
+    }
+    return out;
+}
+
+/// The codecs ffmpeg has to encode for ``choice``, each with its encoder.
+std::vector<NeededEncoder> needed_encoders(const ConvertChoice& choice, const MediaProbe& source)
+{
+    std::vector<NeededEncoder> out;
+    const auto need = [&out](std::string label, std::string_view encoder) {
+        if (!encoder.empty()) {
+            out.push_back({std::move(label), std::string{encoder}});
+        }
+    };
+    const auto need_codec = [&need](auto codec) {
+        need(codec_display_name(codec_key(codec)), facts(codec).encoder);
+    };
+    std::visit(
+        [&](const auto& c) {
+            using T = std::decay_t<decltype(c)>;
+            if constexpr (std::is_same_v<T, VideoConvert>) {
+                need_codec(resolved(c.format, c.video_codec));
+                if (source.has_audio) {
+                    need_codec(resolved(c.format, c.audio_codec));
+                }
+            } else if constexpr (std::is_same_v<T, AudioConvert>) {
+                need_codec(resolved(c.format, c.codec));
+            } else {
+                need(std::string{format_label(c.format)}, facts(c.format).encoder);
+            }
+        },
+        choice);
+    return out;
+}
+
 /// A lossy sound codec's bit rate when none is chosen; 0 for the others.
 int default_bitrate(AudioCodec codec)
 {
@@ -304,34 +401,14 @@ int default_bitrate(AudioCodec codec)
 /// ``codec`` (resolved) at ``kbps`` (0: its default).
 void push_audio_codec(std::vector<std::string>& args, AudioCodec codec, int kbps)
 {
-    const int rate = kbps > 0 ? kbps : default_bitrate(codec);
-    switch (codec) {
-    case AudioCodec::Copy:
+    if (codec == AudioCodec::Copy) {
         push(args, {"-c:a", "copy"});
         return;
-    case AudioCodec::Aac:
-        push(args, {"-c:a", "aac", "-b:a", with_k(rate)});
-        return;
-    case AudioCodec::Mp3:
-        push(args, {"-c:a", "libmp3lame", "-b:a", with_k(rate)});
-        return;
-    case AudioCodec::Opus:
-        push(args, {"-c:a", "libopus", "-b:a", with_k(rate)});
-        return;
-    case AudioCodec::Vorbis:
-        push(args, {"-c:a", "libvorbis", "-b:a", with_k(rate)});
-        return;
-    case AudioCodec::Flac:
-        push(args, {"-c:a", "flac"});
-        return;
-    case AudioCodec::Alac:
-        push(args, {"-c:a", "alac"});
-        return;
-    case AudioCodec::Pcm:
-    case AudioCodec::Auto:
-        break;
     }
-    push(args, {"-c:a", "pcm_s16le"});
+    push(args, {"-c:a", facts(codec).encoder});
+    if (const int standard = default_bitrate(codec); standard > 0) {
+        push(args, {"-b:a", with_k(kbps > 0 ? kbps : standard)});
+    }
 }
 
 /// The scale filter for a chosen size, or empty to keep the picture's own.
@@ -364,31 +441,32 @@ std::vector<std::string> video_args(const VideoConvert& choice, const MediaProbe
         }
     }
     const std::string crf = crf_for(codec, choice.quality);
+    const std::string_view encoder = facts(codec).encoder;
     switch (codec) {
     case VideoCodec::Copy:
         push(args, {"-c:v", "copy"});
         break;
     case VideoCodec::H265:
-        push(args, {"-c:v", "libx265", "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p"});
+        push(args, {"-c:v", encoder, "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p"});
         if (choice.format == VideoFormat::Mp4 || choice.format == VideoFormat::Mov) {
             // The tag Apple's players look for.
             push(args, {"-tag:v", "hvc1"});
         }
         break;
     case VideoCodec::Vp9:
-        push(args, {"-c:v", "libvpx-vp9", "-crf", crf, "-b:v", "0", "-row-mt", "1", "-pix_fmt",
+        push(args, {"-c:v", encoder, "-crf", crf, "-b:v", "0", "-row-mt", "1", "-pix_fmt",
                     "yuv420p"});
         break;
     case VideoCodec::Av1:
-        push(args, {"-c:v", "libsvtav1", "-preset", "8", "-crf", crf, "-pix_fmt", "yuv420p"});
+        push(args, {"-c:v", encoder, "-preset", "8", "-crf", crf, "-pix_fmt", "yuv420p"});
         break;
     case VideoCodec::ProRes:
-        push(args, {"-c:v", "prores_ks", "-profile:v", prores_profile(choice.quality),
+        push(args, {"-c:v", encoder, "-profile:v", prores_profile(choice.quality),
                     "-pix_fmt", "yuv422p10le"});
         break;
     case VideoCodec::H264:
     case VideoCodec::Auto:
-        push(args, {"-c:v", "libx264", "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p"});
+        push(args, {"-c:v", encoder, "-preset", "medium", "-crf", crf, "-pix_fmt", "yuv420p"});
         break;
     }
     if (choice.format == VideoFormat::Mp4) {
@@ -428,15 +506,16 @@ std::vector<std::string> image_args(const ImageConvert& choice, const MediaProbe
     }
     // One picture out, written as a file and not an image sequence.
     push(args, {"-frames:v", "1", "-update", "1"});
+    const std::string_view encoder = facts(choice.format).encoder;
     switch (choice.format) {
     case ImageFormat::Jpeg:
-        push(args, {"-c:v", "mjpeg", "-q:v", "3"});
+        push(args, {"-c:v", encoder, "-q:v", "3"});
         break;
     case ImageFormat::Png:
-        push(args, {"-c:v", "png"});
+        push(args, {"-c:v", encoder});
         break;
     case ImageFormat::Webp:
-        push(args, {"-c:v", "libwebp", "-quality", "85"});
+        push(args, {"-c:v", encoder, "-quality", "85"});
         break;
     }
     return args;
@@ -711,6 +790,133 @@ bool audio_codec_fits(AudioFormat format, AudioCodec codec) noexcept
     return codec == AudioCodec::Auto || codec == AudioCodec::Copy || holds(facts(format).codecs, codec);
 }
 
+std::vector<std::string> encoders_args()
+{
+    return {"-hide_banner", "-encoders"};
+}
+
+std::optional<MissingEncoders> missing_encoders(std::string_view listing)
+{
+    // A legend, a line of dashes, then one encoder a line: its flags (the
+    // first says video, audio or subtitles), its name, what it is. Only the
+    // order is read, so a flag more or fewer is no matter.
+    std::vector<std::string_view> has;
+    bool listed = false;
+    while (!listing.empty()) {
+        const auto end = listing.find_first_of("\r\n");
+        const auto words = util::split_ws(listing.substr(0, end));
+        listing.remove_prefix(end == std::string_view::npos ? listing.size() : end + 1);
+        if (!listed) {
+            listed = words.size() == 1 && words[0].starts_with("---")
+                     && words[0].find_first_not_of('-') == std::string_view::npos;
+        } else if (words.size() >= 2) {
+            has.push_back(words[1]);
+        }
+    }
+    if (has.empty()) {
+        return std::nullopt;
+    }
+    MissingEncoders missing;
+    const auto check = [&](const auto& table) {
+        for (const auto& row : table) {
+            if (!row.encoder.empty() && std::ranges::find(has, row.encoder) == has.end()) {
+                missing.emplace_back(row.encoder);
+            }
+        }
+    };
+    check(k_video_codec_facts);
+    check(k_audio_codec_facts);
+    check(k_image_format_facts);
+    return missing;
+}
+
+VideoCodec made_codec(VideoFormat format, VideoCodec codec, const MissingEncoders& missing)
+{
+    return made_as(codec, facts(format).video, first_video_made(format, missing), missing);
+}
+
+AudioCodec made_codec(VideoFormat format, AudioCodec codec, const MissingEncoders& missing)
+{
+    return made_as(codec, facts(format).audio, first_audio_made(format, missing), missing);
+}
+
+AudioCodec made_codec(AudioFormat format, AudioCodec codec, const MissingEncoders& missing)
+{
+    return made_as(codec, facts(format).codec, first_audio_made(format, missing), missing);
+}
+
+ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing)
+{
+    std::visit(
+        [&missing](auto& c) {
+            using T = std::decay_t<decltype(c)>;
+            if constexpr (std::is_same_v<T, VideoConvert>) {
+                c.video_codec = made_codec(c.format, c.video_codec, missing);
+                c.audio_codec = made_codec(c.format, c.audio_codec, missing);
+            } else if constexpr (std::is_same_v<T, AudioConvert>) {
+                c.codec = made_codec(c.format, c.codec, missing);
+            }
+        },
+        choice);
+    return choice;
+}
+
+std::vector<VideoCodec> offered_video_codecs(VideoFormat format, const MissingEncoders& missing)
+{
+    return offered(k_video_codecs,
+                   [format](VideoCodec c) { return video_codec_fits(format, c); }, missing);
+}
+
+std::vector<AudioCodec> offered_audio_codecs(VideoFormat format, const MissingEncoders& missing)
+{
+    return offered(k_audio_codecs,
+                   [format](AudioCodec c) { return audio_codec_fits(format, c); }, missing);
+}
+
+std::vector<AudioCodec> offered_audio_codecs(AudioFormat format, const MissingEncoders& missing)
+{
+    return offered(k_audio_codecs,
+                   [format](AudioCodec c) { return audio_codec_fits(format, c); }, missing);
+}
+
+bool format_offered(VideoFormat format, const MissingEncoders& missing, bool silent)
+{
+    return first_video_made(format, missing).has_value()
+           && (silent || first_audio_made(format, missing).has_value());
+}
+
+bool format_offered(AudioFormat format, const MissingEncoders& missing)
+{
+    return first_audio_made(format, missing).has_value();
+}
+
+bool format_offered(ImageFormat format, const MissingEncoders& missing)
+{
+    return encodable(facts(format), missing);
+}
+
+std::vector<NeededEncoder> unmet_encoders(const ConvertChoice& choice,
+                                          const MediaProbe& source,
+                                          const MissingEncoders& missing)
+{
+    auto needed = needed_encoders(choice, source);
+    std::erase_if(needed, [&missing](const NeededEncoder& n) { return encodable(n, missing); });
+    return needed;
+}
+
+std::optional<NeededEncoder> refused_encoder(const ConvertChoice& choice,
+                                             const MediaProbe& source,
+                                             std::string_view ffmpeg_error)
+{
+    for (const NeededEncoder& needed : needed_encoders(choice, source)) {
+        if (ffmpeg_error.find("Unknown encoder '" + needed.encoder + "'")
+            != std::string_view::npos) {
+            return needed;
+        }
+    }
+    return std::nullopt;
+}
+
 std::string_view codec_key(VideoCodec codec) noexcept
 {
     return facts(codec).key;
@@ -724,7 +930,8 @@ std::string_view codec_key(AudioCodec codec) noexcept
 std::string codec_display_name(std::string_view ffmpeg_name)
 {
     static constexpr std::pair<std::string_view, std::string_view> k_names[] = {
-        {"h264", "H.264"},     {"hevc", "H.265"},      {"vp8", "VP8"},
+        {"h264", "H.264"},     {"hevc", "H.265"},      {"h265", "H.265"},
+        {"vp8", "VP8"},
         {"vp9", "VP9"},        {"av1", "AV1"},         {"prores", "ProRes"},
         {"mpeg4", "MPEG-4"},   {"mpeg2video", "MPEG-2"}, {"mjpeg", "JPEG"},
         {"png", "PNG"},        {"webp", "WebP"},       {"gif", "GIF"},

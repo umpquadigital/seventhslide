@@ -11,6 +11,7 @@
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
 #include "test_qt_app.hpp"
+#include "fake_ffmpeg.hpp"
 #include "fake_tool.hpp"
 #include "real_ffmpeg.hpp"
 #include "test_temp_dir.hpp"
@@ -41,6 +42,8 @@ using seventhslide::app::ConvertController;
 using seventhslide::app::ConvertText;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::answer_encoders;
+using seventhslide::test::encoder_listing;
 using seventhslide::test::wait_for_import;
 
 namespace {
@@ -61,15 +64,17 @@ void write_script(const fs::path& path, const std::string& body)
 /// A fake ffprobe that prints ``k_probe_json``, and a fake ffmpeg that reports
 /// its progress and writes ``converted`` to its last argument (after
 /// checking it was told the format with -f). ``ffmpeg_body`` replaces the
-/// fake ffmpeg's body.
-seventhslide::platform::ToolSearch fake_tools(const fs::path& dir,
-                                              const std::string& ffmpeg_body = {})
+/// fake ffmpeg's body, and ``encoders`` what it answers -encoders with.
+seventhslide::platform::ToolSearch fake_tools(
+    const fs::path& dir, const std::string& ffmpeg_body = {},
+    const std::string& encoders = seventhslide::test::answer_encoders())
 {
     write_script(dir / "ffprobe", std::string("cat <<'JSON'\n") + k_probe_json + "\nJSON\n");
     // A version check runs it with -version alone, as for the real one: it
     // answers and writes nothing.
     write_script(dir / "ffmpeg",
                  std::string("[ \"$1\" = -version ] && { echo 'ffmpeg version 9.9-fake'; exit 0; }\n")
+                     + encoders
                      + (ffmpeg_body.empty()
                      ? "told=no; prev=\n"
                        "for a; do [ \"$prev\" = \"-f\" ] && told=yes; prev=$a; dest=$a; done\n"
@@ -90,11 +95,12 @@ struct Library {
     SessionFacade facade;
     std::string clip;
 
-    explicit Library(const std::string& ffmpeg_body = {})
+    explicit Library(const std::string& ffmpeg_body = {},
+                     const std::string& encoders = seventhslide::test::answer_encoders())
     {
         seventhslide::test::ensure_qt_application();
         REQUIRE(facade.open_database(dir.path / "library.db"));
-        facade.tools()->set_search(fake_tools(dir.path / "bin", ffmpeg_body));
+        facade.tools()->set_search(fake_tools(dir.path / "bin", ffmpeg_body, encoders));
         const fs::path src = dir.path / "clip.mp4";
         std::ofstream{src} << "source bytes";
         const auto result = wait_for_import(
@@ -276,13 +282,14 @@ TEST_CASE("A name given for one file is its title", "[app][convert]")
 
 TEST_CASE("A failed conversion leaves nothing behind and says why", "[app][convert]")
 {
-    Library lib("echo 'Unknown encoder libvpx-vp9' >&2\necho 'more detail' >&2\nexit 1\n");
+    Library lib("echo 'Svt[info]: what the AV1 encoder says' >&2\n"
+                "echo 'No space left on device' >&2\necho 'more detail' >&2\nexit 1\n");
     const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, true);
     CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
     CHECK(result.value(QStringLiteral("count")).toInt() == 0);
     const auto errors = result.value(QStringLiteral("errors")).toStringList();
     REQUIRE(errors.size() == 1);
-    CHECK(errors.front() == QStringLiteral("clip.mp4: Unknown encoder libvpx-vp9"));
+    CHECK(errors.front() == QStringLiteral("clip.mp4: No space left on device"));
     // With Replace original on, the original is still all there.
     CHECK(lib.facade.media()->media_repo()->get_file(MediaKind::Video, lib.clip).has_value());
     CHECK(fs::exists(lib.videos() / lib.clip));
@@ -325,6 +332,217 @@ TEST_CASE("A cancelled conversion stops, reports, and leaves nothing behind", "[
           == QStringLiteral("clip.mp4: Stopped"));
     CHECK_FALSE(convert.converting());
     CHECK(lib.on_disk().size() == 1);
+}
+
+TEST_CASE("What ffmpeg lacks is read from it as the dialog's file is", "[app][convert]")
+{
+    Library lib({}, answer_encoders(encoder_listing({"libx264", "libx265"})));
+    auto& convert = *lib.facade.convert();
+    CHECK(convert.missing_encoders().isEmpty());
+    CHECK_FALSE(convert.reading_encoders());
+    // As the dialog opening does; then once no tool runs.
+    const auto open = [&] {
+        convert.probeMedia(MediaKindQml::Video, QString::fromStdString(lib.clip));
+    };
+    const auto wait = [&] {
+        REQUIRE(QTest::qWaitFor([&] { return !lib.facade.tools()->jobs().busy(); },
+                                seventhslide::test::k_tool_wait_ms));
+        CHECK_FALSE(convert.reading_encoders());
+    };
+    open();
+    CHECK(convert.reading_encoders());
+    wait();
+    CHECK(convert.missing_encoders() == QStringList{"libx264", "libx265"});
+    CHECK(convert.encoders_error().isEmpty());
+
+    // Another program: the answer was not its.
+    const fs::path elsewhere = lib.dir.path / "elsewhere";
+    lib.facade.tools()->set_search(
+        fake_tools(elsewhere, {}, answer_encoders(encoder_listing({"libopus"}))));
+    open();
+    CHECK(convert.missing_encoders().isEmpty());
+    CHECK(convert.reading_encoders());
+    wait();
+    CHECK(convert.missing_encoders() == QStringList{"libopus"});
+    // Found elsewhere by the time one is made: asked then.
+    seventhslide::platform::ToolSearch first;
+    first.platform_id = seventhslide::test::tool_platform();
+    first.path_env = (lib.dir.path / "bin").string();
+    lib.facade.tools()->set_search(first);
+    CHECK(lib.convert({{QStringLiteral("format"), QStringLiteral("mkv")},
+                       {QStringLiteral("videoCodec"), QStringLiteral("h264")}},
+                      false)
+              .value(QStringLiteral("errors"))
+              .toStringList()
+              .join(QLatin1Char('|'))
+              .contains(QStringLiteral("no libx264 encoder")));
+    wait();
+    CHECK(convert.missing_encoders() == QStringList{"libx264", "libx265"});
+
+    // The same program, with other libraries: read again, the answer before
+    // standing until then.
+    const fs::path answer = lib.dir.path / "bin" / "answer";
+    write_script(lib.dir.path / "bin" / "ffmpeg", "cat '" + answer.generic_string() + "'\n");
+    std::ofstream{answer, std::ios::binary} << encoder_listing({"libwebp"});
+    open();
+    CHECK(convert.reading_encoders());
+    CHECK(convert.missing_encoders() == QStringList{"libx264", "libx265"});
+    wait();
+    CHECK(convert.missing_encoders() == QStringList{"libwebp"});
+
+    // One that answers no more is said to, and one that answers with no list.
+    write_script(lib.dir.path / "bin" / "ffmpeg", "echo 'cannot open libavcodec' >&2\nexit 127\n");
+    open();
+    wait();
+    CHECK(convert.missing_encoders().isEmpty());
+    CHECK(convert.encoders_error()
+          == QStringLiteral("ffmpeg could not be asked what it can make: cannot open libavcodec"));
+    write_script(lib.dir.path / "bin" / "ffmpeg", "echo hello\n");
+    open();
+    wait();
+    CHECK(convert.encoders_error() == QStringLiteral("ffmpeg did not say what it can make."));
+    write_script(lib.dir.path / "bin" / "ffmpeg", answer_encoders());
+    open();
+    wait();
+    CHECK(convert.encoders_error().isEmpty());
+    CHECK(convert.missing_encoders().isEmpty());
+
+    // None found.
+    seventhslide::platform::ToolSearch nowhere;
+    nowhere.platform_id = "linux";
+    lib.facade.tools()->set_search(nowhere);
+    open();
+    CHECK_FALSE(convert.reading_encoders());
+    CHECK(convert.encoders_error().contains(QStringLiteral("not found")));
+}
+
+TEST_CASE("Automatic is made with an encoder ffmpeg has", "[app][convert]")
+{
+    // Writes what it was told to as the file.
+    Library lib("for a; do dest=$a; done\necho \"$@\" > \"$dest\"\n",
+                answer_encoders(encoder_listing({"libx264", "libx265"})));
+    const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("mp4")},
+                                     {QStringLiteral("height"), 720}},
+                                    false);
+    INFO(result.value(QStringLiteral("errors")).toStringList().join(" | ").toStdString());
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    const std::string made =
+        result.value(QStringLiteral("filenames")).toStringList().front().toStdString();
+    std::ifstream in{lib.videos() / made};
+    std::string args;
+    std::getline(in, args);
+    CHECK(args.find("-c:v libsvtav1") != std::string::npos);
+    CHECK(args.find("libx264") == std::string::npos);
+    CHECK(lib.facade.media()->media_repo()->get_file(MediaKind::Video, made)->title()
+          == "clip (720p, AV1).mp4");
+    // Asked for by the conversion, which the dialog did not open for.
+    CHECK(lib.facade.convert()->missing_encoders() == QStringList{"libx264", "libx265"});
+}
+
+TEST_CASE("A choice ffmpeg has no encoder for is refused by name, and not run", "[app][convert]")
+{
+    Library lib;
+    const fs::path ran = lib.dir.path / "ran";
+    write_script(lib.dir.path / "bin" / "ffmpeg",
+                 answer_encoders(encoder_listing({"libx264", "libx265", "libsvtav1", "libmp3lame"}))
+                     + "[ \"$1\" = -version ] && exit 0\necho ran > '" + ran.generic_string() + "'\nexit 1\n");
+    const auto error_of = [&](const QVariantMap& choice, bool replace) {
+        const auto result = lib.convert(choice, replace);
+        CHECK_FALSE(result.value(QStringLiteral("ok")).toBool());
+        const auto errors = result.value(QStringLiteral("errors")).toStringList();
+        return errors.isEmpty() ? QString{} : errors.front();
+    };
+    const QString format = QStringLiteral("format");
+    CHECK(error_of({{format, QStringLiteral("mkv")},
+                    {QStringLiteral("videoCodec"), QStringLiteral("h265")}},
+                   true)
+          == QStringLiteral("clip.mp4: The ffmpeg on this computer cannot make H.265: it has no "
+                            "libx265 encoder. Choose another format or codec."));
+    // Automatic, with none to stand in.
+    CHECK(error_of({{format, QStringLiteral("mp4")}}, false)
+              .contains(QStringLiteral("cannot make H.264: it has no libx264 encoder")));
+    CHECK(error_of({{format, QStringLiteral("mkv")},
+                    {QStringLiteral("videoCodec"), QStringLiteral("h264")},
+                    {QStringLiteral("audioCodec"), QStringLiteral("mp3")}},
+                   false)
+              .contains(QStringLiteral("H.264 or MP3: it has no libx264 or libmp3lame encoder")));
+    CHECK(error_of({{format, QStringLiteral("mp3")}}, false)
+              .contains(QStringLiteral("cannot make MP3")));
+    CHECK_FALSE(fs::exists(ran));
+    CHECK(lib.on_disk().size() == 1);
+    CHECK(lib.facade.media()->media_repo()->get_file(MediaKind::Video, lib.clip).has_value());
+
+    // Kept as it is, the picture needs none: ffmpeg is run.
+    (void)error_of({{format, QStringLiteral("mp4")},
+                    {QStringLiteral("videoCodec"), QStringLiteral("copy")}},
+                   false);
+    CHECK(fs::exists(ran));
+}
+
+TEST_CASE("An encoder or format ffmpeg turns out not to have is said in words", "[app][convert]")
+{
+    {
+        Library lib("echo \"[vost#0:0 @ 0x55] Unknown encoder 'libvpx-vp9'\" >&2\nexit 1\n");
+        const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, false);
+        CHECK(result.value(QStringLiteral("errors")).toStringList()
+              == QStringList{QStringLiteral("clip.mp4: The ffmpeg on this computer cannot make VP9: "
+                                            "it has no libvpx-vp9 encoder. Choose another format "
+                                            "or codec.")});
+    }
+    Library lib("echo \"[AVFormatContext @ 0x55] Requested output format 'webm' is not known.\" >&2\n"
+                "exit 1\n");
+    const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, false);
+    CHECK(result.value(QStringLiteral("errors")).toStringList()
+          == QStringList{QStringLiteral("clip.mp4: The ffmpeg on this computer cannot write WebM "
+                                        "files. Choose another format.")});
+}
+
+TEST_CASE("A conversion of an ffmpeg that cannot be asked says so", "[app][convert]")
+{
+    Library lib("echo ran\n", "[ \"$2\" = -encoders ] && { echo 'broken build' >&2; exit 1; }\n");
+    const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("webm")}}, false);
+    CHECK(result.value(QStringLiteral("errors")).toStringList()
+          == QStringList{QStringLiteral("clip.mp4: ffmpeg could not be asked what it can make: "
+                                        "broken build")});
+    CHECK(lib.on_disk().size() == 1);
+}
+
+TEST_CASE("A conversion can be stopped while ffmpeg is asked", "[app][convert]")
+{
+    Library lib("exit 1\n", "[ \"$2\" = -encoders ] && exec sleep 30\n");
+    auto& convert = *lib.facade.convert();
+    QSignalSpy finished(&convert, &ConvertController::convertFinished);
+    convert.convertMedia(MediaKindQml::Video, {QString::fromStdString(lib.clip)},
+                         {{QStringLiteral("format"), QStringLiteral("webm")}}, -1, false);
+    REQUIRE(QTest::qWaitFor(
+        [&] { return lib.facade.tools()->jobs().running("encoders").has_value(); },
+        seventhslide::test::k_tool_wait_ms));
+    SECTION("by itself")
+    {
+        convert.cancelConversion(convert.jobs()[0].toMap().value(QStringLiteral("id")).toLongLong());
+    }
+    SECTION("with everything, as when the library closes")
+    {
+        lib.facade.tools()->jobs().cancel_all();
+    }
+    REQUIRE(QTest::qWaitFor([&] { return !finished.isEmpty(); },
+                            seventhslide::test::k_tool_wait_ms));
+    CHECK(finished[0][1].toMap().value(QStringLiteral("errors")).toStringList()
+          == QStringList{QStringLiteral("clip.mp4: Stopped")});
+    CHECK_FALSE(convert.converting());
+    CHECK(lib.on_disk().size() == 1);
+}
+
+TEST_CASE("Encoders whose reading was stopped are not known", "[app][convert]")
+{
+    Library lib("exit 1\n", "[ \"$2\" = -encoders ] && exec sleep 30\n");
+    auto& convert = *lib.facade.convert();
+    convert.probeMedia(MediaKindQml::Video, QString::fromStdString(lib.clip));
+    REQUIRE(convert.reading_encoders());
+    lib.facade.tools()->jobs().cancel_all();
+    REQUIRE(QTest::qWaitFor([&] { return !convert.reading_encoders(); },
+                            seventhslide::test::k_tool_wait_ms));
+    CHECK(convert.encoders_error() == QStringLiteral("ffmpeg did not say what it can make."));
 }
 
 TEST_CASE("Convert refuses what it cannot do, from the event loop", "[app][convert]")
@@ -428,6 +646,13 @@ TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
     REQUIRE(frame.isLocalFile());
     const QImage picture(frame.toLocalFile());
     CHECK(picture.height() == 180);
+    // What it lists is read: the encoders these need are among them.
+    REQUIRE(QTest::qWaitFor([&] { return !lib.facade.convert()->reading_encoders(); }, 30000));
+    CHECK(lib.facade.convert()->encoders_error().isEmpty());
+    for (const char* encoder : {"libx264", "mjpeg", "png"}) {
+        CHECK_FALSE(lib.facade.convert()->missing_encoders().contains(
+            QString::fromLatin1(encoder)));
+    }
 
     const auto result = lib.convert({{QStringLiteral("format"), QStringLiteral("mkv")},
                                      {QStringLiteral("height"), 120}},

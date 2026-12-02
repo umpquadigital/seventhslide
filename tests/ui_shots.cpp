@@ -13,6 +13,7 @@
 // renamed, a function moved): what has to stay is the picture.
 
 #include "app_updater.hpp"
+#include "fake_ffmpeg.hpp"
 #include "fake_tool.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
@@ -914,14 +915,15 @@ std::vector<Scene> scenes()
                      const fs::path bin = fs::temp_directory_path() / "seventhslide-shots-convert";
                      fs::remove_all(bin);
                      fs::create_directories(bin);
-                     const auto script = [&bin](const char* name, const char* body) {
+                     const auto script = [&bin](const char* name, const std::string& body) {
                          (void)seventhslide::test::write_fake_tool(bin, name, body);
                      };
                      script("ffprobe",
                             "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,"
                             "\"height\":1080}],\"format\":{\"duration\":\"2.0\"}}'");
                      script("ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
-                                      "echo out_time_us=840000\nsleep 60");
+                                      + seventhslide::test::answer_encoders()
+                                      + "echo out_time_us=840000\nsleep 60");
                      seventhslide::platform::ToolSearch search;
                      search.platform_id = seventhslide::test::tool_platform();
                      search.path_env = bin.string();
@@ -1044,14 +1046,15 @@ std::vector<Scene> scenes()
                      const fs::path bin = fs::temp_directory_path() / "seventhslide-shots-work";
                      fs::remove_all(bin);
                      fs::create_directories(bin);
-                     const auto script = [&bin](const char* name, const char* body) {
+                     const auto script = [&bin](const char* name, const std::string& body) {
                          (void)seventhslide::test::write_fake_tool(bin, name, body);
                      };
                      script("ffprobe",
                             "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,"
                             "\"height\":1080}],\"format\":{\"duration\":\"2.0\"}}'");
                      script("ffmpeg", "[ \"$1\" = -version ] && exit 0\n"
-                                      "echo out_time_us=1200000\nsleep 60");
+                                      + seventhslide::test::answer_encoders()
+                                      + "echo out_time_us=1200000\nsleep 60");
                      script("yt-dlp", "[ \"$1\" = --version ] && exit 0\n"
                                       "echo 'SSPROG 30 100 NA NA NA NA'\nsleep 60");
                      seventhslide::platform::ToolSearch search;
@@ -1636,6 +1639,19 @@ std::vector<Scene> scenes()
                      set(dialog, "advanced", true);
                      set(dialog, "videoCodec", QStringLiteral("h265"));
                  }});
+    // An ffmpeg without H.264 and H.265, and one with no encoder to use.
+    s.push_back({"convert_video_no_h264",
+                 convert_scene("video", {file("Sunrise.mov", "3f2a.mov")}, hd_video,
+                               {{QStringLiteral("missingEncoders"),
+                                 QStringList{"libx264", "libx265"}},
+                                {QStringLiteral("advanced"), true}})});
+    s.push_back({"convert_image_nothing",
+                 convert_scene("image", {file("Easter Sunrise.png", "e5c2.png")},
+                               {{QStringLiteral("width"), 4032},
+                                {QStringLiteral("height"), 3024},
+                                {QStringLiteral("hasVideo"), true}},
+                               {{QStringLiteral("missingEncoders"),
+                                 QStringList{"mjpeg", "png", "libwebp"}}})});
     // A video made into sound: to Audio.
     s.push_back({"convert_video_to_audio",
                  convert_scene("video", {file("Sunday Sermon.mp4", "9a1c.mp4")}, hd_video,

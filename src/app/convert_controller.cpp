@@ -68,6 +68,49 @@ QString first_line(const std::string& error)
     return QString::fromStdString(end == std::string::npos ? error : error.substr(0, end));
 }
 
+QString no_encoder_list()
+{
+    return ConvertController::tr("ffmpeg did not say what it can make.");
+}
+
+/// ffmpeg lacks the encoders ``needed``.
+QString no_encoder(const std::vector<media::NeededEncoder>& needed)
+{
+    QStringList labels;
+    QStringList encoders;
+    for (const auto& n : needed) {
+        labels << QString::fromStdString(n.label);
+        encoders << QString::fromStdString(n.encoder);
+    }
+    const QString join = ConvertController::tr(" or ");
+    return ConvertController::tr("The ffmpeg on this computer cannot make %1: it has no %2 encoder. "
+                                 "Choose another format or codec.")
+        .arg(labels.join(join), encoders.join(join));
+}
+
+/// Why ffmpeg, given ``choice``, failed with ``error``.
+QString why_not_written(const media::ConvertChoice& choice, const media::MediaProbe& source,
+                        const std::string& error)
+{
+    if (const auto refused = media::refused_encoder(choice, source, error)) {
+        return no_encoder({*refused});
+    }
+    if (error.find("Requested output format '") != std::string::npos) {
+        return ConvertController::tr("The ffmpeg on this computer cannot write %1 files. "
+                                     "Choose another format.")
+            .arg(std::visit(
+                [](const auto& c) { return QString::fromUtf8(media::format_label(c.format)); },
+                choice));
+    }
+    // The AV1 encoder says what it is doing there too, whatever ffmpeg is
+    // told to log.
+    std::string_view rest = error;
+    while (rest.starts_with("Svt[info]") && rest.find('\n') != std::string_view::npos) {
+        rest.remove_prefix(rest.find('\n') + 1);
+    }
+    return first_line(std::string{rest});
+}
+
 /// The kind of file ``choice`` makes.
 db::MediaKind output_kind(const media::ConvertChoice& choice)
 {
@@ -143,6 +186,7 @@ qint64 ConvertController::probeMedia(MediaKindQml::Kind kind, const QString& fil
     };
     const auto mk = MediaKindQml::to_db(kind);
     tools_.ensure_refreshed();
+    read_encoders();
     const auto ffprobe = tools_.location(platform::k_tool_ffprobe);
     if (!mk) {
         return refuse_probe(refusal::unknown_media_kind());
@@ -328,9 +372,121 @@ void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
         finish(conversion_id, std::nullopt, tr("Could not be read"));
         return;
     }
+    conversion->probe = *probe;
+    write(conversion_id);
+}
+
+void ConvertController::read_encoders()
+{
+    const auto ffmpeg = tools_.location(platform::k_tool_ffmpeg);
+    if (ffmpeg && encoders_job_ != 0 && asking_ == ffmpeg->path) {
+        return;
+    }
+    if (!ffmpeg || encoders_of_ != ffmpeg->path) {
+        encoders_of_.clear();
+        missing_.clear();
+    }
+    encoders_error_ = ffmpeg ? QString{} : no_tools();
+    encoders_job_ = 0;
+    if (ffmpeg) {
+        const std::filesystem::path path = ffmpeg->path;
+        asking_ = path;
+        encoders_job_ = start_encoders_job(path, [this, path](const ToolJob& job) {
+            if (job.id != encoders_job_) {
+                return;  // Another ffmpeg is being asked since.
+            }
+            encoders_job_ = 0;
+            if (job.state != ToolJobState::Cancelled) {
+                encoders_error_ = take_encoders(path, job);
+            } else if (encoders_of_ != path) {
+                encoders_error_ = no_encoder_list();
+            }
+            emit encodersChanged();
+        });
+    }
+    emit encodersChanged();
+}
+
+qint64 ConvertController::start_encoders_job(const std::filesystem::path& ffmpeg,
+                                             ToolJobs::Finished on_finished)
+{
+    ToolJobSpec spec;
+    // Its own lane: never behind a conversion.
+    spec.tool = "encoders";
+    spec.program = ffmpeg;
+    spec.args = media::encoders_args();
+    spec.display = "ffmpeg";
+    spec.capture_stdout = true;
+    return tools_.jobs().start(std::move(spec),
+                               [self = QPointer(this), on_finished = std::move(on_finished)](
+                                   const ToolJob& job) {
+                                   if (self) {
+                                       on_finished(job);
+                                   }
+                               });
+}
+
+QString ConvertController::take_encoders(const std::filesystem::path& ffmpeg, const ToolJob& job)
+{
+    encoders_of_.clear();
+    missing_.clear();
+    if (job.state != ToolJobState::Done) {
+        return tr("ffmpeg could not be asked what it can make: %1").arg(first_line(job.error));
+    }
+    auto missing = media::missing_encoders(job.output);
+    if (!missing) {
+        return no_encoder_list();
+    }
+    encoders_of_ = ffmpeg;
+    missing_ = std::move(*missing);
+    return {};
+}
+
+void ConvertController::write(qint64 conversion_id)
+{
+    Conversion* conversion = conversions_.find(conversion_id);
+    if (conversion == nullptr) {
+        return;
+    }
+    if (library_.media_root() != conversion->media_root) {
+        finish(conversion_id, std::nullopt,
+               tr("Another library was opened before it finished"));
+        return;
+    }
     const auto ffmpeg = tools_.location(platform::k_tool_ffmpeg);
     if (!ffmpeg) {
         finish(conversion_id, std::nullopt, no_tools());
+        return;
+    }
+    if (encoders_of_ != ffmpeg->path) {
+        const std::filesystem::path path = ffmpeg->path;
+        conversion->job_id =
+            start_encoders_job(path, [this, conversion_id, path](const ToolJob& job) {
+                Conversion* asking = conversions_.find(conversion_id);
+                if (asking == nullptr) {
+                    return;
+                }
+                asking->job_id = 0;
+                if (asking->cancelled || job.state == ToolJobState::Cancelled) {
+                    finish(conversion_id, std::nullopt, tr("Stopped"));
+                    return;
+                }
+                encoders_error_ = take_encoders(path, job);
+                const QString error = encoders_error_;
+                emit encodersChanged();
+                if (!error.isEmpty()) {
+                    finish(conversion_id, std::nullopt, error);
+                    return;
+                }
+                write(conversion_id);
+            });
+        return;
+    }
+    conversion->choice = media::made_choice(conversion->choice, missing_);
+    const media::MediaProbe& probe = conversion->probe;
+    if (const auto unmet = media::unmet_encoders(conversion->choice, probe, missing_);
+        !unmet.empty()) {
+        finish(conversion_id, std::nullopt, no_encoder(unmet));
         return;
     }
     const std::string extension{
@@ -341,7 +497,7 @@ void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
         conversion->title = media::replacement_title(conversion->source_title, conversion->choice);
     } else {
         conversion->title = media::converted_title(conversion->source_title, conversion->choice,
-                                                   *probe, extension);
+                                                   probe, extension);
     }
     // Hidden and with an extension no listing accepts, beside where it will
     // go: moving it into place is a rename, and a crash leaves only what the
@@ -364,11 +520,11 @@ void ConvertController::on_probed(qint64 conversion_id, const ToolJob& job)
     ToolJobSpec spec;
     spec.tool = std::string(platform::k_tool_ffmpeg);
     spec.program = ffmpeg->path;
-    spec.args = media::ffmpeg_args(conversion->choice, *probe,
+    spec.args = media::ffmpeg_args(conversion->choice, probe,
                                    source_path(conversion->kind, conversion->filename),
                                    conversion->staged);
     spec.display = conversion->title;
-    const double duration = probe->duration_s;
+    const double duration = probe.duration_s;
     spec.progress = [duration](std::string_view line) {
         return media::ffmpeg_progress(line, duration);
     };
@@ -395,7 +551,8 @@ void ConvertController::on_written(qint64 conversion_id, const ToolJob& job)
         return;
     }
     if (job.state != ToolJobState::Done) {
-        finish(conversion_id, std::nullopt, first_line(job.error));
+        finish(conversion_id, std::nullopt,
+               why_not_written(conversion->choice, conversion->probe, job.error));
         return;
     }
     if (library_.media_root() != conversion->media_root) {
@@ -463,6 +620,20 @@ void ConvertController::cancelConversion(qint64 id)
 QVariantList ConvertController::jobs() const
 {
     return conversions_.rows(tools_.jobs());
+}
+
+QStringList ConvertController::missing_encoders() const
+{
+    QStringList out;
+    for (const auto& encoder : missing_) {
+        out << QString::fromStdString(encoder);
+    }
+    return out;
+}
+
+bool ConvertController::reading_encoders() const noexcept
+{
+    return encoders_job_ != 0;
 }
 
 double ConvertController::progress() const

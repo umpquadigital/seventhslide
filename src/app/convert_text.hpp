@@ -42,10 +42,18 @@ public:
     [[nodiscard]] static QList<int> frameRates();
     [[nodiscard]] static QList<int> audioBitrates();
 
-    /// The formats of ``kind`` (``video``, ``audio``, ``image``), in menu
-    /// order (media::k_video_formats and the others), as ``[{value, label}]``: the format as a choice names it
-    /// (``mp4``) and what it is called (``MP4``). Empty for another kind.
-    Q_INVOKABLE [[nodiscard]] static QVariantList formats(const QString& kind);
+    // ``missing`` is what the ffmpeg found lacks, as
+    // ConvertController::missingEncoders gives it: empty, everything is
+    // offered (media::MissingEncoders).
+
+    /// The formats of ``kind`` (``video``, ``audio``, ``image``) that can be
+    /// made, in menu order (media::k_video_formats and the others), as
+    /// ``[{value, label}]``: the format as a choice names it (``mp4``) and
+    /// what it is called (``MP4``). ``silent``: the source has no sound to
+    /// make. Empty for another kind.
+    Q_INVOKABLE [[nodiscard]] static QVariantList formats(const QString& kind,
+                                                          const QStringList& missing = {},
+                                                          bool silent = false);
 
     /// The title the converted file gets: the source's title and what
     /// changed (``Sunrise (720p, WebM).webm``), or with ``replaceOriginal``
@@ -95,11 +103,20 @@ public:
     /// does not read.
     Q_INVOKABLE [[nodiscard]] static QString extension(const QString& kind,
                                                        const QVariantMap& choice);
-    /// The picture codecs video format ``format`` holds, by codec_key, in
-    /// menu order (``auto`` and ``copy`` first).
-    Q_INVOKABLE [[nodiscard]] static QStringList videoCodecs(const QString& format);
-    /// The sound codecs ``format`` holds - a video format, or a sound one.
-    Q_INVOKABLE [[nodiscard]] static QStringList audioCodecs(const QString& format);
+    /// The picture codecs video format ``format`` holds and that can be
+    /// made, by codec_key, in menu order (``auto`` and ``copy`` first).
+    Q_INVOKABLE [[nodiscard]] static QStringList videoCodecs(const QString& format,
+                                                             const QStringList& missing = {});
+    /// The sound codecs of ``format`` - a video format, or a sound one.
+    Q_INVOKABLE [[nodiscard]] static QStringList audioCodecs(const QString& format,
+                                                             const QStringList& missing = {});
+    /// What ``auto`` is made as in ``format``, by codec_key: ``auto``, or
+    /// another codec in place of the format's own, which cannot be made
+    /// (media::made_codec).
+    Q_INVOKABLE [[nodiscard]] static QString automaticVideoCodec(const QString& format,
+                                                                 const QStringList& missing);
+    Q_INVOKABLE [[nodiscard]] static QString automaticAudioCodec(const QString& format,
+                                                                 const QStringList& missing);
 };
 
 } // namespace seventhslide::app

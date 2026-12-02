@@ -4,8 +4,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "fake_ffmpeg.hpp"
 #include "fake_live_receiver.hpp"
 #include "fake_pointer_confinement.hpp"
+#include "fake_tool.hpp"
 #include "fake_web_renderer.hpp"
 #include "live_library_controller.hpp"
 #include "live_sources.hpp"
@@ -18,6 +20,7 @@
 #include "operator_ui.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "tools_controller.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -866,6 +869,65 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
     REQUIRE(QMetaObject::invokeMethod(browser, "deleteSelected", Q_RETURN_ARG(QVariant, refused)));
     CHECK(refused.toString().isEmpty());
     CHECK(model->rowCount() == 0);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// Convert on Videos: its dialog offers what the ffmpeg found can make.
+TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
+          "[ui][library-tools][convert]")
+{
+    namespace fs = std::filesystem;
+    if (!seventhslide::test::fake_tools_runnable()) {
+        SKIP("no sh to run a stand-in tool with");
+    }
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    const fs::path bin = dir.path / "bin";
+    (void)seventhslide::test::write_fake_tool(
+        bin, "ffprobe",
+        "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,\"height\":1080},"
+        "{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"2.0\"}}'");
+    (void)seventhslide::test::write_fake_tool(
+        bin, "ffmpeg",
+        seventhslide::test::answer_encoders(
+            seventhslide::test::encoder_listing({"libx264", "libx265", "libsvtav1"})));
+    seventhslide::platform::ToolSearch search;
+    search.platform_id = seventhslide::test::tool_platform();
+    search.path_env = bin.string();
+    facade.tools()->set_search(search);
+    const fs::path clip = dir.path / "clip.mp4";
+    std::ofstream{clip} << "source bytes";
+    const auto imported = seventhslide::test::wait_for_import(
+        *facade.media(),
+        facade.media()->import_files(seventhslide::db::MediaKind::Video,
+                                     {QString::fromStdString(clip.string())}, -1));
+    REQUIRE(imported.value(QStringLiteral("ok")).toBool());
+    const QString filename = imported.value(QStringLiteral("filenames")).toStringList().front();
+
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 3));
+    QTest::qWait(50);
+    QObject* browser = browser_of(panel, "isVideo");
+    REQUIRE(browser != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(browser, "pick",
+                                      Q_ARG(QVariant, QVariant(QStringLiteral("file:") + filename)),
+                                      Q_ARG(QVariant, false)));
+    REQUIRE(panel->property("canConvert").toBool());
+    call(active_tab(panel), "convertSelected");
+    QObject* dialog = ui.find_component("ConvertDialog");
+    REQUIRE(dialog != nullptr);
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    REQUIRE(QTest::qWaitFor([&] { return dialog->property("acceptEnabled").toBool(); },
+                            seventhslide::test::k_tool_wait_ms));
+    // MP4 was to start with, and nothing in it can be made.
+    CHECK(dialog->property("format").toString() == QStringLiteral("webm"));
+    CHECK(dialog->property("missingEncoders").toStringList()
+          == QStringList{"libx264", "libx265", "libsvtav1"});
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

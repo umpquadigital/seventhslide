@@ -111,3 +111,198 @@ TEST_CASE("Convert offers Keep at the source's frame rate, then each rate", "[ui
     CHECK(options(dialog, "fpsOptions").front().toMap().value(QStringLiteral("label"))
           == QStringLiteral("Keep"));
 }
+
+namespace {
+
+const QString k_value = QStringLiteral("value");
+const QString k_label = QStringLiteral("label");
+const QString k_kind_video = QStringLiteral("video");
+
+QVariantMap video_with_sound()
+{
+    return {{QStringLiteral("width"), 1920}, {QStringLiteral("height"), 1080},
+            {QStringLiteral("hasVideo"), true}, {QStringLiteral("hasAudio"), true}};
+}
+
+/// The dialog open on one file of ``kind``, its file read, for an ffmpeg that
+/// lacks ``missing``.
+QObject* open_on(seventhslide::test::QmlScene& scene, const QString& kind, const QVariantMap& probe,
+                 const QStringList& missing)
+{
+    QObject* dialog = convert_dialog(scene);
+    dialog->setProperty("missingEncoders", missing);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, kind),
+                                      Q_ARG(QVariant, QVariantList{one_video()})));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "setProbe", Q_ARG(QVariant, probe),
+                                      Q_ARG(QVariant, QString{})));
+    return dialog;
+}
+
+void set_format(QObject* dialog, const char* format)
+{
+    REQUIRE(QMetaObject::invokeMethod(dialog, "setFormat",
+                                      Q_ARG(QVariant, QString::fromLatin1(format))));
+}
+
+QStringList codecs(QObject* dialog, const char* function)
+{
+    QVariant out;
+    REQUIRE(QMetaObject::invokeMethod(dialog, function, Q_RETURN_ARG(QVariant, out),
+                                      Q_ARG(QVariant, dialog->property("format"))));
+    return out.toStringList();
+}
+
+QVariantMap choice_of(QObject* dialog)
+{
+    return dialog->property("choice").toMap();
+}
+
+} // namespace
+
+TEST_CASE("Convert is as it was with an ffmpeg that has every encoder", "[ui][convert]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* dialog = open_on(scene, k_kind_video, video_with_sound(), {});
+    CHECK(dialog->property("format").toString() == QStringLiteral("mp4"));
+    CHECK(dialog->property("acceptEnabled").toBool());
+    CHECK(dialog->property("refusal").toString().isEmpty());
+    CHECK(dialog->property("automaticNote").toString().isEmpty());
+    CHECK(codecs(dialog, "videoCodecs") == QStringList{"auto", "copy", "h264", "h265", "av1"});
+    CHECK(codecs(dialog, "audioCodecs")
+          == QStringList{"auto", "copy", "aac", "mp3", "opus", "alac"});
+    CHECK(choice_of(dialog).value(QStringLiteral("videoCodec")) == QStringLiteral("auto"));
+    CHECK(choice_of(dialog).value(QStringLiteral("audioCodec")) == QStringLiteral("auto"));
+    set_format(dialog, "mov");
+    CHECK_FALSE(dialog->property("soundIsLossy").toBool());
+    set_format(dialog, "mkv");
+    CHECK(dialog->property("soundIsLossy").toBool());
+    set_format(dialog, "m4a");
+    CHECK(dialog->property("soundIsLossy").toBool());
+}
+
+TEST_CASE("Convert leaves out what an ffmpeg without libx264 cannot make", "[ui][convert]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* dialog =
+        open_on(scene, k_kind_video, video_with_sound(), {"libx264", "libx265"});
+    CHECK(strings(options(dialog, "formatOptions"), k_value)
+          == QStringList{"mp4", "webm", "mov", "mkv", "mp3", "m4a", "wav", "flac", "ogg"});
+    CHECK(codecs(dialog, "videoCodecs") == QStringList{"auto", "copy", "av1"});
+    // Automatic says what it stands for, and that is what is asked for.
+    CHECK(dialog->property("automaticNote").toString() == QStringLiteral("Video codec: AV1"));
+    CHECK(choice_of(dialog).value(QStringLiteral("videoCodec")) == QStringLiteral("av1"));
+    CHECK(dialog->property("autoTitle").toString() == QStringLiteral("Sunrise (MP4, AV1).mp4"));
+    CHECK(dialog->property("acceptEnabled").toBool());
+    QVariant out;
+    REQUIRE(QMetaObject::invokeMethod(dialog, "codecOptions", Q_RETURN_ARG(QVariant, out),
+                                      Q_ARG(QVariant, QStringList({"auto", "copy", "av1"})),
+                                      Q_ARG(QVariant, QStringLiteral("av1"))));
+    CHECK(strings(out.toList(), k_label) == QStringList{"Automatic (AV1)", "Keep as is", "AV1"});
+    set_format(dialog, "mov");
+    CHECK(codecs(dialog, "videoCodecs") == QStringList{"auto", "copy", "prores"});
+    CHECK(dialog->property("automaticNote").toString().isEmpty());
+
+    // A codec chosen, and one kept as it is.
+    set_format(dialog, "mkv");
+    dialog->setProperty("videoCodec", QStringLiteral("copy"));
+    CHECK(choice_of(dialog).value(QStringLiteral("videoCodec")) == QStringLiteral("copy"));
+    CHECK(dialog->property("acceptEnabled").toBool());
+    // One that is not offered, however it was chosen, is not asked for.
+    dialog->setProperty("videoCodec", QStringLiteral("h264"));
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    dialog->setProperty("format", QStringLiteral("avi"));
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+}
+
+TEST_CASE("Convert starts on a format that can be made", "[ui][convert]")
+{
+    seventhslide::test::QmlScene scene;
+    const QString format = QStringLiteral("format");
+    {
+        // Nothing MP4 holds, nor MP3, nor WebM's sound.
+        QObject* dialog = open_on(scene, k_kind_video, video_with_sound(),
+                                  {"libx264", "libx265", "libsvtav1", "libmp3lame", "libopus",
+                                   "libvorbis"});
+        CHECK(strings(options(dialog, "formatOptions"), k_value)
+              == QStringList{"mov", "mkv", "m4a", "wav", "flac"});
+        CHECK(dialog->property("format").toString() == QStringLiteral("mov"));
+        CHECK(dialog->property("acceptEnabled").toBool());
+        // With no sound to make, WebM can be.
+        QVariantMap silent = video_with_sound();
+        silent[QStringLiteral("hasAudio")] = false;
+        REQUIRE(QMetaObject::invokeMethod(dialog, "setProbe", Q_ARG(QVariant, silent),
+                                          Q_ARG(QVariant, QString{})));
+        CHECK(strings(options(dialog, "formatOptions"), k_value)
+              == QStringList{"webm", "mov", "mkv"});
+        set_format(dialog, "webm");
+        CHECK(dialog->property("acceptEnabled").toBool());
+    }
+    {
+        QObject* dialog = open_on(scene, QStringLiteral("audio"),
+                                  {{QStringLiteral("hasAudio"), true}}, {"libmp3lame", "aac"});
+        CHECK(dialog->property("format").toString() == QStringLiteral("m4a"));
+        CHECK(choice_of(dialog).value(QStringLiteral("codec")) == QStringLiteral("alac"));
+        CHECK(dialog->property("automaticNote").toString()
+              == QStringLiteral("Codec: ALAC, lossless"));
+        // Lossless, so no bit rate to choose.
+        CHECK_FALSE(dialog->property("soundIsLossy").toBool());
+    }
+    QObject* dialog =
+        open_on(scene, QStringLiteral("image"), {{QStringLiteral("hasVideo"), true}}, {"mjpeg"});
+    CHECK(strings(options(dialog, "formatOptions"), k_value) == QStringList{"png", "webp"});
+    CHECK(dialog->property("format").toString() == QStringLiteral("png"));
+    CHECK(dialog->property("acceptEnabled").toBool());
+}
+
+TEST_CASE("Convert waits for ffmpeg's encoders, then drops what cannot be made", "[ui][convert]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* dialog = convert_dialog(scene);
+    dialog->setProperty("readingEncoders", true);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, k_kind_video),
+                                      Q_ARG(QVariant, QVariantList{one_video()})));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "setProbe", Q_ARG(QVariant, video_with_sound()),
+                                      Q_ARG(QVariant, QString{})));
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    CHECK(dialog->property("format").toString() == QStringLiteral("mp4"));
+    dialog->setProperty("videoCodec", QStringLiteral("h264"));
+    dialog->setProperty("missingEncoders", QStringList{"libx264"});
+    CHECK(dialog->property("videoCodec").toString() == QStringLiteral("h264"));
+    dialog->setProperty("readingEncoders", false);
+    CHECK(dialog->property("videoCodec").toString() == QStringLiteral("auto"));
+    CHECK(choice_of(dialog).value(QStringLiteral("videoCodec")) == QStringLiteral("h265"));
+    CHECK(dialog->property("acceptEnabled").toBool());
+
+    // Another answer while it is open.
+    dialog->setProperty("missingEncoders", QStringList{"libx264", "libx265", "libsvtav1"});
+    CHECK(dialog->property("format").toString() == QStringLiteral("webm"));
+    CHECK(dialog->property("acceptEnabled").toBool());
+}
+
+TEST_CASE("Convert says why when nothing can be made", "[ui][convert]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* dialog = open_on(scene, QStringLiteral("image"), {{QStringLiteral("hasVideo"), true}},
+                              {"mjpeg", "png", "libwebp"});
+    CHECK(options(dialog, "formatOptions").isEmpty());
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    CHECK(dialog->property("refusal").toString().contains(QStringLiteral("no encoder")));
+
+    // Several files, the first not read: there is no card to say why.
+    dialog->setProperty("encodersError", QStringLiteral("ffmpeg was not found."));
+    dialog->setProperty("probeError", QStringLiteral("ffprobe was not found."));
+    CHECK(dialog->property("refusal").toString().isEmpty());
+    dialog->setProperty("sources", QVariantList{one_video(), one_video()});
+    CHECK(dialog->property("refusal").toString() == QStringLiteral("ffmpeg was not found."));
+    dialog->setProperty("sources", QVariantList{one_video()});
+    dialog->setProperty("probeError", QString{});
+    dialog->setProperty("encodersError", QString{});
+
+    // An ffmpeg that could not be asked.
+    dialog->setProperty("missingEncoders", QStringList{});
+    CHECK(dialog->property("acceptEnabled").toBool());
+    dialog->setProperty("encodersError", QStringLiteral("ffmpeg did not say what it can make."));
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    CHECK(dialog->property("refusal").toString()
+          == QStringLiteral("ffmpeg did not say what it can make."));
+}

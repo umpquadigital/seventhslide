@@ -51,7 +51,7 @@ struct MediaProbe {
 
 /// A codec as people call it, from ffmpeg's name for it: ``h264`` is
 /// "H.264", ``hevc`` "H.265", ``pcm_s16le`` "PCM"; one it does not know comes
-/// back in capitals. Empty for empty.
+/// back in capitals. Empty for empty. A ``codec_key`` reads the same way.
 [[nodiscard]] std::string codec_display_name(std::string_view ffmpeg_name);
 
 /// A container as people call it, from a file's extension (``.mp4``,
@@ -198,6 +198,73 @@ inline constexpr std::array<VideoCodec, 7> k_video_codecs = {
 inline constexpr std::array<AudioCodec, 9> k_audio_codecs = {
     AudioCodec::Auto, AudioCodec::Copy, AudioCodec::Aac,  AudioCodec::Mp3, AudioCodec::Opus,
     AudioCodec::Vorbis, AudioCodec::Flac, AudioCodec::Pcm, AudioCodec::Alac};
+
+// What the ffmpeg found can make. Each codec, and each image format, is made
+// by one encoder, which a build of ffmpeg may lack (Fedora's has no libx264
+// or libx265); ffmpeg lists those it has. Only Copy needs none.
+
+/// The encoders Convert uses that an ffmpeg lacks. Empty for one that has
+/// them all, and so where everything is offered: before ffmpeg was asked,
+/// too.
+using MissingEncoders = std::vector<std::string>;
+
+/// ffmpeg's arguments to list its encoders on stdout, for ``missing_encoders``.
+[[nodiscard]] std::vector<std::string> encoders_args();
+
+/// What ``listing`` (what ``encoders_args`` made ffmpeg print) lacks. Nullopt
+/// when it lists no encoder: it is not ffmpeg's list. An encoder listed is
+/// taken to work: those Convert uses are software, built in, and not the
+/// stand-ins a build may have for others (libopenh264) or for hardware.
+[[nodiscard]] std::optional<MissingEncoders> missing_encoders(std::string_view listing);
+
+/// What ``codec`` is made as in ``format``: itself, except Auto where the
+/// format's own has no encoder, which is the first codec in menu order that
+/// the format holds and that has one. Auto still, when none has.
+[[nodiscard]] VideoCodec made_codec(VideoFormat format, VideoCodec codec,
+                                    const MissingEncoders& missing);
+[[nodiscard]] AudioCodec made_codec(VideoFormat format, AudioCodec codec,
+                                    const MissingEncoders& missing);
+[[nodiscard]] AudioCodec made_codec(AudioFormat format, AudioCodec codec,
+                                    const MissingEncoders& missing);
+/// ``choice`` with each of its codecs as ``made_codec`` says.
+[[nodiscard]] ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing);
+
+/// The codecs to offer for ``format``, in menu order: those it holds that
+/// have an encoder, Auto when there is one of those, and Copy.
+[[nodiscard]] std::vector<VideoCodec> offered_video_codecs(VideoFormat format,
+                                                           const MissingEncoders& missing);
+[[nodiscard]] std::vector<AudioCodec> offered_audio_codecs(VideoFormat format,
+                                                           const MissingEncoders& missing);
+[[nodiscard]] std::vector<AudioCodec> offered_audio_codecs(AudioFormat format,
+                                                           const MissingEncoders& missing);
+
+/// Whether ``format`` is worth offering: a codec it holds can be made, for a
+/// video both of the picture and of the sound, unless the source is
+/// ``silent`` (known to have none). Copy does not count: whether the source's
+/// own codec fits is not known until ffmpeg tries.
+[[nodiscard]] bool format_offered(VideoFormat format, const MissingEncoders& missing, bool silent);
+[[nodiscard]] bool format_offered(AudioFormat format, const MissingEncoders& missing);
+[[nodiscard]] bool format_offered(ImageFormat format, const MissingEncoders& missing);
+
+/// What a conversion needs of ffmpeg: "H.264", and its encoder ``libx264``.
+struct NeededEncoder {
+    std::string label;
+    std::string encoder;
+
+    [[nodiscard]] bool operator==(const NeededEncoder&) const = default;
+};
+
+/// What ``choice`` needs, for ``source``, that is ``missing``. A source with
+/// no sound needs no sound encoder.
+[[nodiscard]] std::vector<NeededEncoder> unmet_encoders(const ConvertChoice& choice,
+                                                        const MediaProbe& source,
+                                                        const MissingEncoders& missing);
+
+/// What ``choice`` needs that ffmpeg, having run and failed, says it does not
+/// know; nullopt when it failed for another reason.
+[[nodiscard]] std::optional<NeededEncoder> refused_encoder(const ConvertChoice& choice,
+                                                           const MediaProbe& source,
+                                                           std::string_view ffmpeg_error);
 
 /// Whether ``kind``'s ``format`` key is a sound format (a video converted to
 /// one becomes a sound file).
