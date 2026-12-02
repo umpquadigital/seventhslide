@@ -1663,12 +1663,17 @@ QString SlideEditSession::copy_background_into(std::string output_id,
         return tr("Background themes cannot be copied here.");
     }
     const auto opened = opened_;
-    // Set when the copy fails at once (a theme that is gone), for the caller;
-    // a copy that lands later reports through errorOccurred alone.
-    auto failed = std::make_shared<QString>();
+    // A copy that fails at once (a theme that is gone) is the caller's to
+    // report, through the return; one that fails later reports through
+    // errorOccurred, once this call has returned.
+    struct Outcome {
+        QString failed;
+        bool returned = false;
+    };
+    auto outcome = std::make_shared<Outcome>();
     bg_copier_->copy(output_id, theme_id, documents_.freeform_media_owner(item_id_),
                      [this, opened, slide = std::move(slide_id),
-                      failed](std::optional<freeform::BackgroundCopy> copied, QString error) {
+                      outcome](std::optional<freeform::BackgroundCopy> copied, QString error) {
                          if (opened != opened_ || !freeform_mode()) {
                              return;  // the editor has moved on
                          }
@@ -1679,12 +1684,17 @@ QString SlideEditSession::copy_background_into(std::string output_id,
                                  (void)apply(result);
                              }
                          }
-                         if (!error.isEmpty()) {
-                             *failed = error;
+                         if (error.isEmpty()) {
+                             return;
+                         }
+                         if (outcome->returned) {
                              emit errorOccurred(error);
+                         } else {
+                             outcome->failed = std::move(error);
                          }
                      });
-    return *failed;
+    outcome->returned = true;
+    return outcome->failed;
 }
 
 void SlideEditSession::close_document()
