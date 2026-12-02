@@ -116,17 +116,12 @@ export function renderAdvance() {
   if (stop) stop.checked = !!adv.stopAtDividers;
 }
 
+/* Only the setting the operator changed: the server keeps every one left
+   out, so a change made meanwhile on the console is not written back. */
 function patchAdvance(fields) {
   const id = focusedStackId();
-  const cur = advanceFor(id);
-  if (!cur) return;
-  send('setAutoAdvance', Object.assign({ stackId: id }, {
-    enabled: cur.enabled,
-    intervalSec: cur.intervalSec,
-    loop: cur.loop,
-    through: cur.through,
-    stopAtDividers: cur.stopAtDividers,
-  }, fields));
+  if (!advanceFor(id)) return;
+  send('setAutoAdvance', Object.assign({ stackId: id }, fields));
 }
 
 /* Next or previous (``dir``) through what is live. On lines, the line it
