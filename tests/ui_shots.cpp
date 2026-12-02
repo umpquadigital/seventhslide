@@ -468,8 +468,8 @@ qint64 add_season_services(SessionFacade& facade)
     const auto add = [library](const char* name, const char* at, const QStringList& tags) {
         const qint64 id = library->createService(QString::fromUtf8(name));
         REQUIRE(id > 0);
-        REQUIRE(library->setServiceDateTime(id, QString::fromLatin1(at)).isEmpty());
-        REQUIRE(library->setServiceTags(id, tags).isEmpty());
+        REQUIRE(library->updateService(id, {{QStringLiteral("at"), QString::fromLatin1(at)}}).isEmpty());
+        REQUIRE(library->updateService(id, {{QStringLiteral("tags"), tags}}).isEmpty());
         return id;
     };
     const qint64 christmas = add("Christmas Eve Candlelight", "2030-12-24T19:00:00",
@@ -1048,7 +1048,7 @@ std::vector<Scene> scenes()
                          "Young Adults"};
                      const qint64 id = library->createService(QStringLiteral("Everything Sabbath"));
                      REQUIRE(id > 0);
-                     REQUIRE(library->setServiceTags(id, names).isEmpty());
+                     REQUIRE(library->updateService(id, {{QStringLiteral("tags"), names}}).isEmpty());
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
                      call(dialog, "toggleTagMenu");
@@ -1068,7 +1068,7 @@ std::vector<Scene> scenes()
                          "Young Adults"};
                      const qint64 id = library->createService(QStringLiteral("Everything Sabbath"));
                      REQUIRE(id > 0);
-                     REQUIRE(library->setServiceTags(id, names).isEmpty());
+                     REQUIRE(library->updateService(id, {{QStringLiteral("tags"), names}}).isEmpty());
                      QObject* dialog = component(ui, "ServicePickerDialog");
                      call(dialog, "show");
                      QObject* state = seventhslide::test::qml_object(dialog, "ServicesState");
@@ -1110,8 +1110,7 @@ std::vector<Scene> scenes()
     // Its General page at its foot: the service's own audio fades, one set.
     s.push_back({"service_settings_audio", [](F& facade, OperatorUi& ui, const L& lib) {
                      REQUIRE(facade.library()
-                                 ->setServiceAudioFades(lib.service,
-                                                        {{QStringLiteral("fade_in_ms"), 1000}})
+                                 ->updateService(lib.service, {{QStringLiteral("audioFades"), QVariantMap{{QStringLiteral("fade_in_ms"), 1000}}}})
                                  .isEmpty());
                      call(component(ui, "ServiceSettingsDialog"), "openDialog", QString());
                      Shooter::settle(*ui.window());

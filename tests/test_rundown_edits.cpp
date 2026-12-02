@@ -143,7 +143,7 @@ TEST_CASE("Rundown edits leave the live item where it is", "[app][rundown]")
     }
     SECTION("service theme overrides")
     {
-        REQUIRE(facade.library()->setServiceThemeMap(facade.openServiceId(), QVariantMap{}).isEmpty());
+        REQUIRE(facade.library()->updateService(facade.openServiceId(), {{QStringLiteral("themeMap"), QVariantMap{}}}).isEmpty());
         s.require_alpha_still_live(0);
     }
     SECTION("editing a different song item")

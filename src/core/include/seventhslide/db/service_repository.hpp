@@ -18,6 +18,11 @@ namespace seventhslide::db {
 [[nodiscard]] nlohmann::json song_to_service_snapshot(const model::Song& song,
                                                       bool user_modified = false);
 
+/// ``text`` as a service is held at (local ``yyyy-MM-ddTHH:mm:ss``), read as
+/// that, as ISO 8601 or as ``yyyy-MM-dd HH:mm:ss``, spaces round it aside:
+/// "" for none, nullopt when it is no date and time.
+[[nodiscard]] std::optional<std::string> service_at_from_text(std::string_view text);
+
 class ServiceRepository {
 public:
     explicit ServiceRepository(Database& db) : db_(db) {}

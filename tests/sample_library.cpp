@@ -154,11 +154,11 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
 
     auto* library = facade.library();
     lib.other_service = library->createService(QStringLiteral("Good Friday"));
-    REQUIRE(library->setServiceTags(lib.other_service, {QStringLiteral("Easter")}).isEmpty());
-    REQUIRE(library->setServiceDateTime(lib.other_service, QStringLiteral("2026-04-03T19:00:00"))
+    REQUIRE(library->updateService(lib.other_service, {{QStringLiteral("tags"), QStringList{QStringLiteral("Easter")}}}).isEmpty());
+    REQUIRE(library->updateService(lib.other_service, {{QStringLiteral("at"), QStringLiteral("2026-04-03T19:00:00")}})
                 .isEmpty());
     lib.service = library->createService(QStringLiteral("Sunday Service"));
-    REQUIRE(library->setServiceDateTime(lib.service, QStringLiteral("2026-03-01T10:30:00"))
+    REQUIRE(library->updateService(lib.service, {{QStringLiteral("at"), QStringLiteral("2026-03-01T10:30:00")}})
                 .isEmpty());
     REQUIRE(library->addSongToService(lib.first_song));
     REQUIRE(library->addSongToService(lib.first_song + 1));

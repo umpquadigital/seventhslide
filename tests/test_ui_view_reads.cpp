@@ -1817,6 +1817,38 @@ TEST_CASE("Services: New on a library that takes no change says why, once", "[ui
     CHECK(state->property("selectedId").toLongLong() < 0);
 }
 
+TEST_CASE("Service Settings: a change that cannot be kept whole keeps none of it",
+          "[ui][services]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    OperatorUi ui(facade);
+    QObject* settings = ui.find_component("ServiceSettingsDialog");
+    REQUIRE(settings != nullptr);
+    QObject* general = qml_object(settings, "ServiceGeneralState");
+    REQUIRE(general != nullptr);
+    const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
+    const auto name_before = stored().name;
+
+    call(settings, "openFor", QVariant::fromValue<qint64>(lib.other_service), false);
+    QTest::qWait(30);
+    REQUIRE(general->setProperty("draftName", QStringLiteral("Renamed")));
+    REQUIRE(settings->setProperty("themeMap", QVariantMap{{QStringLiteral("elsewhere"), QVariantMap{}}}));
+    // The themes cannot be written (the disk full by then).
+    facade.open_library().database()->exec(
+        "CREATE TEMP TRIGGER refuse BEFORE UPDATE OF theme_map ON services "
+        "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    call(settings, "save");
+    CHECK(settings->property("open").toBool());
+    CHECK_FALSE(settings->property("errorText").toString().isEmpty());
+    // The title is not kept either, so Cancel loses nothing that was saved.
+    CHECK(stored().name == name_before);
+    CHECK(call(settings, "hasChanges").toBool());
+}
+
 TEST_CASE("Settings > Stacks keeps a name being typed when the list changes under it", "[ui][settings]")
 {
     seventhslide::test::ensure_qt_application();

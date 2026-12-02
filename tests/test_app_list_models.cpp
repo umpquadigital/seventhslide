@@ -678,7 +678,7 @@ TEST_CASE("Service list snapshots carry every role by its QML name", "[app][serv
     REQUIRE(facade.open_memory_database());
     const auto sid = facade.library()->createService(QStringLiteral("Sunday"));
     REQUIRE(sid >= 0);
-    REQUIRE(facade.library()->setServiceTags(sid, {QStringLiteral("Advent")}).isEmpty());
+    REQUIRE(facade.library()->updateService(sid, {{QStringLiteral("tags"), QStringList{QStringLiteral("Advent")}}}).isEmpty());
 
     const auto services = facade.library()->services()->snapshot();
     REQUIRE(services.size() == 1);
