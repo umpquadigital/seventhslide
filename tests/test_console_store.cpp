@@ -1,4 +1,5 @@
 #include "file_time_string.hpp"
+#include "store_file_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,6 +15,9 @@
 
 using seventhslide::library::ConsoleStore;
 using seventhslide::library::StackIds;
+using seventhslide::test::file_bytes;
+using seventhslide::test::UnreadableFile;
+using seventhslide::test::write_file_bytes;
 
 TEST_CASE("ConsoleStore keeps each library's Preview stacks apart", "[library][console]")
 {
@@ -68,7 +72,7 @@ TEST_CASE("ConsoleStore forgets the stacks a library no longer has", "[library][
     CHECK(doc.at("libraries").contains("kids"));
 }
 
-TEST_CASE("ConsoleStore reads a damaged file as empty", "[library][console]")
+TEST_CASE("ConsoleStore reads only what is a stack id", "[library][console]")
 {
     QTemporaryDir tmp;
     REQUIRE(tmp.isValid());
@@ -78,16 +82,50 @@ TEST_CASE("ConsoleStore reads a damaged file as empty", "[library][console]")
         out << R"({"version": 1, "libraries": {"default": {"preview_stacks": ["main", 7, ""]},)"
             << R"( "kids": {"preview_stacks": "main"}, "odd": 3}})";
     }
-    // What is a stack id is read, and nothing else.
     CHECK(store.preview_stacks("default") == StackIds{"main"});
     CHECK(store.preview_stacks("kids").empty());
     CHECK(store.preview_stacks("odd").empty());
-    {
-        std::ofstream out(store.file());
-        out << "{ not json";
+}
+
+TEST_CASE("A damaged console file is never written over", "[library][console]")
+{
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const ConsoleStore store(tmp.path().toStdString());
+    const std::string damaged = R"({"version": 1, "libraries": {"default": {"preview_stacks": ["ma)";
+    write_file_bytes(store.file(), damaged);
+
+    // Read, it is none; every change is refused, nothing written.
+    CHECK(store.preview_stacks("default").empty());
+    CHECK_FALSE(store.set_stack_preview("default", "main", true));
+    // Nothing to do, as it reads; but what it holds is not known.
+    CHECK_FALSE(store.set_stack_preview("default", "main", false));
+    CHECK_FALSE(store.keep_only_stacks("default", {}));
+    CHECK_FALSE(store.remove_library("default"));
+    CHECK(file_bytes(store.file()) == damaged);
+
+    // Put right, it is written again.
+    write_file_bytes(store.file(), R"({"version": 1})");
+    REQUIRE(store.set_stack_preview("default", "main", true));
+    CHECK(store.preview_stacks("default") == StackIds{"main"});
+}
+
+TEST_CASE("A console file that cannot be read is never written over", "[library][console]")
+{
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const ConsoleStore store(tmp.path().toStdString());
+    REQUIRE(store.set_stack_preview("default", "main", true));
+    const auto kept = file_bytes(store.file());
+
+    UnreadableFile locked(store.file());
+    if (!locked.unreadable()) {
+        SKIP("Every file can be read here (Windows, or root)");
     }
     CHECK(store.preview_stacks("default").empty());
-    // And the next save replaces it with a good one.
-    REQUIRE(store.set_stack_preview("default", "main", true));
+    CHECK_FALSE(store.set_stack_preview("kids", "main", true));
+    CHECK_FALSE(store.remove_library("default"));
+    locked.restore();
+    CHECK(file_bytes(store.file()) == kept);
     CHECK(store.preview_stacks("default") == StackIds{"main"});
 }

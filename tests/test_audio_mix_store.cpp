@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "store_file_helpers.hpp"
+
 #include <seventhslide/library/audio_mix_store.hpp>
 
 #include <nlohmann/json.hpp>
@@ -8,10 +10,14 @@
 
 #include <fstream>
 #include <limits>
+#include <string>
 
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
 using seventhslide::library::LibraryMix;
+using seventhslide::test::file_bytes;
+using seventhslide::test::UnreadableFile;
+using seventhslide::test::write_file_bytes;
 using nlohmann::json;
 
 namespace {
@@ -147,24 +153,63 @@ TEST_CASE("AudioMixStore forgets removed stacks, outputs and libraries", "[libra
     REQUIRE(store.remove_library("never-existed"));
 }
 
-TEST_CASE("AudioMixStore reads a damaged file as nothing kept", "[library][audio]")
+TEST_CASE("AudioMixStore writes its version", "[library][audio]")
 {
     QTemporaryDir tmp;
     REQUIRE(tmp.isValid());
     const AudioMixStore store(tmp.path().toStdString());
-    {
-        std::ofstream out(store.file());
-        out << "{ not json";
-    }
-    REQUIRE_FALSE(store.load("default").has_value());
-
-    // And the next save replaces it with a good one.
     LibraryMix mix;
     mix.outputs["out-main"] = {0.0, false, true};
     REQUIRE(store.save("default", mix));
-    REQUIRE(store.load("default") == mix);
 
     const auto doc = json::parse(std::ifstream(store.file()));
     REQUIRE(doc.at("version") == 1);
     REQUIRE(doc.at("libraries").at("default").at("outputs").at("out-main").at("listen") == true);
+}
+
+TEST_CASE("A damaged Audio Mixer file is never written over", "[library][audio]")
+{
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const AudioMixStore store(tmp.path().toStdString());
+    const std::string damaged = R"({"version": 1, "libraries": {"default": {"stacks": {"main": )";
+    write_file_bytes(store.file(), damaged);
+
+    // Read, nothing is kept; every change is refused, nothing written.
+    CHECK_FALSE(store.load("default").has_value());
+    LibraryMix mix;
+    mix.outputs["out-main"] = {0.0, false, true};
+    CHECK_FALSE(store.save("default", mix));
+    // Nothing to do, as it reads; but what it holds is not known.
+    CHECK_FALSE(store.remove_stack("default", "main"));
+    CHECK_FALSE(store.remove_output("default", "out-main"));
+    CHECK_FALSE(store.remove_library("default"));
+    CHECK(file_bytes(store.file()) == damaged);
+
+    // Put right, it is written again.
+    write_file_bytes(store.file(), R"({"version": 1})");
+    REQUIRE(store.save("default", mix));
+    CHECK(store.load("default") == mix);
+}
+
+TEST_CASE("An Audio Mixer file that cannot be read is never written over", "[library][audio]")
+{
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const AudioMixStore store(tmp.path().toStdString());
+    LibraryMix mix;
+    mix.stacks["main"] = {-6.0, false, false};
+    REQUIRE(store.save("default", mix));
+    const auto kept = file_bytes(store.file());
+
+    UnreadableFile locked(store.file());
+    if (!locked.unreadable()) {
+        SKIP("Every file can be read here (Windows, or root)");
+    }
+    CHECK_FALSE(store.load("default").has_value());
+    CHECK_FALSE(store.save("kids", mix));
+    CHECK_FALSE(store.remove_library("default"));
+    locked.restore();
+    CHECK(file_bytes(store.file()) == kept);
+    CHECK(store.load("default") == mix);
 }
