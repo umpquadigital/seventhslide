@@ -486,6 +486,40 @@ TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape w
     CHECK(w.shown("sideFillKind").toString() == QStringLiteral("picture"));
 }
 
+TEST_CASE("The sidebar names a fill's picture and a video's poster by their titles",
+          "[ui][slide-editor][import]")
+{
+    EditorWindow w;
+    w.open_freeform("Names");
+    // An item's own files are stored under names of their own.
+    const QString owner(32, QLatin1Char('a'));
+    const auto own = [&owner](const char* name) {
+        return QStringLiteral("/static/freeform_media/%1/%2").arg(owner, QString::fromLatin1(name));
+    };
+    const auto shows = [&](const char* text) {
+        QTest::qWait(0);
+        return seventhslide::test::visible_text_under(qobject_cast<QQuickItem*>(w.dialog),
+                                                      QString::fromLatin1(text))
+               != nullptr;
+    };
+    const auto imported = [&](const char* use, const QString& filename) {
+        const QVariantMap pending{{QStringLiteral("use"), QString::fromLatin1(use)},
+                                  {QStringLiteral("objectId"), w.selection().value(QStringLiteral("id"))}};
+        REQUIRE(QMetaObject::invokeMethod(w.state, "useImportedMedia", Q_ARG(QVariant, pending),
+                                          Q_ARG(QVariant, filename)));
+    };
+
+    REQUIRE(w.objects()->insert(QStringLiteral("shape"), {{QStringLiteral("shapeKind"), QStringLiteral("ellipse")}}).isEmpty());
+    imported("fill", own("1a2b3c4d-Ocean.png"));
+    REQUIRE(w.selection().value(QStringLiteral("fill_picture_file")).toString() == own("1a2b3c4d-Ocean.png"));
+    CHECK(shows("Ocean.png"));
+
+    REQUIRE(w.objects()->insert(QStringLiteral("video"), {{QStringLiteral("filename"), QStringLiteral("a.mp4")}}).isEmpty());
+    imported("poster", own("5e6f7a8b-Still.png"));
+    REQUIRE(w.selection().value(QStringLiteral("video_poster")).toString() == own("5e6f7a8b-Still.png"));
+    CHECK(shows("Still.png"));
+}
+
 // The sidebar's Change… and Choose… ask for a file from disk, not the
 // library; once imported it lands on the object it was chosen for. A
 // Freeform picture's Change… changes that picture, adding none.
