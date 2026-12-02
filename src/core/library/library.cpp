@@ -17,6 +17,20 @@ namespace fs = std::filesystem;
 
 constexpr int k_registry_version = 1;
 
+/// What ids for a library called ``name`` start from: its slug, or
+/// "library" when nothing of it is left.
+[[nodiscard]] std::string id_slug(std::string_view name)
+{
+    auto slug = slugify(name);
+    return slug.empty() ? std::string{"library"} : slug;
+}
+
+/// The ``n``th id to try for ``slug`` (from 1): ``slug``, ``slug-2``, ...
+[[nodiscard]] std::string nth_id(const std::string& slug, int n)
+{
+    return n == 1 ? slug : slug + "-" + std::to_string(n);
+}
+
 [[nodiscard]] fs::path normalized(const fs::path& p)
 {
     std::error_code ec;
@@ -285,20 +299,13 @@ bool LibraryRegistry::id_taken(std::string_view id) const
 
 std::string LibraryRegistry::unique_id(std::string_view base) const
 {
-    std::string slug = slugify(base);
-    if (slug.empty()) {
-        slug = "library";
-    }
-    if (!id_taken(slug)) {
-        return slug;
-    }
-    for (int n = 2; n < 10000; ++n) {
-        std::string candidate = slug + "-" + std::to_string(n);
+    const auto slug = id_slug(base);
+    for (int n = 1;; ++n) {
+        auto candidate = nth_id(slug, n);
         if (!id_taken(candidate)) {
             return candidate;
         }
     }
-    return slug + "-x";
 }
 
 bool LibraryRegistry::root_taken(const fs::path& root) const
@@ -355,12 +362,28 @@ LibraryResult LibraryRegistry::create(std::string_view name)
     if (clean.empty()) {
         return LibraryResult::failure("Library name cannot be empty");
     }
-    const auto id = unique_id(clean);
-    const auto root = data_dir_ / std::string{k_libraries_dirname} / id;
-    if (root_taken(root)) {
-        return LibraryResult::failure("That folder is already a library");
+    // Never a folder that is there: one a library removed from the list left
+    // behind holds that library's database, which "Add existing library"
+    // takes back on purpose.
+    const auto slug = id_slug(clean);
+    const auto parent = data_dir_ / std::string{k_libraries_dirname};
+    for (int n = 1;; ++n) {
+        auto id = nth_id(slug, n);
+        auto root = parent / id;
+        if (id_taken(id) || root_taken(root)) {
+            continue;
+        }
+        std::error_code ec;
+        // A link to nowhere is there too.
+        const auto there = fs::symlink_status(root, ec);
+        if (!fs::status_known(there)) {
+            return LibraryResult::failure("Could not create " + root.string() + ": "
+                                          + parent.string() + " cannot be looked in");
+        }
+        if (!fs::exists(there)) {
+            return add_entry(LibraryEntry{std::move(id), clean, std::move(root)}, "Could not create");
+        }
     }
-    return add_entry(LibraryEntry{id, clean, root}, "Could not create");
 }
 
 LibraryResult LibraryRegistry::attach(const fs::path& root, std::string_view name)
