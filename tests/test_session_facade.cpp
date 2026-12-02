@@ -566,15 +566,39 @@ TEST_CASE("A read-only library's profile is not captured, and nothing is reporte
 
     facade.set_read_only(true);
     REQUIRE(facade.readOnly());
-    facade.profiles()->capture_active_profile();
-    CHECK(facade.open_library().last_error().isEmpty());
+    CHECK(facade.profiles()->capture_active_profile().isEmpty());
     CHECK(repo->get(active)->data == stored);
 
     // Writable again, the same capture writes it.
     facade.set_read_only(false);
-    facade.profiles()->capture_active_profile();
-    CHECK(facade.open_library().last_error().isEmpty());
+    CHECK(facade.profiles()->capture_active_profile().isEmpty());
     CHECK(repo->get(active)->data["songs"][std::to_string(sid)]["main"]["song"]["theme"] == "t1");
+}
+
+TEST_CASE("A profile that cannot be captured as the library closes is reported on its own",
+          "[app][library]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    // A song with a theme of its own, so the capture has something to write;
+    // and a library that refuses the write.
+    Song song;
+    song.title = "Amazing Grace";
+    song.lyrics = "[V1]\nline";
+    song.theme_map = {{"main", {{"song", {{"theme", "t1"}}}}}};
+    (void)facade.song_repo()->insert(song);
+    auto* db = facade.open_library().database();
+    REQUIRE(db != nullptr);
+    db->exec("CREATE TEMP TRIGGER refuse BEFORE UPDATE ON style_profiles "
+             "BEGIN SELECT RAISE(ABORT, 'refused'); END");
+    QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
+
+    static_cast<seventhslide::app::ILibrarySwitcher&>(facade).close_library();
+    CHECK(errors.count() == 1);
+    // The library closed as asked; nothing failed to open.
+    CHECK(facade.databaseError().isEmpty());
 }
 
 TEST_CASE("A library this computer only views opens read-only, and nothing is put right in it",

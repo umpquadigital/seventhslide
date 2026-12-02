@@ -35,8 +35,9 @@ public:
     [[nodiscard]] QString activeProfileName() const;
     /// Write the live assignments back into the active profile (done on quit,
     /// and before the library closes). Nothing is written to a read-only
-    /// library (``OpenLibrary::read_only``).
-    void capture_active_profile();
+    /// library (``OpenLibrary::read_only``). Returns why the write failed,
+    /// empty when it did not; a failure never stops the quit or the close.
+    [[nodiscard]] QString capture_active_profile();
     /// Capture the live assignments into the current profile, then apply ``id``.
     /// Empty return = ok, as for every mutator here.
     Q_INVOKABLE [[nodiscard]] QString activateProfile(qint64 id);

@@ -163,7 +163,7 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
 
     // The active style profile mirrors the live tables; the app flushes it
     // on exit, and opening the library applies it.
-    facade.profiles()->capture_active_profile();
+    REQUIRE(facade.profiles()->capture_active_profile().isEmpty());
 
     const auto& outputs = facade.session().outputs();
     REQUIRE_FALSE(outputs.empty());

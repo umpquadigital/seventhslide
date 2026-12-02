@@ -1889,7 +1889,7 @@ TEST_CASE("A viewer started again with the library it views open writes nothing 
     REQUIRE(unsent() == 0);
 
     // The stage display quits as SeventhSlide does, and starts again.
-    stage.facade.profiles()->capture_active_profile();
+    REQUIRE(stage.facade.profiles()->capture_active_profile().isEmpty());
     stage.sync.reset();
     static_cast<seventhslide::app::ILibrarySwitcher&>(stage.facade).close_library();
     SessionFacade again;
