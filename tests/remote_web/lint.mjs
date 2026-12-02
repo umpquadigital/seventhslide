@@ -1,7 +1,8 @@
 // What CTest runs as remote_web_lint (tests/CMakeLists.txt): that every
 // remote command is answered for (commands.mjs), every glyph the client
-// draws exists (glyphs.mjs) and its markup, stylesheets and modules agree
-// (markup.mjs), then ESLint over the
+// draws exists (glyphs.mjs), its markup, stylesheets and modules agree
+// (markup.mjs) and every picture width it asks for is served (thumbs.mjs),
+// then ESLint over the
 // bundled client and these tests, or a skip when it is not installed here.
 // Above all ESLint finds a name used and never declared or imported, which
 // the browser would report only when that line runs.
@@ -16,13 +17,14 @@ import { fileURLToPath } from 'node:url';
 import { checkCommands } from './commands.mjs';
 import { checkGlyphs } from './glyphs.mjs';
 import { checkMarkup } from './markup.mjs';
+import { checkThumbs } from './thumbs.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const top = path.resolve(here, '..', '..');
 const SKIP = 77;  // CTest's SKIP_RETURN_CODE for this test
 
 // Needs nothing installed, so it runs where ESLint would be skipped.
-const problems = [...checkCommands(), ...checkGlyphs(), ...checkMarkup()];
+const problems = [...checkCommands(), ...checkGlyphs(), ...checkMarkup(), ...checkThumbs()];
 if (problems.length) {
   for (const p of problems) console.error(p);
   process.exit(1);

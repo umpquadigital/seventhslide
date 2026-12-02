@@ -38,7 +38,9 @@ without anything installed, it checks what no browser reports at all:
   client does not send;
 - `glyphs.mjs`: every glyph the client names is in `src/app/glyphs.cpp`;
 - `markup.mjs`: every class a stylesheet styles is used, and every id a
-  module looks up exists.
+  module looks up exists;
+- `thumbs.mjs`: every picture width a module asks for (`w=`) is one
+  `src/remote/remote_thumbs.cpp` serves.
 
 A failed test keeps a trace, a screenshot and the app's log under
 `test-results/`; `npx playwright show-trace <trace.zip>` replays it.
