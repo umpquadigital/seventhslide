@@ -27,6 +27,8 @@ SKIPPED = {"src/ui/Style.qml", "src/ui/controls/ColorPicker.qml"}
 ALLOWED = {
     ("src/ui/editors/slide/RibbonGallery.qml", '"fade_through_black" ? "black"'):
         "the card shows the transition's own black, which no theme changes",
+    ("src/ui/controls/RoundedImage.qml", 'color: "black"'):
+        "the mask's shape is all it gives, never seen: any opaque colour",
 }
 
 # The SVG colour names QML takes, but transparent.

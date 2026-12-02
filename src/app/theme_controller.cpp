@@ -14,6 +14,7 @@
 #include "element_draft_source.hpp"
 #include "theme_thumb_cache.hpp"
 
+#include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/model/content_kind.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -767,8 +768,7 @@ QStringList ThemeController::normalizeTags(const QVariant& raw) const
 
 QVariantList ThemeController::songChangeLooks(const QString& outputName,
                                               const QVariantMap& chips,
-                                              const QStringList& order,
-                                              bool fromService) const
+                                              const QStringList& order) const
 {
     const auto* oc = find_output(outputName);
     const auto needs = theme::theme_needs(model::ContentKind::Song);
@@ -783,7 +783,6 @@ QVariantList ThemeController::songChangeLooks(const QString& outputName,
     // the order with its chip's picks, Previous settled, for the content tier.
     theme::ThemeSelection selection;
     selection.kind = model::ContentKind::Song;
-    selection.from_service = fromService;
     selection.service_themes = session_.service_themes();
     selection.theme_priority = session_.theme_priority();
     const auto runs = theme::theme_runs(theme::chip_maps_from_json(to_json(QVariant(chips))),
@@ -1019,6 +1018,12 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
                 scene::build_theme_draft_frame(*draft, context, width, height, name,
                                                &previews->measurer()),
                 paint_size, checkerboard, *previews);
+            if (!checkerboard) {
+                // A look is over the default fill, as an output shows where
+                // nothing is drawn: one with no background reads the same
+                // here, on screen and from the disk cache's JPEG.
+                still.letterbox = QColor(QLatin1StringView(layout::k_default_fill_color));
+            }
             still.now = theme_thumb_clock_time();
             if (pictures) {
                 still.cache = pictures.get();

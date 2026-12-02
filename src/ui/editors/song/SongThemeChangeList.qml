@@ -42,7 +42,7 @@ WellPane {
         if (!themes || themes.libraryRevision < 0 || !listPane.outputName.length)
             return []
         return themes.songChangeLooks(listPane.outputName, listPane.dialog.chipMapsAsEdited(),
-                                      listPane.dialog.orderChips, !listPane.dialog.libraryMode)
+                                      listPane.dialog.orderChips)
     }
 
     title: qsTr("Changes")
@@ -85,8 +85,10 @@ WellPane {
         /// for the longest name.
         readonly property int minCardW: Math.max(120, Math.ceil(longestName.advanceWidth)
                                                       + 2 * cards.namePad + 2)
+        /// Each column is a card and the gap after it, so a card is
+        /// ``cellWidth - gap``, never less than ``minCardW``.
         readonly property int columns: Math.max(1, Math.floor((cards.width - cards.leftMargin
-                                                               - cards.rightMargin + cards.gap)
+                                                               - cards.rightMargin)
                                                               / (cards.minCardW + cards.gap)))
         readonly property int footerH: 30
 
@@ -103,6 +105,9 @@ WellPane {
         cellHeight: Math.round((cards.cellWidth - cards.gap) * 9 / 16) + cards.footerH + cards.gap
         model: listPane.dialog.themeChipList
         ScrollBar.vertical: AppScrollBar {}
+        // The list is made anew whenever the order changes, which puts the
+        // view back at the top: the picked card is brought back into view.
+        onModelChanged: listPane.showPicked()
 
         delegate: Item {
             id: cell

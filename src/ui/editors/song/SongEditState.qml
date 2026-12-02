@@ -545,6 +545,18 @@ QtObject {
         state.syncThemeMapFromChip(codes.indexOf(cur) >= 0 ? cur : codes[0])
     }
 
+    /// After the order changed under the pick: while the well shows the
+    /// theme changes, the order's pick is the picked change, so the strip and
+    /// the well agree; with no change left, the well shows the verses again.
+    function followThemePick() {
+        if (!state.themeChipOpen)
+            return
+        if (state.selectedThemePlace >= 0)
+            state.selectedOrderIndex = state.selectedThemePlace
+        else
+            state.themeChipOpen = false
+    }
+
     /// Credit author ``index`` with ``type`` (``words``, ``music``, ...), or
     /// take the credit away: credits are a set, so one person can be words
     /// *and* arrangement. The author is picked too.
@@ -928,15 +940,20 @@ QtObject {
         return "a" + n
     }
 
+    /// Add ``code`` at the end of the order and pick it there: a change
+    /// added shows the theme changes (addThemeChip), anything else the verses.
     function insertOrderChip(code) {
         const next = state.orderChips.slice()
         next.push(code)
         state.orderChips = next
         state.selectedOrderIndex = next.length - 1
+        state.themeChipOpen = false
         state.orderChipAdded()
     }
 
-    function selectOrderChip(index, opts) {
+    /// Pick chip ``index`` in the order: a theme change shows the theme
+    /// changes in the well with it picked, a verse the verses with it picked.
+    function selectOrderChip(index) {
         if (index < 0 || index >= state.orderChips.length)
             return
         const code = String(state.orderChips[index] || "")
@@ -954,8 +971,6 @@ QtObject {
         if (vi >= 0)
             state.selectVerse(vi)
         state.selectedOrderIndex = index
-        if (!(opts && opts.stayOnLyrics))
-            state.tab = "lyrics"
     }
 
     function findVerseIndexByCode(code) {
@@ -965,17 +980,6 @@ QtObject {
                 return i
         }
         return -1
-    }
-
-    function chipsAfterTheme(index) {
-        const out = []
-        for (let i = index + 1; i < state.orderChips.length; ++i) {
-            const c = String(state.orderChips[i] || "")
-            if (SongText.isThemeCode(c))
-                break
-            out.push(c)
-        }
-        return out
     }
 
     function commitDraft() {
@@ -1152,19 +1156,25 @@ QtObject {
         const next = state.orderChips.slice()
         next.splice(index, 1)
         state.orderChips = next
-        if (SongText.isThemeCode(code)) {
-            const maps = Object.assign({}, state.chipMaps)
-            delete maps[code]
-            state.chipMaps = maps
-            if (String(state.selectedThemeCode || "").toUpperCase() === code)
-                state.ensureThemeChip()
-        }
         if (state.selectedOrderIndex === index)
             state.selectedOrderIndex = Math.min(index, next.length - 1)
         else if (state.selectedOrderIndex > index)
             state.selectedOrderIndex -= 1
         if (state.selectedThemeIndex > index)
             state.selectedThemeIndex -= 1
+        if (SongText.isThemeCode(code)) {
+            // Its picks go with its last place in the order: a chip that
+            // still plays elsewhere keeps them.
+            const stillPlays = next.some(function (c) { return String(c || "").toUpperCase() === code })
+            if (!stillPlays) {
+                const maps = Object.assign({}, state.chipMaps)
+                delete maps[code]
+                state.chipMaps = maps
+            }
+            if (String(state.selectedThemeCode || "").toUpperCase() === code)
+                state.ensureThemeChip()
+        }
+        state.followThemePick()
     }
 
     function selectArrangement(id) {
@@ -1185,6 +1195,7 @@ QtObject {
         state.selectedThemeIndex = -1
         state.themeMapEditor.themeMap = {}
         state.ensureThemeChip()
+        state.followThemePick()
     }
 
     function beginNewArrangement() {
@@ -1270,18 +1281,7 @@ QtObject {
         state.selectedThemeIndex = -1
         state.themeMapEditor.themeMap = {}
         state.ensureThemeChip()
-    }
-
-    function removeSelectedThemeChip() {
-        const code = String(state.selectedThemeCode || "").toUpperCase()
-        if (!SongText.isThemeCode(code))
-            return
-        for (let i = 0; i < state.orderChips.length; ++i) {
-            if (String(state.orderChips[i] || "").toUpperCase() === code) {
-                state.removeOrderChip(i)
-                return
-            }
-        }
+        state.followThemePick()
     }
 
     function addVerse() {

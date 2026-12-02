@@ -117,15 +117,15 @@ public:
     /// The chip's picks in ``chips`` (``{TH1: {<output id>: picks}}``) are
     /// settled as the outputs settle them (``theme::theme_runs`` and
     /// ``theme::resolve_theme_ids``): Previous from the change before, then the
-    /// theme priority, with the open service's picks for a song played from
-    /// it (``fromService``). An id is "" where nothing is picked at all, which
+    /// theme priority, with the open service's picks (which a song plays
+    /// with whether it is played from the service or the library). An id is
+    /// "" where nothing is picked at all, which
     /// the output paints as the stock design and default fill. ``url`` is the
     /// pair's picture (``image://themepreview/look/...``). Nothing for an
     /// output that is not there.
     Q_INVOKABLE QVariantList songChangeLooks(const QString& outputName,
                                              const QVariantMap& chips,
-                                             const QStringList& order,
-                                             bool fromService) const;
+                                             const QStringList& order) const;
 
     // For C++ alone (the slide editor, and tests): QML does not call these.
 

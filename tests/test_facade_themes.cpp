@@ -614,7 +614,7 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     const QStringList order{QStringLiteral("V1"), QStringLiteral("TH1"), QStringLiteral("V1"),
                             QStringLiteral("TH2"), QStringLiteral("C1"), QStringLiteral("TH3"),
                             QStringLiteral("C1")};
-    const QVariantList looks = themes->songChangeLooks(main, chips, order, false);
+    const QVariantList looks = themes->songChangeLooks(main, chips, order);
     REQUIRE(looks.size() == 3);
     const auto ids = [&](int i) {
         const auto look = looks.at(i).toMap();
@@ -639,18 +639,24 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
 
     // A change picking nothing at all takes the stock design on the default fill.
     const QVariantList bare = themes->songChangeLooks(
-        main, {}, {QStringLiteral("TH1"), QStringLiteral("V1")}, false);
+        main, {}, {QStringLiteral("TH1"), QStringLiteral("V1")});
     REQUIRE(bare.size() == 1);
     CHECK(bare.at(0).toMap().value(QStringLiteral("bgId")).toString() == red);
+    // With no background anywhere, the output's default fill, opaque: the
+    // same picture painted now and loaded from the disk cache's JPEG.
+    const QImage unfilled =
+        themes->render_preview(QStringLiteral("look/Main/song?theme=&bg=&r=1"), QSize(160, 90));
+    REQUIRE(unfilled.size() == QSize(160, 90));
+    CHECK(unfilled.pixelColor(1, 1) == QColor(Qt::black));
 
     // Ten and more are all there, in order, a chip with nothing after it too.
     QStringList many;
     for (int n = 1; n <= 12; ++n)
         many << QStringLiteral("TH%1").arg(n);
-    CHECK(themes->songChangeLooks(main, chips, many, false).size() == 12);
+    CHECK(themes->songChangeLooks(main, chips, many).size() == 12);
 
-    CHECK(themes->songChangeLooks(main, chips, {QStringLiteral("V1")}, false).isEmpty());
-    CHECK(themes->songChangeLooks(QStringLiteral("Nowhere"), chips, order, false).isEmpty());
+    CHECK(themes->songChangeLooks(main, chips, {QStringLiteral("V1")}).isEmpty());
+    CHECK(themes->songChangeLooks(QStringLiteral("Nowhere"), chips, order).isEmpty());
 }
 
 TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]")
