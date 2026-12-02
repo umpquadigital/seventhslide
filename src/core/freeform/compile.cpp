@@ -187,10 +187,13 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     return space;
 }
 
+/// A cue-linked box: the slide's own cues, then, with ``show_upcoming``, the
+/// cues after them that fit, measured with ``fit``. With no ``fit``, the
+/// slide's own cues alone (a preview key holds the rest by ``upcoming_keys``).
 [[nodiscard]] layout::OverlayBox linked_text_box(const Document& doc, const Deck& deck,
                                                  int slide_index, const Object& obj,
                                                  const std::map<std::string, std::string>& values,
-                                                 layout::ITextMeasurer& measurer,
+                                                 layout::ITextMeasurer* fit,
                                                  int* last_shown = nullptr)
 {
     auto box = styled_box(obj);
@@ -263,6 +266,10 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     // Then the cues after them while they fit, measured as paint lays them out
     // (sizes and fonts in the markup included). A box's height is its lines'
     // heights plus the gaps between them, so each cue is measured on its own.
+    if (fit == nullptr) {
+        return box;
+    }
+    layout::ITextMeasurer& measurer = *fit;
     const double box_h =
         std::max(0.0, box.h - box.paragraph.margins.top - box.paragraph.margins.bottom);
     const double gap = layout::overlay_line_gap_px(box);
@@ -379,7 +386,7 @@ layout::OverlayBox compile_text_object(const Document& doc, const Deck& deck, in
                                        layout::ITextMeasurer& measurer)
 {
     if (obj.cue_linked && doc.line_control) {
-        return linked_text_box(doc, deck, slide_index, obj, values, measurer);
+        return linked_text_box(doc, deck, slide_index, obj, values, &measurer);
     }
     return text_box_from_object(obj, values);
 }
@@ -397,7 +404,7 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
         return out;
     }
     int last_shown = -1;
-    (void)linked_text_box(doc, deck, slide_index, obj, token_values(doc), measurer, &last_shown);
+    (void)linked_text_box(doc, deck, slide_index, obj, token_values(doc), &measurer, &last_shown);
     out.first_cue = std::max(0, span.first_cue);
     const int last_own = std::min(span.last_cue, cues - 1);
     out.owned = last_own - out.first_cue + 1;
@@ -568,10 +575,29 @@ CompiledPlayback compile(const Document& doc,
 
 namespace {
 
+/// For each cue, a key of it and of every cue after it as ``deck`` lays them
+/// out; the last, past every cue, of the layout alone. What a linked box that
+/// shows upcoming cues may show after its own: its preview key holds this, not
+/// the cues one measurer fits, since the thumbnail is painted with another.
+[[nodiscard]] std::vector<std::string> upcoming_keys(const Document& doc, const Deck& deck)
+{
+    std::vector<std::string> keys(doc.cues.size() + 1);
+    keys.back() = deck.hide_verse_refs ? "hide" : "show";
+    for (std::size_t i = doc.cues.size(); i-- > 0;) {
+        nlohmann::json cue = doc.cues[i];
+        if (const auto* flow = deck.flow_of(doc.cues[i])) {
+            cue["flow"] = {flow->runs_on, flow->in_word, flow->gap_above};
+        }
+        keys[i] = util::fnv1a64_hex(cue.dump() + keys[i + 1]);
+    }
+    return keys;
+}
+
 [[nodiscard]] std::string preview_key_with(const Document& doc,
                                            const Deck& deck,
                                            int slide_index,
-                                           const std::map<std::string, std::string>& values)
+                                           const std::map<std::string, std::string>& values,
+                                           const std::vector<std::string>& upcoming)
 {
     if (slide_index < 0 || slide_index >= deck.slide_count()) {
         return {};
@@ -585,14 +611,18 @@ namespace {
     j["objects"] = nlohmann::json::array();
     bool has_indicator = false;
     bool has_linked = false;
-    layout::ApproxTextMeasurer approx;
     for (const auto& obj : slide.objects) {
         nlohmann::json item = obj;
         item.erase("id");
         if (obj.type == ObjectType::Text) {
             if (obj.cue_linked && doc.line_control) {
-                const auto box = compile_text_object(doc, deck, slide_index, obj, values, approx);
+                const auto box = linked_text_box(doc, deck, slide_index, obj, values, nullptr);
                 item["text"] = overlay_to_markup(box);
+                if (obj.show_upcoming && !upcoming.empty()) {
+                    const auto after = std::clamp(span_for_slide(doc, deck, slide_index).last_cue + 1,
+                                                  0, static_cast<int>(upcoming.size()) - 1);
+                    item["upcoming"] = upcoming[static_cast<std::size_t>(after)];
+                }
                 // The room between its lines shows in the preview, not in its text.
                 if (std::ranges::any_of(box.gaps_above, [](int gap) { return gap > 0; })) {
                     item["gaps_above"] = box.gaps_above;
@@ -628,7 +658,7 @@ std::string slide_preview_key(const Document& doc, const Deck& deck, int slide_i
     if (slide_index < 0 || slide_index >= deck.slide_count()) {
         return {};
     }
-    return preview_key_with(doc, deck, slide_index, token_values(doc));
+    return preview_key_with(doc, deck, slide_index, token_values(doc), upcoming_keys(doc, deck));
 }
 
 std::vector<std::string> slide_preview_keys(const Document& doc, const Deck& deck)
@@ -636,8 +666,9 @@ std::vector<std::string> slide_preview_keys(const Document& doc, const Deck& dec
     std::vector<std::string> keys;
     keys.reserve(deck.slides.size());
     const auto values = token_values(doc);
+    const auto upcoming = upcoming_keys(doc, deck);
     for (int s = 0; s < deck.slide_count(); ++s) {
-        keys.push_back(preview_key_with(doc, deck, s, values));
+        keys.push_back(preview_key_with(doc, deck, s, values, upcoming));
     }
     return keys;
 }
@@ -659,6 +690,9 @@ void SlidePreviewKeys::sync(const Document& doc, const Deck& deck)
     } else if (now != context_) {
         std::erase_if(entries_, [](const auto& entry) { return entry.second.uses_cues; });
     }
+    if (now != context_ || upcoming_.size() != doc.cues.size() + 1) {
+        upcoming_ = upcoming_keys(doc, deck);
+    }
     context_ = std::move(now);
 }
 
@@ -673,7 +707,7 @@ const std::string& SlidePreviewKeys::key_of(const Document& doc, const Deck& dec
             return obj.type == ObjectType::Indicator
                    || (obj.type == ObjectType::Text && obj.cue_linked && doc.line_control);
         });
-        entry.key = preview_key_with(doc, deck, slide_index, context_.values);
+        entry.key = preview_key_with(doc, deck, slide_index, context_.values, upcoming_);
     }
     return entry.key;
 }
