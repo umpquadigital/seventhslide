@@ -27,6 +27,14 @@ constexpr double k_skip_over = 3.0;
 constexpr std::size_t k_skip_fade = k_block_frames;
 static_assert(2 * k_skip_fade <= k_max_chunk, "the fade is made in window_");
 
+/// How long after playing again, having run dry, a backlog may still come:
+/// 100 ms of the sink's pulls. The engine's catch-up takes a few
+/// milliseconds; part of it may land after the pull that starts the sound.
+constexpr std::size_t k_recover_frames = k_sample_rate / 10;
+/// How long ``bunching`` remembers: the period under way and the one before,
+/// each 2 s of the sink's pulls, so 2 to 4 s.
+constexpr std::size_t k_bunch_period = 2 * k_sample_rate;
+
 /// Catmull-Rom between ``x0`` and ``x1`` at ``t`` (0 to 1).
 float interpolate(float xm1, float x0, float x1, float x2, float t)
 {
@@ -38,9 +46,10 @@ float interpolate(float xm1, float x0, float x1, float x2, float t)
 
 } // namespace
 
-DriftBuffer::DriftBuffer(std::size_t target_frames)
+DriftBuffer::DriftBuffer(std::size_t target_frames, Backlog backlog)
     : ring_(std::max<std::size_t>(target_frames, k_block_frames) * 4 + k_max_chunk * 2)
     , target_(std::max<std::size_t>(target_frames, k_block_frames))
+    , backlog_(backlog)
     , window_((static_cast<std::size_t>(k_max_chunk * (1.0 + k_max_correction)) + 8) * k_channels)
 {
     average_fill_ = static_cast<double>(target_);
@@ -54,14 +63,22 @@ void DriftBuffer::push(const float* frames, std::size_t count)
         ++overruns_;
     }
     ring_.write(frames, count);
+    pushed_ = std::min(pushed_ + count, ring_.capacity());
 }
 
 void DriftBuffer::pull(float* out, std::size_t count)
 {
     std::lock_guard lock(mu_);
+    arrived_ = pushed_;
+    pushed_ = 0;
+    pulling_ = count;
     while (count > 0) {
         const std::size_t n = std::min(count, k_max_chunk);
         pull_chunk(out, n);
+        // What arrived is the first piece's to judge: the rest came with it.
+        // (Should a later piece start the sound again, a backlog is caught
+        // at the next pull, faded across.)
+        arrived_ = 0;
         out += n * k_channels;
         count -= n;
     }
@@ -75,12 +92,18 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
     // PipeWire graph of 2048 frames) would otherwise settle where its pulls
     // run dry, and while the controller catches up with a drift the fill sits
     // below what it aims for. Starting, this pull's own size decides.
+    const bool restarted = !primed_;
     if (!primed_) {
         if (ring_.size() < std::max(target_, 2 * count)) {
+            if (dry_) {
+                owed_ = std::min(owed_ + count, ring_.capacity());
+            }
             silence();
             return;
         }
         primed_ = true;
+        dry_ = false;
+        recovering_ = owed_ > 0 ? k_recover_frames : 0;
         phase_ = 0.0;
         previous_.fill(0.0f);
         average_fill_ = static_cast<double>(ring_.size());
@@ -100,9 +123,23 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
     // that suddenly pulls far more than it has been would otherwise run dry.
     const auto keep =
         static_cast<std::size_t>(std::max(setpoint, 2.0 * static_cast<double>(count)));
+    if (owed_ > 0) {
+        drop_backlog(count, keep, restarted);
+    } else if (!restarted) {
+        // How bunched the pushes come while the sound plays on.
+        const std::size_t beyond = arrived_ > pulling_ ? arrived_ - pulling_ : 0;
+        bunch_now_ = std::max(bunch_now_, beyond);
+        bunch_period_ += count;
+        if (bunch_period_ >= k_bunch_period) {
+            bunch_last_ = bunch_now_;
+            bunch_now_ = 0;
+            bunch_period_ = 0;
+        }
+    }
     if (average_fill_ > k_skip_over * setpoint && ring_.size() > keep + k_skip_fade) {
         skip_to(keep);
         average_fill_ = static_cast<double>(ring_.size());
+        owed_ = 0;
     }
     const double error = (average_fill_ - setpoint) / setpoint;
     const double integral_limit = k_max_correction / k_integral;
@@ -117,6 +154,10 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
     if (ring_.size() < needed) {
         ++underruns_;
         primed_ = false;
+        if (backlog_ == Backlog::Drop) {
+            dry_ = true;
+            owed_ = std::min(owed_ + count, ring_.capacity());
+        }
         silence();
         return;
     }
@@ -142,6 +183,52 @@ void DriftBuffer::pull_chunk(float* out, std::size_t count)
         ring_.discard(consumed);
     }
     phase_ = end - static_cast<double>(consumed);
+}
+
+void DriftBuffer::drop_backlog(std::size_t count, std::size_t keep, bool restarted)
+{
+    // While the sink played silence, what it missed was not read; when the
+    // engine's timer wakes late it pushes all it missed at once, and kept,
+    // that would play as late from then on, read away at 0.5% over many
+    // seconds. A backlog is more arriving between two pulls, beside the pull
+    // itself, than the sender lately bunched while playing on (see
+    // ``bunching``), so a sender back at its pace keeps its sound (one that
+    // comes back with a burst, as a sound card's first call for sound can
+    // be, may lose the burst's start, where the silence ends). The
+    // fill goes down to ``keep``, plus that bunching less a block (to last
+    // until the next bunch), but never by more than the sink missed.
+    const std::size_t bunched = bunching();
+    const std::size_t floor = keep + bunched - k_block_frames;
+    if (arrived_ > pulling_ + bunched && ring_.size() > floor) {
+        const std::size_t drop = std::min(owed_, ring_.size() - floor);
+        if (restarted) {
+            // The sound starts from silence here anyway: a plain cut to a
+            // later frame is heard no differently from starting at the oldest.
+            ring_.discard(drop);
+            owed_ -= drop;
+            average_fill_ = static_cast<double>(ring_.size());
+        } else if (drop >= k_skip_fade) {
+            // Landed after the sound started again: faded across, as a sink
+            // stall's is. Less than a fade's worth is left for the
+            // correction: a fade over a shorter jump smears.
+            skip_to(ring_.size() - drop);
+            owed_ -= drop;
+            average_fill_ = static_cast<double>(ring_.size());
+        }
+    }
+    recovering_ -= std::min(recovering_, count);
+    if (recovering_ == 0) {
+        owed_ = 0;
+    }
+}
+
+std::size_t DriftBuffer::bunching() const noexcept
+{
+    // A sink that catches up after a stall of its own (NDI's thread waking
+    // late, DeckLink topping up a card) pulls back to back, so what arrived
+    // before its first pull looks bunched too. Never more than the target:
+    // that would leave a backlog of its own size, as it is.
+    return std::min(std::max({k_block_frames, bunch_now_, bunch_last_}), target_);
 }
 
 void DriftBuffer::skip_to(std::size_t keep)
@@ -204,6 +291,15 @@ void DriftBuffer::reset_locked()
     integral_ = 0.0;
     average_fill_ = static_cast<double>(target_);
     average_pull_ = 0.0;
+    dry_ = false;
+    owed_ = 0;
+    recovering_ = 0;
+    pushed_ = 0;
+    arrived_ = 0;
+    pulling_ = 0;
+    bunch_now_ = 0;
+    bunch_last_ = 0;
+    bunch_period_ = 0;
     underruns_ = 0;
     overruns_ = 0;
 }

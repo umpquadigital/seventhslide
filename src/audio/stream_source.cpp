@@ -6,7 +6,7 @@
 namespace seventhslide::audio {
 
 StreamSource::StreamSource(std::size_t target_frames)
-    : drift_(target_frames)
+    : drift_(target_frames, DriftBuffer::Backlog::Keep)
 {
 }
 
