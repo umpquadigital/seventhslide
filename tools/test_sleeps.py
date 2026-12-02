@@ -43,6 +43,7 @@ HELPERS = "test_wait.hpp"
 ALLOWED = {
     "bench_hot_paths.cpp": (1, "run by hand: seven seconds of rounds, the slowest timed"),
     "bench_presenter_view.cpp": (1, "run by hand: two seconds of windows left alone"),
+    "shutdown_watchdog.cpp": (1, "the watchdog's wait for a test program that does not end"),
     "test_audio_engine.cpp": (1, "past the half second a player counts the mixer gone after"),
     "test_discovery.cpp": (21, "Reach's retries, back-off and forgetting, on intervals the tests "
                                "shorten, and what must not be heard"),

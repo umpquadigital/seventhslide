@@ -65,7 +65,44 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File packaging/windows/check.ps1 build/deploy/SeventhSlide
 
-      # Whether or not the package's check passed.
+      # Whether or not the package's check passed. The log is read below. A
+      # stopped test's stacks come last in its output: ctest keeps up to
+      # 10 MB of a failed test's output, not its usual 300 kB.
       - name: Test
+        id: test
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ctest --preset windows-ci
+        run: >-
+          ctest --preset windows-ci
+          --test-output-size-failed 10000000 --output-log build/ctest.log
+
+      # A test program that did not end after its tests is stopped by the
+      # watchdog (tests/shutdown_watchdog.hpp), which writes its threads'
+      # stacks. A frame in a test program is only an offset there; the
+      # program's symbol table (Release, but not stripped) names the
+      # function it is in.
+      - name: Name the test programs' frames in a stopped test's stacks
+        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        run: |
+          [ -f build/ctest.log ] || exit 0
+          { grep -aoE 'seventhslide_tests_[a-z]+\.exe\+0x[0-9a-f]+' build/ctest.log || true; } |
+            sort -u |
+            while IFS=+ read -r exe offset; do
+              base=$(objdump -p "build/bin/$exe" | awk '$1 == "ImageBase" { print $2 }')
+              [ -n "$base" ] || continue
+              [ -f "build/$exe.symbols" ] || nm -n -C --defined-only "build/bin/$exe" > "build/$exe.symbols"
+              at=$(printf '%016x' $((0x$base + offset)))
+              name=$(awk -v at="$at" '$1 <= at && $2 ~ /^[tT]$/ { name = $0 } END { print name }' "build/$exe.symbols")
+              echo "$exe+$offset  $name"
+            done
+
+      # A test that passed and still ran into the timeout with no word from
+      # the watchdog: a program it started may be holding its output, which
+      # ctest reads to its end. What is still running says which.
+      - name: List the programs the tests left running
+        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        shell: pwsh
+        run: >-
+          Get-CimInstance Win32_Process
+          | Where-Object { $_.ExecutablePath -like '*\msys64\*' -or $_.Name -like 'seventhslide*' }
+          | Format-Table -AutoSize ProcessId, ParentProcessId, CreationDate, Name, CommandLine
+          | Out-String -Width 400

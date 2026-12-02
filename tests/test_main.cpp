@@ -7,9 +7,14 @@
 // here, as the app's main() does by leaving scope, closes it while everything
 // it uses still exists.
 //
+// Once the tests are done, a watchdog (shutdown_watchdog.hpp) fails a
+// program that then does not end.
+//
 // The tests read in one locale, US English, whatever the computer's: dates,
 // times and the order of names are the locale's, and CI's runners have none
 // (C.UTF-8). A test of another locale sets it, and puts this one back.
+
+#include "shutdown_watchdog.hpp"
 
 #include <catch2/catch_session.hpp>
 
@@ -30,6 +35,8 @@ int main(int argc, char* argv[])
 #endif
     QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
     const int result = Catch::Session().run(argc, argv);
+    seventhslide::test::arm_shutdown_watchdog(argc, argv, result);
     delete QCoreApplication::instance();
+    seventhslide::test::enter_shutdown_step(seventhslide::test::ShutdownStep::Exiting);
     return result;
 }
