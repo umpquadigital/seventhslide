@@ -355,6 +355,47 @@ TEST_CASE("an audio file's fades hold over a service's, and both over an output'
           == AudioFades{0, seventhslide::model::k_audio_fade_max_ms, 400});
 }
 
+TEST_CASE("a service's audio fades are each output's", "[model][audio]")
+{
+    using seventhslide::model::rekey_service_audio_fades;
+    using seventhslide::model::service_audio_fades_on;
+    using seventhslide::model::set_service_audio_fades;
+    using nlohmann::json;
+
+    // Kept by output: only the fields each sets, an output setting none left
+    // out, and nothing that is not an output's.
+    const json typed = {{"main", {{"fade_in_ms", 500}, {"loud", 3}}},
+                        {"stage", {{"fade_out_ms", "x"}}},
+                        {"", {{"fade_in_ms", 100}}},
+                        {"fade_out_ms", 2000}};
+    const json per_output = set_service_audio_fades(typed);
+    CHECK(per_output == json{{"main", {{"fade_in_ms", 500}}}});
+    CHECK(set_service_audio_fades("slow").empty());
+    // Each output hears its own, another output none.
+    CHECK(service_audio_fades_on(per_output, "main") == json{{"fade_in_ms", 500}});
+    CHECK(service_audio_fades_on(per_output, "stage").empty());
+    CHECK(service_audio_fades_on(per_output, "").empty());
+    CHECK(service_audio_fades_on("slow", "main").empty());
+
+    // Each output's fades resolve over its own output's.
+    using seventhslide::model::AudioFades;
+    using seventhslide::model::resolve_audio_fades;
+    const AudioFades output{300, 900, 400};
+    CHECK(resolve_audio_fades(output, service_audio_fades_on(per_output, "main"), json::object())
+          == AudioFades{500, 900, 400});
+    CHECK(resolve_audio_fades(output, service_audio_fades_on(per_output, "stage"), json::object())
+          == output);
+
+    // Onto other outputs (a package's onto the library's): each under the id
+    // its output's maps to; one not mapped, or mapped to none, left out.
+    const json file = {{"a", {{"fade_in_ms", 500}}},
+                       {"b", {{"overlap_ms", 200}}},
+                       {"c", {{"fade_out_ms", 900}}}};
+    CHECK(rekey_service_audio_fades(file, {{"a", "main"}, {"b", ""}})
+          == json{{"main", {{"fade_in_ms", 500}}}});
+    CHECK(rekey_service_audio_fades(file, {}).empty());
+}
+
 TEST_CASE("audio fades follow the theme priority, tier by tier", "[model][audio]")
 {
     using seventhslide::model::AudioFades;

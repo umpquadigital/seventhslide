@@ -137,13 +137,13 @@ public:
 
     /// Change service ``service_id``: ``change`` holds any of ``name`` (not
     /// blank), ``at`` (when it is held, local ``yyyy-MM-ddTHH:mm:ss``; "" for
-    /// no date), ``tags`` (tidied, without repeats), ``audioFades`` (any of
-    /// fade_in_ms, fade_out_ms and overlap_ms, in ms, each clamped; one it
-    /// leaves out follows each output's own) and ``themeMap`` (per-output
-    /// theme overrides, ``{outputId: {text?, bg?}}``; ``{}`` for none). All
-    /// of it is checked first and kept in one step, so a refusal or a failure
-    /// keeps none of it. The open service's name, fades and themes take
-    /// effect at once. Empty = ok.
+    /// no date), ``tags`` (tidied, without repeats), ``audioFades`` (by
+    /// output id, each any of fade_in_ms, fade_out_ms and overlap_ms, in ms,
+    /// each clamped, and on_play_pause; one left out follows that output's
+    /// own) and ``themeMap`` (per-output theme overrides, ``{outputId:
+    /// {text?, bg?}}``; ``{}`` for none). All of it is checked first and kept
+    /// in one step, so a refusal or a failure keeps none of it. The open
+    /// service's name, fades and themes take effect at once. Empty = ok.
     Q_INVOKABLE QString updateService(qint64 service_id, const QVariantMap& change);
 
     /// Delete service (and items). Empty = ok. Clears session if it was open.
@@ -152,8 +152,8 @@ public:
     /// Service ``service_id``'s details, for Service Settings: ``{name, date,
     /// time, timeLabel, tags, audioFades}`` (``date`` ``yyyy-MM-dd`` and
     /// ``time`` ``HH:mm``, both "" for no date; ``timeLabel`` as the locale
-    /// writes it; ``audioFades`` only the fields it sets). Empty when it is
-    /// gone.
+    /// writes it; ``audioFades`` by output id, only the fields each sets).
+    /// Empty when it is gone.
     Q_INVOKABLE QVariantMap serviceDetails(qint64 service_id);
 
     /// How many items service ``service_id`` holds, its dividers aside (the

@@ -89,6 +89,9 @@ qt_add_qml_module(seventhslide_ui
         dialogs/ServiceSettingsDialog.qml
         dialogs/ServiceGeneralPage.qml
         dialogs/ServiceGeneralState.qml
+        dialogs/ServiceAudioState.qml
+        dialogs/ServiceAudioSlot.qml
+        dialogs/ServiceAudioDialog.qml
         dialogs/ServiceExportPage.qml
         dialogs/ServiceExportState.qml
         editors/output/OutputEditDialog.qml

@@ -2774,12 +2774,25 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
     CHECK(on().at(main_id) == AudioFades{});
     CHECK(on().at(stage_id) == AudioFades{0, 900, 0});
 
-    // The open service's fade in, on every output; the fade out still each
-    // output's. Left empty, a field is the outputs'.
-    REQUIRE(library->updateService(service, {{QStringLiteral("audioFades"), QVariantMap{{QStringLiteral("fade_in_ms"), 500}}}})
-                .isEmpty());
-    CHECK(library->serviceDetails(service).value(QStringLiteral("audioFades")).toMap()
-          == QVariantMap{{QStringLiteral("fade_in_ms"), 500}});
+    // The open service's fade in on Main; Stage's still all its own. Left
+    // empty, a field is the output's.
+    const auto main_key = QString::fromStdString(main_id);
+    const auto stage_key = QString::fromStdString(stage_id);
+    const QVariantMap fade_in{{QStringLiteral("fade_in_ms"), 500}};
+    const auto details = [&] {
+        return library->serviceDetails(service).value(QStringLiteral("audioFades")).toMap();
+    };
+    const auto set_fades = [&](const QVariantMap& fades) {
+        return library->updateService(service, {{QStringLiteral("audioFades"), fades}});
+    };
+    REQUIRE(set_fades({{main_key, fade_in}}).isEmpty());
+    CHECK(details() == QVariantMap{{main_key, fade_in}});
+    CHECK(on().at(main_id) == AudioFades{500, 0, 0});
+    CHECK(on().at(stage_id) == AudioFades{0, 900, 0});
+
+    // Set on Stage too: each output its own.
+    REQUIRE(set_fades({{main_key, fade_in}, {stage_key, fade_in}}).isEmpty());
+    CHECK(details() == QVariantMap{{main_key, fade_in}, {stage_key, fade_in}});
     CHECK(on().at(main_id) == AudioFades{500, 0, 0});
     CHECK(on().at(stage_id) == AudioFades{500, 900, 0});
 
@@ -2798,13 +2811,12 @@ TEST_CASE("A service's fades hold over each output's, and an audio file's over b
 
     // Each given back: the outputs' again.
     REQUIRE(media->setAudioFileFades(QStringLiteral("long.wav"), {}).isEmpty());
-    REQUIRE(library->updateService(service, {{QStringLiteral("audioFades"), QVariantMap{}}}).isEmpty());
+    REQUIRE(set_fades({}).isEmpty());
     CHECK(media->audioFileFades(QStringLiteral("long.wav")).isEmpty());
     CHECK(on().at(stage_id) == AudioFades{0, 900, 0});
 
     // Another service open has none of this one's.
-    REQUIRE(library->updateService(service, {{QStringLiteral("audioFades"), QVariantMap{{QStringLiteral("overlap_ms"), 700}}}})
-                .isEmpty());
+    REQUIRE(set_fades({{main_key, QVariantMap{{QStringLiteral("overlap_ms"), 700}}}}).isEmpty());
     CHECK(on().at(main_id).overlap_ms == 700);
     REQUIRE(library->createService(QStringLiteral("Evening")) > 0);
     CHECK(on().at(main_id).overlap_ms == 0);

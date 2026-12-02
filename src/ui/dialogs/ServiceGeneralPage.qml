@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // General page of Service Settings: the service's title, when it is held,
-// its tags (which group it in the Services window), and how its audio fades.
+// and its tags (which group it in the Services window).
 // The fields are ServiceGeneralState's drafts, kept on Save.
 ScrollPage {
     id: page
@@ -20,7 +20,7 @@ ScrollPage {
     PageHeader {
         width: page.columnWidth
         title: qsTr("General")
-        text: qsTr("This page holds the service’s title, date, tags and audio fades.")
+        text: qsTr("This page holds the service’s title, date and tags.")
     }
 
     GroupHeading {
@@ -143,48 +143,6 @@ ScrollPage {
                 placeholder: qsTr("Add tag…")
                 onAdded: function (text) { page.dialog.addTag(text) }
                 onRemoved: function (index) { page.dialog.removeTag(index) }
-            }
-        }
-    }
-
-    GroupHeading {
-        text: qsTr("Audio")
-    }
-    GroupList {
-        width: page.columnWidth
-
-        // How every audio item fades while this service is open. One left
-        // empty follows each output's own; an audio file's own come first.
-        Repeater {
-            model: [
-                { key: "fade_in_ms", label: qsTr("Fade in") },
-                { key: "fade_out_ms", label: qsTr("Fade out") },
-                { key: "overlap_ms", label: qsTr("Overlap") }
-            ]
-            delegate: SettingRow {
-                id: fadeRow
-                required property var modelData
-                label: fadeRow.modelData.label
-                FadeField {
-                    objectName: "serviceAudio_" + fadeRow.modelData.key
-                    ms: page.dialog.draftFades[fadeRow.modelData.key]
-                    placeholder: qsTr("Output")
-                    onEdited: function (v) { page.dialog.setFade(fadeRow.modelData.key, v) }
-                }
-            }
-        }
-        SettingRow {
-            label: qsTr("Fades apply to play/pause")
-            OptionField {
-                objectName: "serviceAudio_on_play_pause"
-                implicitWidth: Style.fieldShortW
-                options: [
-                    { value: "", label: qsTr("Output’s") },
-                    { value: "on", label: qsTr("On") },
-                    { value: "off", label: qsTr("Off") }
-                ]
-                value: page.dialog.draftFades.on_play_pause
-                onPicked: function (v) { page.dialog.setFade("on_play_pause", v) }
             }
         }
     }

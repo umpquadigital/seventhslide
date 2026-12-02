@@ -1281,18 +1281,34 @@ std::vector<Scene> scenes()
     s.push_back({"service_settings_general", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "ServiceSettingsDialog"), "openDialog", QString());
                  }});
-    // Its General page at its foot: the service's own audio fades, one set.
-    s.push_back({"service_settings_audio", [](F& facade, OperatorUi& ui, const L& lib) {
-                     REQUIRE(facade.library()
-                                 ->updateService(lib.service, {{QStringLiteral("audioFades"), QVariantMap{{QStringLiteral("fade_in_ms"), 1000}}}})
-                                 .isEmpty());
-                     call(component(ui, "ServiceSettingsDialog"), "openDialog", QString());
-                     Shooter::settle(*ui.window());
-                     QObject* page = seventhslide::test::qml_object(
-                         component(ui, "ServiceSettingsDialog"), "ServiceGeneralPage");
-                     REQUIRE(page != nullptr);
-                     set(page, "contentY", std::max(0.0, page->property("contentHeight").toReal()
-                                                             - page->property("height").toReal()));
+    // Its Themes page: the service's own audio fades on the first output,
+    // two set, in the tile beside its media theme...
+    const auto service_audio = [](F& facade, const L& lib) {
+        const auto output = QString::fromStdString(facade.session().outputs().front().id);
+        REQUIRE(facade.library()
+                    ->updateService(
+                        lib.service,
+                        {{QStringLiteral("audioFades"),
+                          QVariantMap{{output, QVariantMap{{QStringLiteral("fade_in_ms"), 1000},
+                                                           {QStringLiteral("on_play_pause"), true}}}}}})
+                    .isEmpty());
+        return output;
+    };
+    s.push_back({"service_settings_audio", [service_audio](F& facade, OperatorUi& ui, const L& lib) {
+                     service_audio(facade, lib);
+                     call(component(ui, "ServiceSettingsDialog"), "openDialog",
+                          QStringLiteral("themes"));
+                 }});
+    // ...and in the dialog the tile opens.
+    s.push_back({"service_settings_audio_dialog",
+                 [service_audio](F& facade, OperatorUi& ui, const L& lib) {
+                     const auto output = service_audio(facade, lib);
+                     QObject* settings = component(ui, "ServiceSettingsDialog");
+                     call(settings, "openDialog", QStringLiteral("themes"));
+                     QObject* dialog = seventhslide::test::qml_object(settings, "ServiceAudioDialog");
+                     REQUIRE(dialog != nullptr);
+                     call(dialog, "openFor", output,
+                          QString::fromStdString(facade.session().outputs().front().name));
                  }});
     s.push_back({"service_settings_themes", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "ServiceSettingsDialog"), "openDialog",

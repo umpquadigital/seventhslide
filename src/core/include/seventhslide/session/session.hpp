@@ -273,13 +273,14 @@ public:
     /// output that builds nothing of the stack is not named.
     [[nodiscard]] ByOutput<int> content_change_ms_by_output(std::string_view stack_id) const;
     /// How the audio item ``stack_id`` plays comes and goes on each output,
-    /// by output id: the output's own fades, the open service's and the audio
+    /// by output id: the output's own fades, the open service's on it and the audio
     /// file's, in the theme priority's order (``model::resolve_audio_fades``).
     /// Every output is named; each hears the item fade by its own.
     [[nodiscard]] ByOutput<model::AudioFades> audio_fades_on(std::string_view stack_id) const;
-    /// The fades the open service sets (only those fields), for every audio
-    /// item while it is open; the library's to say as it opens a service and
-    /// as they change. An empty object sets none.
+    /// The fades the open service sets, by output (``model::set_service_audio_fades``:
+    /// only the fields it sets), for every audio item while it is open; the
+    /// library's to say as it opens a service and as they change. An empty
+    /// object sets none.
     void set_service_audio_fades(nlohmann::json fades);
     /// The fades each audio file sets for itself, by filename: the library's
     /// to say as it opens and as they change.

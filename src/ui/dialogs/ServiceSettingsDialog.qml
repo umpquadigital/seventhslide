@@ -5,10 +5,10 @@ import QtQuick.Window
 import SeventhSlide
 
 // A service's settings, in a WindowShell: its title, date, time and tags
-// (General), its theme on each screen (Themes), and the service saved as a
-// package or as images (Export). The service toolbar opens it on the open
-// service, the Services window on the one picked there. Nothing is kept until Save; an
-// export runs when it is asked for.
+// (General), its theme and audio fades on each screen (Themes), and the
+// service saved as a package or as images (Export). The service toolbar opens
+// it on the open service, the Services window on the one picked there.
+// Nothing is kept until Save; an export runs when it is asked for.
 Item {
     id: root
     visible: open
@@ -32,6 +32,7 @@ Item {
     onTabChanged: {
         if (themePicker.open)
             themePicker.close()
+        audioDialog.close()
     }
 
     /// The open service's settings, on General (the service toolbar's gear),
@@ -56,6 +57,7 @@ Item {
         general.load(details)
         root.themeMap = root.session.library.getServiceThemeMap(which)
         root.loadedThemeMap = JSON.stringify(root.themeMap)
+        audio.load(details.audioFades)
         root.errorText = ""
         root.tab = "general"
         root.open = true
@@ -67,6 +69,7 @@ Item {
     function close() {
         if (themePicker.open)
             themePicker.close()
+        audioDialog.close()
         const was = root.open
         root.open = false
         root.errorText = ""
@@ -78,7 +81,7 @@ Item {
 
     /// Whether closing now would lose anything.
     function hasChanges() {
-        return root.open && (general.hasChanges()
+        return root.open && (general.hasChanges() || audio.hasChanges()
                              || JSON.stringify(root.themeMap) !== root.loadedThemeMap)
     }
 
@@ -86,6 +89,7 @@ Item {
     function requestCancel() {
         if (themePicker.open)
             themePicker.close()
+        audioDialog.close()
         if (root.hasChanges())
             discardConfirm.open = true
         else
@@ -104,6 +108,8 @@ Item {
         }
         if (JSON.stringify(root.themeMap) !== root.loadedThemeMap)
             change.themeMap = root.themeMap
+        if (audio.hasChanges())
+            change.audioFades = audio.fadesSet()
         const err = root.session.library.updateService(root.serviceId, change)
         if (err.length) {
             root.errorText = err
@@ -115,6 +121,11 @@ Item {
     /// General's drafts: the title, date, time and tags, kept on Save.
     ServiceGeneralState {
         id: general
+    }
+
+    /// Themes' audio fades, each output's, kept on Save.
+    ServiceAudioState {
+        id: audio
     }
 
     /// Export's choices; it exports with the themes this window holds, and
@@ -176,8 +187,8 @@ Item {
             PageHeader {
                 width: themesPage.columnWidth
                 title: qsTr("Themes")
-                text: qsTr("Choose how this service looks on each screen. Anything left on Output "
-                           + "Default keeps the screen’s usual look.")
+                text: qsTr("Choose how this service looks and how its audio fades on each screen. "
+                           + "Anything left on Output Default keeps the screen’s own.")
             }
 
             Text {
@@ -190,7 +201,8 @@ Item {
             }
 
             // One block per screen: its icon and name, then a text theme and a
-            // background for songs and for Bible, and a text theme for media.
+            // background for songs and for Bible, and a text theme for media
+            // with the audio fades beside it.
             Repeater {
                 id: themeOutRepeater
                 model: root.session ? root.session.outputs : null
@@ -210,6 +222,12 @@ Item {
                         outputId: screen.outputId
                         outputName: screen.name
                         outputIcon: screen.icon
+                        beside: ServiceAudioSlot {
+                            fades: audio
+                            audioDialog: audioDialog
+                            outputId: screen.outputId
+                            outputName: screen.name
+                        }
                     }
                 }
             }
@@ -225,6 +243,13 @@ Item {
     ThemePickerDialog {
         id: themePicker
         session: root.session
+    }
+
+    ServiceAudioDialog {
+        id: audioDialog
+        objectName: "serviceAudioDialog"
+        fades: audio
+        onOpenChanged: if (!open && root.open) root.forceActiveFocus()
     }
 
     ThemeMapEditor {

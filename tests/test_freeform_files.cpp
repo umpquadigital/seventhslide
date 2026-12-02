@@ -178,7 +178,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     r.name = "Sunday 30 November";
     r.tags = {"Communion"};
     r.service_at = "2026-11-30T10:00:00";
-    r.audio_fades = {{"fade_in_ms", 500}};
+    r.audio_fades = {{"9f3c", {{"fade_in_ms", 500}}}};
     const auto row = [](ContentKind kind, std::string title) {
         ex::RundownRow made;
         made.kind = kind;

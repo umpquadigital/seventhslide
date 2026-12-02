@@ -2,8 +2,8 @@ import QtQuick
 import SeventhSlide
 
 // Service Settings' General page as it stands: the service's title, date,
-// time, tags and audio fades as typed, against what they were when the window
-// opened. Nothing is kept until save(), which keeps only what changed.
+// time and tags as typed, against what they were when the window opened.
+// Service Settings' Save keeps only what changed (change()).
 QtObject {
     id: state
 
@@ -28,11 +28,6 @@ QtObject {
     /// The time as typed: "7:30 PM", "1930"...
     property string draftTimeText: ""
     property var draftTags: []
-    /// The audio fades the service sets, as typed: {fade_in_ms, fade_out_ms,
-    /// overlap_ms}, each "" to follow each output's own, and on_play_pause
-    /// "on", "off" or "" (the outputs').
-    property var draftFades: ({ fade_in_ms: "", fade_out_ms: "", overlap_ms: "",
-                                on_play_pause: "" })
 
     /// Start again from ``details`` (serviceDetails).
     function load(details) {
@@ -44,48 +39,6 @@ QtObject {
         state.draftDay = day ? day[3] : ""
         state.draftTimeText = details.timeLabel
         state.draftTags = details.tags
-        state.draftFades = state.fadesAsTyped(details.audioFades)
-    }
-
-    /// ``set`` ({key: ms} for the fields set) as the fields show it: "" for
-    /// each not set.
-    function fadesAsTyped(set) {
-        const shown = function (key) {
-            return set && set[key] !== undefined ? String(set[key]) : ""
-        }
-        const onPlayPause = set && set.on_play_pause !== undefined
-                            ? (set.on_play_pause ? "on" : "off") : ""
-        return { fade_in_ms: shown("fade_in_ms"), fade_out_ms: shown("fade_out_ms"),
-                 overlap_ms: shown("overlap_ms"), on_play_pause: onPlayPause }
-    }
-
-    /// The fades typed, as numbers: only those set, as updateService takes
-    /// its ``audioFades``.
-    function fadesSet() {
-        const out = {}
-        for (const key of ["fade_in_ms", "fade_out_ms", "overlap_ms"]) {
-            const n = parseInt(state.draftFades[key], 10)
-            if (!isNaN(n))
-                out[key] = n
-        }
-        if (state.draftFades.on_play_pause.length)
-            out.on_play_pause = state.draftFades.on_play_pause === "on"
-        return out
-    }
-
-    /// Whether fades ``a`` and ``b`` ({key: value}) set the same, in any order.
-    function sameFades(a, b) {
-        const canon = function (o) {
-            o = o || {}
-            return JSON.stringify(o, Object.keys(o).sort())
-        }
-        return canon(a) === canon(b)
-    }
-
-    function setFade(key, text) {
-        const next = Object.assign({}, state.draftFades)
-        next[key] = text
-        state.draftFades = next
     }
 
     /// Whether anything differs from what was opened.
@@ -94,7 +47,6 @@ QtObject {
             || state.draftDate !== state.saved.date
             || state.draftTimeText !== state.saved.timeLabel
             || JSON.stringify(state.draftTags) !== JSON.stringify(state.saved.tags)
-            || !state.sameFades(state.fadesSet(), state.saved.audioFades)
     }
 
     /// The order of the day, month and year in date format ``format``
@@ -256,8 +208,6 @@ QtObject {
             out.at = iso
         if (JSON.stringify(state.draftTags) !== JSON.stringify(state.saved.tags))
             out.tags = state.draftTags
-        if (!state.sameFades(state.fadesSet(), state.saved.audioFades))
-            out.audioFades = state.fadesSet()
         return out
     }
 }

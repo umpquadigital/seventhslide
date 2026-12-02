@@ -3,17 +3,19 @@
 // How an audio item's sound comes and goes on an output. Three tiers say so,
 // field by field, in the library's theme priority (Settings > General): its
 // "content" tier is the audio file's own (``audio_files.audio_fades``, the
-// Library's Edit), "service" the open service's (``services.audio_fades``,
-// Service settings' General page), and "global" the output's
-// (OutputConfig::audio_fades, the output's General page). A file or a service
-// sets only the fields it sets; the output has them all. Each output hears
-// the item fade by its own: the Audio Mixer keeps the item's level on each
-// output apart (``audio::Mixer::fade_source``). A video's sound is not this:
-// it goes with its picture, over each output's change. Seam: plain C++20 +
-// nlohmann/json.
+// Library's Edit), "service" the open service's on that output
+// (``services.audio_fades``, Service settings' Themes page), and "global" the
+// output's own (OutputConfig::audio_fades, the output's General page). A file
+// or a service sets only the fields it sets; the output has them all. Each
+// output hears the item fade by its own: the Audio Mixer keeps the item's
+// level on each output apart (``audio::Mixer::fade_source``). A video's sound
+// is not this: it goes with its picture, over each output's change. Seam:
+// plain C++20 + nlohmann/json.
 
 #include <nlohmann/json.hpp>
 
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -50,17 +52,33 @@ struct AudioFades {
     [[nodiscard]] static AudioFades from_json(const nlohmann::json& j);
 };
 
-/// The fields ``j`` sets (a service's or an audio file's): only fade_in_ms,
-/// fade_out_ms and overlap_ms that are numbers, each clamped, and
-/// on_play_pause if it is true or false. An empty object sets none, and so
-/// does anything that is not an object.
+/// The fields ``j`` sets (an audio file's, or a service's on one output):
+/// only fade_in_ms, fade_out_ms and overlap_ms that are numbers, each
+/// clamped, and on_play_pause if it is true or false. An empty object sets
+/// none, and so does anything that is not an object.
 [[nodiscard]] nlohmann::json set_audio_fades(const nlohmann::json& j);
+
+/// A service's fades as it keeps them: by output id, each output's object
+/// only the fields it sets (``set_audio_fades``), an output setting none left
+/// out: ``{"<output id>": {"fade_in_ms": 500}}``. Anything else sets none.
+[[nodiscard]] nlohmann::json set_service_audio_fades(const nlohmann::json& j);
+
+/// The fields service fades ``j`` (``set_service_audio_fades``) set on output
+/// ``output_id``.
+[[nodiscard]] nlohmann::json service_audio_fades_on(const nlohmann::json& j,
+                                                    std::string_view output_id);
+
+/// Service fades ``j`` with each output's under the id ``to`` maps its id to
+/// (a package's outputs onto the library's); an output ``to`` does not map,
+/// or maps to "", is left out.
+[[nodiscard]] nlohmann::json rekey_service_audio_fades(
+    const nlohmann::json& j, const std::map<std::string, std::string, std::less<>>& to);
 
 /// ``under`` with each field ``set`` sets in its place.
 [[nodiscard]] AudioFades override_audio_fades(AudioFades under, const nlohmann::json& set);
 
 /// An audio item's fades on an output whose own are ``output``, under the
-/// service's and the file's fields, each tier over those after it in
+/// service's fields on that output and the file's, each tier over those after it in
 /// ``priority`` (``model::normalize_theme_priority``'s tiers: "content" is the
 /// file, "service" the service, "global" the output; the default order when
 /// empty). The output sets every field, so tiers after it go unheard.
