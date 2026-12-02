@@ -31,6 +31,7 @@
 #include "ui_test_helpers.hpp"
 #include "wav_fixture.hpp"
 #include "theme_controller.hpp"
+#include "qvariant_json.hpp"
 #include "tools_controller.hpp"
 #include "convert_controller.hpp"
 #include "download_controller.hpp"
@@ -47,6 +48,7 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/platform/tools.hpp>
 #include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/theme/theme_library.hpp>
 
 #include <QDir>
 #include <QGuiApplication>
@@ -481,6 +483,153 @@ qint64 add_season_services(SessionFacade& facade)
     add("Prayer Meeting", "2026-03-04T19:00:00", {});
     add("Revival Week", "", {QStringLiteral("Revival"), QStringLiteral("Evangelism")});
     return christmas;
+}
+
+/// Three screens, each with backgrounds and text themes of its own, and a
+/// song whose play order changes theme twice, open on its Lyrics page with
+/// the second change picked in the order.
+void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
+{
+    for (const char* name : {"Stage", "Livestream"}) {
+        REQUIRE(facade.outputSettings()
+                    ->createOutput(QString::fromLatin1(name))
+                    .contains(QStringLiteral("name")));
+    }
+    auto* themes = facade.themes();
+    const fs::path pictures = facade.media_root() / "theme_backgrounds";
+    fs::create_directories(pictures);
+    const auto make_bg = [&](const QString& output, const char* name, QColor top,
+                             QColor bottom) {
+        const QString title = QString::fromUtf8(name);
+        const QString id = themes->create(output, QStringLiteral("bg"), title)
+                               .value(QStringLiteral("id"))
+                               .toString();
+        REQUIRE_FALSE(id.isEmpty());
+        const auto picture =
+            seventhslide::theme::new_owned_asset_name(id.toStdString(), "bg", ".png");
+        QImage img(640, 360, QImage::Format_RGB32);
+        QPainter p(&img);
+        QLinearGradient g(0, 0, 640, 360);
+        g.setColorAt(0, top);
+        g.setColorAt(1, bottom);
+        p.fillRect(img.rect(), g);
+        p.end();
+        REQUIRE(img.save(QString::fromStdString((pictures / picture).string()), "PNG"));
+        auto style = themes->theme_map(output, QStringLiteral("bg"), id)
+                         .value(QStringLiteral("style"))
+                         .toMap();
+        style.insert(QStringLiteral("background_image"),
+                     QString::fromStdString("/static/theme_backgrounds/" + picture));
+        style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
+        REQUIRE(themes
+                    ->update_theme(output, QStringLiteral("bg"), id, title,
+                                   seventhslide::app::to_json(QVariant(style)), {}, false)
+                    .isEmpty());
+        return id;
+    };
+    // A text theme whose lyrics box is ``lyrics`` over the stock one.
+    const auto make_text = [&](const QString& output, const char* name, const QVariantMap& lyrics) {
+        const QString title = QString::fromUtf8(name);
+        const QString id = themes->create(output, QStringLiteral("song"), title)
+                               .value(QStringLiteral("id"))
+                               .toString();
+        REQUIRE_FALSE(id.isEmpty());
+        auto style = themes->theme_map(output, QStringLiteral("song"), id)
+                         .value(QStringLiteral("style"))
+                         .toMap();
+        auto elements = style.value(QStringLiteral("elements")).toMap();
+        auto song_els = elements.value(QStringLiteral("song")).toList();
+        for (auto& el : song_els) {
+            auto m = el.toMap();
+            if (m.value(QStringLiteral("id")).toString() == QStringLiteral("te_lyrics")) {
+                for (auto it = lyrics.begin(); it != lyrics.end(); ++it)
+                    m.insert(it.key(), it.value());
+                el = m;
+            }
+        }
+        elements.insert(QStringLiteral("song"), song_els);
+        style.insert(QStringLiteral("elements"), elements);
+        REQUIRE(themes
+                    ->update_theme(output, QStringLiteral("song"), id, title,
+                                   seventhslide::app::to_json(QVariant(style)), {}, false)
+                    .isEmpty());
+        return id;
+    };
+    const QVariantMap hymn{{QStringLiteral("font_size"), 64}, {QStringLiteral("x"), 160.0},
+                           {QStringLiteral("w"), 1600.0}, {QStringLiteral("y"), 240.0},
+                           {QStringLiteral("h"), 600.0}};
+    const QVariantMap lower{{QStringLiteral("font_size"), 54}, {QStringLiteral("bold"), true},
+                            {QStringLiteral("text_align"), QStringLiteral("left")},
+                            {QStringLiteral("vertical_align"), QStringLiteral("bottom")},
+                            {QStringLiteral("x"), 120.0}, {QStringLiteral("w"), 1680.0},
+                            {QStringLiteral("y"), 700.0}, {QStringLiteral("h"), 260.0}};
+    const QVariantMap large{{QStringLiteral("font_size"), 96}, {QStringLiteral("bold"), true},
+                            {QStringLiteral("font_color"), QStringLiteral("#fff4d6")},
+                            {QStringLiteral("x"), 80.0}, {QStringLiteral("w"), 1760.0},
+                            {QStringLiteral("y"), 80.0}, {QStringLiteral("h"), 880.0}};
+    struct Looks {
+        QString id, sunrise, water, candle, hymn, lower, large;
+    };
+    std::vector<Looks> screens;
+    for (const char* name : {"Main", "Stage", "Livestream"}) {
+        const QString output = QString::fromLatin1(name);
+        Looks l;
+        l.id = facade.outputSettings()->getOutputSettings(output).value(QStringLiteral("id")).toString();
+        REQUIRE_FALSE(l.id.isEmpty());
+        l.sunrise = make_bg(output, "Sunrise", QColor(240, 150, 70), QColor(170, 60, 110));
+        l.water = make_bg(output, "Deep Water", QColor(20, 40, 90), QColor(30, 130, 140));
+        l.candle = make_bg(output, "Candlelight", QColor(30, 18, 10), QColor(190, 120, 40));
+        l.hymn = make_text(output, "Hymn Lyrics", hymn);
+        l.lower = make_text(output, "Lower Third", lower);
+        l.large = make_text(output, "Large Print", large);
+        screens.push_back(l);
+    }
+    const auto pick = [](const QString& theme, const QString& bg) {
+        QVariantMap p;
+        if (!theme.isEmpty())
+            p.insert(QStringLiteral("theme"), theme);
+        if (!bg.isEmpty())
+            p.insert(QStringLiteral("bg"), bg);
+        return QVariantMap{{QStringLiteral("song"), p}};
+    };
+    const Looks& main = screens[0];
+    const Looks& stage = screens[1];
+    const Looks& live = screens[2];
+    QVariantMap maps;
+    maps.insert(QStringLiteral("TH1"), QVariantMap{{main.id, pick(main.hymn, main.sunrise)},
+                                                   {stage.id, pick(stage.large, stage.candle)},
+                                                   {live.id, pick(live.lower, {})}});
+    maps.insert(QStringLiteral("TH2"), QVariantMap{{main.id, pick({}, main.water)},
+                                                   {live.id, pick({}, live.water)}});
+    maps.insert(QStringLiteral("TH3"), QVariantMap{{main.id, pick(main.large, main.candle)},
+                                                   {stage.id, pick(stage.lower, {})}});
+
+    seventhslide::model::Song song;
+    song.title = "Great Is Thy Faithfulness";
+    song.lyrics = "---[Verse:1]---\nGreat is Thy faithfulness, O God my Father\n"
+                  "There is no shadow of turning with Thee\n\n"
+                  "---[Verse:2]---\nSummer and winter and springtime and harvest\n"
+                  "Sun, moon and stars in their courses above\n\n"
+                  "---[Verse:3]---\nPardon for sin and a peace that endureth\n"
+                  "Thine own dear presence to cheer and to guide\n\n"
+                  "---[Chorus:1]---\nGreat is Thy faithfulness! Great is Thy faithfulness!\n"
+                  "Morning by morning new mercies I see";
+    song.verse_order = "v1 c1 v2 c1 v3 c1 c1";
+    const auto id = facade.song_repo()->insert(song);
+    QObject* dialog = component(ui, "SongEditDialog");
+    call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+    QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    set(state, "chipMaps", maps);
+    set(state, "orderChips", QVariantList{"TH1", "T1", "V1", "C1", "V2", "C1", "TH2", "V3",
+                                          "C1", "TH3", "C1"});
+    call(state, "selectOrderChip", 6, QVariantMap{});
+    // Small thumbs are painted off the GUI thread and kept on disk: let
+    // them land before the shot settles.
+    for (int i = 0; i < 4; ++i) {
+        Shooter::settle(*ui.window());
+        QTest::qWait(400);
+    }
 }
 
 std::vector<Scene> scenes()
@@ -1136,13 +1285,31 @@ std::vector<Scene> scenes()
                      REQUIRE(state != nullptr);
                      set(state, "kind", QStringLiteral("images"));
                  }});
-    for (const char* tab : {"lyrics", "authors", "topics", "themes"}) {
+    for (const char* tab : {"lyrics", "authors", "topics"}) {
         s.push_back({std::string("song_edit_") + tab, [tab](F&, OperatorUi& ui, const L& lib) {
                          QObject* dialog = component(ui, "SongEditDialog");
                          call(dialog, "openLibrary", QVariant::fromValue<qint64>(lib.first_song));
                          set(dialog, "tab", QString::fromLatin1(tab));
                      }});
     }
+    // A theme change picked in the order: the Lyrics page's well holds the
+    // theme changes, each a picture of its look, and the picked one's themes.
+    s.push_back({"song_edit_theme_changes", [](F& facade, OperatorUi& ui, const L&) {
+                     seed_theme_song(facade, ui);
+                 }});
+    // Twelve theme changes, the tenth picked: the cards scroll to it.
+    s.push_back({"song_edit_theme_changes_many", [](F& facade, OperatorUi& ui, const L&) {
+                     seventhslide::model::Song song;
+                     song.title = "Many Changes";
+                     song.lyrics = "---[Verse:1]---\nOne";
+                     for (int n = 1; n <= 12; ++n)
+                         song.verse_order += "TH" + std::to_string(n) + " v1 ";
+                     const auto id = facade.song_repo()->insert(song);
+                     QObject* dialog = component(ui, "SongEditDialog");
+                     call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
+                     call(seventhslide::test::qml_object(dialog, "SongEditState"),
+                          "selectOrderChip", 18, QVariantMap{});
+                 }});
     // A song too long for either lyrics pane: both scroll, their bars alike.
     s.push_back({"song_edit_lyrics_long", [](F& facade, OperatorUi& ui, const L&) {
                      seventhslide::model::Song song;
@@ -1243,7 +1410,6 @@ std::vector<Scene> scenes()
                      QObject* state = seventhslide::test::qml_object(dialog, "SongEditState");
                      REQUIRE(state != nullptr);
                      call(state, "addThemeChip");
-                     call(dialog, "showTab", QStringLiteral("themes"));
                  }});
     s.push_back({"song_edit_xml", [](F&, OperatorUi& ui, const L& lib) {
                      QObject* dialog = component(ui, "SongEditDialog");
@@ -2757,14 +2923,14 @@ std::vector<Scene> scenes()
                      emit facade.errorOccurred(QStringLiteral("The file could not be read."));
                  }});
     // The picker lives in the dialog that uses it: the song editor's here,
-    // open on its Themes page.
+    // over a new theme change in the order.
     s.push_back({"theme_picker", [](F& facade, OperatorUi& ui, const L&) {
                      QObject* song = component(ui, "SongEditDialog");
                      const auto id = facade.serviceItems()->data(
                          facade.serviceItems()->index(0, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      call(song, "openItem", id);
-                     set(song, "tab", QStringLiteral("themes"));
+                     call(seventhslide::test::qml_object(song, "SongEditState"), "addThemeChip");
                      // Opened as a theme slot opens it, Inherit tile and all.
                      QObject* map = nullptr;
                      for (QObject* o : song->findChildren<QObject*>()) {

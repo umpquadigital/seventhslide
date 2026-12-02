@@ -7,6 +7,7 @@
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/theme/theme_picks.hpp>
 
 #include <QElapsedTimer>
 #include <QSignalSpy>
@@ -562,6 +563,94 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
     REQUIRE_FALSE(after.isNull());
     REQUIRE(after.size() == first.size());
     REQUIRE(after != first);
+}
+
+// The song editor's Changes cards: each theme change as the outputs will
+// play it, its Previous and Above settled, painted as the output shows it.
+TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app][theme_map]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* themes = facade.themes();
+    const QString main = QStringLiteral("Main");
+    const QString main_id = QString::fromStdString(facade.session().outputs().front().id);
+
+    const auto make_bg = [&](const char* name, const char* color) {
+        const auto made = themes->create(main, QStringLiteral("bg"), QString::fromUtf8(name));
+        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
+        const auto id = made.value(QStringLiteral("id")).toString();
+        QVariantMap style = made.value(QStringLiteral("style")).toMap();
+        style.insert(QStringLiteral("background_type"), QStringLiteral("color"));
+        style.insert(QStringLiteral("background_color"), QString::fromUtf8(color));
+        REQUIRE(themes
+                    ->update_theme(main, QStringLiteral("bg"), id, QString::fromUtf8(name),
+                                   seventhslide::app::to_json(QVariant(style)), QString(), false)
+                    .isEmpty());
+        return id;
+    };
+    const auto make_text = [&](const char* name) {
+        const auto made = themes->create(main, QStringLiteral("song"), QString::fromUtf8(name));
+        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
+        return made.value(QStringLiteral("id")).toString();
+    };
+    const QString red = make_bg("Red", "#ff0000");
+    const QString blue = make_bg("Blue", "#0000ff");
+    const QString hymn = make_text("Hymn");
+    const QString large = make_text("Large");
+    REQUIRE(themes->setDefault(main, QStringLiteral("song"), QStringLiteral("bg"), red).isEmpty());
+
+    const auto chip = [&](const QVariantMap& picks) {
+        return QVariantMap{{main_id, QVariantMap{{QStringLiteral("song"), picks}}}};
+    };
+    const QVariantMap chips{
+        {QStringLiteral("TH1"), chip({{QStringLiteral("theme"), hymn}, {QStringLiteral("bg"), blue}})},
+        // Its background is the change before's (Previous).
+        {QStringLiteral("TH2"), chip({{QStringLiteral("theme"), large}})},
+        // Its text the change before's, its background the next tier's (Above).
+        {QStringLiteral("TH3"), chip({{QStringLiteral("bg"),
+                                       QString::fromUtf8(seventhslide::theme::k_inherit_above)}})},
+    };
+    const QStringList order{QStringLiteral("V1"), QStringLiteral("TH1"), QStringLiteral("V1"),
+                            QStringLiteral("TH2"), QStringLiteral("C1"), QStringLiteral("TH3"),
+                            QStringLiteral("C1")};
+    const QVariantList looks = themes->songChangeLooks(main, chips, order, false);
+    REQUIRE(looks.size() == 3);
+    const auto ids = [&](int i) {
+        const auto look = looks.at(i).toMap();
+        return std::pair{look.value(QStringLiteral("themeId")).toString(),
+                         look.value(QStringLiteral("bgId")).toString()};
+    };
+    CHECK(ids(0) == std::pair{hymn, blue});
+    CHECK(ids(1) == std::pair{large, blue});
+    CHECK(ids(2) == std::pair{large, red});
+
+    // Painted as the output shows it: the background's fill, no checkerboard.
+    const QString prefix = QStringLiteral("image://themepreview/");
+    const auto corner = [&](int i) {
+        const QString url = looks.at(i).toMap().value(QStringLiteral("url")).toString();
+        REQUIRE(url.startsWith(prefix + QStringLiteral("look/Main/song?")));
+        const QImage img = themes->render_preview(url.mid(prefix.size()), QSize(160, 90));
+        REQUIRE(img.size() == QSize(160, 90));
+        return QColor(img.pixel(1, 1));
+    };
+    CHECK(corner(0) == QColor(Qt::blue));
+    CHECK(corner(2) == QColor(Qt::red));
+
+    // A change picking nothing at all takes the stock design on the default fill.
+    const QVariantList bare = themes->songChangeLooks(
+        main, {}, {QStringLiteral("TH1"), QStringLiteral("V1")}, false);
+    REQUIRE(bare.size() == 1);
+    CHECK(bare.at(0).toMap().value(QStringLiteral("bgId")).toString() == red);
+
+    // Ten and more are all there, in order, a chip with nothing after it too.
+    QStringList many;
+    for (int n = 1; n <= 12; ++n)
+        many << QStringLiteral("TH%1").arg(n);
+    CHECK(themes->songChangeLooks(main, chips, many, false).size() == 12);
+
+    CHECK(themes->songChangeLooks(main, chips, {QStringLiteral("V1")}, false).isEmpty());
+    CHECK(themes->songChangeLooks(QStringLiteral("Nowhere"), chips, order, false).isEmpty());
 }
 
 TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]")

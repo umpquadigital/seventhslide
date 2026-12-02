@@ -20,6 +20,10 @@
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/scene/theme_draft_preview.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
+#include <seventhslide/theme/song_theme_pack.hpp>
+#include <seventhslide/theme/theme_category.hpp>
+#include <seventhslide/theme/theme_kind.hpp>
+#include <seventhslide/theme/theme_resolver.hpp>
 #include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
@@ -761,6 +765,56 @@ QStringList ThemeController::normalizeTags(const QVariant& raw) const
     return out;
 }
 
+QVariantList ThemeController::songChangeLooks(const QString& outputName,
+                                              const QVariantMap& chips,
+                                              const QStringList& order,
+                                              bool fromService) const
+{
+    const auto* oc = find_output(outputName);
+    const auto needs = theme::theme_needs(model::ContentKind::Song);
+    if (oc == nullptr || !needs.theme) {
+        return {};
+    }
+    const QString text_kind =
+        QString::fromUtf8(theme::to_string(theme::text_kind_of(*needs.theme)));
+    const QString revision = QString::number(libraryRevision());
+
+    // As the build plays the song (build::song_theme_segments): each run of
+    // the order with its chip's picks, Previous settled, for the content tier.
+    theme::ThemeSelection selection;
+    selection.kind = model::ContentKind::Song;
+    selection.from_service = fromService;
+    selection.service_themes = session_.service_themes();
+    selection.theme_priority = session_.theme_priority();
+    const auto runs = theme::theme_runs(theme::chip_maps_from_json(to_json(QVariant(chips))),
+                                        order.join(QLatin1Char(' ')).toStdString());
+    QVariantList out;
+    for (const auto& run : runs) {
+        // The run before the first change is not one.
+        if (run.segment.chip_id.empty()) {
+            continue;
+        }
+        selection.content_themes = run.picks;
+        const auto ids = theme::resolve_theme_ids(*oc, selection);
+        const QString theme_id = QString::fromStdString(ids.theme_id);
+        const QString bg_id = QString::fromStdString(ids.bg_id);
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("theme"), theme_id);
+        query.addQueryItem(QStringLiteral("bg"), bg_id);
+        query.addQueryItem(QStringLiteral("r"), revision);
+        const QString url = QStringLiteral("image://themepreview/look/")
+                            + QString::fromUtf8(QUrl::toPercentEncoding(outputName))
+                            + QLatin1Char('/') + text_kind + QLatin1Char('?')
+                            + query.toString(QUrl::FullyEncoded);
+        out.push_back(QVariantMap{
+            {QStringLiteral("themeId"), theme_id},
+            {QStringLiteral("bgId"), bg_id},
+            {QStringLiteral("url"), url},
+        });
+    }
+    return out;
+}
+
 QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
 {
     const auto b = theme::read_theme_behavior(style);
@@ -880,33 +934,63 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
         return {.image = paint_theme_preview_grid(size, cell)};
     }
 
+    // ``theme/<output>/<kind>/<id>`` or ``look/<output>/<kind>``.
     const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
-    if (parts.size() < 4 || parts.at(0) != QLatin1String("theme")) {
+    const bool look = parts.size() == 3 && parts.at(0) == QLatin1String("look");
+    if (!look && (parts.size() < 4 || parts.at(0) != QLatin1String("theme"))) {
         return {};
     }
 
     const QString output_name = QUrl::fromPercentEncoding(parts.at(1).toUtf8());
     const QString kind = parts.at(2);
-    const QString theme_id = QUrl::fromPercentEncoding(parts.at(3).toUtf8());
-
     QUrlQuery q(query);
     const scene::DraftContext context = draft_context_for(kind, q.queryItemValue(QStringLiteral("c")));
 
     const auto* oc = find_output(output_name);
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
-    if (oc == nullptr || !parsed) {
+    if (oc == nullptr || !parsed || (look && *parsed == theme::ThemeKind::Bg)) {
         return {};
     }
-    const auto* theme = theme::find_theme(*oc, *parsed, theme_id.toStdString());
-    if (theme == nullptr) {
-        return {};
+    const nlohmann::json no_style = nlohmann::json::object();
+    const auto style_of = [&no_style](const model::ThemeEntry* theme) -> const nlohmann::json& {
+        return theme != nullptr && theme->style.is_object() ? theme->style : no_style;
+    };
+
+    // What is painted, and the words it is cached under in memory.
+    nlohmann::json draft;
+    QString shown;
+    if (look) {
+        // As an output resolves the pair (theme::resolve_theme): an id that
+        // names nothing is no style, the stock design and the default fill.
+        const QString text_id = q.queryItemValue(QStringLiteral("theme"));
+        const QString bg_id = q.queryItemValue(QStringLiteral("bg"));
+        const auto* text = theme::find_theme(*oc, *parsed, text_id.toStdString());
+        const auto* bg = theme::find_theme(*oc, theme::ThemeKind::Bg, bg_id.toStdString());
+        draft = scene::text_over_background_style(style_of(text), style_of(bg));
+        shown = QStringLiteral("look\n") + text_id + QLatin1Char('\n') + bg_id;
+    } else {
+        const QString theme_id = QUrl::fromPercentEncoding(parts.at(3).toUtf8());
+        const auto* theme = theme::find_theme(*oc, *parsed, theme_id.toStdString());
+        if (theme == nullptr) {
+            return {};
+        }
+        draft = style_of(theme);
+        // Bg thumbs stay surface-only - this same image is the Freeform
+        // editor's canvas backdrop, and any chrome baked in here ghosts under
+        // the document's own objects.
+        if (*parsed != theme::ThemeKind::Bg) {
+            draft = scene::isolate_text_preview_style(std::move(draft));
+        }
+        shown = theme_id;
     }
+    // A look is what an output shows, so it has no checkerboard under it.
+    const bool checkerboard = !look;
 
     const auto [cw, ch] = model::output_canvas(*oc);
     const QSize want = size_or(size, QSize(320, std::max(1, 320 * ch / std::max(1, cw))));
 
     const QString cache_key =
-        output_name + QLatin1Char('\n') + kind + QLatin1Char('\n') + theme_id + QLatin1Char('\n')
+        output_name + QLatin1Char('\n') + kind + QLatin1Char('\n') + shown + QLatin1Char('\n')
         + QString::number(static_cast<int>(context)) + QLatin1Char('\n') + QString::number(cw)
         + QLatin1Char('x')
         + QString::number(ch) + QLatin1Char('@') + QString::number(want.width())
@@ -914,14 +998,6 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     if (QImage hit = preview_cache_.get(cache_key); !hit.isNull()) {
         return {.image = std::move(hit)};
     }
-
-    nlohmann::json draft = theme->style.is_object() ? theme->style : nlohmann::json::object();
-    if (*parsed != theme::ThemeKind::Bg) {
-        draft = scene::isolate_text_preview_style(std::move(draft));
-    }
-    // Bg thumbs stay surface-only - this same image is the Freeform editor's
-    // canvas backdrop, and any chrome baked in here ghosts under the
-    // document's own objects.
 
     // With a media folder a small thumb is painted at its tier and kept on disk
     // under what it shows, with pictures of its own (see theme_thumb_pictures).
@@ -937,12 +1013,12 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     // Laid out and painted by whoever finishes the job, from copies.
     PreviewJob job{
         .lay_out = [draft = draft_shared, context, width = cw, height = ch, name = oc->name,
-                    paint_size, pictures,
+                    paint_size, pictures, checkerboard,
                     previews = &previews_]() -> std::optional<render::StillPaint> {
             render::StillPaint still = still_of(
                 scene::build_theme_draft_frame(*draft, context, width, height, name,
                                                &previews->measurer()),
-                paint_size, true, *previews);
+                paint_size, checkerboard, *previews);
             still.now = theme_thumb_clock_time();
             if (pictures) {
                 still.cache = pictures.get();
@@ -959,13 +1035,18 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
         // On the finishing thread, since it reads files. A clear means another
         // library or a changed theme: what was painted is not stored.
         job.store = [draft = draft_shared, context, width = cw, height = ch, name = oc->name, root,
-                     want, paint_size, cache = &preview_cache_,
+                     want, paint_size, checkerboard, cache = &preview_cache_,
                      generation](const std::function<QImage()>& paint) {
             const auto thumb_path = theme_thumb_path(
                 root,
-                theme_thumb_identity(
-                    *draft, ThemeThumbView{static_cast<int>(context), width, height, name, paint_size},
-                    root),
+                theme_thumb_identity(*draft,
+                                     ThemeThumbView{.context = static_cast<int>(context),
+                                                    .canvas_width = width,
+                                                    .canvas_height = height,
+                                                    .output_name = name,
+                                                    .size = paint_size,
+                                                    .checkerboard = checkerboard},
+                                     root),
                 paint_size);
             if (QImage kept = load_theme_thumb(thumb_path, want); !kept.isNull()) {
                 return kept;

@@ -111,6 +111,21 @@ public:
     /// The tag rule (theme::normalize_theme_tags) for QML, so the chips show
     /// exactly what is stored. ``raw`` is a comma-separated string or a list.
     Q_INVOKABLE QStringList normalizeTags(const QVariant& raw) const;
+    /// What each theme change of a song plays with on output ``outputName``,
+    /// in play order: one ``{themeId, bgId, url}`` per theme chip in
+    /// ``order`` (the play order's tokens, as the song editor holds them).
+    /// The chip's picks in ``chips`` (``{TH1: {<output id>: picks}}``) are
+    /// settled as the outputs settle them (``theme::theme_runs`` and
+    /// ``theme::resolve_theme_ids``): Previous from the change before, then the
+    /// theme priority, with the open service's picks for a song played from
+    /// it (``fromService``). An id is "" where nothing is picked at all, which
+    /// the output paints as the stock design and default fill. ``url`` is the
+    /// pair's picture (``image://themepreview/look/...``). Nothing for an
+    /// output that is not there.
+    Q_INVOKABLE QVariantList songChangeLooks(const QString& outputName,
+                                             const QVariantMap& chips,
+                                             const QStringList& order,
+                                             bool fromService) const;
 
     // For C++ alone (the slide editor, and tests): QML does not call these.
 
@@ -173,11 +188,15 @@ public:
     /// chrome over it.
     [[nodiscard]] QImage render_draft_preview(const QSize& size) const;
     /// Gallery / draft router for ``image://themepreview/<id>``. ``id`` is
-    /// ``draft?...``, ``grid?...``, or
+    /// ``draft?...``, ``grid?...``,
     /// ``theme/<output>/<kind>/<themeId>?r=<rev>[&c=<ctx>]`` (``ctx`` one of the
-    /// kind's contexts; the kind's first by default). Gallery thumbs are
-    /// LRU-cached; ``draft`` / ``grid`` are never cached. Text-theme thumbs
-    /// isolate typography on a checkerboard.
+    /// kind's contexts; the kind's first by default), or
+    /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>[&c=<ctx>]``: text
+    /// theme ``theme`` of ``kind`` on background theme ``bg``, as the output
+    /// shows the pair (either "" for none: the stock design, the default
+    /// fill). Gallery thumbs and looks are LRU-cached; ``draft`` / ``grid``
+    /// are never cached. Text-theme thumbs isolate typography on a
+    /// checkerboard; a look has none.
     [[nodiscard]] QImage render_preview(const QString& id, const QSize& size) const;
     /// ``render_preview``, prepared here and painted by whoever finishes it
     /// (see preview_job.hpp). GUI thread.

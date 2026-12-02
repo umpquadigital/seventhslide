@@ -3,8 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// One output's themes in a theme map: its name, then its slots, a row per
-// category with two side by side (the song editor's Themes tab and a
+// One output's themes in a theme map: its icon and name, then its slots, a row per
+// category with two side by side (the song editor's theme changes and a
 // service's settings). A map with slots in more than one category heads each
 // row with it.
 Rectangle {
@@ -12,6 +12,8 @@ Rectangle {
     required property ThemeMapEditor map
     required property string outputId
     required property string outputName
+    /// The output's glyph (Output window > General).
+    required property string outputIcon
     readonly property bool headed: block.map.slotGroups.length > 1
 
     height: column.implicitHeight + 24
@@ -26,13 +28,25 @@ Rectangle {
         width: parent.width - 24
         spacing: 10
 
-        Text {
+        // Its icon, tiled as the Outputs settings show it, and its name.
+        Row {
             width: parent.width
-            text: block.outputName
-            color: Style.textBright
-            font.pixelSize: Style.fontBody
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
+            spacing: 8
+            HandleTile {
+                id: iconTile
+                width: 22
+                height: 22
+                iconSource: Icons.url(block.outputIcon, Style.textSoft, 2)
+            }
+            Text {
+                width: parent.width - iconTile.width - parent.spacing
+                anchors.verticalCenter: iconTile.verticalCenter
+                text: block.outputName
+                color: Style.textBright
+                font.pixelSize: Style.fontBody
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
         }
         Repeater {
             model: block.map.slotGroups

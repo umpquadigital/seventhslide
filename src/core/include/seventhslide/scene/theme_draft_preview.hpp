@@ -86,4 +86,10 @@ enum class DraftContext {
 /// not a partner song background.
 [[nodiscard]] nlohmann::json isolate_text_preview_style(nlohmann::json text_style);
 
+/// A text theme on a background theme's surface, as an output shows the pair
+/// (``theme::resolve_styles``): ``text_style``'s own surface keys give way to
+/// ``bg_style``'s. A ``bg_style`` with no surface keys leaves the default fill.
+[[nodiscard]] nlohmann::json text_over_background_style(nlohmann::json text_style,
+                                                        const nlohmann::json& bg_style);
+
 }  // namespace seventhslide::scene

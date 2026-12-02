@@ -171,6 +171,7 @@ qt_add_qml_module(seventhslide_ui
         controls/EmptyListNote.qml
         controls/ListRowAccent.qml
         controls/HandleTile.qml
+        controls/RoundedImage.qml
         controls/IconPickerButton.qml
         controls/PicturePickerButton.qml
         controls/Avatar.qml
@@ -231,7 +232,8 @@ qt_add_qml_module(seventhslide_ui
         editors/song/SongVerseTools.qml
         editors/song/SongDetailsPanel.qml
         editors/song/SongTopicsPanel.qml
-        editors/song/SongThemesPanel.qml
+        editors/song/SongThemeChangeList.qml
+        editors/song/SongThemeScreens.qml
         js/Reorder.js
         js/LibraryTabs.js
         js/ThemeGallery.js

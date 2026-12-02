@@ -6,7 +6,8 @@ import SeventhSlide
 
 // Song editor, in a WindowShell: Lyrics (title, order, verses), Details
 // (authors and copyright) and Topics & Comments - those two for a library song
-// only - and Themes (the theme changes in the order).
+// only. A theme change in the order is set on the Lyrics page, whose well
+// shows the theme changes while one is picked.
 // SongEditState holds the song and every edit to it; this is the sheet
 // around its panels, plus the pieces only a view has: the drag ghost, the
 // theme picker and map editor, the custom-credit and arrangement name prompts,
@@ -19,7 +20,7 @@ FocusScope {
     required property SessionFacade session
     /// Whether the editor is up.
     readonly property alias open: songEditState.open
-    /// The tab showing: "lyrics", "authors", "topics" or "themes".
+    /// The tab showing: "lyrics", "authors", "topics".
     property alias tab: songEditState.tab
 
     visible: open
@@ -103,10 +104,8 @@ FocusScope {
         pages: songEditState.libraryMode
                ? [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" },
                   { id: "authors", label: qsTr("Details"), icon: "feather" },
-                  { id: "topics", label: qsTr("Topics & Comments"), icon: "tag" },
-                  { id: "themes", label: qsTr("Themes"), icon: "image" }]
-               : [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" },
-                  { id: "themes", label: qsTr("Themes"), icon: "image" }]
+                  { id: "topics", label: qsTr("Topics & Comments"), icon: "tag" }]
+               : [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" }]
         page: songEditState.tab
         onPageActivated: function (id) { root.showTab(id) }
         note: songEditState.libraryMode ? "" : qsTr("Changes are saved to this service only")
@@ -136,11 +135,6 @@ FocusScope {
             SongTopicsPanel {
                 anchors.fill: parent
                 visible: songEditState.tab === "topics" && songEditState.libraryMode
-                dialog: songEditState
-            }
-            SongThemesPanel {
-                anchors.fill: parent
-                visible: songEditState.tab === "themes"
                 dialog: songEditState
             }
         }
@@ -258,7 +252,5 @@ FocusScope {
         songEditState.cancelChipOrderDrag()
         songEditState.closeAuthor()
         songEditState.tab = id
-        if (id === "themes")
-            songEditState.ensureThemeChip(true)
     }
 }
