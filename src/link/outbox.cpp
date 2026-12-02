@@ -16,6 +16,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::link {
 namespace {
@@ -27,6 +28,11 @@ using nlohmann::json;
 /// What may wait to go out on the network: little enough that a slow
 /// connection holds little in memory, enough to keep a fast one busy.
 constexpr qint64 k_write_ahead = 2 * 1024 * 1024;
+
+/// The most entries asked for read in one go, and about the most bytes of
+/// them: one more is not begun past it.
+constexpr std::size_t k_entries_at_once = 256;
+constexpr std::int64_t k_entries_read = 256 * 1024;
 
 // A frame never holds the end of one piece and the start of the next: each
 // piece is checked as its last frame comes.
@@ -47,6 +53,34 @@ json named(json message, StoreFile kind, const std::string& name, std::int64_t n
     }
     message["machine"] = name;
     message[pieces ? "number" : kind == StoreFile::Snapshot ? "files" : "sequence"] = number;
+    return message;
+}
+
+/// What an entry is called in messages (``type``, and ``kind`` in a
+/// ``missing``).
+const char* entry_name(Entry kind)
+{
+    switch (kind) {
+    case Entry::Member:
+        return "member";
+    case Entry::Log:
+        return "log";
+    case Entry::AdminKey:
+        break;
+    }
+    return "admin_key";
+}
+
+/// ``message`` with what names the entry: its machine and number, or an
+/// admin key's fingerprint.
+json named(json message, Entry kind, const std::string& name, std::int64_t number)
+{
+    if (kind == Entry::AdminKey) {
+        message["fingerprint"] = name;
+        return message;
+    }
+    message["machine"] = name;
+    message["sequence"] = number;
     return message;
 }
 
@@ -75,11 +109,22 @@ const SyncedLibrary* Outbox::library(const std::string& uid) const
     return it == libraries_.end() ? nullptr : &*it;
 }
 
+void Outbox::queue_message(QByteArray bytes)
+{
+    message_bytes_ += bytes.size();
+    messages_.push_back(std::move(bytes));
+}
+
 void Outbox::message(const json& message)
 {
-    messages_.push_back(encode_message(message));
+    queue_message(encode_message(message));
     said_.restart();
     pump();
+}
+
+void Outbox::entry(std::string library, Entry kind, std::string name, std::int64_t number)
+{
+    entry_jobs_.push_back({std::move(library), kind, std::move(name), number, nullptr});
 }
 
 void Outbox::file(std::string library, StoreFile kind, std::string machine, std::int64_t number)
@@ -104,6 +149,21 @@ void Outbox::too_large(const std::string& library, const QString& file, std::int
                                           .arg(file, QString::fromStdString(library))
                                           .arg(size)
                                           .arg(most);
+}
+
+std::int64_t Outbox::queued() const
+{
+    const auto jobs = entry_jobs_.size() + file_jobs_.size() + part_jobs_.size();
+    return message_bytes_ + static_cast<std::int64_t>(jobs) * k_queued_job;
+}
+
+void Outbox::tell_room()
+{
+    if (!has_room()) {
+        full_ = true;
+    } else if (std::exchange(full_, false) && room_) {
+        room_();
+    }
 }
 
 void Outbox::missing_media(const std::string& library, const std::string& path)
@@ -156,8 +216,8 @@ void Outbox::media(const SyncedLibrary& lib, const std::string& path, std::int64
                 return;
             }
             // The hashes go ahead of the bytes: messages are written first.
-            messages_.push_back(encode_message({{"type", "pieces"}, {"library", uid}, {"path", path}}));
-            messages_.push_back(encode_bytes(QByteArray::fromStdString(*hashes)));
+            queue_message(encode_message({{"type", "pieces"}, {"library", uid}, {"path", path}}));
+            queue_message(encode_bytes(QByteArray::fromStdString(*hashes)));
             media_jobs_.push_back({uid, path, offset, size});
             said_.restart();
             pump();
@@ -176,6 +236,11 @@ void Outbox::cancel_media(const std::string& library, const std::string& path)
 
 void Outbox::drop_library(const std::string& library)
 {
+    const auto of_it = [&](const auto& job) { return job.library == library; };
+    std::erase_if(entry_jobs_, of_it);
+    std::erase_if(file_jobs_, of_it);
+    std::erase_if(part_jobs_, of_it);
+    tell_room();
     const auto jobs = std::erase_if(media_jobs_, [&](const MediaJob& job) { return job.library == library; });
     const auto hashed =
         std::erase_if(hashing_, [&](const auto& entry) { return entry.first.starts_with(library + "/"); });
@@ -193,6 +258,8 @@ void Outbox::drop_files()
     for (const auto& [key, ask] : hashing_) {
         left.insert(key.substr(0, key.find('/')));
     }
+    // The shared log goes on moving.
+    std::erase_if(entry_jobs_, [](const EntryJob& job) { return job.kind != Entry::Log; });
     file_jobs_.clear();
     part_jobs_.clear();
     media_jobs_.clear();
@@ -200,6 +267,7 @@ void Outbox::drop_files()
     for (const auto& library : left) {
         media_left(library);
     }
+    tell_room();
 }
 
 qint64 Outbox::unsent() const
@@ -213,14 +281,15 @@ qint64 Outbox::unsent() const
 
 bool Outbox::busy() const
 {
-    return !messages_.empty() || !file_jobs_.empty() || !part_jobs_.empty() || !media_jobs_.empty()
-           || !hashing_.empty() || unsent() > 0;
+    return !messages_.empty() || !entry_jobs_.empty() || !file_jobs_.empty() || !part_jobs_.empty()
+           || !media_jobs_.empty() || !hashing_.empty() || unsent() > 0;
 }
 
 bool Outbox::sending(const std::string& library) const
 {
     const auto of_it = [&](const auto& job) { return job.library == library; };
-    return std::ranges::any_of(file_jobs_, of_it) || std::ranges::any_of(part_jobs_, of_it)
+    return std::ranges::any_of(entry_jobs_, of_it) || std::ranges::any_of(file_jobs_, of_it)
+           || std::ranges::any_of(part_jobs_, of_it)
            || std::ranges::any_of(media_jobs_, of_it)
            || std::ranges::any_of(hashing_, [&](const auto& entry) { return entry.first.starts_with(library + "/"); });
 }
@@ -250,24 +319,40 @@ void Outbox::pump()
     while (unsent() < k_write_ahead) {
         if (!messages_.empty()) {
             socket_.write(messages_.front());
+            message_bytes_ -= messages_.front().size();
             messages_.pop_front();
             continue;
         }
-        // Change files and snapshots' indexes, then parts, before media: a
-        // song edit is never held up by a snapshot, nor a snapshot by a
-        // video. While one is read from the store, media goes.
-        if (auto* queue = file_queue()) {
+        // Member list entries, log entries and admin keys first, read one at
+        // a time as files are: what a change file's writer is, before the
+        // change file.
+        if (!entry_jobs_.empty()) {
+            if (entry_jobs_.front().text) {
+                write_entry_job();
+                said_.restart();
+                continue;
+            }
+            if (read_entry_job()) {
+                continue;
+            }
+        } else if (auto* queue = file_queue()) {
+            // Change files and snapshots' indexes, then parts, before media:
+            // a song edit is never held up by a snapshot, nor a snapshot by a
+            // video. While one is read from the store, media goes.
             if (queue->front().text) {
                 write_file_job(*queue);
                 said_.restart();
                 continue;
             }
-            read_file_job(*queue);
+            if (read_file_job(*queue)) {
+                continue;
+            }
         }
         if (!write_media_job()) {
             break;
         }
     }
+    tell_room();
 }
 
 bool Outbox::write_media_job()
@@ -292,7 +377,7 @@ bool Outbox::write_media_job()
         const auto* lib = library(job.library);
         QFile file(lib ? QString::fromStdString((lib->media / job.path).string()) : QString());
         if (lib == nullptr || !file.open(QIODevice::ReadOnly) || !file.seek(job.offset)) {
-            messages_.push_back(encode_message(
+            queue_message(encode_message(
                 {{"type", "missing"}, {"library", job.library}, {"kind", "media"}, {"path", job.path}}));
             media_left(job.library);
             return true;  // the message goes next
@@ -300,7 +385,7 @@ bool Outbox::write_media_job()
         const QByteArray piece = file.read(next_frame(job));
         if (piece.isEmpty() && job.offset < job.size) {
             // Shorter than it was when asked for.
-            messages_.push_back(encode_message(
+            queue_message(encode_message(
                 {{"type", "missing"}, {"library", job.library}, {"kind", "media"}, {"path", job.path}}));
             media_left(job.library);
             return true;
@@ -331,6 +416,83 @@ bool Outbox::write_media_job()
     return false;
 }
 
+bool Outbox::read_entry_job()
+{
+    if (reading_file_) {
+        return false;
+    }
+    const auto* lib = library(entry_jobs_.front().library);
+    if (lib == nullptr) {
+        entry_jobs_.pop_front();  // not synced here now: nothing more about it
+        return true;
+    }
+    // Those at the front of one library, read in one go: a round trip to the
+    // thread each would hold up a join's hundreds.
+    std::vector<EntryJob> batch;
+    for (const auto& job : entry_jobs_) {
+        if (job.text || job.library != lib->uid || batch.size() >= k_entries_at_once) {
+            break;
+        }
+        batch.push_back(job);
+    }
+    reading_file_ = true;
+    run_off_thread(
+        &context_, shared_.entries,
+        [store = lib->store, batch] {
+            std::vector<std::shared_ptr<const std::string>> texts;
+            std::int64_t bytes = 0;
+            for (const auto& job : batch) {
+                if (bytes >= k_entries_read) {
+                    break;  // the rest in another go
+                }
+                try {
+                    auto text = std::make_shared<const std::string>(
+                        job.kind == Entry::AdminKey ? store->read_admin_key(job.name)
+                                                    : store->read(job.kind == Entry::Log ? sync::Numbered::Log
+                                                                                          : sync::Numbered::Members,
+                                                                  job.name, job.number));
+                    bytes += static_cast<std::int64_t>(text->size());
+                    texts.push_back(std::move(text));
+                } catch (const std::exception&) {
+                    texts.push_back(nullptr);
+                }
+            }
+            return texts;
+        },
+        [this, batch](std::vector<std::shared_ptr<const std::string>> texts) {
+            reading_file_ = false;
+            // Each still to send, in turn (a pause drops all but the log's).
+            auto at = entry_jobs_.begin();
+            for (std::size_t i = 0; i < texts.size() && at != entry_jobs_.end(); ++i) {
+                if (at->text || !at->same(batch[i])) {
+                    continue;
+                }
+                // Sent whole, as no entry this program writes is larger than
+                // a file sent whole may be.
+                if (texts[i] && static_cast<std::int64_t>(texts[i]->size()) <= k_inline_file) {
+                    at->text = std::move(texts[i]);
+                    ++at;
+                } else {
+                    queue_message(encode_message(named(
+                        {{"type", "missing"}, {"library", at->library}, {"kind", entry_name(at->kind)}}, at->kind,
+                        at->name, at->number)));
+                    at = entry_jobs_.erase(at);
+                }
+            }
+            pump();
+        });
+    return false;
+}
+
+void Outbox::write_entry_job()
+{
+    const auto& job = entry_jobs_.front();
+    auto message = named({{"type", entry_name(job.kind)}, {"library", job.library}}, job.kind, job.name, job.number);
+    message["text"] = *job.text;
+    socket_.write(encode_message(message));
+    entry_jobs_.pop_front();
+}
+
 std::deque<Outbox::FileJob>* Outbox::file_queue()
 {
     // One begun in pieces goes on: the other end holds it in part meanwhile.
@@ -354,16 +516,16 @@ std::deque<Outbox::FileJob>* Outbox::file_queue()
     return nullptr;
 }
 
-void Outbox::read_file_job(std::deque<FileJob>& queue)
+bool Outbox::read_file_job(std::deque<FileJob>& queue)
 {
     if (reading_file_) {
-        return;
+        return false;
     }
     const auto& job = queue.front();
     const auto* lib = library(job.library);
     if (lib == nullptr) {
         queue.pop_front();  // not synced here now: nothing more about it
-        return;
+        return true;
     }
     reading_file_ = true;
     run_off_thread(
@@ -401,7 +563,7 @@ void Outbox::read_file_job(std::deque<FileJob>& queue)
                         too_large(job.library, file_name(job.kind, job.name, job.number),
                                   static_cast<std::int64_t>(text->size()));
                     }
-                    messages_.push_back(encode_message(
+                    queue_message(encode_message(
                         named({{"type", "missing"}, {"library", job.library}, {"kind", store_file_name(job.kind)}},
                               job.kind, job.name, job.number)));
                     queue.pop_front();
@@ -409,6 +571,7 @@ void Outbox::read_file_job(std::deque<FileJob>& queue)
             }
             pump();
         });
+    return false;
 }
 
 void Outbox::write_file_job(std::deque<FileJob>& queue)

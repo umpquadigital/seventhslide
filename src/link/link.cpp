@@ -12,8 +12,11 @@
 #include <unistd.h>
 #endif
 
+#include <QLoggingCategory>
+
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <set>
 #include <string>
 #include <tuple>
@@ -22,6 +25,20 @@
 
 namespace seventhslide::link {
 namespace {
+
+Q_LOGGING_CATEGORY(lc_link_timers, "seventhslide.link", QtWarningMsg)
+
+/// ``work()``, on one of the link's timers: what throws there is said, and
+/// leaves no slot.
+template <class Work>
+void on_timer(Work&& work)
+{
+    try {
+        std::forward<Work>(work)();
+    } catch (const std::exception& ex) {
+        qCWarning(lc_link_timers).noquote() << "The link's connections could not be looked over:" << ex.what();
+    }
+}
 
 /// A file moved to another connection is not moved again for this long.
 constexpr auto k_moved_lately = std::chrono::minutes(1);
@@ -72,6 +89,7 @@ Link::Link(sync::Identity me, QObject* parent)
     shared_.checks.setMaxThreadCount(1);
     shared_.pieces.setMaxThreadCount(1);
     shared_.files.setMaxThreadCount(1);
+    shared_.entries.setMaxThreadCount(1);
     shared_.part_free = [this](const std::string& uid) {
         for (auto* peer : peers_) {
             peer->fetch_more(uid);
@@ -87,35 +105,37 @@ Link::Link(sync::Identity me, QObject* parent)
     });
     tell_coming_.setInterval(1000);
     connect(&tell_coming_, &QTimer::timeout, this, [this] {
-        for (const auto& lib : libraries_) {
-            // Each is told what is on its way here from the others. What is
-            // coming only from it is not: told so, it would read the file as
-            // coming through this computer, when this one is asking it (and
-            // it may have said it has not got it). Then nobody_has and
-            // coming_through, there, would be wrong.
-            std::vector<std::pair<const Peer*, std::set<std::string>>> from;
-            for (const auto* peer : peers_) {
-                if (peer->ready()) {
-                    from.emplace_back(peer, peer->media_coming(lib.uid));
-                }
-            }
-            for (auto* peer : peers_) {
-                std::set<std::string> paths;
-                for (const auto& [other, coming] : from) {
-                    if (other != peer) {
-                        paths.insert(coming.begin(), coming.end());
+        on_timer([this] {
+            for (const auto& lib : libraries_) {
+                // Each is told what is on its way here from the others. What is
+                // coming only from it is not: told so, it would read the file as
+                // coming through this computer, when this one is asking it (and
+                // it may have said it has not got it). Then nobody_has and
+                // coming_through, there, would be wrong.
+                std::vector<std::pair<const Peer*, std::set<std::string>>> from;
+                for (const auto* peer : peers_) {
+                    if (peer->ready()) {
+                        from.emplace_back(peer, peer->media_coming(lib.uid));
                     }
                 }
-                peer->tell_coming(lib.uid, paths);
+                for (auto* peer : peers_) {
+                    std::set<std::string> paths;
+                    for (const auto& [other, coming] : from) {
+                        if (other != peer) {
+                            paths.insert(coming.begin(), coming.end());
+                        }
+                    }
+                    peer->tell_coming(lib.uid, paths);
+                }
             }
-        }
+        });
     });
     tell_coming_.start();
     shared_.better_for = [this](const Peer& asking, const std::string& uid, const db::MediaDigest& file) {
         return better_for(asking, uid, file);
     };
     routes_.setInterval(1000);
-    connect(&routes_, &QTimer::timeout, this, &Link::rebalance);
+    connect(&routes_, &QTimer::timeout, this, [this] { on_timer([this] { rebalance(); }); });
     measured_.start();
     routes_.start();
     server_.arrived = [this](qintptr descriptor) {
@@ -416,6 +436,8 @@ void Link::wait_for_writes()
     shared_.checks.waitForDone();
     // What a closing connection held is written there.
     shared_.files.waitForDone();
+    // Entries asked for are read there: none holds a file open once this returns.
+    shared_.entries.waitForDone();
 }
 
 bool Link::busy() const

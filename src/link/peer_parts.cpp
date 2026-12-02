@@ -68,20 +68,25 @@ void Peer::settle_waiting(const std::string& uid)
 
 void Peer::part_arrived(const std::string& uid, const std::string& sha256)
 {
-    const auto it = state_.find(uid);
-    if (it == state_.end()) {
+    if (closed_ || failing_) {
         return;
     }
-    for (auto& w : it->second.waiting) {
-        w.needs.erase(sha256);
-    }
-    const auto asked = it->second.requested.size();
-    forget_unneeded_parts(it->second);
-    settle_waiting(uid);
-    // Room to ask for others.
-    if (it->second.requested.size() < asked) {
-        want_media(uid);
-    }
+    contained([&] {
+        const auto it = state_.find(uid);
+        if (it == state_.end()) {
+            return;
+        }
+        for (auto& w : it->second.waiting) {
+            w.needs.erase(sha256);
+        }
+        const auto asked = it->second.requested.size();
+        forget_unneeded_parts(it->second);
+        settle_waiting(uid);
+        // Room to ask for others.
+        if (it->second.requested.size() < asked) {
+            want_media(uid);
+        }
+    });
 }
 
 void Peer::forget_unneeded_parts(LibraryState& st)
@@ -96,12 +101,14 @@ void Peer::forget_unneeded_parts(LibraryState& st)
 
 void Peer::part_came(const SyncedLibrary& lib, const std::string& sha256, std::string text)
 {
-    const auto name = item("part", sha256);
-    if (halted() || !state_[lib.uid].requested.contains(name)) {
-        return;  // let go of meanwhile
+    const auto name = part_item(sha256);
+    auto& st = state_[lib.uid];
+    // Let go of meanwhile, or come again while it is checked and written:
+    // it stays asked for meanwhile, not asked again.
+    if (halted() || !st.requested.contains(name) || !st.storing.insert(name).second) {
+        return;
     }
     emit files_coming(lib.uid);
-    // Still asked for while it is checked and written: not asked again.
     run_off_thread(
         this, shared_.files,
         [store = lib.store, sha256, text = std::move(text)] {
@@ -120,13 +127,18 @@ void Peer::part_came(const SyncedLibrary& lib, const std::string& sha256, std::s
             }
             return out;
         },
-        [this, uid = lib.uid, sha256](const PartCheck& checked) { part_checked(uid, sha256, checked); });
+        [this, uid = lib.uid, sha256](const PartCheck& checked) {
+            contained([&] { part_checked(uid, sha256, checked); });
+        });
 }
 
 void Peer::part_checked(const std::string& uid, const std::string& sha256, const PartCheck& checked)
 {
     const auto name = part_item(sha256);
     const auto it = state_.find(uid);
+    if (it != state_.end()) {
+        it->second.storing.erase(name);
+    }
     if (closed_ || library(uid) == nullptr || it == state_.end() || !it->second.requested.contains(name)) {
         return;  // let go of meanwhile: written or not, nothing waits for it here
     }
@@ -177,6 +189,11 @@ bool Peer::let_go_waiting(const std::string& uid, const std::function<bool(const
 
 void Peer::let_go_of_quiet_parts()
 {
+    // Not read while a file waits to be checked, on a thread every connection
+    // shares: no part could be heard meanwhile.
+    if (!arrived_.empty()) {
+        files_heard_.restart();
+    }
     if (halted() || files_heard_.elapsed() < shared_.parts_quiet_ms) {
         return;
     }
@@ -206,17 +223,19 @@ void Peer::part_missing_there(const SyncedLibrary& lib, const std::string& sha25
     run_off_thread(
         this, shared_.files, [store = lib.store, sha256] { return store->keep_part(sha256); },
         [this, uid = lib.uid, sha256, name](bool here) {
-            const auto it = state_.find(uid);
-            if (closed_ || library(uid) == nullptr || it == state_.end() || !it->second.requested.contains(name)) {
-                return;  // let go of meanwhile
-            }
-            if (here) {
-                part_arrived(uid, sha256);
-                got(uid, name, Got::Stored);
-                return;
-            }
-            drop_waiting(uid, sha256, false);
-            got(uid, name, Got::NotHere);
+            contained([&] {
+                const auto it = state_.find(uid);
+                if (closed_ || library(uid) == nullptr || it == state_.end() || !it->second.requested.contains(name)) {
+                    return;  // let go of meanwhile
+                }
+                if (here) {
+                    part_arrived(uid, sha256);
+                    got(uid, name, Got::Stored);
+                    return;
+                }
+                drop_waiting(uid, sha256, false);
+                got(uid, name, Got::NotHere);
+            });
         });
 }
 

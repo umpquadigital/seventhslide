@@ -403,7 +403,7 @@ if(TARGET seventhslide)
         PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
 endif()
 
-# The QML: views, dialogs, editors, and the window with sync on.
+# The QML: views, dialogs and editors.
 seventhslide_add_tests(ui QML SOURCES
         test_color_picker.cpp
         test_convert_dialog.cpp
@@ -413,7 +413,6 @@ seventhslide_add_tests(ui QML SOURCES
         test_reorder_js.cpp
         test_rich_edit_bridge.cpp
         test_slide_editor_ui.cpp
-        test_sync_app.cpp
         test_theme_gallery.cpp
         test_theme_gallery_view.cpp
         test_theme_map_editor.cpp
@@ -428,6 +427,10 @@ seventhslide_add_tests(ui QML SOURCES
         test_ui_unified_controls.cpp
         test_ui_view_reads.cpp
 )
+
+# The window with sync on: a program of its own, which the sanitizers' build
+# runs too, as it does the sync tests.
+seventhslide_add_tests(syncapp QML SOURCES test_sync_app.cpp)
 
 # Run by hand: the benchmarks ("[.bench]", "[.startup]"), the screenshots
 # ("[.shots]") and the deck check ("[.deck-check]").
@@ -445,8 +448,9 @@ if(TARGET Qt6::GuiPrivate)
 endif()
 
 # The memory joining and catching up take (bench_sync_memory.cpp): a program
-# of its own, with only core in it, so little else counts.
-add_executable(seventhslide_bench_sync_memory bench_sync_memory.cpp)
+# of its own, with only core in it, so little else counts. Run by hand, so
+# built only when asked for, as the other benchmarks are.
+add_executable(seventhslide_bench_sync_memory EXCLUDE_FROM_ALL bench_sync_memory.cpp)
 target_link_libraries(seventhslide_bench_sync_memory PRIVATE SeventhSlide::core Catch2::Catch2WithMain Qt6::Core
                                                              Qt6::Sql seventhslide_warnings)
 target_compile_features(seventhslide_bench_sync_memory PRIVATE cxx_std_20)

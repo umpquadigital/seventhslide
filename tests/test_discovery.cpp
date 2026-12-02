@@ -178,6 +178,32 @@ TEST_CASE("Two SeventhSlides on one network hear each other", "[discovery]")
     CHECK(heard_by_first.size() == before);
 }
 
+TEST_CASE("An announcement from beyond this place's networks is not heard", "[discovery]")
+{
+    seventhslide::test::ensure_qt_application();
+    Discovery::Options options;
+    options.port = 0;
+    options.targets = {{QHostAddress::LocalHost, 9}};
+    // Loopback stands for both: the first announcement is from beyond, the
+    // second from here.
+    bool first = true;
+    options.is_local = [&first](const QHostAddress&) { return !std::exchange(first, false); };
+    Discovery here(std::string(64, '1'), 1111, options);
+    std::vector<std::string> heard;
+    QObject::connect(&here, &Discovery::heard,
+                     [&](const std::string& fp, const QHostAddress&, quint16) { heard.push_back(fp); });
+    REQUIRE(here.start());
+    QUdpSocket far;
+    far.writeDatagram(seventhslide::link::encode_announcement({std::string(64, 'a'), 9000}), QHostAddress::LocalHost,
+                      here.port());
+    far.writeDatagram(seventhslide::link::encode_announcement({std::string(64, 'b'), 9000}), QHostAddress::LocalHost,
+                      here.port());
+    REQUIRE(wait_until([&] { return !heard.empty(); }, 5000));
+    CHECK(heard == std::vector<std::string>{std::string(64, 'b')});
+    CHECK(seventhslide::link::is_local_address(QHostAddress::LocalHost));
+    CHECK_FALSE(seventhslide::link::is_local_address(QHostAddress(QStringLiteral("8.8.8.8"))));
+}
+
 namespace {
 
 /// The ``n``th of many keys' fingerprints, none of them a real computer's.

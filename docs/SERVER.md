@@ -106,14 +106,26 @@ command.
 
 On the local network, the server and the other computers find each other
 automatically by announcing themselves over UDP port 8766. If the server runs a
-firewall, it must let in both TCP and UDP on port 8766. On Fedora, for example:
+firewall, it must let in TCP on port 8766, and UDP on port 8766 from the local
+network only. On Fedora, for example, where the local network is
+192.168.1.0/24:
 
 ```text
-sudo firewall-cmd --permanent --add-port=8766/tcp --add-port=8766/udp && sudo firewall-cmd --reload
+sudo firewall-cmd --permanent --add-port=8766/tcp
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="8766" protocol="udp" accept'
+sudo firewall-cmd --reload
 ```
 
 The router only needs to forward TCP. Announcements never leave the local
-network.
+network, and the server takes none from an address outside it: one counts as
+the local network's when it is private (10.x, 172.16-31.x, 192.168.x),
+link-local, unique local IPv6, or this computer's loopback. On a network that
+uses public addresses inside it, the computers do not find each other this
+way, and reach the server at its address.
+
+A server whose firewall faces the internet, such as a rented one in a data
+centre, has no local network to find computers on: run it with
+`--no-discovery`, or turn discovery off in its settings, and keep UDP closed.
 
 ## The settings screen
 
@@ -488,7 +500,7 @@ opened as administrator:
 
 ```text
 netsh advfirewall firewall add rule name="SeventhSlide server (TCP)" dir=in action=allow protocol=TCP localport=8766
-netsh advfirewall firewall add rule name="SeventhSlide server (UDP)" dir=in action=allow protocol=UDP localport=8766
+netsh advfirewall firewall add rule name="SeventhSlide server (UDP)" dir=in action=allow protocol=UDP localport=8766 remoteip=localsubnet
 ```
 
 Run the commands (`seventhslide-server status` and the others) while signed in

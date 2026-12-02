@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/util/strings.hpp>
+#include <seventhslide/util/text_encoding.hpp>
 
 #include <string>
 #include <string_view>
@@ -122,4 +123,23 @@ TEST_CASE("xml_escape escapes markup, and quotes only for attributes", "[util][s
     REQUIRE(util::xml_escape("say \"hi\" & 'bye'", true)
             == "say &quot;hi&quot; &amp; &apos;bye&apos;");
     REQUIRE(util::xml_escape("Café", true) == "Café");
+}
+
+TEST_CASE("util::printable keeps what is seen, as many characters as asked", "[util][strings]")
+{
+    using seventhslide::util::printable;
+    CHECK(printable("Church PC", 64) == "Church PC");
+    CHECK(printable("Pew\n\x1b[2J\x7f\xc2\x85!", 64) == "Pew[2J!");
+    // Turned around, joined or spaced unseen: each such character goes.
+    CHECK(printable("Lap\xe2\x80\xaetop\xe2\x81\xa6x\xe2\x81\xa9\xe2\x80\x8b\xe2\x80\x8f\xef\xbb\xbf", 64) == "Laptopx");
+    CHECK(printable("\xe2\x80\xa8\xd8\x9c", 64).empty());
+    // Soft hyphen, grapheme joiner, Hangul fillers, Mongolian vowel
+    // separator, variation selectors, interlinear annotation marks, tags.
+    CHECK(printable("P\xc2\xad" "e\xcd\x8f" "w\xe1\x85\x9f\xe1\x85\xa0\xe3\x85\xa4\xe1\xa0\x8e"
+                    "\xef\xb8\x80\xef\xb8\x8f\xef\xbf\xb9\xef\xbf\xbb\xf3\xa0\x80\x81\xf3\xa0\x81\xbf!",
+                    64)
+          == "Pew!");
+    // Characters, not bytes; what is not UTF-8 goes.
+    CHECK(printable("\xc3\xa9\xc3\xa9\xc3\xa9", 2) == "\xc3\xa9\xc3\xa9");
+    CHECK(printable("a\xff\xc3" "b", 64) == "ab");
 }

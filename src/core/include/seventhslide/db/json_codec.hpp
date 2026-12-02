@@ -3,26 +3,26 @@
 // JSON <-> SQLite TEXT helpers for core/db repositories.
 // Seam: nlohmann/json + Qt QString (db layer only).
 
+#include "seventhslide/json/parse.hpp"
+
 #include <nlohmann/json.hpp>
 
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <QString>
 
 namespace seventhslide::db {
 
+/// The JSON a column holds as ``text``; ``fallback`` when it is none, or
+/// nests deeper than any file may (``json::k_max_depth``): another computer
+/// may have written it.
 [[nodiscard]] inline nlohmann::json parse_json_text(std::string_view text,
                                                     nlohmann::json fallback)
 {
-    if (text.empty()) {
-        return fallback;
-    }
-    try {
-        return nlohmann::json::parse(text);
-    } catch (const nlohmann::json::exception&) {
-        return fallback;
-    }
+    auto parsed = seventhslide::json::parse_limited(text, seventhslide::json::k_max_depth);
+    return parsed ? std::move(*parsed) : fallback;
 }
 
 [[nodiscard]] inline nlohmann::json parse_json_text(const QString& text,

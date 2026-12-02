@@ -151,16 +151,6 @@ TEST_CASE("A manifest out of shape is refused in words for people", "[freeform-f
     CHECK(refused(wrong_type));
 }
 
-TEST_CASE("JSON nested past the limit is refused before it is parsed", "[freeform-files]")
-{
-    CHECK(ex::parse_json_limited(R"({"a": [1, {"b": "[[[["}]})"));
-    const std::string deep = std::string(ex::k_max_json_depth + 1, '[') + std::string(ex::k_max_json_depth + 1, ']');
-    CHECK_FALSE(ex::parse_json_limited(deep));
-    const std::string ok = std::string(ex::k_max_json_depth, '[') + std::string(ex::k_max_json_depth, ']');
-    CHECK(ex::parse_json_limited(ok));
-    CHECK_FALSE(ex::parse_json_limited("{not json"));
-}
-
 TEST_CASE("Entry names are ours alone", "[freeform-files]")
 {
     CHECK(ex::item_entry(3) == "items/0003.json");
@@ -621,16 +611,6 @@ TEST_CASE("Folders that loop are refused, however long the loop", "[freeform-fil
         chain.push_back({"k" + std::to_string(i), "F", i == 0 ? std::string() : "k" + std::to_string(i - 1)});
     }
     CHECK_FALSE(refused(chain));
-}
-
-TEST_CASE("The JSON depth check reads strings as strings", "[freeform-files]")
-{
-    // Brackets inside strings, escaped quotes and backslashes do not count.
-    const std::string deep_in_string = R"({"a": ")" + std::string(500, '[') + R"(\"\\", "b": [1]})";
-    CHECK(ex::parse_json_limited(deep_in_string));
-    // Closing brackets with none open, then too many opened: still refused.
-    const std::string unbalanced = std::string(50, ']') + std::string(ex::k_max_json_depth + 1, '[');
-    CHECK_FALSE(ex::parse_json_limited(unbalanced));
 }
 
 TEST_CASE("A file that holds nothing is refused", "[freeform-files]")

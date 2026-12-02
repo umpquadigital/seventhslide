@@ -144,7 +144,7 @@ A build produces these targets:
 | `seventhslide_server_console`    | Windows only: `seventhslide-server.exe`, the server as a console program |
 | `seventhslide_tests_*`           | The Catch2 tests, one program per layer (see [Tests](#tests))            |
 | `seventhslide_tests_dev`         | Benchmarks, screenshots and the deck check; built only on request        |
-| `seventhslide_bench_sync_memory` | The sync memory and timing benchmarks                                    |
+| `seventhslide_bench_sync_memory` | The sync memory and timing benchmarks; built only on request             |
 | `macos_app`                      | macOS only: an app bundle and disk image for another Mac (see [macOS](#macos)) |
 
 ### CMake options
@@ -178,8 +178,10 @@ tested by CI with MSYS2 (see [CI](#ci)).
   workflows run `ctest --preset <name>` and pass nothing else. `linux-ci`
   and `windows-ci` also have build presets. For `macos-ci`, build with
   `cmake --build build`.
-- `linux-asan`: the core, media and sync tests under AddressSanitizer and
-  UBSan, built in a separate directory, `build-asan`.
+- `linux-asan`: the core, media and sync tests and the window with sync on,
+  under AddressSanitizer and UBSan, built in a separate directory,
+  `build-asan`. The times the tests give the link are made longer there
+  (`SEVENTHSLIDE_TEST_TIME_SCALE`), as the sanitizers slow it.
 - `ubuntu-24.04-deb`, `ubuntu-26.04-deb`, `fedora-rpm`, `macos-dmg` and
   `windows-exe`: the release packages (see [Releases](#releases)). These are
   Release builds in `build-package`, with the tests turned off.
@@ -220,16 +222,19 @@ reconfigure from a clean shell.
 ## Tests
 
 The tests are split into one program per layer: `seventhslide_tests_core`,
-`_media`, `_app`, `_remote`, `_sync` and `_ui`. Each program links only the
+`_media`, `_app`, `_remote`, `_sync`, `_ui` and `_syncapp` (the window with
+sync on, which the sanitizers' build runs too). Each program links only the
 libraries its tests use. The core, media and sync programs contain no app
-code, so a test of app code belongs in `_app`, `_remote` or `_ui`.
+code, so a test of app code belongs in `_app`, `_remote`, `_ui` or
+`_syncapp`.
 
 Run all of the tests with `ctest`, or one program's tests with its label, for
 example `ctest -L sync`.
 
-`seventhslide_tests_dev` holds tests that no regular test run needs. It is
-built only when you ask for it:
-`cmake --build build --target seventhslide_tests_dev`.
+`seventhslide_tests_dev` holds tests that no regular test run needs, and
+`seventhslide_bench_sync_memory` the sync's benchmarks. They are built only
+when you ask for them:
+`cmake --build build --target seventhslide_tests_dev seventhslide_bench_sync_memory`.
 
 ### Browser tests
 
@@ -261,7 +266,7 @@ a row in this table that lists its programs.
 | `[.pi]`          | `seventhslide_tests_sync`                                         | A server's workload with many libraries     |
 | `[.scanners]`    | `seventhslide_tests_sync`                                         | What a flood of connections costs the link  |
 | `[.lan]`         | `seventhslide_tests_sync`                                         | Sync with a server on another computer      |
-| `[.syncshots]`   | `seventhslide_tests_ui`                                           | Screenshots of the sync pages               |
+| `[.syncshots]`   | `seventhslide_tests_syncapp`                                      | Screenshots of the sync pages               |
 | `[webengine]`    | `seventhslide_tests_app`                                          | The Qt WebEngine renderer                   |
 
 The `[webengine]` tests need a build with Qt WebEngine and a display with
@@ -343,7 +348,8 @@ with Qt 6.8.3 installed by aqt (`.github/actions/linux-deps`), and has these
 jobs:
 
 - `build-and-test` runs the Python checks in `tools/`, then builds with the
-  `linux-ci` preset, builds `seventhslide_tests_dev`, and runs
+  `linux-ci` preset, builds `seventhslide_tests_dev` and
+  `seventhslide_bench_sync_memory`, and runs
   `ctest --preset linux-ci` (including the browser tests), QML lint and the
   QML reference checks.
 - `sanitizers` builds with the `linux-asan` preset and runs its tests.

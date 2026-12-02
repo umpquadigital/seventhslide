@@ -61,8 +61,6 @@ inline constexpr std::uint64_t k_max_manifest_bytes = 4ull << 20;
 inline constexpr std::uint64_t k_max_preview_bytes = 4ull << 20;
 /// The most items, media files, fonts, folders or rows one file may hold.
 inline constexpr std::size_t k_max_listed = 20000;
-/// How deep a manifest's or a document's JSON may nest.
-inline constexpr int k_max_json_depth = 200;
 
 /// An output a file has slides for, as the library it came from had it.
 struct BundleOutput {
@@ -200,10 +198,6 @@ struct Rundown {
 /// and ``zoom``; a live source's ``kind``, ``name`` and ``url``. Nothing for
 /// any other kind.
 [[nodiscard]] nlohmann::json row_data(model::ContentKind kind, const nlohmann::json& data);
-
-/// ``text`` parsed as JSON nested at most ``k_max_json_depth`` deep, or
-/// nullopt.
-[[nodiscard]] std::optional<nlohmann::json> parse_json_limited(std::string_view text);
 
 /// ``items/0001.json``, ``previews/0001.png``: the ``n``th (from 1).
 [[nodiscard]] std::string item_entry(std::size_t n);

@@ -196,9 +196,10 @@ public:
     /// What its connections share, among it the threads files are read
     /// through on (tests hold them up, to see what waits for them).
     [[nodiscard]] PeerShared& shared() noexcept { return shared_; }
-    /// Wait for what is being written of the media and the store, on those threads: a
-    /// library off the link (``remove_library``) gets no more, and its folder
-    /// may go once this returns.
+    /// Wait for what is being written of the media and the store, and read of
+    /// its entries, on those threads: a library off the link
+    /// (``remove_library``) gets no more, and its folder may go once this
+    /// returns.
     void wait_for_writes();
 
 signals:
@@ -206,7 +207,8 @@ signals:
     /// work.
     void store_changed(const std::string& library);
     /// A snapshot's part of ``library``, or a piece of a large file of its
-    /// store, came through a peer (``Peer::files_coming``).
+    /// store, came through a peer, or a file that came was checked
+    /// (``Peer::files_coming``).
     void files_coming(const std::string& library);
     /// A peer put shared log entries in the store of ``library``: nothing for
     /// the engine, only for whoever shows the log.

@@ -10,11 +10,13 @@
 #include <seventhslide/link/admin.hpp>
 #include <seventhslide/link/sync_node.hpp>
 #include <seventhslide/server/command_line.hpp>
+#include <seventhslide/server/control.hpp>
 #include <seventhslide/server/server.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/link/discovery.hpp>
+#include <seventhslide/link/frames.hpp>
 
 #include "../src/server/commands.hpp"
 #include "link_test_helpers.hpp"
@@ -23,6 +25,7 @@
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
+#include <QLocalSocket>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QSqlQuery>
@@ -39,6 +42,10 @@
 #include <string>
 #include <thread>
 #include <tuple>
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 
 using Catch::Matchers::ContainsSubstring;
 using nlohmann::json;
@@ -308,6 +315,61 @@ TEST_CASE("The same settings on a server: a file, which a flag overrides for a r
     }
     // The flags were for that run: the file is as it was.
     CHECK(seventhslide::link::SyncSettings::load(data) == settings);
+}
+
+TEST_CASE("The commands' socket is its user's alone, and a second server takes it from no one", "[server]")
+{
+    ServerHost host;
+    const auto name = seventhslide::server::control_name(host.data());
+    // Asked from this thread, which the server answers on: never waited for
+    // in a way that holds it.
+    const auto ask = [&](const QByteArray& frame) {
+        QLocalSocket socket;
+        socket.connectToServer(name);
+        REQUIRE(seventhslide::test::wait_until([&] { return socket.state() == QLocalSocket::ConnectedState; }, 5000));
+        socket.write(frame);
+        seventhslide::link::FrameReader reader;
+        std::optional<json> reply;
+        REQUIRE(seventhslide::test::wait_until(
+            [&] {
+                reader.feed(socket.readAll());
+                if (const auto got = reader.next()) {
+                    reply = json::parse(got->payload.toStdString(), nullptr, false);
+                }
+                return reply.has_value();
+            },
+            10000));
+        return *reply;
+    };
+    const auto status = seventhslide::link::encode_message({{"command", "status"}});
+    CHECK(ask(status).contains("libraries"));
+#if !defined(_WIN32)
+    // A socket file, which only its user may open.
+    if (name.startsWith(QLatin1Char('/'))) {
+        struct stat st {};
+        REQUIRE(::stat(name.toLocal8Bit().constData(), &st) == 0);
+        CHECK((st.st_mode & 077) == 0);
+    }
+#endif
+
+    // Another started on the same data stops before it touches the socket.
+    ServerOptions again;
+    again.data = host.data();
+    again.listen = QHostAddress::LocalHost;
+    again.port = 0;
+    again.discovery = false;
+    CHECK_THROWS_WITH(Server(std::move(again)), ContainsSubstring("Another SeventhSlide server is running"));
+    CHECK(ask(status).contains("libraries"));
+
+    // A request nested deeper than any is none.
+    const std::string deep = std::string(200000, '[') + std::string(200000, ']');
+    const std::string text = R"({"command":"status","more":)" + deep + "}";
+    const auto n = static_cast<std::uint32_t>(text.size() + 1);
+    const char head[] = {static_cast<char>(n >> 24), static_cast<char>(n >> 16), static_cast<char>(n >> 8),
+                         static_cast<char>(n), 0};
+    const auto reply = ask(QByteArray(head, sizeof head) + QByteArray::fromStdString(text));
+    CHECK(reply.value("ok", true) == false);
+    CHECK(ask(status).contains("libraries"));
 }
 
 TEST_CASE("A server lacking what it needs says so before it starts", "[server]")

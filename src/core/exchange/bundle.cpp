@@ -277,43 +277,6 @@ std::string_view bundle_extension_for(std::size_t items, bool any_folder) noexce
     return items == 1 && !any_folder ? k_single_extension : k_bundle_extension;
 }
 
-// ---- JSON -------------------------------------------------------------------
-
-std::optional<json> parse_json_limited(std::string_view text)
-{
-    // Measure the nesting first, so a deep file is refused before a parser
-    // sees it.
-    int depth = 0;
-    bool in_string = false;
-    bool escaped = false;
-    for (const char c : text) {
-        if (in_string) {
-            if (escaped) {
-                escaped = false;
-            } else if (c == '\\') {
-                escaped = true;
-            } else if (c == '"') {
-                in_string = false;
-            }
-            continue;
-        }
-        if (c == '"') {
-            in_string = true;
-        } else if (c == '[' || c == '{') {
-            if (++depth > k_max_json_depth) {
-                return std::nullopt;
-            }
-        } else if (c == ']' || c == '}') {
-            --depth;
-        }
-    }
-    auto j = json::parse(text, nullptr, false);
-    if (j.is_discarded()) {
-        return std::nullopt;
-    }
-    return j;
-}
-
 // ---- manifest ---------------------------------------------------------------
 
 json to_json(const Manifest& m)

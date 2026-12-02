@@ -47,6 +47,10 @@
 
 namespace seventhslide::sync {
 
+/// No version counter or file's number reaches this; one past it could
+/// overflow.
+inline constexpr std::int64_t k_max_counter = std::int64_t{1} << 62;
+
 /// A snapshot in the store: the computer that wrote it, and how many change
 /// files it holds.
 struct SnapshotName {
@@ -128,7 +132,8 @@ public:
     SyncStore& operator=(SyncStore&&) = delete;
     virtual ~SyncStore() = default;
 
-    /// Every computer a file of ``kind`` is here from.
+    /// Every computer a file of ``kind`` is here from, or (of change files)
+    /// was let go of here.
     [[nodiscard]] virtual std::vector<std::string> machines(Numbered kind) = 0;
     /// The numbers of ``machine``'s files of ``kind`` here, lowest first.
     [[nodiscard]] virtual std::vector<std::int64_t> sequences(Numbered kind,

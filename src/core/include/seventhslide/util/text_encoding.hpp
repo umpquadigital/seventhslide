@@ -1,8 +1,10 @@
 #pragma once
 
-// Text files from other programs, as UTF-8.
+// Text files from other programs, as UTF-8, and text from elsewhere as it may
+// be shown.
 // Seam: plain C++20 (no Qt).
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -16,5 +18,12 @@ namespace seventhslide::util {
 /// anything else is read as Windows-1252, as older song files on Windows
 /// are written. Never fails: what cannot be decoded becomes U+FFFD.
 [[nodiscard]] std::string decode_text(std::string_view bytes);
+
+/// ``text``, which another computer or program chose, as it may be shown in a
+/// line of a log or a window: its first ``most`` characters, without control
+/// characters (a line break among them), characters that turn the text
+/// around or are not seen (bidirectional overrides, zero-width spaces,
+/// variation selectors, tags and the like), or what is not UTF-8.
+[[nodiscard]] std::string printable(std::string_view text, std::size_t most);
 
 }  // namespace seventhslide::util

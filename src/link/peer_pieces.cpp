@@ -73,7 +73,7 @@ void Peer::too_large(const std::string& uid, const std::string& path, const QStr
     if (shared_.said_once({machine_, uid, path})) {
         qCWarning(lc_link).noquote() << QStringLiteral("%1 sent more of library %2 at once than the %3 bytes a sync "
                                                        "file may be (%4), and is disconnected")
-                                            .arg(QString::fromStdString(name_), QString::fromStdString(uid))
+                                            .arg(QString::fromStdString(name()), QString::fromStdString(uid))
                                             .arg(sync::k_largest_store_file)
                                             .arg(what);
     }

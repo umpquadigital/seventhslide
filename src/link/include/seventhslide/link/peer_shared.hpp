@@ -67,6 +67,9 @@ struct PeerShared {
     /// written here, a file at a time: never behind a video's check, and
     /// never two large files in memory at once.
     QThreadPool files;
+    /// Member list entries, shared log entries and locked admin keys asked
+    /// for are read here, to be sent: small, and never behind a large file.
+    QThreadPool entries;
     /// Asked after this long without a word sent.
     int ping_ms = 30000;
     /// Closed after this long without a word heard.

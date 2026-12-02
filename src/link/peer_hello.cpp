@@ -7,61 +7,73 @@
 
 #include "seventhslide/link/tls.hpp"
 #include "seventhslide/sync/member_list.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
 
 namespace seventhslide::link {
+namespace {
+
+/// The most of the name a computer gives itself that is kept: it may say
+/// anything.
+constexpr std::size_t k_longest_name = 64;
+
+}  // namespace
 
 void Peer::on_encrypted()
 {
-    // On an accepted connection the other end's hello may be in before this
-    // queued step runs; on_read greets first then, and this does nothing.
-    if (closed_ || said_hello_ || !socket_->isEncrypted()) {
-        return;
-    }
-    key_ = peer_key(socket_->peerCertificate());
-    if (!key_) {
-        close(QStringLiteral("The other computer showed no sync key"));
-        return;
-    }
-    if (expected_ && *expected_ != *key_) {
-        close(QStringLiteral("The other computer is not the one expected"));
-        return;
-    }
-    // A computer this one joins through may be the one that reached out.
-    if (shared_.joining_with) {
-        for (auto& j : shared_.joining_with(*key_)) {
-            join(std::move(j));
+    // A slot: what throws closes this connection.
+    contained([this] {
+        // On an accepted connection the other end's hello may be in before this
+        // queued step runs; on_read greets first then, and this does nothing.
+        if (closed_ || said_hello_ || !socket_->isEncrypted()) {
+            return;
         }
-    }
-    // Only the libraries this key may share (it is a member, or this
-    // computer joins through it): a stranger learns nothing of the rest. One
-    // the other end joins by invite is offered once its hello lets it in.
-    json offered = json::array();
-    for (const auto& lib : libraries_) {
-        if (!allowed(lib, json::object())) {
-            continue;
+        key_ = peer_key(socket_->peerCertificate());
+        if (!key_) {
+            close(QStringLiteral("The other computer showed no sync key"));
+            return;
         }
-        json entry{{"library", lib.uid}};
-        for (const auto& j : joining_) {
-            if (j.library == lib.uid) {
-                entry["join"] = j.entry;
+        if (expected_ && *expected_ != *key_) {
+            close(QStringLiteral("The other computer is not the one expected"));
+            return;
+        }
+        // A computer this one joins through may be the one that reached out.
+        if (shared_.joining_with) {
+            for (auto& j : shared_.joining_with(*key_)) {
+                join(std::move(j));
             }
         }
-        offered.push_back(std::move(entry));
-        offered_.insert(lib.uid);
-    }
-    json hello{{"type", "hello"}, {"version", k_protocol_version}, {"machine", me_.machine}};
-    if (!offered.empty()) {
-        hello["name"] = me_.computer;
-    }
-    if (replaces_) {
-        hello["replaces"] = true;
-    }
-    hello["libraries"] = std::move(offered);
-    send(hello);
-    said_hello_ = true;
+        // Only the libraries this key may share (it is a member, or this
+        // computer joins through it): a stranger learns nothing of the rest. One
+        // the other end joins by invite is offered once its hello lets it in.
+        json offered = json::array();
+        for (const auto& lib : libraries_) {
+            if (!allowed(lib, json::object())) {
+                continue;
+            }
+            json entry{{"library", lib.uid}};
+            for (const auto& j : joining_) {
+                if (j.library == lib.uid) {
+                    entry["join"] = j.entry;
+                }
+            }
+            offered.push_back(std::move(entry));
+            offered_.insert(lib.uid);
+        }
+        json hello{{"type", "hello"}, {"version", k_protocol_version}, {"machine", me_.machine}};
+        if (!offered.empty()) {
+            hello["name"] = me_.computer;
+        }
+        if (replaces_) {
+            hello["replaces"] = true;
+        }
+        hello["libraries"] = std::move(offered);
+        send(hello);
+        said_hello_ = true;
+    });
 }
 
 sync::Members Peer::members(const SyncedLibrary& lib) const
@@ -112,9 +124,22 @@ bool Peer::admit(const std::string& uid, const json& offered)
     }
     if (const auto* lib = library(uid); lib != nullptr && allowed(*lib, offered)) {
         allowed_.insert(uid);
+        note_name(*lib);
         return true;
     }
     return false;
+}
+
+void Peer::note_name(const SyncedLibrary& lib)
+{
+    if (!key_) {
+        return;
+    }
+    // Called by the list's name for it, not what it says it is.
+    const auto list = members(lib);
+    if (const auto on = list.on_list(*key_); !on.empty()) {
+        listed_name_ = util::printable(on.front()->name, k_longest_name);
+    }
 }
 
 bool Peer::may_hold_admin_key(const SyncedLibrary& lib)
@@ -136,14 +161,20 @@ bool Peer::may_hold_admin_key(const SyncedLibrary& lib)
 
 void Peer::library_added(const std::string& uid)
 {
-    const auto* lib = library(uid);
-    if (!ready_ || closed_ || lib == nullptr || !allowed(*lib, json::object())) {
+    if (closed_ || failing_) {
         return;
     }
-    allowed_.insert(uid);
-    offered_.insert(uid);
-    send({{"type", "offer"}, {"library", uid}, {"name", me_.computer}});
-    send(have(*lib));
+    contained([&] {
+        const auto* lib = library(uid);
+        if (!ready_ || closed_ || lib == nullptr || !allowed(*lib, json::object())) {
+            return;
+        }
+        allowed_.insert(uid);
+        offered_.insert(uid);
+        note_name(*lib);
+        send({{"type", "offer"}, {"library", uid}, {"name", me_.computer}});
+        send(have(*lib));
+    });
 }
 
 void Peer::library_removed(const std::string& uid)
@@ -151,16 +182,20 @@ void Peer::library_removed(const std::string& uid)
     // What it was told is on its way here is not, any more.
     if (const auto st = state_.find(uid);
         ready_ && !closed_ && st != state_.end() && !st->second.told_coming.empty()) {
-        send({{"type", "coming"}, {"library", uid}, {"paths", json::array()}});
+        contained([&] { send({{"type", "coming"}, {"library", uid}, {"paths", json::array()}}); });
     }
     fetches_.release_all(this, &uid);
     allowed_.erase(uid);
     offered_.erase(uid);
     invited_.erase(uid);
+    if (allowed_.empty()) {
+        listed_name_.clear();
+    }
     state_.erase(uid);
     outbox_.drop_library(uid);
     media_in_.forget_library(uid);
     std::erase_if(arrived_, [&](const Arrived& file) { return file.library == uid; });
+    read_soon();
     if (incoming_ && incoming_->library == uid) {
         incoming_->accept = false;
     }
@@ -176,8 +211,8 @@ void Peer::join(Joining joining)
     }
     joining_.push_back(std::move(joining));
     // Before the hello it goes in the hello; once ready, in an offer.
-    if (ready_) {
-        offer_joining();
+    if (ready_ && !closed_ && !failing_) {
+        contained([this] { offer_joining(); });
     }
 }
 
@@ -213,7 +248,7 @@ void Peer::take_hello(const json& message)
         malformed("a machine id that is not one");
     }
     if (const auto name = message.find("name"); name != message.end() && name->is_string()) {
-        name_ = name->get<std::string>();
+        name_ = util::printable(name->get_ref<const std::string&>(), k_longest_name);
     }
     if (const auto replaces = message.find("replaces"); replaces != message.end() && replaces->is_boolean()) {
         replaces_ = replaces_ || replaces->get<bool>();
@@ -256,7 +291,7 @@ void Peer::take_offer(const std::string& uid, const json& message)
         return;
     }
     if (const auto name = message.find("name"); name != message.end() && name->is_string()) {
-        name_ = name->get<std::string>();
+        name_ = util::printable(name->get_ref<const std::string&>(), k_longest_name);
     }
     if (offered_.insert(uid).second) {
         send({{"type", "offer"}, {"library", uid}, {"name", me_.computer}});
@@ -331,9 +366,14 @@ void Peer::forget_introduced(const crypto::PublicKey& key)
 
 void Peer::share_address_changed()
 {
-    for (const auto& uid : allowed_) {
-        ask_introductions(uid);
+    if (closed_ || failing_) {
+        return;
     }
+    contained([this] {
+        for (const auto& uid : allowed_) {
+            ask_introductions(uid);
+        }
+    });
 }
 
 }  // namespace seventhslide::link
