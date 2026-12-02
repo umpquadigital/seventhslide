@@ -280,35 +280,14 @@ QString SlideObjectsSession::setText(const QString& object_id, const QString& te
 
 QString SlideObjectsSession::applyTextAttrs(const QVariantMap& attrs)
 {
-    if (owner_.text_theme_mode()) {
-        return apply(owner_.theme_editor_.apply_text_attrs(span_attrs_from_qml(attrs)));
-    }
-    if (!owner_.freeform_mode()) {
+    if (!owner_.active()) {
         return refusal::nothing_open();
     }
-    // A Freeform box's whole-box style is its properties.
-    auto& ed = owner_.freeform_;
-    const auto a = span_attrs_from_qml(attrs);
-    const auto set = [&](const char* name, const nlohmann::json& v) {
-        return ed.set_property(name, v);
-    };
-    freeform::EditResult r;
-    if (a.bold && (r = set("bold", *a.bold), !r)) {
-        return QString::fromStdString(r.error);
+    if (!owner_.text_theme_mode()) {
+        // A Freeform box takes its style through its markup (setText).
+        return tr("Only a theme's text box takes a style for the whole box.");
     }
-    if (a.italic && (r = set("italic", *a.italic), !r)) {
-        return QString::fromStdString(r.error);
-    }
-    if (a.underline && (r = set("underline", *a.underline), !r)) {
-        return QString::fromStdString(r.error);
-    }
-    if (a.color && (r = set("font_color", *a.color), !r)) {
-        return QString::fromStdString(r.error);
-    }
-    if (a.font_family && (r = set("font_family", *a.font_family), !r)) {
-        return QString::fromStdString(r.error);
-    }
-    return apply(freeform::EditResult::success());
+    return apply(owner_.theme_editor_.apply_text_attrs(span_attrs_from_qml(attrs)));
 }
 
 QString SlideObjectsSession::setTransition(const QString& type, int duration_ms)

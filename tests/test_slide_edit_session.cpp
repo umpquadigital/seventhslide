@@ -738,3 +738,19 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
         CHECK(undone == direct);
     }
 }
+
+TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-edit][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+    const int revision = edit->revision();
+
+    CHECK_FALSE(edit->objects()->applyTextAttrs({{QStringLiteral("bold"), true}}).isEmpty());
+    CHECK(edit->revision() == revision);
+    CHECK_FALSE(edit->objects()->selection().value(QStringLiteral("bold")).toBool());
+}
