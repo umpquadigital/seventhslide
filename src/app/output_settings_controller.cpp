@@ -23,6 +23,7 @@
 
 #include <exception>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -118,18 +119,34 @@ try {
         general.audio_fades =
             model::override_audio_fades(general.audio_fades, to_json(field("audioFades")));
     }
-    const geom::CanvasSize before = model::output_canvas(outputs[index]);
+    // What the session holds until the change is saved: a failure puts it back.
+    auto before = outputs;
     const auto result = model::update_output_settings(outputs[index], outputs, index,
                                                       std::move(general));
     if (!result.ok) {
+        outputs = std::move(before);
         out.insert(QStringLiteral("error"), QString::fromStdString(result.message));
         return out;
     }
     QString fitted;
-    if (model::output_canvas(outputs[index]) != before) {
-        fitted = fit_to_canvas(outputs, index);
+    try {
+        // The decks keyed to the output and the outputs, saved once, in one
+        // transaction: a failure part-way leaves the library as it was.
+        std::optional<db::Transaction> tx;
+        if (auto* db = library_.database()) {
+            tx.emplace(*db);
+        }
+        if (model::output_canvas(outputs[index]) != model::output_canvas(before[index])) {
+            fitted = fit_to_canvas(outputs, index);
+        }
+        save_outputs();
+        if (tx) {
+            tx->commit();
+        }
+    } catch (const std::exception&) {
+        outputs = std::move(before);
+        throw;
     }
-    save_outputs();
     emit outputsEdited();
     out.insert(QStringLiteral("name"), QString::fromStdString(result.name));
     if (!fitted.isEmpty()) {
@@ -164,11 +181,9 @@ QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>
             }
         }
     }
-    // Every deck keyed to the output, in one transaction with the outputs:
-    // a failure part-way leaves the library as it was.
+    // Every deck keyed to the output, in the caller's transaction.
     int items = 0;
     if (auto* db = library_.database()) {
-        db::Transaction tx(*db);
         db::FreeformRepository repo(*db);
         for (auto& item : repo.list_items()) {
             if (!freeform::document_has_deck(item.document, oc.id)) {
@@ -182,10 +197,6 @@ QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>
             repo.update_item(item);
             ++items;
         }
-        if (auto* config = library_.config()) {
-            config->save_outputs(outputs);
-        }
-        tx.commit();
     }
     if (themes == 0 && items == 0) {
         return {};

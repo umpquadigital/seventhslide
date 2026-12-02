@@ -12,6 +12,7 @@
 #include <QSignalSpy>
 
 #include <cstddef>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1161,6 +1162,53 @@ TEST_CASE("Changing an output's canvas carries its themes and Freeform decks ove
     CHECK(renamed.value(QStringLiteral("name")).toString() == QStringLiteral("Hall"));
     CHECK_FALSE(renamed.contains(QStringLiteral("fitted")));
     CHECK(fitted.count() == 3);
+}
+
+TEST_CASE("An output change that cannot be saved leaves the output, its themes and its decks as they were",
+          "[app][theme][freeform][canvas]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const QString main = QStringLiteral("Main");
+    const std::string output_id = facade.session().outputs().at(0).id;
+    auto doc = seventhslide::freeform::make_document("Deck", {output_id});
+    auto* deck = seventhslide::freeform::find_deck(doc, output_id);
+    REQUIRE(deck != nullptr);
+    seventhslide::freeform::Object square;
+    square.id = "o_square";
+    square.type = seventhslide::freeform::ObjectType::Shape;
+    square.x = 760;
+    square.w = 400;
+    square.h = 400;
+    deck->slides[0].objects = {square};
+    const qint64 item = facade.freeformLibrary()->createFreeform(QStringLiteral("Deck"));
+    REQUIRE(item >= 0);
+    REQUIRE(facade.freeformLibrary()->commit_freeform_document(item, doc).isEmpty());
+    const auto stored_deck = [&] {
+        auto loaded = facade.freeformLibrary()->load_freeform_document(item);
+        REQUIRE(loaded.has_value());
+        return *seventhslide::freeform::find_deck(*loaded, output_id);
+    };
+    const auto outputs_now = [&] {
+        nlohmann::json all = nlohmann::json::array();
+        for (const auto& oc : facade.session().outputs()) {
+            all.push_back(oc.to_persist_dict());
+        }
+        return all;
+    };
+    const auto outputs_before = outputs_now();
+    const auto deck_before = stored_deck();
+
+    // The library will not take the outputs (the disk is full).
+    facade.outputSettings()->set_save_outputs([] { throw std::runtime_error("the disk is full"); });
+    const auto result = facade.outputSettings()->updateOutputSettings(
+        main, {{QStringLiteral("name"), QStringLiteral("Hall")},
+               {QStringLiteral("canvasWidth"), 1080},
+               {QStringLiteral("canvasHeight"), 1920}});
+    CHECK_FALSE(result.value(QStringLiteral("error")).toString().isEmpty());
+    CHECK(outputs_now() == outputs_before);
+    CHECK(stored_deck() == deck_before);
 }
 
 // Changing an output's canvas writes every Freeform item of the output in one
