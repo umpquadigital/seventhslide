@@ -6,6 +6,7 @@
 #include <QLoggingCategory>
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
+#include <QNetworkProxy>
 
 #include <nlohmann/json.hpp>
 
@@ -67,6 +68,10 @@ Discovery::Discovery(std::string fingerprint, quint16 link_port, Options options
     : QObject(parent), fingerprint_(std::move(fingerprint)), link_port_(link_port),
       options_(std::move(options))
 {
+    // Announcements go straight to the network. Left to Qt, binding asks for
+    // the system's proxy settings, which on Windows can start WinHTTP's proxy
+    // detection for nothing.
+    socket_.setProxy(QNetworkProxy::NoProxy);
     connect(&socket_, &QUdpSocket::readyRead, this, &Discovery::read);
     every_.setInterval(options_.interval_ms);
     connect(&every_, &QTimer::timeout, this, &Discovery::announce);

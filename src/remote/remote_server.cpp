@@ -9,6 +9,7 @@
 #include <QHttpServer>
 #include <QHttpServerRequest>
 #include <QHttpServerWebSocketUpgradeResponse>
+#include <QNetworkProxy>
 #include <QRandomGenerator>
 #include <QTcpServer>
 #include <QUrlQuery>
@@ -122,6 +123,10 @@ bool RemoteServer::start(const Config& cfg)
             &RemoteServer::on_new_web_socket_connection);
 
     auto tcp = std::make_unique<QTcpServer>();
+    // Devices on the network connect straight here. Left to Qt, listening on
+    // any address asks for the system's proxy settings, which on Windows can
+    // start WinHTTP's proxy detection for nothing.
+    tcp->setProxy(QNetworkProxy::NoProxy);
     if (!tcp->listen(QHostAddress::Any, cfg.port)) {
         last_error_ = tr("Could not listen on port %1: %2")
                           .arg(cfg.port)
