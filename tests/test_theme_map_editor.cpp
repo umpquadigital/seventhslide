@@ -306,3 +306,23 @@ TEST_CASE("Theme map editor names a slot's theme after a rename", "[ui][theme-ma
                 .isEmpty());
     CHECK(slot->property("displayName").toString() == QStringLiteral("Dusk"));
 }
+
+TEST_CASE("A theme named Unknown keeps its thumbnail in a slot", "[ui][theme-map]")
+{
+    const seventhslide::test::TempDir dir;
+    EditorWindow w;
+    REQUIRE(w.facade.open_database(dir.path / "library.db"));
+    const auto created = w.facade.themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
+                                                   QStringLiteral("Unknown"));
+    const QString id = created.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    w.choose("out-1", "song", "theme", id.toUtf8().constData());
+    QObject* slot = w.window->property("slot").value<QObject*>();
+    REQUIRE(slot != nullptr);
+    CHECK(slot->property("displayName").toString() == QStringLiteral("Unknown"));
+    CHECK_FALSE(slot->property("isUnknown").toBool());
+
+    // One that is gone is unknown, whatever it was called.
+    REQUIRE(w.facade.themes()->remove(QStringLiteral("Main"), QStringLiteral("song"), id).isEmpty());
+    CHECK(slot->property("isUnknown").toBool());
+}

@@ -77,24 +77,36 @@ QtObject {
                ? ThemeMap.themeId(editor.previousMap, outputId, category, field) : ""
     }
 
+    /// Theme ``themeId`` in ``outputName``'s ``kind`` library, or null when
+    /// there is none by that id.
+    function themeRow(outputName, kind, themeId) {
+        const id = String(themeId || "")
+        // libraryRevision is read as a value, so renames, replacements and
+        // deletions are followed.
+        if (!id.length || !editor.session || editor.session.themes.libraryRevision < 0)
+            return null
+        const themes = editor.session.themes.list(outputName, kind) || []
+        for (let i = 0; i < themes.length; ++i) {
+            if (String(themes[i].id || "") === id)
+                return themes[i]
+        }
+        return null
+    }
+
+    /// Whether theme ``themeId`` is in the ``kind`` library, by its id: a
+    /// theme whose name is "Unknown" is one.
+    function themeKnown(outputName, kind, themeId) {
+        return editor.themeRow(outputName, kind, themeId) !== null
+    }
+
     /// The name of theme ``themeId`` in the ``kind`` library ("Inherit" for
     /// none); "Unknown" when it no longer exists.
     function displayName(outputName, kind, themeId) {
         const id = String(themeId || "")
         if (!id.length)
             return qsTr("Inherit")
-        if (!editor.session)
-            return qsTr("Unknown")
-        // libraryRevision is read as a value, so renames and replacements
-        // refresh the name.
-        if (editor.session.themes.libraryRevision < 0)
-            return qsTr("Unknown")
-        const themes = editor.session.themes.list(outputName, kind) || []
-        for (let i = 0; i < themes.length; ++i) {
-            if (String(themes[i].id || "") === id)
-                return String(themes[i].name || id)
-        }
-        return qsTr("Unknown")
+        const row = editor.themeRow(outputName, kind, id)
+        return row ? String(row.name || id) : qsTr("Unknown")
     }
 
     function thumbUrl(outputName, kind, themeId) {
