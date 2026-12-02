@@ -106,6 +106,10 @@ public:
     /// stopped and its result dropped.
     void library_closing();
 
+    /// Tests: copy each further item's file where it would be linked, as on a
+    /// file system with no hard links.
+    void copy_instead_of_linking_for_test() { link_copies_ = false; }
+
     // What an import is made of, on its way between the GUI thread and the
     // worker (the .cpp's): public only so the .cpp's helpers can name them.
     struct Need;
@@ -147,6 +151,7 @@ private:
     QStringList read_previews_;
     qint64 last_request_id_ = 0;
     bool busy_ = false;
+    bool link_copies_ = true;
     double progress_ = 0.0;
     CancelFlag cancelled_ = std::make_shared<std::atomic<bool>>(false);
     QThreadPool pool_;

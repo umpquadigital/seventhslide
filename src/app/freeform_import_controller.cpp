@@ -226,6 +226,10 @@ struct FreeformImportController::Need {
 /// What one needed file came to on the worker.
 struct FreeformImportController::Got {
     fs::path staged;
+    /// An item's own file that more items than one name: a staged file of its
+    /// own for each item after the first, linked to ``staged`` or, where the
+    /// file system has no links, copied. The commit only moves them.
+    std::vector<fs::path> copies;
     /// A library file with the same bytes, used in place of ``staged`` if it
     /// is still the library's when the import commits.
     std::string reuse;
@@ -249,6 +253,9 @@ struct FreeformImportController::Extracted {
     bool add_items = true;
     bool add_service = false;
     std::string folder_name;
+    /// Off only in tests: each further item's file is copied, as on a file
+    /// system with no hard links.
+    bool link_copies = true;
 
     std::vector<Need> needs;
     std::vector<std::size_t> fonts;
@@ -270,6 +277,10 @@ struct FreeformImportController::Extracted {
         for (auto& g : got) {
             remove_quietly(g.staged);
             g.staged.clear();
+            for (const auto& copy : g.copies) {
+                remove_quietly(copy);
+            }
+            g.copies.clear();
         }
     }
 };
@@ -279,6 +290,63 @@ namespace {
 using Extracted = FreeformImportController::Extracted;
 using Need = FreeformImportController::Need;
 using Got = FreeformImportController::Got;
+
+/// Worker thread: for each item's own file that more items than one name, a
+/// staged file for each item after the first (``Got::copies``), so the
+/// commit, which runs on the window's thread, copies nothing. False when it
+/// was stopped or could not make one (``plan.error`` says why).
+bool stage_copies(Extracted& plan, const std::atomic<bool>& cancelled)
+{
+    // Each item's own entry, as the need whose file it is.
+    std::map<std::string, std::size_t, std::less<>> own_need;
+    for (std::size_t n = 0; n < plan.needs.size(); ++n) {
+        if (!plan.needs[n].loose) {
+            own_need.emplace(plan.needs[n].entry, plan.got[n].same_as.value_or(n));
+        }
+    }
+    // How many items name each one: an item that names it twice has it once.
+    std::map<std::size_t, int> items_naming;
+    for (const auto& item : plan.items) {
+        std::set<std::size_t> named;
+        for (const auto& entry : exchange::entries_named(item.document)) {
+            if (const auto it = own_need.find(entry); it != own_need.end()) {
+                named.insert(it->second);
+            }
+        }
+        for (const auto n : named) {
+            ++items_naming[n];
+        }
+    }
+    for (const auto& [n, items] : items_naming) {
+        auto& got = plan.got[n];
+        if (got.staged.empty()) {
+            continue;
+        }
+        for (int k = 1; k < items; ++k) {
+            const auto copy = staging_in(got.staged.parent_path());
+            std::error_code ec;
+            if (plan.link_copies) {
+                fs::create_hard_link(got.staged, copy, ec);
+            }
+            if (!plan.link_copies || ec) {
+                const auto copied = util::copy_file_chunked(
+                    got.staged, copy, [&](std::uintmax_t) { return !cancelled.load(); });
+                if (copied != util::CopyOutcome::Copied) {
+                    remove_quietly(copy);
+                    if (copied == util::CopyOutcome::Stopped) {
+                        plan.stopped = true;
+                    } else {
+                        plan.error = FreeformImportController::tr(
+                            "A picture or video the file brings could not be copied for each item.");
+                    }
+                    return false;
+                }
+            }
+            got.copies.push_back(copy);
+        }
+    }
+    return true;
+}
 
 /// Worker thread: each needed file out of the file, under a staging name in
 /// its kind's media folder, matched to one the library or this import
@@ -399,6 +467,9 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
         } else {
             taken.emplace(entry->size, n);
         }
+    }
+    if (!stage_copies(plan, cancelled)) {
+        return;
     }
     for (const auto i : plan.fonts) {
         const auto& font = file.manifest.fonts[i];
@@ -608,9 +679,10 @@ private:
         }
     }
 
-    /// The file ``entry`` names, in ``owner``'s folder: the staged copy moved
-    /// there the first time, a link to (or copy of) it for each item after,
-    /// under the one name. Its URL, or empty when it did not come in.
+    /// The file ``entry`` names, in ``owner``'s folder: the staged file moved
+    /// there the first time, and one of the further files the worker staged
+    /// (``Got::copies``) for each item after, under the one name. Its URL, or
+    /// empty when it did not come in.
     [[nodiscard]] std::string own_file(const std::string& entry, const std::string& owner)
     {
         const auto found = need_of_entry_.find(entry);
@@ -630,11 +702,14 @@ private:
             const auto name = placed->second.filename().string();
             const auto to = dir / name;
             if (!fs::exists(to, ec)) {
-                fs::create_hard_link(placed->second, to, ec);
-                if (ec && util::copy_file_chunked(placed->second, to, [](std::uintmax_t) { return true; })
-                              != util::CopyOutcome::Copied) {
-                    throw std::runtime_error("Could not copy a picture into an imported item");
+                if (got.copies.empty()) {
+                    throw std::logic_error("No file was staged for a further item naming a picture");
                 }
+                fs::rename(got.copies.back(), to, ec);
+                if (ec) {
+                    throw std::runtime_error("Could not move a picture into an imported item");
+                }
+                got.copies.pop_back();
                 moved_.push_back(to);
             }
             return freeform::own_media_url({owner, name});
@@ -1218,6 +1293,7 @@ try {
     plan->library = read_library_;
     plan->media_root = open_library_.media_root();
     plan->add_items = choices.value(QStringLiteral("addItemsToLibrary"), true).toBool();
+    plan->link_copies = link_copies_;
     plan->add_service = read_->rundown && choices.value(QStringLiteral("addService"), true).toBool();
     plan->folder_name = util::trim(choices.value(QStringLiteral("folderName")).toString().toStdString());
     if (!plan->add_items && !plan->add_service) {
