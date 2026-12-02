@@ -1434,10 +1434,9 @@ AdvanceTick Session::tick_auto_advance(std::string_view stack_id)
         for (int j = from + 1; j < static_cast<int>(service_items_.size()); ++j) {
             const auto& item = service_items_[static_cast<std::size_t>(j)];
             if (item.item_type == model::k_item_type_divider) {
+                // The section ends here: loop within it, or stop.
                 if (state.stop_at_dividers) {
-                    it->second.enabled = false;
-                    tick.exhausted = true;
-                    return tick;
+                    break;
                 }
                 continue;
             }
