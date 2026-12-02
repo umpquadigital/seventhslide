@@ -40,6 +40,7 @@
 #include "service_thumbs.hpp"
 #include "stack_controller.hpp"
 #include "side_view.hpp"
+#include "store_problems.hpp"
 #include "theme_controller.hpp"
 #include "web_library_controller.hpp"
 #include "web_sources.hpp"
@@ -63,6 +64,8 @@
 #include <seventhslide/util/atomic_file.hpp>
 
 #include <QCoreApplication>
+#include <QMetaObject>
+#include <QStringList>
 #include <QThreadPool>
 #include <QTimer>
 
@@ -556,6 +559,32 @@ void SessionFacade::load_libraries(const std::filesystem::path& data_dir)
 {
     open_library_.load_registry(data_dir);
     apply_ndi_transport(open_library_);
+    tell_store_problems();
+}
+
+void SessionFacade::tell_store_problems()
+{
+    QStringList told;
+    const auto add = [&](const auto* store) {
+        if (store == nullptr) {
+            return;
+        }
+        if (auto problem = store_problem_to_tell(*store)) {
+            told.append(std::move(*problem));
+        }
+    };
+    add(open_library_.destination_store());
+    add(open_library_.console_store());
+    add(open_library_.audio_mix_store());
+    if (told.isEmpty()) {
+        return;
+    }
+    // In one message, as the window shows one at a time; and once the event
+    // loop runs, as at the start nothing listens yet (main loads the window
+    // after the libraries).
+    QMetaObject::invokeMethod(
+        this, [this, message = told.join(QStringLiteral("\n\n"))]() { emit errorOccurred(message); },
+        Qt::QueuedConnection);
 }
 
 bool SessionFacade::init_libraries(std::filesystem::path data_dir)

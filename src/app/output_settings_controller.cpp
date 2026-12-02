@@ -4,6 +4,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "qml_ids.hpp"
+#include "store_problems.hpp"
 #include "qvariant_json.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
@@ -23,6 +24,7 @@
 
 #include <exception>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -306,8 +308,11 @@ try {
     const auto& library_id = library_.destinations_library_id();
     if (destinations != nullptr && !library_id.empty()
         && !destinations->remove_output(library_id, output_id)) {
-        emit errorOccurred(tr("Could not update %1")
-                               .arg(QString::fromStdString(destinations->file().string())));
+        if (const auto why = store_write_failure(
+                *destinations,
+                tr("Could not update %1").arg(QString::fromStdString(destinations->file().string())))) {
+            emit errorOccurred(*why);
+        }
     }
     emit outputsEdited();
     if (last_on) {
@@ -352,8 +357,10 @@ try {
     const auto& library_id = library_.destinations_library_id();
     if (store != nullptr && !library_id.empty()
         && !store->set_output_on(library_id, output_id, on)) {
-        emit errorOccurred(tr("Could not update %1")
-                               .arg(QString::fromStdString(store->file().string())));
+        if (const auto why = store_write_failure(
+                *store, tr("Could not update %1").arg(QString::fromStdString(store->file().string())))) {
+            emit errorOccurred(*why);
+        }
     }
     emit outputsSwitched();
     return {};

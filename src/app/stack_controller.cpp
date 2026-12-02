@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "qml_ids.hpp"
+#include "store_problems.hpp"
 
 #include <seventhslide/model/stack.hpp>
 
@@ -369,8 +370,15 @@ try {
     if (const auto library_id = console_library_id(); !library_id.empty()) {
         auto* store = library_.console_store();
         if (!store->set_stack_preview(library_id, id, on)) {
-            return tr("Could not save this computer's Preview stacks to %1")
-                .arg(QString::fromStdString(store->file().string()));
+            if (!store->store_file().refusing()) {
+                return tr("Could not save this computer's Preview stacks to %1")
+                    .arg(QString::fromStdString(store->file().string()));
+            }
+            // A file left as it is: the change lasts this run, as the
+            // mixer's and the outputs' do, and the operator hears why once.
+            if (const auto why = store_problem_to_tell(*store)) {
+                emit errorOccurred(*why);
+            }
         }
     }
     auto ids = session_.preview_stack_ids();

@@ -412,7 +412,9 @@ public:
 
     // --- Libraries: whole content collections (own database + media tree) ---
     /// Load the registry rooted at ``data_dir`` and this computer's
-    /// settings, opening no library yet.
+    /// settings, opening no library yet. A file of this computer's own that
+    /// is there but cannot be read, or is damaged, is told through
+    /// ``errorOccurred`` once the event loop runs.
     void load_libraries(const std::filesystem::path& data_dir);
     /// Open the registry's active library. False when it will not open
     /// (``databaseError`` says why).
@@ -479,6 +481,10 @@ private:
     }
     /// Remove the staging files an interrupted copy left in the media root.
     void sweep_import_staging() const;
+    /// Tell the operator, in one message, of every store of this computer's
+    /// own (destinations, console, Audio Mixer) whose file is refused and has
+    /// not been told of yet (store_problems.hpp).
+    void tell_store_problems();
     /// Save just-converted ``doc`` as a new item once its slides own their
     /// background files. The result's ``id`` is -1 with no
     /// ``error`` while a file is still being copied in; the item is saved
