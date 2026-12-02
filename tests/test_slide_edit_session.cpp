@@ -5,7 +5,9 @@
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
 
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
+#include <seventhslide/theme/theme_library.hpp>
 
 #include <QColor>
 #include <QMetaObject>
@@ -70,6 +72,91 @@ void write_picture(SessionFacade& facade, const std::string& name, Qt::GlobalCol
     const auto images = facade.media_root() / "images";
     std::filesystem::create_directories(images);
     REQUIRE(picture.save(QString::fromStdString((images / name).string())));
+}
+
+/// The id of the open text theme's lyrics box, selected.
+QString select_lyrics(SlideEditSession* edit)
+{
+    for (const auto& v : edit->objects()->canvasObjects()) {
+        const auto m = v.toMap();
+        if (m.value(QStringLiteral("binding")).toString() == QStringLiteral("lyrics")) {
+            const QString id = m.value(QStringLiteral("id")).toString();
+            edit->objects()->selectObject(id);
+            return id;
+        }
+    }
+    FAIL("the theme has no lyrics box");
+    return {};
+}
+
+/// ``id``'s left edge on the open theme's stage.
+double element_x(SlideEditSession* edit, const QString& id)
+{
+    for (const auto& v : edit->objects()->canvasObjects()) {
+        const auto m = v.toMap();
+        if (m.value(QStringLiteral("id")).toString() == id) {
+            return m.value(QStringLiteral("x")).toDouble();
+        }
+    }
+    FAIL("no such element");
+    return 0;
+}
+
+QString setting(SlideEditSession* edit, const char* key)
+{
+    return edit->theme()->settings().value(QString::fromUtf8(key)).toString();
+}
+
+int song_transition_ms(SlideEditSession* edit)
+{
+    return edit->theme()
+        ->settings()
+        .value(QStringLiteral("transitions"))
+        .toMap()
+        .value(QStringLiteral("song"))
+        .toMap()
+        .value(QStringLiteral("ms"))
+        .toInt();
+}
+
+/// Undo then Redo: the edit just made is back as it was made.
+void undo_redo(SlideEditSession* edit)
+{
+    REQUIRE(edit->undo().isEmpty());
+    REQUIRE(edit->redo().isEmpty());
+}
+
+/// A theme as the library keeps it once saved: everything but its id and
+/// when it was made.
+struct SavedTheme {
+    std::string style;
+    std::string name;
+    std::vector<std::string> tags;
+
+    bool operator==(const SavedTheme&) const = default;
+};
+
+/// Make a theme of ``kind`` on Main in a library of its own, open it, run
+/// ``edits`` on it, save it and give what was saved.
+template <class Edits>
+SavedTheme save_edited_theme(const QString& kind, Edits&& edits)
+{
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto created = facade.themes()->create(QStringLiteral("Main"), kind, QStringLiteral("Base"));
+    const QString id = created.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openTheme(QStringLiteral("Main"), kind, id));
+    edits(edit);
+    REQUIRE(edit->save().isEmpty());
+    const auto* oc = seventhslide::model::find_output_by_name(facade.session().outputs(), "Main");
+    REQUIRE(oc != nullptr);
+    const auto parsed = seventhslide::theme::parse_theme_kind(kind.toStdString());
+    REQUIRE(parsed.has_value());
+    const auto* saved = seventhslide::theme::find_theme(*oc, *parsed, id.toStdString());
+    REQUIRE(saved != nullptr);
+    return {saved->style.dump(), saved->name, saved->tags};
 }
 
 }  // namespace
@@ -419,4 +506,235 @@ TEST_CASE("A theme's text box takes text without the Qt CSS a draft leaked",
     REQUIRE(edit->objects()->setText(id, QStringLiteral("Hello\nworld"), false, false, false).isEmpty());
     CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString()
           == QStringLiteral("Hello\nworld"));
+}
+
+TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with its element edits",
+          "[app][slide-edit][theme][undo]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto created =
+        facade.themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("song"),
+                            created.value(QStringLiteral("id")).toString()));
+    CHECK_FALSE(edit->canUndo());
+
+    const QString lyrics = select_lyrics(edit);
+    const double x = element_x(edit, lyrics);
+    const QString colour = setting(edit, "background_color");
+    REQUIRE(colour != QStringLiteral("#123456"));
+    REQUIRE(x != 123);
+    REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("x"), 123).isEmpty());
+    edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#123456"));
+    REQUIRE(setting(edit, "background_color") == QStringLiteral("#123456"));
+
+    // Undo takes back the colour, and only the colour.
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(setting(edit, "background_color") == colour);
+    CHECK(element_x(edit, lyrics) == 123);
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(element_x(edit, lyrics) == x);
+    CHECK_FALSE(edit->canUndo());
+    CHECK_FALSE(edit->property("dirty").toBool());
+    REQUIRE(edit->redo().isEmpty());
+    CHECK(element_x(edit, lyrics) == 123);
+    CHECK(setting(edit, "background_color") == colour);
+    REQUIRE(edit->redo().isEmpty());
+    CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
+    CHECK_FALSE(edit->canRedo());
+
+    SECTION("the context's transition")
+    {
+        const int ms = song_transition_ms(edit);
+        edit->theme()->setContextTransition(QStringLiteral("fade"), ms + 300);
+        REQUIRE(song_transition_ms(edit) == ms + 300);
+        REQUIRE(edit->undo().isEmpty());
+        CHECK(song_transition_ms(edit) == ms);
+        CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
+    }
+    SECTION("the name")
+    {
+        REQUIRE(edit->setName(QStringLiteral("Evening")).isEmpty());
+        REQUIRE(edit->property("name").toString() == QStringLiteral("Evening"));
+        REQUIRE(edit->undo().isEmpty());
+        CHECK(edit->property("name").toString() == QStringLiteral("Base"));
+        REQUIRE(edit->redo().isEmpty());
+        CHECK(edit->property("name").toString() == QStringLiteral("Evening"));
+    }
+    SECTION("the tags")
+    {
+        edit->theme()->setTags({QStringLiteral("Advent")});
+        REQUIRE(edit->theme()->tags() == QStringList{QStringLiteral("advent")});
+        REQUIRE(edit->undo().isEmpty());
+        CHECK(edit->theme()->tags().isEmpty());
+        CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
+    }
+}
+
+TEST_CASE("A background theme's settings undo and redo", "[app][slide-edit][theme][undo]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto bg =
+        facade.themes()->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dark"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("bg"),
+                            bg.value(QStringLiteral("id")).toString()));
+    CHECK_FALSE(edit->canUndo());
+    const QString colour = setting(edit, "background_color");
+    REQUIRE(colour != QStringLiteral("#d3d3d3"));
+
+    edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#d3d3d3"));
+    CHECK(edit->canUndo());
+    CHECK(edit->property("dirty").toBool());
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(setting(edit, "background_color") == colour);
+    CHECK(edit->canRedo());
+    CHECK_FALSE(edit->property("dirty").toBool());
+    REQUIRE(edit->redo().isEmpty());
+    CHECK(setting(edit, "background_color") == QStringLiteral("#d3d3d3"));
+
+    // A picture taken out of the theme comes back with Undo.
+    edit->theme()->setSetting(QStringLiteral("background_type"), QStringLiteral("image"));
+    edit->theme()->setSetting(QStringLiteral("background_image"), QStringLiteral("dawn.png"));
+    REQUIRE(setting(edit, "background_image") == QStringLiteral("dawn.png"));
+    REQUIRE(edit->theme()->clearAsset(QStringLiteral("bg")).isEmpty());
+    REQUIRE(setting(edit, "background_image").isEmpty());
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(setting(edit, "background_image") == QStringLiteral("dawn.png"));
+    CHECK(edit->objects()->canvasObjects().isEmpty());
+}
+
+TEST_CASE("A theme's edits undo in the order they were made across its contexts",
+          "[app][slide-edit][theme][undo]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto created =
+        facade.themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("song"),
+                            created.value(QStringLiteral("id")).toString()));
+    const QString colour = setting(edit, "background_color");
+    REQUIRE(colour != QStringLiteral("#123456"));
+
+    // A box moved on the song, a setting changed on the titles, a box
+    // moved there.
+    const QString lyrics = select_lyrics(edit);
+    const double lyrics_x = element_x(edit, lyrics);
+    REQUIRE(lyrics_x != 123);
+    REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("x"), 123).isEmpty());
+    edit->setContext(QStringLiteral("titles"));
+    edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#123456"));
+    const auto titles = edit->objects()->canvasObjects();
+    REQUIRE_FALSE(titles.isEmpty());
+    const QString title = titles.front().toMap().value(QStringLiteral("id")).toString();
+    const double title_x = element_x(edit, title);
+    REQUIRE(title_x != 77);
+    edit->objects()->selectObject(title);
+    REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("x"), 77).isEmpty());
+
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(element_x(edit, title) == title_x);
+    CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(setting(edit, "background_color") == colour);
+    edit->setContext(QStringLiteral("song"));
+    CHECK(element_x(edit, lyrics) == 123);
+    REQUIRE(edit->undo().isEmpty());
+    CHECK(element_x(edit, lyrics) == lyrics_x);
+    CHECK_FALSE(edit->canUndo());
+    CHECK_FALSE(edit->property("dirty").toBool());
+
+    for (int i = 0; i < 3; ++i) {
+        REQUIRE(edit->redo().isEmpty());
+    }
+    CHECK(element_x(edit, lyrics) == 123);
+    CHECK(setting(edit, "background_color") == QStringLiteral("#123456"));
+    edit->setContext(QStringLiteral("titles"));
+    CHECK(element_x(edit, title) == 77);
+    CHECK(edit->property("dirty").toBool());
+}
+
+TEST_CASE("A theme edited, undone and redone saves exactly as the same edits made directly",
+          "[app][slide-edit][theme][undo]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    SECTION("a text theme")
+    {
+        const auto edits = [](SlideEditSession* edit, bool with_undo) {
+            select_lyrics(edit);
+            REQUIRE(edit->objects()->setSelectedProperty(QStringLiteral("x"), 123).isEmpty());
+            if (with_undo) {
+                undo_redo(edit);
+                // An edit undone and then replaced by another is gone.
+                edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#ff0000"));
+                REQUIRE(edit->undo().isEmpty());
+            }
+            edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#123456"));
+            edit->theme()->setContextTransition(QStringLiteral("fade"), 700);
+            if (with_undo) {
+                REQUIRE(edit->undo().isEmpty());
+                REQUIRE(edit->undo().isEmpty());
+                REQUIRE(edit->redo().isEmpty());
+                REQUIRE(edit->redo().isEmpty());
+            }
+            REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+            if (with_undo) {
+                undo_redo(edit);
+            }
+            REQUIRE(edit->setName(QStringLiteral("Evening")).isEmpty());
+            edit->theme()->setTags({QStringLiteral("Advent"), QStringLiteral("Christmas")});
+            edit->theme()->setSetting(QStringLiteral("verse_gap"), 30);
+            if (with_undo) {
+                REQUIRE(edit->undo().isEmpty());
+                REQUIRE(edit->undo().isEmpty());
+                REQUIRE(edit->undo().isEmpty());
+                REQUIRE(edit->redo().isEmpty());
+                REQUIRE(edit->redo().isEmpty());
+                REQUIRE(edit->redo().isEmpty());
+            }
+        };
+        const auto direct = save_edited_theme(QStringLiteral("song"),
+                                              [&](SlideEditSession* e) { edits(e, false); });
+        const auto undone = save_edited_theme(QStringLiteral("song"),
+                                              [&](SlideEditSession* e) { edits(e, true); });
+        CHECK(direct.name == "Evening");
+        CHECK(undone.style == direct.style);
+        CHECK(undone == direct);
+    }
+    SECTION("a background theme")
+    {
+        const auto edits = [](SlideEditSession* edit, bool with_undo) {
+            edit->theme()->setSetting(QStringLiteral("background_type"), QStringLiteral("color"));
+            edit->theme()->setSetting(QStringLiteral("background_color"), QStringLiteral("#203040"));
+            if (with_undo) {
+                REQUIRE(edit->undo().isEmpty());
+                REQUIRE(edit->undo().isEmpty());
+                REQUIRE(edit->redo().isEmpty());
+                REQUIRE(edit->redo().isEmpty());
+            }
+            REQUIRE(edit->setName(QStringLiteral("Night")).isEmpty());
+            if (with_undo) {
+                undo_redo(edit);
+            }
+            edit->theme()->setTags({QStringLiteral("Evening")});
+            edit->theme()->setSetting(QStringLiteral("bg_fade_duration"), 900);
+            if (with_undo) {
+                undo_redo(edit);
+            }
+        };
+        const auto direct =
+            save_edited_theme(QStringLiteral("bg"), [&](SlideEditSession* e) { edits(e, false); });
+        const auto undone =
+            save_edited_theme(QStringLiteral("bg"), [&](SlideEditSession* e) { edits(e, true); });
+        CHECK(direct.name == "Night");
+        CHECK(undone.style == direct.style);
+        CHECK(undone == direct);
+    }
 }

@@ -37,6 +37,7 @@
 #include <seventhslide/theme/element_properties.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
+#include <seventhslide/theme/theme_library.hpp>
 
 #include <QTime>
 #include <QTimer>
@@ -1398,13 +1399,11 @@ void SlideThemeSession::setTags(const QStringList& tags)
     if (!owner_.theme_mode()) {
         return;
     }
-    const QStringList normalized = owner_.themes_.normalizeTags(tags);
-    if (normalized == owner_.theme_tags_) {
+    auto normalized = theme::normalize_theme_tags(to_json(tags));
+    if (normalized == owner_.theme_editor_.design().tags) {
         return;
     }
-    owner_.theme_tags_ = normalized;
-    owner_.theme_dirty_ = true;
-    owner_.document_changed();
+    commit(owner_.theme_editor_.set_tags(std::move(normalized)));
 }
 
 void SlideThemeSession::setSetting(const QString& key, const QVariant& value)
@@ -1412,10 +1411,9 @@ void SlideThemeSession::setSetting(const QString& key, const QVariant& value)
     if (!owner_.theme_mode() || key.isEmpty()) {
         return;
     }
-    owner_.theme_style_[key.toStdString()] = to_json(value);
-    owner_.theme_dirty_ = true;
-    owner_.document_changed();
-    repaint_draft();
+    auto style = owner_.theme_editor_.design().style;
+    style[key.toStdString()] = to_json(value);
+    commit(owner_.theme_editor_.set_style(std::move(style)));
 }
 
 void SlideThemeSession::setContextTransition(const QString& type, int duration_ms,
@@ -1428,11 +1426,17 @@ void SlideThemeSession::setContextTransition(const QString& type, int duration_m
     spec.type = model::transition_type_from_string(type.toStdString());
     spec.duration_ms = std::max(0, duration_ms);
     spec.direction = model::transition_direction_from_string(direction.toStdString());
-    theme::set_context_transition(owner_.theme_style_,
-                                  theme::element_context_from_string(owner_.theme_context_), spec);
-    owner_.theme_dirty_ = true;
-    owner_.document_changed();
-    repaint_draft();
+    auto style = owner_.theme_editor_.design().style;
+    theme::set_context_transition(style, theme::element_context_from_string(owner_.theme_context_),
+                                  spec);
+    commit(owner_.theme_editor_.set_style(std::move(style)));
+}
+
+void SlideThemeSession::commit(const freeform::EditResult& result)
+{
+    if (const QString error = owner_.apply(result); !error.isEmpty()) {
+        emit owner_.errorOccurred(error);
+    }
 }
 
 void SlideThemeSession::refreshDraft(const QString& suppress_id)
@@ -1447,7 +1451,8 @@ void SlideThemeSession::repaint_draft()
         return;
     }
     owner_.themes_.update_draft_preview(owner_.theme_output_, owner_.theme_kind_,
-                                        owner_.context(), owner_.theme_style_, suppress_id_);
+                                        owner_.context(), owner_.theme_editor_.design().style,
+                                        suppress_id_);
 }
 
 void SlideThemeSession::uploadAsset(const QString& slot, const QString& local_path)
@@ -1499,13 +1504,12 @@ void SlideThemeSession::put_asset_slot(const QString& slot, const QString& url)
         return;
     }
     const bool video = slot == QLatin1String("bg_video");
-    owner_.theme_style_[video ? "background_video" : "background_image"] = url.toStdString();
+    auto style = owner_.theme_editor_.design().style;
+    style[video ? "background_video" : "background_image"] = url.toStdString();
     if (!url.isEmpty()) {
-        owner_.theme_style_["background_type"] = video ? "video" : "image";
+        style["background_type"] = video ? "video" : "image";
     }
-    owner_.theme_dirty_ = true;
-    owner_.document_changed();
-    repaint_draft();
+    commit(owner_.theme_editor_.set_style(std::move(style)));
 }
 
 QString SlideThemeSession::kind() const
@@ -1520,7 +1524,13 @@ QString SlideThemeSession::themeId() const
 
 QStringList SlideThemeSession::tags() const
 {
-    return owner_.theme_mode() ? owner_.theme_tags_ : QStringList();
+    QStringList out;
+    if (owner_.theme_mode()) {
+        for (const auto& tag : owner_.theme_editor_.design().tags) {
+            out.push_back(QString::fromStdString(tag));
+        }
+    }
+    return out;
 }
 
 QVariantMap SlideThemeSession::settings() const
@@ -1528,7 +1538,7 @@ QVariantMap SlideThemeSession::settings() const
     if (!owner_.theme_mode()) {
         return {};
     }
-    return owner_.themes_.style_settings(owner_.theme_style_);
+    return owner_.themes_.style_settings(owner_.theme_editor_.design().style);
 }
 
 QVariantMap SlideThemeSession::settingRanges() const
@@ -1638,7 +1648,7 @@ void SlideEditSession::after_edit(bool geometry_only)
         if (thumbs_changed) {
             ++slides_->preview_revision_;
         }
-    } else if (text_theme_mode()) {
+    } else if (theme_mode()) {
         theme_->repaint_draft();
     }
 }
@@ -1723,10 +1733,6 @@ void SlideEditSession::close_document()
     theme_output_.clear();
     theme_kind_.clear();
     theme_id_.clear();
-    theme_name_.clear();
-    theme_tags_.clear();
-    theme_style_ = nlohmann::json::object();
-    theme_dirty_ = false;
     theme_context_ = "song";
     slides_->preview_build_ = {};
     slides_->preview_build_dirty_ = true;
@@ -1793,22 +1799,18 @@ try {
     theme_output_ = output_name;
     theme_kind_ = kind;
     theme_id_ = theme_id;
-    theme_name_ = t.value(QStringLiteral("name")).toString();
-    theme_tags_ = themes_.normalizeTags(t.value(QStringLiteral("tags")));
-    nlohmann::json style = to_json(t.value(QStringLiteral("style")));
-    if (!style.is_object()) {
-        style = nlohmann::json::object();
-    }
+    // A text theme opens on its kind's first context (Song, Bible, Picture);
+    // a background theme has no elements, and so no context of them.
+    std::optional<theme::ElementContext> first;
     theme_context_ = "bg";
     if (text_theme_mode()) {
-        // A theme opens on its kind's first context (Song, Bible, Picture).
-        const auto first = theme::primary_context(text_theme_kind());
-        theme_context_ = std::string(theme::to_string(first));
-        theme_editor_.load_from_style(style, canvas());
-        theme_editor_.set_context(first);
-        style.erase(std::string(k_elements));
+        first = theme::primary_context(text_theme_kind());
+        theme_context_ = std::string(theme::to_string(*first));
     }
-    theme_style_ = std::move(style);
+    theme_editor_.load_theme(to_json(t.value(QStringLiteral("style"))),
+                             t.value(QStringLiteral("name")).toString().toStdString(),
+                             theme::normalize_theme_tags(to_json(t.value(QStringLiteral("tags")))),
+                             canvas(), first);
     objects_->rebind(theme_commands_);
     objects_->emit_all();
     // A theme just opened has no box being typed into.
@@ -1831,12 +1833,10 @@ QString SlideEditSession::setName(const QString& name)
     if (trimmed.isEmpty()) {
         return refusal::name_required();
     }
-    if (trimmed != theme_name_) {
-        theme_name_ = trimmed;
-        theme_dirty_ = true;
-        document_changed();
+    if (trimmed.toStdString() == theme_editor_.design().name) {
+        return {};
     }
-    return {};
+    return apply(theme_editor_.set_name(trimmed.toStdString()));
 }
 
 void SlideEditSession::setOutput(const QString& name)
@@ -1885,9 +1885,9 @@ try {
     if (theme_mode()) {
         // The controller folds the elements in (apply_elements) before it
         // saves, as it does for the draft.
-        const QString error =
-            themes_.update_theme(theme_output_, theme_kind_, theme_id_, theme_name_, theme_style_,
-                                 theme_tags_.join(QStringLiteral(", ")), true);
+        const QString error = themes_.update_theme(
+            theme_output_, theme_kind_, theme_id_, name(), theme_editor_.design().style,
+            theme_->tags().join(QStringLiteral(", ")), true);
         if (!error.isEmpty()) {
             return error;
         }
@@ -1953,20 +1953,17 @@ bool SlideEditSession::dirty() const
     if (freeform_mode()) {
         return freeform_.dirty();
     }
-    if (text_theme_mode()) {
-        return theme_dirty_ || theme_editor_.dirty();
-    }
-    return theme_mode() && theme_dirty_;
+    return theme_mode() && theme_editor_.dirty();
 }
 
 bool SlideEditSession::canUndo() const
 {
-    return freeform_mode() ? freeform_.can_undo() : text_theme_mode() && theme_editor_.can_undo();
+    return freeform_mode() ? freeform_.can_undo() : theme_mode() && theme_editor_.can_undo();
 }
 
 bool SlideEditSession::canRedo() const
 {
-    return freeform_mode() ? freeform_.can_redo() : text_theme_mode() && theme_editor_.can_redo();
+    return freeform_mode() ? freeform_.can_redo() : theme_mode() && theme_editor_.can_redo();
 }
 
 QString SlideEditSession::name() const
@@ -1974,7 +1971,7 @@ QString SlideEditSession::name() const
     if (freeform_mode()) {
         return QString::fromStdString(freeform_.document().name);
     }
-    return theme_mode() ? theme_name_ : QString();
+    return theme_mode() ? QString::fromStdString(theme_editor_.design().name) : QString();
 }
 
 geom::CanvasSize SlideEditSession::canvas() const

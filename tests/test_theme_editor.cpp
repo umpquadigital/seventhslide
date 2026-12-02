@@ -9,6 +9,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <optional>
+#include <string>
 #include <utility>
 
 using seventhslide::freeform::ObjectType;
@@ -143,7 +145,7 @@ TEST_CASE("theme editor geometry and JSON round-trip", "[theme][editor]")
     const auto blob = ed.set().to_json();
     Editor again;
     nlohmann::json style = {{"elements", blob}};
-    again.load_from_style(style, k_reference_canvas);
+    again.load_theme(style, {}, {}, k_reference_canvas, ElementContext::Song);
     again.select("te_lyrics");
     REQUIRE(again.selected_item() != nullptr);
     REQUIRE(again.selected_item()->object.x == 10);
@@ -214,6 +216,139 @@ TEST_CASE("theme editor: a gesture that moves to another context is one undo ste
     CHECK_FALSE(ed.dirty());
     REQUIRE(ed.redo());
     CHECK(ed.set() == moved);
+}
+
+TEST_CASE("theme editor: the style, name and tags undo in turn with element edits",
+          "[theme][editor][undo]")
+{
+    Editor ed;
+    ed.load_theme({{"elements", default_elements().to_json()}, {"verse_gap", 10}}, "Base", {},
+                  k_reference_canvas, ElementContext::Song);
+    REQUIRE_FALSE(ed.dirty());
+    // The element model is the editor's elements, not part of the style.
+    CHECK_FALSE(ed.design().style.contains("elements"));
+    const auto opened = ed.design();
+    const auto first = ed.current().front().object;
+    REQUIRE(first.x != 123);
+
+    REQUIRE(ed.set_geometry(first.id, 123, first.y, first.w, first.h, 0));
+    auto style = ed.design().style;
+    style["verse_gap"] = 30;
+    REQUIRE(ed.set_style(style));
+    REQUIRE(ed.set_name("Evening"));
+    REQUIRE(ed.set_tags({"Advent"}));
+    const auto edited = ed.design();
+
+    REQUIRE(ed.undo());
+    CHECK(ed.design().tags.empty());
+    CHECK(ed.design().name == "Evening");
+    REQUIRE(ed.undo());
+    CHECK(ed.design().name == "Base");
+    CHECK(ed.design().style["verse_gap"] == 30);
+    REQUIRE(ed.undo());
+    CHECK(ed.design().style["verse_gap"] == 10);
+    CHECK(ed.current().front().object.x == 123);
+    REQUIRE(ed.undo());
+    CHECK(ed.design() == opened);
+    CHECK_FALSE(ed.can_undo());
+    CHECK_FALSE(ed.dirty());
+
+    for (int i = 0; i < 4; ++i) {
+        REQUIRE(ed.redo());
+    }
+    CHECK(ed.design() == edited);
+    CHECK_FALSE(ed.can_redo());
+}
+
+TEST_CASE("theme editor: a value the theme already has is no undo step", "[theme][editor][undo]")
+{
+    Editor ed;
+    ed.load_theme({{"verse_gap", 10}}, "Base", {"Advent"}, k_reference_canvas, ElementContext::Song);
+    REQUIRE(ed.set_style({{"verse_gap", 10}}));
+    REQUIRE(ed.set_name("Base"));
+    REQUIRE(ed.set_tags({"Advent"}));
+    CHECK_FALSE(ed.can_undo());
+    CHECK_FALSE(ed.dirty());
+    // Set and set back: a step each, and nothing left to save.
+    REQUIRE(ed.set_name("Evening"));
+    REQUIRE(ed.set_name("Base"));
+    CHECK(ed.can_undo());
+    CHECK_FALSE(ed.dirty());
+}
+
+TEST_CASE("theme editor: a theme without elements takes its own edits and refuses element ones",
+          "[theme][editor][undo]")
+{
+    Editor ed;
+    const nlohmann::json style = {{"background_type", "color"}, {"background_color", "#000000"}};
+    ed.load_theme(style, "Dark", {}, k_reference_canvas, std::nullopt);
+    CHECK_FALSE(ed.context().has_value());
+    CHECK(ed.current().empty());
+    CHECK(ed.design().style == style);
+
+    CHECK_FALSE(ed.insert(ObjectType::Text, ElementBinding::Static));
+    ed.set_context(ElementContext::Song);
+    CHECK_FALSE(ed.context().has_value());
+    CHECK_FALSE(ed.insert(ObjectType::Text, ElementBinding::Static));
+    ed.select_all();
+    CHECK(ed.selected_ids().empty());
+    CHECK_FALSE(ed.can_undo());
+
+    auto grey = style;
+    grey["background_color"] = "#d3d3d3";
+    REQUIRE(ed.set_style(grey));
+    CHECK(ed.dirty());
+    REQUIRE(ed.undo());
+    CHECK(ed.design().style == style);
+    CHECK_FALSE(ed.dirty());
+    REQUIRE(ed.redo());
+    CHECK(ed.design().style == grey);
+}
+
+TEST_CASE("theme editor: a context holds at most k_max_elements, and a theme without elements "
+          "takes its edits",
+          "[theme][editor][limits]")
+{
+    Editor full;
+    ElementSet set;
+    set.song.resize(seventhslide::theme::k_max_elements);
+    for (std::size_t i = 0; i < set.song.size(); ++i) {
+        set.song[i].object.id = "e" + std::to_string(i);
+        set.song[i].object.z = static_cast<int>(i);
+    }
+    full.load(set);
+    CHECK_FALSE(full.insert(ObjectType::Text, ElementBinding::Static));
+    CHECK(full.current().size() == seventhslide::theme::k_max_elements);
+    // A theme-wide edit is no element, and goes through.
+    CHECK(full.set_name("Full"));
+
+    Editor background;
+    background.load_theme({{"background_color", "#000000"}}, "Dark", {}, k_reference_canvas,
+                          std::nullopt);
+    REQUIRE(background.set_style({{"background_color", "#d3d3d3"}}));
+    REQUIRE(background.set_name("Night"));
+    REQUIRE(background.set_tags({"evening"}));
+    CHECK(background.design().style["background_color"] == "#d3d3d3");
+    CHECK(background.design().name == "Night");
+}
+
+TEST_CASE("theme editor: a theme-wide edit inside a gesture joins its undo step",
+          "[theme][editor][undo]")
+{
+    Editor ed;
+    ed.load_theme({{"elements", default_elements().to_json()}}, "Base", {}, k_reference_canvas,
+                  ElementContext::Song);
+    const auto opened = ed.design();
+    const auto first = ed.current().front().object;
+
+    ed.begin_gesture();
+    REQUIRE(ed.set_geometry(first.id, first.x + 10, first.y, first.w, first.h, 0));
+    REQUIRE(ed.set_name("Evening"));
+    REQUIRE(ed.set_geometry(first.id, first.x + 20, first.y, first.w, first.h, 0));
+    ed.end_gesture();
+    REQUIRE(ed.undo());
+    CHECK(ed.design() == opened);
+    CHECK_FALSE(ed.can_undo());
 }
 
 TEST_CASE("binding helpers match the insert menu", "[theme][elements][binding]")
