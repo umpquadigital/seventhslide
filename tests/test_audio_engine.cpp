@@ -29,6 +29,7 @@
 #include <numbers>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace audio = seventhslide::audio;
@@ -896,6 +897,259 @@ TEST_CASE("DriftBuffer drops back to its target soon after a sink stalls, withou
         worst = std::max(worst, static_cast<double>(std::abs(heard[i] - heard[i - 2])));
     }
     REQUIRE(worst < max_step * 1.5);
+}
+
+namespace {
+
+/// How a sender's clock stops in ``run_stopped_sender``.
+struct SenderStop {
+    /// What the sender pushes at a time, every as many frames of time.
+    std::size_t push_frames = k_block;
+    /// What the sink pulls at a time, every as many frames of time.
+    std::size_t pull_frames = k_block;
+    /// The sender pushes nothing from two seconds in, for this long.
+    std::uint64_t stopped_for = audio::k_sample_rate / 10;
+    /// Waking, it pushes all it missed at once, as the engine's timer
+    /// catches up; otherwise it goes on from where it stopped.
+    bool catches_up = true;
+    /// The sink's next pull falls after this many pushes of the catch-up,
+    /// rather than after them all (0: after them all).
+    std::size_t pull_after = 0;
+    /// The sink's first pull, in frames after the sender's first push.
+    std::uint64_t pull_offset = 0;
+};
+
+/// What the sink heard, a frame at a time.
+struct SinkHeard {
+    /// Channel 0: the frame's index in what was sent, counted from 1 (0 is
+    /// silence); between two frames, as the buffer reads slower or faster.
+    /// The sink's frame ``i`` plays at ``pull_offset + i``.
+    std::vector<float> index;
+    /// Channel 1: a 437 Hz sine.
+    std::vector<float> sine;
+    /// The fill each pull found, by the sink frame it began at.
+    std::vector<std::pair<std::uint64_t, std::size_t>> fills;
+    std::uint64_t woke_at = 0;  ///< the sink's frame, when the sender pushed again
+    std::uint64_t underruns_before = 0;  ///< at the stop
+    std::uint64_t underruns_on_waking = 0;  ///< when it pushed again
+};
+
+/// Four seconds on a hand-run clock (in frames at 48 kHz): a sender pushes
+/// ``stop.push_frames`` every as many frames, a sink pulls
+/// ``stop.pull_frames`` every as many, and the sender stops as ``stop`` says
+/// two seconds in.
+SinkHeard run_stopped_sender(audio::DriftBuffer& buffer, const SenderStop& stop)
+{
+    constexpr double k_hz = 437.0;
+    constexpr std::uint64_t k_stop_at = 2 * audio::k_sample_rate;
+    constexpr std::uint64_t k_end = 4 * audio::k_sample_rate;
+    SinkHeard heard;
+    std::vector<float> block(stop.push_frames * 2);
+    std::vector<float> out(stop.pull_frames * 2);
+    std::uint64_t sent = 0;
+    std::uint64_t next_push = 0;
+    std::uint64_t next_pull = stop.pull_offset;
+    std::size_t missed = 0;
+    const auto push = [&] {
+        for (std::size_t f = 0; f < stop.push_frames; ++f) {
+            ++sent;
+            block[f * 2] = static_cast<float>(sent);
+            block[f * 2 + 1] = static_cast<float>(
+                0.5 * std::sin(2.0 * std::numbers::pi * k_hz * static_cast<double>(sent)
+                               / audio::k_sample_rate));
+        }
+        buffer.push(block.data(), stop.push_frames);
+    };
+    const auto pull = [&] {
+        heard.fills.emplace_back(heard.index.size(), buffer.fill());
+        buffer.pull(out.data(), stop.pull_frames);
+        for (std::size_t f = 0; f < stop.pull_frames; ++f) {
+            heard.index.push_back(out[f * 2]);
+            heard.sine.push_back(out[f * 2 + 1]);
+        }
+        next_pull += stop.pull_frames;
+    };
+    while (next_pull < k_end) {
+        if (next_push > next_pull) {
+            pull();
+            continue;
+        }
+        if (next_push >= k_stop_at && next_push < k_stop_at + stop.stopped_for) {
+            if (missed == 0) {
+                heard.underruns_before = buffer.underruns();
+            }
+            ++missed;
+        } else if (missed > 0) {
+            heard.woke_at = heard.index.size();
+            heard.underruns_on_waking = buffer.underruns();
+            const std::size_t burst = stop.catches_up ? missed + 1 : 1;
+            for (std::size_t i = 0; i < burst; ++i) {
+                if (stop.pull_after > 0 && i == stop.pull_after) {
+                    pull();
+                }
+                push();
+            }
+            missed = 0;
+        } else {
+            push();
+        }
+        next_push += stop.push_frames;
+    }
+    return heard;
+}
+
+/// The largest step between two frames that both carry sound.
+float largest_step(const std::vector<float>& sound, const std::vector<float>& index)
+{
+    float worst = 0.0f;
+    for (std::size_t i = 1; i < sound.size(); ++i) {
+        if (index[i] != 0.0f && index[i - 1] != 0.0f) {
+            worst = std::max(worst, std::abs(sound[i] - sound[i - 1]));
+        }
+    }
+    return worst;
+}
+
+}  // namespace
+
+TEST_CASE("DriftBuffer drops the backlog a late engine leaves, once it plays again",
+          "[audio][drift]")
+{
+    // The engine's timer wakes 60 to 100 ms late. The sink pulls on, runs dry
+    // and plays silence; then the timer catches up, pushing what it missed
+    // back to back. Kept, that would play as late from then on, read away at
+    // 0.5% over many seconds. The sink's next pull may fall within the
+    // catch-up, so part of it lands after the sound has started again.
+    const double max_sine_step = 0.5 * 2.0 * std::numbers::pi * 437.0 / audio::k_sample_rate;
+    int cases = 0;
+    int ran_dry = 0;
+    struct Clocks {
+        std::size_t push;
+        std::size_t pull;
+    };
+    // The engine's blocks one at a time, and bunched in twos and fours, as a
+    // sound card's calls for sound can bunch them.
+    for (const auto [push, pull] : {Clocks{480, 480}, Clocks{480, 1024}, Clocks{480, 2048},
+                                    Clocks{960, 480}, Clocks{1920, 480}}) {
+        for (const std::uint64_t stopped_ms : {60, 80, 100}) {
+            for (const std::size_t pull_after : {std::size_t{0}, std::size_t{2}, std::size_t{5}}) {
+                for (const std::uint64_t offset : {std::uint64_t{0}, std::uint64_t{pull / 3}}) {
+                    INFO("push " << push << ", pull " << pull << ", stopped " << stopped_ms
+                                 << " ms, pulled after " << pull_after
+                                 << " of the catch-up, offset " << offset);
+                    audio::DriftBuffer buffer;  // 40 ms
+                    const auto heard =
+                        run_stopped_sender(buffer, {.push_frames = push,
+                                                    .pull_frames = pull,
+                                                    .stopped_for = stopped_ms * 48,
+                                                    .pull_after = pull_after,
+                                                    .pull_offset = offset});
+                    // A sink that pulls 40 ms at a time may hold enough to
+                    // play through the shortest stop.
+                    ++cases;
+                    if (heard.underruns_on_waking > heard.underruns_before) {
+                        ++ran_dry;
+                    }
+
+                    // How late each frame plays: when the sink plays it less
+                    // when it was sent. Settled, before the stop, and again
+                    // soon after.
+                    const auto late = [&](std::uint64_t from, std::uint64_t to) {
+                        double most = 0.0;
+                        for (auto i = from; i < to; ++i) {
+                            const auto at = static_cast<double>(offset + i + 1);
+                            most = std::max(most, at - heard.index[i]);
+                        }
+                        return most;
+                    };
+                    const double before = late(audio::k_sample_rate, 2 * audio::k_sample_rate - pull);
+                    const std::uint64_t soon = heard.woke_at + 2 * pull + audio::k_sample_rate / 20;
+                    const double after = late(soon, heard.index.size());
+                    INFO("late before " << before << ", after " << after);
+                    // Blocks one at a time: back to how late it played. In
+                    // bunches, which a backlog can't be told from but by its
+                    // size, half a bunch may stay; and when the sink pulls
+                    // within the catch-up, the bunch that lands after it may
+                    // too, for the correction to read away.
+                    const std::size_t bunch = push > k_block ? push : 0;
+                    const std::size_t may_stay = bunch / 2 + (pull_after > 0 ? bunch : 0);
+                    CHECK(after <= before + static_cast<double>(k_block / 4 + may_stay));
+                    std::size_t most = 0;
+                    for (const auto& [at, fill] : heard.fills) {
+                        if (at >= soon) {
+                            most = std::max(most, fill);
+                        }
+                    }
+                    CHECK(most <= std::max(buffer.target(), 2 * pull) + push + k_block + may_stay);
+                    CHECK(buffer.underruns() == heard.underruns_on_waking);
+                    CHECK(buffer.overruns() == 0);
+                    // Silence, then the sound: what was dropped is cut where
+                    // the silence ends, or faded across.
+                    CHECK(largest_step(heard.sine, heard.index) < max_sine_step * 1.5);
+                }
+            }
+        }
+    }
+    CHECK(ran_dry >= cases * 9 / 10);
+}
+
+TEST_CASE("DriftBuffer keeps the backlog when asked to", "[audio][drift]")
+{
+    // A page's chunks come unevenly: the latency one gap leaves keeps the
+    // next from running dry, so a StreamSource keeps it.
+    audio::DriftBuffer buffer(audio::k_sample_rate / 25, audio::DriftBuffer::Backlog::Keep);
+    const auto heard = run_stopped_sender(buffer, {.stopped_for = 90 * 48});
+    REQUIRE(heard.underruns_on_waking > heard.underruns_before);
+    const std::uint64_t soon = heard.woke_at + 2 * k_block + audio::k_sample_rate / 20;
+    CHECK(heard.fills[soon / k_block].second > buffer.target() + 3 * k_block);
+}
+
+TEST_CASE("DriftBuffer drops nothing when the sender comes back at its own pace",
+          "[audio][drift]")
+{
+    // The sender stops for a while and then goes on from where it was: the
+    // engine stopped and started again, or a sender whose chunks are as
+    // large as they come paused. Nothing piled up, so nothing is dropped:
+    // every frame is heard, in order, whenever the sink's pulls fall.
+    struct Case {
+        std::size_t target;
+        std::size_t push;
+        std::size_t pull;
+    };
+    for (const auto& c : {Case{1920, 480, 480}, Case{1920, 480, 1024}, Case{1920, 480, 1920},
+                          Case{1920, 480, 2002}, Case{1920, 480, 2048}, Case{1920, 960, 480},
+                          Case{1920, 1920, 480}, Case{6000, 4096, 480}, Case{6000, 1024, 480}}) {
+        for (const std::uint64_t stopped_ms : {250, 290, 333, 350}) {
+            for (std::uint64_t eighth = 0; eighth < 8; ++eighth) {
+                const std::uint64_t offset = c.pull * eighth / 8;
+                INFO("target " << c.target << ", push " << c.push << ", pull " << c.pull
+                               << ", stopped " << stopped_ms << " ms, offset " << offset);
+                audio::DriftBuffer buffer(c.target);
+                const auto heard = run_stopped_sender(buffer, {.push_frames = c.push,
+                                                               .pull_frames = c.pull,
+                                                               .stopped_for = stopped_ms * 48,
+                                                               .catches_up = false,
+                                                               .pull_offset = offset});
+                REQUIRE(heard.underruns_on_waking > heard.underruns_before);
+                // Frame to frame, the index moves on by the rate read at,
+                // never more (give or take a float's rounding: a frame
+                // dropped would be a step of 2), across the silence too.
+                float worst = 0.0f;
+                float last = 0.0f;
+                for (std::size_t i = 2 * audio::k_sample_rate - 2 * c.pull; i < heard.index.size();
+                     ++i) {
+                    if (heard.index[i] != 0.0f) {
+                        if (last != 0.0f) {
+                            worst = std::max(worst, heard.index[i] - last);
+                        }
+                        last = heard.index[i];
+                    }
+                }
+                CHECK(worst < 1.1f);
+                CHECK(buffer.underruns() == heard.underruns_on_waking);
+            }
+        }
+    }
 }
 
 // --- AudioFilePlayer -------------------------------------------------------
