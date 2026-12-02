@@ -12,6 +12,7 @@
 #include "media_import_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "fake_tool.hpp"
+#include "real_ffmpeg.hpp"
 #include "test_temp_dir.hpp"
 #include "tools_controller.hpp"
 
@@ -400,6 +401,9 @@ TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
     if (!ffmpeg || !seventhslide::platform::find_tool("ffprobe", search)) {
         SKIP("no ffmpeg and ffprobe here");
     }
+    if (!seventhslide::test::ffmpeg_has_encoder(ffmpeg->path, "libx264")) {
+        SKIP("the ffmpeg here has no libx264, which the clip and MKV are made with");
+    }
     Library lib;
     lib.facade.tools()->set_search(search);
     // Put a real second of video where the fake bytes were.
@@ -408,6 +412,7 @@ TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
                {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-y"),
                 QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
                 QStringLiteral("testsrc=duration=1:size=320x240:rate=10"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"),
                 QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-f"),
                 QStringLiteral("mp4"), QString::fromStdString((lib.videos() / lib.clip).string())});
     REQUIRE(make.waitForFinished(30000));
