@@ -4,6 +4,13 @@
 // output, and ends with the script's exit code. The script and what it
 // starts go with it when it is ended (a job object), as a test's stop or
 // cancel ends the program.
+//
+// It joins the job itself before it starts sh, so sh is in the job from its
+// first moment. A sh assigned to it afterwards would be left behind,
+// suspended for good, were this program ended in between, holding the
+// handles it inherited: the test program's output among them, which ctest
+// reads to its end, so a test that had passed would run into ctest's
+// timeout.
 
 #include <windows.h>
 
@@ -45,6 +52,8 @@ int wmain()
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits);
+    // Where it cannot join (a job it is in forbids it), sh joins as it starts.
+    const bool joined = AssignProcessToJobObject(job, GetCurrentProcess()) != FALSE;
 
     STARTUPINFOW start{};
     start.cb = sizeof start;
@@ -53,13 +62,15 @@ int wmain()
     start.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
     start.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     PROCESS_INFORMATION child{};
-    if (!CreateProcessW(nullptr, buffer.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED, nullptr,
-                        nullptr, &start, &child)) {
+    if (!CreateProcessW(nullptr, buffer.data(), nullptr, nullptr, TRUE,
+                        joined ? 0 : CREATE_SUSPENDED, nullptr, nullptr, &start, &child)) {
         std::fputs("fake_tool: cannot start sh\n", stderr);
         return 127;
     }
-    AssignProcessToJobObject(job, child.hProcess);
-    ResumeThread(child.hThread);
+    if (!joined) {
+        AssignProcessToJobObject(job, child.hProcess);
+        ResumeThread(child.hThread);
+    }
     WaitForSingleObject(child.hProcess, INFINITE);
     DWORD code = 1;
     GetExitCodeProcess(child.hProcess, &code);
