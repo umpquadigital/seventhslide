@@ -231,6 +231,16 @@ code, so a test of app code belongs in `_app`, `_remote`, `_ui` or
 Run all of the tests with `ctest`, or one program's tests with its label, for
 example `ctest -L sync`.
 
+A test program that is still running 60 seconds after its tests have ended
+is stopped by a watchdog, with exit code 124, so its test fails. The watchdog
+writes to stderr which test it was and which step of the ending the program
+was in: closing the Qt application, or the static teardown after `main()`.
+On Windows x64 it also writes each thread's stack. It cannot see a hang in
+the Windows DLLs' own teardown, after the program's: that one still runs
+into ctest's timeout, with no message. To set the limit in seconds, set
+`SEVENTHSLIDE_TEST_SHUTDOWN_SECONDS`. To turn the watchdog off, for example
+to attach a debugger to a program that hangs, set it to `0`.
+
 `seventhslide_tests_dev` holds tests that no regular test run needs, and
 `seventhslide_bench_sync_memory` the sync's benchmarks. They are built only
 when you ask for them:

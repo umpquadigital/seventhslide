@@ -80,14 +80,15 @@ target_compile_features(seventhslide_test_support PRIVATE cxx_std_20)
 target_compile_definitions(seventhslide_test_support
     PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
 
-# The program seventhslide_tests_<name>: test_main.cpp and the files after
+# The program seventhslide_tests_<name>: test_main.cpp, its watchdog
+# (shutdown_watchdog.hpp), and the files after
 # SOURCES, linking the libraries after LIBS. APP: it has the app (applib, and
 # the sample library). QML: it loads the QML module as the app does, and has
 # the app. DEV: built only when asked for, and not a ctest test.
 function(seventhslide_add_tests name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "APP;QML;DEV" "" "LIBS;SOURCES")
     set(target seventhslide_tests_${name})
-    add_executable(${target} test_main.cpp ${ARG_SOURCES})
+    add_executable(${target} test_main.cpp shutdown_watchdog.cpp ${ARG_SOURCES})
     if(ARG_APP OR ARG_QML)
         target_link_libraries(${target} PRIVATE seventhslide_test_support SeventhSlide::applib)
     else()
