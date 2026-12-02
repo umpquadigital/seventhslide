@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <system_error>
 
 namespace fs = std::filesystem;
 
@@ -18,6 +19,21 @@ using seventhslide::library::media_root;
 using seventhslide::library::slugify;
 
 using seventhslide::test::TempDir;
+
+namespace {
+
+void write_bytes(const fs::path& file, const std::string& bytes)
+{
+    std::ofstream(file, std::ios::binary) << bytes;
+}
+
+std::string read_bytes(const fs::path& file)
+{
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+}  // namespace
 
 
 TEST_CASE("Library layout has one spelling", "[library]")
@@ -133,6 +149,49 @@ TEST_CASE("create registers a directory under the data dir", "[library]")
     REQUIRE_FALSE(registry.create("   ").ok());
 }
 
+TEST_CASE("A new library never takes the folder of one removed from the list", "[library]")
+{
+    TempDir tmp;
+    LibraryRegistry registry(tmp.path);
+    registry.load();
+    registry.ensure_default();
+    const auto first = registry.create("Kids");
+    REQUIRE(first.ok());
+    const auto old_root = registry.find(first.id)->root;
+    // What the removed library leaves behind: its database, with its songs.
+    std::ofstream(database_file(old_root)) << "the old library";
+    REQUIRE(registry.remove(first.id).ok());
+    REQUIRE(fs::exists(database_file(old_root)));
+
+    const auto again = registry.create("Kids");
+    REQUIRE(again.ok());
+    CHECK(again.id == "kids-2");
+    const auto* entry = registry.find(again.id);
+    REQUIRE(entry != nullptr);
+    CHECK(entry->root == tmp.path / "libraries" / "kids-2");
+    CHECK_FALSE(fs::exists(database_file(entry->root)));
+    // The old folder is left as it was, for "Add existing library".
+    CHECK(read_bytes(database_file(old_root)) == "the old library");
+}
+
+TEST_CASE("create passes over a folder no library lists", "[library]")
+{
+    TempDir tmp;
+    LibraryRegistry registry(tmp.path);
+    registry.load();
+    registry.ensure_default();
+    fs::create_directories(tmp.path / "libraries" / "choir");
+    // A link to nowhere is there too.
+    std::error_code ec;
+    fs::create_directory_symlink(tmp.path / "nowhere", tmp.path / "libraries" / "choir-2", ec);
+    const bool linked = !ec;
+
+    const auto made = registry.create("Choir");
+    REQUIRE(made.ok());
+    CHECK(made.id == (linked ? "choir-3" : "choir-2"));
+    CHECK(fs::is_empty(tmp.path / "libraries" / "choir"));
+}
+
 #if !defined(_WIN32)
 TEST_CASE("The library list is this computer's user's alone", "[library]")
 {
@@ -211,17 +270,6 @@ TEST_CASE("attach adopts an existing folder once", "[library]")
 }
 
 namespace {
-
-void write_bytes(const fs::path& file, const std::string& bytes)
-{
-    std::ofstream(file, std::ios::binary) << bytes;
-}
-
-std::string read_bytes(const fs::path& file)
-{
-    std::ifstream in(file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
 
 /// ``bytes`` in the registry file are refused: no list, no default, nothing
 /// written or made on disk, and the file just as it was. Returns why.

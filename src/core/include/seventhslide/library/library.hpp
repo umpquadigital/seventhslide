@@ -149,7 +149,10 @@ public:
     void ensure_default();
 
     LibraryResult set_active(std::string_view id);
-    /// Create (and register) ``<data_dir>/libraries/<slug>/``.
+    /// Create (and register) a new folder ``<data_dir>/libraries/<slug>/``,
+    /// never one that is there: a folder another library left (``remove``
+    /// keeps its files), or anything else, is passed over for the next free
+    /// id (``<slug>-2``, ...).
     LibraryResult create(std::string_view name);
     /// Register an existing directory; adopts a database already sitting there.
     LibraryResult attach(const std::filesystem::path& root, std::string_view name);
@@ -164,6 +167,7 @@ public:
 
 private:
     [[nodiscard]] bool id_taken(std::string_view id) const;
+    /// The first of ``base``'s ids (``slug``, ``slug-2``, ...) no entry has.
     [[nodiscard]] std::string unique_id(std::string_view base) const;
     [[nodiscard]] bool root_taken(const std::filesystem::path& root) const;
     /// Make ``entry``'s folders and register it. A failure leaves nothing
