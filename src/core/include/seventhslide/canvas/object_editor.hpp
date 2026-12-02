@@ -32,8 +32,9 @@
 //   static constexpr int k_z_step;           the gap between stacked z values
 //
 // ``Part`` is a ``DocPart`` (below): the place an edit of the stack may
-// change, which the history keeps in place of the whole document. ``Doc``
-// keeps the counter ``mint_id`` draws from in ``next_id``.
+// change, which the history keeps in place of the whole document, and the
+// counter ``mint_id`` draws from (``Doc::next_id`` unless the part names
+// another).
 //
 // Lists are kept back-to-front by ``z`` (object_list.hpp).
 //
@@ -59,10 +60,19 @@
 
 namespace seventhslide::canvas {
 
+/// The id counter a document keeps as ``next_id``.
+template <class Doc>
+[[nodiscard]] int& doc_next_id(Doc& doc) noexcept
+{
+    return doc.next_id;
+}
+
 /// One place in a document (a slide, a context's list) and the id counter
 /// beside it: what an edit of the stack being edited may change. ``At``
-/// finds the place in a document, or gives null where it has none.
-template <class Doc, class Place, class Piece, Piece* (*At)(Doc&, const Place&)>
+/// finds the place in a document, or gives null where it has none; ``Ids``
+/// finds the counter.
+template <class Doc, class Place, class Piece, Piece* (*At)(Doc&, const Place&),
+          int& (*Ids)(Doc&) = &doc_next_id<Doc>>
 struct DocPart {
     Place place{};
     Piece piece{};
@@ -71,7 +81,7 @@ struct DocPart {
     /// A copy of what ``doc`` holds at ``place``, which it must have.
     [[nodiscard]] static DocPart of(Doc& doc, const Place& place)
     {
-        return DocPart{place, *At(doc, place), doc.next_id};
+        return DocPart{place, *At(doc, place), Ids(doc)};
     }
 
     /// Trade what this holds with what ``doc`` holds at its place.
@@ -82,7 +92,7 @@ struct DocPart {
             return false;
         }
         std::swap(*there, piece);
-        std::swap(doc.next_id, next_id);
+        std::swap(Ids(doc), next_id);
         return true;
     }
 
