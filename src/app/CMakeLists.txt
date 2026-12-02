@@ -105,6 +105,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     text_edit_tools.cpp
     css_color_qml.cpp
     open_library.cpp
+    store_problems.cpp
     preview_resources.cpp
     song_text.cpp
     song_keys.cpp

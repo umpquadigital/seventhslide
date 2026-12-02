@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "local_file_path.hpp"
+#include "store_problems.hpp"
 
 #include <seventhslide/library/cloud_folder.hpp>
 
@@ -13,6 +14,7 @@
 
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <system_error>
 
@@ -228,25 +230,33 @@ try {
     if (!result.ok()) {
         return QString::fromStdString(result.error);
     }
+    // The library is gone either way; what this computer kept for it would
+    // only come back if a new library took the same id.
+    const auto report = [this](const std::optional<QString>& why) {
+        if (why) {
+            emit errorOccurred(*why);
+        }
+    };
     auto* destinations = library_.destination_store();
     if (destinations != nullptr && !destinations->remove_library(id.toStdString())) {
-        // The library is gone either way; its stale destinations would only
-        // come back if a new library took the same id.
-        emit errorOccurred(tr("The library was removed, but its output destinations could not "
-                              "be cleared from %1")
-                               .arg(QString::fromStdString(destinations->file().string())));
+        report(store_write_failure(
+            *destinations,
+            tr("The library was removed, but its output destinations could not be cleared from %1")
+                .arg(QString::fromStdString(destinations->file().string()))));
     }
     auto* console = library_.console_store();
     if (console != nullptr && !console->remove_library(id.toStdString())) {
-        emit errorOccurred(tr("The library was removed, but which of its stacks have a Preview "
-                              "could not be cleared from %1")
-                               .arg(QString::fromStdString(console->file().string())));
+        report(store_write_failure(*console,
+                                   tr("The library was removed, but which of its stacks have a "
+                                      "Preview could not be cleared from %1")
+                                       .arg(QString::fromStdString(console->file().string()))));
     }
     auto* mixes = library_.audio_mix_store();
     if (mixes != nullptr && !mixes->remove_library(id.toStdString())) {
-        emit errorOccurred(tr("The library was removed, but its Audio Mixer levels could not "
-                              "be cleared from %1")
-                               .arg(QString::fromStdString(mixes->file().string())));
+        report(store_write_failure(
+            *mixes, tr("The library was removed, but its Audio Mixer levels could not be cleared "
+                       "from %1")
+                        .arg(QString::fromStdString(mixes->file().string()))));
     }
     emit librariesChanged();
     return {};

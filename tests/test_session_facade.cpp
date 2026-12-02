@@ -5,6 +5,7 @@
 #include "font_controller.hpp"
 #include "session_facade_fixture.hpp"
 #include "stack_controller.hpp"
+#include "store_file_helpers.hpp"
 
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/config_repository.hpp>
@@ -163,6 +164,46 @@ TEST_CASE("A library list that cannot be read is reported at start and left on d
     std::ifstream in(file, std::ios::binary);
     CHECK(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()) == bytes);
     CHECK_FALSE(std::filesystem::exists(tmp.path / "libraries" / "default"));
+}
+
+TEST_CASE("A damaged file of this computer's own is told once and left as it is",
+          "[app][libraries]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    const auto mixer_file = tmp.path / "audio_mixer.json";
+    const auto destinations_file = tmp.path / "destinations.json";
+    const auto console_file = tmp.path / "console.json";
+    const std::string mixer_bytes = R"({"version": 1, "libraries": {"default": )";
+    const std::string destinations_bytes = "{";
+    const std::string console_bytes = "[]";
+    seventhslide::test::write_file_bytes(mixer_file, mixer_bytes);
+    seventhslide::test::write_file_bytes(destinations_file, destinations_bytes);
+    seventhslide::test::write_file_bytes(console_file, console_bytes);
+
+    SessionFacade facade;
+    QSignalSpy told(&facade, &SessionFacade::errorOccurred);
+    REQUIRE(facade.init_libraries(tmp.path));
+    // Once the window can hear it: after the start, in one message, as the
+    // window shows one at a time.
+    REQUIRE(QTest::qWaitFor([&] { return !told.isEmpty(); }, 5000));
+    QCoreApplication::processEvents();
+    REQUIRE(told.size() == 1);
+    const auto message = told.at(0).at(0).toString();
+    CHECK(message.contains(QStringLiteral("audio_mixer.json")));
+    CHECK(message.contains(QStringLiteral("destinations.json")));
+    CHECK(message.contains(QStringLiteral("console.json")));
+
+    // A change is kept for this run but not written, and not told again.
+    REQUIRE(facade.mixer()->setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -12.0).isEmpty());
+    facade.mixer()->flush();
+    REQUIRE(facade.stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
+    CHECK(facade.session().preview_stack_ids().contains("main"));
+    QCoreApplication::processEvents();
+    CHECK(told.size() == 1);
+    CHECK(seventhslide::test::file_bytes(mixer_file) == mixer_bytes);
+    CHECK(seventhslide::test::file_bytes(destinations_file) == destinations_bytes);
+    CHECK(seventhslide::test::file_bytes(console_file) == console_bytes);
 }
 
 TEST_CASE("An output switched off stays off after a restart, in its library only", "[app][library][outputs]")

@@ -10,6 +10,7 @@
 #include "destinations_controller.hpp"
 #include "output_list_model.hpp"
 #include "qvariant_json.hpp"
+#include "store_problems.hpp"
 
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/output_window_host.hpp>
@@ -17,6 +18,7 @@
 #include <QSet>
 
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -172,9 +174,13 @@ void SessionFacade::save_output_destinations()
         record.erase("output");
         it->second.push_back(std::move(record));
     }
-    if (!store->save(library_id, by_output)) {
-        emit errorOccurred(tr("Could not save output destinations to %1")
-                               .arg(QString::fromStdString(store->file().string())));
+    if (store->save(library_id, by_output)) {
+        return;
+    }
+    if (const auto why = store_write_failure(
+            *store, tr("Could not save output destinations to %1")
+                        .arg(QString::fromStdString(store->file().string())))) {
+        emit errorOccurred(*why);
     }
 }
 

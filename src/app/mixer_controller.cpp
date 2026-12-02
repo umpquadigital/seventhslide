@@ -1,5 +1,7 @@
 #include "mixer_controller.hpp"
 
+#include "store_problems.hpp"
+
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/media/audio_levels.hpp>
 #include <seventhslide/model/output_config.hpp>
@@ -9,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace seventhslide::app {
@@ -229,8 +232,11 @@ bool MixerController::save_now()
         return true;
     }
     if (!store->save(library_id_, mix_)) {
-        emit errorOccurred(tr("Could not save the Audio Mixer's levels to %1")
-                               .arg(QString::fromStdString(store->file().string())));
+        if (const auto why = store_write_failure(
+                *store, tr("Could not save the Audio Mixer's levels to %1")
+                            .arg(QString::fromStdString(store->file().string())))) {
+            emit errorOccurred(*why);
+        }
         return false;
     }
     return true;

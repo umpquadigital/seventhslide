@@ -77,6 +77,11 @@ jobs:
           python3 tools/legacy_markers.py
           python3 tools/server_commands.py
 
+      # This computer's own files written by library::StoreFile, which never
+      # writes over one it found damaged or could not read.
+      - name: Store files
+        run: python3 tools/store_files.py
+
       # What a view leaves to others: which menu is open is the menu's, not
       # an editor state's; a text field is the control kit's; a file
       # chooser's media formats are C++'s.

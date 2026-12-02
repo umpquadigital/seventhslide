@@ -134,6 +134,33 @@ made to be slow to read.
   rules, and fails one that is slow to read it or crashes. A new reader is
   added there.
 
+### This computer's own files
+
+The files the app keeps for this computer in its data folder, outside every
+library, are read and written through `library::JsonStoreFile`
+(`library/store_file.hpp`), or `library::StoreFile` for one that is not JSON:
+the library list (`libraries.json`), the output destinations
+(`destinations.json`), the Preview stacks (`console.json`) and the Audio
+Mixer's levels (`audio_mixer.json`). This computer's sync key
+(`computer_key.pem`) and `machine.json` are written on their own still.
+
+- A file that is not there is a first run. One that is there but cannot be
+  read, or is damaged, reads as nothing kept, and is never written over: a
+  write is refused until a later read finds the file put right or moved
+  aside. A store that reads once and writes often keeps refusing from the
+  read that found the problem.
+- A write replaces the whole file in one step and makes it readable by this
+  computer's user alone.
+- A refused library list stops the start, and the window says why
+  (`databaseError`). The operator is told of any other refused file once,
+  through `errorOccurred` (`app/store_problems.hpp`): at the start in one
+  message, and otherwise at the first change that could not be saved. The
+  file system's or the parser's own words go to the log.
+- `tools/store_files.py`, which CI runs, fails when another file in
+  `src/core/library` writes a file with one of the calls it lists
+  (`util::write_file_atomically` and the like, `std::ofstream`), but for
+  those two.
+
 ### Database statements and schema
 
 - Run a statement as a single call:
