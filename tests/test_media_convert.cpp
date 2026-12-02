@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qt_app.hpp"
+#include "real_ffmpeg.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/media/convert.hpp>
@@ -593,6 +594,9 @@ TEST_CASE("The real ffmpeg accepts the commands", "[convert]")
     const auto ffprobe = seventhslide::platform::find_tool("ffprobe", search);
     if (!ffmpeg || !ffprobe) {
         SKIP("no ffmpeg and ffprobe here");
+    }
+    if (!seventhslide::test::ffmpeg_has_encoder(ffmpeg->path, "libx264")) {
+        SKIP("the ffmpeg here has no libx264, which the source, MKV and MP4 are made with");
     }
     const auto run = [](const fs::path& program, const std::vector<std::string>& args,
                         std::string* out = nullptr) {
