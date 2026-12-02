@@ -75,6 +75,7 @@ add_library(seventhslide_core STATIC
     library/destination_store.cpp
     library/library.cpp
     library/machine_store.cpp
+    library/store_file.cpp
 
     update/releases.cpp
     update/signed_release.cpp
