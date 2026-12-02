@@ -362,9 +362,16 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
         const auto sides = sides_of(effective);
         if (sides.west) {
             if (const auto g = nearest_snap(rect.x, targets.xs, thr)) {
+                // The east edge stays: a box at its narrowest stops short of
+                // the guide rather than pushing that edge out.
                 const double right = rect.x + rect.w;
-                out.rect.x = *g;
-                out.rect.w = std::max(min_w, right - *g);
+                if (right - *g >= min_w) {
+                    out.rect.x = *g;
+                    out.rect.w = right - *g;
+                } else {
+                    out.rect.w = min_w;
+                    out.rect.x = right - min_w;
+                }
                 out.v_guide = *g;
             }
         }
@@ -377,9 +384,15 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
         }
         if (sides.north) {
             if (const auto g = nearest_snap(rect.y, targets.ys, thr)) {
+                // The south edge stays, as the east does above.
                 const double bottom = rect.y + rect.h;
-                out.rect.y = *g;
-                out.rect.h = std::max(min_h, bottom - *g);
+                if (bottom - *g >= min_h) {
+                    out.rect.y = *g;
+                    out.rect.h = bottom - *g;
+                } else {
+                    out.rect.h = min_h;
+                    out.rect.y = bottom - min_h;
+                }
                 out.h_guide = *g;
             }
         }
