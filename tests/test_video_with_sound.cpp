@@ -1,4 +1,6 @@
 #include <catch2/catch_approx.hpp>
+#include <catch2/catch_message.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qt_app.hpp"
@@ -11,12 +13,17 @@
 #include <QElapsedTimer>
 #include <QTest>
 
+#include <algorithm>
 #include <cmath>
+#include <deque>
+#include <string>
+#include <utility>
 
 using seventhslide::app::picture_drift;
 using seventhslide::app::picture_speed_for_drift;
 using seventhslide::app::VideoWithSound;
 using Catch::Approx;
+using Catch::Matchers::WithinAbs;
 namespace audio = seventhslide::audio;
 
 TEST_CASE("The picture's drift from its sound, the short way round a loop", "[app][video][audio]")
@@ -49,6 +56,15 @@ TEST_CASE("The picture's speed closes its drift, at most 10% either way", "[app]
 }
 
 namespace {
+
+/// Lip sync holds: within about 45 ms.
+constexpr double k_lip_sync_sec = 0.045;
+/// The longest the picture may take to come into step after a start, a jump
+/// or a loop's restart: on a fast computer it takes about half a second, a
+/// jump about one. Slack for a busy one: slower settling up to this passes
+/// here, though a speed that closes the gap more slowly fails the test of
+/// it above.
+constexpr int k_settle_ms = 2500;
 
 /// A video with sound as the app plays it: the picture on mpv, the sound on a
 /// mixer whose clock is miniaudio's null device (real time, no sound).
@@ -83,33 +99,130 @@ struct SyncRig {
                              video.loop());
     }
 
-    /// As the app does: pull a frame and keep in step every 33 ms, for
-    /// ``ms`` by the clock. Returns the drift from where a picture in step
-    /// sits (half a frame back, at 25 fps), averaged over the last half
-    /// second. Timed by the clock, not by counting ticks: on a busy computer
-    /// a tick takes longer, and counted ones played on past the file's end.
-    double run_for(int ms)
+    /// The last half second of drift a stretch of play saw, from where a
+    /// picture in step sits (half a frame back, at 25 fps), by the
+    /// stretch's clock; and every tick of it, to say how it went.
+    struct Stretch {
+        std::deque<std::pair<qint64, double>> window;
+        std::string trace;
+
+        [[nodiscard]] double average() const
+        {
+            double sum = 0.0;
+            for (const auto& sample : window) {
+                sum += sample.second;
+            }
+            return window.empty() ? 1.0 : sum / static_cast<double>(window.size());
+        }
+
+        /// How long the window spans: at most half a second.
+        [[nodiscard]] qint64 span() const
+        {
+            return window.empty() ? 0 : window.back().first - window.front().first;
+        }
+
+        /// In step over most of the last half second (ticks may come late):
+        /// within lip sync on average, and no tick as far out as the picture
+        /// would jump for. Far out both ways, or passing through, averages
+        /// in.
+        [[nodiscard]] bool in_step() const
+        {
+            return span() >= 400 && std::abs(average()) < k_lip_sync_sec
+                   && std::all_of(window.begin(), window.end(), [](const auto& sample) {
+                          return std::abs(sample.second) < VideoWithSound::k_seek_drift_sec;
+                      });
+        }
+    };
+
+    /// As the app does every 33 ms: pull a frame and keep in step. Then
+    /// notes the drift, unless the sound is still waiting for the picture.
+    void tick(Stretch& s, const QElapsedTimer& clock)
     {
         constexpr double half_frame = 0.5 / 25.0;
-        double sum = 0.0;
-        int n = 0;
+        (void)picture.current_frame();
+        video.keep_in_step();
+        const qint64 now = clock.elapsed();
+        s.trace += ' ' + std::to_string(now) + ':';
+        if (video.sound_waiting()) {
+            s.window.clear();
+            s.trace += "waiting";
+        } else {
+            const double d = drift() + half_frame;
+            s.window.emplace_back(now, d);
+            s.trace += std::to_string(std::lround(d * 1000.0));
+        }
+        while (!s.window.empty() && s.window.front().first < now - 500) {
+            s.window.pop_front();
+        }
+    }
+
+    /// The drift the stretch ended on, signed; and how it got there, for the
+    /// next check to show if it fails.
+    static double ended_on(const Stretch& s)
+    {
+        UNSCOPED_INFO("drift over the last half second " << std::lround(s.average() * 1000.0)
+                      << " ms; by tick (ms into the stretch: ms):" << s.trace);
+        return s.average();
+    }
+
+    /// Play for ``ms`` by the clock and return the drift averaged over the
+    /// last half second. Timed by the clock, not by counting ticks: on a busy
+    /// computer a tick takes longer, and counted ones played on past the
+    /// file's end.
+    double run_for(int ms)
+    {
+        Stretch s;
         QElapsedTimer clock;
         clock.start();
         while (clock.elapsed() < ms) {
-            (void)picture.current_frame();
-            video.keep_in_step();
-            if (clock.elapsed() >= ms - 500 && !video.sound_waiting()) {
-                sum += drift() + half_frame;
-                ++n;
+            tick(s, clock);
+            QTest::qWait(33);
+        }
+        return ended_on(s);
+    }
+
+    /// Play until ``done``, for at most ``ms``, and say whether it came.
+    template <typename Done>
+    bool run_until(Done done, int ms)
+    {
+        Stretch s;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < ms) {
+            tick(s, clock);
+            if (done()) {
+                return true;
             }
             QTest::qWait(33);
         }
-        return n > 0 ? sum / n : 1.0;
+        (void)ended_on(s);
+        return false;
+    }
+
+    /// Play until the picture is in step with the sound, for at most ``ms``,
+    /// and say whether it came. After a jump the picture lands as far out
+    /// as mpv took more or less time to show the new place than was guessed
+    /// (on a fast computer, about 0.1 s ahead), and closes the rest at the
+    /// 10% speed limit, 100 ms a second; on a busy one ticks come late and
+    /// starts land further out too. The deadline is the slowest settling
+    /// the test lets pass; a run_for() after it shows the picture stays in
+    /// step.
+    bool run_until_in_step(int ms)
+    {
+        Stretch s;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < ms) {
+            tick(s, clock);
+            if (s.in_step()) {
+                return true;
+            }
+            QTest::qWait(33);
+        }
+        (void)ended_on(s);
+        return false;
     }
 };
-
-/// Lip sync holds: within about 45 ms.
-constexpr double k_lip_sync_sec = 0.045;
 
 }  // namespace
 
@@ -118,34 +231,53 @@ TEST_CASE("A video's picture follows its sound's clock", "[app][video][audio][mp
     SyncRig rig(false);
     auto& video = rig.video;
 
-    // The sound waits for mpv's clock to start, then the two go together.
+    // The sound waits for mpv's clock to start, then the two go together...
     video.play();
     REQUIRE(video.sound_waiting());
     REQUIRE_FALSE(rig.sound.is_playing());
-    REQUIRE(std::abs(rig.run_for(1500)) < k_lip_sync_sec);
+    REQUIRE(rig.run_until_in_step(k_settle_ms));
     REQUIRE(rig.sound.is_playing());
-    REQUIRE(std::abs(rig.run_for(1000)) < k_lip_sync_sec);
+    // ...and stay together.
+    REQUIRE_THAT(rig.run_for(1000), WithinAbs(0.0, k_lip_sync_sec));
 
     // Playing on, play again (as the app sends after any change) is nothing new.
     video.play();
     REQUIRE_FALSE(video.sound_waiting());
 
-    // Knocked well out of step, the picture jumps to the sound.
-    rig.sound.seek(rig.sound.position_sec() + 1.2);
+    // Knocked well out of step, the picture jumps back to the sound, and
+    // stays with it. Back, so that what is left of the test, however long
+    // each part takes, ends inside the 8 s clip; forward is the next test's.
+    rig.sound.seek(rig.sound.position_sec() - 1.2);
     REQUIRE(std::abs(rig.drift()) > 1.0);
-    REQUIRE(std::abs(rig.run_for(1500)) < k_lip_sync_sec);
+    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE_THAT(rig.run_for(1000), WithinAbs(0.0, k_lip_sync_sec));
 
     // A seek on the transport: both go, the sound waiting for mpv.
     video.seek(0.5);
     REQUIRE(video.sound_waiting());
-    REQUIRE(std::abs(rig.run_for(1500)) < k_lip_sync_sec);
+    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE_THAT(rig.run_for(1000), WithinAbs(0.0, k_lip_sync_sec));
 
     // Paused, both stop; played again, they start together.
     video.pause();
     REQUIRE_FALSE(rig.sound.is_playing());
     REQUIRE(QTest::qWaitFor([&] { return !video.is_playing(); }, 5000));
     video.play();
-    REQUIRE(std::abs(rig.run_for(1500)) < k_lip_sync_sec);
+    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE_THAT(rig.run_for(1000), WithinAbs(0.0, k_lip_sync_sec));
+}
+
+TEST_CASE("A picture left behind its sound jumps ahead to it", "[app][video][audio][mpv]")
+{
+    SyncRig rig(false);
+    rig.video.play();
+    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    // Knocked out of step the other way from the test before, the picture
+    // jumps forward, which can take mpv longer, and stays with the sound.
+    rig.sound.seek(rig.sound.position_sec() + 1.2);
+    REQUIRE(rig.drift() < -1.0);
+    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE_THAT(rig.run_for(1000), WithinAbs(0.0, k_lip_sync_sec));
 }
 
 TEST_CASE("A looping video's picture keeps up with its sound across the restart",
@@ -155,10 +287,12 @@ TEST_CASE("A looping video's picture keeps up with its sound across the restart"
     REQUIRE(rig.video.loop());
     rig.video.seek(7.2);
     rig.video.play();
-    // mpv starts a loop over a little late (a seek of its own); within about
-    // a second and a half of the restart the picture is back in step.
-    REQUIRE(std::abs(rig.run_for(3000)) < k_lip_sync_sec);
-    REQUIRE(rig.sound.position_sec() < 4.0);  // it went round
+    // The sound goes round...
+    REQUIRE(rig.run_until([&] { return rig.sound.position_sec() < 1.0; }, 5000));
+    // ...and the picture, which mpv starts over a little late (a seek of its
+    // own), comes back into step with it and stays there.
+    REQUIRE(rig.run_until_in_step(k_settle_ms));
+    REQUIRE_THAT(rig.run_for(1000), WithinAbs(0.0, k_lip_sync_sec));
 }
 
 // As the app plays a video it has just loaded: play at once, while the
