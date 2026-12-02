@@ -6,6 +6,12 @@ FetchContent_Declare(
     GIT_TAG        ${SEVENTHSLIDE_CATCH2_VERSION}
     GIT_SHALLOW    TRUE
 )
+# Catch2 handles no POSIX signal: a test stopped (SIGTERM) or crashing just
+# ends, as ctest then says. Catch2's handler writes its report from inside the
+# signal, allocating: one that came while a thread was in malloc waited for
+# that thread's own lock for ever, so a test stopped with its ctest (a time
+# limit, a kill) stayed running for hours instead of ending.
+set(CATCH_CONFIG_NO_POSIX_SIGNALS ON)
 FetchContent_MakeAvailable(Catch2)
 
 # Key presses in UI tests go through QTest so they reach window shortcuts the
