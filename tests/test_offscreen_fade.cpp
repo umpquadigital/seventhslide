@@ -29,6 +29,8 @@
 #include <QRgb>
 #include <QSize>
 
+#include <memory>
+
 using seventhslide::model::RichLine;
 using seventhslide::model::TextSpan;
 using seventhslide::render::OffscreenSink;
@@ -667,6 +669,100 @@ TEST_CASE("an offscreen sink learns what a transition costs and cuts the next on
     REQUIRE(glyph.x >= 0);
     REQUIRE(qBlue(sink.last().pixel(glyph.x, glyph.y)) > 120);
     REQUIRE(qRed(sink.last().pixel(glyph.x, glyph.y)) < 30);
+}
+
+TEST_CASE("a destination that leaves an output no longer narrows its transitions",
+          "[render][offscreen][fade]")
+{
+    seventhslide::test::ensure_qt_application();
+    constexpr int k_long_fade_ms = 10 * 60 * 1000;
+    const auto frame = [](const char* color) {
+        return seventhslide::scene::share_frame(make_frame("song", color, true, k_long_fade_ms));
+    };
+
+    ScenePresenter shared;
+    RecordingSink steady;  // 33 ms
+    auto fast = std::make_unique<RecordingSink>();
+    fast->tick_budget_ms = 1;  // a cadence nothing fits in
+    steady.set_presenter(&shared);
+    fast->set_presenter(&shared);
+    REQUIRE(steady.start(QStringLiteral("steady"), QSize(k_canvas_w, k_canvas_h)));
+    REQUIRE(fast->start(QStringLiteral("fast"), QSize(k_canvas_w, k_canvas_h)));
+    steady.present(frame("#ff0000"));
+    shared.settle();
+    steady.settle();
+    fast->settle();
+
+    // A transition frame here costs 10 ms: more than the fast one's tick,
+    // well within the other's.
+    shared.set_fade_cost_for_test(QSize(k_canvas_w, k_canvas_h), 10.0);
+    steady.present(frame("#00ff00"));
+    REQUIRE_FALSE(shared.is_fading());
+
+    // The fast one goes: the output fades again.
+    fast.reset();
+    steady.present(frame("#0000ff"));
+    CHECK(shared.is_fading());
+
+    // And a sink that stops is gone from it too.
+    shared.settle();
+    shared.set_fade_cost_for_test(QSize(k_canvas_w, k_canvas_h), 10.0);
+    RecordingSink restarted;
+    restarted.tick_budget_ms = 1;
+    restarted.set_presenter(&shared);
+    REQUIRE(restarted.start(QStringLiteral("restarted"), QSize(k_canvas_w, k_canvas_h)));
+    steady.present(frame("#ff0000"));
+    REQUIRE_FALSE(shared.is_fading());
+    restarted.stop();
+    steady.present(frame("#00ff00"));
+    CHECK(shared.is_fading());
+
+    // A sink sending sound alone paints nothing: its cadence does not count.
+    shared.settle();
+    shared.set_fade_cost_for_test(QSize(k_canvas_w, k_canvas_h), 10.0);
+    RecordingSink sound;
+    sound.tick_budget_ms = 1;
+    sound.set_presenter(&shared);
+    sound.set_video_enabled(false);
+    REQUIRE(sound.start(QStringLiteral("sound"), QSize(k_canvas_w, k_canvas_h)));
+    steady.present(frame("#ff0000"));
+    CHECK(shared.is_fading());
+}
+
+TEST_CASE("a size no destination asks for no longer decides an output's transitions",
+          "[render][offscreen][fade]")
+{
+    seventhslide::test::ensure_qt_application();
+    constexpr int k_long_fade_ms = 10 * 60 * 1000;
+    const auto frame = [](const char* color) {
+        return seventhslide::scene::share_frame(make_frame("song", color, true, k_long_fade_ms));
+    };
+
+    ScenePresenter shared;
+    RecordingSink small;
+    small.set_presenter(&shared);
+    small.set_max_height(k_canvas_h / 2);
+    auto large = std::make_unique<RecordingSink>();
+    large->set_presenter(&shared);
+    REQUIRE(small.start(QStringLiteral("small"), QSize(k_canvas_w, k_canvas_h)));
+    REQUIRE(large->start(QStringLiteral("large"), QSize(k_canvas_w, k_canvas_h)));
+    small.present(frame("#ff0000"));
+    shared.settle();
+    small.settle();
+    large->settle();
+    REQUIRE(small.last().size() != large->last().size());
+
+    // A transition frame at the large one's size takes longer than a tick;
+    // at the small one's, nothing is known yet.
+    shared.set_fade_cost_for_test(large->last().size(), 1000.0);
+    small.present(frame("#00ff00"));
+    REQUIRE_FALSE(shared.is_fading());
+
+    // The large one goes, with the picture standing still: the next change
+    // fades on what is left.
+    large.reset();
+    small.present(frame("#0000ff"));
+    CHECK(shared.is_fading());
 }
 
 TEST_CASE("destinations sharing an output composite the scene once", "[render][offscreen][fade]")

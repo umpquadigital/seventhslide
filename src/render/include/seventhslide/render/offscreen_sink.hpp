@@ -254,6 +254,8 @@ private:
     /// is in force and is never null.
     std::unique_ptr<ScenePresenter> own_presenter_;
     ScenePresenter* presenter_ = nullptr;
+    /// This sink at ``presenter_``, while it is started with its picture on.
+    std::shared_ptr<PresenterSeat> seat_;
 };
 
 }  // namespace seventhslide::render

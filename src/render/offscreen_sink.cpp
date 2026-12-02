@@ -40,11 +40,11 @@ void OffscreenSink::set_presenter(ScenePresenter* presenter)
         return;
     }
     presenter_ = presenter;
+    // Seated at the presenter it draws from now, and at no other.
+    if (seat_) {
+        seat_ = presenter_->seat(tick_interval_ms());
+    }
     own_presenter_.reset();
-    // This sink's cadence may be tighter than the shared default (a DeckLink
-    // output is locked to its mode rate), and the tightest one on an output
-    // decides whether a transition can be painted there at all.
-    presenter_->note_tick_budget_ms(tick_interval_ms());
     seen_revision_ = 0;
     mark_dirty();
 }
@@ -106,6 +106,12 @@ void OffscreenSink::set_video_enabled(bool on)
     }
     video_ = on;
     sync_timer();
+    if (!on) {
+        // Sound alone paints nothing: its cadence and size no longer count.
+        seat_.reset();
+    } else if (live_) {
+        seat_ = presenter_->seat(tick_interval_ms());
+    }
     if (on) {
         // Back to the current picture, at the size it has now.
         mark_dirty();
@@ -132,7 +138,12 @@ bool OffscreenSink::start(const QString& target, QSize size)
     in_flight_ = false;
     again_ = false;
     timer_->setInterval(tick_interval_ms());
-    presenter_->note_tick_budget_ms(tick_interval_ms());
+    // This sink's cadence may be tighter than the shared default (a DeckLink
+    // output is locked to its mode rate), and the tightest one on an output
+    // decides whether a transition can be painted there at all.
+    if (video_) {
+        seat_ = presenter_->seat(tick_interval_ms());
+    }
     tick();
     sync_timer();
     return true;
@@ -145,6 +156,8 @@ void OffscreenSink::stop()
     }
     on_stop();
     live_ = false;
+    // Its cadence and its size no longer decide this output's transitions.
+    seat_.reset();
     target_.clear();
     ++run_;
     in_flight_ = false;
@@ -201,7 +214,7 @@ void OffscreenSink::set_static_root(std::filesystem::path root)
 
 void OffscreenSink::tick()
 {
-    if (!live_ || !video_) {
+    if (!live_ || !video_ || !seat_) {
         return;
     }
     // While a transition runs the presentation moves on every step, so
@@ -222,7 +235,7 @@ void OffscreenSink::tick()
     // the same buffer. Deliberately not held in a member afterwards: a lasting
     // shallow copy would make the presenter's next paint detach, which is
     // exactly the buffer reuse we are here for.
-    presenter_->request(size, letterbox_color(), this,
+    presenter_->request(*seat_, size, letterbox_color(), this,
                         [this, asked = Asked{run_, revision, changed, size}](QImage image) {
                             take_picture(asked, std::move(image));
                         });

@@ -86,6 +86,7 @@ void PresenterView::set_presenter(ScenePresenter* presenter)
     // The old presenter may have gone already: dropping its handle asks
     // nothing of it.
     watch_ = presenter_ != nullptr ? presenter_->watch([this] { wake(); }) : nullptr;
+    seat_ = presenter_ != nullptr ? presenter_->seat(0) : nullptr;
     shown_revision_ = k_unasked;
     refresh();
 }
@@ -179,7 +180,7 @@ bool PresenterView::look()
         return true;
     }
     in_flight_ = true;
-    presenter_->request(size, letterbox_, this, [this, revision](QImage picture) {
+    presenter_->request(*seat_, size, letterbox_, this, [this, revision](QImage picture) {
         take_picture(std::move(picture), revision);
     });
     return true;

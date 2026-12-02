@@ -34,6 +34,7 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QImage>
+#include <QRgb>
 #include <QSize>
 
 #include <cstddef>
@@ -42,6 +43,7 @@
 #include <memory>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -60,6 +62,32 @@ namespace seventhslide::render {
  */
 inline constexpr int k_fade_step_ms = 33;
 
+class ScenePresenter;
+
+/// A destination drawing from a ScenePresenter, for as long as the handle
+/// ``ScenePresenter::seat`` returns is kept. Its cadence narrows the time one
+/// frame of a transition has to fit in, and the size it last asked for
+/// (``ScenePresenter::request``) counts toward what a transition costs there;
+/// dropping the handle gives both back. Dropping it asks nothing of the
+/// presenter, so it may outlive it. Used on the presenter's thread only, and
+/// only with the presenter it came from.
+class PresenterSeat {
+public:
+    PresenterSeat(const ScenePresenter* owner, int tick_ms) noexcept
+        : owner_(owner)
+        , tick_ms_(tick_ms)
+    {
+    }
+
+private:
+    friend class ScenePresenter;
+    const ScenePresenter* owner_ = nullptr;
+    int tick_ms_ = 0;
+    /// The size and letterbox it last asked for; none before its first
+    /// request.
+    std::optional<std::pair<QSize, QRgb>> shape_;
+};
+
 class ScenePresenter {
 public:
     ScenePresenter();
@@ -76,8 +104,17 @@ public:
     /// progress moved, so callers know to re-deliver even with no new frame.
     bool advance();
 
+    /// A seat for a destination that asks for a picture every ``tick_ms``,
+    /// or 0 for one with no cadence of its own (a window, which paints as its
+    /// screen does). The tightest cadence seated governs, so every
+    /// destination on an output transitions the same way rather than some
+    /// fading and some cutting. While nothing is seated (a presenter asked
+    /// only through ``surface``), every shape composited counts.
+    [[nodiscard]] std::shared_ptr<PresenterSeat> seat(int tick_ms);
+
     /// Composited pixels for one destination's size and letterbox colour,
-    /// waiting for the worker to paint them.
+    /// waiting for the worker to paint them. A shape no seated destination
+    /// asks for is given back at the next composite one asks for.
     ///
     /// Cached per (size, letterbox) and reused until the presentation changes,
     /// so the second destination asking for the same pair this revision pays
@@ -86,12 +123,12 @@ public:
     /// the shape's spare buffer instead.
     [[nodiscard]] QImage surface(QSize size, const QColor& letterbox);
 
-    /// ``surface`` without waiting: the worker paints the presentation as it
-    /// is now, and ``done`` is called on this thread with the picture, unless
-    /// ``context`` is gone by then, even if the presenter has gone. ``context``
-    /// lives on this thread. What the window's thread spends is taking the
-    /// snapshot.
-    void request(QSize size, const QColor& letterbox, QObject* context,
+    /// ``surface`` without waiting, for the destination in ``seat``: the
+    /// worker paints the presentation as it is now, and ``done`` is called on
+    /// this thread with the picture, unless ``context`` is gone by then, even
+    /// if the presenter has gone. ``context`` lives on this thread. What the
+    /// window's thread spends is taking the snapshot.
+    void request(PresenterSeat& seat, QSize size, const QColor& letterbox, QObject* context,
                  std::function<void(QImage)> done);
 
     /// Bumped whenever the pixels would differ. Destinations compare it against
@@ -141,14 +178,11 @@ public:
     /// its own source, so the stack fading from it shows it moving.
     void set_source_frames(const SourceFrames& frames);
 
-    /// Narrow the cadence a transition has to fit inside. Destinations report
-    /// their own tick interval; the tightest one governs, so every destination
-    /// on an output transitions the same way rather than some fading and some
-    /// cutting.
-    void note_tick_budget_ms(int ms);
-
     /// Test hook: freeze the fade clocks and drive progress directly.
     void set_fade_progress_for_test(double t);
+    /// Test hook: what one frame of a transition costs at ``size``, as if
+    /// measured there.
+    void set_fade_cost_for_test(QSize size, double ms);
 
 private:
     /// Wall-clock driver for one fade, quantised to ``k_fade_step_ms``.
@@ -199,6 +233,9 @@ private:
     [[nodiscard]] static std::vector<std::pair<std::string, scene::SharedSceneFrame>> split_layers(
         const scene::SharedSceneFrame& frame);
     [[nodiscard]] bool can_afford_fade() const;
+    /// The sizes and letterboxes the seated destinations last asked for;
+    /// none while nothing is seated.
+    [[nodiscard]] std::optional<std::vector<std::pair<QSize, QRgb>>> shapes_in_use() const;
     /// The pixels would differ: a new revision, and the watchers told.
     void bump();
     [[nodiscard]] bool frozen() const noexcept;
@@ -212,7 +249,8 @@ private:
     /// Its stacks, back to front; the last is the top one.
     std::vector<Layer> layers_;
 
-    int tick_budget_ms_ = k_fade_step_ms;
+    /// Those ``seat`` hands out, while their holders keep them.
+    std::vector<std::weak_ptr<PresenterSeat>> seats_;
 
     std::uint64_t revision_ = 1;
     std::uint64_t next_generation_ = 1;
