@@ -438,7 +438,6 @@ Item {
             visible: panel.themesShown
 
             SongThemeChangeList {
-                id: changeListPane
                 Layout.fillHeight: true
                 Layout.preferredWidth: Math.max(220, Math.floor(panel.width * 0.4))
                 dialog: panel.dialog

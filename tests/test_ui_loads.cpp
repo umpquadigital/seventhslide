@@ -1685,10 +1685,8 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
     QObject* state = qml_object(dialog, "SongEditState");
     REQUIRE(state != nullptr);
     QTest::qWait(20);
-    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
     const auto pick = [&](int index) {
-        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index),
-                                          Q_ARG(QVariant, on_lyrics)));
+        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index)));
     };
     const auto previous = [&] {
         return seventhslide::app::to_json(state->property("previousThemeMap"));
@@ -1744,10 +1742,8 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     CHECK_FALSE(state->property("showingThemes").toBool());
     CHECK_FALSE(cards->isVisible());
 
-    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
     const auto pick = [&](int index) {
-        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index),
-                                          Q_ARG(QVariant, on_lyrics)));
+        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index)));
     };
     // The tenth change, the 19th chip.
     pick(18);
@@ -1774,6 +1770,85 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     pick(19);
     CHECK_FALSE(state->property("showingThemes").toBool());
     REQUIRE(QTest::qWaitFor([&] { return !cards->isVisible(); }, 1000));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// While the well shows the theme changes, the order's pick stays on the
+// picked change as chips come and go, so the strip and the well agree; a
+// change that still plays elsewhere keeps its picks, and with none left, or
+// a title added, the well shows the verses again.
+TEST_CASE("The song editor's order and well agree on the picked theme change",
+          "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Picks";
+    song.lyrics = "---[Verse:1]---\nOne\n---[Chorus:1]---\nChorus";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    const QVariantMap picks{{QStringLiteral("o1"), QVariantMap{}}};
+    REQUIRE(state->setProperty("chipMaps", QVariantMap{{QStringLiteral("TH1"), picks},
+                                                       {QStringLiteral("TH2"), picks}}));
+    REQUIRE(state->setProperty("orderChips",
+                               QVariantList{"TH1", "V1", "TH2", "C1", "TH1", "V1"}));
+
+    const auto run = [&](const char* method, int index) {
+        REQUIRE(QMetaObject::invokeMethod(state, method, Q_ARG(QVariant, index)));
+    };
+    const auto picked_chip = [&] {
+        const QStringList order = state->property("orderChips").toStringList();
+        const int at = state->property("selectedOrderIndex").toInt();
+        return at >= 0 && at < order.size() ? order.at(at) : QString();
+    };
+    const auto chip_maps = [&] { return state->property("chipMaps").toMap(); };
+
+    run("selectOrderChip", 2);
+    REQUIRE(state->property("showingThemes").toBool());
+    REQUIRE(state->property("selectedThemeCode").toString() == QStringLiteral("TH2"));
+
+    // The picked change taken out: the first is picked, in the strip too.
+    run("removeOrderChip", 2);
+    CHECK(state->property("showingThemes").toBool());
+    CHECK(state->property("selectedThemeCode").toString() == QStringLiteral("TH1"));
+    CHECK(picked_chip() == QStringLiteral("TH1"));
+    CHECK(state->property("selectedOrderIndex").toInt()
+          == state->property("selectedThemePlace").toInt());
+    CHECK_FALSE(chip_maps().contains(QStringLiteral("TH2")));
+
+    // A verse taken out from before it: the pick moves with the change.
+    run("selectOrderChip", 3);  // TH1's second place: [TH1, V1, C1, TH1, V1]
+    run("removeOrderChip", 1);
+    CHECK(picked_chip() == QStringLiteral("TH1"));
+    CHECK(state->property("selectedOrderIndex").toInt() == 2);
+
+    // One of a change's two places taken out: it keeps its picks.
+    run("removeOrderChip", 2);  // [TH1, C1, V1]
+    CHECK(chip_maps().contains(QStringLiteral("TH1")));
+    CHECK(state->property("showingThemes").toBool());
+    CHECK(picked_chip() == QStringLiteral("TH1"));
+
+    // A title added is picked, and the well shows the verses.
+    REQUIRE(QMetaObject::invokeMethod(state, "addTitleChip"));
+    CHECK_FALSE(state->property("showingThemes").toBool());
+    CHECK(picked_chip() == QStringLiteral("T1"));
+
+    // The last change taken out while picked: the verses again.
+    run("selectOrderChip", 0);
+    REQUIRE(state->property("showingThemes").toBool());
+    run("removeOrderChip", 0);
+    CHECK_FALSE(state->property("showingThemes").toBool());
+    CHECK_FALSE(state->property("themeChipOpen").toBool());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -1864,9 +1939,7 @@ TEST_CASE("A verse dropped on the song editor's order lands where it is dropped"
 
     // The second TH1 is picked; a verse added ahead of it keeps that TH1,
     // not the first, as the picked chip and the theme change being edited.
-    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
-    REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, 4),
-                                      Q_ARG(QVariant, on_lyrics)));
+    REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, 4)));
     REQUIRE(prop("selectedThemePlace") == 4);
     hover_verse(2, row_of(repeater, 0)->x() + 2);
     drop();
@@ -1923,10 +1996,8 @@ TEST_CASE("The song editor marks each place the picked verse plays", "[ui][song-
     const auto call = [&](const char* fn, int arg) {
         REQUIRE(QMetaObject::invokeMethod(state, fn, Q_ARG(QVariant, arg)));
     };
-    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
     const auto pick_chip = [&](int index) {
-        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index),
-                                          Q_ARG(QVariant, on_lyrics)));
+        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index)));
     };
 
     call("selectVerse", 0);
@@ -1993,9 +2064,7 @@ TEST_CASE("Moving a chip in the song editor's order keeps what is picked", "[ui]
         REQUIRE(QMetaObject::invokeMethod(state, "moveOrderChip", Q_ARG(QVariant, from),
                                           Q_ARG(QVariant, insert_before)));
     };
-    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
-    REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, 3),
-                                      Q_ARG(QVariant, on_lyrics)));
+    REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, 3)));
     REQUIRE(prop("selectedThemePlace") == 3);
 
     // The picked chip, the second TH1, is moved to the front.

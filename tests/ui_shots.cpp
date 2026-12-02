@@ -403,6 +403,26 @@ QQuickItem* drawn_component(QQuickItem* root, const QString& prefix)
     return nullptr;
 }
 
+/// Whether a picture shown under ``root`` is still loading: an asynchronous
+/// one (a theme's thumb, painted off the GUI thread) lands after the scene
+/// is set up.
+bool images_loading(QQuickItem* root)
+{
+    for (QQuickItem* item : root->childItems()) {
+        if (!item->isVisible()) {
+            continue;
+        }
+        if (item->inherits("QQuickImageBase")
+            && item->property("status").toInt() == 2 /* Image.Loading */) {
+            return true;
+        }
+        if (images_loading(item)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 QQuickItem* drawn_component(QObject* root, const char* name)
 {
     auto* item = qobject_cast<QQuickItem*>(root);
@@ -483,6 +503,16 @@ qint64 add_season_services(SessionFacade& facade)
     add("Prayer Meeting", "2026-03-04T19:00:00", {});
     add("Revival Week", "", {QStringLiteral("Revival"), QStringLiteral("Evangelism")});
     return christmas;
+}
+
+/// Let the window lay out, then let every picture it shows land: a theme's
+/// is painted off the GUI thread.
+void wait_for_pictures(OperatorUi& ui)
+{
+    Shooter::settle(*ui.window());
+    // The dialogs too: their overlay is drawn under the content item.
+    QQuickItem* root = ui.window()->contentItem();
+    REQUIRE(QTest::qWaitFor([root] { return !images_loading(root); }, 10000));
 }
 
 /// Three screens, each with backgrounds and text themes of its own, and a
@@ -623,13 +653,8 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     set(state, "chipMaps", maps);
     set(state, "orderChips", QVariantList{"TH1", "T1", "V1", "C1", "V2", "C1", "TH2", "V3",
                                           "C1", "TH3", "C1"});
-    call(state, "selectOrderChip", 6, QVariantMap{});
-    // Small thumbs are painted off the GUI thread and kept on disk: let
-    // them land before the shot settles.
-    for (int i = 0; i < 4; ++i) {
-        Shooter::settle(*ui.window());
-        QTest::qWait(400);
-    }
+    call(state, "selectOrderChip", 6);
+    wait_for_pictures(ui);
 }
 
 std::vector<Scene> scenes()
@@ -1308,7 +1333,8 @@ std::vector<Scene> scenes()
                      QObject* dialog = component(ui, "SongEditDialog");
                      call(dialog, "openLibrary", QVariant::fromValue<qint64>(id));
                      call(seventhslide::test::qml_object(dialog, "SongEditState"),
-                          "selectOrderChip", 18, QVariantMap{});
+                          "selectOrderChip", 18);
+                     wait_for_pictures(ui);
                  }});
     // A song too long for either lyrics pane: both scroll, their bars alike.
     s.push_back({"song_edit_lyrics_long", [](F& facade, OperatorUi& ui, const L&) {
