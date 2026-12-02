@@ -3,11 +3,15 @@
 #include "test_qt_app.hpp"
 #include "verse_editor.hpp"
 
+#include <seventhslide/model/rich_text.hpp>
+
 #include <QFont>
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextCursor>
 #include <QTextDocument>
+
+#include <string>
 
 using seventhslide::app::apply_verse_editor_spacing;
 using seventhslide::app::insert_verse_break;
@@ -182,6 +186,95 @@ TEST_CASE("verse document round-trips markup", "[app][verse_editor]")
         seventhslide::app::sanitize_verse_breaks(&doc, QStringLiteral("Slide break"));
         REQUIRE(verse_document_markup(&doc) == QStringLiteral("Hello\nWorld"));
     }
+
+    SECTION("font, raise, gap and paragraph settings")
+    {
+        for (const QString& src :
+             {QStringLiteral("<font=Georgia>Amazing</font> grace"),
+              QStringLiteral("<super>1</super>Amazing grace"),
+              QStringLiteral("<rise=20>a</rise>b"),
+              QStringLiteral("<gap=50>1</gap>Amazing"),
+              QStringLiteral("<gap=0>1</gap>Amazing"),
+              QStringLiteral("<p=align:center>Amazing grace"),
+              QStringLiteral("<p=align:right,before:50,after:25,indent:100,line:120>Amazing"),
+              QStringLiteral("<font=Georgia>[G]Amazing</font> [C]grace"),
+              QStringLiteral("<color=#336699><font=Georgia><size=80><super><b>1</b></super>"
+                             "</size></font></color>Amazing")}) {
+            load_verse_document(&doc, src, QStringLiteral("Slide break"));
+            REQUIRE(verse_document_markup(&doc) == src);
+        }
+    }
+
+    SECTION("a paragraph's settings stay on its own line")
+    {
+        for (const QString& src :
+             {QStringLiteral("<p=align:center>Amazing\ngrace"),
+              QStringLiteral("Amazing\n<p=align:center>grace\nhow sweet"),
+              QStringLiteral("<p=align:center>Amazing\n[---][---]\ngrace")}) {
+            load_verse_document(&doc, src, QStringLiteral("Slide break"));
+            REQUIRE(verse_document_markup(&doc) == src);
+        }
+        // A line with no text has none: Enter after a line with settings
+        // gives the new line them, and left empty it stays a blank line.
+        load_verse_document(&doc, QStringLiteral("<p=align:center>"), QStringLiteral("Slide break"));
+        REQUIRE(verse_document_markup(&doc).isEmpty());
+        load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing\ngrace"),
+                            QStringLiteral("Slide break"));
+        QTextCursor enter(&doc);
+        enter.setPosition(doc.begin().length() - 1);
+        enter.insertBlock();
+        REQUIRE(verse_document_markup(&doc) == QStringLiteral("<p=align:center>Amazing\n\ngrace"));
+        enter.insertText(QStringLiteral("how sweet"));
+        REQUIRE(verse_document_markup(&doc)
+                == QStringLiteral("<p=align:center>Amazing\n<p=align:center>how sweet\ngrace"));
+        // The next verse loaded into the same editor has none of them.
+        load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing"),
+                            QStringLiteral("Slide break"));
+        load_verse_document(&doc, QStringLiteral("grace"), QStringLiteral("Slide break"));
+        REQUIRE(verse_document_markup(&doc) == QStringLiteral("grace"));
+    }
+}
+
+// Every field of a text style that markup stores survives the guided
+// editor. The fields are listed by name, so a field added to TextStyle or
+// LineFormat stops this test compiling until it is listed here and carried.
+TEST_CASE("The guided verse editor carries every field of a text style", "[app][verse_editor]")
+{
+    using seventhslide::model::TextSpan;
+    using seventhslide::model::TextStyle;
+    seventhslide::test::ensure_qt_application();
+    QTextDocument doc;
+    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+
+    TextStyle every;
+    auto& [s_bold, s_italic, s_underline, s_size_pct, s_size_px, s_rise_pct, s_color, s_font,
+           s_gap_pct, s_gap_space, s_line] = every;
+    s_bold = true;
+    s_italic = true;
+    s_underline = true;
+    s_size_pct = 80;
+    // An exact size is not markup: stored lyrics never carry one.
+    s_size_px = 0.0;
+    s_rise_pct = 20;
+    s_color = "#336699";
+    s_font = "Georgia";
+    s_gap_pct = 50;
+    s_gap_space = true;
+    auto& [l_align, l_before_pct, l_after_pct, l_indent_pct, l_line_pct] = s_line;
+    l_align = "center";
+    l_before_pct = 50;
+    l_after_pct = 25;
+    l_indent_pct = 100;
+    l_line_pct = 120;
+
+    TextStyle plain;
+    plain.line = every.line;
+    const seventhslide::model::RichLine line{TextSpan{"Amazing", every}, TextSpan{" grace", plain}};
+    const std::string src = seventhslide::model::format_inline_markup(line);
+    load_verse_document(&doc, QString::fromStdString(src), QStringLiteral("Slide break"));
+    const std::string back = verse_document_markup(&doc).toStdString();
+    CHECK(back == src);
+    CHECK(seventhslide::model::parse_inline_markup(back) == line);
 }
 
 TEST_CASE("verse editor toggles style and chords", "[app][verse_editor]")
@@ -207,6 +300,20 @@ TEST_CASE("verse editor toggles style and chords", "[app][verse_editor]")
     insert_verse_break(&doc, 5, QStringLiteral("Slide break"));
     const QString out = verse_document_markup(&doc);
     REQUIRE(out.contains(QStringLiteral("[---][---]")));
+}
+
+// A slide break put inside a line with its own paragraph settings leaves them
+// on the text either side of it, and the break has none.
+TEST_CASE("A slide break inside a line keeps the line's paragraph settings", "[app][verse_editor]")
+{
+    seventhslide::test::ensure_qt_application();
+    QTextDocument doc;
+    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing grace"),
+                        QStringLiteral("Slide break"));
+    insert_verse_break(&doc, 8, QStringLiteral("Slide break"));
+    REQUIRE(verse_document_markup(&doc)
+            == QStringLiteral("<p=align:center>Amazing \n[---][---]\n<p=align:center>grace"));
 }
 
 TEST_CASE("the chord field changes a chord with no word", "[app][verse_editor]")

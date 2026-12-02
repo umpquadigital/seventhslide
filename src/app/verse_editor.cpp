@@ -30,8 +30,16 @@ namespace {
 
 constexpr int k_chord_prop = QTextFormat::UserProperty + 81;
 constexpr int k_break_prop = QTextFormat::UserProperty + 82;
+// A run's text style rides its char format, one property per field of
+// model::TextStyle the markup stores, and a line's own settings ride its block
+// format, so loading a verse and writing it back loses none of its markup.
 constexpr int k_size_pct_prop = QTextFormat::UserProperty + 83;
 constexpr int k_color_prop = QTextFormat::UserProperty + 84;
+constexpr int k_font_family_prop = QTextFormat::UserProperty + 85;
+constexpr int k_rise_pct_prop = QTextFormat::UserProperty + 86;
+constexpr int k_gap_pct_prop = QTextFormat::UserProperty + 87;
+constexpr int k_gap_space_prop = QTextFormat::UserProperty + 88;
+constexpr int k_line_format_prop = QTextFormat::UserProperty + 89;
 const QChar k_empty_chord_holder(0x200B);
 const QColor k_break_bg(36, 32, 24);
 const QColor k_break_fg(0x88, 0x88, 0x88);
@@ -96,6 +104,16 @@ constexpr qreal k_chord_line_height = 118.0;
     if (fmt.hasProperty(k_color_prop)) {
         st.color = fmt.stringProperty(k_color_prop).toStdString();
     }
+    if (fmt.hasProperty(k_font_family_prop)) {
+        st.font_family = fmt.stringProperty(k_font_family_prop).toStdString();
+    }
+    if (fmt.hasProperty(k_rise_pct_prop)) {
+        st.baseline_rise_pct = fmt.intProperty(k_rise_pct_prop);
+    }
+    if (fmt.hasProperty(k_gap_pct_prop)) {
+        st.margin_right_pct = fmt.intProperty(k_gap_pct_prop);
+    }
+    st.margin_for_space = fmt.boolProperty(k_gap_space_prop);
     return st;
 }
 
@@ -118,7 +136,47 @@ constexpr qreal k_chord_line_height = 118.0;
             fmt.setForeground(parsed);
         }
     }
+    // Carried for the markup, not drawn: a font is drawn only by its painted
+    // name (session.fonts), and a raise, a gap or a paragraph's settings have
+    // no faithful look in the editor's text.
+    if (!st.font_family.empty()) {
+        fmt.setProperty(k_font_family_prop, QString::fromStdString(st.font_family));
+    }
+    if (st.baseline_rise_pct != 0) {
+        fmt.setProperty(k_rise_pct_prop, st.baseline_rise_pct);
+    }
+    if (st.margin_right_pct != 0) {
+        fmt.setProperty(k_gap_pct_prop, st.margin_right_pct);
+    }
+    if (st.margin_for_space) {
+        fmt.setProperty(k_gap_space_prop, true);
+    }
     return fmt;
+}
+
+/// The block's own paragraph settings (a line's leading ``<p=...>``).
+[[nodiscard]] model::LineFormat line_format_of(const QTextBlock& block)
+{
+    const QTextBlockFormat bf = block.blockFormat();
+    if (!bf.hasProperty(k_line_format_prop)) {
+        return {};
+    }
+    return model::parse_line_format(bf.stringProperty(k_line_format_prop).toStdString())
+        .value_or(model::LineFormat{});
+}
+
+/// Give the cursor's block ``format`` as its own paragraph settings, or none.
+/// A new block takes the format of the one it was split from, so every block
+/// that is given a line of its own is set here.
+void set_line_format(QTextCursor& cursor, const model::LineFormat& format)
+{
+    QTextBlockFormat bf = cursor.blockFormat();
+    if (format.any()) {
+        bf.setProperty(k_line_format_prop, QString::fromStdString(model::format_line_format(format)));
+    } else {
+        bf.clearProperty(k_line_format_prop);
+    }
+    cursor.setBlockFormat(bf);
 }
 
 void apply_chord(QTextCharFormat& fmt, const QString& chord)
@@ -230,6 +288,7 @@ void apply_break_to_block(QTextCursor& cursor, const QString& label, const QText
 {
     QTextBlockFormat bf = cursor.blockFormat();
     bf.setProperty(k_break_prop, true);
+    bf.clearProperty(k_line_format_prop);
     bf.setAlignment(Qt::AlignLeft);
     bf.setBackground(k_break_bg);
     cursor.setBlockFormat(bf);
@@ -260,6 +319,7 @@ void clear_break_format(QTextCursor& cursor)
     }
 
     model::RichLine line;
+    const model::LineFormat format = line_format_of(block);
     QString last_chord;
     for (auto it = block.begin(); !it.atEnd(); ++it) {
         const QTextFragment frag = it.fragment();
@@ -292,6 +352,7 @@ void clear_break_format(QTextCursor& cursor)
 
         model::TextSpan span;
         span.style = style_from_format(fmt);
+        span.style.line = format;
         span.text = body.toStdString();
         if (!line.empty() && line.back().style == span.style) {
             line.back().text += span.text;
@@ -299,6 +360,8 @@ void clear_break_format(QTextCursor& cursor)
             line.push_back(std::move(span));
         }
     }
+    // A line with no text has no paragraph to set: it is written empty, as
+    // a blank line is, settings or not (Enter copies them to the new line).
     return QString::fromStdString(model::format_inline_markup(line));
 }
 
@@ -468,6 +531,7 @@ void load_verse_document(QTextDocument* doc, const QString& markup, const QStrin
             apply_break_to_block(cursor, label, base);
             continue;
         }
+        set_line_format(cursor, line.empty() ? model::LineFormat{} : line.front().style.line);
         std::optional<PendingChord> pending;
         for (const auto& span : line) {
             const QTextCharFormat fmt = format_from_style(span.style, base);
@@ -575,6 +639,7 @@ void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
     QTextCursor cursor(doc);
     cursor.setPosition(pos);
     cursor.beginEditBlock();
+    const model::LineFormat format = line_format_of(cursor.block());
 
     QTextCursor rest(cursor);
     rest.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
@@ -599,6 +664,7 @@ void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
         cursor.movePosition(QTextCursor::EndOfBlock);
         cursor.insertBlock();
         clear_break_format(cursor);
+        set_line_format(cursor, format);
         cursor.insertFragment(remainder);
         cursor.setPosition(cursor.block().position());
     }
