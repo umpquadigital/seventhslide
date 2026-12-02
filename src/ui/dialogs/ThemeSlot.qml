@@ -31,7 +31,7 @@ Rectangle {
     readonly property string thumbUrl: slot.map.thumbUrl(slot.outputName, slot.kind,
                                                          slot.shownId)
     readonly property bool isUnknown: slot.shownId.length > 0
-                                      && slot.displayName === qsTr("Unknown")
+                                      && !slot.map.themeKnown(slot.outputName, slot.kind, slot.shownId)
     /// The second line: the theme's name, or the inherit choice's, with the
     /// theme it inherits after it.
     readonly property string nameText: {
