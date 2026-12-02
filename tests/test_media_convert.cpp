@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qt_app.hpp"
+#include "fake_ffmpeg.hpp"
 #include "real_ffmpeg.hpp"
 #include "test_temp_dir.hpp"
 
@@ -583,6 +584,253 @@ TEST_CASE("A size is estimated only where a bit rate fixes it", "[convert]")
     CHECK_FALSE(estimated_bytes(audio, unknown).has_value());
     CHECK_FALSE(estimated_bytes(VideoConvert{}, hd_video()).has_value());
     CHECK_FALSE(estimated_bytes(ImageConvert{}, hd_video()).has_value());
+}
+
+TEST_CASE("ffmpeg's list of encoders says which of Convert's it lacks", "[convert]")
+{
+    using seventhslide::test::encoder_listing;
+    CHECK(missing_encoders(encoder_listing()) == MissingEncoders{});
+    // Fedora's: libx264rgb and libopenh264 are not libx264.
+    CHECK(missing_encoders(encoder_listing({"libx264", "libx265"}))
+          == MissingEncoders{"libx264", "libx265"});
+    // Names like libvpx, prores, libwebp_anim, opus, vorbis and
+    // pcm_s16le_planar stand for none of these.
+    CHECK(missing_encoders(encoder_listing({"libvpx-vp9", "prores_ks", "libopus", "libvorbis",
+                                            "pcm_s16le", "libwebp", "png"}))
+          == MissingEncoders{"libvpx-vp9", "prores_ks", "libopus", "libvorbis", "pcm_s16le", "png",
+                             "libwebp"});
+
+    // Windows' line ends, the banner before it, and a flag more than today's.
+    std::string windows = encoder_listing({"aac"});
+    for (std::size_t at = 0; (at = windows.find('\n', at)) != std::string::npos; at += 2) {
+        windows.replace(at, 1, "\r\n");
+    }
+    CHECK(missing_encoders(windows) == MissingEncoders{"aac"});
+    CHECK(missing_encoders("ffmpeg version 6.1.1 Copyright (c)\n" + encoder_listing({"aac"}))
+          == MissingEncoders{"aac"});
+    CHECK_FALSE(missing_encoders("Encoders:\n V...... = Video\n -------\n V.....D png  PNG\n")
+                    ->empty());
+    CHECK(std::ranges::count(
+              *missing_encoders("Encoders:\n -------\n V.....D png  PNG\n"), "png")
+          == 0);
+
+    // Not a list: nothing is known.
+    CHECK_FALSE(missing_encoders("").has_value());
+    CHECK_FALSE(missing_encoders("ffmpeg: error while loading shared libraries\n").has_value());
+    CHECK_FALSE(missing_encoders("Encoders:\n V..... = Video\n ------\n").has_value());
+    CHECK_FALSE(missing_encoders(" V....D libx264   libx264 H.264\n").has_value());
+}
+
+TEST_CASE("Every encoder a command names is one that is looked for", "[convert]")
+{
+    // Lacking everything names every encoder looked for.
+    const MissingEncoders all = *missing_encoders("------\n V..... none  nothing\n");
+    const MediaProbe source = hd_video();
+    MissingEncoders used;
+    const auto use = [&](const ConvertChoice& choice) {
+        const auto args = ffmpeg_args(choice, source, "/m/in", "/m/out");
+        MissingEncoders named;
+        for (std::size_t i = 0; i + 1 < args.size(); ++i) {
+            if ((args[i] == "-c:v" || args[i] == "-c:a") && args[i + 1] != "copy") {
+                named.push_back(args[i + 1]);
+            }
+        }
+        MissingEncoders unmet;
+        for (const auto& needed : unmet_encoders(choice, source, all)) {
+            unmet.push_back(needed.encoder);
+        }
+        CHECK(named == unmet);
+        used.insert(used.end(), named.begin(), named.end());
+    };
+    for (const VideoFormat format : k_video_formats) {
+        for (const VideoCodec video : k_video_codecs) {
+            for (const AudioCodec audio : k_audio_codecs) {
+                if (video_codec_fits(format, video) && audio_codec_fits(format, audio)) {
+                    VideoConvert c;
+                    c.format = format;
+                    c.video_codec = video;
+                    c.audio_codec = audio;
+                    use(c);
+                }
+            }
+        }
+    }
+    for (const AudioFormat format : k_audio_formats) {
+        for (const AudioCodec codec : k_audio_codecs) {
+            if (audio_codec_fits(format, codec)) {
+                AudioConvert c;
+                c.format = format;
+                c.codec = codec;
+                use(c);
+            }
+        }
+    }
+    for (const ImageFormat format : k_image_formats) {
+        ImageConvert c;
+        c.format = format;
+        use(c);
+    }
+    for (const auto& encoder : all) {
+        INFO(encoder);
+        CHECK(std::ranges::count(used, encoder) > 0);
+    }
+    for (const auto& encoder : used) {
+        INFO(encoder);
+        CHECK(std::ranges::count(all, encoder) == 1);
+    }
+}
+
+TEST_CASE("With every encoder, everything is offered and nothing changes", "[convert]")
+{
+    const MissingEncoders none;
+    for (const VideoFormat format : k_video_formats) {
+        CHECK(format_offered(format, none, false));
+        std::vector<VideoCodec> video;
+        for (const VideoCodec c : k_video_codecs) {
+            CHECK(made_codec(format, c, none) == c);
+            if (video_codec_fits(format, c)) {
+                video.push_back(c);
+            }
+        }
+        CHECK(offered_video_codecs(format, none) == video);
+        std::vector<AudioCodec> audio;
+        for (const AudioCodec c : k_audio_codecs) {
+            CHECK(made_codec(format, c, none) == c);
+            if (audio_codec_fits(format, c)) {
+                audio.push_back(c);
+            }
+        }
+        CHECK(offered_audio_codecs(format, none) == audio);
+    }
+    for (const AudioFormat format : k_audio_formats) {
+        CHECK(format_offered(format, none));
+        CHECK(made_codec(format, AudioCodec::Auto, none) == AudioCodec::Auto);
+        CHECK(offered_audio_codecs(format, none).front() == AudioCodec::Auto);
+    }
+    for (const ImageFormat format : k_image_formats) {
+        CHECK(format_offered(format, none));
+    }
+    VideoConvert mp4;
+    CHECK(made_choice(mp4, none) == ConvertChoice{mp4});
+    CHECK(unmet_encoders(mp4, hd_video(), none).empty());
+}
+
+TEST_CASE("Without libx264 and libx265, H.264 and H.265 are not offered", "[convert]")
+{
+    const MissingEncoders fedora{"libx264", "libx265"};
+    for (const VideoFormat format : k_video_formats) {
+        // Each still has a codec it can be made with.
+        CHECK(format_offered(format, fedora, false));
+        const auto codecs = offered_video_codecs(format, fedora);
+        CHECK(std::ranges::count(codecs, VideoCodec::H264) == 0);
+        CHECK(std::ranges::count(codecs, VideoCodec::H265) == 0);
+        CHECK(std::ranges::count(codecs, VideoCodec::Auto) == 1);
+        CHECK(std::ranges::count(codecs, VideoCodec::Copy) == 1);
+        // Automatic never leads to a missing encoder.
+        VideoConvert c;
+        c.format = format;
+        CHECK(unmet_encoders(made_choice(c, fedora), hd_video(), fedora).empty());
+    }
+    CHECK(made_codec(VideoFormat::Mp4, VideoCodec::Auto, fedora) == VideoCodec::Av1);
+    CHECK(made_codec(VideoFormat::Mkv, VideoCodec::Auto, fedora) == VideoCodec::Vp9);
+    CHECK(made_codec(VideoFormat::Webm, VideoCodec::Auto, fedora) == VideoCodec::Auto);
+    CHECK(made_codec(VideoFormat::Mov, VideoCodec::Auto, fedora) == VideoCodec::Auto);
+    // A codec chosen is not changed for another, nor is Copy.
+    CHECK(made_codec(VideoFormat::Mp4, VideoCodec::H264, fedora) == VideoCodec::H264);
+    CHECK(made_codec(VideoFormat::Mp4, VideoCodec::Copy, fedora) == VideoCodec::Copy);
+
+    // The command is the one that can be run, and the title says what it made.
+    const VideoConvert mp4;
+    const ConvertChoice made = made_choice(mp4, fedora);
+    const auto args = ffmpeg_args(made, hd_video(), "/m/in.mov", "/m/out");
+    CHECK(has(args, "-c:v", "libsvtav1"));
+    CHECK(has(args, "-c:a", "aac"));
+    CHECK(converted_title("Sunrise.mov", made, hd_video(), ".mov") == "Sunrise (MP4, AV1).mp4");
+
+    VideoConvert h264;
+    h264.video_codec = VideoCodec::H264;
+    CHECK(unmet_encoders(h264, hd_video(), fedora)
+          == std::vector<NeededEncoder>{{"H.264", "libx264"}});
+    VideoConvert keep;
+    keep.video_codec = VideoCodec::Copy;
+    CHECK(unmet_encoders(keep, hd_video(), fedora).empty());
+}
+
+TEST_CASE("A format none of whose codecs can be made is not offered", "[convert]")
+{
+    // No picture codec for MP4; Copy needs no encoder, and alone does not
+    // make it one to offer.
+    const MissingEncoders no_mp4{"libx264", "libx265", "libsvtav1"};
+    CHECK_FALSE(format_offered(VideoFormat::Mp4, no_mp4, false));
+    CHECK_FALSE(format_offered(VideoFormat::Mp4, no_mp4, true));
+    CHECK(offered_video_codecs(VideoFormat::Mp4, no_mp4)
+          == std::vector<VideoCodec>{VideoCodec::Copy});
+    CHECK(format_offered(VideoFormat::Webm, no_mp4, false));
+    CHECK(made_codec(VideoFormat::Mkv, VideoCodec::Auto, no_mp4) == VideoCodec::Vp9);
+    // One that gets through is named by its usual codec.
+    CHECK(unmet_encoders(made_choice(VideoConvert{}, no_mp4), hd_video(), no_mp4)
+          == std::vector<NeededEncoder>{{"H.264", "libx264"}});
+
+    // No sound codec for WebM: not for a source with sound, which is not
+    // left out of what it makes.
+    const MissingEncoders no_webm_sound{"libopus", "libvorbis"};
+    CHECK_FALSE(format_offered(VideoFormat::Webm, no_webm_sound, false));
+    CHECK(format_offered(VideoFormat::Webm, no_webm_sound, true));
+    CHECK(format_offered(VideoFormat::Mp4, no_webm_sound, false));
+    CHECK_FALSE(format_offered(AudioFormat::Ogg, no_webm_sound));
+    VideoConvert webm;
+    webm.format = VideoFormat::Webm;
+    MediaProbe silent = hd_video();
+    silent.has_audio = false;
+    CHECK(unmet_encoders(webm, silent, no_webm_sound).empty());
+    CHECK(unmet_encoders(webm, hd_video(), no_webm_sound)
+          == std::vector<NeededEncoder>{{"Opus", "libopus"}});
+
+    // Sound with another codec to make it with.
+    CHECK(made_codec(AudioFormat::Ogg, AudioCodec::Auto, {"libopus"}) == AudioCodec::Vorbis);
+    CHECK(made_codec(AudioFormat::M4a, AudioCodec::Auto, {"aac"}) == AudioCodec::Alac);
+    CHECK(made_codec(VideoFormat::Mov, AudioCodec::Auto, {"pcm_s16le"}) == AudioCodec::Aac);
+    CHECK(offered_audio_codecs(AudioFormat::M4a, {"aac"})
+          == std::vector<AudioCodec>{AudioCodec::Auto, AudioCodec::Copy, AudioCodec::Alac});
+    // MP3 has one alone.
+    CHECK_FALSE(format_offered(AudioFormat::Mp3, {"libmp3lame"}));
+    CHECK(made_codec(AudioFormat::Mp3, AudioCodec::Auto, {"libmp3lame"}) == AudioCodec::Auto);
+    CHECK(unmet_encoders(AudioConvert{}, hd_video(), {"libmp3lame"})
+          == std::vector<NeededEncoder>{{"MP3", "libmp3lame"}});
+
+    ImageConvert webp;
+    webp.format = ImageFormat::Webp;
+    CHECK_FALSE(format_offered(ImageFormat::Webp, {"libwebp"}));
+    CHECK(format_offered(ImageFormat::Png, {"libwebp"}));
+    CHECK(unmet_encoders(webp, hd_video(), {"libwebp"})
+          == std::vector<NeededEncoder>{{"WebP", "libwebp"}});
+
+    // With nothing at all, nothing.
+    const MissingEncoders all = *missing_encoders("------\n V..... none  nothing\n");
+    for (const VideoFormat format : k_video_formats) {
+        CHECK_FALSE(format_offered(format, all, true));
+    }
+    for (const AudioFormat format : k_audio_formats) {
+        CHECK_FALSE(format_offered(format, all));
+    }
+    for (const ImageFormat format : k_image_formats) {
+        CHECK_FALSE(format_offered(format, all));
+    }
+}
+
+TEST_CASE("An encoder ffmpeg does not know is read from its error", "[convert]")
+{
+    VideoConvert h265;
+    h265.video_codec = VideoCodec::H265;
+    const NeededEncoder x265{"H.265", "libx265"};
+    // ffmpeg 4's words, and 6's after other lines.
+    CHECK(refused_encoder(h265, hd_video(), "Unknown encoder 'libx265'") == x265);
+    CHECK(refused_encoder(h265, hd_video(),
+                          "a warning\n[vost#0:0 @ 0x5581] Unknown encoder 'libx265'\n"
+                          "[vost#0:0 @ 0x5581] Error selecting an encoder")
+          == x265);
+    CHECK_FALSE(refused_encoder(h265, hd_video(), "Unknown encoder 'libx264'").has_value());
+    CHECK_FALSE(refused_encoder(h265, hd_video(), "No space left on device").has_value());
 }
 
 TEST_CASE("The real ffmpeg accepts the commands", "[convert]")

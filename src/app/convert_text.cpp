@@ -11,8 +11,9 @@
 #include <array>
 #include <filesystem>
 #include <optional>
-#include <type_traits>
+#include <string>
 #include <variant>
+#include <vector>
 
 namespace seventhslide::app {
 
@@ -36,11 +37,40 @@ std::optional<media::ConvertChoice> choice_from_map(const QString& kind, const Q
     return media::convert_choice_from_json(kind.toStdString(), to_json(map));
 }
 
-template <typename Format, std::size_t N>
-QVariantList format_options(const std::array<Format, N>& formats)
+media::MissingEncoders missing_from(const QStringList& list)
+{
+    media::MissingEncoders missing;
+    for (const QString& name : list) {
+        missing.push_back(name.toStdString());
+    }
+    return missing;
+}
+
+/// ``format`` as a video choice reads it: a video format, or a sound one.
+std::optional<media::ConvertChoice> choice_of_format(const QString& format)
+{
+    return media::convert_choice_from_json("video",
+                                           nlohmann::json{{"format", format.toStdString()}});
+}
+
+template <typename Codec>
+QStringList codec_keys(const std::vector<Codec>& codecs)
+{
+    QStringList out;
+    for (const Codec codec : codecs) {
+        out << QString::fromUtf8(media::codec_key(codec));
+    }
+    return out;
+}
+
+template <typename Format, std::size_t N, typename Offered>
+QVariantList format_options(const std::array<Format, N>& formats, const Offered& offered)
 {
     QVariantList out;
     for (const auto format : formats) {
+        if (!offered(format)) {
+            continue;
+        }
         // A choice names a format by its extension without the dot.
         out.push_back(QVariantMap{
             {QStringLiteral("value"), QString::fromUtf8(media::extension_of(format).substr(1))},
@@ -66,16 +96,23 @@ QList<int> ConvertText::audioBitrates()
     return {64, 96, 128, 160, 192, 256, 320};
 }
 
-QVariantList ConvertText::formats(const QString& kind)
+QVariantList ConvertText::formats(const QString& kind, const QStringList& missing, bool silent)
 {
+    const media::MissingEncoders lacks = missing_from(missing);
     if (kind == QLatin1String("video")) {
-        return format_options(media::k_video_formats);
+        return format_options(media::k_video_formats, [&](media::VideoFormat f) {
+            return media::format_offered(f, lacks, silent);
+        });
     }
     if (kind == QLatin1String("audio")) {
-        return format_options(media::k_audio_formats);
+        return format_options(media::k_audio_formats, [&](media::AudioFormat f) {
+            return media::format_offered(f, lacks);
+        });
     }
     if (kind == QLatin1String("image")) {
-        return format_options(media::k_image_formats);
+        return format_options(media::k_image_formats, [&](media::ImageFormat f) {
+            return media::format_offered(f, lacks);
+        });
     }
     return {};
 }
@@ -224,47 +261,53 @@ QString ConvertText::extension(const QString& kind, const QVariantMap& choice)
     return parsed ? QString::fromUtf8(media::extension_of(*parsed)) : QString{};
 }
 
-QStringList ConvertText::videoCodecs(const QString& format)
+QStringList ConvertText::videoCodecs(const QString& format, const QStringList& missing)
 {
-    QStringList out;
-    const auto parsed = media::convert_choice_from_json(
-        "video", nlohmann::json{{"format", format.toStdString()}});
-    const auto* video = parsed ? std::get_if<media::VideoConvert>(&*parsed) : nullptr;
-    if (video == nullptr) {
-        return out;
-    }
-    for (const auto codec : media::k_video_codecs) {
-        if (media::video_codec_fits(video->format, codec)) {
-            out << QString::fromUtf8(media::codec_key(codec));
-        }
-    }
-    return out;
+    const auto choice = choice_of_format(format);
+    const auto* video = choice ? std::get_if<media::VideoConvert>(&*choice) : nullptr;
+    return video == nullptr
+               ? QStringList{}
+               : codec_keys(media::offered_video_codecs(video->format, missing_from(missing)));
 }
 
-QStringList ConvertText::audioCodecs(const QString& format)
+QStringList ConvertText::audioCodecs(const QString& format, const QStringList& missing)
 {
-    QStringList out;
-    const auto parsed = media::convert_choice_from_json(
-        "video", nlohmann::json{{"format", format.toStdString()}});
-    if (!parsed) {
-        return out;
+    const auto choice = choice_of_format(format);
+    if (!choice) {
+        return {};
     }
-    for (const auto codec : media::k_audio_codecs) {
-        const bool fits = std::visit(
-            [codec](const auto& c) {
-                using T = std::decay_t<decltype(c)>;
-                if constexpr (std::is_same_v<T, media::ImageConvert>) {
-                    return false;
-                } else {
-                    return media::audio_codec_fits(c.format, codec);
-                }
-            },
-            *parsed);
-        if (fits) {
-            out << QString::fromUtf8(media::codec_key(codec));
+    const media::MissingEncoders lacks = missing_from(missing);
+    if (const auto* video = std::get_if<media::VideoConvert>(&*choice)) {
+        return codec_keys(media::offered_audio_codecs(video->format, lacks));
+    }
+    if (const auto* audio = std::get_if<media::AudioConvert>(&*choice)) {
+        return codec_keys(media::offered_audio_codecs(audio->format, lacks));
+    }
+    return {};
+}
+
+QString ConvertText::automaticVideoCodec(const QString& format, const QStringList& missing)
+{
+    const auto choice = choice_of_format(format);
+    const auto* video = choice ? std::get_if<media::VideoConvert>(&*choice) : nullptr;
+    const auto codec = video == nullptr ? media::VideoCodec::Auto
+                                        : media::made_codec(video->format, media::VideoCodec::Auto,
+                                                            missing_from(missing));
+    return QString::fromUtf8(media::codec_key(codec));
+}
+
+QString ConvertText::automaticAudioCodec(const QString& format, const QStringList& missing)
+{
+    auto codec = media::AudioCodec::Auto;
+    if (const auto choice = choice_of_format(format)) {
+        const media::MissingEncoders lacks = missing_from(missing);
+        if (const auto* video = std::get_if<media::VideoConvert>(&*choice)) {
+            codec = media::made_codec(video->format, codec, lacks);
+        } else if (const auto* audio = std::get_if<media::AudioConvert>(&*choice)) {
+            codec = media::made_codec(audio->format, codec, lacks);
         }
     }
-    return out;
+    return QString::fromUtf8(media::codec_key(codec));
 }
 
 } // namespace seventhslide::app

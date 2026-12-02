@@ -1666,6 +1666,9 @@ LibraryTab {
         objectName: "ConvertDialog"
         sourceComponent: ConvertDialog {
             id: convert
+            missingEncoders: root.session ? root.session.convert.missingEncoders : []
+            readingEncoders: root.session ? root.session.convert.readingEncoders : false
+            encodersError: root.session ? root.session.convert.encodersError : ""
             onConvertRequested: function (choice, replaceOriginal, name, outKind) {
                 // Sound made from a video goes to the folder Audio is showing.
                 const folder = outKind === "audio" && !root.isAudio ? root.session.media.audioFolderId

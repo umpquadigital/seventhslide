@@ -9,11 +9,14 @@ import SeventhSlide
 // frame rate; an audio file's format and bit rate; an image's format and
 // size. A video can become sound alone, which goes to Audio. Advanced holds
 // the codecs, and a sound's sample rate and channels; it offers only what the
-// format can hold. Then the new file's name, and whether it replaces the
-// original once it is done.
+// format can hold. Formats and codecs the ffmpeg found has no encoder for
+// (``missingEncoders``) are left out. Then the new file's name, and whether
+// it replaces the original once it is done.
 //
 // ``openFor`` opens it on the files picked; ``probe`` arrives when ffprobe
-// has read the first of them (``probing`` until then). Convert asks with
+// has read the first of them (``probing`` until then). Convert waits for that
+// and for ffmpeg's encoders (``readingEncoders``); then a choice they leave
+// out gives way to one that is offered. Convert asks with
 // ``convertRequested``: the choice as media::convert_choice_from_json reads
 // it, Replace original, the name (empty: from what changed), and what kind
 // of file it makes.
@@ -28,6 +31,11 @@ AppDialog {
     property var probe: ({})
     property bool probing: false
     property string probeError: ""
+    /// What ffmpeg lacks, whether it is still being asked, and why it could
+    /// not be: see ConvertController.
+    property list<string> missingEncoders: []
+    property bool readingEncoders: false
+    property string encodersError: ""
 
     // The choice.
     property string format: "mp4"
@@ -65,18 +73,26 @@ AppDialog {
     readonly property bool makesVideo: root.outKind === "video"
     readonly property bool makesAudio: root.outKind === "audio"
     readonly property bool keepsPicture: root.makesVideo && root.videoCodec === "copy"
+    /// The source is known to have no sound.
+    readonly property bool silent: root.single && !root.probing && root.probe.hasAudio === false
+    /// The codecs it is made with: ``auto`` for the format's own, and another
+    /// where that cannot be made and Automatic stands for it.
+    readonly property string madeVideoCodec: root.videoCodec === "auto"
+        ? ConvertText.automaticVideoCodec(root.format, root.missingEncoders) : root.videoCodec
+    readonly property string madeAudioCodec: root.audioCodec === "auto"
+        ? ConvertText.automaticAudioCodec(root.format, root.missingEncoders) : root.audioCodec
     readonly property var lossy: ["aac", "mp3", "opus", "vorbis"]
     /// The sound's bit rate matters: a lossy codec, chosen or the format's
     /// own.
     readonly property bool soundIsLossy: {
         if (root.makesAudio) {
-            if (root.audioCodec === "auto")
+            if (root.madeAudioCodec === "auto")
                 return ["mp3", "m4a", "ogg"].indexOf(root.format) >= 0
-            return root.lossy.indexOf(root.audioCodec) >= 0
+            return root.lossy.indexOf(root.madeAudioCodec) >= 0
         }
-        if (root.audioCodec === "auto")
+        if (root.madeAudioCodec === "auto")
             return root.format !== "mov"
-        return root.lossy.indexOf(root.audioCodec) >= 0
+        return root.lossy.indexOf(root.madeAudioCodec) >= 0
     }
 
     readonly property var choice: {
@@ -85,13 +101,43 @@ AppDialog {
             return { format: root.format, height: height, exactHeight: root.customSize }
         if (root.kind === "audio" || ["mp3", "m4a", "wav", "flac", "ogg"].indexOf(root.format) >= 0)
             return { format: root.format, bitrate: root.soundIsLossy ? root.bitrate : 0,
-                     codec: root.audioCodec, sampleRate: root.sampleRate,
+                     codec: root.madeAudioCodec, sampleRate: root.sampleRate,
                      channels: root.channels }
         return { format: root.format, height: root.keepsPicture ? 0 : height,
                  exactHeight: root.customSize && !root.keepsPicture, quality: root.quality,
-                 fps: root.keepsPicture ? 0 : root.fps, videoCodec: root.videoCodec,
-                 audioCodec: root.audioCodec, audioBitrate: root.soundIsLossy ? root.bitrate : 0 }
+                 fps: root.keepsPicture ? 0 : root.fps, videoCodec: root.madeVideoCodec,
+                 audioCodec: root.madeAudioCodec, audioBitrate: root.soundIsLossy ? root.bitrate : 0 }
     }
+
+    /// Both answers are in: the menus hold only what can be made.
+    readonly property bool settled: !root.probing && !root.readingEncoders
+    readonly property bool choiceOffered: root.isOffered()
+    /// Why nothing can be converted; empty when something can, or before it
+    /// is known.
+    readonly property string refusal: {
+        // One file's card says why it could not be read.
+        if (!root.settled || (root.single && root.probeError.length))
+            return ""
+        if (root.encodersError.length)
+            return root.encodersError
+        if (!root.probeError.length && !root.formatOptions().length)
+            return qsTr("The ffmpeg on this computer has no encoder for any format this can be made into.")
+        return ""
+    }
+    /// What Automatic stands for, where it is not the format's usual codec.
+    readonly property string automaticNote: {
+        const notes = []
+        if (root.makesVideo && root.videoCodec === "auto" && root.madeVideoCodec !== "auto")
+            notes.push(qsTr("Video codec: %1").arg(root.codecLabels[root.madeVideoCodec]))
+        if ((root.makesAudio || (root.makesVideo && !root.silent))
+                && root.audioCodec === "auto" && root.madeAudioCodec !== "auto")
+            notes.push((root.makesVideo ? qsTr("Audio codec: %1") : qsTr("Codec: %1"))
+                       .arg(root.codecLabels[root.madeAudioCodec]))
+        return notes.join(" · ")
+    }
+
+    onMissingEncodersChanged: root.settle()
+    onReadingEncodersChanged: root.settle()
 
     /// The new file's extension, and the name the choices give it.
     readonly property string extension: ConvertText.extension(root.kind, root.choice)
@@ -154,15 +200,46 @@ AppDialog {
         root.probe = probe || ({})
         root.probeError = error || ""
         root.probing = false
+        root.settle()
     }
 
-    /// A new format: codecs it cannot hold go back to its own.
+    function videoCodecs(format) {
+        return ConvertText.videoCodecs(format, root.missingEncoders)
+    }
+    function audioCodecs(format) {
+        return ConvertText.audioCodecs(format, root.missingEncoders)
+    }
+
+    /// A new format: codecs it cannot hold, or that cannot be made, go back
+    /// to its own.
     function setFormat(f) {
+        const codecFor = (codecs, codec) => codecs.indexOf(codec) >= 0 ? codec
+                                           : codecs.length ? codecs[0] : "auto"
         root.format = f
-        if (ConvertText.videoCodecs(f).indexOf(root.videoCodec) < 0)
-            root.videoCodec = "auto"
-        if (ConvertText.audioCodecs(f).indexOf(root.audioCodec) < 0)
-            root.audioCodec = "auto"
+        root.videoCodec = codecFor(root.videoCodecs(f), root.videoCodec)
+        root.audioCodec = codecFor(root.audioCodecs(f), root.audioCodec)
+    }
+
+    /// The choice is one the menus hold.
+    function isOffered() {
+        if (!root.formatOptions().some(o => o.value === root.format))
+            return false
+        if (root.kind === "image")
+            return true
+        return root.audioCodecs(root.format).indexOf(root.audioCodec) >= 0
+            && (!root.makesVideo || root.videoCodecs(root.format).indexOf(root.videoCodec) >= 0)
+    }
+
+    /// Once it is known what can be made, a choice that cannot be gives way
+    /// to the first that can. It reads the answers themselves: what is bound
+    /// to them may not have followed when one changes.
+    function settle() {
+        if (root.probing || root.readingEncoders || root.isOffered())
+            return
+        const formats = root.formatOptions()
+        if (formats.length)
+            root.setFormat(formats.some(o => o.value === root.format) ? root.format
+                                                                      : formats[0].value)
     }
 
     /// An even number, as video codecs want sizes.
@@ -221,10 +298,10 @@ AppDialog {
     }
 
     function formatOptions() {
-        const out = [...ConvertText.formats(root.kind)]
+        const out = [...ConvertText.formats(root.kind, root.missingEncoders, root.silent)]
         // Sound alone, to Audio - when there is sound to keep.
         if (root.kind === "video" && (!root.single || root.probing || !!root.probe.hasAudio))
-            out.push(...ConvertText.formats("audio"))
+            out.push(...ConvertText.formats("audio", root.missingEncoders))
         return out
     }
 
@@ -252,8 +329,13 @@ AppDialog {
         flac: qsTr("FLAC"), pcm: qsTr("PCM, uncompressed"), alac: qsTr("ALAC, lossless")
     })
 
-    function codecOptions(keys) {
-        return keys.map(k => ({ value: k, label: root.codecLabels[k] || k }))
+    /// ``automatic`` is what Automatic stands for, named where it is not the
+    /// format's own.
+    function codecOptions(keys, automatic) {
+        return keys.map(k => ({ value: k,
+                                label: k === "auto" && automatic !== "auto"
+                                       ? qsTr("Automatic (%1)").arg(root.codecLabels[automatic])
+                                       : root.codecLabels[k] || k }))
     }
 
     title: {
@@ -267,7 +349,8 @@ AppDialog {
     cardWidth: 480
     danger: false
     acceptLabel: qsTr("Convert")
-    acceptEnabled: !root.probing && !root.probeError.length && root.extension.length > 0
+    acceptEnabled: root.settled && !root.probeError.length && !root.refusal.length
+                   && root.choiceOffered && root.extension.length > 0
                    && (!root.single || root.shownName.trim().length > 0)
                    && (!root.customSize || root.customHeight >= 16)
     onAccepted: root.convertRequested(root.choice, root.replaceOriginal && root.sameKind,
@@ -460,6 +543,17 @@ AppDialog {
         }
     }
 
+    // What ffmpeg can make: being asked, or why there is nothing to convert to.
+    Text {
+        Layout.fillWidth: true
+        visible: text.length > 0
+        text: root.refusal.length ? root.refusal
+              : root.readingEncoders && !root.probing ? qsTr("Checking what ffmpeg can make…") : ""
+        color: root.refusal.length ? Style.textDanger : Style.textCaption
+        font.pixelSize: Style.fontSmall
+        wrapMode: Text.Wrap
+    }
+
     GroupList {
         Layout.fillWidth: true
 
@@ -514,12 +608,17 @@ AppDialog {
                 }
             }
         }
-        SettingRow {
-            label: qsTr("Format")
-            OptionField {
-                options: root.formatOptions()
-                value: root.format
-                onPicked: v => root.setFormat(v)
+        GroupRow {
+            FormRow {
+                Layout.fillWidth: true
+                label: qsTr("Format")
+                hint: root.automaticNote
+                OptionField {
+                    enabled: !root.refusal.length
+                    options: root.formatOptions()
+                    value: root.format
+                    onPicked: v => root.setFormat(v)
+                }
             }
         }
         SettingRow {
@@ -564,7 +663,9 @@ AppDialog {
             visible: root.advanced && root.makesVideo
             label: qsTr("Video codec")
             OptionField {
-                options: root.codecOptions(ConvertText.videoCodecs(root.format))
+                options: root.codecOptions(root.videoCodecs(root.format),
+                                           ConvertText.automaticVideoCodec(root.format,
+                                                                           root.missingEncoders))
                 value: root.videoCodec
                 onPicked: function (v) {
                     root.videoCodec = v
@@ -580,7 +681,9 @@ AppDialog {
             visible: root.advanced && root.kind !== "image"
             label: root.makesVideo ? qsTr("Audio codec") : qsTr("Codec")
             OptionField {
-                options: root.codecOptions(ConvertText.audioCodecs(root.format))
+                options: root.codecOptions(root.audioCodecs(root.format),
+                                           ConvertText.automaticAudioCodec(root.format,
+                                                                           root.missingEncoders))
                 value: root.audioCodec
                 onPicked: v => root.audioCodec = v
             }
