@@ -451,6 +451,34 @@ TEST_CASE("A video or an audio file a service plays is not deleted, and the refu
     CHECK(facade.media_repo()->get_file(MediaKind::Video, "clip.mp4").has_value());
 }
 
+TEST_CASE("A media folder whose files cannot be taken out is not deleted either",
+          "[app][media-browser]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    using seventhslide::db::MediaKind;
+    auto* repo = facade.media_repo();
+    repo->upsert_file(MediaKind::Video, "clip.mp4", "Clip");
+    const auto folder = repo->folders(MediaKind::Video).create("Clips");
+    const auto inner = repo->folders(MediaKind::Video).create("Inner", folder);
+    (void)repo->add_folder_item(MediaKind::Video, inner, "clip.mp4");
+    facade.refresh_library();
+
+    // The library will not let the file's row go (busy, or the disk full).
+    facade.open_library().database()->exec(
+        "CREATE TEMP TRIGGER refuse BEFORE DELETE ON video_files "
+        "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    auto* videos = facade.media()->library(MediaKindQml::Video);
+    CHECK_FALSE(videos->deleteFolder(static_cast<qint64>(folder)).isEmpty());
+
+    // Nothing went: the folders, the file's place in them, and the file.
+    CHECK(repo->folders(MediaKind::Video).children(std::nullopt).size() == 1);
+    CHECK(repo->list_folder_tree_filenames(MediaKind::Video, folder)
+          == std::vector<std::string>{"clip.mp4"});
+    CHECK(repo->get_file(MediaKind::Video, "clip.mp4").has_value());
+}
+
 TEST_CASE("SessionFacade media search omits non-matching rows and parent", "[app][media-browser]")
 {
     seventhslide::test::ensure_qt_application();
