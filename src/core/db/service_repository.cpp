@@ -44,22 +44,6 @@ QString now_iso()
     return QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
 }
 
-QString normalize_service_iso(std::string_view iso)
-{
-    const auto text = sql_text(iso).trimmed();
-    QDateTime dt = QDateTime::fromString(text, QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
-    if (!dt.isValid()) {
-        dt = QDateTime::fromString(text, Qt::ISODate);
-    }
-    if (!dt.isValid()) {
-        dt = QDateTime::fromString(text, QStringLiteral("yyyy-MM-dd HH:mm:ss"));
-    }
-    if (!dt.isValid()) {
-        throw std::runtime_error("Invalid date/time");
-    }
-    return dt.toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
-}
-
 // The service columns service_from_row reads, in its order.
 constexpr QLatin1StringView k_service_columns{
     "id, name, theme_map, tags, created_at, service_at, audio_fades"};
@@ -83,6 +67,25 @@ model::Service service_from_row(QSqlQuery& q)
 }
 
 }  // namespace
+
+std::optional<std::string> service_at_from_text(std::string_view text)
+{
+    const auto trimmed = sql_text(text).trimmed();
+    if (trimmed.isEmpty()) {
+        return std::string();
+    }
+    QDateTime dt = QDateTime::fromString(trimmed, QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
+    if (!dt.isValid()) {
+        dt = QDateTime::fromString(trimmed, Qt::ISODate);
+    }
+    if (!dt.isValid()) {
+        dt = QDateTime::fromString(trimmed, QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+    }
+    if (!dt.isValid()) {
+        return std::nullopt;
+    }
+    return dt.toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss")).toStdString();
+}
 
 nlohmann::json song_to_service_snapshot(const model::Song& song, bool user_modified)
 {
@@ -108,9 +111,13 @@ void ServiceRepository::rename_service(std::int64_t id, std::string_view name)
 
 void ServiceRepository::set_service_at(std::int64_t id, std::string_view iso)
 {
+    const auto at = service_at_from_text(iso);
+    if (!at) {
+        throw std::runtime_error("Invalid date/time");
+    }
     // Empty: the service has no date.
-    const QVariant stamp = util::trim_view(iso).empty() ? QVariant(QMetaType(QMetaType::QString))
-                                                        : QVariant(normalize_service_iso(iso));
+    const QVariant stamp = at->empty() ? QVariant(QMetaType(QMetaType::QString))
+                                       : QVariant(QString::fromStdString(*at));
     exec(db_, QStringLiteral("UPDATE services SET service_at = ? WHERE id = ?"),
          {stamp, static_cast<qint64>(id)}, "set service_at");
 }

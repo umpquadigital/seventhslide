@@ -59,8 +59,8 @@ QtObject {
                  overlap_ms: shown("overlap_ms"), on_play_pause: onPlayPause }
     }
 
-    /// The fades typed, as numbers: only those set, as setServiceAudioFades
-    /// takes them.
+    /// The fades typed, as numbers: only those set, as updateService takes
+    /// its ``audioFades``.
     function fadesSet() {
         const out = {}
         for (const key of ["fade_in_ms", "fade_out_ms", "overlap_ms"]) {
@@ -203,8 +203,8 @@ QtObject {
         return Qt.locale().toString(new Date(2000, 0, 1, h, min), Locale.ShortFormat)
     }
 
-    /// When the service is held, as setServiceDateTime takes it: "" for no
-    /// date, midnight for a date with no time.
+    /// When the service is held, as updateService takes its ``at``: "" for
+    /// no date, midnight for a date with no time.
     function scheduleIso(date, time) {
         return date.length ? date + "T" + (time.length ? time : "00:00") + ":00" : ""
     }
@@ -228,37 +228,36 @@ QtObject {
         state.draftTags = next
     }
 
-    /// Keep what changed on service ``id`` through ``library``. "" when kept;
-    /// otherwise why not (a date or time that is not one is refused before
-    /// anything is kept).
-    function save(library, id) {
+    /// What changed, as ``library.updateService`` takes it: only the fields
+    /// that differ from those opened. ``{error}`` instead when a date or time
+    /// typed is not one, so nothing is kept.
+    function change() {
         if (state.draftDate === null) {
             const parts = [state.draftDay, state.draftMonth, state.draftYear]
             if (parts.some(function (p) { return !String(p).trim().length }))
-                return qsTr("Type the service’s day, month and year, or leave all three empty.")
+                return { error: qsTr("Type the service’s day, month and year, or leave all three empty.") }
             const typed = state.dateOrder.split("").map(function (c) {
                 return state.tidyDatePart(c, state.datePart(c))
             })
-            return qsTr("“%1” is not a date.").arg(typed.join(state.dateSeparator))
+            return { error: qsTr("“%1” is not a date.").arg(typed.join(state.dateSeparator)) }
         }
         // The time as it opened is the locale's label of the stored one, which
         // the parser need not read ("오전 11:00"): left as it was, it is that.
         const time = state.draftTimeText === state.saved.timeLabel ? (state.saved.time || "")
                                                                    : state.parseTime(state.draftTimeText)
         if (state.draftDate.length && time === null)
-            return qsTr("“%1” is not a time. Try %2.").arg(state.draftTimeText.trim())
-                                                      .arg(state.timeExample(19, 0))
-        let err = ""
+            return { error: qsTr("“%1” is not a time. Try %2.").arg(state.draftTimeText.trim())
+                                                               .arg(state.timeExample(19, 0)) }
+        const out = {}
         if (state.draftName.trim() !== state.saved.name)
-            err = library.renameService(id, state.draftName)
+            out.name = state.draftName
         const iso = state.scheduleIso(state.draftDate, time || "")
-        if (!err.length && iso !== state.scheduleIso(state.saved.date, state.saved.time))
-            err = library.setServiceDateTime(id, iso)
-        if (!err.length && JSON.stringify(state.draftTags) !== JSON.stringify(state.saved.tags))
-            err = library.setServiceTags(id, state.draftTags)
-        if (!err.length
-                && !state.sameFades(state.fadesSet(), state.saved.audioFades))
-            err = library.setServiceAudioFades(id, state.fadesSet())
-        return err
+        if (iso !== state.scheduleIso(state.saved.date, state.saved.time))
+            out.at = iso
+        if (JSON.stringify(state.draftTags) !== JSON.stringify(state.saved.tags))
+            out.tags = state.draftTags
+        if (!state.sameFades(state.fadesSet(), state.saved.audioFades))
+            out.audioFades = state.fadesSet()
+        return out
     }
 }

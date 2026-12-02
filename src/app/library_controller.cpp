@@ -1303,24 +1303,92 @@ try {
     return -1;
 }
 
-QString LibraryController::renameService(qint64 service_id, const QString& name)
+QString LibraryController::updateService(qint64 service_id, const QVariantMap& change)
 try {
-    if (!service_repo_) {
+    if (!service_repo_ || db_ == nullptr) {
         return refusal::no_library();
     }
     if (service_id < 0) {
         return refusal::service_gone();
     }
-    const auto trimmed = name.trimmed();
-    if (trimmed.isEmpty()) {
-        return refusal::name_required();
+    if (change.isEmpty()) {
+        return {};  // nothing to keep: no write, and no wait for one
     }
-    service_repo_->rename_service(service_id,
-                                  trimmed.toStdString());
+    const auto has = [&change](const char* key) { return change.contains(QLatin1String(key)); };
+    const auto value = [&change](const char* key) { return change.value(QLatin1String(key)); };
+    std::optional<QString> name;
+    if (has("name")) {
+        name = value("name").toString().trimmed();
+        if (name->isEmpty()) {
+            return refusal::name_required();
+        }
+    }
+    std::optional<std::string> at;
+    if (has("at")) {
+        const auto text = value("at").toString();
+        at = db::service_at_from_text(text.toStdString());
+        if (!at) {
+            return tr("“%1” is not a date and time.").arg(text.trimmed());
+        }
+    }
+    std::optional<std::vector<std::string>> tags;
+    if (has("tags")) {
+        tags.emplace();
+        for (const auto& tag : value("tags").toStringList()) {
+            tags->push_back(tag.toStdString());
+        }
+    }
+    std::optional<nlohmann::json> fades;
+    if (has("audioFades")) {
+        fades = model::set_audio_fades(to_json(value("audioFades")));
+    }
+    std::optional<theme::OutputThemeMap> themes;
+    if (has("themeMap")) {
+        const auto map = value("themeMap");
+        themes = map.isValid() && !map.isNull() ? theme::service_themes_from_json(to_json(map))
+                                                : theme::OutputThemeMap{};
+    }
+
+    {
+        // Looked for with the library held for writing: one another
+        // connection deletes meanwhile is not saved to as if it were there.
+        db::Transaction tx(*db_);
+        if (!service_repo_->get_service(service_id)) {
+            return refusal::service_gone();
+        }
+        if (name) {
+            service_repo_->rename_service(service_id, name->toStdString());
+        }
+        if (at) {
+            service_repo_->set_service_at(service_id, *at);
+        }
+        if (tags) {
+            service_repo_->set_service_tags(service_id, *tags);
+        }
+        if (fades) {
+            service_repo_->set_service_audio_fades(service_id, *fades);
+        }
+        if (themes) {
+            service_repo_->set_service_theme_map(service_id, themes->to_json());
+        }
+        tx.commit();
+    }
+
     if (session_.service_id() && *session_.service_id() == service_id) {
-        set_open_service_name(trimmed);
+        if (name) {
+            set_open_service_name(*name);
+        }
+        if (fades) {
+            session_.set_service_audio_fades(*fades);
+        }
+        if (themes) {
+            session_.set_service_themes(std::move(*themes));
+            emit liveChanged(true);
+        }
     }
-    refresh_services();
+    if (name || at || tags) {
+        refresh_services();
+    }
     return {};
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
@@ -1381,32 +1449,6 @@ try {
     return {};
 }
 
-QString LibraryController::setServiceThemeMap(qint64 service_id, const QVariant& theme_map)
-try {
-    if (!service_repo_) {
-        return refusal::no_library();
-    }
-    if (service_id < 0) {
-        return refusal::service_gone();
-    }
-    const auto svc = service_repo_->get_service(service_id);
-    if (!svc) {
-        return refusal::service_gone();
-    }
-    auto themes = theme_map.isValid() && !theme_map.isNull()
-                      ? theme::service_themes_from_json(to_json(theme_map))
-                      : theme::OutputThemeMap{};
-    service_repo_->set_service_theme_map(service_id, themes.to_json());
-    if (session_.service_id()
-        && *session_.service_id() == service_id) {
-        session_.set_service_themes(std::move(themes));
-        emit liveChanged(true);
-    }
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
 QString LibraryController::deleteService(qint64 service_id)
 try {
     if (!service_repo_) {
@@ -1423,61 +1465,6 @@ try {
     refresh_services();
     if (was_open) {
         open_rundown(std::nullopt, nlohmann::json::object(), {});
-    }
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
-QString LibraryController::setServiceDateTime(qint64 service_id, const QString& iso)
-try {
-    if (!service_repo_) {
-        return refusal::no_library();
-    }
-    if (service_id < 0) {
-        return refusal::service_gone();
-    }
-    service_repo_->set_service_at(service_id,
-                                  iso.toStdString());
-    refresh_services();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
-QString LibraryController::setServiceTags(qint64 service_id, const QStringList& tags)
-try {
-    if (!service_repo_) {
-        return refusal::no_library();
-    }
-    if (service_id < 0 || !service_repo_->get_service(service_id)) {
-        return refusal::service_gone();
-    }
-    std::vector<std::string> list;
-    list.reserve(static_cast<std::size_t>(tags.size()));
-    for (const auto& t : tags) {
-        list.push_back(t.toStdString());
-    }
-    service_repo_->set_service_tags(service_id, list);
-    refresh_services();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
-}
-
-QString LibraryController::setServiceAudioFades(qint64 service_id, const QVariantMap& fades)
-try {
-    if (!service_repo_) {
-        return refusal::no_library();
-    }
-    if (service_id < 0 || !service_repo_->get_service(service_id)) {
-        return refusal::service_gone();
-    }
-    const nlohmann::json given = to_json(QVariant(fades));
-    const auto set = model::set_audio_fades(given);
-    service_repo_->set_service_audio_fades(service_id, set);
-    if (session_.service_id() == service_id) {
-        session_.set_service_audio_fades(set);
     }
     return {};
 } catch (const std::exception& ex) {

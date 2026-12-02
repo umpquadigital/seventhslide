@@ -135,23 +135,19 @@ public:
     /// (as it does one to open it).
     Q_INVOKABLE qint64 createService(const QString& name);
 
-    Q_INVOKABLE QString renameService(qint64 service_id, const QString& name);
+    /// Change service ``service_id``: ``change`` holds any of ``name`` (not
+    /// blank), ``at`` (when it is held, local ``yyyy-MM-ddTHH:mm:ss``; "" for
+    /// no date), ``tags`` (tidied, without repeats), ``audioFades`` (any of
+    /// fade_in_ms, fade_out_ms and overlap_ms, in ms, each clamped; one it
+    /// leaves out follows each output's own) and ``themeMap`` (per-output
+    /// theme overrides, ``{outputId: {text?, bg?}}``; ``{}`` for none). All
+    /// of it is checked first and kept in one step, so a refusal or a failure
+    /// keeps none of it. The open service's name, fades and themes take
+    /// effect at once. Empty = ok.
+    Q_INVOKABLE QString updateService(qint64 service_id, const QVariantMap& change);
 
     /// Delete service (and items). Empty = ok. Clears session if it was open.
     Q_INVOKABLE QString deleteService(qint64 service_id);
-
-    /// Set when the service is held (local ISO ``yyyy-MM-ddTHH:mm:ss``; "" for
-    /// no date). Empty = ok.
-    Q_INVOKABLE QString setServiceDateTime(qint64 service_id, const QString& iso);
-
-    /// Replace the service's tags (tidied, without repeats). Empty = ok.
-    Q_INVOKABLE QString setServiceTags(qint64 service_id, const QStringList& tags);
-
-    /// The audio fades the service sets for its audio: ``fades`` holds any of
-    /// fade_in_ms, fade_out_ms and overlap_ms (ms, each clamped); a field it
-    /// does not hold follows each output's own. The open service's take
-    /// effect at once. Empty = ok.
-    Q_INVOKABLE QString setServiceAudioFades(qint64 service_id, const QVariantMap& fades);
 
     /// Service ``service_id``'s details, for Service Settings: ``{name, date,
     /// time, timeLabel, tags, audioFades}`` (``date`` ``yyyy-MM-dd`` and
@@ -166,10 +162,6 @@ public:
 
     /// Per-output service theme overrides (``{outputId: {text?, bg?}}``). Empty map if missing.
     Q_INVOKABLE QVariantMap getServiceThemeMap(qint64 service_id);
-
-    /// Replace service theme overrides. ``{}`` clears them. Empty return = ok.
-    /// Reloads the open service so live slides pick up the new map.
-    Q_INVOKABLE QString setServiceThemeMap(qint64 service_id, const QVariant& theme_map);
 
     /// ``at_index`` < 0 appends (toolbar Add); >= 0 inserts at that service order.
     Q_INVOKABLE bool addSongToService(qint64 song_id, int at_index = -1);

@@ -796,7 +796,8 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
 
     // Service library: rename and delete only
     case Command::RenameService:
-        return from_error(library->renameService(qi(a, "serviceId"), qs(a, "name")));
+        return from_error(
+            library->updateService(qi(a, "serviceId"), {{QStringLiteral("name"), qs(a, "name")}}));
     case Command::DeleteService:
         return from_error(library->deleteService(qi(a, "serviceId")));
 

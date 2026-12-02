@@ -799,11 +799,11 @@ TEST_CASE("Bridge: service_list lists tags and services, and narrows to a tag",
     auto* library = facade.library();
     const qint64 easter = library->createService(QStringLiteral("Easter"));
     const qint64 vespers = library->createService(QStringLiteral("Vespers"));
-    REQUIRE(library->setServiceDateTime(easter, QStringLiteral("2026-04-05T11:00:00")).isEmpty());
-    REQUIRE(library->setServiceDateTime(vespers, QStringLiteral("2026-03-07T17:30:00")).isEmpty());
-    REQUIRE(library->setServiceTags(easter, {QStringLiteral("Spring"), QStringLiteral("Holidays")})
+    REQUIRE(library->updateService(easter, {{QStringLiteral("at"), QStringLiteral("2026-04-05T11:00:00")}}).isEmpty());
+    REQUIRE(library->updateService(vespers, {{QStringLiteral("at"), QStringLiteral("2026-03-07T17:30:00")}}).isEmpty());
+    REQUIRE(library->updateService(easter, {{QStringLiteral("tags"), QStringList{QStringLiteral("Spring"), QStringLiteral("Holidays")}}})
                 .isEmpty());
-    REQUIRE(library->setServiceTags(vespers, {QStringLiteral("Youth")}).isEmpty());
+    REQUIRE(library->updateService(vespers, {{QStringLiteral("tags"), QStringList{QStringLiteral("Youth")}}}).isEmpty());
     REQUIRE(facade.openServiceId() == vespers);
 
     // Every tag in use, by name; every service, newest first.
@@ -833,7 +833,7 @@ TEST_CASE("Bridge: service_list search finds services by name or tag, anywhere",
     auto* library = facade.library();
     const qint64 easter = library->createService(QStringLiteral("Easter"));
     REQUIRE(library->createService(QStringLiteral("Christmas")) > 0);
-    REQUIRE(library->setServiceTags(easter, {QStringLiteral("Spring")}).isEmpty());
+    REQUIRE(library->updateService(easter, {{QStringLiteral("tags"), QStringList{QStringLiteral("Spring")}}}).isEmpty());
 
     const nlohmann::json by_name = bridge.service_list("", "easter");
     CHECK(service_names(by_name) == std::vector<std::string>{"Easter"});

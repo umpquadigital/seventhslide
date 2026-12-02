@@ -979,7 +979,7 @@ TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]
 
     REQUIRE(facade.library()->createService(QStringLiteral("Evening")) == -1);
     REQUIRE_FALSE(facade.library()->openService(service_id));
-    REQUIRE_FALSE(facade.library()->renameService(service_id, QStringLiteral("Renamed")).isEmpty());
+    REQUIRE_FALSE(facade.library()->updateService(service_id, {{QStringLiteral("name"), QStringLiteral("Renamed")}}).isEmpty());
 }
 
 TEST_CASE("A library that fails to open leaves nothing of itself attached", "[app][library]")
@@ -1098,7 +1098,7 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
     {
         // One that hands its error back for the dialog to show.
         facade.open_library().database()->exec("DROP TABLE services");
-        const auto error = facade.library()->renameService(1, QStringLiteral("Renamed"));
+        const auto error = facade.library()->updateService(1, {{QStringLiteral("name"), QStringLiteral("Renamed")}});
         CHECK(error == QStringLiteral("The library could not do that."));
         CHECK(errors.empty());
     }

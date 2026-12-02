@@ -461,7 +461,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     CHECK(thumbs->cached(key, size) == drawn);
 
     // A new name draws the same; a new row, or an edited theme, does not.
-    REQUIRE(library->renameService(service, QStringLiteral("Evening Vespers")).isEmpty());
+    REQUIRE(library->updateService(service, {{QStringLiteral("name"), QStringLiteral("Evening Vespers")}}).isEmpty());
     CHECK(thumbs->thumbUrl(service) == url);
     REQUIRE(library->addSongToService(song_id, 0));
     const QString moved = thumbs->thumbUrl(service);

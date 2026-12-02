@@ -92,15 +92,19 @@ Item {
             root.close()
     }
 
+    /// Keep every change, in one step: a refusal keeps none of them.
     function save() {
         if (!root.session || root.serviceId < 0)
             return
-        const library = root.session.library
-        let err = general.save(library, root.serviceId)
-        if (err.length)
+        const change = general.change()
+        if (change.error !== undefined) {
             root.tab = "general"
-        else
-            err = library.setServiceThemeMap(root.serviceId, root.themeMap)
+            root.errorText = change.error
+            return
+        }
+        if (JSON.stringify(root.themeMap) !== root.loadedThemeMap)
+            change.themeMap = root.themeMap
+        const err = root.session.library.updateService(root.serviceId, change)
         if (err.length) {
             root.errorText = err
             return

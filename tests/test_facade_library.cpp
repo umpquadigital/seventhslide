@@ -422,9 +422,9 @@ TEST_CASE("LibraryController runs on a database and a session", "[app][library]"
 
         // Renaming to the name it already has announces nothing.
         changed.clear();
-        CHECK(library.renameService(svc, QStringLiteral(" Easter Sunday ")).isEmpty());
+        CHECK(library.updateService(svc, {{QStringLiteral("name"), QStringLiteral(" Easter Sunday ")}}).isEmpty());
         CHECK(changed.count() == 0);
-        CHECK(library.renameService(svc, QStringLiteral("Easter Day")).isEmpty());
+        CHECK(library.updateService(svc, {{QStringLiteral("name"), QStringLiteral("Easter Day")}}).isEmpty());
         CHECK(library.openServiceName() == QStringLiteral("Easter Day"));
         CHECK(changed.count() == 1);
     }
@@ -1254,7 +1254,7 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
     theme_map.insert(QStringLiteral("Lower"), in_category(QStringLiteral("song"), lower));
     theme_map.insert(QStringLiteral("Empty"), QVariantMap{});  // dropped
 
-    REQUIRE(facade.library()->setServiceThemeMap(service_id, theme_map).isEmpty());
+    REQUIRE(facade.library()->updateService(service_id, {{QStringLiteral("themeMap"), theme_map}}).isEmpty());
 
     const auto loaded = facade.library()->getServiceThemeMap(service_id);
     REQUIRE(loaded.value(QStringLiteral("Main"))
@@ -1272,11 +1272,11 @@ TEST_CASE("SessionFacade service-level themeMap round-trip", "[app][service_sett
             == QStringLiteral("svc-bg"));
     REQUIRE_FALSE(loaded.contains(QStringLiteral("Empty")));
 
-    REQUIRE(facade.library()->setServiceThemeMap(service_id, QVariantMap{}).isEmpty());
+    REQUIRE(facade.library()->updateService(service_id, {{QStringLiteral("themeMap"), QVariantMap{}}}).isEmpty());
     REQUIRE(facade.library()->getServiceThemeMap(service_id).isEmpty());
 
-    REQUIRE(facade.library()->setServiceThemeMap(-1, theme_map) == refusal::service_gone());
-    REQUIRE(facade.library()->setServiceThemeMap(99999, theme_map) == refusal::service_gone());
+    REQUIRE(facade.library()->updateService(-1, {{QStringLiteral("themeMap"), theme_map}}) == refusal::service_gone());
+    REQUIRE(facade.library()->updateService(99999, {{QStringLiteral("themeMap"), theme_map}}) == refusal::service_gone());
 }
 
 TEST_CASE("SessionFacade round-trips the title-slide switch", "[app][title]")
@@ -1688,28 +1688,77 @@ TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][servic
     CHECK(role(sid, seventhslide::app::ServiceListModel::ServiceAtRole).toString()
           == role(sid, seventhslide::app::ServiceListModel::CreatedAtRole).toString());
 
-    REQUIRE(library->renameService(sid, QStringLiteral("Worship AM")).isEmpty());
+    REQUIRE(library->updateService(sid, {{QStringLiteral("name"), QStringLiteral("Worship AM")}}).isEmpty());
     CHECK(role(sid, seventhslide::app::ServiceListModel::NameRole).toString()
           == QStringLiteral("Worship AM"));
 
-    REQUIRE(library->setServiceTags(sid, {QStringLiteral("Communion"), QStringLiteral(" communion "),
-                                          QStringLiteral("Youth")})
+    REQUIRE(library
+                ->updateService(sid, {{QStringLiteral("tags"),
+                                       QStringList{QStringLiteral("Communion"),
+                                                   QStringLiteral(" communion "),
+                                                   QStringLiteral("Youth")}}})
                 .isEmpty());
     CHECK(role(sid, seventhslide::app::ServiceListModel::TagsRole).toStringList()
           == QStringList({QStringLiteral("Communion"), QStringLiteral("Youth")}));
-    CHECK(library->setServiceTags(-1, {}) == refusal::service_gone());
+    CHECK(library->updateService(-1, {{QStringLiteral("tags"), QStringList{}}}) == refusal::service_gone());
 
-    REQUIRE(library->setServiceDateTime(sid, QStringLiteral("2026-08-17T09:30:00")).isEmpty());
+    REQUIRE(library->updateService(sid, {{QStringLiteral("at"), QStringLiteral("2026-08-17T09:30:00")}}).isEmpty());
     CHECK(role(sid, seventhslide::app::ServiceListModel::ServiceAtRole).toString()
           == QStringLiteral("2026-08-17T09:30:00"));
-    REQUIRE_FALSE(library->setServiceDateTime(sid, QStringLiteral("nope")).isEmpty());
-    REQUIRE(library->setServiceDateTime(sid, QString()).isEmpty());
+    REQUIRE_FALSE(library->updateService(sid, {{QStringLiteral("at"), QStringLiteral("nope")}}).isEmpty());
+    REQUIRE(library->updateService(sid, {{QStringLiteral("at"), QString()}}).isEmpty());
     CHECK(role(sid, seventhslide::app::ServiceListModel::ServiceAtRole).toString().isEmpty());
 
     REQUIRE(library->deleteService(sid).isEmpty());
     CHECK(facade.openServiceId() < 0);
     CHECK(list->rowCount() == 0);
     CHECK(library->deleteService(sid) == refusal::service_gone());
+}
+
+TEST_CASE("A change to a service is kept whole or not at all", "[app][services]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* library = facade.library();
+    const auto sid = library->createService(QStringLiteral("Sunday"));
+    REQUIRE(sid > 0);
+    const auto stored = [&] { return *facade.service_repo()->get_service(sid); };
+    const QVariantMap theme_map{{QStringLiteral("out-main"), QVariantMap{}}};
+
+    // A field refused: nothing is kept, the fields before it included.
+    CHECK_FALSE(library
+                    ->updateService(sid, {{QStringLiteral("tags"), QStringList{QStringLiteral("Spring")}},
+                                          {QStringLiteral("name"), QStringLiteral("  ")}})
+                    .isEmpty());
+    CHECK_FALSE(library
+                    ->updateService(sid, {{QStringLiteral("name"), QStringLiteral("Easter")},
+                                          {QStringLiteral("at"), QStringLiteral("soon")}})
+                    .isEmpty());
+    CHECK(stored().name == "Sunday");
+    CHECK(stored().tags.empty());
+
+    // A write that fails part-way (the disk full as the themes are written).
+    facade.open_library().database()->exec(
+        "CREATE TEMP TRIGGER refuse BEFORE UPDATE OF theme_map ON services "
+        "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+    CHECK_FALSE(library
+                    ->updateService(sid, {{QStringLiteral("name"), QStringLiteral("Easter")},
+                                          {QStringLiteral("tags"), QStringList{QStringLiteral("Spring")}},
+                                          {QStringLiteral("themeMap"), theme_map}})
+                    .isEmpty());
+    CHECK(stored().name == "Sunday");
+    CHECK(stored().tags.empty());
+    CHECK(library->openServiceName() == QStringLiteral("Sunday"));
+
+    // Without the themes, the rest is kept, in one step.
+    CHECK(library
+              ->updateService(sid, {{QStringLiteral("name"), QStringLiteral("Easter")},
+                                    {QStringLiteral("tags"), QStringList{QStringLiteral("Spring")}}})
+              .isEmpty());
+    CHECK(stored().name == "Easter");
+    CHECK(stored().tags == std::vector<std::string>{"Spring"});
+    CHECK(library->openServiceName() == QStringLiteral("Easter"));
 }
 
 // A stored service item with a field of the wrong type used to throw
@@ -1757,8 +1806,8 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
     auto* library = facade.library();
     CHECK(library->deleteSong(-1) == refusal::song_gone());
     CHECK(library->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
-    CHECK(library->renameService(-1, QStringLiteral("Easter")) == refusal::service_gone());
-    CHECK(library->setServiceTags(-1, {}) == refusal::service_gone());
+    CHECK(library->updateService(-1, {{QStringLiteral("name"), QStringLiteral("Easter")}}) == refusal::service_gone());
+    CHECK(library->updateService(-1, {{QStringLiteral("tags"), QStringList{}}}) == refusal::service_gone());
     CHECK(library->updateServiceSongItem(-1, {}, {}, {}, {}) == refusal::service_item_gone());
     CHECK(facade.freeformLibrary()->deleteFolder(-1) == refusal::folder_gone());
     CHECK(facade.media()->library(MediaKindQml::Image)->deleteFolder(-1)
