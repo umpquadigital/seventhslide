@@ -7,6 +7,12 @@ FetchContent_Declare(
     URL      https://github.com/catchorg/Catch2/archive/914aeecfe23b1e16af6ea675a4fb5dbd5a5b8d0a.tar.gz
     URL_HASH SHA256=c908764a47cb641815e402ba190d0b69286f809a904a99b66005b5a492779627
 )
+# Catch2 handles no POSIX signal: a test stopped (SIGTERM) or crashing just
+# ends, as ctest then says. Catch2's handler writes its report from inside the
+# signal, allocating: one that came while a thread was in malloc waited for
+# that thread's own lock for ever, so a test stopped with its ctest (a time
+# limit, a kill) stayed running for hours instead of ending.
+set(CATCH_CONFIG_NO_POSIX_SIGNALS ON)
 FetchContent_MakeAvailable(Catch2)
 
 # Key presses in UI tests go through QTest so they reach window shortcuts the
