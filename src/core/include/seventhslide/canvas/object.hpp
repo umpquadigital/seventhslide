@@ -204,7 +204,7 @@ void resize_object_json(nlohmann::json& obj, geom::CanvasSize from, geom::Canvas
                                                                      std::string_view name,
                                                                      double value) noexcept;
 
-/// ``degrees`` turned into ``[0, 360)``; 0 when it is not finite.
+/// ``degrees`` turned into ``[0, 360)``, never -0; 0 when it is not finite.
 [[nodiscard]] double normalized_rotation(double degrees) noexcept;
 
 /// The stored form. Keys stored objects have always had keep their names; a

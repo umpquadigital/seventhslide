@@ -257,9 +257,10 @@ template <class List>
 /// How ``list_set_geometries`` stores coordinates.
 
 /// Write geometry for many objects in one pass. Missing ids are skipped; a
-/// locked target fails the whole call before anything is written. Sizes never
-/// drop below 8 px, and places and sizes stay within ``k_max_reach``, as a
-/// stored object's are read.
+/// locked target, or a geometry that is not all numbers, fails the whole call
+/// before anything is written. Sizes never drop below 8 px, places and sizes
+/// stay within ``k_max_reach``, as a stored object's are read, and a rotation
+/// is kept within one turn (``normalized_rotation``).
 template <class List>
 [[nodiscard]] EditResult list_set_geometries(List& list,
                                              const std::vector<ObjectGeometry>& geometries,
@@ -272,6 +273,10 @@ template <class List>
     targets.reserve(geometries.size());
     bool any = false;
     for (const auto& g : geometries) {
+        if (!std::isfinite(g.x) || !std::isfinite(g.y) || !std::isfinite(g.w)
+            || !std::isfinite(g.h) || !std::isfinite(g.rotation)) {
+            return EditResult::fail("geometry is not a number");
+        }
         Object* found = nullptr;
         for (auto& item : list) {
             auto& obj = object_of(item);
@@ -302,7 +307,7 @@ template <class List>
         obj->y = within_reach(unit(g.y), -k_max_reach);
         obj->w = within_reach(unit(g.w), 8.0);
         obj->h = within_reach(unit(g.h), 8.0);
-        obj->rotation = g.rotation;
+        obj->rotation = normalized_rotation(g.rotation);
         if (g.has_flip) {
             obj->flip_h = g.flip_h;
             obj->flip_v = g.flip_v;

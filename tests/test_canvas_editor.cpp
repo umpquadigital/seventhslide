@@ -12,7 +12,9 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -191,6 +193,48 @@ TEMPLATE_TEST_CASE("flip is one undo step, alignment included", "[canvas_editor]
     REQUIRE(t.ed.undo());
     CHECK_FALSE(t.object(id).flip_h);
     CHECK(t.object(id).text_align == "left");
+}
+
+TEMPLATE_TEST_CASE("a rotation is kept within one turn, flipped or set", "[canvas_editor]",
+                   ThemeEditor, FreeformEditor)
+{
+    TestType t;
+    REQUIRE(t.add());
+    const auto id = t.ids().front();
+    t.ed.select(id);
+
+    // Upright, flipped: 0, not -0.
+    REQUIRE(t.ed.flip_selected(seventhslide::canvas::FlipAxis::Horizontal));
+    CHECK(t.object(id).rotation == 0.0);
+    CHECK_FALSE(std::signbit(t.object(id).rotation));
+
+    REQUIRE(t.ed.set_geometry(id, 10, 20, 100, 50, 30));
+    REQUIRE(t.ed.flip_selected(seventhslide::canvas::FlipAxis::Horizontal));
+    CHECK(t.object(id).rotation == Approx(330));
+    REQUIRE(t.ed.flip_selected(seventhslide::canvas::FlipAxis::Vertical));
+    CHECK(t.object(id).rotation == Approx(30));
+
+    REQUIRE(t.ed.set_geometry(id, 10, 20, 100, 50, -90));
+    CHECK(t.object(id).rotation == Approx(270));
+    REQUIRE(t.ed.set_geometry(id, 10, 20, 100, 50, 720));
+    CHECK(t.object(id).rotation == 0.0);
+}
+
+TEMPLATE_TEST_CASE("a geometry that is not all numbers is refused and changes nothing",
+                   "[canvas_editor]", ThemeEditor, FreeformEditor)
+{
+    TestType t;
+    REQUIRE(t.add());
+    const auto id = t.ids().front();
+    REQUIRE(t.ed.set_geometry(id, 10, 20, 100, 50, 0));
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    CHECK_FALSE(t.ed.set_geometry(id, nan, 20, 100, 50, 0));
+    CHECK_FALSE(t.ed.set_geometry(id, 10, 20, inf, 50, 0));
+    CHECK_FALSE(t.ed.set_geometry(id, 10, 20, 100, 50, nan));
+    CHECK(t.object(id).x == Approx(10));
+    CHECK(t.object(id).w == Approx(100));
+    CHECK(t.object(id).rotation == 0.0);
 }
 
 TEMPLATE_TEST_CASE("a reorder with nowhere to go succeeds without a step", "[canvas_editor]",
