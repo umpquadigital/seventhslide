@@ -529,6 +529,8 @@ private:
     void on_asset_upload_finished(qint64 request_id, const QString& error);
     /// ``url`` (empty: none) into the draft's ``slot``.
     void put_asset_slot(const QString& slot, const QString& url);
+    /// A theme-wide edit applied as every edit is; a refusal is reported.
+    void commit(const freeform::EditResult& result);
     /// Paint the draft again, still leaving out the box being typed into.
     void repaint_draft();
 
@@ -695,16 +697,11 @@ private:
     BackgroundThemeCopier* bg_copier_ = nullptr;
     MediaController* media_ = nullptr;
 
-    // A theme: where it lives, what it holds beside its elements.
+    // A theme: where it lives, and the context shown. What it holds (its
+    // elements, style, name and tags) is theme_editor_'s design.
     QString theme_output_;
     QString theme_kind_;
     QString theme_id_;
-    QString theme_name_;
-    QStringList theme_tags_;
-    /// The style keys that are not the element model (behaviour, the
-    /// background fill and fades), as the draft has them.
-    nlohmann::json theme_style_ = nlohmann::json::object();
-    bool theme_dirty_ = false;
     std::string theme_context_ = "song";
     int revision_ = 0;
 

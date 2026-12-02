@@ -731,6 +731,10 @@ The editor is built in layers. From the document up:
   - An edit of the current slide alone (or of a theme's context) goes through
     `commit_here`, so its undo step covers that slide, not the whole
     document. Anything that writes elsewhere uses `commit`.
+  - The theme editor's document is the whole theme (`theme::Design`: its
+    elements, style, name and tags), so every edit of a theme, of a setting
+    or of an element, is a step of its one history. A background theme is
+    edited the same way, with no elements.
 - Each property is one row of one table (`freeform/object_properties.cpp`,
   which the theme's table builds on). A row has a name, a writer that refuses
   values it cannot take, and a value read back as it paints. For a number
