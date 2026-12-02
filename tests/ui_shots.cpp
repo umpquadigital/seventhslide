@@ -2983,7 +2983,7 @@ std::vector<Scene> scenes()
                          facade.serviceItems()->index(0, 0),
                          seventhslide::app::ServiceItemModel::ItemIdRole);
                      call(song, "openItem", id);
-                     set(song, "tab", QStringLiteral("themes"));
+                     call(seventhslide::test::qml_object(song, "SongEditState"), "addThemeChip");
                      QObject* map = nullptr;
                      for (QObject* o : song->findChildren<QObject*>()) {
                          if (QByteArray(o->metaObject()->className()).startsWith("ThemeMapEditor_QMLTYPE"))
