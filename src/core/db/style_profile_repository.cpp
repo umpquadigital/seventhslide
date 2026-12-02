@@ -60,7 +60,7 @@ std::vector<model::StyleProfile> StyleProfileRepository::list_summaries()
 {
     const auto sql = QStringLiteral(
         "SELECT id, name, sort_order FROM style_profiles "
-        "ORDER BY sort_order ASC, id ASC");
+        "ORDER BY sort_order ASC, uid ASC");
     auto q = exec(db_, sql, {}, "list style profiles");
     std::vector<model::StyleProfile> out;
     while (q.next()) {

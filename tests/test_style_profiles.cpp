@@ -246,6 +246,34 @@ TEST_CASE("StyleProfileService ensure_seeded repairs stale id without apply", "[
     REQUIRE(outputs[0].category_defaults["song"]["theme"] == "keep_me");
 }
 
+TEST_CASE("Style profiles with the same number list in the order every computer has alike",
+          "[theme][db]")
+{
+    // Two computers that each added a profile apart give both the same
+    // number, and each has its own first by local id. The uid settles it.
+    Database db = open_db();
+    StyleProfileRepository profiles(db);
+    SongRepository songs(db);
+    ConfigRepository config(db);
+    const auto first = profiles.create("Here first", nlohmann::json::object());
+    const auto second = profiles.create("Arrived later", nlohmann::json::object());
+    db.exec("UPDATE style_profiles SET sort_order = 0");
+    db.exec("UPDATE style_profiles SET uid = 'ffff' WHERE id = " + std::to_string(first));
+    db.exec("UPDATE style_profiles SET uid = '0000' WHERE id = " + std::to_string(second));
+
+    const auto listed = profiles.list_summaries();
+    REQUIRE(listed.size() == 2);
+    CHECK(listed[0].id == second);
+    CHECK(listed[1].id == first);
+
+    // A stale active profile is repaired to the same one everywhere.
+    std::vector<OutputConfig> outputs;
+    config.set_setting(k_active_profile_setting, 99999);
+    StyleProfileService svc(profiles, songs, config, outputs);
+    svc.ensure_seeded();
+    CHECK(svc.active_profile_id() == second);
+}
+
 TEST_CASE("normalize_profile_data fills missing keys", "[theme]")
 {
     const auto n = normalize_profile_data(nlohmann::json::object());
