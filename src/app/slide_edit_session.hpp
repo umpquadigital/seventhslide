@@ -166,7 +166,8 @@ public:
     /// In-canvas typing committed: markup plus the box's B/I/U.
     Q_INVOKABLE QString setText(const QString& object_id, const QString& text, bool bold,
                                 bool italic, bool underline);
-    /// Whole-box run style (B/I/U, size, colour, family) on the selection.
+    /// Whole-box run style (B/I/U, size, colour, family) on a text theme's
+    /// selection; refused elsewhere.
     Q_INVOKABLE QString applyTextAttrs(const QVariantMap& attrs);
     /// ``type``: cut | fade | fade_through_black.
     Q_INVOKABLE QString setTransition(const QString& type, int duration_ms);
