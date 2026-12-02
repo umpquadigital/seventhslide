@@ -240,6 +240,72 @@ TEST_CASE("AutoAdvance: stop_at_dividers halts at a section break", "[session][R
     REQUIRE(session.advancing_stack_ids().empty());
 }
 
+TEST_CASE("AutoAdvance: loop, run-through and stop-at-dividers in every combination",
+          "[session][R2.5]")
+{
+    // [X, divider, A, B, divider, C] with A selected: A and B are a section
+    // that is neither the first nor the last, so a loop within the section
+    // (back to A) differs from a loop over the rundown (back to X).
+    struct Case {
+        bool loop;
+        bool through;
+        bool stop_at_dividers;
+        std::vector<int> rows;  // the rundown rows it goes live on, in order, from A
+        bool stops;             // it runs out and switches itself off
+    };
+    const std::vector<Case> cases{
+        {false, false, false, {2}, true},
+        {true, false, false, {2}, false},
+        {false, true, false, {2, 3, 5}, true},
+        {true, true, false, {2, 3, 5, 0, 2}, false},
+        {false, false, true, {2}, true},
+        {true, false, true, {2}, false},
+        {false, true, true, {2, 3}, true},
+        {true, true, true, {2, 3, 2, 3}, false},
+    };
+    for (const auto& c : cases) {
+        INFO("loop " << c.loop << ", through " << c.through << ", stop at dividers "
+                     << c.stop_at_dividers);
+        ApproxTextMeasurer measurer;
+        Session session = make_session(measurer);
+        const std::string id = focused(session);
+        session.open_service(1, {},
+                             {song_item(10, "X"), divider_item(11, "Welcome"), song_item(12, "A"),
+                              song_item(13, "B"), divider_item(14, "Sermon"), song_item(15, "C")});
+        REQUIRE(session.select_service_item(2));
+
+        AutoAdvanceState state;
+        state.enabled = true;
+        state.loop = c.loop;
+        state.through = c.through;
+        state.stop_at_dividers = c.stop_at_dividers;
+        session.set_auto_advance(id, state);
+
+        std::vector<int> rows{session.service_item_index()};
+        bool stopped = false;
+        bool wrapped = false;
+        for (int i = 0; i < 40 && rows.size() < c.rows.size() + 1; ++i) {
+            const auto tick = session.tick_auto_advance(id);
+            if (tick.exhausted) {
+                stopped = true;
+                break;
+            }
+            if (tick.changed_item) {
+                rows.push_back(session.service_item_index());
+            } else if (i > 0 && session.focused_stack().program.player().line_cursor() == 0) {
+                wrapped = true;
+            }
+        }
+        rows.resize(std::min(rows.size(), c.rows.size()));
+        CHECK(rows == c.rows);
+        CHECK(stopped == c.stops);
+        CHECK(session.auto_advance(id).enabled == !c.stops);
+        if (c.loop && !c.through) {
+            CHECK(wrapped);  // round the item again
+        }
+    }
+}
+
 TEST_CASE("AutoAdvance: pruning forgets stacks that no longer exist", "[session][R2.5]")
 {
     ApproxTextMeasurer measurer;
