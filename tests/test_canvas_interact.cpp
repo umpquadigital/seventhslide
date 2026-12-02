@@ -207,6 +207,30 @@ TEST_CASE("snap_rect moves only the edges a handle holds", "[canvas][interact]")
     CHECK(pinched.rect.w == Approx(20));
 }
 
+TEST_CASE("A west or north edge snapped at the minimum size keeps the opposite edge",
+          "[canvas][interact]")
+{
+    const CanvasSize canvas{1920, 1080};
+    // At its narrowest and shortest: right edge 140, bottom edge 130. The
+    // guides are within the snap distance of the west and north edges, but
+    // inside the box's minimum size.
+    const Rect box{"b", 100, 100, 40, 30};
+    const Limits limits{.min_w = 40, .min_h = 30};
+    const AxisTargets targets{{105}, {104}};
+
+    const auto west = snap_rect(box, Handle::W, targets, canvas, true, limits);
+    CHECK(west.rect.x + west.rect.w == Approx(140));
+    CHECK(west.rect.w == Approx(40));
+
+    const auto north = snap_rect(box, Handle::N, targets, canvas, true, limits);
+    CHECK(north.rect.y + north.rect.h == Approx(130));
+    CHECK(north.rect.h == Approx(30));
+
+    const auto corner = snap_rect(box, Handle::NW, targets, canvas, true, limits);
+    CHECK(corner.rect.x + corner.rect.w == Approx(140));
+    CHECK(corner.rect.y + corner.rect.h == Approx(130));
+}
+
 TEST_CASE("nearest_snap prefers the first equally close target", "[canvas][interact]")
 {
     REQUIRE(*nearest_snap(10, {0, 10, 20}, 5) == Approx(10));
