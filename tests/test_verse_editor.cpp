@@ -302,6 +302,28 @@ TEST_CASE("verse editor toggles style and chords", "[app][verse_editor]")
     REQUIRE(out.contains(QStringLiteral("[---][---]")));
 }
 
+// A chord set on a word changes only the word's chord: its bold, font and
+// the rest stay as they were, whatever the text before it looks like.
+TEST_CASE("A chord set on a word leaves the word's formatting as it was", "[app][verse_editor]")
+{
+    seventhslide::test::ensure_qt_application();
+    QTextDocument doc;
+    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    load_verse_document(&doc, QStringLiteral("Amazing <b><font=Georgia>grace</font></b>"),
+                        QStringLiteral("Slide break"));
+    set_verse_chord(&doc, 8, 13, QStringLiteral("G"));
+    REQUIRE(verse_document_markup(&doc)
+            == QStringLiteral("Amazing <font=Georgia><b>[G]grace</b></font>"));
+    set_verse_chord(&doc, 8, 13, QString());
+    REQUIRE(verse_document_markup(&doc)
+            == QStringLiteral("Amazing <font=Georgia><b>grace</b></font>"));
+
+    // A word whose runs differ keeps each run's own formatting.
+    load_verse_document(&doc, QStringLiteral("gr<b>ace</b>"), QStringLiteral("Slide break"));
+    set_verse_chord(&doc, 0, 5, QStringLiteral("C"));
+    REQUIRE(verse_document_markup(&doc) == QStringLiteral("[C]gr<b>ace</b>"));
+}
+
 // A slide break put inside a line with its own paragraph settings leaves them
 // on the text either side of it, and the break has none.
 TEST_CASE("A slide break inside a line keeps the line's paragraph settings", "[app][verse_editor]")

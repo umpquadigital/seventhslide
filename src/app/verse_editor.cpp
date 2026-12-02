@@ -739,11 +739,12 @@ void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chor
             ++pos;
             continue;
         }
-        QTextCharFormat fmt = cursor.charFormat();
+        // Only the chord changes: each run keeps the rest of its format.
+        QTextCharFormat fmt;
         apply_chord(fmt, name);
         cursor.setPosition(pos);
         cursor.setPosition(run_end, QTextCursor::KeepAnchor);
-        cursor.setCharFormat(fmt);
+        cursor.mergeCharFormat(fmt);
         pos = run_end;
     }
     cursor.endEditBlock();
