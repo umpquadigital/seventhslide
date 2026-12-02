@@ -957,28 +957,28 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     click(ui.window(), centre_of(tagButton));
     QTest::qWait(30);
     REQUIRE(menu->property("visible").toBool());
-    QObject* tagSearch = menu->findChild<QObject*>(QStringLiteral("serviceTagSearch"));
+    QObject* tagSearch = menu->findChild<QObject*>(QStringLiteral("tagMenuSearch"));
     REQUIRE(tagSearch != nullptr);
     CHECK(tagSearch->property("inputFocused").toBool());
     QTest::keyClick(ui.window(), Qt::Key_Z);
     QTest::keyClick(ui.window(), Qt::Key_Z);
     QTest::qWait(30);
-    CHECK(dialog->property("tagSearch").toString() == QStringLiteral("zz"));
+    CHECK(menu->property("search").toString() == QStringLiteral("zz"));
     CHECK(visible_text_under(content, QStringLiteral("Easter")) == nullptr);
     CHECK(visible_text_under(content, QStringLiteral("No tags match")) != nullptr);
     // Escape closes the menu, and its search goes with it; the window stays.
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     QTest::qWait(30);
     CHECK_FALSE(menu->property("visible").toBool());
-    CHECK(dialog->property("tagSearch").toString().isEmpty());
+    CHECK(menu->property("search").toString().isEmpty());
     CHECK(dialog->property("open").toBool());
 
     // A tag picked narrows the page and leaves the list for a chip under
     // the search, the menu staying open for another; the service picked
     // hidden, the first shown is picked in its place.
-    auto* chips = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("serviceTagChips")));
+    auto* chips = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuChips")));
     REQUIRE(chips != nullptr);
-    auto* tagList = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("serviceTagList")));
+    auto* tagList = qobject_cast<QQuickItem*>(menu->findChild<QObject*>(QStringLiteral("tagMenuList")));
     REQUIRE(tagList != nullptr);
     click(ui.window(), centre_of(tagButton));
     QTest::qWait(30);
@@ -1022,28 +1022,26 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
         QTest::keyClick(ui.window(), key);
     }
     QTest::qWait(30);
-    CHECK(dialog->property("tagCursor").toInt() == 0);
+    CHECK(menu->property("cursor").toInt() == 0);
     QTest::keyClick(ui.window(), Qt::Key_Return);
     QTest::qWait(30);
     CHECK(state->property("filterTags").toStringList() == QStringList{QStringLiteral("Easter")});
-    CHECK(dialog->property("tagSearch").toString().isEmpty());
+    CHECK(menu->property("search").toString().isEmpty());
     CHECK(menu->property("visible").toBool());
     CHECK(dialog->property("open").toBool());
-    // Nothing left to step onto; Clear drops every chip.
+    // Nothing left to step onto. The chips have no Clear: each drops by its ×.
     QTest::keyClick(ui.window(), Qt::Key_Down);
-    CHECK(dialog->property("tagCursor").toInt() == -1);
-    QQuickItem* clear = visible_text_under(chips, QStringLiteral("Clear"));
-    REQUIRE(clear != nullptr);
-    click(ui.window(), centre_of(clear));
+    CHECK(menu->property("cursor").toInt() == -1);
+    CHECK(visible_text_under(chips, QStringLiteral("Clear")) == nullptr);
+    call(state, "clearTags");
     QTest::qWait(30);
-    CHECK(state->property("filterTags").toStringList().isEmpty());
     CHECK(menu->property("visible").toBool());
     QTest::keyClick(ui.window(), Qt::Key_Down);
-    CHECK(dialog->property("tagCursor").toInt() == 0);
+    CHECK(menu->property("cursor").toInt() == 0);
     QTest::keyClick(ui.window(), Qt::Key_Return);
     QTest::qWait(30);
     CHECK(state->property("filterTags").toStringList() == QStringList{QStringLiteral("Easter")});
-    CHECK(dialog->property("tagCursor").toInt() == -1);
+    CHECK(menu->property("cursor").toInt() == -1);
     call(state, "clearTags");
     QTest::keyClick(ui.window(), Qt::Key_Escape);
     QTest::qWait(30);
