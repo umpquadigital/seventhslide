@@ -2,6 +2,8 @@
 // by session.exporter and imported into another by session.freeformImport,
 // whose outputs have other ids and sizes.
 
+#include <catch2/generators/catch_generators.hpp>
+
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
 #include "session_facade_fixture.hpp"
@@ -23,15 +25,19 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/session/still_frames.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/static_media.hpp>
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 
 #include <QBuffer>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QTest>
+#include <QThread>
 #include <QUrl>
 
 #include <algorithm>
@@ -323,6 +329,88 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     const auto again = wait_for_import(import, import.importRead({{QStringLiteral("items"), QVariantList{0}},
                                                                   {QStringLiteral("mapping"), QStringList{"dst-uhd", ""}}}));
     CHECK_FALSE(again.value(QStringLiteral("ok")).toBool());
+}
+
+TEST_CASE("Items that share a picture each have it before the import commits", "[freeform-files][app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir out;
+    const seventhslide::test::TempDir from_root;
+    const seventhslide::test::TempDir to_root;
+    const auto picture = png_bytes(Qt::red);
+
+    SessionFacade from;
+    REQUIRE(from.open_memory_database());
+    from.set_media_root(from_root.path);
+    from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
+    write_file(from_root.path / "images" / "aaa.png", picture);
+    from.media_repo()->upsert_file(MediaKind::Image, "aaa.png", "Sunrise");
+    auto* repo = from.freeformLibrary()->repo();
+    QVariantList ids;
+    for (const char* name : {"Welcome", "Notices", "Offering"}) {
+        model::FreeformItem item;
+        item.name = name;
+        item.document = sample_document(name, {"src-main"}, "aaa.png", "Sans").to_json();
+        ids.push_back(QVariant::fromValue<qint64>(repo->create_item(item)));
+    }
+    auto& exporter = *from.exporter();
+    const auto exported = wait_for_export(
+        exporter, exporter.exportFreeformFile(ids, {}, url_of(out.path / "Shared")));
+    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+
+    SessionFacade to;
+    REQUIRE(to.open_memory_database());
+    to.set_media_root(to_root.path);
+    to.set_outputs({output(to, "dst-main", "Main", 1920, 1080)});
+    auto& import = *to.freeformImport();
+    const bool linked = GENERATE(true, false);
+    INFO((linked ? "linked" : "copied, as where there are no links"));
+    if (!linked) {
+        import.copy_instead_of_linking_for_test();
+    }
+    REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(out.path / "Shared.ssfb")))
+                      .contains(QStringLiteral("error")));
+
+    const auto staging = to_root.path / std::string(model::k_freeform_media_subdir);
+    const auto staged = [&] {
+        int count = 0;
+        std::error_code ec;
+        for (const auto& entry : fs::directory_iterator(staging, ec)) {
+            count += entry.path().filename().string().starts_with(
+                seventhslide::library::k_staging_prefix) ? 1 : 0;
+        }
+        return count;
+    };
+    const auto id = import.importRead({{QStringLiteral("items"), QVariantList{0, 1, 2}},
+                                       {QStringLiteral("mapping"), QStringList{"dst-main"}}});
+    // The commit runs on this thread, which waits here without running it:
+    // what each item is given, the worker has made.
+    QElapsedTimer waited;
+    waited.start();
+    while (staged() < 3 && waited.elapsed() < 30000) {
+        QThread::msleep(10);
+    }
+    CHECK(staged() == 3);
+
+    const auto result = wait_for_import(import, id);
+    INFO(result.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    CHECK(staged() == 0);
+    std::vector<fs::path> files;
+    for (const auto& item : to.freeformLibrary()->repo()->list_items()) {
+        const auto doc = ff::load_document(item.document, item.name);
+        REQUIRE(doc);
+        const auto own = ff::own_media_of(doc->decks[0].slides[0].objects[0].filename);
+        REQUIRE(own);
+        CHECK(own->owner == item.uid);
+        files.push_back(ff::own_media_path(to_root.path, *own));
+        CHECK(read_file(files.back()) == picture);
+    }
+    REQUIRE(files.size() == 3);
+    if (!linked) {
+        CHECK_FALSE(fs::equivalent(files[0], files[1]));
+        CHECK_FALSE(fs::equivalent(files[1], files[2]));
+    }
 }
 
 TEST_CASE("A viewer's library takes no import, and a file that is not one is refused", "[freeform-files][app]")
