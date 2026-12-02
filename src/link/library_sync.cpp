@@ -908,27 +908,21 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
     starting_over_ = true;
     debounce_.stop();
     ++running_;
-    std::map<std::string, sync::Progress> progress;
-    {
-        const std::lock_guard lock(mutex_);
-        progress = progress_;
-    }
     QMetaObject::invokeMethod(context_, [this, work = work_.get(), machine = std::move(machine),
-                                         progress = std::move(progress), done = std::move(done)] {
+                                         done = std::move(done)] {
         StartedOver out;
         try {
             if (!work->engine || !work->joined) {
                 throw std::runtime_error("The library's database is not open.");
             }
-            // The snapshot a sync goes by as the others' library, and no other.
-            const auto newest = work->engine->newest_attested(work->members_heard(progress));
+            // The snapshot a sync goes by as the others' library.
+            const auto newest = work->engine->newest_snapshot();
             if (!newest) {
-                throw std::runtime_error("No snapshot of the library here is borne out by what else is known yet; "
-                                         "it is taken once one is.");
+                throw std::runtime_error("No snapshot of the library is here yet; it is taken once one is.");
             }
             // Whole here, before anything is written: index and parts.
             const auto index = sync::snapshot_index_from_json(
-                sync::unseal(work->store.read_snapshot(newest->name), "A sync snapshot").body);
+                sync::unseal(work->store.read_snapshot(*newest), "A sync snapshot").body);
             if (!std::ranges::all_of(index.parts, [&](const auto& part) { return work->store.keep_part(part.sha256); })) {
                 throw std::runtime_error("The library's newest snapshot is not all here yet; it is taken once it is.");
             }
@@ -944,7 +938,7 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
             // writes none. Once it is written, this computer is that id here
             // (``SyncNode::hold``), and a library not taken stays apart until
             // it is (``SyncEngine::taken_as_another``).
-            const bool taken = work->engine->refresh(out.machine, newest->name, [&] {
+            const bool taken = work->engine->refresh(out.machine, *newest, [&] {
                 if (!resume) {
                     const auto of_mine = index.files.find(from);
                     auto moved = work->me;

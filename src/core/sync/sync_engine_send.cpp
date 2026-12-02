@@ -290,6 +290,7 @@ void SyncEngine::send_changes(SyncResult& result)
         file.sequence = sequence;
         file.counter = version.counter;
         file.seen = applied;
+        file.stamp = stamp_file(key_, library, machine_, sequence);
         // The file's bytes as written, counted as it fills: each entry adds
         // itself and a comma.
         const std::size_t label = signed_head + change_file_to_json(file).dump().size();
@@ -482,7 +483,7 @@ void SyncEngine::send_changes(SyncResult& result)
         }
         if (sending) {
             book_.set_last_sent(sequence);
-            book_.set_applied(machine_, sequence);
+            book_.set_applied(machine_, sequence, file.stamp);
             book_.set_counter(version.counter);
         }
         // A mark goes once what it marks is read, unless it was edited since

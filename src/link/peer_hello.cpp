@@ -6,6 +6,7 @@
 #include "peer_internal.hpp"
 
 #include "seventhslide/link/tls.hpp"
+#include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
 
@@ -13,6 +14,28 @@
 #include <utility>
 
 namespace seventhslide::link {
+namespace {
+
+/// The machine id join entry ``entry`` adds; empty for what is not one.
+std::string joined_as(const std::string& entry)
+{
+    try {
+        return sync::unseal(entry, "A sync member list entry").body.value("machine", std::string());
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
+/// Whether the join entry adding ``machine`` for the computer with ``key``
+/// is turned away by ``list``: refused, or off the list, or its machine id
+/// another computer's there.
+bool join_turned_away(const sync::Members& list, const std::string& machine, const crypto::PublicKey& key)
+{
+    const auto* joined = list.find(machine);
+    return joined != nullptr ? joined->removed || joined->key != key : list.turned_away(machine);
+}
+
+}  // namespace
 
 void Peer::on_encrypted()
 {
@@ -75,7 +98,15 @@ sync::Members Peer::members(const SyncedLibrary& lib) const
 
 sync::Gate Peer::gate(const SyncedLibrary& lib)
 {
-    return sync::Gate(members(lib), lib.vouches.get());
+    auto list = members(lib);
+    // Until the list here is founded, the only founding let in is the one
+    // this computer's own invite names: none, without one.
+    std::optional<std::string> founding;
+    if (!list.founded()) {
+        const auto invite = sync::own_invite(*lib.store, lib.uid, lib.machine);
+        founding = invite ? invite->invite.founding : std::string();
+    }
+    return sync::Gate(std::move(list), lib.vouches.get(), std::move(founding));
 }
 
 bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
@@ -105,17 +136,143 @@ bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
         || list.invites_used.contains(invite->invite.id) || list.invites_withdrawn.contains(invite->invite.id)) {
         return false;
     }
-    invited_[lib.uid] = {invite->invite.id, invite->invite.role};
+    auto machine = joined_as(invite->entry);
+    if (join_turned_away(list, machine, *key_)) {
+        return false;
+    }
+    invited_[lib.uid] = {invite->invite.id, invite->invite.role, invite->admin, std::move(machine)};
     return true;
+}
+
+bool Peer::still_allowed(const SyncedLibrary& lib, const sync::Members& list) const
+{
+    // Its entries, and those this computer's join saw, may be on their way.
+    if (std::ranges::any_of(joining_, [&](const Joining& j) { return j.library == lib.uid; })
+        && (!list.founded() || list.on_list(me_.key.public_key()).empty()) && !list.turned_away(lib.machine)) {
+        return true;
+    }
+    if (!key_ || !list.founded()) {
+        return false;
+    }
+    if (!list.on_list(*key_).empty()) {
+        return true;
+    }
+    const auto invited = invited_.find(lib.uid);
+    if (invited == invited_.end()) {
+        return false;
+    }
+    // Signed with an admin key replaced since (a password changed), used,
+    // withdrawn, or its join refused (its machine id another computer's on
+    // the list counts as that): it lets no one in.
+    const auto& by = invited->second;
+    return by.admin == list.admin && !list.invites_used.contains(by.invite)
+           && !list.invites_withdrawn.contains(by.invite) && !join_turned_away(list, by.machine, *key_);
+}
+
+bool Peer::keep_sharing(const SyncedLibrary& lib)
+{
+    auto list = members(lib);
+    auto& checked = state_[lib.uid].heads_checked;
+    auto now = std::pair(list.heads, list.refused.size());
+    if (checked == now) {
+        return true;
+    }
+    checked = std::move(now);
+    if (still_allowed(lib, list)) {
+        if (key_ && !list.on_list(*key_).empty()) {
+            invited_.erase(lib.uid);  // what it may do is the list's to say now
+        }
+        return true;
+    }
+    qCDebug(lc_link).noquote() << QString::fromStdString(me_.machine) << "takes"
+                               << QString::fromStdString(lib.uid) << "back from"
+                               << QString::fromStdString(machine_);
+    std::erase_if(joining_, [&](const Joining& j) { return j.library == lib.uid; });
+    library_removed(lib.uid);
+    // What the ``have`` just sent said is here, and no more: the entry that
+    // took it off the list is among them.
+    std::map<std::string, std::int64_t> heads;
+    for (const auto& machine : lib.store->machines(sync::Numbered::Members)) {
+        if (const auto sequences = lib.store->sequences(sync::Numbered::Members, machine); !sequences.empty()) {
+            heads.emplace(machine, sequences.back());
+        }
+    }
+    const auto taking = ++take_backs_;
+    listed_only_.insert_or_assign(lib.uid, ListedOnly{std::move(heads), taking});
+    // Not while the link goes through its connections: what this one was
+    // fetching, another fetches.
+    QMetaObject::invokeMethod(
+        this,
+        [this, uid = lib.uid] {
+            if (!closed_) {
+                emit let_go(uid);
+            }
+        },
+        Qt::QueuedConnection);
+    // Not one taken back again since.
+    QTimer::singleShot(shared_.taken_back_ms, this, [this, uid = lib.uid, taking] {
+        contained([&] {
+            if (const auto it = listed_only_.find(uid); it != listed_only_.end() && it->second.taking == taking) {
+                end_listed_only(uid);
+            }
+        });
+    });
+    return false;
+}
+
+void Peer::take_listed_only(const SyncedLibrary& lib, const std::string& type, const json& message)
+{
+    const auto& heads = listed_only_.at(lib.uid).heads;
+    const auto taken_back_at = [&](const std::string& machine, std::int64_t n) {
+        const auto it = heads.find(machine);
+        return it != heads.end() && n <= it->second;
+    };
+    if (type == "want") {
+        json members = json::array();
+        for (const auto& entry : list_of(message, "members")) {
+            if (entry.is_array() && entry.size() == 2 && entry[0].is_string() && entry[1].is_number_integer()
+                && taken_back_at(entry[0].get<std::string>(), entry[1].get<std::int64_t>())) {
+                members.push_back(entry);
+            }
+        }
+        serve(lib, {{"library", lib.uid}, {"members", std::move(members)}});
+        return;
+    }
+    if (type != "have") {
+        return;
+    }
+    const auto have = read_have(message);
+    if (std::ranges::all_of(heads, [&](const auto& head) {
+            const auto there = have.members.find(head.first);
+            return there != have.members.end() && there->second >= head.second;
+        })) {
+        end_listed_only(lib.uid);
+    }
+}
+
+void Peer::end_listed_only(const std::string& uid)
+{
+    if (closed_ || listed_only_.erase(uid) == 0) {
+        return;
+    }
+    if (allowed_.empty() && joining_.empty() && listed_only_.empty()) {
+        close(QStringLiteral("The other computer may no longer share any library with this one"));
+    }
 }
 
 bool Peer::admit(const std::string& uid, const json& offered)
 {
     if (allowed_.contains(uid)) {
+        // Offered again with a join entry, by an invite pasted since: the
+        // invite it is let in by is that one now.
+        if (const auto* lib = library(uid); lib != nullptr && offered.contains("join")) {
+            (void)allowed(*lib, offered);
+        }
         return true;
     }
     if (const auto* lib = library(uid); lib != nullptr && allowed(*lib, offered)) {
         allowed_.insert(uid);
+        listed_only_.erase(uid);
         note_name(*lib);
         return true;
     }
@@ -164,7 +321,14 @@ void Peer::library_added(const std::string& uid)
         allowed_.insert(uid);
         offered_.insert(uid);
         note_name(*lib);
-        send({{"type", "offer"}, {"library", uid}, {"name", me_.computer}});
+        // Joined through this connection, with the join entry, as in a hello.
+        json offer{{"type", "offer"}, {"library", uid}, {"name", me_.computer}};
+        for (const auto& j : joining_) {
+            if (j.library == uid) {
+                offer["join"] = j.entry;
+            }
+        }
+        send(offer);
         send(have(*lib));
     });
 }
@@ -180,6 +344,7 @@ void Peer::library_removed(const std::string& uid)
     allowed_.erase(uid);
     offered_.erase(uid);
     invited_.erase(uid);
+    listed_only_.erase(uid);
     if (allowed_.empty()) {
         listed_name_.clear();
     }
@@ -201,6 +366,18 @@ void Peer::join(Joining joining)
         })) {
         return;
     }
+    // A library is joined by the entry under this computer's machine id in it
+    // now, not one it joined by before (another connection's, handed on).
+    // Offered already, it is offered again with it: the other end may no
+    // longer share it without (``keep_sharing``).
+    if (const auto* lib = library(joining.library); lib != nullptr && joined_as(joining.entry) != lib->machine
+        && std::ranges::any_of(joining_, [&](const Joining& j) {
+               return j.library == joining.library && joined_as(j.entry) == lib->machine;
+           })) {
+        return;
+    }
+    std::erase_if(joining_, [&](const Joining& j) { return j.library == joining.library; });
+    offered_.erase(joining.library);
     joining_.push_back(std::move(joining));
     // Before the hello it goes in the hello; once ready, in an offer.
     if (ready_ && !closed_ && !failing_) {

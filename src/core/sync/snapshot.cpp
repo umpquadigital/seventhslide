@@ -147,7 +147,7 @@ enum Kind : int { Records = 0, Held = 1, Media = 2 };
 constexpr std::array<const char*, 3> k_lists{"records", "held", "media"};
 
 /// A part with nothing in it: the most a part's frame adds to its entries.
-constexpr std::string_view k_empty_part = R"({"format":3,"records":[],"held":[],"media":[]})";
+constexpr std::string_view k_empty_part = R"({"format":4,"records":[],"held":[],"media":[]})";
 /// The largest entry a part takes: a record of ``db::k_largest_record`` (its
 /// document, as sending measures it) with its table, key and versions, so
 /// one that is sent is never refused here.
@@ -220,6 +220,20 @@ SnapshotIndex read_index_label(const json& j)
     s.computer = k_read.text(j, "computer");
     s.time = k_read.text(j, "time");
     s.files = files_of(k_read, j);
+    // Those of the computers it holds files of; whether each is one is the
+    // gate's to check.
+    const auto& stamps = k_read.member(j, "stamps");
+    if (!stamps.is_object()) {
+        k_read.malformed("stamps is not an object");
+    }
+    for (const auto& [machine, stamp] : stamps.items()) {
+        if (!stamp.is_string()) {
+            k_read.malformed("stamps holds something but stamps");
+        }
+        if (const auto n = s.files.find(machine); n != s.files.end() && n->second > 0) {
+            s.stamps.emplace(machine, stamp.get<std::string>());
+        }
+    }
     for (const auto& p : list(k_read, j, "parts")) {
         if (!p.is_object()) {
             k_read.malformed("a part is not an object");
@@ -320,7 +334,8 @@ json snapshot_index_to_json(const SnapshotIndex& s)
     }
     return json{{"format", s.format},     {"schema", s.schema},   {"library", s.library},
                 {"machine", s.machine},   {"computer", s.computer}, {"time", s.time},
-                {"counter", s.counter},   {"files", json(s.files)}, {"parts", std::move(parts)},
+                {"counter", s.counter},   {"files", json(s.files)}, {"stamps", json(s.stamps)},
+                {"parts", std::move(parts)},
                 {"records", s.records},   {"held", s.held},       {"media", s.media}};
 }
 
@@ -421,7 +436,7 @@ void PartWriter::add_entry(EntryPlace place, std::string_view name, const std::s
 void PartWriter::append(int kind, std::string_view text)
 {
     if (part_.empty()) {
-        part_ = R"({"format":3)";
+        part_ = R"({"format":4)";
         list_ = -1;
     }
     open_list(kind);

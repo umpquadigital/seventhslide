@@ -1,10 +1,12 @@
 #include "seventhslide/sync/change_file.hpp"
 
 #include "json_read.hpp"
+#include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <stdexcept>
+#include <string>
 
 namespace seventhslide::sync {
 namespace {
@@ -12,6 +14,13 @@ namespace {
 using nlohmann::json;
 
 const JsonRead k_read("A sync change file");
+
+/// What a change file's stamp signs.
+std::string stamp_text(std::string_view library, std::string_view machine, std::int64_t sequence)
+{
+    return "SeventhSlide change file\n" + std::string(library) + "\n" + std::string(machine) + "\n"
+           + std::to_string(sequence);
+}
 
 }  // namespace
 
@@ -128,6 +137,7 @@ json change_file_to_json(const ChangeFile& file)
                 {"machine", file.machine},   {"computer", file.computer},
                 {"time", file.time},         {"sequence", file.sequence},
                 {"counter", file.counter},   {"seen", std::move(seen)},
+                {"stamp", file.stamp},
                 {"media", std::move(media)}, {"changes", std::move(changes)}};
 }
 
@@ -163,6 +173,7 @@ ChangeFile read_label(const json& j)
         }
         file.seen.emplace(machine, sequence.get<std::int64_t>());
     }
+    file.stamp = k_read.text(j, "stamp");
     file.media = k_read.media(j);
     return file;
 }
@@ -195,6 +206,19 @@ ChangeFile change_file_from_json(const json& j)
 ChangeFile change_file_label(const json& j)
 {
     return k_read.whole(j, read_label);
+}
+
+std::string stamp_file(const crypto::SigningKey& key, std::string_view library, std::string_view machine,
+                       std::int64_t sequence)
+{
+    return crypto::to_base64(key.sign(stamp_text(library, machine, sequence)));
+}
+
+bool is_stamp(const crypto::PublicKey& key, std::string_view stamp, std::string_view library,
+              std::string_view machine, std::int64_t sequence)
+{
+    const auto signature = crypto::from_base64(stamp);
+    return signature && key.verify(stamp_text(library, machine, sequence), *signature);
 }
 
 }  // namespace seventhslide::sync

@@ -198,6 +198,12 @@ void Peer::library_changed(const std::string& uid)
         if (ready_ && allowed_.contains(uid)) {
             if (const auto* lib = library(uid)) {
                 send(have(*lib));
+                // The member list may have changed: one removed, or whose
+                // invite was withdrawn, is served no more. What is here was
+                // said first: a computer that left hears its leave came.
+                if (!keep_sharing(*lib)) {
+                    return;
+                }
             }
         }
         // A snapshot stored since may be newer than one waiting here.
@@ -407,7 +413,12 @@ void Peer::handle(const json& message)
         return;  // a message this version does not know: left alone
     }
     if (!allowed_.contains(uid)) {
-        return;  // not shared over this connection, or not yet
+        // Not shared over this connection, or not yet; or taken back, all but
+        // its member list.
+        if (const auto* lib = library(uid); lib != nullptr && listed_only_.contains(uid)) {
+            take_listed_only(*lib, type, message);
+        }
+        return;
     }
     const auto* lib = library(uid);
     if (lib == nullptr) {

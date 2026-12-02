@@ -185,7 +185,7 @@ void SyncEngine::apply_incoming(SyncResult& result)
                         book_.set_media_digest(digest);
                     }
                     apply_file(file);
-                    book_.set_applied(m, next);
+                    book_.set_applied(m, next, file.stamp);
                     book_.set_counter(std::max(book_.counter(), file.counter));
                     tx.commit();
                 });

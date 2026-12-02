@@ -198,7 +198,7 @@ void SyncEngine::join(std::string_view library_uid)
     // snapshot does not hold are replayed, and its next file comes after all.
     const auto own = snapshot.files[machine_];
     for (const auto& [machine, files] : snapshot.files) {
-        book_.set_applied(machine, files);
+        book_.set_applied(machine, files, snapshot.stamps[machine]);
     }
     const auto mine = store_.sequences(Numbered::Changes, machine_);
     book_.set_last_sent(std::max(own, mine.empty() ? std::int64_t{0} : mine.back()));
@@ -231,23 +231,9 @@ void SyncEngine::restore(const SnapshotName& name, const SnapshotIndex& index)
     records.finish();
 }
 
-std::optional<SyncEngine::Trusted> SyncEngine::newest_attested(const std::map<std::string, Progress>& heard)
+std::optional<SnapshotName> SyncEngine::behind()
 {
-    auto all = store_.snapshots();
-    std::ranges::sort(all, [](const SnapshotName& a, const SnapshotName& b) { return older(b, a); });
-    const auto applied = book_.applied();
-    for (const auto& name : all) {
-        if (const auto* label = newest_label(name);
-            label != nullptr && attested(store_, label->files, applied, heard)) {
-            return Trusted{name, label->files};
-        }
-    }
-    return std::nullopt;
-}
-
-std::optional<SnapshotName> SyncEngine::behind(const std::optional<SnapshotName>& of)
-{
-    const auto newest = of ? of : newest_snapshot();
+    const auto newest = newest_snapshot();
     if (!newest) {
         return std::nullopt;
     }
@@ -629,10 +615,11 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
     // From the snapshot on, as it holds them: the files after it, this
     // computer's own just sent among them, are applied next.
     for (const auto& [machine, n] : book_.applied()) {
-        book_.set_applied(machine, 0);
+        book_.set_applied(machine, 0, {});
     }
     for (const auto& [machine, n] : index->files) {
-        book_.set_applied(machine, n);
+        const auto stamp = index->stamps.find(machine);
+        book_.set_applied(machine, n, stamp != index->stamps.end() ? stamp->second : std::string());
     }
     book_.set_counter(std::max(book_.counter(), index->counter));
     // What is marked is what was unsent; and what is kept because something

@@ -14,7 +14,6 @@
 #include <seventhslide/server/server.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
-#include <seventhslide/sync/now_utc.hpp>
 #include <seventhslide/link/discovery.hpp>
 #include <seventhslide/link/frames.hpp>
 
@@ -38,11 +37,13 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
 #include <thread>
 #include <tuple>
+#include <vector>
 
 #if !defined(_WIN32)
 #include <sys/stat.h>
@@ -602,6 +603,7 @@ TEST_CASE("A server older than a computer keeps and passes on its files, and say
     newer.sequence = 2;
     newer.counter = 50;
     newer.seen = {{"church", 1}};
+    newer.stamp = seventhslide::sync::stamp_file(church.me.key, church.uid, "church", 2);
     auto body = seventhslide::sync::change_file_to_json(newer);
     body["changes"] = "in a shape only the newer SeventhSlide knows";
     church.store.write(Numbered::Changes, "church", 2,
@@ -629,6 +631,7 @@ TEST_CASE("A server older than a computer keeps and passes on its files, and say
     broken.machine = "church";
     broken.sequence = 3;
     broken.seen = {{"church", 2}};
+    broken.stamp = seventhslide::sync::stamp_file(church.me.key, church.uid, "church", 3);
     auto broken_body = seventhslide::sync::change_file_to_json(broken);
     broken_body["changes"] = "not a list";
     church.store.write(Numbered::Changes, "church", 3,
@@ -1265,13 +1268,12 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
 namespace {
 
 /// A server holding the church's library, made apart from the others while
-/// it was off: it let go of the church's files, which a snapshot held, and a
-/// computer wrote a newer snapshot holding none of them, nor the song "It Is
-/// Well". With ``heard``, the church said over a connection that it has what
-/// that snapshot holds; without, nothing here bears it out.
-/// Stopped.
+/// it was off: it let go of the church's files, which a snapshot held, and the
+/// laptop, a member, wrote a newer snapshot holding none of them, nor the
+/// song "It Is Well". Stopped.
 struct ApartServer {
     Computer church{"church", "Church PC"};
+    seventhslide::sync::Identity laptop{"laptop", "Laptop", SigningKey::generate()};
     ServerHost host;
     std::optional<MemberLog::Founded> founded;
     std::string uid;
@@ -1280,9 +1282,11 @@ struct ApartServer {
     /// The newer snapshot's name, as the server's store holds it.
     seventhslide::sync::SnapshotName newer;
 
-    explicit ApartServer(bool heard = true)
+    ApartServer()
     {
         founded = put_online(church);
+        MemberLog(church.store, laptop, church.uid)
+            .join(seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded->admin)));
         keep_at(church, host, founded->admin);
         REQUIRE(settle_all({&church}, host));
         uid = church.uid;
@@ -1296,16 +1300,12 @@ struct ApartServer {
         store().drop_changes_through("church", church.store.sequences(Numbered::Changes, "church").back());
         snapshot.machine = "laptop";
         snapshot.files = {{"laptop", held.files + 1}};
+        snapshot.stamps = {{"laptop", seventhslide::sync::stamp_file(laptop.key, uid, "laptop", held.files + 1)}};
         std::erase_if(snapshot.records, [](const auto& r) {
             return r.table == "songs" && r.document && r.document->value("title", std::string()) == "It Is Well";
         });
         newer = {"laptop", held.files + 1};
-        seventhslide::test::write_snapshot(store(), newer, snapshot, SigningKey::generate());
-        if (heard) {
-            std::ofstream(seventhslide::library::sync_root(host.root(uid)) / "progress.json")
-                << json{{"church", {{"applied", {{"laptop", newer.files}}}, {"at", seventhslide::sync::now_utc()}}}}
-                       .dump();
-        }
+        seventhslide::test::write_snapshot(store(), newer, snapshot, laptop.key);
         host.apart_retry_ms = 200;
     }
     FolderStore& store()
@@ -1416,38 +1416,51 @@ TEST_CASE("A server removed while it was apart is shown removed, and neither cop
     CHECK(a.host.machine(a.uid) == a.machine);
 }
 
-TEST_CASE("A server apart is taken as the newest snapshot borne out has it, not as a newer one nothing bears out",
+TEST_CASE("A server apart is taken as the newest snapshot its members stamped, not as a newer one a computer "
+          "offers that counts files never stamped",
           "[server]")
 {
     ApartServer a;
-    // As the newer one, without a song, from a higher machine id, and
-    // claiming more of its writer's files than anyone said there are.
-    auto snapshot = seventhslide::test::read_snapshot(a.store(), a.newer);
-    std::erase_if(snapshot.records, [](const auto& r) { return r.table == "songs"; });
-    snapshot.machine = "zz";
-    snapshot.files = {{"laptop", a.newer.files + 100}};
-    seventhslide::test::write_snapshot(a.store(), {"zz", a.newer.files + 100}, snapshot, SigningKey::generate());
+    // The church writes a snapshot counting far more of its files than it
+    // wrote, and offers it to the server as it starts.
+    const auto real = a.church.store.snapshots().back();
+    auto inflated = seventhslide::test::read_snapshot(a.church.store, real);
+    inflated.files = {{"church", 1'000'000}};
+    const seventhslide::sync::SnapshotName name{"church", 1'000'000};
+    seventhslide::test::write_snapshot(a.church.store, name, inflated, a.church.me.key);
+    // What the server refuses, as it logs it.
+    static std::mutex said_mutex;
+    static std::vector<std::string> said;
+    said.clear();
+    const auto previous = qInstallMessageHandler([](QtMsgType, const QMessageLogContext&, const QString& text) {
+        const std::lock_guard lock(said_mutex);
+        said.push_back(text.toStdString());
+    });
+    const auto restore = qScopeGuard([previous] { qInstallMessageHandler(previous); });
+    // Apart, and kept from being taken for now: where its copies go is in
+    // the way.
+    std::ofstream(a.host.data() / "apart") << "in the way";
     a.host.start();
+    REQUIRE(seventhslide::test::wait_until([&] { return a.host.library(a.uid).contains("apart_problem"); }));
+    reconnect(a.church, a.host);
+    REQUIRE(seventhslide::test::wait_until([&] {
+        return std::ranges::any_of(a.church.link.peers(), [&](const auto* p) { return p->told(a.uid); });
+    }));
+    a.church.link.library_changed(a.uid);
+    REQUIRE(settle_all({&a.church}, a.host));
+    const auto there = a.store().snapshots();
+    CHECK(std::ranges::find(there, name) == there.end());
+    {
+        // Refused at its gate, not left unasked.
+        const std::lock_guard lock(said_mutex);
+        CHECK(std::ranges::any_of(said, [](const std::string& line) {
+            return line.find("Refused:") != std::string::npos && line.find("did not stamp them") != std::string::npos;
+        }));
+    }
+    CHECK(a.host.machine(a.uid) == a.machine);
+    std::filesystem::remove(a.host.data() / "apart");
     REQUIRE(seventhslide::test::wait_until([&] { return a.taken(); }));
     auto db = a.host.database(a.uid);
     CHECK(text(db, "SELECT COUNT(*) FROM songs") != "0");
     CHECK(text(db, "SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == "0");
-}
-
-TEST_CASE("A server whose newest snapshot claims more than anything else there bears out is not apart, and moves not",
-          "[server]")
-{
-    ApartServer a(false);
-    a.host.start();
-    REQUIRE(seventhslide::test::wait_until([&] {
-        const auto* lib = a.host->library(a.uid);
-        return lib != nullptr && lib->report().last_sync.isValid() && !a.host->busy();
-    }));
-    const auto lib = a.host.library(a.uid);
-    CHECK_FALSE(lib["apart"].get<bool>());
-    CHECK(lib["apart_copies"].empty());
-    CHECK(a.host.machine(a.uid) == a.machine);
-    // Nor does it catch up from it.
-    auto db = a.host.database(a.uid);
-    CHECK(text(db, "SELECT COUNT(*) FROM songs WHERE title = 'It Is Well'") == "1");
 }

@@ -2,6 +2,7 @@
 
 #include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
+#include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/admin_key.hpp"
 #include "seventhslide/sync/envelope.hpp"
@@ -177,7 +178,9 @@ struct StoredEntry {
     std::string text;
 };
 
-/// An entry read and checked for shape, waiting its turn.
+/// An entry read and checked for shape: as the store's cache keeps it
+/// (``SyncStore::MemberCache``), never changed once read, and shared by every
+/// resolving of the list.
 struct Parsed {
     std::string machine;
     std::int64_t sequence = 0;
@@ -185,8 +188,16 @@ struct Parsed {
     /// The last entry of each other computer its writer had.
     std::map<std::string, std::int64_t> seen;
     Envelope envelope;
+    /// Of a founding entry: its digest (``Members::founding``).
+    std::string digest;
+    /// Of a join: its invite, read once, or why it could not be.
+    std::variant<std::string, SignedInvite> invite;
+};
 
-    // Placed among the others (``order``):
+using Entries = std::vector<std::shared_ptr<const Parsed>>;
+
+/// Where an entry is placed among the others in one resolving (``order``).
+struct Placed {
     std::int64_t depth = 0;
     /// The last entry of every computer before it, its own included.
     std::map<std::string, std::int64_t> clock;
@@ -223,18 +234,28 @@ Parsed parse(std::string_view library, const StoredEntry& entry)
             p.seen.emplace(machine, last.get<std::int64_t>());
         }
     }
+    if (p.kind == "found") {
+        p.digest = crypto::sha256_hex(entry.text);
+    } else if (p.kind == "join") {
+        // Judged when the join is reached (``Resolver::join``): one that
+        // cannot be read is refused there, in its place among the others.
+        try {
+            p.invite = read_invite(text_of(b, "invite"));
+        } catch (const std::runtime_error& ex) {
+            p.invite = std::string(ex.what());
+        }
+    }
     return p;
 }
 
 /// Every computer's entries among ``placed``, numbered from 1 with none
 /// missing: the last. A new entry has seen these; never one that waits (it
 /// may wait for good, and would take the new one with it).
-std::map<std::string, std::int64_t> heads_of(const std::vector<Parsed>& parsed,
-                                             const std::vector<std::size_t>& placed)
+std::map<std::string, std::int64_t> heads_of(const Entries& parsed, const std::vector<std::size_t>& placed)
 {
     std::map<std::string, std::set<std::int64_t>> numbers;
     for (const auto i : placed) {
-        numbers[parsed[i].machine].insert(parsed[i].sequence);
+        numbers[parsed[i]->machine].insert(parsed[i]->sequence);
     }
     std::map<std::string, std::int64_t> out;
     for (const auto& [machine, set] : numbers) {
@@ -249,75 +270,103 @@ std::map<std::string, std::int64_t> heads_of(const std::vector<Parsed>& parsed,
     return out;
 }
 
-/// Place each entry after everything it saw: its depth (one more than the
-/// deepest it saw) and its clock. Those that saw an entry not here (or, in
-/// a forged list, one that saw them) stay unplaced: they wait. The order is
-/// by depth, then machine id, then number.
-std::vector<std::size_t> order(std::vector<Parsed>& parsed)
+/// Place each entry after everything it saw (``placed``, by entry): its
+/// depth (one more than the deepest it saw) and its clock. Those that saw an
+/// entry not here (or, in a forged list, one that saw them) stay unplaced:
+/// they wait. The order is by depth, then machine id, then number. Each entry
+/// is placed once, when the last of what it saw is (Kahn's algorithm).
+std::vector<std::size_t> order(const Entries& parsed, std::vector<Placed>& placed)
 {
     std::map<std::pair<std::string, std::int64_t>, std::size_t> index;
     for (std::size_t i = 0; i < parsed.size(); ++i) {
-        index.emplace(std::pair(parsed[i].machine, parsed[i].sequence), i);
+        index.emplace(std::pair(parsed[i]->machine, parsed[i]->sequence), i);
     }
-    std::vector<bool> placed(parsed.size(), false);
-    for (bool progress = true; progress;) {
-        progress = false;
-        for (std::size_t i = 0; i < parsed.size(); ++i) {
-            if (placed[i]) {
-                continue;
+    // What each saw, by entry; and what saw each.
+    std::vector<std::vector<std::size_t>> saw(parsed.size());
+    std::vector<std::vector<std::size_t>> seen_by(parsed.size());
+    std::vector<std::size_t> ready;
+    for (std::size_t i = 0; i < parsed.size(); ++i) {
+        const auto& p = *parsed[i];
+        std::vector<std::pair<std::string, std::int64_t>> before(p.seen.begin(), p.seen.end());
+        if (p.sequence > 1) {
+            before.emplace_back(p.machine, p.sequence - 1);
+        }
+        bool missing = false;
+        for (const auto& b : before) {
+            const auto it = index.find(b);
+            if (it == index.end()) {
+                missing = true;  // it waits, and so does all that saw it
+                break;
             }
-            auto& p = parsed[i];
-            std::vector<std::pair<std::string, std::int64_t>> before(p.seen.begin(), p.seen.end());
-            if (p.sequence > 1) {
-                before.emplace_back(p.machine, p.sequence - 1);
-            }
-            bool ready = true;
-            for (const auto& b : before) {
-                const auto it = index.find(b);
-                if (it == index.end() || !placed[it->second]) {
-                    ready = false;
-                    break;
-                }
-            }
-            if (!ready) {
-                continue;
-            }
-            p.depth = 1;
-            p.clock.clear();
-            for (const auto& b : before) {
-                const auto& earlier = parsed[index.at(b)];
-                p.depth = std::max(p.depth, earlier.depth + 1);
-                for (const auto& [machine, last] : earlier.clock) {
-                    auto& mine = p.clock[machine];
-                    mine = std::max(mine, last);
-                }
-            }
-            p.clock[p.machine] = p.sequence;
-            placed[i] = true;
-            progress = true;
+            saw[i].push_back(it->second);
+        }
+        if (missing) {
+            saw[i].push_back(parsed.size());  // never placed
+            continue;
+        }
+        for (const auto earlier : saw[i]) {
+            seen_by[earlier].push_back(i);
+        }
+        if (saw[i].empty()) {
+            ready.push_back(i);
         }
     }
-    std::vector<std::size_t> out;
+    std::vector<std::size_t> left(parsed.size());
     for (std::size_t i = 0; i < parsed.size(); ++i) {
-        if (placed[i]) {
-            out.push_back(i);
+        left[i] = saw[i].size();
+    }
+    placed.assign(parsed.size(), {});
+    std::vector<std::size_t> out;
+    while (!ready.empty()) {
+        const auto i = ready.back();
+        ready.pop_back();
+        auto& at = placed[i];
+        at.depth = 1;
+        for (const auto earlier : saw[i]) {
+            const auto& e = placed[earlier];
+            at.depth = std::max(at.depth, e.depth + 1);
+            for (const auto& [machine, last] : e.clock) {
+                auto& mine = at.clock[machine];
+                mine = std::max(mine, last);
+            }
+        }
+        at.clock[parsed[i]->machine] = parsed[i]->sequence;
+        out.push_back(i);
+        for (const auto later : seen_by[i]) {
+            if (--left[later] == 0) {
+                ready.push_back(later);
+            }
         }
     }
     std::ranges::sort(out, [&](std::size_t a, std::size_t b) {
-        return std::tie(parsed[a].depth, parsed[a].machine, parsed[a].sequence)
-               < std::tie(parsed[b].depth, parsed[b].machine, parsed[b].sequence);
+        return std::tie(placed[a].depth, parsed[a]->machine, parsed[a]->sequence)
+               < std::tie(placed[b].depth, parsed[b]->machine, parsed[b]->sequence);
     });
     return out;
 }
 
-/// Whether ``a`` came before ``b``: ``b``'s writer had it.
-bool before(const Parsed& a, const Parsed& b)
+/// Whether entry ``a`` came before entry ``b``: ``b``'s writer had it.
+bool before(const Entries& parsed, const std::vector<Placed>& placed, std::size_t a, std::size_t b)
 {
-    if (&a == &b) {
+    if (a == b) {
         return false;
     }
-    const auto it = b.clock.find(a.machine);
-    return it != b.clock.end() && it->second >= a.sequence;
+    const auto& clock = placed[b].clock;
+    const auto it = clock.find(parsed[a]->machine);
+    return it != clock.end() && it->second >= parsed[a]->sequence;
+}
+
+/// ``p`` refused, for ``why``: with the key it was signed with as its
+/// computer, for an entry joining or moving.
+Members::Refused refusal(const Parsed& p, std::string why)
+{
+    Members::Refused out{p.machine, p.sequence, std::move(why), std::nullopt};
+    if (p.kind == "join" || p.kind == "move") {
+        if (const auto* key = p.envelope.signed_as(k_signed_as_computer)) {
+            out.key = *key;
+        }
+    }
+    return out;
 }
 
 /// What an entry that counted did to who may do what, and under which keys:
@@ -400,8 +449,9 @@ std::string cancelled_why(const Effect& e)
 /// that), and the next pass takes it as it is then.
 class Resolver {
 public:
-    Resolver(Members& out, const std::vector<Parsed>& parsed, const std::set<std::size_t>& cancelled)
-        : out_(out), parsed_(parsed), cancelled_(cancelled), effects_(parsed.size())
+    Resolver(Members& out, const Entries& parsed, const std::vector<Placed>& placed,
+             const std::set<std::size_t>& cancelled)
+        : out_(out), parsed_(parsed), placed_(placed), cancelled_(cancelled), effects_(parsed.size())
     {
     }
 
@@ -421,14 +471,25 @@ public:
                 apply(i);
                 counted_.insert(i);
             } catch (const Refusal& ex) {
-                out_.refused.push_back({parsed_[i].machine, parsed_[i].sequence, ex.what()});
+                refuse(i, ex.what());
             } catch (const json::exception& ex) {
-                out_.refused.push_back({parsed_[i].machine, parsed_[i].sequence, ex.what()});
+                refuse(i, ex.what());
             }
         }
     }
 
+    /// ``i`` refused, for ``why``.
+    void refuse(std::size_t i, std::string why)
+    {
+        out_.refused.push_back(refusal(*parsed_[i], std::move(why)));
+    }
+
 private:
+    [[nodiscard]] bool before(std::size_t a, std::size_t b) const
+    {
+        return sync::before(parsed_, placed_, a, b);
+    }
+
     /// How an entry stands with a key or a computer: current, ended by an
     /// entry it had not seen (provisional), or not at all.
     enum class Standing { Current, Provisional, None };
@@ -441,7 +502,7 @@ private:
             return Standing::Current;
         }
         const auto it = ended.find(key);
-        if (it != ended.end() && !before(parsed_[it->second], parsed_[i])) {
+        if (it != ended.end() && !before(it->second, i)) {
             return Standing::Provisional;
         }
         return Standing::None;
@@ -450,7 +511,7 @@ private:
     /// How ``i`` stands signed as ``as``, if it is.
     Standing signed_standing(std::size_t i, std::string_view as) const
     {
-        const auto* signer = parsed_[i].envelope.signed_as(as);
+        const auto* signer = parsed_[i]->envelope.signed_as(as);
         if (signer == nullptr) {
             return Standing::None;
         }
@@ -461,7 +522,7 @@ private:
 
     void apply(std::size_t i)
     {
-        const auto& p = parsed_[i];
+        const auto& p = *parsed_[i];
         auto& effect = effects_[i];
         const auto& b = p.envelope.body;
         const auto* computer_key = p.envelope.signed_as(k_signed_as_computer);
@@ -484,6 +545,8 @@ private:
             }
             out_.admin = admin;
             out_.recovery = recovery;
+            out_.admins.insert(admin);
+            out_.founding = p.digest;
             founder.has_edited = true;
             founder.joined = time_of(b);
             founder.founded = true;
@@ -516,12 +579,12 @@ private:
         bool provisional = false;
         if (writer->removed) {
             const auto off = removed_by_.at(p.machine);  // every member off the list is in it
-            if (before(parsed_[off], p)) {
+            if (before(off, i)) {
                 throw Refusal("written by a computer that had been removed");
             }
             // A leave or a removal cancels it. Its computer joining again
             // under another machine id does not: it was written before.
-            provisional = parsed_[off].kind != "join";
+            provisional = parsed_[off]->kind != "join";
         }
         if (!provisional && writer->role == Role::Viewer && !writer->holds_admin_key && p.kind != "leave"
             && p.kind != "name" && p.kind != "addresses") {
@@ -588,6 +651,7 @@ private:
                 recovery_ended_.emplace(*out_.recovery, i);
                 out_.admin = admin;
                 out_.recovery = recovery;
+                out_.admins.insert(admin);
                 out_.invites.clear();  // signed with the key it ended, they admit no one
                 return;
             }
@@ -606,6 +670,7 @@ private:
                 }
                 admin_ended_.emplace(*out_.admin, i);
                 out_.admin = admin;
+                out_.admins.insert(admin);
                 out_.invites.clear();  // signed with the key it ended, they admit no one
                 return;
             }
@@ -731,7 +796,7 @@ private:
             it = out_.members.find(to->second);
         }
         left = it->second.removed;
-        if (left && parsed_[removed_by_.at(it->first)].kind != "join") {
+        if (left && parsed_[removed_by_.at(it->first)]->kind != "join") {
             throw Refusal("about a computer that is not a member");
         }
         return it->second;
@@ -745,7 +810,7 @@ private:
     /// had not seen cancels it (``cancels``).
     void move(std::size_t i, const crypto::PublicKey& computer_key)
     {
-        const auto& p = parsed_[i];
+        const auto& p = *parsed_[i];
         auto& effect = effects_[i];
         const auto mover = computer_of(p.envelope.body);
         if (mover.machine != p.machine || mover.key != computer_key) {
@@ -758,7 +823,7 @@ private:
             throw Refusal("from a machine id that is not this computer's");
         }
         auto& left = it->second;
-        if (left.removed && before(parsed_[removed_by_.at(from)], p)) {
+        if (left.removed && before(removed_by_.at(from), i)) {
             throw Refusal("from a machine id off the list");
         }
         effect.moved_from = from;
@@ -784,18 +849,16 @@ private:
     /// of its ids on the list that its invite saw join.
     void join(std::size_t i, const crypto::PublicKey& computer_key)
     {
-        const auto& p = parsed_[i];
+        const auto& p = *parsed_[i];
         auto& effect = effects_[i];
         auto joiner = computer_of(p.envelope.body);
         if (joiner.machine != p.machine || joiner.key != computer_key) {
             throw Refusal("not signed by the joining computer");
         }
-        SignedInvite invite;
-        try {
-            invite = read_invite(text_of(p.envelope.body, "invite"));
-        } catch (const std::runtime_error& ex) {
-            throw Refusal(ex.what());
+        if (const auto* why = std::get_if<std::string>(&p.invite)) {
+            throw Refusal(*why);
         }
+        const auto& invite = std::get<SignedInvite>(p.invite);
         if (invite.invite.library != out_.library) {
             throw Refusal("its invite is for another library");
         }
@@ -817,7 +880,7 @@ private:
         }
         auto& used = invites_used_[invite.invite.id];
         for (const auto earlier : used) {
-            if (before(parsed_[earlier], p)) {
+            if (before(earlier, i)) {
                 throw Refusal("its invite had been used already");
             }
         }
@@ -837,7 +900,7 @@ private:
             if (!old.removed) {
                 old.removed = true;
                 removed_by_.emplace(machine, i);
-            } else if (before(parsed_[removed_by_.at(machine)], p)) {
+            } else if (before(removed_by_.at(machine), i)) {
                 continue;
             }
             old.files_kept = std::min(old.files_kept, kept);
@@ -854,7 +917,8 @@ private:
     }
 
     Members& out_;
-    const std::vector<Parsed>& parsed_;
+    const Entries& parsed_;
+    const std::vector<Placed>& placed_;
     const std::set<std::size_t>& cancelled_;
     std::vector<Effect> effects_;
     std::set<std::size_t> counted_;
@@ -993,6 +1057,16 @@ bool Members::turned_away(std::string_view machine) const
     return std::ranges::any_of(refused, [&](const Refused& r) { return r.machine == machine; });
 }
 
+const crypto::PublicKey* Members::key_of(std::string_view machine) const
+{
+    if (const auto* m = find(machine)) {
+        return &m->key;
+    }
+    const auto it = std::ranges::find_if(refused, [&](const Refused& r) { return r.machine == machine && r.key; });
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): found by holding one
+    return it != refused.end() ? &*it->key : nullptr;
+}
+
 bool Members::may_write(std::string_view machine) const
 {
     const auto* m = find(machine);
@@ -1013,7 +1087,8 @@ json Invite::to_json() const
              {"seen", seen},
              {"files", files},
              {"name", name},
-             {"proof", proof.base64()}};
+             {"proof", proof.base64()},
+             {"founding", founding}};
     if (from) {
         out["from"] = {{"machine", from->machine}, {"key", from->key.base64()}, {"addresses", from->addresses}};
     }
@@ -1083,6 +1158,14 @@ Invite Invite::from_json(const json& j)
             }
         }
         out.proof = key_of(j, "proof");
+        const auto founding = j.find("founding");
+        if (founding == j.end()) {
+            throw Refusal("made by an older SeventhSlide: ask for a new one");
+        }
+        if (!founding->is_string() || !is_fingerprint(founding->get_ref<const std::string&>())) {
+            throw Refusal("founding is not a digest");
+        }
+        out.founding = founding->get<std::string>();
         return out;
     } catch (const Refusal& ex) {
         throw std::invalid_argument(std::string("An invite could not be read (") + ex.what() + ")");
@@ -1187,10 +1270,11 @@ std::optional<SignedInvite> proved_invite(std::string_view entry, std::string_vi
 namespace {
 
 /// ``entry`` parsed and checked, or why it is refused.
-std::variant<Parsed, std::string> parse_or_why(std::string_view library, const StoredEntry& entry)
+std::variant<std::shared_ptr<const Parsed>, std::string> parse_or_why(std::string_view library,
+                                                                      const StoredEntry& entry)
 {
     try {
-        return parse(library, entry);
+        return std::make_shared<const Parsed>(parse(library, entry));
     } catch (const std::runtime_error& ex) {
         return std::string(ex.what());
     } catch (const json::exception& ex) {
@@ -1200,19 +1284,19 @@ std::variant<Parsed, std::string> parse_or_why(std::string_view library, const S
 
 /// The list ``parsed`` resolves to, the entries in ``refused`` refused
 /// already.
-Members resolve_parsed(std::string_view library, std::vector<Parsed> parsed,
-                       std::vector<Members::Refused> refused)
+Members resolve_parsed(std::string_view library, const Entries& parsed, std::vector<Members::Refused> refused)
 {
     Members base;
     base.library = std::string(library);
     base.refused = std::move(refused);
-    const auto in_order = order(parsed);
+    std::vector<Placed> at;
+    const auto in_order = order(parsed, at);
     base.heads = heads_of(parsed, in_order);
     {
         std::set<std::size_t> placed(in_order.begin(), in_order.end());
         for (std::size_t i = 0; i < parsed.size(); ++i) {
             if (!placed.contains(i)) {
-                base.waiting.push_back({parsed[i].machine, parsed[i].sequence});
+                base.waiting.push_back({parsed[i]->machine, parsed[i]->sequence});
             }
         }
     }
@@ -1224,7 +1308,7 @@ Members resolve_parsed(std::string_view library, std::vector<Parsed> parsed,
     std::set<std::size_t> cancelled;
     for (;;) {
         Members out = base;
-        Resolver resolver(out, parsed, cancelled);
+        Resolver resolver(out, parsed, at, cancelled);
         resolver.run(in_order);
 
         // The changes of authority, strongest first: where two cancel each
@@ -1237,8 +1321,8 @@ Members resolve_parsed(std::string_view library, std::vector<Parsed> parsed,
             }
         }
         std::ranges::sort(enders, [&](std::size_t a, std::size_t b) {
-            return std::tie(resolver.effect(a)->rank, parsed[a].machine, parsed[a].sequence)
-                   < std::tie(resolver.effect(b)->rank, parsed[b].machine, parsed[b].sequence);
+            return std::tie(resolver.effect(a)->rank, parsed[a]->machine, parsed[a]->sequence)
+                   < std::tie(resolver.effect(b)->rank, parsed[b]->machine, parsed[b]->sequence);
         });
         std::map<std::size_t, std::string> more;
         for (const auto ei : enders) {
@@ -1248,17 +1332,20 @@ Members resolve_parsed(std::string_view library, std::vector<Parsed> parsed,
             const auto& e = *resolver.effect(ei);
             for (const auto vi : in_order) {
                 const auto* v = resolver.effect(vi);
-                if (v == nullptr || vi == ei || more.contains(vi) || before(parsed[vi], parsed[ei])
-                    || !cancels(e, parsed[vi], *v)) {
+                if (v == nullptr || vi == ei || more.contains(vi) || before(parsed, at, vi, ei)
+                    || !cancels(e, *parsed[vi], *v)) {
                     continue;
                 }
                 more.emplace(vi, cancelled_why(e));
             }
         }
         if (more.empty()) {
-            for (const auto& [i, why] : reasons) {
-                out.refused.push_back({parsed[i].machine, parsed[i].sequence, why});
+            for (auto& [i, why] : reasons) {
+                resolver.refuse(i, std::move(why));
             }
+            // A computer never let on the list changed nothing: no entry need
+            // come after what it wrote.
+            std::erase_if(out.heads, [&](const auto& head) { return out.find(head.first) == nullptr; });
             return out;
         }
         for (auto& [i, why] : more) {
@@ -1280,7 +1367,7 @@ struct SyncStore::MemberCache {
     /// The library the entries were checked as entries of.
     std::string library;
     /// By computer and number: the entry parsed, or why it was refused.
-    std::map<std::pair<std::string, std::int64_t>, std::variant<Parsed, std::string>> entries;
+    std::map<std::pair<std::string, std::int64_t>, std::variant<std::shared_ptr<const Parsed>, std::string>> entries;
     /// What ``entries`` resolve to; none until they were.
     std::optional<Members> members;
 };
@@ -1314,10 +1401,11 @@ Members read_members(SyncStore& store, std::string_view library)
     // One set aside is let go of; one new is read. The list the others
     // resolved to goes first: a read that throws leaves none to trust.
     cache.members.reset();
-    std::erase_if(cache.entries, [&](const auto& entry) {
-        return std::ranges::find(names, entry.first) == names.end();
-    });
-    std::vector<Parsed> parsed;
+    {
+        const std::set<std::pair<std::string, std::int64_t>> here(names.begin(), names.end());
+        std::erase_if(cache.entries, [&](const auto& entry) { return !here.contains(entry.first); });
+    }
+    Entries parsed;
     std::vector<Members::Refused> refused;
     for (const auto& name : names) {
         auto it = cache.entries.find(name);
@@ -1326,13 +1414,13 @@ Members read_members(SyncStore& store, std::string_view library)
                                     store.read(Numbered::Members, name.first, name.second)};
             it = cache.entries.emplace(name, parse_or_why(library, entry)).first;
         }
-        if (const auto* p = std::get_if<Parsed>(&it->second)) {
+        if (const auto* p = std::get_if<std::shared_ptr<const Parsed>>(&it->second)) {
             parsed.push_back(*p);
         } else {
-            refused.push_back({name.first, name.second, std::get<std::string>(it->second)});
+            refused.push_back({name.first, name.second, std::get<std::string>(it->second), std::nullopt});
         }
     }
-    cache.members = resolve_parsed(library, std::move(parsed), std::move(refused));
+    cache.members = resolve_parsed(library, parsed, std::move(refused));
     return *cache.members;
 }
 
@@ -1458,8 +1546,12 @@ json MemberLog::body(std::string_view kind) const
 void MemberLog::write(const json& body,
                       const std::vector<std::pair<std::string_view, const crypto::SigningKey*>>& signers)
 {
-    store_.write(Numbered::Members, me_.machine, body["sequence"].get<std::int64_t>(),
-                 seal(body, signers));
+    const auto text = seal(body, signers);
+    // No other computer would take it (``Gate::member_entry``).
+    if (text.size() > (body["kind"] == "name" ? k_largest_name_entry : k_largest_member_entry)) {
+        throw std::runtime_error("This member list entry is larger than any computer takes.");
+    }
+    store_.write(Numbered::Members, me_.machine, body["sequence"].get<std::int64_t>(), text);
 }
 
 MemberLog::Founded MemberLog::found(std::string_view passphrase, crypto::BoxParams params)
@@ -1703,6 +1795,7 @@ std::string MemberLog::invite(Role role, std::string_view expires, const crypto:
     // for that entry wherever it came first, and the computer that made it
     // may be away from them all. Joined before that comes, it is not waiting.
     const auto list = members();
+    inv.founding = list.founding;
     auto b = body("invite");
     b["invite"] = inv.id;
     b["role"] = std::string(role_name(role));

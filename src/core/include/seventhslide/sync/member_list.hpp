@@ -38,11 +38,16 @@
 // password keeps someone out only together with removing their computers.
 //
 // **An invite admits one computer.** A join on an invite an earlier join
-// used (one it had seen) is refused; two computers using one invite while
-// apart are both admitted, for the password to remove one. An invite's
-// expiry is checked when the joining computer is let in (by the computer
-// letting it in, by its own clock), not here: the time an entry gives is
-// its writer's say. Whoever holds an invite's code joins by it, as the role
+// used (one it had seen) is refused. Anyone holding a copy of the code can
+// still join with it, also after it was used, by writing a join made apart
+// from that use (one saying it had not seen it): each such computer is on
+// the list beside the first, under a machine id of its own, for an admin to
+// remove. Changing the admin password ends every code made before it: a
+// join on one of them made apart from the change is cancelled, as anything
+// signed with a key the change ended is. The app keeps no code once it has
+// joined by it. An invite's expiry is checked when the joining computer is
+// let in (by the computer letting it in, by its own clock), not here: the
+// time an entry gives is its writer's say. Whoever holds an invite's code joins by it, as the role
 // it names, whatever the list says of the key joining: so an admin keeps a
 // computer it removed, or made a viewer, out by withdrawing too any invite
 // it may hold.
@@ -85,6 +90,11 @@
 // read by every member, and neither lets anyone else join. An invite without
 // a proof is refused, and so is any join on it.
 //
+// **An invite names the library's founding entry**, by its digest
+// (``Invite::founding``), and the computer joining lets in no other while its
+// list is not founded (``Gate``): no computer it joins through can found
+// another library under the same uid for it.
+//
 // A computer's name entry may carry its picture (``Picture``), shown beside
 // what it says and does in the shared log: a later name entry without one
 // takes it away. A picture that is not one is no picture; it refuses nothing.
@@ -124,9 +134,9 @@
 
 namespace seventhslide::sync {
 
-/// The entries' format. 3: a computer moves to a machine id new to the
-/// library (``MemberLog::move``). An entry of another format is refused.
-inline constexpr int k_member_format = 3;
+/// The entries' format. 4: an invite names the library's founding entry
+/// (``Invite::founding``). An entry of another format is refused.
+inline constexpr int k_member_format = 4;
 
 enum class Role { Editor, Viewer };
 
@@ -164,6 +174,18 @@ struct Picture {
 };
 /// The most base64 a picture's image takes.
 inline constexpr std::size_t k_largest_picture = 48 * 1024;
+
+/// The most a member list entry may be, as stored: a name entry, with its
+/// picture; any other. Every computer keeps every entry for good. A member
+/// may write as many entries of its own name, picture and addresses as it
+/// likes, each small and quick to resolve: an admin removes a computer that
+/// writes too many. Every entry names the last entry of each computer the
+/// list has had that its writer has seen (``seen``; an invite's ``seen`` and
+/// ``files`` too), about 45 bytes for each, which grows as computers join
+/// again and move: a name entry has room for its picture and over a thousand
+/// of them, any other entry for thousands.
+inline constexpr std::size_t k_largest_name_entry = k_largest_picture + 64 * 1024;
+inline constexpr std::size_t k_largest_member_entry = 256 * 1024;
 
 [[nodiscard]] nlohmann::json picture_to_json(const Picture& picture);
 /// ``j`` as a picture; none for anything that is not one.
@@ -218,8 +240,12 @@ struct Members {
     std::int64_t size_limit = 0;
     /// By machine id, those off the list too.
     std::map<std::string, Member> members;
-    /// The last entry here of each computer, counting only those with all
-    /// their earlier ones here: what a new entry has seen.
+    /// The last entry here of each computer the list has, on it or off it,
+    /// counting only those with all their earlier ones here: what a new
+    /// entry has seen. A computer never let on the list (every entry of its
+    /// refused) is left out: what it wrote changed nothing, so nothing need
+    /// come after it, and entries written in numbers under ids never let on
+    /// make no entry after them larger.
     std::map<std::string, std::int64_t> heads;
 
     struct Entry {
@@ -230,6 +256,10 @@ struct Members {
         std::string machine;
         std::int64_t sequence = 0;
         std::string why;
+        /// For an entry joining or moving, the key that signed it as its
+        /// computer: what a count of its change files in a snapshot is
+        /// checked by (``key_of``).
+        std::optional<crypto::PublicKey> key;
     };
     std::vector<Refused> refused;
     /// Entries waiting for an entry they saw, not here yet.
@@ -243,6 +273,12 @@ struct Members {
     std::map<std::string, InviteMade> invites;
     /// The ids of the invites withdrawn. Such an invite lets in no computer.
     std::set<std::string> invites_withdrawn;
+    /// Every admin key the list has had: an invite a join is let in by is
+    /// signed by one of them.
+    std::set<crypto::PublicKey> admins;
+    /// SHA-256 of the founding entry, as stored, in hex: what an invite names
+    /// (``Invite::founding``); empty before it is founded.
+    std::string founding;
 
     [[nodiscard]] bool founded() const noexcept { return admin.has_value(); }
     [[nodiscard]] const Member* find(std::string_view machine) const;
@@ -264,6 +300,10 @@ struct Members {
     /// an entry of its own refused or cancelled (a join or a move a removal
     /// cancelled). One whose join waits for an entry not here yet is not.
     [[nodiscard]] bool turned_away(std::string_view machine) const;
+    /// The key ``machine`` signs with: a member's, on the list or off it, or
+    /// that of one whose own entry joining or moving was refused
+    /// (``Refused::key``); null when none is known here.
+    [[nodiscard]] const crypto::PublicKey* key_of(std::string_view machine) const;
 };
 
 /// An address as the member list keeps one: "host:port", or
@@ -317,6 +357,10 @@ struct Invite {
     /// The public half of the one-time key whose secret half is in the code
     /// pasted, and only there. Set by ``invite_code``.
     crypto::PublicKey proof;
+    /// The library's founding entry (``Members::founding``): the only one
+    /// the computer joining lets in (``Gate``), so no computer it joins
+    /// through can found another library under its uid.
+    std::string founding;
 
     [[nodiscard]] nlohmann::json to_json() const;
     /// Throws ``std::invalid_argument`` for anything but an invite.

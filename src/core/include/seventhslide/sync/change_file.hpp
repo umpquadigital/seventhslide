@@ -5,7 +5,7 @@
 // writes its own, so no file is written by two computers.
 //
 //   {
-//     "format": 2,
+//     "format": 3,
 //     "schema": 11,
 //     "library": "<library uid>",
 //     "machine": "<machine id>",
@@ -14,6 +14,7 @@
 //     "sequence": 3,
 //     "counter": 17,
 //     "seen": {"<machine id>": 5, ...},
+//     "stamp": "<base64>",
 //     "media": [{"path": "images/<name>", "size": 1234, "root": "<hex>"}],
 //     "changes": [
 //       {"table": "songs", "key": "<uid>",
@@ -45,12 +46,17 @@
 // format, came from a newer SeventhSlide and is refused, saying so; one of an
 // earlier schema is taken, the fields it lacks keeping what they have, and
 // what it holds that this schema has not (a table or field dropped since)
-// left out. A change's key is of the form its table's keys have
+// left out. ``stamp`` is its writer's signature of which file it is
+// (``stamp_file``), apart from the file's own: a snapshot carries the stamp of
+// the last file of each computer it counts, so a count is checked by that
+// computer's key where the snapshot comes in (``Gate::snapshot``), without the
+// file. A change's key is of the form its table's keys have
 // (``db::is_sync_key``), so no key holds a path or anything else a record
 // could not be named by.
 //
 // Seam: nlohmann/json; versions are db's (``sync_bookkeeping.hpp``).
 
+#include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
 
@@ -60,13 +66,14 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::sync {
 
 /// The change file format this build writes and reads. A file of a later one
-/// came from a newer SeventhSlide.
-inline constexpr int k_change_format = 2;
+/// came from a newer SeventhSlide. 3: a file carries its stamp.
+inline constexpr int k_change_format = 3;
 
 /// A record that pointed at one deleted, as the deleting computer last saw
 /// it: the version of each of its fields.
@@ -109,6 +116,8 @@ struct ChangeFile {
     std::int64_t sequence = 0;
     std::int64_t counter = 0;
     std::map<std::string, std::int64_t> seen;
+    /// Its writer's stamp (``stamp_file``), base64; checked by the gate.
+    std::string stamp;
     /// The media files the changes bring, by path.
     std::vector<db::MediaDigest> media;
     std::vector<Change> changes;
@@ -129,12 +138,21 @@ struct ChangeFile {
 
 /// The file's label, of whatever format: what names it (``format``,
 /// ``schema``, ``library``, ``machine``, ``sequence``), who made it and when
-/// (``computer``, ``time``), what it was made on top of (``seen``) and what
-/// it brings (``media``); no changes. Every
-/// format keeps these as format 1 has them, so a SeventhSlide too old to
-/// apply a file still checks it, keeps it and passes it on (a server not
-/// yet updated). Throws ``std::runtime_error`` for one that is not a change
-/// file.
+/// (``computer``, ``time``), what it was made on top of (``seen``), its
+/// ``stamp`` and what it brings (``media``); no changes. Every later format
+/// keeps these as this one has them, so a SeventhSlide too old to apply a
+/// file still checks it, keeps it and passes it on (a server not yet
+/// updated). Throws ``std::runtime_error`` for one that is not a change file.
 [[nodiscard]] ChangeFile change_file_label(const nlohmann::json& j);
+
+/// The stamp of ``machine``'s change file ``sequence`` of ``library``, by
+/// ``key``, its writer's: the signature of a text naming that file, which
+/// starts with words no other text a computer's key signs starts with (a
+/// signed document's body is a JSON object). Base64.
+[[nodiscard]] std::string stamp_file(const crypto::SigningKey& key, std::string_view library,
+                                     std::string_view machine, std::int64_t sequence);
+/// Whether ``stamp`` is ``key``'s stamp of that file.
+[[nodiscard]] bool is_stamp(const crypto::PublicKey& key, std::string_view stamp, std::string_view library,
+                            std::string_view machine, std::int64_t sequence);
 
 }  // namespace seventhslide::sync

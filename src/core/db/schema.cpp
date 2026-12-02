@@ -322,7 +322,8 @@ CREATE TABLE sync_shared (
     db.exec(R"SQL(
 CREATE TABLE sync_applied (
     machine_id TEXT PRIMARY KEY,
-    sequence INTEGER NOT NULL
+    sequence INTEGER NOT NULL,
+    stamp TEXT
 )
 )SQL");
     db.exec(R"SQL(

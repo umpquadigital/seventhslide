@@ -7,7 +7,8 @@
 //     computers (its *shared copy*), the version of the change that last set
 //     each of its fields, and the id it has here. What changed here is what
 //     differs from it.
-//   - ``sync_applied``: the last change file applied from each other computer.
+//   - ``sync_applied``: the last change file applied from each other computer,
+//     with its stamp (``sync::ChangeFile::stamp``), for a snapshot to carry.
 //   - ``sync_state``: this computer's counter, and the last change file it
 //     sent.
 //   - ``sync_outbox``: the records marked as written (``sync_outbox.hpp``).
@@ -151,7 +152,9 @@ public:
     void set_sender(std::string_view machine);
     /// The last change file applied from each other computer, by machine id.
     [[nodiscard]] std::map<std::string, std::int64_t> applied();
-    void set_applied(std::string_view machine, std::int64_t sequence);
+    /// Its stamp, by machine id; empty for none (none applied yet).
+    [[nodiscard]] std::map<std::string, std::string> applied_stamps();
+    void set_applied(std::string_view machine, std::int64_t sequence, std::string_view stamp);
 
     void hold(const HeldChange& change);
     /// Every held change, by the file it came in.

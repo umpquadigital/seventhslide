@@ -2275,7 +2275,7 @@ TEST_CASE("A library synced by an earlier build is put online afresh, and every 
     const std::string old_hash(64, 'a');
     church.db().exec("INSERT INTO sync_media (path, size, sha256, counter, machine) VALUES ('images/ab12.png', 6, '"
                      + old_hash + "', 1, 'old')");
-    church.db().exec("INSERT INTO sync_applied (machine_id, sequence) VALUES ('old', 5)");
+    church.db().exec("INSERT INTO sync_applied (machine_id, sequence, stamp) VALUES ('old', 5, '')");
     const auto old_uid = church.library_uid();
 
     // Started again on this build, it is a plain library.

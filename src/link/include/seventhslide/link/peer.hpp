@@ -67,6 +67,18 @@
 // offered to any computer. A hello tells who this computer is, by name, only
 // where it offers a library: anyone can connect.
 //
+// Whether the other end may share a library is asked again whenever the
+// library's member list here changes (``keep_sharing``). One removed, or let
+// in by an invite since withdrawn, used, signed by an admin key replaced or
+// whose join was refused, is sent nothing more of the library but the
+// member list entries here then, for it to learn that it is off the list,
+// or that its leave came; once it says it has them, or after
+// ``PeerShared::taken_back_ms`` whatever it does, a connection left sharing
+// nothing closes. One removed while it was away is refused when it connects
+// again, and learns nothing of it here. A computer this one joins through
+// goes on sharing it until this computer's own join counts here or is
+// turned away, as the list it joins by may still be on its way.
+//
 // A connection made because a better way to the computer was found says so in
 // its hello (``replaces``): both ends then keep it and close the one there was,
 // unless a plain one crosses it just then (``Link::keep_one``).
@@ -165,7 +177,7 @@ namespace seventhslide::link {
 /// 10: a ``have`` says how far each computer's change files were let go of
 /// there (``dropped``), and none of those is asked of it. 11: a locked admin
 /// key is signed by the admin key it locks (``sync/admin_key.hpp``).
-inline constexpr int k_protocol_version = 11;
+inline constexpr int k_protocol_version = 12;
 /// A library this computer joins through the peer, by an invite: its own join
 /// entry, which it offers.
 struct Joining {
@@ -499,6 +511,27 @@ private:
     /// Whether the other end may share ``lib``; its role when an invite let
     /// it in.
     [[nodiscard]] bool allowed(const SyncedLibrary& lib, const nlohmann::json& offered);
+    /// Whether the other end may go on sharing ``lib``, shared already, by
+    /// ``list``, its member list now: its key is on the list, or the invite
+    /// it came in by is signed by the admin key now, neither used nor
+    /// withdrawn, and its join entry not turned away (whether it ran out is
+    /// not asked again: a join under way is not cut off). Through a computer
+    /// this one joins by, until this computer's own join counts here or is
+    /// turned away.
+    [[nodiscard]] bool still_allowed(const SyncedLibrary& lib, const sync::Members& list) const;
+    /// Take ``lib`` back from the other end, when its member list changed
+    /// since this was last asked and the other end may no longer share it
+    /// (``still_allowed``): whether it still shares it. Taken back, only the
+    /// member list entries here then go to the other end (``listed_only_``),
+    /// for ``PeerShared::taken_back_ms`` at most.
+    bool keep_sharing(const SyncedLibrary& lib);
+    /// A ``type`` message about ``lib``, taken back from the other end: of
+    /// a ``want``, the member list entries it was taken back at are sent;
+    /// once a ``have`` says it has those, nothing more goes.
+    void take_listed_only(const SyncedLibrary& lib, const std::string& type, const nlohmann::json& message);
+    /// Nothing more of ``uid`` goes to the other end, taken back from it; a
+    /// connection left sharing nothing closes.
+    void end_listed_only(const std::string& uid);
     /// Whether the other end may hold the locked admin key: an editor, a
     /// viewer given it, or joining as an editor.
     [[nodiscard]] bool may_hold_admin_key(const SyncedLibrary& lib);
@@ -666,8 +699,24 @@ private:
     struct Invited {
         std::string invite;
         sync::Role role = sync::Role::Viewer;
+        /// The admin key that signed it.
+        crypto::PublicKey admin;
+        /// The machine id its join entry adds.
+        std::string machine;
     };
     std::map<std::string, Invited> invited_;
+    /// The libraries taken back from the other end (``keep_sharing``) whose
+    /// member list entries still go to it, for it to learn that it is off
+    /// the list, or that its leave came: those here when it was taken back,
+    /// the last of each computer's.
+    struct ListedOnly {
+        std::map<std::string, std::int64_t> heads;
+        /// Which take-back it is (``take_backs_``): the time it is given is
+        /// its own.
+        std::uint64_t taking = 0;
+    };
+    std::map<std::string, ListedOnly> listed_only_;
+    std::uint64_t take_backs_ = 0;
     /// Per library: the other end's last ``have``, what we asked for and
     /// have not got, what we refused (never asked for again), what may be
     /// let in once more is known here, what we hold back for its media, and
@@ -701,6 +750,10 @@ private:
         /// Change files, snapshots' indexes and parts arriving in pieces, by
         /// item.
         std::map<std::string, std::string> in_pieces;
+        /// The member list's heads, and how many entries it refused, when
+        /// whether the other end may share the library was last asked
+        /// (``keep_sharing``).
+        std::optional<std::pair<std::map<std::string, std::int64_t>, std::size_t>> heads_checked;
     };
     std::map<std::string, LibraryState> state_;
     /// How fast media comes over this connection, and the bytes of it that came

@@ -88,6 +88,11 @@ struct PeerShared {
     /// another connection to fetch. A part of 16 MiB comes in pieces of 1 MiB,
     /// so it is one piece in two minutes, about 70 kbit/s.
     int parts_quiet_ms = 120000;
+    /// A library taken back from a computer no longer on its list
+    /// (``Peer::keep_sharing``) passes it its member list entries this long
+    /// at most, for it to learn it is off the list; then a connection left
+    /// sharing nothing closes, whatever the other end says or does not.
+    int taken_back_ms = 60000;
     /// Closed after this long, come from elsewhere, without TLS finished: all a
     /// real computer needs for that is a moment, and it holds a place meanwhile
     /// (``k_max_unadmitted``).

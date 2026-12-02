@@ -306,12 +306,24 @@ std::map<std::string, std::int64_t> SyncBookkeeping::applied()
     return out;
 }
 
-void SyncBookkeeping::set_applied(std::string_view machine, std::int64_t sequence)
+std::map<std::string, std::string> SyncBookkeeping::applied_stamps()
+{
+    auto q = exec(db_, QStringLiteral("SELECT machine_id, stamp FROM sync_applied"), {},
+                  "read applied change files' stamps");
+    std::map<std::string, std::string> out;
+    while (q.next()) {
+        out.emplace(q.value(0).toString().toStdString(), q.value(1).toString().toStdString());
+    }
+    return out;
+}
+
+void SyncBookkeeping::set_applied(std::string_view machine, std::int64_t sequence, std::string_view stamp)
 {
     exec(db_,
-         QStringLiteral("INSERT INTO sync_applied (machine_id, sequence) VALUES (?, ?) "
-                        "ON CONFLICT (machine_id) DO UPDATE SET sequence = excluded.sequence"),
-         {sql_text(machine), static_cast<qint64>(sequence)}, "record an applied change file");
+         QStringLiteral("INSERT INTO sync_applied (machine_id, sequence, stamp) VALUES (?, ?, ?) "
+                        "ON CONFLICT (machine_id) DO UPDATE SET sequence = excluded.sequence, "
+                        "stamp = excluded.stamp"),
+         {sql_text(machine), static_cast<qint64>(sequence), sql_text(stamp)}, "record an applied change file");
 }
 
 void SyncBookkeeping::hold(const HeldChange& change)

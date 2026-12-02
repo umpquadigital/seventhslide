@@ -13,6 +13,9 @@
 // faces the internet cannot write its contents even with its key in the wrong
 // hands: what it passes on, the computers that wrote it signed.
 //
+// A change file carries its writer's stamp (``ChangeFile::stamp``), checked
+// by the writer's key here.
+//
 // A file is read whole, and each record it names is of a table that syncs,
 // keyed as that table's records are (``db::is_sync_key``): a file's name, a
 // uid, never a path. Whether every field is one its table has here is left
@@ -23,26 +26,34 @@
 // to be kept and passed on: the engine says this computer is too old to apply
 // it, and the computers that can read it whole did when they took it.
 //
-// A snapshot's index is let in when it counts the change files only of
-// computers the list knows of (``NotYet`` until it does). How many of each it
-// counts cannot be checked here: its writer may have let go of every one, and
-// so may every computer it reached. The engine catches up from it, or takes
-// it as the others carrying on, only as far as what else is known bears its
-// counts out (``sync::attested``, ``SyncEngine::newest_attested``); letting
-// old files go, writing a snapshot and joining still go by the counts it
-// claims. Until those counts are checked here, an editor that lies both in
-// its snapshot and in what it says it applied, or claims too few, is
-// believed: the copy kept before a library is taken afresh is the safeguard.
+// A snapshot's index is let in when each count of a computer's change files
+// in it is that computer's word: the stamp of the last file counted, by the
+// key of a computer the list knows of, on it or off it, or one whose joining
+// it refused (``Members::key_of``; ``NotYet`` while none is known). Its
+// writer may have let go of every file it counts, and so may every computer
+// it reached: the stamps still say they were written. So every computer goes
+// by the newest snapshot, catching up, being apart, letting old files go and
+// joining alike. An editor can stamp any count of its own files, and so make
+// its snapshot the newest: it then hides its own later files, which it could
+// as well delete, and with the stamps it holds of the others' files it can
+// put computers apart, or past files of the others they let go of (the copy
+// kept before a library is taken afresh is the safeguard). An editor is
+// trusted with the library's content anyway.
 //
 // A snapshot's index is signed; its parts are not. A part is let in when it
 // is what an index let in names, by its hash (``snapshot_part``), and is read
 // whole too, but for one of a newer format, which its hash alone lets in.
 //
 // A member list entry is let in when it is genuine: signed by the computer
-// it is from (a joining or moving one by the key the entry gives). Whether
-// it counts is the list's to resolve (``read_members``), the same on every
-// computer; the gate does not judge it by the list as this computer has it
-// now.
+// it is from (a joining or moving one by the key the entry gives), of a size
+// an honest one is (``k_largest_member_entry``), a name entry naming a name
+// a computer may go by. A computer the list does not know joins by an invite
+// signed by an admin key the list has had (``Members::admins``) that the
+// entry proves it holds; it moves from a machine id of its own on the list;
+// or, while the list here is not founded, it founds the library its own
+// invite names (``Invite::founding``). Whether an entry counts is the list's
+// to resolve (``read_members``), the same on every computer; the gate does
+// not judge it by the list as this computer has it now.
 //
 // A shared log entry (``shared_log.hpp``) is let in when its writer signed
 // it and is an editor on the list now, under that machine id or another it
@@ -71,6 +82,7 @@
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -144,8 +156,11 @@ private:
 class Gate {
 public:
     /// ``vouches`` may be null: no file is then let in on another's word.
-    explicit Gate(Members members, Vouches* vouches = nullptr)
-        : members_(std::move(members)), vouches_(vouches)
+    /// ``founding``: while the list is not founded, the only founding entry
+    /// let in is the one with this digest (``Invite::founding``, from this
+    /// computer's own invite); none lets in any.
+    explicit Gate(Members members, Vouches* vouches = nullptr, std::optional<std::string> founding = std::nullopt)
+        : members_(std::move(members)), vouches_(vouches), founding_(std::move(founding))
     {
     }
 
@@ -195,6 +210,7 @@ private:
 
     Members members_;
     Vouches* vouches_;
+    std::optional<std::string> founding_;
 };
 
 }  // namespace seventhslide::sync

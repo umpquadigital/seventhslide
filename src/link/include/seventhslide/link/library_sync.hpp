@@ -180,7 +180,7 @@ public:
     };
     /// Take the library as the others have it (``sync::SyncEngine::refresh``),
     /// apart from them, under ``machine``, an id new to it: the snapshot a
-    /// sync goes by (``sync::SyncEngine::newest_attested``), once whole here,
+    /// sync goes by (``sync::SyncEngine::newest_snapshot``), once whole here,
     /// with the move on the member list written in the same step, before it
     /// is committed. One that moved already, and was not taken, is only
     /// taken, under the id it moved to. No sync runs here from now on, unless
