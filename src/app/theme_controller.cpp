@@ -836,6 +836,7 @@ QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
         {QStringLiteral("bible_fluid_verses"), b.bible_fluid_verses},
         {QStringLiteral("fluid_slides"), b.fluid_slides},
         {QStringLiteral("follow_lines"), b.follow_lines},
+        {QStringLiteral("live_signal_loss"), QString::fromUtf8(theme::to_string(b.live_signal_loss))},
         {QStringLiteral("prevent_mixed_active"), b.prevent_mixed_active},
         {QStringLiteral("show_title_slides"), b.show_title_slides},
         {QStringLiteral("title_slide_show_lines"), b.title_slide_show_lines},

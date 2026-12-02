@@ -26,7 +26,10 @@ TEST_CASE("theme key partitions match expected sizes", "[model][theme_keys]")
     using seventhslide::model::k_song_theme_keys;
     REQUIRE(std::size(k_song_theme_keys) == 10);
     REQUIRE(std::size(k_bible_theme_keys) == 3);
-    REQUIRE(std::size(k_media_theme_keys) == 2);
+    REQUIRE(std::size(k_media_theme_keys) == 3);
+    // What a live source shows once its signal is lost is the media theme's.
+    REQUIRE(key_in("live_signal_loss", k_media_theme_keys));
+    REQUIRE_FALSE(key_in("live_signal_loss", k_song_theme_keys));
     REQUIRE(std::size(seventhslide::model::k_bg_theme_keys) == 6);
     // A text theme's design is its element lists; the keys it still owns are
     // the packing policy the layout engine reads before any frame, each kind

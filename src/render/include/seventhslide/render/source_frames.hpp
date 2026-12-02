@@ -31,6 +31,10 @@ struct SourceClock {
 struct SourceFrame {
     QImage image;
     std::optional<SourceClock> clock;
+    /// A live source whose signal is lost: ``image`` is its last picture (or
+    /// null, when none came). What a frame shows of it then is the frame's
+    /// own (``SceneLiveMedia::clear_when_lost``).
+    bool lost = false;
 };
 
 /// The latest of each source, by its key.
@@ -38,6 +42,12 @@ using SourceFrames = std::map<std::string, SourceFrame, std::less<>>;
 
 /// ``key``'s picture in ``frames``; null when there is none (or no frames).
 [[nodiscard]] const QImage* source_image(const SourceFrames* frames, std::string_view key);
+/// Whether ``key``'s signal is lost in ``frames`` (``SourceFrame::lost``).
+[[nodiscard]] bool source_lost(const SourceFrames* frames, std::string_view key);
+/// What ``key`` shows in ``frames``, as a value that changes when that does:
+/// its picture's cache key, another for that picture once its signal is
+/// lost (a frame may show it clear then); 0 when it is not there.
+[[nodiscard]] qint64 source_shown_key(const SourceFrames& frames, std::string_view key);
 /// ``frame``'s own video's clock in ``frames``; null when it shows none, or
 /// it has not played yet.
 [[nodiscard]] const SourceClock* video_clock_of(const scene::SceneFrame& frame,

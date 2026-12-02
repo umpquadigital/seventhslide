@@ -21,6 +21,7 @@
 #include <set>
 #include <fstream>
 #include <string>
+#include <vector>
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
@@ -464,6 +465,58 @@ TEST_CASE("A rundown item's own picks are the content tier, for its own category
     CHECK(image_ms() == 300);
     REQUIRE(session.select_service_item(1));
     CHECK(image_ms() == 200);
+}
+
+TEST_CASE("What a lost live source shows is each output's media theme's, by the same tiers",
+          "[session][theme][live]")
+{
+    ApproxTextMeasurer measurer;
+    Session session(measurer);
+    const auto output = [](std::string id) {
+        OutputConfig oc;
+        oc.name = id;
+        oc.id = std::move(id);
+        oc.media_themes = {ThemeEntry{"holds", "Holds", json::object()},
+                           ThemeEntry{"clears", "Clears", {{"live_signal_loss", "clear"}}}};
+        oc.category_defaults = {{"media", {{"theme", "holds"}}}};
+        return oc;
+    };
+    OutputConfig room = output("room");
+    const OutputConfig stream = output("stream");
+    session.set_outputs({room, stream});
+
+    const auto pick = [](const char* theme) { return json{{"media", {{"theme", theme}}}}; };
+    ServiceItem plain;
+    plain.item_type = "live";
+    plain.data = {{"kind", "ndi"}, {"name", "CAM"}};
+    ServiceItem own = plain;
+    own.data["theme_map"] = {{"stream", pick("holds")}};
+    session.open_service(1, {}, {plain, own});
+
+    // What the room's frame, then the stream's, does.
+    using Clears = std::vector<bool>;
+    const auto clears = [&] {
+        Clears out;
+        for (const auto& frame : session.scene_frames()) {
+            REQUIRE(frame.live.has_value());
+            out.push_back(frame.live->clear_when_lost);
+        }
+        return out;
+    };
+    // The outputs' own themes.
+    REQUIRE(session.select_service_item(0));
+    CHECK(clears() == Clears{false, false});
+    // The service's pick for one output, made while the source is live.
+    session.set_service_themes(
+        seventhslide::theme::service_themes_from_json(json{{"stream", pick("clears")}}));
+    CHECK(clears() == Clears{false, true});
+    // The item's own over the service's.
+    REQUIRE(session.select_service_item(1));
+    CHECK(clears() == Clears{false, false});
+    // An output's default, changed while it is live.
+    room.category_defaults = {{"media", {{"theme", "clears"}}}};
+    session.set_outputs({room, stream});
+    CHECK(clears() == Clears{true, false});
 }
 
 TEST_CASE("Session video extras + play/pause", "[session]")

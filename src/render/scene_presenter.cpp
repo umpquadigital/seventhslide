@@ -1,6 +1,7 @@
 #include <seventhslide/render/scene_presenter.hpp>
 
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/render/live_painter.hpp>
 #include <seventhslide/render/text_painter.hpp>
 
 #include <QElapsedTimer>
@@ -53,6 +54,7 @@ struct ScenePresenter::LayerSnap {
     scene::SharedSceneFrame outgoing;
     std::optional<scene::SceneBackground> background;
     std::optional<scene::SceneBackground> background_outgoing;
+    std::string background_outgoing_live;
     double content_progress = 1.0;
     double background_progress = 1.0;
     /// How far into the change: what each object's build plays by.
@@ -333,6 +335,7 @@ private:
         one.content_progress = snap.content_progress;
         one.background = snap.background ? &*snap.background : nullptr;
         one.background_outgoing = snap.background_outgoing ? &*snap.background_outgoing : nullptr;
+        one.background_outgoing_live = snap.background_outgoing_live;
         one.background_progress = snap.background_progress;
         one.content_type = snap.content_type;
         one.background_type = snap.background_type;
@@ -443,6 +446,7 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
     snap.background = layer.background.current();
     if (layer.background.is_fading() && layer.background.outgoing()) {
         snap.background_outgoing = layer.background.outgoing();
+        snap.background_outgoing_live = layer.background_outgoing_live;
         snap.background_progress = layer.background.progress();
     }
     return snap;
@@ -586,6 +590,10 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
 
         const FadePresentAction bg_action =
             layer.background.present(layer_frame->background, layer_frame->background_transition);
+        if (bg_action == FadePresentAction::StartFade) {
+            layer.background_outgoing_live = std::move(layer.background_live);
+        }
+        layer.background_live = live_let_go_when_lost(*layer_frame);
         const FadePresentAction content_action = layer.content.present(layer_frame);
         if (content_action == FadePresentAction::StartFade) {
             layer.generation = next_generation_++;
@@ -841,12 +849,8 @@ bool ScenePresenter::take_source_frames()
     // moved: every output is handed every source, and one ticking on one
     // output must not make the others re-composite.
     bool moved = false;
-    const auto key_of = [](const SourceFrames& frames, const std::string& source) {
-        const auto it = frames.find(source);
-        return it != frames.end() ? it->second.image.cacheKey() : 0;
-    };
     for (const auto& source : shown) {
-        moved = moved || key_of(source_frames_, source) != key_of(next, source);
+        moved = moved || source_shown_key(source_frames_, source) != source_shown_key(next, source);
     }
     source_frames_ = std::move(next);
     return moved;

@@ -613,6 +613,72 @@ SlideEditor open_theme_design(SessionFacade& facade, OperatorUi& ui, const char*
 
 }  // namespace
 
+// A media theme's Live context, its Video Area selected: what a live source
+// shows once its signal is lost, kept with the theme when it is saved. Not
+// offered with nothing selected, nor for a video's Video Area.
+TEST_CASE("A media theme's Live design chooses what a lost live source shows",
+          "[ui][design][live]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "media");
+    const auto theme_id = facade.themes()
+                              ->list(QStringLiteral("Main"), QStringLiteral("media"))
+                              .front()
+                              .toMap()
+                              .value(QStringLiteral("id"))
+                              .toString();
+    const auto field = [&] {
+        return editor.window->findChild<QQuickItem*>(QStringLiteral("sideLiveSignalLoss"));
+    };
+    const auto setting = [&] {
+        return facade.slideEdit()->theme()->settings().value(QStringLiteral("live_signal_loss"));
+    };
+
+    // Not on a video's design, whose area is the same kind of box.
+    REQUIRE(field() != nullptr);
+    facade.slideEdit()->setContext(QStringLiteral("video"));
+    facade.slideEdit()->objects()->selectObject(QStringLiteral("te_video_area"));
+    QTest::qWait(20);
+    REQUIRE(editor.state->property("selBinding").toString() == QStringLiteral("video_area"));
+    CHECK_FALSE(field()->isVisible());
+
+    // On the live source's, its area selected: held, as a theme is made;
+    // picked, the draft has it; saved, the theme keeps it.
+    facade.slideEdit()->setContext(QStringLiteral("live"));
+    facade.slideEdit()->objects()->clearSelection();
+    QTest::qWait(20);
+    CHECK_FALSE(field()->isVisible());
+    facade.slideEdit()->objects()->selectObject(QStringLiteral("te_live_area"));
+    QTest::qWait(20);
+    CHECK(field()->isVisible());
+    CHECK(field()->property("value").toString() == QStringLiteral("hold"));
+    CHECK(setting().toString() == QStringLiteral("hold"));
+    REQUIRE(QMetaObject::invokeMethod(field(), "picked", Q_ARG(QVariant, QStringLiteral("clear"))));
+    QTest::qWait(20);
+    CHECK(setting().toString() == QStringLiteral("clear"));
+    CHECK(field()->property("value").toString() == QStringLiteral("clear"));
+    // It undoes and redoes as the design's other edits do.
+    REQUIRE(facade.slideEdit()->undo().isEmpty());
+    CHECK(setting().toString() == QStringLiteral("hold"));
+    CHECK(field()->property("value").toString() == QStringLiteral("hold"));
+    REQUIRE(facade.slideEdit()->redo().isEmpty());
+    CHECK(setting().toString() == QStringLiteral("clear"));
+    REQUIRE(facade.slideEdit()->save().isEmpty());
+    CHECK(facade.themes()
+              ->theme_map(QStringLiteral("Main"), QStringLiteral("media"), theme_id)
+              .value(QStringLiteral("style"))
+              .toMap()
+              .value(QStringLiteral("live_signal_loss"))
+              .toString()
+          == QStringLiteral("clear"));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 // The stage is the draft raster under chrome: the raster paints the design,
 // each element at its own place in the stack, and no box on the stage draws a
 // design's words or stand-ins over it, which would put them over everything.

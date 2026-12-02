@@ -34,6 +34,7 @@
 #include <QSize>
 
 #include <cstddef>
+#include <string_view>
 #include <vector>
 
 namespace seventhslide::render {
@@ -65,6 +66,11 @@ struct LayerPresentation {
     const scene::SceneBackground* background = nullptr;
     /// Background being faded out, or null when the background is settled.
     const scene::SceneBackground* background_outgoing = nullptr;
+    /// The live source whose frame ``background_outgoing`` came with, when
+    /// that frame shows it clear once its signal is lost; empty for any other.
+    /// While that source is lost the outgoing background paints nothing, as
+    /// its frame did.
+    std::string_view background_outgoing_live;
     double background_progress = 1.0;
     /// How each changes: a cross-fade, or down and up through nothing.
     model::TransitionType content_type = model::TransitionType::Fade;

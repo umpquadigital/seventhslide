@@ -41,6 +41,17 @@ public:
     {
         return {frame_.size(), frame_.isNull() ? 0.0 : 29.97};
     }
+    [[nodiscard]] bool lost() const override { return lost_; }
+
+    /// It stops sending, for long enough to be lost (as the app's receivers
+    /// are after ``k_live_lost_ms``); its last picture stays its ``frame()``.
+    void lose()
+    {
+        if (!lost_) {
+            lost_ = true;
+            emit lostChanged();
+        }
+    }
 
     void draw(const QColor& colour)
     {
@@ -50,6 +61,11 @@ public:
         next.fill(colour);
         const bool first = frame_.isNull();
         frame_ = std::move(next);
+        // Found again, as the app's receivers are: not lost, then the picture.
+        if (lost_) {
+            lost_ = false;
+            emit lostChanged();
+        }
         emit frameChanged();
         if (first) {
             emit problemChanged();
@@ -59,6 +75,7 @@ public:
     model::LiveSource source_;
     app::LiveQuality quality_;
     QImage frame_;
+    bool lost_ = false;
     audio::StreamSource sound_;
 };
 

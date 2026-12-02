@@ -515,6 +515,27 @@ TEST_CASE("each content type has its own transition", "[theme][transitions][cont
     CHECK_FALSE(b.transition(ElementContext::Image).plays());
 }
 
+TEST_CASE("A theme holds what a live source shows once its signal is lost", "[theme][json]")
+{
+    using seventhslide::theme::LiveSignalLoss;
+    using seventhslide::theme::read_theme_behavior;
+    // Held unless the theme says otherwise.
+    CHECK(read_theme_behavior(nlohmann::json::object()).live_signal_loss == LiveSignalLoss::Hold);
+    CHECK(read_theme_behavior({{"live_signal_loss", "clear"}}).live_signal_loss
+          == LiveSignalLoss::Clear);
+    CHECK(read_theme_behavior({{"live_signal_loss", "hold"}}).live_signal_loss
+          == LiveSignalLoss::Hold);
+    // Anything else stored reads as Hold.
+    CHECK(read_theme_behavior({{"live_signal_loss", "fade"}}).live_signal_loss
+          == LiveSignalLoss::Hold);
+    CHECK(read_theme_behavior({{"live_signal_loss", 3}}).live_signal_loss == LiveSignalLoss::Hold);
+    // Stored as it is read.
+    for (const auto loss : {LiveSignalLoss::Hold, LiveSignalLoss::Clear}) {
+        CHECK(seventhslide::theme::live_signal_loss_from_string(seventhslide::theme::to_string(loss))
+              == loss);
+    }
+}
+
 TEST_CASE("A Lyrics box shows the chords played, unless set to capo shapes", "[theme][elements][json]")
 {
     using seventhslide::theme::ChordShapes;

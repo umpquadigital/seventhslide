@@ -2303,6 +2303,18 @@ std::vector<Scene> scenes()
                      facade.slideEdit()->setContext(QStringLiteral("image"));
                      REQUIRE(facade.slideEdit()->objects()->insert(QStringLiteral("shape")).isEmpty());
                  }});
+    // A live source's design, its area selected: what it shows once its
+    // signal is lost, each choice.
+    for (const char* loss : {"hold", "clear"}) {
+        s.push_back({std::string("designer_live_") + loss,
+                     [loss, open_theme](F& facade, OperatorUi& ui, const L&) {
+                         open_theme(facade, ui, "media");
+                         facade.slideEdit()->setContext(QStringLiteral("live"));
+                         facade.slideEdit()->theme()->setSetting(
+                             QStringLiteral("live_signal_loss"), QString::fromLatin1(loss));
+                         facade.slideEdit()->objects()->selectObject(QStringLiteral("te_live_area"));
+                     }});
+    }
     // Audio's: nothing to design, its slide change on the Transitions tab;
     // the other tabs' controls greyed.
     s.push_back({"designer_audio", [open_theme](F& facade, OperatorUi& ui, const L&) {

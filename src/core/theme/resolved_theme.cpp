@@ -182,6 +182,22 @@ model::Transition& ThemeBehavior::transition(ElementContext ctx) noexcept
     return transitions[content_index(ctx)];
 }
 
+std::string_view to_string(LiveSignalLoss loss) noexcept
+{
+    switch (loss) {
+    case LiveSignalLoss::Clear:
+        return "clear";
+    case LiveSignalLoss::Hold:
+        break;
+    }
+    return "hold";
+}
+
+LiveSignalLoss live_signal_loss_from_string(std::string_view key) noexcept
+{
+    return key == to_string(LiveSignalLoss::Clear) ? LiveSignalLoss::Clear : LiveSignalLoss::Hold;
+}
+
 ThemeBehavior read_theme_behavior(const nlohmann::json& style)
 {
     ThemeBehavior behavior;
@@ -203,6 +219,8 @@ ThemeBehavior read_theme_behavior(const nlohmann::json& style)
     behavior.fluid_slides = json::bool_or(style, "fluid_slides", behavior.fluid_slides);
     behavior.follow_lines =
         k_follow_lines_range.clamp(json::style_int(style, "follow_lines", behavior.follow_lines));
+    behavior.live_signal_loss =
+        live_signal_loss_from_string(json::str_or(style, "live_signal_loss"));
     behavior.prevent_mixed_active =
         json::bool_or(style, "prevent_mixed_active", behavior.prevent_mixed_active);
     behavior.show_title_slides =

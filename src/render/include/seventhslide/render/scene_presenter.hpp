@@ -204,6 +204,12 @@ private:
         std::string key;
         FadePresenter content;
         BackgroundFadePresenter background;
+        /// The live source whose frame the current background came with, when
+        /// that frame shows it clear once lost, and the outgoing one's
+        /// (``LayerPresentation::background_outgoing_live``); empty for any
+        /// other frame.
+        std::string background_live;
+        std::string background_outgoing_live;
         FadeClock content_clock;
         FadeClock background_clock;
         /// Which content change this is: the worker keeps its cross-fade

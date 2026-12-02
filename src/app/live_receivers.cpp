@@ -84,8 +84,10 @@ private:
         }
         held_ = std::move(next);
         since_.start();
-        emit frameChanged();
+        // No longer lost before the new picture is announced, so an output
+        // showing clear goes straight to that picture.
         set_lost(false);
+        emit frameChanged();
         recheck();
     }
 
