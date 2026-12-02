@@ -39,6 +39,21 @@ test('Loop goes round to the first slide again', async ({ remote, observer }) =>
   expect(observer.session.advancingStackIds).toContain('main');
 });
 
+test('a change sends only the setting changed, and leaves the others as they are',
+  async ({ remote, observer }) => {
+    await songWithOneSecond(remote, observer);
+    // Another device sets the interval just before the phone flips Loop.
+    await observer.run('setAutoAdvance', { stackId: 'main', intervalSec: 7 });
+    const before = remote.sent.length;
+    await remote.page.locator('label[for="autoAdvanceLoop"] ~ .toggle-switch').click();
+    await observer.waitFor((s) => s.advance.byStack.main?.loop === true, 'Loop on');
+    const sent = remote.sent.slice(before).filter((c) => c.name === 'setAutoAdvance');
+    expect(sent).toHaveLength(1);
+    // What the phone last heard of the others is not sent back over theirs.
+    expect(Object.keys(sent[0].args).sort()).toEqual(['loop', 'stackId']);
+    expect(observer.advance.main.intervalSec).toBe(7);
+  });
+
 test('turning it off stops it', async ({ remote, observer }) => {
   await songWithOneSecond(remote, observer);
   await remote.page.locator('#u_lines').click({ position: { x: 5, y: 5 } });
