@@ -3,7 +3,7 @@ import SeventhSlide
 import "../js/ThemeMap.js" as ThemeMap
 
 // Edits one theme map (for each output, a theme and a background per category)
-// on the Themes page of the song editor or the service settings: what the
+// on the song editor's Lyrics page or the service settings' Themes page: what the
 // ThemeSlots show, and the round trip through the theme picker that changes
 // a slot. ThemeMap.js holds the map rules; which slots there are is the
 // C++'s (ThemeController.pickSlots), for the map's ``scope``.

@@ -15,7 +15,7 @@ QtObject {
     id: state
 
     property SessionFacade session
-    /// The theme map editor the Themes tab edits a chip's map in: the
+    /// The theme map editor the Lyrics page edits a chip's map in: the
     /// selected theme chip's per-output overrides, { outputId: { text?, bg? } }.
     property ThemeMapEditor themeMapEditor
     readonly property AuthorListModel authorModel: AuthorListModel {}
@@ -84,7 +84,7 @@ QtObject {
     property string errorText: ""
     /// What Save would have written when the song was opened (``savedForm``).
     property string loadedForm: ""
-    property string tab: "lyrics" // lyrics | authors | topics | themes
+    property string tab: "lyrics" // lyrics | authors | topics
     property string lyricsMode: "guided" // guided | raw
     property var verses: []          // [{label, content}, ...]
     property var orderChips: []      // ["V1", "C1", ...]
@@ -127,6 +127,11 @@ QtObject {
     property var arrangements: []        // [{id, name, order, chips}]
     property string activeArrangementId: ""
     property string selectedThemeCode: ""
+    /// A theme change was picked in the order (or added) since a verse or the
+    /// title was: the Lyrics page's well shows the theme changes and their
+    /// themes in place of the verses and their words.
+    property bool themeChipOpen: false
+    readonly property bool showingThemes: state.themeChipOpen && state.themeChipList.length > 0
     /// Where in the play order the selected theme change was picked: a chip
     /// can play more than once, and what its Previous takes depends on where.
     property int selectedThemeIndex: -1
@@ -365,6 +370,7 @@ QtObject {
     }
 
     function loadThemeMap(data) {
+        state.themeChipOpen = false
         const pack = (data && data.themeMap) ? data.themeMap : {}
         if (pack.arrangements && pack.arrangements.length) {
             // Each has an id, an order and chips, and active is one of them
@@ -391,7 +397,7 @@ QtObject {
             state.selectedThemeCode = ""
             state.selectedThemeIndex = -1
             state.themeMapEditor.themeMap = {}
-            state.ensureThemeChip(false)
+            state.ensureThemeChip()
             return
         }
         state.arrangements = [{
@@ -405,7 +411,7 @@ QtObject {
         state.selectedThemeCode = ""
         state.selectedThemeIndex = -1
         state.themeMapEditor.themeMap = {}
-        state.ensureThemeChip(false)
+        state.ensureThemeChip()
     }
 
     function cloneChipMaps(src) {
@@ -525,7 +531,9 @@ QtObject {
         return out
     }
 
-    function ensureThemeChip(selectInOrder) {
+    /// Keep a theme change loaded in the map editor while the order has one:
+    /// the one picked if it is still there, else the first. Nothing otherwise.
+    function ensureThemeChip() {
         const codes = state.themeChipCodes()
         if (!codes.length) {
             state.selectedThemeCode = ""
@@ -534,16 +542,7 @@ QtObject {
             return
         }
         const cur = String(state.selectedThemeCode || "").toUpperCase()
-        const code = codes.indexOf(cur) >= 0 ? cur : codes[0]
-        state.syncThemeMapFromChip(code)
-        if (selectInOrder === false)
-            return
-        for (let i = 0; i < state.orderChips.length; ++i) {
-            if (String(state.orderChips[i] || "").toUpperCase() === code) {
-                state.selectedOrderIndex = i
-                return
-            }
-        }
+        state.syncThemeMapFromChip(codes.indexOf(cur) >= 0 ? cur : codes[0])
     }
 
     /// Credit author ``index`` with ``type`` (``words``, ``music``, ...), or
@@ -945,10 +944,10 @@ QtObject {
         if (SongText.isThemeCode(code)) {
             state.flushSelectedChipMap()
             state.syncThemeMapFromChip(code, index)
-            if (!(opts && opts.stayOnLyrics))
-                state.tab = "themes"
+            state.themeChipOpen = true
             return
         }
+        state.themeChipOpen = false
         if (SongText.isTitleCode(code))
             return
         const vi = state.findVerseIndexByCode(code)
@@ -1143,6 +1142,7 @@ QtObject {
         state.insertOrderChip(code)
         state.flushSelectedChipMap()
         state.syncThemeMapFromChip(code, state.orderChips.length - 1)
+        state.themeChipOpen = true
     }
 
     function removeOrderChip(index) {
@@ -1157,7 +1157,7 @@ QtObject {
             delete maps[code]
             state.chipMaps = maps
             if (String(state.selectedThemeCode || "").toUpperCase() === code)
-                state.ensureThemeChip(false)
+                state.ensureThemeChip()
         }
         if (state.selectedOrderIndex === index)
             state.selectedOrderIndex = Math.min(index, next.length - 1)
@@ -1184,7 +1184,7 @@ QtObject {
         state.selectedThemeCode = ""
         state.selectedThemeIndex = -1
         state.themeMapEditor.themeMap = {}
-        state.ensureThemeChip(false)
+        state.ensureThemeChip()
     }
 
     function beginNewArrangement() {
@@ -1269,7 +1269,7 @@ QtObject {
         state.selectedThemeCode = ""
         state.selectedThemeIndex = -1
         state.themeMapEditor.themeMap = {}
-        state.ensureThemeChip(false)
+        state.ensureThemeChip()
     }
 
     function removeSelectedThemeChip() {

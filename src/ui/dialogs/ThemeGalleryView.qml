@@ -344,10 +344,12 @@ Item {
                                     color: card.isInherit ? Style.inheritWell : Style.thumbWellDark
                                     topLeftRadius: Style.radiusLarge
                                     topRightRadius: Style.radiusLarge
-                                    Image {
+                                    RoundedImage {
                                         id: thumb
                                         objectName: "themeThumb"
                                         anchors.fill: parent
+                                        topLeftRadius: Style.radiusLarge
+                                        topRightRadius: Style.radiusLarge
                                         visible: !card.isInherit
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true

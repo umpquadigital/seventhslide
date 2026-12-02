@@ -6,7 +6,7 @@ import SeventhSlide
 // thumbnail (an empty frame for Inherit, or faded, the theme it inherits when
 // the map knows it), what it is (Text, Background) and its name; clicking
 // opens the picker. Shared by the song editor's and the
-// service settings' Themes pages, which each hand it their ThemeMapEditor and
+// service settings' theme maps, which each hand it their ThemeMapEditor and
 // one of its slots. The caller gives it a width; two sit side by side.
 Rectangle {
     id: slot
@@ -32,15 +32,22 @@ Rectangle {
                                                          slot.shownId)
     readonly property bool isUnknown: slot.shownId.length > 0
                                       && !slot.map.themeKnown(slot.outputName, slot.kind, slot.shownId)
-    /// The second line: the theme's name, or the inherit choice's, with the
-    /// theme it inherits after it.
-    readonly property string nameText: {
-        if (!slot.isInherit)
-            return slot.displayName
-        const choiceName = String(slot.inheritChoice.slotName || "")
-        return slot.shownId.length ? qsTr("%1 · %2").arg(choiceName).arg(slot.displayName)
-                                   : choiceName
+    /// The inherit choice's name ("Previous"), or "" for a theme of its own.
+    readonly property string choiceName: slot.isInherit
+                                         ? String(slot.inheritChoice.slotName || "") : ""
+    /// The first line: what the slot is, and for an inherited theme it
+    /// knows, where it comes from ("Text · Previous"), so the name below has
+    /// the line to itself.
+    readonly property string labelText: {
+        const label = String(slot.pick.label || "")
+        if (!slot.isInherit || !slot.shownId.length || !slot.choiceName.length)
+            return label
+        return label.length ? qsTr("%1 · %2").arg(label).arg(slot.choiceName) : slot.choiceName
     }
+    /// The second line: the theme's name, or the inherit choice's when it
+    /// knows no theme.
+    readonly property string nameText: slot.isInherit && !slot.shownId.length ? slot.choiceName
+                                                                             : slot.displayName
     readonly property int thumbW: 68
     readonly property int thumbH: 38
 
@@ -91,7 +98,7 @@ Rectangle {
             spacing: 1
             Text {
                 width: parent.width
-                text: String(slot.pick.label || "")
+                text: slot.labelText
                 color: Style.textCaption
                 font.pixelSize: Style.fontSmall
                 elide: Text.ElideRight

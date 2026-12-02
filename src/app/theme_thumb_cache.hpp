@@ -37,6 +37,9 @@ struct ThemeThumbView {
     std::string_view output_name;
     /// The size it is painted at.
     QSize size;
+    /// Painted over the transparency checkerboard (a gallery thumb), or on
+    /// nothing (a look: a text theme on its background).
+    bool checkerboard = true;
 };
 
 /// The hash naming a thumb of ``style`` (as painted, after any isolation) in

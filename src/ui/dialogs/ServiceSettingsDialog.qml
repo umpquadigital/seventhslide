@@ -189,7 +189,7 @@ Item {
                 font.pixelSize: Style.fontBody
             }
 
-            // One block per screen: its name, then a text theme and a
+            // One block per screen: its icon and name, then a text theme and a
             // background for songs and for Bible, and a text theme for media.
             Repeater {
                 id: themeOutRepeater
@@ -198,6 +198,7 @@ Item {
                     id: screen
                     required property string outputId
                     required property string name
+                    required property string icon
                     width: themesPage.columnWidth
                     height: block.height + 14
 
@@ -208,6 +209,7 @@ Item {
                         map: themeMapEditor
                         outputId: screen.outputId
                         outputName: screen.name
+                        outputIcon: screen.icon
                     }
                 }
             }

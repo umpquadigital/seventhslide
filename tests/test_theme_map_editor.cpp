@@ -222,7 +222,9 @@ TEST_CASE("Theme map editor offers a song's Previous and Above", "[ui][theme-map
                      QVariantMap{{QStringLiteral("song"),
                                   QVariantMap{{QStringLiteral("theme"), QStringLiteral("gone")}}}}}});
     CHECK(slot->property("shownId").toString() == QStringLiteral("gone"));
-    CHECK(slot->property("nameText").toString() == QStringLiteral("Previous · Unknown"));
+    // Where it comes from on the first line, so the name has the second.
+    CHECK(slot->property("labelText").toString() == QStringLiteral("Text · Previous"));
+    CHECK(slot->property("nameText").toString() == QStringLiteral("Unknown"));
 
     // Above is stored as its id, and takes nothing from the change before.
     w.choose("out-1", "song", "theme", "@above");
@@ -278,7 +280,9 @@ TEST_CASE("Theme map editor shows the theme a slot's Previous takes", "[ui][them
     REQUIRE(slot != nullptr);
     CHECK(slot->property("isInherit").toBool());
     CHECK(slot->property("shownId").toString() == id);
-    CHECK(slot->property("nameText").toString() == QStringLiteral("Previous · Dawn"));
+    // Where it comes from on the first line, so the name has the second.
+    CHECK(slot->property("labelText").toString() == QStringLiteral("Text · Previous"));
+    CHECK(slot->property("nameText").toString() == QStringLiteral("Dawn"));
     CHECK_FALSE(slot->property("isUnknown").toBool());
     CHECK_FALSE(slot->property("thumbUrl").toString().isEmpty());
     // Nothing of its own is stored.

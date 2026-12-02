@@ -1713,6 +1713,71 @@ TEST_CASE("The song editor's Previous follows the place a theme change is picked
     CHECK(ui.warnings().empty());
 }
 
+// A theme change picked in the order turns the Lyrics page's well to the
+// theme changes, however many: each card named for its place in the order,
+// the picked one scrolled to, and a verse picked turns the well back.
+TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
+          "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    constexpr int k_changes = 12;
+    seventhslide::model::Song song;
+    song.title = "Many Changes";
+    song.lyrics = "---[Verse:1]---\nOne";
+    for (int n = 1; n <= k_changes; ++n)
+        song.verse_order += "TH" + std::to_string(n) + " v1 ";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    auto* cards = dialog->findChild<QQuickItem*>(QStringLiteral("themeChangeCards"));
+    REQUIRE(cards != nullptr);
+    QTest::qWait(20);
+    CHECK_FALSE(state->property("showingThemes").toBool());
+    CHECK_FALSE(cards->isVisible());
+
+    const QVariant on_lyrics = QVariantMap{{QStringLiteral("stayOnLyrics"), true}};
+    const auto pick = [&](int index) {
+        REQUIRE(QMetaObject::invokeMethod(state, "selectOrderChip", Q_ARG(QVariant, index),
+                                          Q_ARG(QVariant, on_lyrics)));
+    };
+    // The tenth change, the 19th chip.
+    pick(18);
+    CHECK(state->property("tab").toString() == QStringLiteral("lyrics"));
+    CHECK(state->property("showingThemes").toBool());
+    CHECK(state->property("selectedThemeCode").toString() == QStringLiteral("TH10"));
+    REQUIRE(QTest::qWaitFor([&] { return cards->isVisible(); }, 1000));
+    CHECK(cards->property("count").toInt() == k_changes);
+    QObject* list = qml_object(dialog, "SongThemeChangeList");
+    REQUIRE(list != nullptr);
+    CHECK(list->property("selectedIndex").toInt() == 9);
+    CHECK(list->property("looks").toList().size() == k_changes);
+
+    // Rows below the first screenful: the view scrolls to the picked card,
+    // and it is named for its place.
+    REQUIRE(QTest::qWaitFor([&] { return cards->property("contentY").toReal() > 0; }, 1000));
+    QQuickItem* tenth = seventhslide::test::visible_text_under(cards, QStringLiteral("Theme Change 10"));
+    REQUIRE(tenth != nullptr);
+    const QPointF at = tenth->mapToItem(cards, QPointF(0, 0));
+    CHECK(at.y() >= 0);
+    CHECK(at.y() + tenth->height() <= cards->height());
+
+    // A verse picked turns the well back to the verses.
+    pick(19);
+    CHECK_FALSE(state->property("showingThemes").toBool());
+    REQUIRE(QTest::qWaitFor([&] { return !cards->isVisible(); }, 1000));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 // A verse dragged onto the play order joins it beside the chip it is dropped
 // on, not only at the end, and the strip marks where while it is held there.
 // What is picked in the order stays picked, a repeated theme change at its

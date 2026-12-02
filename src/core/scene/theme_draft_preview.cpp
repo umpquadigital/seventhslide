@@ -225,6 +225,23 @@ nlohmann::json isolate_text_preview_style(nlohmann::json text_style)
     return text_style;
 }
 
+nlohmann::json text_over_background_style(nlohmann::json text_style,
+                                          const nlohmann::json& bg_style)
+{
+    if (!text_style.is_object()) {
+        text_style = nlohmann::json::object();
+    }
+    for (const char* key : k_surface_keys) {
+        text_style.erase(key);
+        if (bg_style.is_object()) {
+            if (const auto it = bg_style.find(key); it != bg_style.end()) {
+                text_style[key] = *it;
+            }
+        }
+    }
+    return text_style;
+}
+
 namespace {
 
 /// Token values the designer stage substitutes into themed text elements -

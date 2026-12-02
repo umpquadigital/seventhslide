@@ -28,6 +28,7 @@ using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::draft_context_from_string;
 using seventhslide::scene::isolate_text_preview_style;
+using seventhslide::scene::text_over_background_style;
 using seventhslide::theme::ElementContext;
 namespace th = seventhslide::test;
 
@@ -345,6 +346,38 @@ TEST_CASE("isolate_text_preview_style drops partner surface keys", "[theme][draf
     REQUIRE(isolated["background_type"] == "transparent");
     REQUIRE_FALSE(isolated.contains("background_color"));
     REQUIRE_FALSE(isolated.contains("background_image"));
+}
+
+TEST_CASE("text_over_background_style lays a text theme on a background's surface",
+          "[theme][draft_preview]")
+{
+    const nlohmann::json text = {
+        {"font_size", 48},
+        {"background_type", "color"},
+        {"background_color", "#ff00aa"},
+        {"background_image", "/static/theme_backgrounds/text.png"},
+    };
+    const nlohmann::json bg = {
+        {"background_type", "image"},
+        {"background_image", "/static/theme_backgrounds/bg.png"},
+        {"bg_enable_fade", true},
+        {"font_size", 99},
+    };
+    const auto both = text_over_background_style(text, bg);
+    // The text theme's own, but for its surface, which is the background's.
+    REQUIRE(both["font_size"] == 48);
+    REQUIRE(both["background_type"] == "image");
+    REQUIRE(both["background_image"] == "/static/theme_backgrounds/bg.png");
+    REQUIRE_FALSE(both.contains("background_color"));
+    REQUIRE_FALSE(both.contains("bg_enable_fade"));
+
+    // No background: no surface at all, so the output's default fill.
+    const auto bare = text_over_background_style(text, nlohmann::json::object());
+    REQUIRE(bare["font_size"] == 48);
+    for (const char* key : {"background_type", "background_color", "background_image"}) {
+        REQUIRE_FALSE(bare.contains(key));
+    }
+    REQUIRE(text_over_background_style(nullptr, bg)["background_type"] == "image");
 }
 
 TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_preview]")

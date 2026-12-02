@@ -9,7 +9,9 @@ import "../../js/Reorder.js" as Reorder
 
 // Lyrics page of the song editor: Guided / XML on the title line; the title
 // and play order as one form group; then one well split into the verses and
-// the selected verse's editor (or, in XML, the lyrics as markup). The song
+// the selected verse's editor (or, in XML, the lyrics as markup). While a
+// theme change is picked in the order, the well holds the theme changes and
+// the picked one's themes on each screen instead. The song
 // lives in SongEditState (`dialog`); the verse editor's text handling and the
 // order drags' pointer tracking are here, next to the widgets they drive.
 Item {
@@ -25,6 +27,11 @@ Item {
     required property Item ghostLayer
     /// What takes focus when a field lets go of it.
     required property Item focusSink
+
+    /// Guided, with a theme change picked in the order: the well holds the
+    /// theme changes in place of the verses.
+    readonly property bool themesShown: panel.dialog.lyricsMode === "guided"
+                                        && panel.dialog.showingThemes
 
     // Pointer position in ghostLayer coordinates; the floating ghost binds to it.
     property real orderGhostX: 0
@@ -344,10 +351,11 @@ Item {
         // the pane it works on: over the verses, the selected verse's picker,
         // then adding a verse, duplicating it, deleting it and adding it to
         // the order, at the line between the panes; over the editor, the
-        // tools for its words.
+        // tools for its words. None over the theme changes: the order's chips
+        // and + add and remove them.
         RowLayout {
             Layout.fillWidth: true
-            visible: panel.dialog.lyricsMode === "guided"
+            visible: panel.dialog.lyricsMode === "guided" && !panel.themesShown
             spacing: 6
 
             // As wide as the verses, the well's edge and the line after them.
@@ -404,7 +412,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.topMargin: -4
-            visible: panel.dialog.lyricsMode === "guided"
+            visible: panel.dialog.lyricsMode === "guided" && !panel.themesShown
 
             SongVerseList {
                 id: verseListPane
@@ -419,6 +427,26 @@ Item {
                 Layout.fillHeight: true
                 dialog: panel.dialog
                 panel: panel
+            }
+        }
+
+        // Guided, a theme change picked: the theme changes beside the picked
+        // one's themes on each screen.
+        ListWell {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: panel.themesShown
+
+            SongThemeChangeList {
+                id: changeListPane
+                Layout.fillHeight: true
+                Layout.preferredWidth: Math.max(220, Math.floor(panel.width * 0.4))
+                dialog: panel.dialog
+            }
+            SongThemeScreens {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                dialog: panel.dialog
             }
         }
 

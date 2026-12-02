@@ -200,6 +200,11 @@ public:
     bool refresh_freeform(const LiveFreeformContent& content);
     /// Replace the open service's theme picks and refresh live stacks in place.
     void set_service_themes(theme::OutputThemeMap service_themes);
+    /// The open service's theme picks.
+    [[nodiscard]] const theme::OutputThemeMap& service_themes() const noexcept
+    {
+        return service_themes_;
+    }
     /// Clear what stack ``id`` shows live, and its blank and freeze. Focused,
     /// it keeps the focus while its Preview holds something; otherwise the
     /// focus goes to the frontmost stack with something on either side

@@ -596,6 +596,13 @@ TEST_CASE("theme_thumb_identity changes with whatever the thumb shows", "[app][t
         CHECK(theme_thumb_identity(style, portrait, tmp.path) != base);
     }
 
+    SECTION("painted on nothing rather than the checkerboard")
+    {
+        auto plain = thumb_view();
+        plain.checkerboard = false;
+        CHECK(theme_thumb_identity(style, plain, tmp.path) != base);
+    }
+
     SECTION("a picture replaced under the same name")
     {
         const auto picture = tmp.path / "theme_backgrounds" / "a.jpg";
