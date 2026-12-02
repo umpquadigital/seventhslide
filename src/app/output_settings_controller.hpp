@@ -95,8 +95,9 @@ signals:
     void canvasFitted(const QString& message);
 
 private:
-    /// Carry what is laid out on ``outputs[index]`` onto its new canvas and
-    /// save it with the outputs. The message for the operator, or empty when
+    /// Carry what is laid out on ``outputs[index]`` onto its new canvas: its
+    /// themes, in ``outputs``, and the Freeform decks keyed to it, written in
+    /// the caller's transaction. The message for the operator, or empty when
     /// nothing moved.
     [[nodiscard]] QString fit_to_canvas(std::vector<model::OutputConfig>& outputs,
                                         std::size_t index);
