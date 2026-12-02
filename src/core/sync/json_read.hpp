@@ -19,9 +19,6 @@
 
 namespace seventhslide::sync {
 
-/// No version counter reaches this; one past it could overflow.
-inline constexpr std::int64_t k_max_counter = std::int64_t{1} << 62;
-
 class JsonRead {
 public:
     /// ``what`` names the kind of file in messages: "A sync change file".

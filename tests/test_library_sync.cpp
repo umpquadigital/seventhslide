@@ -313,7 +313,7 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     options.network = false;
     options.discovery = false;
     options.box_params = k_quick;
-    options.join_wait_ms = 1500;
+    options.join_wait_ms = seventhslide::test::scaled(1500);
     std::filesystem::create_directories(options.data);
     seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
     auto* joining = node.hold_new(church.uid, dir.path / "laptop");
@@ -350,19 +350,24 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     // Never joined while they come, though each turn is more than a quarter
     // of the wait, and all of them twice it or more.
     bool early = false;
-    while (lib.store().snapshots() != church.store.snapshots() && timer.elapsed() < 60000) {
-        run_events_for(400);
-        early = early || lib.report().joined || !lib.report().problem.empty();
+    std::string problem;
+    while (lib.store().snapshots() != church.store.snapshots() && timer.elapsed() < seventhslide::test::scaled(60000)) {
+        run_events_for(seventhslide::test::scaled(400));
+        const auto report = lib.report();
+        if (!early && (report.joined || !report.problem.empty())) {
+            early = true;
+            problem = report.problem;
+        }
         gate();
         ++opened;
     }
     opened = 1 << 30;
-    INFO("church: " << why(church));
+    INFO("church: " << why(church) << "; problem: " << problem);
     REQUIRE(lib.store().snapshots() == church.store.snapshots());
     CHECK(timer.elapsed() > 2 * options.join_wait_ms);
     CHECK_FALSE(early);
     // Then it joins from the snapshot: no change file is replayed.
-    REQUIRE(wait_until([&] { return lib.report().joined; }, 20000));
+    REQUIRE(wait_until([&] { return lib.report().joined; }, seventhslide::test::scaled(20000)));
     CHECK(lib.report().problem.empty());
     CHECK(lib.report().files_applied == 0);
 }

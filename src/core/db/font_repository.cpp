@@ -1,5 +1,6 @@
 #include "seventhslide/db/font_repository.hpp"
 
+#include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/json/read.hpp"
@@ -93,7 +94,7 @@ void for_each_naming(Database& db,
                      const std::function<void(const FontUse&, const std::set<std::string>&)>& take)
 {
     const auto parsed = [](const QVariant& text) {
-        return nlohmann::json::parse(text.toString().toStdString(), nullptr, false);
+        return parse_json_text(text.toString(), nlohmann::json(nlohmann::json::value_t::discarded));
     };
     const auto give = [&take](const FontUse& use, const std::set<std::string>& families) {
         if (!families.empty()) {

@@ -29,6 +29,10 @@ inline constexpr std::int64_t k_max_json_frame = 6 * k_inline_file + 64 * 1024;
 /// A message from a computer not yet let in to any library (its hello, an
 /// offer) is small; nor does it send media.
 inline constexpr std::int64_t k_max_json_frame_unadmitted = 64 * 1024;
+/// How deep a message may nest: the deepest the protocol has is three (a
+/// ``have``'s snapshots, a ``want``'s media). One deeper is no message, and
+/// is not parsed (``json::parse_limited``).
+inline constexpr int k_max_message_depth = 16;
 
 struct Frame {
     bool bytes = false;

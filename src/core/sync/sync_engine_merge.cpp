@@ -14,6 +14,7 @@
 
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/json/parse.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -66,12 +67,12 @@ std::optional<std::vector<std::string>> words_of(const json& text)
     if (!text.is_string()) {
         return std::nullopt;
     }
-    const auto list = json::parse(text.get<std::string>(), nullptr, false);
-    if (!list.is_array()) {
+    const auto list = seventhslide::json::parse_limited(text.get<std::string>(), seventhslide::json::k_max_depth);
+    if (!list || !list->is_array()) {
         return std::nullopt;
     }
     std::vector<std::string> out;
-    for (const auto& word : list) {
+    for (const auto& word : *list) {
         if (!word.is_string()) {
             return std::nullopt;
         }

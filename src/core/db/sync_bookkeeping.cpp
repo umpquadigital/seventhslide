@@ -5,6 +5,7 @@
 #include "seventhslide/db/schema.hpp"
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/db/sync_tables.hpp"
+#include "seventhslide/json/parse.hpp"
 
 #include <algorithm>
 #include <map>
@@ -18,18 +19,28 @@ constexpr std::string_view k_counter_key = "counter";
 constexpr std::string_view k_last_sent_key = "last_sent";
 constexpr std::string_view k_sender_key = "sender";
 
+/// The JSON a row holds: what another computer sent, so nested no deeper
+/// than a file it sent may be.
+nlohmann::json json_of(const QVariant& value)
+{
+    auto j = seventhslide::json::parse_limited(value.toString().toStdString(), seventhslide::json::k_max_depth);
+    if (!j) {
+        throw std::runtime_error("A sync record here is not JSON, or is nested too deep");
+    }
+    return std::move(*j);
+}
+
 /// A shared copy from its row: document, versions, id_here.
 SharedCopy shared_copy_of(const QSqlQuery& q, int first)
 {
     SharedCopy copy;
     if (!q.value(first).isNull()) {
-        copy.document = nlohmann::json::parse(q.value(first).toString().toStdString());
+        copy.document = json_of(q.value(first));
     }
     if (!q.value(first + 2).isNull()) {
         copy.id_here = q.value(first + 2).toLongLong();
     }
-    copy.versions =
-        versions_from_json(nlohmann::json::parse(q.value(first + 1).toString().toStdString()));
+    copy.versions = versions_from_json(json_of(q.value(first + 1)));
     return copy;
 }
 
@@ -37,8 +48,7 @@ SharedCopy shared_copy_of(const QSqlQuery& q, int first)
 HeldChange held_row(const QSqlQuery& q)
 {
     return {q.value(0).toString().toStdString(), q.value(1).toString().toStdString(),
-            q.value(2).toString().toStdString(), q.value(3).toLongLong(),
-            nlohmann::json::parse(q.value(4).toString().toStdString())};
+            q.value(2).toString().toStdString(), q.value(3).toLongLong(), json_of(q.value(4))};
 }
 
 /// The held changes ``q`` reads, a row each as ``held_row``.
@@ -61,7 +71,7 @@ nlohmann::json version_to_json(const SyncVersion& v)
 SyncVersion version_from_json(const nlohmann::json& j)
 {
     if (!j.is_array() || j.size() != 2 || !j[0].is_number_integer() || !j[1].is_string()) {
-        throw std::invalid_argument("Not a sync version: " + j.dump());
+        throw std::invalid_argument("Not a sync version: " + seventhslide::json::brief(j));
     }
     return {j[0].get<std::int64_t>(), j[1].get<std::string>()};
 }
@@ -78,7 +88,7 @@ nlohmann::json versions_to_json(const std::map<std::string, SyncVersion>& versio
 std::map<std::string, SyncVersion> versions_from_json(const nlohmann::json& j)
 {
     if (!j.is_object()) {
-        throw std::invalid_argument("Not the versions of fields: " + j.dump());
+        throw std::invalid_argument("Not the versions of fields: " + seventhslide::json::brief(j));
     }
     std::map<std::string, SyncVersion> out;
     for (const auto& [field, version] : j.items()) {
@@ -101,12 +111,12 @@ MediaDigest media_digest_from_json(const nlohmann::json& j)
     if (!j.is_object() || !j.contains("path") || !j["path"].is_string()
         || !j.contains("size") || !j["size"].is_number_integer() || !j.contains("root")
         || !j["root"].is_string()) {
-        throw std::invalid_argument("Not a media file's digest: " + j.dump());
+        throw std::invalid_argument("Not a media file's digest: " + seventhslide::json::brief(j));
     }
     MediaDigest m{j["path"].get<std::string>(), j["size"].get<std::int64_t>(),
                   j["root"].get<std::string>()};
     if (!is_sync_media_path(m.path) || m.size < 0) {
-        throw std::invalid_argument("Not a media file of the library: " + m.path);
+        throw std::invalid_argument("Not a media file of the library: " + seventhslide::json::brief(j["path"]));
     }
     const bool hex = m.root.size() == 64
                      && std::ranges::all_of(m.root, [](char c) {
@@ -182,8 +192,9 @@ std::map<std::string, std::vector<std::pair<std::string, std::string>>> SyncBook
     // Each shared copy that names one of ``names`` (``names_in``), but its own.
     const auto take = [&](std::string table, std::string key, const QString& text,
                           const std::set<std::string>& among) {
-        const auto document = nlohmann::json::parse(text.toStdString(), nullptr, false);
-        for (const auto& name : names_in(table, key, document.is_discarded() ? nlohmann::json() : document)) {
+        static const nlohmann::json none;
+        const auto document = seventhslide::json::parse_limited(text.toStdString(), seventhslide::json::k_max_depth);
+        for (const auto& name : names_in(table, key, document ? *document : none)) {
             if (name != key && among.contains(name)) {
                 out[name].emplace_back(table, key);
             }

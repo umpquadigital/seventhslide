@@ -156,7 +156,8 @@
     {"name": "linux", "configurePreset": "linux", "jobs": 2},
     {"name": "linux-ci", "configurePreset": "linux-ci"},
     {"name": "linux-asan", "configurePreset": "linux-asan",
-     "targets": ["seventhslide_tests_core", "seventhslide_tests_media", "seventhslide_tests_sync"]},
+     "targets": ["seventhslide_tests_core", "seventhslide_tests_media", "seventhslide_tests_sync",
+                 "seventhslide_tests_syncapp"]},
     {"name": "macos", "configurePreset": "macos", "jobs": 2},
     {"name": "windows-msvc", "configurePreset": "windows-msvc", "jobs": 2},
     {"name": "windows-mingw", "configurePreset": "windows-mingw", "jobs": 2},
@@ -185,16 +186,17 @@
     {"name": "linux-ci", "inherits": "ci", "configurePreset": "linux-ci"},
     {
       "name": "linux-asan",
-      "description": "The core, media and sync tests under the sanitizers, each given 300 seconds, as on macOS. Leaks are not looked for: Qt, fontconfig and mpv keep what they allocate until the process ends. Left out: the test that uses up every file descriptor, as UBSan then cannot open the pipe it reads memory through, and says a sound object has no vptr; and those that give the player or the link a fixed time, which the sanitizers' slowness outruns (mpv's calls in 50 ms; a snapshot's parts checked within a run of 400 ms). Each is named whole, so a test whose name starts as one does is still run.",
+      "description": "The core, media and sync tests, and the window with sync on, under the sanitizers, each given 300 seconds, as on macOS. Leaks are not looked for: Qt, fontconfig and mpv keep what they allocate until the process ends. The times the tests give the link are made eight times longer (SEVENTHSLIDE_TEST_TIME_SCALE), as the sanitizers slow it. Left out: the test that uses up every file descriptor, as UBSan then cannot open the pipe it reads memory through, and says a sound object has no vptr; and the one that gives mpv's calls 50 ms, which the sanitizers' slowness outruns. Each is named whole, so a test whose name starts as one does is still run; tools/excluded_tests.py checks that each names a test.",
       "inherits": "ci",
       "configurePreset": "linux-asan",
       "environment": {
         "ASAN_OPTIONS": "detect_leaks=0:abort_on_error=1:strict_string_checks=1",
-        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1",
+        "SEVENTHSLIDE_TEST_TIME_SCALE": "8"
       },
       "filter": {
-        "include": {"label": "^(core|media|sync)$"},
-        "exclude": {"name": "^(A computer that ran out of open files takes connections again once it has some|No player call waits on mpv while a video starts, seeks or loops|A large join through the node keeps waiting while its snapshot's parts come|A file too large to pass between computers is not sent, and is said once|A snapshot's parts are asked for at once, not behind the media asked for|A part damaged where it is sent from is set aside there, and said missing|A snapshot whose sender sends no part for a while is fetched from another)$"}
+        "include": {"label": "^(core|media|sync|syncapp)$"},
+        "exclude": {"name": "^(A computer that ran out of open files takes connections again once it has some|No player call waits on mpv while a video starts, seeks or loops)$"}
       }
     },
     {"name": "macos", "inherits": "base", "configurePreset": "macos"},

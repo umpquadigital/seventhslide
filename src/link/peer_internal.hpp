@@ -14,7 +14,9 @@
 #include <QLoggingCategory>
 
 #include <chrono>
+#include <cstddef>
 #include <stdexcept>
+#include <utility>
 
 namespace seventhslide::link {
 
@@ -22,6 +24,18 @@ namespace seventhslide::link {
 Q_DECLARE_LOGGING_CATEGORY(lc_link)
 
 using nlohmann::json;
+
+/// The most numbered files (member list entries, shared log entries and
+/// change files, together) one ``want`` asks for, and the most admin keys:
+/// what is asked for again only once they have come.
+inline constexpr int k_want_batch = 200;
+/// The most computers a ``have`` names in each of its lists, and the most
+/// snapshots and admin keys: far more than any library has.
+inline constexpr std::size_t k_have_most = 4096;
+/// The most files of a library refused over one connection: each was asked
+/// for and is never asked again, so a computer that sends more is not worth
+/// keeping.
+inline constexpr std::size_t k_most_refused = 10000;
 
 [[noreturn]] inline void malformed(const std::string& why)
 {
@@ -98,6 +112,19 @@ inline std::string item(StoreFile kind, const std::string& machine, std::int64_t
 inline std::string part_item(const std::string& sha256)
 {
     return item(store_file_name(StoreFile::Part), sha256);
+}
+
+template <class Work>
+void Peer::contained(Work&& work)
+{
+    try {
+        std::forward<Work>(work)();
+    } catch (const std::exception& ex) {
+        // Nothing more is read or done for the link meanwhile.
+        failing_ = true;
+        QMetaObject::invokeMethod(
+            this, [this, why = QString::fromUtf8(ex.what())] { close(why); }, Qt::QueuedConnection);
+    }
 }
 
 /// A change file waiting for the media it declares.

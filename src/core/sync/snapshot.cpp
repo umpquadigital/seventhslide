@@ -3,6 +3,7 @@
 #include "json_read.hpp"
 #include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/db/sync_records.hpp"
+#include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <algorithm>
@@ -315,13 +316,11 @@ SnapshotPart read_snapshot_part(std::string_view text, std::string_view sha256)
 
 SnapshotPart read_checked_snapshot_part(std::string_view text)
 {
-    json j;
-    try {
-        j = json::parse(text);
-    } catch (const json::exception& ex) {
-        k_read_part.malformed(ex.what());
+    const auto j = seventhslide::json::parse_limited(text, seventhslide::json::k_max_depth);
+    if (!j) {
+        k_read_part.malformed("not JSON, or nested too deep");
     }
-    return k_read_part.whole(j, read_part);
+    return k_read_part.whole(*j, read_part);
 }
 
 PartWriter::PartWriter(Emit on_part, std::int64_t target)

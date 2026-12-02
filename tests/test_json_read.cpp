@@ -1,8 +1,11 @@
 // The one set of tolerant JSON readers, shared by model, theme, scene and the
 // painters: wrong types, non-objects, and whether a float rounds or truncates.
+// And JSON another program or computer wrote, parsed only when it nests no
+// deeper than a bound (parse.hpp).
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/util/numbers.hpp>
 
@@ -166,4 +169,55 @@ TEST_CASE("strings_in keeps only the strings of an array", "[json][read]")
     REQUIRE(strings_or_empty(obj, "s").empty());
     REQUIRE(strings_or_empty(obj, "missing").empty());
     REQUIRE(strings_or_empty(nlohmann::json::array({"x"}), "a").empty());
+}
+
+TEST_CASE("JSON nested past a bound is refused before it is parsed", "[json][parse]")
+{
+    using seventhslide::json::k_max_depth;
+    using seventhslide::json::parse_limited;
+    const auto nested = [](int depth, char open, char close) {
+        return std::string(static_cast<std::size_t>(depth), open) + std::string(static_cast<std::size_t>(depth), close);
+    };
+    CHECK(parse_limited(nested(k_max_depth, '[', ']'), k_max_depth));
+    CHECK_FALSE(parse_limited(nested(k_max_depth + 1, '[', ']'), k_max_depth));
+    CHECK(parse_limited(R"({"a": {"b": [1]}})", 3));
+    CHECK_FALSE(parse_limited(R"({"a": {"b": [1]}})", 2));
+    // A text a few megabytes long nests no deeper for being long.
+    CHECK_FALSE(parse_limited(nested(200000, '[', ']'), 16));
+    CHECK_FALSE(parse_limited(R"({"a": )" + nested(200000, '[', ']') + "}", k_max_depth));
+    CHECK_FALSE(parse_limited("{not json", k_max_depth));
+    CHECK_FALSE(parse_limited("", k_max_depth));
+    CHECK(parse_limited("7", 0) == nlohmann::json(7));
+}
+
+TEST_CASE("The JSON depth check reads strings as strings", "[json][parse]")
+{
+    using seventhslide::json::parse_limited;
+    // Brackets inside strings, escaped quotes and backslashes do not count.
+    const std::string deep_in_string = R"({"a": ")" + std::string(500, '[') + R"(\"\\", "b": [1]})";
+    const auto parsed = parse_limited(deep_in_string, 2);
+    REQUIRE(parsed);
+    CHECK(parsed->at("a") == std::string(500, '[') + "\"\\");
+    CHECK(parse_limited(R"(["\\", "]]]]", [["{"]]])", 3));
+    CHECK_FALSE(parse_limited(R"(["\\", "]]]]", [["{"]]])", 2));
+    // An escaped quote does not end a string: the brackets after it are in it.
+    CHECK(parse_limited(R"(["\"[[[["])", 1));
+    // Closing brackets with none open: no JSON, however few are opened after.
+    CHECK_FALSE(parse_limited(std::string(50, ']') + std::string(10, '['), 200));
+}
+
+TEST_CASE("A value said in a message is cut short, never within a character", "[json][parse]")
+{
+    using seventhslide::json::brief;
+    CHECK(brief(nlohmann::json{{"a", 1}}) == R"({"a":1})");
+    const auto long_one = brief(nlohmann::json(std::string(1000, 'x')), 200);
+    CHECK(long_one.size() == 203);
+    CHECK(long_one.ends_with("..."));
+    // Each "é" is two bytes: the quote and 99 of them, the hundredth left
+    // out rather than split.
+    std::string accents;
+    for (int i = 0; i < 150; ++i) {
+        accents += "\xc3\xa9";
+    }
+    CHECK(brief(nlohmann::json(accents), 200) == "\"" + accents.substr(0, 198) + "...");
 }

@@ -1,6 +1,7 @@
 #include "seventhslide/sync/change_notes.hpp"
 
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/json/parse.hpp"
 
 #include <algorithm>
 #include <array>
@@ -73,8 +74,8 @@ json json_column(const json& doc, const char* name)
     if (!it->is_string()) {
         return json();
     }
-    auto j = json::parse(it->get<std::string>(), nullptr, /*allow_exceptions=*/false);
-    return j.is_object() ? j : json();
+    auto j = seventhslide::json::parse_limited(it->get<std::string>(), seventhslide::json::k_max_depth);
+    return j && j->is_object() ? std::move(*j) : json();
 }
 
 std::string title_of(std::string_view table, const json& doc)

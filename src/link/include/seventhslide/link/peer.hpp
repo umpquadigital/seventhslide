@@ -99,6 +99,24 @@
 // end may see the member list differently for a while, and that stops
 // nothing else.
 //
+// Whatever the other end sends is checked where it is read: a message that
+// is not one closes the connection there, and only what passed is kept
+// (``Have``), so nothing worked out from it later can throw. Should
+// anything throw all the same, out of work done off this thread, a timer or
+// a call from the link, it closes this connection and no other
+// (``contained``). Member list entries, log entries and admin keys, like
+// every file, are taken only when asked for, and what was refused, said
+// missing or held back is of what was asked for. Nothing the other end sends
+// makes this computer queue without bound: reading stops while what waits to
+// go out to it is over ``k_most_queued`` (``Outbox::has_room``) or a file it
+// sent waits to be checked behind another, as it does while media waits to
+// be written; a ``want`` asks for no more than any computer asks at once,
+// and a file or part come again while one is checked or written is let by.
+// The thread files are checked on is every connection's
+// (``PeerShared::files``), so large files from one hold up reading another
+// for as long as they take: meanwhile a file checked counts as more on its
+// way (``files_coming``), and parts are not taken for quiet.
+//
 // Seam: Qt Network.
 
 #include "seventhslide/crypto/signing.hpp"
@@ -111,6 +129,7 @@
 #include "seventhslide/sync/gate.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
+#include "seventhslide/sync/sync_store.hpp"
 
 #include <QElapsedTimer>
 #include <QHostAddress>
@@ -143,7 +162,9 @@ namespace seventhslide::link {
 /// computer apart from the others moves to a new machine id
 /// (``sync::MemberLog::move``), and the newest of two snapshots holding as
 /// many change files is the one from the higher machine id (``sync::older``).
-inline constexpr int k_protocol_version = 9;
+/// 10: a ``have`` says how far each computer's change files were let go of
+/// there (``dropped``), and none of those is asked of it.
+inline constexpr int k_protocol_version = 10;
 /// A library this computer joins through the peer, by an invite: its own join
 /// entry, which it offers.
 struct Joining {
@@ -167,9 +188,12 @@ public:
 
     /// The other end's key, once TLS has shown it.
     [[nodiscard]] const std::optional<crypto::PublicKey>& key() const noexcept { return key_; }
-    /// What the other end calls itself, once it has said hello.
+    /// The machine id its hello gave.
     [[nodiscard]] const std::string& machine() const noexcept { return machine_; }
-    [[nodiscard]] const std::string& name() const noexcept { return name_; }
+    /// What to call the other end: its name on a library's list, once its key
+    /// is found there; until then the name its hello gave, as text may be
+    /// shown (``util::printable``); else its key's fingerprint, in short.
+    [[nodiscard]] std::string name() const;
     [[nodiscard]] bool ready() const noexcept { return ready_; }
     /// It said hello and shares a library with this computer: let in.
     [[nodiscard]] bool admitted() const noexcept { return ready_ && !allowed_.empty(); }
@@ -311,6 +335,9 @@ public:
     void pause_changed();
     /// Whether the other end has paused syncing.
     [[nodiscard]] bool paused_there() const noexcept { return their_pause_; }
+    /// The bytes of what waits here to go out to the other end
+    /// (``Outbox::queued``; tests watch it).
+    [[nodiscard]] std::int64_t queued() const { return outbox_.queued(); }
     void close(const QString& why);
 
 signals:
@@ -323,7 +350,8 @@ signals:
     void progress(const std::string& library, const std::string& machine,
                   const std::map<std::string, std::int64_t>& applied);
     /// A snapshot's part of ``library``, or a piece of a large file of its
-    /// store, came: more of the library is on its way.
+    /// store, came, or a file that came was checked (reading waits on that):
+    /// more of the library is on its way.
     void files_coming(const std::string& library);
     /// Part ``sha256`` of a snapshot of ``library`` was written to the store.
     void part_stored(const std::string& library, const std::string& sha256);
@@ -358,10 +386,66 @@ private:
     struct LibraryState;
     struct PartCheck;
 
+    /// What the other end said its store holds of a library (``have``),
+    /// read whole when it came, within bounds (``take_have``).
+    struct Have {
+        /// The last member list entry, shared log entry and change file of
+        /// each computer.
+        std::map<std::string, std::int64_t> members;
+        std::map<std::string, std::int64_t> log;
+        std::map<std::string, std::int64_t> changes;
+        /// How far each computer's change files were let go of there: none
+        /// up to it is asked for, and one past it said missing is not there
+        /// as said.
+        std::map<std::string, std::int64_t> dropped;
+        std::vector<sync::SnapshotName> snapshots;
+        /// The locked admin keys, by fingerprint.
+        std::vector<std::string> admin_keys;
+        /// How far it applied each computer's change files; none while it
+        /// applies nothing (``SyncedLibrary::applied``).
+        std::optional<std::map<std::string, std::int64_t>> applied;
+
+        [[nodiscard]] const std::map<std::string, std::int64_t>& last(sync::Numbered kind) const;
+        /// How far ``machine``'s change files were let go of there; 0 for
+        /// none.
+        [[nodiscard]] std::int64_t let_go(const std::string& machine) const
+        {
+            const auto it = dropped.find(machine);
+            return it != dropped.end() ? it->second : 0;
+        }
+    };
+    /// ``message``, a ``have``, read whole: a list longer than any, or
+    /// anything in it that is not what it says, is malformed.
+    [[nodiscard]] static Have read_have(const nlohmann::json& message);
+
+    /// ``work()``; an exception it throws closes this connection, in a
+    /// moment (the link may be going through its connections), and no
+    /// other; until then nothing more is read, nor done when the link calls
+    /// (``failing_``). What the other end sent is checked as it is read
+    /// (``read_frames``), so this is for what is worked out from it later:
+    /// off this thread, on a timer, or when the link calls.
+    template <class Work>
+    void contained(Work&& work);
+    /// Read what has come again in a moment, once reading was held back
+    /// for room (``may_read``).
+    void read_soon();
+    /// Whether to read another frame now: there is room for what it may
+    /// bring (``MediaIn::has_room``, ``Outbox::has_room``), and no file
+    /// that came waits to be checked behind the one being checked.
+    [[nodiscard]] bool may_read() const;
+    /// ``name`` of ``uid``, asked for, was refused: never asked again.
+    void refuse(const std::string& uid, const std::string& name);
+    /// Whether nothing more of ``machine``'s numbered files of ``kind``
+    /// ("member", "log", "change") is asked of this connection now: one was
+    /// refused (until it closes), was not let in yet (until the store
+    /// changes), or was said not to be there while none of them came (until
+    /// the other end next says what it has). Each set of names then holds
+    /// few of each computer's.
+    [[nodiscard]] static bool stopped(const LibraryState& st, const char* kind, const std::string& machine);
+
     void on_encrypted();
     void on_read();
-    /// Handle what has come, while pieces of media are not waiting to be
-    /// written.
+    /// Handle what has come, while there is room for it (``may_read``).
     void read_frames();
     /// A message: the hello, a pause, an offer, or (by the table of
     /// ``handlers``) one about a library shared.
@@ -408,6 +492,9 @@ private:
     /// The member list of ``lib`` as its store has it (``sync::read_members``).
     [[nodiscard]] sync::Members members(const SyncedLibrary& lib) const;
     [[nodiscard]] sync::Gate gate(const SyncedLibrary& lib);
+    /// Call the other end by its name on ``lib``'s list, when its key is on
+    /// it (``name``): as a library is shared.
+    void note_name(const SyncedLibrary& lib);
     /// Whether the other end may share ``lib``; its role when an invite let
     /// it in.
     [[nodiscard]] bool allowed(const SyncedLibrary& lib, const nlohmann::json& offered);
@@ -549,6 +636,9 @@ private:
     std::optional<crypto::PublicKey> key_;
     std::string machine_;
     std::string name_;
+    /// Its name on the list of a library it shares (``note_name``), as it
+    /// may be shown; empty until found there, and once it shares none.
+    std::string listed_name_;
     QTimer keep_alive_;
     /// Fires when the first file held for its media has waited long enough.
     QTimer held_long_enough_;
@@ -560,6 +650,12 @@ private:
     bool said_hello_ = false;
     bool ready_ = false;
     bool closed_ = false;
+    /// Something threw (``contained``): closed in a moment, and until then
+    /// nothing more is read, nor done when the link calls.
+    bool failing_ = false;
+    /// Reading stopped for a file waiting to be checked: read again once it
+    /// is taken up (``check_next``).
+    bool waiting_for_check_ = false;
     bool their_pause_ = false;
     bool replaces_ = false;
     std::set<std::string> allowed_;
@@ -574,15 +670,19 @@ private:
     /// Per library: the other end's last ``have``, what we asked for and
     /// have not got, what we refused (never asked for again), what may be
     /// let in once more is known here, what we hold back for its media, and
-    /// the digests of media we expect.
+    /// the digests of media we expect. Each set of names holds only names
+    /// asked for (media aside).
     struct LibraryState {
-        nlohmann::json their_have;
+        std::optional<Have> their_have;
         std::set<std::string> requested;
         std::set<std::string> refused;
         std::set<std::string> not_yet;
         /// What the other end said it has not got, until its next ``have``
         /// (or ``have_media``).
         std::set<std::string> missing_there;
+        /// The computers and kinds (``"change/<machine>/"``) of the numbered
+        /// files that came from the other end since its last ``have``.
+        std::set<std::string> came;
         /// The media files the other end says are on their way to it.
         std::set<std::string> coming_there;
         /// What it was last told is on its way here (``tell_coming``).
@@ -617,10 +717,10 @@ private:
     /// forward_list may be declared with an incomplete type (libc++ refuses a
     /// deque).
     std::list<Arrived> arrived_;
-    /// One of them is being checked (``check_next``).
-    bool checking_file_ = false;
-    /// Reading is held back (``PeerShared::hold_reading``): it is tried again
-    /// in a moment.
+    /// The one of them being checked (``check_next``): its library and item.
+    std::optional<std::pair<std::string, std::string>> checking_;
+    /// Reading is held back (``PeerShared::hold_reading``, ``may_read``): it
+    /// is tried again in a moment.
     bool reading_held_ = false;
     std::unique_ptr<Incoming> incoming_;
     std::set<std::string> changed_;

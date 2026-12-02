@@ -179,7 +179,8 @@ public:
     /// ``NotYet`` while its writer is not known here, or
     /// ``std::runtime_error`` saying why it is refused.
     void log_entry(std::string_view machine, std::int64_t sequence, std::string_view text) const;
-    /// A locked admin key is let in when it is the admin key's own.
+    /// A locked admin key is let in when it is the admin key's own. Throws
+    /// ``NotYet`` while the list that names the admin key is not here.
     void admin_key(std::string_view fingerprint, std::string_view text) const;
 
 private:

@@ -12,7 +12,9 @@
 // after hearing a computer it had not heard lately, so one just started finds
 // the others at once. Several SeventhSlides on one computer (a server beside
 // the app) share the port and all hear. IPv4 only for now: church networks
-// are.
+// are. An announcement never leaves the network it is made on, so one from
+// an address of no network of this place (``is_local_address``) is not
+// heard.
 //
 // Seam: Qt Network (QUdpSocket, QNetworkInterface).
 
@@ -26,6 +28,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -59,6 +62,9 @@ public:
         /// Where to announce; each network's broadcast address when empty.
         std::vector<std::pair<QHostAddress, quint16>> targets;
         int interval_ms = k_announce_interval_ms;
+        /// Whether an announcement from this address is heard;
+        /// ``is_local_address`` unless given.
+        std::function<bool(const QHostAddress&)> is_local;
     };
 
     /// ``fingerprint`` is this computer's; ``link_port`` where its link

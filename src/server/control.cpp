@@ -1,5 +1,6 @@
 #include "seventhslide/server/control.hpp"
 
+#include "seventhslide/json/parse.hpp"
 #include "seventhslide/link/frames.hpp"
 #include "seventhslide/server/server.hpp"
 
@@ -10,7 +11,9 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <stdexcept>
+#include <string_view>
 
 namespace seventhslide::server {
 namespace {
@@ -24,6 +27,14 @@ constexpr std::size_t k_longest_socket_path = 100;
 json failure(const std::string& why)
 {
     return {{"ok", false}, {"error", why}};
+}
+
+/// A request or reply, as messages between computers are read: none when it
+/// is not JSON, or nests deeper than any.
+std::optional<json> parsed(const QByteArray& payload)
+{
+    return seventhslide::json::parse_limited(
+        std::string_view(payload.constData(), static_cast<std::size_t>(payload.size())), link::k_max_message_depth);
 }
 
 }  // namespace
@@ -57,10 +68,7 @@ Control::Control(Server& server, QObject* parent) : QObject(parent), server_(ser
                 reader->feed(socket->readAll());
                 try {
                     if (const auto frame = reader->next(); frame && !frame->bytes) {
-                        const auto request = json::parse(frame->payload.constData(),
-                                                         frame->payload.constData() + frame->payload.size(),
-                                                         nullptr, /*allow_exceptions=*/false);
-                        answer(socket, request);
+                        answer(socket, parsed(frame->payload).value_or(json()));
                     }
                 } catch (const std::exception&) {
                     socket->abort();
@@ -179,11 +187,8 @@ json ask_server(const std::filesystem::path& data, const json& request, int time
         }
         reader.feed(socket.readAll());
         if (const auto frame = reader.next(); frame && !frame->bytes) {
-            auto reply = json::parse(frame->payload.constData(),
-                                     frame->payload.constData() + frame->payload.size(), nullptr,
-                                     /*allow_exceptions=*/false);
-            if (reply.is_object()) {
-                return reply;
+            if (auto reply = parsed(frame->payload); reply && reply->is_object()) {
+                return std::move(*reply);
             }
             break;
         }

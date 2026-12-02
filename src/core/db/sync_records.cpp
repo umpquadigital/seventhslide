@@ -2,6 +2,7 @@
 
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/sync_tables.hpp"
+#include "seventhslide/json/parse.hpp"
 
 #include <QSqlQuery>
 #include <QStringList>
@@ -20,6 +21,14 @@ namespace seventhslide::db {
 namespace {
 
 using nlohmann::json;
+
+/// The JSON a column holds as ``text``, nested at most ``depth`` deep:
+/// another computer may have written it. Discarded when it is not such JSON.
+json json_in(std::string_view text, int depth = seventhslide::json::k_max_depth)
+{
+    auto j = seventhslide::json::parse_limited(text, depth);
+    return j ? std::move(*j) : json(json::value_t::discarded);
+}
 
 /// A table that syncs record by record.
 const SyncTable& record_table(std::string_view table)
@@ -257,7 +266,7 @@ std::string turn_json(Uids& uids, std::string_view table, std::string_view colum
             if (column != "value" || setting != r.field) {
                 continue;
             }
-            parsed = json::parse(text, nullptr, false);
+            parsed = json_in(text);
             if (parsed->is_discarded()) {
                 return text;
             }
@@ -270,7 +279,7 @@ std::string turn_json(Uids& uids, std::string_view table, std::string_view colum
             continue;
         }
         if (!parsed) {
-            parsed = json::parse(text, nullptr, false);
+            parsed = json_in(text);
         }
         if (!parsed->is_object()) {
             return text;
@@ -368,7 +377,7 @@ std::string key_of_row(const SyncTable& t, const QSqlQuery& q, int first)
 std::string json_id(const SyncTable& t, const QString& text)
 {
     const auto [column, member] = json_member(t.key);
-    const auto data = json::parse(text.toStdString(), nullptr, false);
+    const auto data = json_in(text.toStdString());
     if (!data.is_object()) {
         return {};
     }
@@ -782,7 +791,10 @@ void add_file_names(std::string_view text, std::set<std::string>& out)
     }
 }
 
-void add_names(const json& value, bool files, std::set<std::string>& out)
+/// The names ``value`` holds, walked at most ``depth`` lists and objects
+/// deep, those of JSON held as text in it counted too: text held in text
+/// takes the walk no deeper.
+void add_names(const json& value, bool files, std::set<std::string>& out, int depth)
 {
     if (value.is_string()) {
         const auto& text = value.get_ref<const std::string&>();
@@ -790,22 +802,24 @@ void add_names(const json& value, bool files, std::set<std::string>& out)
         const auto first = text.find_first_not_of(" \t\r\n");
         if (first != std::string::npos && (text[first] == '{' || text[first] == '[')) {
             // JSON held as text: what it holds, each in its place.
-            if (const auto inner = json::parse(text, nullptr, false); !inner.is_discarded()) {
-                add_names(inner, files, out);
+            if (const auto inner = json_in(text, depth); !inner.is_discarded()) {
+                add_names(inner, files, out, depth);
                 return;
             }
         }
         if (files) {
             add_file_names(text, out);
         }
+    } else if (depth <= 0) {
+        return;
     } else if (value.is_object()) {
         for (const auto& [member, v] : value.items()) {
             add_uids(member, out);  // an object keyed by uid
-            add_names(v, files, out);
+            add_names(v, files, out, depth - 1);
         }
     } else if (value.is_array()) {
         for (const auto& v : value) {
-            add_names(v, files, out);
+            add_names(v, files, out, depth - 1);
         }
     }
 }
@@ -817,7 +831,7 @@ std::set<std::string> names_in(std::string_view table, std::string_view key, con
     std::set<std::string> out;
     if (document.is_object()) {
         for (const auto& [column, value] : document.items()) {
-            add_names(value, names_files(table, column), out);
+            add_names(value, names_files(table, column), out, seventhslide::json::k_max_depth);
         }
     }
     if (const auto* t = sync_table(table);

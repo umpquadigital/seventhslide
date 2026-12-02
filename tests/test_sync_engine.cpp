@@ -665,6 +665,21 @@ TEST_CASE("Changes to different fields of a record both arrive", "[sync]")
     CHECK(s.laptop.count("SELECT COUNT(*) FROM songs") == 2);  // no copy: no disagreement
 }
 
+TEST_CASE("JSON held as text nested deeper than any file arrives as text, and is read as none", "[sync]")
+{
+    Shared s;
+    // As a computer bent on mischief could write it: six hundred kilobytes
+    // of brackets in a column the song's looks are read from.
+    const std::string deep = R"({"main":)" + std::string(200000, '[') + std::string(200000, ']') + "}";
+    s.laptop.db.exec("UPDATE songs SET theme_map = '" + deep + "' WHERE title = 'Amazing Grace'");
+    s.settle();
+    REQUIRE(s.church.text("SELECT theme_map FROM songs WHERE title = 'Amazing Grace'") == deep);
+    const auto id = std::stoll(s.church.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
+    const auto song = seventhslide::db::SongRepository(s.church.db).get(id);
+    REQUIRE(song.has_value());
+    CHECK(song->theme_map == nlohmann::json::object());
+}
+
 TEST_CASE("The same field changed on two computers: the one sent last wins everywhere",
           "[sync]")
 {

@@ -47,12 +47,14 @@ jobs:
           python3 tools/fixture_refs.py
           python3 tools/retired_keys.py
 
-      # Tests that wait for what they expect rather than a fixed time, and
-      # hidden tests that say how they are run.
+      # Tests that wait for what they expect rather than a fixed time, hidden
+      # tests that say how they are run, and tests a preset leaves out that
+      # are tests.
       - name: Tests
         run: |
           python3 tools/test_sleeps.py
           python3 tools/hidden_tags.py
+          python3 tools/excluded_tests.py
 
       # What the workflows run and the build fetches from outside this
       # repository is fixed: each action by its commit, each download by its
@@ -120,7 +122,7 @@ jobs:
       # Not built by default, so built here, where it would otherwise stop
       # compiling unseen: the benchmarks, the screenshots and the deck check.
       - name: Build the benchmarks and tools
-        run: cmake --build build --parallel --target seventhslide_tests_dev
+        run: cmake --build build --parallel --target seventhslide_tests_dev seventhslide_bench_sync_memory
 
       # The web remote's browser tests and its lint (tests/remote_web) run
       # inside ctest; without Node and these packages they skip.
@@ -175,11 +177,12 @@ jobs:
           python3 tools/qml_defaults.py
           QMLLINT="$QT_ROOT_DIR/bin/qmllint" QMLLINT_I=build/qml python3 tools/qml_stray_ids.py $(find src/ui -name '*.qml')
 
-  # The core, media and sync tests under AddressSanitizer and UBSan, which
-  # find a read past an end, a use after free or a signed overflow where the
-  # tests above pass by luck. The linux-asan preset builds those programs,
-  # in build-asan, and what they depend on: the sync tests run the app
-  # itself as a server, so the whole app is built too.
+  # The core, media and sync tests, and the window with sync on, under
+  # AddressSanitizer and UBSan, which find a read past an end, a use after
+  # free or a signed overflow where the tests above pass by luck. The
+  # linux-asan preset builds those programs, in build-asan, and what they
+  # depend on: the sync tests run the app itself as a server, so the whole
+  # app is built too.
   sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 90

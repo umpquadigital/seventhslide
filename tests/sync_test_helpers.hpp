@@ -2,7 +2,8 @@
 
 // A library with one of everything that syncs, every reference set, for the
 // sync tests; a check that two libraries hold the same records; the media
-// files a library misses; and a snapshot written or read whole.
+// files a library misses; a snapshot written or read whole; and a store that
+// counts what is done to it.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,11 +22,14 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::test {
@@ -169,5 +173,98 @@ inline Snapshot read_snapshot(sync::SyncStore& store, const sync::SnapshotName& 
     reader.finish();
     return out;
 }
+
+/// A store on a folder that counts the member list entries and change files
+/// read from it, the listings of it and the parts written to it: from any
+/// thread, as the link's.
+class CountingStore final : public sync::SyncStore {
+public:
+    explicit CountingStore(std::filesystem::path root) : folder_(std::move(root)) {}
+
+    std::atomic<int> member_reads = 0;
+    std::atomic<int> change_reads = 0;
+    std::atomic<int> listings = 0;
+    std::atomic<int> part_writes = 0;
+
+    std::vector<std::string> machines(sync::Numbered kind) override
+    {
+        ++listings;
+        return folder_.machines(kind);
+    }
+    std::vector<std::int64_t> sequences(sync::Numbered kind, std::string_view machine) override
+    {
+        return folder_.sequences(kind, machine);
+    }
+    std::string read(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override
+    {
+        member_reads += kind == sync::Numbered::Members ? 1 : 0;
+        change_reads += kind == sync::Numbered::Changes ? 1 : 0;
+        return folder_.read(kind, machine, sequence);
+    }
+    void write(sync::Numbered kind, std::string_view machine, std::int64_t sequence,
+               std::string_view contents) override
+    {
+        folder_.write(kind, machine, sequence, contents);
+    }
+    void set_aside(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override
+    {
+        folder_.set_aside(kind, machine, sequence);
+    }
+    void set_aside_snapshot(const sync::SnapshotName& name) override
+    {
+        folder_.set_aside_snapshot(name);
+    }
+    void drop_changes_through(std::string_view machine, std::int64_t sequence) override
+    {
+        folder_.drop_changes_through(machine, sequence);
+    }
+    std::int64_t dropped_through(std::string_view machine) override
+    {
+        return folder_.dropped_through(machine);
+    }
+    std::vector<sync::SnapshotName> snapshots() override { return folder_.snapshots(); }
+    std::string read_snapshot(const sync::SnapshotName& name) override
+    {
+        return folder_.read_snapshot(name);
+    }
+    void write_snapshot(const sync::SnapshotName& name, std::string_view contents) override
+    {
+        folder_.write_snapshot(name, contents);
+    }
+    bool remove_snapshot(const sync::SnapshotName& name) override
+    {
+        return folder_.remove_snapshot(name);
+    }
+    std::vector<sync::PartFile> parts() override { return folder_.parts(); }
+    bool keep_part(std::string_view sha256) override { return folder_.keep_part(sha256); }
+    std::string read_part(std::string_view sha256) override { return folder_.read_part(sha256); }
+    void write_part(std::string_view sha256, std::string_view contents) override
+    {
+        folder_.write_part(sha256, contents);
+    }
+    void write_checked_part(std::string_view sha256, std::string_view contents) override
+    {
+        ++part_writes;
+        folder_.write_checked_part(sha256, contents);
+    }
+    bool remove_part(std::string_view sha256, std::filesystem::file_time_type touched_before) override
+    {
+        return folder_.remove_part(sha256, touched_before);
+    }
+    void set_aside_part(std::string_view sha256) override { folder_.set_aside_part(sha256); }
+    std::vector<std::string> admin_keys() override { return folder_.admin_keys(); }
+    std::string read_admin_key(std::string_view fingerprint) override
+    {
+        return folder_.read_admin_key(fingerprint);
+    }
+    void write_admin_key(std::string_view fingerprint, std::string_view contents) override
+    {
+        folder_.write_admin_key(fingerprint, contents);
+    }
+
+private:
+    sync::FolderStore folder_;
+};
+
 
 }  // namespace seventhslide::test

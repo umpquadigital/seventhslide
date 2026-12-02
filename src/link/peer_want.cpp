@@ -9,14 +9,15 @@
 #include "seventhslide/sync/member_list.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
+#include <map>
+#include <set>
 #include <system_error>
 #include <utility>
 
 namespace seventhslide::link {
 namespace {
-
-constexpr int k_want_batch = 200;
 
 /// Whether ``name`` names a store file of ``kind`` in a fetch.
 bool is_item(StoreFile kind, const std::string& name)
@@ -24,21 +25,105 @@ bool is_item(StoreFile kind, const std::string& name)
     return name.starts_with(item(store_file_name(kind), ""));
 }
 
-/// Where a ``have`` says the last of each computer's numbered files.
-const char* have_field(sync::Numbered kind)
+/// Field ``name`` of ``message``, a list of no more than ``most``; empty when
+/// it is not there.
+const json& bounded_list(const json& message, const char* name, std::size_t most)
 {
-    switch (kind) {
-    case sync::Numbered::Changes:
-        return "changes";
-    case sync::Numbered::Members:
-        return "members";
-    case sync::Numbered::Log:
-        return "log";
+    const auto& list = list_of(message, name);
+    if (list.size() > most) {
+        malformed(std::string(name) + " lists more than any computer has or asks for");
     }
-    return "changes";
+    return list;
+}
+
+/// A number of a file in a ``have``: from ``least``, short of what any file
+/// may be numbered.
+std::int64_t file_number(const json& n, std::int64_t least)
+{
+    if (!n.is_number_integer() || n.get<std::int64_t>() < least || n.get<std::int64_t>() >= sync::k_max_counter) {
+        malformed("a have whose numbers are not files'");
+    }
+    return n.get<std::int64_t>();
+}
+
+/// A ``have``'s field ``name``: each computer's number in it, from
+/// ``least``.
+std::map<std::string, std::int64_t> numbers_by_machine(const json& message, const char* name, std::int64_t least)
+{
+    std::map<std::string, std::int64_t> out;
+    const auto it = message.find(name);
+    if (it == message.end()) {
+        return out;
+    }
+    if (!it->is_object() || it->size() > k_have_most) {
+        malformed(std::string("a have whose ") + name + " is not one");
+    }
+    for (const auto& [machine, n] : it->items()) {
+        if (!sync::is_machine_id(machine)) {
+            malformed("a have naming a machine id that is not one");
+        }
+        out.emplace(machine, file_number(n, least));
+    }
+    return out;
+}
+
+/// The computers ``kind`` of files of are in ``store`` from: only these have
+/// any here to list.
+std::set<std::string> machines_here(sync::SyncStore& store, sync::Numbered kind)
+{
+    const auto machines = store.machines(kind);
+    return {machines.begin(), machines.end()};
 }
 
 }  // namespace
+
+Peer::Have Peer::read_have(const json& message)
+{
+    Have have;
+    have.members = numbers_by_machine(message, "members", 1);
+    have.log = numbers_by_machine(message, "log", 1);
+    have.changes = numbers_by_machine(message, "changes", 1);
+    have.dropped = numbers_by_machine(message, "dropped", 1);
+    if (message.contains("applied")) {
+        have.applied = numbers_by_machine(message, "applied", 0);
+    }
+    for (const auto& s : bounded_list(message, "snapshots", k_have_most)) {
+        if (!s.is_array() || s.size() != 2 || !s[0].is_string() || !sync::is_machine_id(s[0].get<std::string>())) {
+            malformed("a have whose snapshot is not one");
+        }
+        have.snapshots.push_back({s[0].get<std::string>(), file_number(s[1], 1)});
+    }
+    for (const auto& fp : bounded_list(message, "admin_keys", k_have_most)) {
+        if (!fp.is_string() || !sync::is_fingerprint(fp.get<std::string>())) {
+            malformed("a have whose admin key is not one");
+        }
+        have.admin_keys.push_back(fp.get<std::string>());
+    }
+    return have;
+}
+
+bool Peer::stopped(const LibraryState& st, const char* kind, const std::string& machine)
+{
+    const auto prefix = std::string(kind) + "/" + machine + "/";
+    const auto any = [&](const std::set<std::string>& names) {
+        const auto it = names.lower_bound(prefix);
+        return it != names.end() && it->starts_with(prefix);
+    };
+    return any(st.refused) || any(st.not_yet) || (any(st.missing_there) && !st.came.contains(prefix));
+}
+
+const std::map<std::string, std::int64_t>& Peer::Have::last(sync::Numbered kind) const
+{
+    switch (kind) {
+    case sync::Numbered::Members:
+        return members;
+    case sync::Numbered::Log:
+        return log;
+    case sync::Numbered::Changes:
+        break;
+    }
+    return changes;
+}
 
 std::int64_t Peer::their_last(const std::string& library, sync::Numbered kind,
                               const std::string& machine) const
@@ -47,18 +132,19 @@ std::int64_t Peer::their_last(const std::string& library, sync::Numbered kind,
     if (st == state_.end() || !allowed_.contains(library)) {
         return 0;
     }
-    const auto field = st->second.their_have.find(have_field(kind));
-    if (field == st->second.their_have.end() || !field->is_object()) {
+    const auto& have = st->second.their_have;
+    if (!have) {
         return 0;
     }
-    const auto last = field->find(machine);
-    return last != field->end() && last->is_number_integer() ? last->get<std::int64_t>() : 0;
+    const auto& lasts = have->last(kind);
+    const auto last = lasts.find(machine);
+    return last != lasts.end() ? last->second : 0;
 }
 
 bool Peer::told(const std::string& library) const
 {
     const auto st = state_.find(library);
-    return st != state_.end() && allowed_.contains(library) && st->second.their_have.is_object();
+    return st != state_.end() && allowed_.contains(library) && st->second.their_have.has_value();
 }
 
 bool Peer::coming(const std::string& uid)
@@ -80,9 +166,10 @@ bool Peer::coming(const std::string& uid)
             }
         }
     }
-    if (!st.their_have.is_object()) {
+    if (!st.their_have) {
         return false;
     }
+    const auto& their_have = *st.their_have;
     // Media missing here and not asked for over this connection yet, as only a
     // few files are at a time: it may come from them, until they say they have
     // not got it. A file they do not have holds nothing back.
@@ -98,22 +185,20 @@ bool Peer::coming(const std::string& uid)
         // Paused, either end: nothing can be asked for, nor whether it may be
         // (the member list may be what is missing), so any member list entry
         // or change file they have past the last here is still to come.
-        for (const auto& [field, kind] : {std::pair{"members", sync::Numbered::Members},
-                                          std::pair{"changes", sync::Numbered::Changes}}) {
-            const auto lasts = st.their_have.find(field);
-            if (lasts == st.their_have.end() || !lasts->is_object()) {
-                continue;
-            }
-            for (const auto& [machine, last] : lasts->items()) {
-                if (!sync::is_machine_id(machine) || !last.is_number_integer()) {
-                    continue;
+        for (const auto kind : {sync::Numbered::Members, sync::Numbered::Changes}) {
+            // Only a computer with files here is looked for: none of the
+            // others' are.
+            const auto known = machines_here(*lib->store, kind);
+            for (const auto& [machine, last] : their_have.last(kind)) {
+                if (!known.contains(machine)) {
+                    return true;
                 }
                 const auto mine = lib->store->sequences(kind, machine);
                 auto here = mine.empty() ? std::int64_t{0} : mine.back();
                 if (kind == sync::Numbered::Changes) {
                     here = std::max(here, lib->store->dropped_through(machine));
                 }
-                if (last.get<std::int64_t>() > here) {
+                if (last > here) {
                     return true;
                 }
             }
@@ -125,18 +210,23 @@ bool Peer::coming(const std::string& uid)
     const auto may_ask = [&](const std::string& name) {
         return !st.refused.contains(name) && !st.not_yet.contains(name) && !st.missing_there.contains(name);
     };
-    const auto changes = st.their_have.find("changes");
-    if (changes == st.their_have.end() || !changes->is_object()) {
-        return false;
-    }
     std::optional<sync::Gate> files_gate;
-    for (const auto& [machine, last] : changes->items()) {
-        if (!sync::is_machine_id(machine) || !last.is_number_integer()) {
+    const auto known = machines_here(*lib->store, sync::Numbered::Changes);
+    for (const auto& [machine, last] : their_have.changes) {
+        if (stopped(st, store_file_name(StoreFile::Change), machine)) {
             continue;
         }
-        const auto mine = lib->store->sequences(sync::Numbered::Changes, machine);
-        const std::set<std::int64_t> here(mine.begin(), mine.end());
-        for (auto n = lib->store->dropped_through(machine) + 1; n <= last.get<std::int64_t>(); ++n) {
+        // Listed and read only for a computer with change files here (or let
+        // go of here): of any other, none are here.
+        std::set<std::int64_t> here;
+        std::int64_t dropped = 0;
+        if (known.contains(machine)) {
+            const auto mine = lib->store->sequences(sync::Numbered::Changes, machine);
+            here.insert(mine.begin(), mine.end());
+            dropped = lib->store->dropped_through(machine);
+        }
+        // Nor those let go of there: not to be had from them.
+        for (auto n = std::max(dropped, their_have.let_go(machine)) + 1; n <= last; ++n) {
             if (here.contains(n) || !may_ask(item(StoreFile::Change, machine, n))) {
                 continue;
             }
@@ -168,10 +258,9 @@ bool Peer::lacks_own(const std::string& uid)
     // A change file applied there may have been let go of as old: no longer
     // among what it has, it is among what it applied.
     auto changes_there = their_last(uid, sync::Numbered::Changes, me);
-    const auto& their_have = state_.at(uid).their_have;
-    if (const auto applied = their_have.find("applied"); applied != their_have.end() && applied->is_object()) {
-        if (const auto n = applied->find(me); n != applied->end() && n->is_number_integer()) {
-            changes_there = std::max(changes_there, n->get<std::int64_t>());
+    if (const auto& have = state_.at(uid).their_have; have && have->applied) {
+        if (const auto n = have->applied->find(me); n != have->applied->end()) {
+            changes_there = std::max(changes_there, n->second);
         }
     }
     const bool changes_behind = !own_changes.empty() && own_changes.back() > changes_there;
@@ -199,31 +288,35 @@ bool Peer::lacks_own(const std::string& uid)
 
 void Peer::fetch_more(const std::string& uid)
 {
-    if (ready_ && !closed_ && allowed_.contains(uid)) {
-        want_more(uid);
-    }
+    contained([&] {
+        if (ready_ && !closed_ && !failing_ && allowed_.contains(uid)) {
+            want_more(uid);
+        }
+    });
 }
 
 void Peer::take_have(const SyncedLibrary& lib, const json& message)
 {
-    auto& st = state_[lib.uid];
-    st.their_have = message;
-    st.missing_there.clear();
-    if (const auto applied = message.find("applied"); applied != message.end() && applied->is_object()) {
+    auto have = read_have(message);
+    if (key_ && have.applied) {
+        // Of the computers the list knows: what is said of others is kept
+        // nowhere.
+        const auto list = members(lib);
         std::map<std::string, std::int64_t> said;
-        for (const auto& [machine, n] : applied->items()) {
-            if (sync::is_machine_id(machine) && n.is_number_integer() && n.get<std::int64_t>() >= 0) {
-                said.emplace(machine, n.get<std::int64_t>());
+        for (const auto& [machine, n] : *have.applied) {
+            if (list.find(machine) != nullptr) {
+                said.emplace(machine, n);
             }
         }
         // Each of its machine ids on the list has it.
-        if (key_) {
-            const auto list = members(lib);
-            for (const auto* member : list.on_list(*key_)) {
-                emit progress(lib.uid, member->machine, said);
-            }
+        for (const auto* member : list.on_list(*key_)) {
+            emit progress(lib.uid, member->machine, said);
         }
     }
+    auto& st = state_[lib.uid];
+    st.their_have = std::move(have);
+    st.missing_there.clear();
+    st.came.clear();
     want_more(lib.uid);
 }
 
@@ -243,12 +336,19 @@ json Peer::have(const SyncedLibrary& lib) const
     for (const auto& name : lib.store->snapshots()) {
         snapshots.push_back({name.machine, name.files});
     }
+    json dropped = json::object();
+    for (const auto& machine : lib.store->machines(sync::Numbered::Changes)) {
+        if (const auto through = lib.store->dropped_through(machine); through > 0) {
+            dropped[machine] = through;
+        }
+    }
     json out{{"type", "have"},
              {"library", lib.uid},
              {"members", last_of(sync::Numbered::Members)},
              {"log", last_of(sync::Numbered::Log)},
              {"admin_keys", lib.store->admin_keys()},
              {"changes", last_of(sync::Numbered::Changes)},
+             {"dropped", std::move(dropped)},
              {"snapshots", std::move(snapshots)}};
     if (const auto applied = lib.applied ? lib.applied() : std::nullopt) {
         out["applied"] = *applied;
@@ -285,9 +385,10 @@ void Peer::want_more(const std::string& uid)
     const bool asking = std::ranges::any_of(st.requested, [](const std::string& name) {
         return !name.starts_with("media/") && !is_item(StoreFile::Part, name);
     });
-    if (lib == nullptr || st.their_have.is_null()) {
+    if (lib == nullptr || !st.their_have) {
         return;
     }
+    const auto& their_have = *st.their_have;
     if (asking) {
         want_media(uid);
         return;
@@ -311,22 +412,35 @@ void Peer::want_more(const std::string& uid)
                || st.missing_there.contains(name);
     };
     const auto numbered = [&](sync::Numbered kind, const char* field, const char* key) {
-        const auto it = st.their_have.find(field);
-        if (it == st.their_have.end() || !it->is_object()) {
-            return;
-        }
         std::optional<sync::Gate> files_gate;
-        for (const auto& [machine, last] : it->items()) {
-            if (!sync::is_machine_id(machine) || !last.is_number_integer()) {
+        // Listed and read only for a computer with files here (or change
+        // files let go of here): of any other, none are here.
+        const auto known = machines_here(*lib->store, kind);
+        for (const auto& [machine, last] : their_have.last(kind)) {
+            if (count >= k_want_batch) {
+                return;
+            }
+            if (stopped(st, key, machine)) {
                 continue;
             }
-            const auto mine = lib->store->sequences(kind, machine);
-            const std::set<std::int64_t> have_here(mine.begin(), mine.end());
+            std::set<std::int64_t> have_here;
             // Every one missing here, gaps too: a file can be stored out of
             // turn (one held for its media while a later one is not). But
-            // for change files let go of here as old.
-            const auto from = kind == sync::Numbered::Changes ? lib->store->dropped_through(machine) + 1 : 1;
-            for (std::int64_t n = from; n <= last.get<std::int64_t>() && count < k_want_batch; ++n) {
+            // for change files let go of as old, here or there: there, one
+            // past that said missing is not there as said, and stops the
+            // asking (``stopped``) with no honest file left behind.
+            std::int64_t from = 1;
+            if (known.contains(machine)) {
+                const auto mine = lib->store->sequences(kind, machine);
+                have_here.insert(mine.begin(), mine.end());
+                if (kind == sync::Numbered::Changes) {
+                    from = lib->store->dropped_through(machine) + 1;
+                }
+            }
+            if (kind == sync::Numbered::Changes) {
+                from = std::max(from, their_have.let_go(machine) + 1);
+            }
+            for (std::int64_t n = from; n <= last && count < k_want_batch; ++n) {
                 const auto name = item(key, machine, n);
                 if (have_here.contains(n) || skip(name)) {
                     continue;
@@ -360,16 +474,16 @@ void Peer::want_more(const std::string& uid)
     numbered(sync::Numbered::Members, "members", "member");
     if (wants_admin_keys(*lib)) {
         const auto mine = lib->store->admin_keys();
-        for (const auto& fp : list_of(st.their_have, "admin_keys")) {
-            if (!fp.is_string()) {
-                continue;
+        int keys = 0;
+        for (const auto& fp : their_have.admin_keys) {
+            if (keys >= k_want_batch) {
+                break;
             }
-            const auto name = item("admin_key", fp.get<std::string>());
-            if (sync::is_fingerprint(fp.get<std::string>())
-                && std::ranges::find(mine, fp.get<std::string>()) == mine.end() && !skip(name)
-                && fetches_.claim(uid, name, this)) {
+            const auto name = item("admin_key", fp);
+            if (std::ranges::find(mine, fp) == mine.end() && !skip(name) && fetches_.claim(uid, name, this)) {
                 want["admin_keys"].push_back(fp);
                 st.requested.insert(name);
+                ++keys;
             }
         }
     }
@@ -381,13 +495,8 @@ void Peer::want_more(const std::string& uid)
     if (st.waiting.empty() && std::ranges::none_of(st.requested, is_snapshot)
         && std::ranges::none_of(st.storing, is_snapshot)) {
         std::optional<sync::SnapshotName> newest;
-        for (const auto& s : list_of(st.their_have, "snapshots")) {
-            if (!s.is_array() || s.size() != 2 || !s[0].is_string() || !s[1].is_number_integer()) {
-                continue;
-            }
-            const sync::SnapshotName name{s[0].get<std::string>(), s[1].get<std::int64_t>()};
-            if (sync::is_machine_id(name.machine) && (!newest || sync::older(*newest, name))
-                && !skip(item(StoreFile::Snapshot, name.machine, name.files))) {
+        for (const auto& name : their_have.snapshots) {
+            if ((!newest || sync::older(*newest, name)) && !skip(item(StoreFile::Snapshot, name.machine, name.files))) {
                 newest = name;
             }
         }
@@ -439,7 +548,7 @@ void Peer::want_media(const std::string& uid)
 {
     const auto st = state_.find(uid);
     if (!ready_ || closed_ || halted() || !allowed_.contains(uid) || library(uid) == nullptr || st == state_.end()
-        || st->second.their_have.is_null()) {
+        || !st->second.their_have) {
         return;
     }
     json want{{"type", "want"}, {"library", uid}, {"parts", json::array()}, {"media", json::array()}};
@@ -538,78 +647,65 @@ void Peer::leave_to(const std::set<Peer*>& better, const std::string& uid)
 {
     // Not at once: that one may be asking, or this may be one of its own asks.
     for (auto* other : better) {
-        QMetaObject::invokeMethod(other, [other, uid] { other->want_media(uid); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            other, [other, uid] { other->contained([other, &uid] { other->want_media(uid); }); },
+            Qt::QueuedConnection);
     }
 }
 
 void Peer::serve(const SyncedLibrary& lib, const json& want)
 {
-    // Each numbered file asked for, or ``missing`` when it is not here.
-    const auto numbered = [&](const char* field, const char* type, const char* number_name,
-                              auto read) {
+    // No more than any computer asks for at once (``want_more``,
+    // ``ask_parts``, ``ask_media``).
+    if (list_of(want, "log").size() + list_of(want, "members").size() + list_of(want, "changes").size()
+            > static_cast<std::size_t>(k_want_batch)
+        || list_of(want, "admin_keys").size() > static_cast<std::size_t>(k_want_batch)
+        || list_of(want, "snapshots").size() > 1 || list_of(want, "parts").size() > k_parts_at_once
+        || list_of(want, "media").size() > k_media_at_once) {
+        malformed("a want for more than is asked at once");
+    }
+    // Each numbered file asked for: read when its turn comes, as each one
+    // asked for is (``Outbox``), or ``missing`` when it is not here.
+    const auto numbered = [&](const char* field, const auto& take) {
         for (const auto& entry : list_of(want, field)) {
             if (!entry.is_array() || entry.size() != 2 || !entry[0].is_string()
                 || !entry[1].is_number_integer()) {
                 malformed("a want that is not one");
             }
-            const auto machine = entry[0].get<std::string>();
-            const auto n = entry[1].get<std::int64_t>();
-            try {
-                send({{"type", type},
-                      {"library", lib.uid},
-                      {"machine", machine},
-                      {number_name, n},
-                      {"text", read(machine, n)}});
-            } catch (const std::exception&) {
-                send({{"type", "missing"},
-                      {"library", lib.uid},
-                      {"kind", type},
-                      {"machine", machine},
-                      {number_name, n}});
-            }
+            take(entry[0].get<std::string>(), entry[1].get<std::int64_t>());
         }
     };
-    numbered("log", "log", "sequence", [&](const std::string& machine, std::int64_t n) {
-        return lib.store->read(sync::Numbered::Log, machine, n);
+    numbered("log", [&](std::string machine, std::int64_t n) {
+        outbox_.entry(lib.uid, Entry::Log, std::move(machine), n);
     });
     if (halted()) {
         // The rest was asked before the pause was heard: let go of there,
         // once it is.
+        outbox_.pump();
         return;
     }
-    numbered("members", "member", "sequence", [&](const std::string& machine, std::int64_t n) {
-        return lib.store->read(sync::Numbered::Members, machine, n);
+    numbered("members", [&](std::string machine, std::int64_t n) {
+        outbox_.entry(lib.uid, Entry::Member, std::move(machine), n);
     });
     const bool admin_keys = may_hold_admin_key(lib);
     for (const auto& fp : list_of(want, "admin_keys")) {
         if (!fp.is_string()) {
             malformed("a want that is not one");
         }
-        if (!admin_keys) {
+        if (admin_keys) {
+            outbox_.entry(lib.uid, Entry::AdminKey, fp.get<std::string>(), 0);
+        } else {
             // A viewer holds no copy of the locked admin key: one asked for
             // is not there, for it.
             send({{"type", "missing"}, {"library", lib.uid}, {"kind", "admin_key"}, {"fingerprint", fp}});
-            continue;
-        }
-        try {
-            send({{"type", "admin_key"},
-                  {"library", lib.uid},
-                  {"fingerprint", fp},
-                  {"text", lib.store->read_admin_key(fp.get<std::string>())}});
-        } catch (const std::exception&) {
-            send({{"type", "missing"}, {"library", lib.uid}, {"kind", "admin_key"}, {"fingerprint", fp}});
         }
     }
-    // Change files, snapshots' indexes and parts are read when their turn
-    // comes, one at a time: two hundred asked for at once are not all held in memory.
-    for (const auto& [field, kind] : {std::pair{"changes", StoreFile::Change}, {"snapshots", StoreFile::Snapshot}}) {
-        for (const auto& entry : list_of(want, field)) {
-            if (!entry.is_array() || entry.size() != 2 || !entry[0].is_string()
-                || !entry[1].is_number_integer()) {
-                malformed("a want that is not one");
-            }
-            outbox_.file(lib.uid, kind, entry[0].get<std::string>(), entry[1].get<std::int64_t>());
-        }
+    // Change files, snapshots' indexes and parts too: two hundred asked for
+    // at once are not all held in memory.
+    for (const auto& files : {std::pair{"changes", StoreFile::Change}, {"snapshots", StoreFile::Snapshot}}) {
+        const auto kind = files.second;
+        numbered(files.first,
+                 [&](std::string machine, std::int64_t n) { outbox_.file(lib.uid, kind, std::move(machine), n); });
     }
     for (const auto& sha256 : list_of(want, "parts")) {
         if (!sha256.is_string() || !sync::is_part_name(sha256.get_ref<const std::string&>())) {
@@ -630,6 +726,15 @@ void Peer::got(const std::string& uid, const std::string& name, Got how)
 {
     auto& st = state_[uid];
     st.requested.erase(name);
+    if (how != Got::NotHere) {
+        // Something of that computer's comes from here: what is said missing
+        // of it is a gap, not all there is.
+        for (const auto* kind : {"member", "log", store_file_name(StoreFile::Change)}) {
+            if (const auto prefix = item(kind, ""); name.starts_with(prefix)) {
+                st.came.insert(name.substr(0, name.rfind('/') + 1));
+            }
+        }
+    }
     if (name.starts_with("media/")) {
         media_in_.forget(uid, name.substr(6));
         handing_to_.erase({uid, name.substr(6)});
@@ -666,11 +771,16 @@ void Peer::take_missing(const SyncedLibrary& lib, const json& m)
             p.needs.erase(path);  // kept without it; fetched once someone has it
         }
         settle_pending(lib.uid);
-    } else if (kind == "admin_key") {
-        name = item("admin_key", text_of(m, "fingerprint"));
     } else {
-        name = item(kind.c_str(), text_of(m, "machine"),
-                    number_of(m, store_file_kind(kind) == StoreFile::Snapshot ? "files" : "sequence"));
+        if (kind == "admin_key") {
+            name = item("admin_key", text_of(m, "fingerprint"));
+        } else {
+            name = item(kind.c_str(), text_of(m, "machine"),
+                        number_of(m, store_file_kind(kind) == StoreFile::Snapshot ? "files" : "sequence"));
+        }
+        if (!st.requested.contains(name)) {
+            return;  // not asked for: nothing to let go of
+        }
     }
     st.missing_there.insert(name);
     got(lib.uid, name, Got::NotHere);

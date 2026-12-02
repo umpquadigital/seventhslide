@@ -36,6 +36,8 @@ add_library(seventhslide_core STATIC
     util/zip_reader.cpp
     util/zip_writer.cpp
 
+    json/parse.cpp
+
     geom/canvas_presets.cpp
     geom/shape_path.cpp
 

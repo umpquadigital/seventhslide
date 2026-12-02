@@ -1,6 +1,6 @@
-// Peer: member list entries, shared log entries and admin keys as they come,
-// and change files and snapshots' indexes checked at the gate off this thread,
-// held for their media, and stored.
+// Peer: member list entries, shared log entries and admin keys asked for, as
+// they come, and change files and snapshots' indexes checked at the gate off
+// this thread, held for their media, and stored.
 
 #include "seventhslide/link/peer.hpp"
 
@@ -43,12 +43,25 @@ void Peer::take_store_file(const SyncedLibrary& lib, const json& m)
               snapshot);
 }
 
+void Peer::refuse(const std::string& uid, const std::string& name)
+{
+    auto& refused = state_[uid].refused;
+    refused.insert(name);
+    if (refused.size() > k_most_refused) {
+        malformed("more refused than any library holds");
+    }
+}
+
 void Peer::take_member(const SyncedLibrary& lib, const json& m)
 {
     const auto machine = text_of(m, "machine");
     const auto n = number_of(m, "sequence");
-    const auto text = text_of(m, "text");
     const auto name = item("member", machine, n);
+    // Sent only in answer to a want (``serve``): anything else is let by.
+    if (!state_[lib.uid].requested.contains(name)) {
+        return;
+    }
+    const auto text = text_of(m, "text");
     auto how = Got::NotHere;
     try {
         gate(lib).member_entry(machine, n, text);
@@ -58,8 +71,8 @@ void Peer::take_member(const SyncedLibrary& lib, const json& m)
     } catch (const sync::NotYet&) {
         state_[lib.uid].not_yet.insert(name);
     } catch (const std::exception& ex) {
-        state_[lib.uid].refused.insert(name);
         emit refused(QString::fromUtf8(ex.what()));
+        refuse(lib.uid, name);
     }
     got(lib.uid, name, how);
 }
@@ -73,6 +86,9 @@ void Peer::take_log(const SyncedLibrary& lib, const json& m)
     if (!sync::is_machine_id(machine) || n < 1) {
         malformed("a shared log entry that is not one");
     }
+    if (!state_[lib.uid].requested.contains(name)) {
+        return;  // as for a member list entry
+    }
     auto how = Got::NotHere;
     try {
         gate(lib).log_entry(machine, n, text);
@@ -82,8 +98,8 @@ void Peer::take_log(const SyncedLibrary& lib, const json& m)
     } catch (const sync::NotYet&) {
         state_[lib.uid].not_yet.insert(name);
     } catch (const std::exception& ex) {
-        state_[lib.uid].refused.insert(name);
         emit refused(QString::fromUtf8(ex.what()));
+        refuse(lib.uid, name);
     }
     got(lib.uid, name, how);
 }
@@ -91,17 +107,22 @@ void Peer::take_log(const SyncedLibrary& lib, const json& m)
 void Peer::take_admin_key(const SyncedLibrary& lib, const json& m)
 {
     const auto fingerprint = text_of(m, "fingerprint");
-    const auto text = text_of(m, "text");
     const auto name = item("admin_key", fingerprint);
+    if (!state_[lib.uid].requested.contains(name)) {
+        return;  // as for a member list entry
+    }
+    const auto text = text_of(m, "text");
     auto how = Got::NotHere;
     try {
         gate(lib).admin_key(fingerprint, text);
         lib.store->write_admin_key(fingerprint, text);
         store_changed(lib.uid);
         how = Got::Stored;
+    } catch (const sync::NotYet&) {
+        state_[lib.uid].not_yet.insert(name);
     } catch (const std::exception& ex) {
-        state_[lib.uid].refused.insert(name);
         emit refused(QString::fromUtf8(ex.what()));
+        refuse(lib.uid, name);
     }
     got(lib.uid, name, how);
 }
@@ -112,23 +133,34 @@ void Peer::take_file(const SyncedLibrary& lib, std::string machine, std::int64_t
     if (halted()) {
         return;  // on its way when the pause came: let go of, and fetched again later
     }
-    arrived_.push_back({lib.uid, snapshot, std::move(machine), number,
-                        std::make_shared<const std::string>(std::move(text))});
+    Arrived file{lib.uid, snapshot, std::move(machine), number, nullptr};
+    const auto name = file.name();
+    // Only a file asked for, and only once: one come again while it waits or
+    // is checked is let by.
+    if (!state_[lib.uid].requested.contains(name) || checking_ == std::pair{lib.uid, name}
+        || std::ranges::any_of(arrived_, [&](const Arrived& a) { return a.library == lib.uid && a.name() == name; })) {
+        return;
+    }
+    file.text = std::make_shared<const std::string>(std::move(text));
+    arrived_.push_back(std::move(file));
     check_next();
 }
 
 void Peer::check_next()
 {
-    while (!checking_file_ && !arrived_.empty()) {
+    while (!checking_ && !arrived_.empty()) {
         auto file = std::move(arrived_.front());
         arrived_.pop_front();
+        if (std::exchange(waiting_for_check_, false)) {
+            read_soon();  // room for another to wait
+        }
         const auto* lib = library(file.library);
         const auto st = state_.find(file.library);
         // Only a file asked for, and not let go of since (a pause).
         if (lib == nullptr || st == state_.end() || !st->second.requested.contains(file.name())) {
             continue;
         }
-        checking_file_ = true;
+        checking_ = {file.library, file.name()};
         // Of the list as it is now: the gate's copy goes with the file.
         auto list = members(*lib);
         run_off_thread(
@@ -181,13 +213,16 @@ void Peer::check_next()
                 }
                 return out;
             },
-            [this, file](FileCheck checked) { file_checked(file, std::move(checked)); });
+            [this, file](FileCheck checked) { contained([&] { file_checked(file, std::move(checked)); }); });
     }
 }
 
 void Peer::file_checked(const Arrived& file, FileCheck checked)
 {
-    checking_file_ = false;
+    checking_.reset();
+    // What came after it waited to be read meanwhile: as much on its way.
+    files_heard_.restart();
+    emit files_coming(file.library);
     const auto name = file.name();
     const auto* lib = library(file.library);
     const auto it = state_.find(file.library);
@@ -249,8 +284,8 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
         }
         emit refused(QString::fromStdString(checked.refused));
     } else {
-        st.refused.insert(name);
         emit refused(QString::fromStdString(checked.refused));
+        refuse(file.library, name);
     }
     settle_pending(file.library);
     got(file.library, name, how);
@@ -299,29 +334,32 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
             return out;
         },
         [this, uid, name, machine, number, text](const StoreOutcome& out) {
-            if (const auto it = state_.find(uid); it != state_.end()) {
-                it->second.storing.erase(name);
-            }
-            // A part gone: fetched again, and the index waits for it as before.
-            if (!out.gone.empty() && !closed_ && !halted() && library(uid) != nullptr && allowed_.contains(uid)) {
-                state_[uid].waiting.push_back({machine, number, text, out.gone});
-                want_media(uid);
-                return;
-            }
-            fetches_.release(uid, name, this);
-            if (!out.gone.empty()) {
-                emit let_go(uid);
-            } else if (!out.problem.empty()) {
-                emit refused(QString::fromStdString(out.problem));
-            } else if (library(uid) != nullptr) {
-                store_changed(uid);
-            }
-            tell_stored();
-            // What waited for it (its writer, a file it vouches for) may be
-            // asked for now.
-            if (!closed_ && allowed_.contains(uid)) {
-                want_more(uid);
-            }
+            contained([&] {
+                if (const auto it = state_.find(uid); it != state_.end()) {
+                    it->second.storing.erase(name);
+                }
+                // A part gone: fetched again, and the index waits for it as
+                // before.
+                if (!out.gone.empty() && !closed_ && !halted() && library(uid) != nullptr && allowed_.contains(uid)) {
+                    state_[uid].waiting.push_back({machine, number, text, out.gone});
+                    want_media(uid);
+                    return;
+                }
+                fetches_.release(uid, name, this);
+                if (!out.gone.empty()) {
+                    emit let_go(uid);
+                } else if (!out.problem.empty()) {
+                    emit refused(QString::fromStdString(out.problem));
+                } else if (library(uid) != nullptr) {
+                    store_changed(uid);
+                }
+                tell_stored();
+                // What waited for it (its writer, a file it vouches for) may
+                // be asked for now.
+                if (!closed_ && allowed_.contains(uid)) {
+                    want_more(uid);
+                }
+            });
         });
 }
 

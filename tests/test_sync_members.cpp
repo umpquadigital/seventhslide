@@ -266,94 +266,7 @@ TEST_CASE("Founding a library makes its first editor, its admin key and its reco
     }
 }
 
-namespace {
-
-/// A store on a folder that counts the member list entries and change files
-/// read from it.
-class CountingStore final : public seventhslide::sync::SyncStore {
-public:
-    explicit CountingStore(std::filesystem::path root) : folder_(std::move(root)) {}
-
-    int member_reads = 0;
-    int change_reads = 0;
-    int listings = 0;
-
-    std::vector<std::string> machines(Numbered kind) override
-    {
-        ++listings;
-        return folder_.machines(kind);
-    }
-    std::vector<std::int64_t> sequences(Numbered kind, std::string_view machine) override
-    {
-        return folder_.sequences(kind, machine);
-    }
-    std::string read(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        member_reads += kind == Numbered::Members ? 1 : 0;
-        change_reads += kind == Numbered::Changes ? 1 : 0;
-        return folder_.read(kind, machine, sequence);
-    }
-    void write(Numbered kind, std::string_view machine, std::int64_t sequence,
-               std::string_view contents) override
-    {
-        folder_.write(kind, machine, sequence, contents);
-    }
-    void set_aside(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        folder_.set_aside(kind, machine, sequence);
-    }
-    void set_aside_snapshot(const seventhslide::sync::SnapshotName& name) override
-    {
-        folder_.set_aside_snapshot(name);
-    }
-    void drop_changes_through(std::string_view machine, std::int64_t sequence) override
-    {
-        folder_.drop_changes_through(machine, sequence);
-    }
-    std::int64_t dropped_through(std::string_view machine) override
-    {
-        return folder_.dropped_through(machine);
-    }
-    std::vector<seventhslide::sync::SnapshotName> snapshots() override { return folder_.snapshots(); }
-    std::string read_snapshot(const seventhslide::sync::SnapshotName& name) override
-    {
-        return folder_.read_snapshot(name);
-    }
-    void write_snapshot(const seventhslide::sync::SnapshotName& name, std::string_view contents) override
-    {
-        folder_.write_snapshot(name, contents);
-    }
-    bool remove_snapshot(const seventhslide::sync::SnapshotName& name) override
-    {
-        return folder_.remove_snapshot(name);
-    }
-    std::vector<seventhslide::sync::PartFile> parts() override { return folder_.parts(); }
-    bool keep_part(std::string_view sha256) override { return folder_.keep_part(sha256); }
-    std::string read_part(std::string_view sha256) override { return folder_.read_part(sha256); }
-    void write_part(std::string_view sha256, std::string_view contents) override
-    {
-        folder_.write_part(sha256, contents);
-    }
-    bool remove_part(std::string_view sha256, std::filesystem::file_time_type touched_before) override
-    {
-        return folder_.remove_part(sha256, touched_before);
-    }
-    void set_aside_part(std::string_view sha256) override { folder_.set_aside_part(sha256); }
-    std::vector<std::string> admin_keys() override { return folder_.admin_keys(); }
-    std::string read_admin_key(std::string_view fingerprint) override
-    {
-        return folder_.read_admin_key(fingerprint);
-    }
-    void write_admin_key(std::string_view fingerprint, std::string_view contents) override
-    {
-        folder_.write_admin_key(fingerprint, contents);
-    }
-
-private:
-    FolderStore folder_;
-};
-
-}  // namespace
+using seventhslide::test::CountingStore;
 
 TEST_CASE("The member list is read once, and again only for an entry that came", "[sync][members]")
 {
@@ -1099,7 +1012,61 @@ TEST_CASE("The gate lets in only what members may have written", "[sync][members
                                              .dump()),
                           ContainsSubstring("not this library's admin key"));
         CHECK_THROWS_WITH(gate.admin_key(fingerprint, "{}"), ContainsSubstring("not one"));
+        // A computer joining through several may be sent it before the list
+        // that names it: it is asked for again once the list is here.
+        CHECK_THROWS_AS(Gate(seventhslide::sync::Members{}).admin_key(fingerprint, text),
+                        seventhslide::sync::NotYet);
     }
+}
+
+TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a snapshot's part", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto pew = who("pew");
+    f.admit(laptop);
+    f.admit(pew, Role::Viewer);
+    const Gate gate(f.members());
+    // As deep as six hundred kilobytes of brackets go, signed as it is, in
+    // a field no version reads: what no JSON library here would write.
+    const std::string deep = std::string(200000, '[') + std::string(200000, ']');
+    const auto padded = [&](const json& body) {
+        auto text = body.dump();
+        text.pop_back();
+        return text + R"(,"pad":)" + deep + "}";
+    };
+    const auto sealed = [](const std::string& body, const SigningKey& key) {
+        const json signature{{"as", k_signed_as_computer},
+                             {"key", key.public_key().base64()},
+                             {"signature", seventhslide::crypto::to_base64(key.sign(body))}};
+        const json head{{"format", seventhslide::sync::k_envelope_format}, {"signatures", json::array({signature})}};
+        return head.dump() + "\n" + body;
+    };
+
+    // A viewer may name itself; not so.
+    const json name{{"format", seventhslide::sync::k_member_format},
+                    {"library", k_library},
+                    {"machine", "pew"},
+                    {"sequence", 2},
+                    {"seen", seen_in(f.store, "")},
+                    {"time", "2026-01-01T00:00:00Z"},
+                    {"kind", "name"},
+                    {"name", "Pew"}};
+    CHECK_NOTHROW(gate.member_entry("pew", 2, sealed(name.dump(), pew.key)));
+    CHECK_THROWS_WITH(gate.member_entry("pew", 2, sealed(padded(name), pew.key)), ContainsSubstring("nested too deep"));
+
+    seventhslide::sync::ChangeFile file;
+    file.library = k_library;
+    file.machine = "laptop";
+    file.sequence = 1;
+    const auto change = seventhslide::sync::change_file_to_json(file);
+    CHECK(gate.change_file("laptop", 1, sealed(change.dump(), laptop.key)).machine == "laptop");
+    CHECK_THROWS_WITH(gate.change_file("laptop", 1, sealed(padded(change), laptop.key)),
+                      ContainsSubstring("nested too deep"));
+
+    const auto part = padded(json{{"format", 3}, {"records", json::array()}, {"held", json::array()}, {"media", json::array()}});
+    CHECK_THROWS_WITH(Gate::snapshot_part(seventhslide::crypto::sha256_hex(part), part),
+                      ContainsSubstring("nested too deep"));
 }
 
 TEST_CASE("A signed envelope is read back as it was, or refused", "[sync][members]")

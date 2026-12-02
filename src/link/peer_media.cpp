@@ -81,8 +81,8 @@ void Peer::measure(double seconds)
 bool Peer::could_take(const std::string& library, const db::MediaDigest& file) const
 {
     const auto st = state_.find(library);
-    if (!ready_ || closed_ || halted() || !allowed_.contains(library) || st == state_.end()
-        || !st->second.their_have.is_object()) {
+    if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library) || st == state_.end()
+        || !st->second.their_have) {
         return false;
     }
     const auto name = item("media", file.path);
@@ -106,9 +106,14 @@ std::map<std::string, Flowing> Peer::media_flowing(const std::string& library) c
 
 void Peer::hand_over(const std::string& library, const std::string& path, Peer& to)
 {
-    if (!closed_ && media_in_.hand_over(library, path)) {
-        handing_to_[{library, path}] = &to;
+    if (closed_ || failing_) {
+        return;
     }
+    contained([&] {
+        if (media_in_.hand_over(library, path)) {
+            handing_to_[{library, path}] = &to;
+        }
+    });
 }
 
 bool Peer::take_over(const std::string& library, const db::MediaDigest& file)
@@ -152,9 +157,14 @@ void Peer::handed_over(const std::string& uid, const std::string& path)
 
 void Peer::ask_again_for_what_it_left()
 {
-    for (const auto& uid : std::exchange(left_, {})) {
-        want_media(uid);
+    if (closed_ || failing_) {
+        return;
     }
+    contained([this] {
+        for (const auto& uid : std::exchange(left_, {})) {
+            want_media(uid);
+        }
+    });
 }
 
 Peer::MediaFree Peer::media_free() const
@@ -184,7 +194,7 @@ bool Peer::media_room(std::int64_t size) const
 
 void Peer::tell_coming(const std::string& library, const std::set<std::string>& paths)
 {
-    if (!ready_ || closed_ || halted() || !allowed_.contains(library)) {
+    if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library)) {
         return;
     }
     std::set<std::string> told(paths.begin(),
@@ -193,23 +203,28 @@ void Peer::tell_coming(const std::string& library, const std::set<std::string>& 
     if (told == st.told_coming) {
         return;
     }
-    send({{"type", "coming"}, {"library", library}, {"paths", told}});
+    contained([&] { send({{"type", "coming"}, {"library", library}, {"paths", told}}); });
     st.told_coming = std::move(told);
 }
 
 void Peer::media_arrived(const std::string& uid, const std::string& path)
 {
-    if (ready_ && !closed_ && allowed_.contains(uid)) {
-        send({{"type", "have_media"}, {"library", uid}, {"path", path}});
-    }
-    const auto it = state_.find(uid);
-    if (it == state_.end()) {
+    if (closed_ || failing_) {
         return;
     }
-    for (auto& p : it->second.pending) {
-        p.needs.erase(path);
-    }
-    settle_pending(uid);
+    contained([&] {
+        if (ready_ && !closed_ && allowed_.contains(uid)) {
+            send({{"type", "have_media"}, {"library", uid}, {"path", path}});
+        }
+        const auto it = state_.find(uid);
+        if (it == state_.end()) {
+            return;
+        }
+        for (auto& p : it->second.pending) {
+            p.needs.erase(path);
+        }
+        settle_pending(uid);
+    });
 }
 
 void Peer::take_have_media(const SyncedLibrary& lib, const json& message)

@@ -12,9 +12,12 @@
 
 #include "peer_internal.hpp"
 
+#include "seventhslide/json/parse.hpp"
+
 #include <QSslError>
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 namespace seventhslide::link {
@@ -24,19 +27,28 @@ Q_LOGGING_CATEGORY(lc_link, "seventhslide.link", QtWarningMsg)
 
 namespace {
 
+/// How much of each field the trace shows: the other end chose them.
+constexpr std::size_t k_traced = 200;
+
 /// A message in one line, for the trace.
 QString brief(const json& message)
 {
-    QString out = QString::fromStdString(message.value("type", "?"));
-    for (const char* field : {"machine", "sequence", "files", "sha256", "path", "offset", "last", "kind",
-                              "fingerprint"}) {
-        if (const auto it = message.find(field); it != message.end()) {
-            out += QStringLiteral(" %1=%2").arg(field, QString::fromStdString(it->dump()));
+    const auto type = message.find("type");
+    QString out = type != message.end() && type->is_string()
+                      ? QString::fromStdString(type->get_ref<const std::string&>().substr(0, k_traced))
+                      : QStringLiteral("?");
+    const auto field = [&](const char* name, const json& value) {
+        out += QStringLiteral(" %1=%2").arg(name, QString::fromStdString(seventhslide::json::brief(value, k_traced)));
+    };
+    for (const char* name : {"machine", "sequence", "files", "sha256", "path", "offset", "last", "kind",
+                             "fingerprint"}) {
+        if (const auto it = message.find(name); it != message.end()) {
+            field(name, *it);
         }
     }
-    for (const char* field : {"members", "changes", "snapshots", "parts", "admin_keys", "media", "paths"}) {
-        if (const auto it = message.find(field); it != message.end() && !it->empty()) {
-            out += QStringLiteral(" %1=%2").arg(field, QString::fromStdString(it->dump()));
+    for (const char* name : {"members", "changes", "snapshots", "parts", "admin_keys", "media", "paths"}) {
+        if (const auto it = message.find(name); it != message.end() && !it->empty()) {
+            field(name, *it);
         }
     }
     return out;
@@ -60,23 +72,31 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
                      emit media_progress(uid, path, bytes);
                  },
                  [this](const std::string& uid, const std::string& path, const QString& why) {
-                     drop_media(uid, path, why);
+                     contained([&] { drop_media(uid, path, why); });
                  },
                  [this](const std::string& uid, const std::string& path, const QString& why) {
-                     media_failed(uid, path, why);
+                     contained([&] { media_failed(uid, path, why); });
                  },
                  [this](const std::string& uid, const std::string& path, const QString& why) {
-                     emit refused(why.arg(QString::fromStdString(path)));
-                     got(uid, item("media", path), Got::NotHere);
+                     contained([&] {
+                         emit refused(why.arg(QString::fromStdString(path)));
+                         got(uid, item("media", path), Got::NotHere);
+                     });
                  },
-                 [this](const std::string& uid, const std::string& path) { media_placed(uid, path); },
+                 [this](const std::string& uid, const std::string& path) {
+                     contained([&] { media_placed(uid, path); });
+                 },
                  [this] { read_frames(); },
-                 [this](const std::string& uid, const std::string& path) { handed_over(uid, path); }})
+                 [this](const std::string& uid, const std::string& path) {
+                     contained([&] { handed_over(uid, path); });
+                 }})
 {
     // A computer on this network is not held to the upload speed cap: the cap
     // keeps room on the uplink, which it does not use.
     outbox_.set_capped([this] { return !(shared_.close_by && shared_.close_by(*this)); });
     outbox_.set_media_gone([this](const std::string& uid) { emit media_gone(uid); });
+    // Not at once: it drains as messages go, which may be while one is read.
+    outbox_.set_room([this] { read_soon(); });
     socket_->setParent(this);
     socket_->setReadBufferSize(k_read_ahead);
     opened_.start();
@@ -84,19 +104,21 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
     files_heard_.start();
     keep_alive_.setInterval(
         std::max(100, std::min({shared_.ping_ms, shared_.silent_ms, shared_.hello_ms, shared_.handshake_ms}) / 3));
-    connect(&keep_alive_, &QTimer::timeout, this, &Peer::keep_alive);
+    connect(&keep_alive_, &QTimer::timeout, this, [this] { contained([this] { keep_alive(); }); });
     keep_alive_.start();
     held_long_enough_.setSingleShot(true);
     connect(&held_long_enough_, &QTimer::timeout, this, [this] {
-        std::vector<std::string> held;
-        for (const auto& [uid, st] : state_) {
-            if (!st.pending.empty()) {
-                held.push_back(uid);
+        contained([this] {
+            std::vector<std::string> held;
+            for (const auto& [uid, st] : state_) {
+                if (!st.pending.empty()) {
+                    held.push_back(uid);
+                }
             }
-        }
-        for (const auto& uid : held) {
-            settle_pending(uid);
-        }
+            for (const auto& uid : held) {
+                settle_pending(uid);
+            }
+        });
     });
     // Small messages go at once, not held back for a fuller packet.
     const auto low_delay = [this] { socket_->setSocketOption(QAbstractSocket::LowDelayOption, 1); };
@@ -158,7 +180,7 @@ bool Peer::busy() const
     if (!ready_) {
         return outgoing_;
     }
-    if (outbox_.busy() || incoming_ || media_in_.busy() || !arrived_.empty() || checking_file_) {
+    if (outbox_.busy() || incoming_ || media_in_.busy() || !arrived_.empty() || checking_) {
         return true;
     }
     return std::ranges::any_of(state_, [](const auto& entry) {
@@ -169,13 +191,37 @@ bool Peer::busy() const
 
 void Peer::library_changed(const std::string& uid)
 {
-    if (ready_ && allowed_.contains(uid)) {
-        if (const auto* lib = library(uid)) {
-            send(have(*lib));
-        }
+    if (closed_ || failing_) {
+        return;
     }
-    // A snapshot stored since may be newer than one waiting here.
-    settle_waiting(uid);
+    contained([&] {
+        if (ready_ && allowed_.contains(uid)) {
+            if (const auto* lib = library(uid)) {
+                send(have(*lib));
+            }
+        }
+        // A snapshot stored since may be newer than one waiting here.
+        settle_waiting(uid);
+        // What waited for more to be known here, through any connection,
+        // is asked for again.
+        if (const auto st = state_.find(uid); st != state_.end() && !st->second.not_yet.empty()) {
+            st->second.not_yet.clear();
+            if (ready_ && allowed_.contains(uid)) {
+                want_more(uid);
+            }
+        }
+    });
+}
+
+std::string Peer::name() const
+{
+    if (!listed_name_.empty()) {
+        return listed_name_;
+    }
+    if (!name_.empty()) {
+        return name_;
+    }
+    return key_ ? key_->fingerprint().substr(0, 16) : std::string();
 }
 
 bool Peer::moving(const std::string& library) const
@@ -197,7 +243,7 @@ bool Peer::moving(const std::string& library) const
 
 void Peer::upload_cap_changed()
 {
-    if (!closed_) {
+    if (!closed_ && !failing_) {
         outbox_.pump();
     }
 }
@@ -231,11 +277,29 @@ void Peer::on_read()
     read_frames();
 }
 
+bool Peer::may_read() const
+{
+    return !failing_ && media_in_.has_room() && outbox_.has_room() && arrived_.empty();
+}
+
+void Peer::read_soon()
+{
+    if (!std::exchange(reading_held_, true)) {
+        QTimer::singleShot(0, this, [this] {
+            reading_held_ = false;
+            read_frames();
+        });
+    }
+}
+
 void Peer::read_frames()
 {
-    // Pieces waiting to be written: the rest stays where it is, and TCP
-    // holds the sender back until they are (``MediaIn::room``).
-    if (closed_ || !media_in_.has_room()) {
+    // No room for what the next frame may bring (pieces waiting to be
+    // written, what waits to go out, a file waiting to be checked): the rest
+    // stays where it is, and TCP holds the sender back until there is
+    // (``MediaIn::room``, ``Outbox::set_room``, ``check_next``).
+    if (closed_ || !may_read()) {
+        waiting_for_check_ = waiting_for_check_ || !arrived_.empty();
         return;
     }
     if (shared_.hold_reading && shared_.hold_reading()) {
@@ -251,7 +315,7 @@ void Peer::read_frames()
     heard_.restart();
     reader_.feed(socket_->readAll());
     try {
-        while (!closed_ && media_in_.has_room()) {
+        while (!closed_ && may_read()) {
             // Before a library is shared, only small messages: one that has
             // proved nothing holds little memory.
             if (allowed_.empty()) {
@@ -265,17 +329,20 @@ void Peer::read_frames()
             }
             if (frame->bytes) {
                 handle_bytes(frame->payload);
+            } else if (const auto message = seventhslide::json::parse_limited(
+                           std::string_view(frame->payload.constData(), static_cast<std::size_t>(frame->payload.size())),
+                           k_max_message_depth)) {
+                handle(*message);
             } else {
-                handle(json::parse(frame->payload.constData(),
-                                   frame->payload.constData() + frame->payload.size(), nullptr,
-                                   /*allow_exceptions=*/false));
+                malformed("not JSON, or nested too deep");
             }
         }
     } catch (const std::exception& ex) {
         // Whatever the other end sent, nothing it sends leaves this slot.
         close(QString::fromUtf8(ex.what()));
     }
-    tell_stored();
+    waiting_for_check_ = waiting_for_check_ || !arrived_.empty();
+    contained([this] { tell_stored(); });
 }
 
 void Peer::send(const json& message)
@@ -314,6 +381,9 @@ void Peer::handle(const json& message)
                                << QString::fromStdString(machine_.empty() ? "?" : machine_)
                                << brief(message);
     if (type == "hello") {
+        if (ready_) {
+            malformed("a second hello");
+        }
         take_hello(message);
         return;
     }
@@ -383,26 +453,28 @@ void Peer::take_pause(const json& message)
 
 void Peer::pause_changed()
 {
-    if (!ready_ || closed_) {
+    if (!ready_ || closed_ || failing_) {
         return;  // the hello says so, once it goes
     }
-    const bool paused = shared_.paused;
-    send({{"type", "pause"}, {"paused", paused}});
-    if (paused) {
+    contained([this] {
+        const bool paused = shared_.paused;
+        send({{"type", "pause"}, {"paused", paused}});
+        if (paused) {
+            if (!their_pause_) {
+                halt();
+            }
+            return;
+        }
+        // What is here, again: what the other end let go of, it asks for anew.
+        for (const auto& uid : allowed_) {
+            if (const auto* lib = library(uid)) {
+                send(have(*lib));
+            }
+        }
         if (!their_pause_) {
-            halt();
+            go_on();
         }
-        return;
-    }
-    // What is here, again: what the other end let go of, it asks for anew.
-    for (const auto& uid : allowed_) {
-        if (const auto* lib = library(uid)) {
-            send(have(*lib));
-        }
-    }
-    if (!their_pause_) {
-        go_on();
-    }
+    });
 }
 
 void Peer::halt()
@@ -411,6 +483,7 @@ void Peer::halt()
     media_in_.forget_all();
     handing_to_.clear();
     arrived_.clear();
+    read_soon();
     if (incoming_) {
         incoming_->accept = false;
     }

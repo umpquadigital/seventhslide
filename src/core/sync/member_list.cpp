@@ -2,6 +2,7 @@
 
 #include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
+#include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/admin_key.hpp"
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/now_utc.hpp"
@@ -1114,10 +1115,11 @@ SignedInvite read_invite(std::string_view code)
     // A code to paste holds the signed invite and its one-time key; a signed
     // invite is two lines, which do not read as one piece of JSON.
     std::optional<crypto::SigningKey> secret;
-    if (const auto code_json = json::parse(text, nullptr, /*allow_exceptions=*/false); code_json.is_object()) {
-        const auto invite = code_json.find("invite");
-        const auto seed = code_json.find("secret");
-        if (invite == code_json.end() || !invite->is_string() || seed == code_json.end() || !seed->is_string()) {
+    if (const auto code_json = seventhslide::json::parse_limited(text, seventhslide::json::k_max_depth);
+        code_json && code_json->is_object()) {
+        const auto invite = code_json->find("invite");
+        const auto seed = code_json->find("secret");
+        if (invite == code_json->end() || !invite->is_string() || seed == code_json->end() || !seed->is_string()) {
             throw std::runtime_error("This is not an invite code.");
         }
         if (const auto bytes = crypto::from_base64(seed->get<std::string>())) {
@@ -1669,7 +1671,8 @@ std::optional<crypto::SigningKey> MemberLog::unlock_admin(std::string_view passp
                                  "Admin work is done on an editor computer, or a viewer given the key.");
     }
     const auto locked = LockedAdminKey::from_json(
-        json::parse(store_.read_admin_key(fingerprint), nullptr, /*allow_exceptions=*/false));
+        seventhslide::json::parse_limited(store_.read_admin_key(fingerprint), seventhslide::json::k_max_depth)
+            .value_or(json()));
     if (!locked || locked->admin != *current.admin) {
         throw std::runtime_error("The library's locked admin key here is damaged. Another "
                                  "computer's copy of the library may still have a good one.");

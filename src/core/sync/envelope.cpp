@@ -1,6 +1,7 @@
 #include "seventhslide/sync/envelope.hpp"
 
 #include "seventhslide/crypto/encoding.hpp"
+#include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <stdexcept>
@@ -39,10 +40,11 @@ Envelope unseal(std::string_view text, std::string_view what)
         return std::runtime_error(std::string(what) + " could not be read (" + why + ")");
     };
     const auto end_of_head = text.find('\n');
-    const auto head = nlohmann::json::parse(text.substr(0, end_of_head), nullptr, /*allow_exceptions=*/false);
-    if (!head.is_object()) {
+    const auto parsed_head = json::parse_limited(text.substr(0, end_of_head), json::k_max_depth);
+    if (!parsed_head || !parsed_head->is_object()) {
         throw malformed("not a signed document");
     }
+    const auto& head = *parsed_head;
     const auto format = head.find("format");
     if (format == head.end() || !format->is_number_integer()) {
         throw malformed("no format");
@@ -58,10 +60,11 @@ Envelope unseal(std::string_view text, std::string_view what)
         throw malformed("not signed");
     }
     const auto covered = text.substr(end_of_head + 1);
-    Envelope out{nlohmann::json::parse(covered, nullptr, /*allow_exceptions=*/false), {}};
-    if (!out.body.is_object()) {
-        throw malformed("no body");
+    auto body = json::parse_limited(covered, json::k_max_depth);
+    if (!body || !body->is_object()) {
+        throw malformed(body ? "no body" : "no body, or one nested too deep");
     }
+    Envelope out{std::move(*body), {}};
     for (const auto& s : *signatures) {
         if (!s.is_object() || !s.value("as", nlohmann::json()).is_string()
             || !s.value("key", nlohmann::json()).is_string()

@@ -854,6 +854,11 @@ Network. It never uses Qt Quick and never links `src/app`.
 - Messages are length-framed JSON, with media sent in bytes frames between
   them (`frames.hpp`). Every file that arrives goes through the `Gate` before
   it is stored.
+- JSON another computer sent, or that a store it wrote holds, is parsed by
+  `json::parse_limited` (`json/parse.hpp`), which refuses it nested deeper
+  than a bound: copying, comparing or dumping a value recurses once a level.
+  What a message says is read whole where it comes, so nothing worked out
+  from it later can throw on it (`Peer::Have`).
 - `Fetches` and `routes.hpp` decide which connection fetches what.
 - No file sent between computers is larger than `sync::k_largest_store_file`
   (16 MiB). The largest record (`db::k_largest_record`) fits within that,

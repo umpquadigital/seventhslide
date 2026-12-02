@@ -1,5 +1,6 @@
 #include "seventhslide/link/discovery.hpp"
 
+#include "seventhslide/link/reach.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <QLoggingCategory>
@@ -140,6 +141,9 @@ void Discovery::read()
             if (v4) {
                 from = mapped;
             }
+        }
+        if (!(options_.is_local ? options_.is_local(from) : is_local_address(from))) {
+            continue;  // from beyond this place's networks, where none goes
         }
         if (!last_heard_.contains(heard_one->fingerprint)) {
             forget_unheard(1);

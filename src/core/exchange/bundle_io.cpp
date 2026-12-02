@@ -4,6 +4,7 @@
 #include "seventhslide/db/sync_records.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/freeform/limits.hpp"
+#include "seventhslide/json/parse.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/util/crc32.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -425,7 +426,7 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
         if (!text) {
             return std::nullopt;
         }
-        auto j = parse_json_limited(*text);
+        auto j = seventhslide::json::parse_limited(*text, seventhslide::json::k_max_depth);
         if (!j) {
             refusal = std::string(k_not_ours);
         }
@@ -504,7 +505,7 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
             loaded.refusal = "It is larger than a library item may be.";
         } else if (const auto text = opened.bundle.read(*e, max_document, why); !text) {
             loaded.refusal = why;
-        } else if (j = parse_json_limited(*text); j) {
+        } else if (j = seventhslide::json::parse_limited(*text, seventhslide::json::k_max_depth); j) {
             if (auto refused = freeform::document_refusal(*j); !refused.empty()) {
                 loaded.refusal = std::move(refused);
             } else {

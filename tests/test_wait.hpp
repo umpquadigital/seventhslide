@@ -5,9 +5,11 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QtGlobal>
 #include <QTest>
 #include <QThread>
 
+#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -48,6 +50,27 @@ bool settle_while(Busy&& busy, int ms = 20000)
         }
     }
     return false;
+}
+
+/// How many times longer a test gives the code under test the times it is
+/// held to, where the code runs slower (the sanitizers' build sets it):
+/// ``SEVENTHSLIDE_TEST_TIME_SCALE``, 1 unless that is set.
+inline int time_scale()
+{
+    static const int scale = [] {
+        bool ok = false;
+        const int n = qEnvironmentVariableIntValue("SEVENTHSLIDE_TEST_TIME_SCALE", &ok);
+        return ok && n > 0 ? n : 1;
+    }();
+    return scale;
+}
+
+/// ``ms`` made as many times longer (``time_scale``), but never past 250
+/// seconds: a test given longer would be stopped by ctest (the sanitizers'
+/// preset gives each 300) before it could say what it waited for.
+inline int scaled(int ms)
+{
+    return std::min(ms * time_scale(), 250000);
 }
 
 /// Run the event loop for ``ms``, whatever happens or does not: a wait that
