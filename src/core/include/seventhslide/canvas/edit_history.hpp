@@ -101,7 +101,7 @@ public:
             widen(doc);
             return false;
         }
-        add(Step{std::in_place_type<Doc>, doc});
+        add<Doc>(doc);
         return true;
     }
 
@@ -118,7 +118,7 @@ public:
             }
             return false;
         }
-        add(Step{std::in_place_type<Part>, std::move(part)});
+        add<Part>(std::move(part));
         return true;
     }
 
@@ -182,9 +182,11 @@ private:
         bool same = false;
     };
 
-    void add(Step step)
+    /// A step holding a ``T`` made from ``value``, built where it is kept.
+    template <class T, class Value>
+    void add(Value&& value)
     {
-        undo_.push_back(std::move(step));
+        undo_.emplace_back(std::in_place_type<T>, std::forward<Value>(value));
         if (grouping_) {
             group_pushed_ = true;
         }
