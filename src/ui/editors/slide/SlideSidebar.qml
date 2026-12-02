@@ -694,7 +694,9 @@ Item {
                 }
                 SidebarRow {
                     visible: side.fillKind === "picture"
-                    label: String(side.sel.fill_picture_file || qsTr("No picture"))
+                    // The file's title: files are stored under names of their own.
+                    label: side.sel.fill_picture_file
+                           ? side.dialog.mediaName(false, side.sel.fill_picture_file) : qsTr("No picture")
                     AppButton {
                         objectName: "sideFillPictureChange"
                         size: "compact"
@@ -1307,7 +1309,8 @@ Item {
                 }
                 // Shown until it plays: on a click's wait, and in thumbnails.
                 SidebarRow {
-                    label: String(side.sel.video_poster || qsTr("No poster"))
+                    label: side.sel.video_poster ? side.dialog.mediaName(false, side.sel.video_poster)
+                                                 : qsTr("No poster")
                     AppButton {
                         objectName: "sideVideoPoster"
                         size: "compact"
