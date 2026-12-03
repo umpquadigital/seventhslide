@@ -430,6 +430,9 @@ TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
 
     block_registry_writes(registry);
 
+    REQUIRE_FALSE(registry.set_active("second").ok());
+    REQUIRE(registry.active_id() == k_default_library_id);
+
     REQUIRE_FALSE(registry.remove("second").ok());
     REQUIRE(registry.entries().size() == before.size());
     for (std::size_t i = 0; i < before.size(); ++i) {

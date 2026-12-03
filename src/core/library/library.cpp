@@ -354,9 +354,10 @@ LibraryResult LibraryRegistry::set_active(std::string_view id)
     if (active_id_ == id) {
         return LibraryResult::success(std::string{id});
     }
-    active_id_ = std::string{id};
+    const auto previous = std::exchange(active_id_, std::string{id});
     // Held, it is this run's alone.
     if (!save() && held_.empty()) {
+        active_id_ = previous;
         return not_saved();
     }
     return LibraryResult::success(active_id_);
