@@ -31,11 +31,11 @@ Window {
 
     ThemePickerDialog {
         id: picker
-        session: win.facade
+        show: win.facade.libraryShow
     }
     ThemeMapEditor {
         id: editor
-        session: win.facade
+        show: win.facade.libraryShow
         picker: picker
         scope: "service"
         inheritChoices: [{ id: "", slotName: "Output Default", caption: "Output Default",
@@ -261,7 +261,7 @@ TEST_CASE("Theme map editor shows the theme a slot's Previous takes", "[ui][them
     const seventhslide::test::TempDir dir;
     EditorWindow w;
     REQUIRE(w.facade.open_database(dir.path / "library.db"));
-    const auto created = w.facade.themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
+    const auto created = w.facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
                                                    QStringLiteral("Dawn"));
     const QString id = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
@@ -296,7 +296,7 @@ TEST_CASE("Theme map editor names a slot's theme after a rename", "[ui][theme-ma
     const seventhslide::test::TempDir dir;
     EditorWindow w;
     REQUIRE(w.facade.open_database(dir.path / "library.db"));
-    const auto created = w.facade.themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
+    const auto created = w.facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
                                                    QStringLiteral("Dawn"));
     const QString id = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
@@ -304,7 +304,7 @@ TEST_CASE("Theme map editor names a slot's theme after a rename", "[ui][theme-ma
     QObject* slot = w.window->property("slot").value<QObject*>();
     REQUIRE(slot != nullptr);
     CHECK(slot->property("displayName").toString() == QStringLiteral("Dawn"));
-    REQUIRE(w.facade.themes()
+    REQUIRE(w.facade.library_show().themes()
                 ->update_theme(QStringLiteral("Main"), QStringLiteral("song"), id, QStringLiteral("Dusk"),
                                seventhslide::app::to_json(created.value(QStringLiteral("style"))))
                 .isEmpty());
@@ -316,7 +316,7 @@ TEST_CASE("A theme named Unknown keeps its thumbnail in a slot", "[ui][theme-map
     const seventhslide::test::TempDir dir;
     EditorWindow w;
     REQUIRE(w.facade.open_database(dir.path / "library.db"));
-    const auto created = w.facade.themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
+    const auto created = w.facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
                                                    QStringLiteral("Unknown"));
     const QString id = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
@@ -327,6 +327,6 @@ TEST_CASE("A theme named Unknown keeps its thumbnail in a slot", "[ui][theme-map
     CHECK_FALSE(slot->property("isUnknown").toBool());
 
     // One that is gone is unknown, whatever it was called.
-    REQUIRE(w.facade.themes()->remove(QStringLiteral("Main"), QStringLiteral("song"), id).isEmpty());
+    REQUIRE(w.facade.library_show().themes()->remove(QStringLiteral("Main"), QStringLiteral("song"), id).isEmpty());
     CHECK(slot->property("isUnknown").toBool());
 }

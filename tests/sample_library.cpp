@@ -161,7 +161,7 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     lib.service = library->createService(QStringLiteral("Sunday Service"));
     REQUIRE(library->updateService(lib.service, {{QStringLiteral("at"), QStringLiteral("2026-03-01T10:30:00")}})
                 .isEmpty());
-    auto* rundown = facade.rundown();
+    auto* rundown = facade.library_show().rundown();
     REQUIRE(rundown->addSong(lib.first_song));
     REQUIRE(rundown->addSong(lib.first_song + 1));
     REQUIRE(rundown->addDivider(QStringLiteral("Scripture")));

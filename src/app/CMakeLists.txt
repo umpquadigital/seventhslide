@@ -13,8 +13,11 @@ set(SEVENTHSLIDE_APP_SOURCES
     mixer_channel_model.cpp
     audio_meter_item.cpp
     video_with_sound.cpp
-    session_facade_present.cpp
+    show_engine.cpp
+    show_console.cpp
+    show_console_outputs.cpp
     library_controller.cpp
+    library_resources.cpp
     library_setup.cpp
     rundown_controller.cpp
     service_rows.cpp
@@ -22,7 +25,6 @@ set(SEVENTHSLIDE_APP_SOURCES
     shipped_bibles.cpp
     live_controller.cpp
     side_view.cpp
-    session_facade_outputs.cpp
     theme_controller.cpp
     destination_rows.cpp
     lan_addresses.cpp
@@ -70,6 +72,8 @@ set(SEVENTHSLIDE_APP_SOURCES
     build_preview_item.cpp
     output_preview_provider.cpp
     session_bound_item.cpp
+    show_bound_item.cpp
+    frame_picture.cpp
     live_frame_item.cpp
     live_video_item.cpp
     web_page_item.cpp

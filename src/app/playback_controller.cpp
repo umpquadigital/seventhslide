@@ -65,12 +65,12 @@ const media::IMediaPlayer& PlaybackController::MediaDeck::player() const noexcep
 }
 
 PlaybackController::PlaybackController(session::Session& session,
-                                       OpenLibrary& library,
+                                       const IShowResources& resources,
                                        audio::Mixer& mixer,
                                        QObject* parent)
     : QObject(parent)
     , session_(session)
-    , library_(library)
+    , resources_(resources)
     , mixer_(mixer)
 {
     tick_ = new QTimer(this);
@@ -696,7 +696,7 @@ void PlaybackController::sync_object_videos()
             it = object_players_.end();
         }
         if (it == object_players_.end()) {
-            const auto path = library_.resolve_media_path(model::k_videos_subdir, video.filename);
+            const auto path = resources_.resolve_media_path(model::k_videos_subdir, video.filename);
             if (path.empty()) {
                 qWarning("SeventhSlide: video file not found in the media folder: %s",
                          video.filename.c_str());
@@ -802,7 +802,7 @@ void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime
     // Its sound on the strip of the stack playing it, or its cue strip.
     place(deck, cued ? audio::cue_strip_id(st.id) : st.id);
     const auto& playback = st.playback();
-    const auto path = library_.resolve_media_path(model::k_audio_subdir, playback.filename);
+    const auto path = resources_.resolve_media_path(model::k_audio_subdir, playback.filename);
     if (path.empty()) {
         qWarning("SeventhSlide: audio file not found in the media folder: %s",
                  playback.filename.c_str());
@@ -923,7 +923,7 @@ void PlaybackController::sync_video(MediaDeck& deck, const session::StackRuntime
     // Its sound on the strip of the stack showing it, or its cue strip.
     place(deck, cued ? audio::cue_strip_id(st.id) : st.id);
     const auto& v = st.playback();
-    const std::filesystem::path path = library_.resolve_media_path(model::k_videos_subdir, v.filename);
+    const std::filesystem::path path = resources_.resolve_media_path(model::k_videos_subdir, v.filename);
     if (path.empty()) {
         qWarning("SeventhSlide: video file not found in the media folder: %s", v.filename.c_str());
         if (deck.picture->has_media() || deck.sound->has_media()) {
@@ -1047,7 +1047,7 @@ void PlaybackController::sync_background_video(const std::vector<scene::SharedSc
     }
 
     std::filesystem::path path;
-    const auto root = library_.media_root();
+    const auto root = resources_.media_root();
     if (!root.empty()) {
         if (const auto resolved = render::resolve_static_asset(url, root)) {
             path = *resolved;

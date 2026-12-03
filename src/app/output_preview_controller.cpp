@@ -23,12 +23,14 @@ OutputPreviewController::OutputPreviewController(const session::Session& session
                                                  const PlaybackController& playback,
                                                  const OpenLibrary& library,
                                                  PreviewResources& previews,
+                                                 QString show_id,
                                                  QObject* parent)
     : QObject(parent)
     , session_(session)
     , playback_(playback)
     , library_(library)
     , previews_(previews)
+    , show_id_(std::move(show_id))
 {
 }
 
@@ -69,13 +71,15 @@ QString OutputPreviewController::slideThumbUrl(SideView* view,
     // its pictures arrived is drawn again once it has.
     // In one pass: a second arg() would take a "%2" the encoded id holds for
     // a place marker.
-    // A build is one side's, unique across every runtime: the side is in the
-    // address for the provider to draw from, not for the cache.
-    return QStringLiteral("image://outputpreview/%1?slide=%2%3&r=%4&p=%5")
+    // A build is one side's, unique across every runtime of every show: the
+    // side and the show are in the address for the provider to draw from,
+    // not for the cache.
+    return QStringLiteral("image://outputpreview/%1?slide=%2%3&r=%4&p=%5&show=%6")
         .arg(id, QString::number(slide_index),
              preview ? QStringLiteral("&side=preview") : QString(),
              QString::number(view->build_id()),
-             QString::number(previews_.pictures_revision()));
+             QString::number(previews_.pictures_revision()),
+             QString::fromUtf8(QUrl::toPercentEncoding(show_id_)));
 }
 
 QImage OutputPreviewController::render_output_preview(const QString& output_id,

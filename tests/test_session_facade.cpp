@@ -62,8 +62,8 @@ TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
     REQUIRE(facade.updateAppSettings(fields).isEmpty());
 
     REQUIRE(facade.remoteEnabled());
-    REQUIRE(facade.session().ccli_licence_number() == "998877");
-    REQUIRE(facade.session().theme_priority().front() == "global");
+    REQUIRE(facade.library_show().session().ccli_licence_number() == "998877");
+    REQUIRE(facade.library_show().session().theme_priority().front() == "global");
 
     cur = facade.getAppSettings();
     REQUIRE(cur.value(QStringLiteral("ccliLicenceNumber")).toString()
@@ -105,8 +105,8 @@ TEST_CASE("This computer's settings outlive a damaged machine.json, and a change
     CHECK(facade.remoteEnabled() == !parses);
     REQUIRE(facade.updateAppSettings(set(true)).isEmpty());
     CHECK(facade.remoteEnabled());
-    CHECK(facade.stacks()->setTakeFadeMs(1200).isEmpty());
-    CHECK(facade.stacks()->takeFadeMs() == 1200);
+    CHECK(facade.library_show().stacks()->setTakeFadeMs(1200).isEmpty());
+    CHECK(facade.library_show().stacks()->takeFadeMs() == 1200);
     CHECK(seventhslide::test::file_bytes(file) == bytes);
     // Said once.
     REQUIRE(seventhslide::test::wait_until([&] { return !errors.isEmpty(); }));
@@ -129,14 +129,14 @@ TEST_CASE("A stack's auto-advance settings are always whole: the defaults where 
         CHECK(state.value(QStringLiteral("through")) == QVariant(defaults.through));
         CHECK(state.value(QStringLiteral("stopAtDividers")) == QVariant(defaults.stop_at_dividers));
     };
-    const auto stack = facade.stacks()->focusedStackId();
+    const auto stack = facade.library_show().stacks()->focusedStackId();
     REQUIRE_FALSE(stack.isEmpty());
-    check_defaults(facade.stacks()->autoAdvanceFor(stack));
-    check_defaults(facade.stacks()->autoAdvanceFor(QString()));
-    check_defaults(facade.stacks()->autoAdvanceFor(QStringLiteral("no-such-stack")));
+    check_defaults(facade.library_show().stacks()->autoAdvanceFor(stack));
+    check_defaults(facade.library_show().stacks()->autoAdvanceFor(QString()));
+    check_defaults(facade.library_show().stacks()->autoAdvanceFor(QStringLiteral("no-such-stack")));
 
-    REQUIRE(facade.stacks()->setAutoAdvance(stack, true, 12, true, false, false).isEmpty());
-    const auto state = facade.stacks()->autoAdvanceFor(stack);
+    REQUIRE(facade.library_show().stacks()->setAutoAdvance(stack, true, 12, true, false, false).isEmpty());
+    const auto state = facade.library_show().stacks()->autoAdvanceFor(stack);
     CHECK(state.value(QStringLiteral("intervalSec")).toInt() == 12);
     CHECK(state.value(QStringLiteral("loop")).toBool());
 }
@@ -242,10 +242,10 @@ TEST_CASE("A damaged file of this computer's own is told once and left as it is"
     CHECK(message.contains(QStringLiteral("console.json")));
 
     // A change is kept for this run but not written, and not told again.
-    REQUIRE(facade.mixer()->setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -12.0).isEmpty());
-    facade.mixer()->flush();
-    REQUIRE(facade.stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
-    CHECK(facade.session().preview_stack_ids().contains("main"));
+    REQUIRE(facade.library_show().mixer()->setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -12.0).isEmpty());
+    facade.library_show().mixer()->flush();
+    REQUIRE(facade.library_show().stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
+    CHECK(facade.library_show().session().preview_stack_ids().contains("main"));
     QCoreApplication::processEvents();
     CHECK(told.size() == 1);
     CHECK(seventhslide::test::file_bytes(mixer_file) == mixer_bytes);
@@ -258,31 +258,31 @@ TEST_CASE("An output switched off stays off after a restart, in its library only
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto stage_id = [](SessionFacade& f) {
-        return f.outputSettings()->getOutputSettings(QStringLiteral("Stage")).value(QStringLiteral("id")).toString().toStdString();
+        return f.library_show().outputSettings()->getOutputSettings(QStringLiteral("Stage")).value(QStringLiteral("id")).toString().toStdString();
     };
     {
         SessionFacade facade;
         REQUIRE(facade.init_libraries(tmp.path));
-        REQUIRE(facade.outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
-        REQUIRE(facade.outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
-        REQUIRE_FALSE(facade.session().output_is_on(stage_id(facade)));
+        REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+        REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+        REQUIRE_FALSE(facade.library_show().session().output_is_on(stage_id(facade)));
         // Another library has its own outputs, all on.
         REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
-        CHECK(facade.session().outputs_off().empty());
+        CHECK(facade.library_show().session().outputs_off().empty());
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
-        CHECK_FALSE(facade.session().output_is_on(stage_id(facade)));
+        CHECK_FALSE(facade.library_show().session().output_is_on(stage_id(facade)));
     }
     SessionFacade restarted;
     REQUIRE(restarted.init_libraries(tmp.path));
-    CHECK_FALSE(restarted.session().output_is_on(stage_id(restarted)));
-    CHECK(restarted.outputsOn()->rowCount() == 1);
-    CHECK(restarted.outputs()->rowCount() == 2);
+    CHECK_FALSE(restarted.library_show().session().output_is_on(stage_id(restarted)));
+    CHECK(restarted.library_show().outputsOn()->rowCount() == 1);
+    CHECK(restarted.library_show().outputs()->rowCount() == 2);
 
-    REQUIRE(restarted.outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
+    REQUIRE(restarted.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
     SessionFacade again;
     REQUIRE(again.init_libraries(tmp.path));
-    CHECK(again.session().outputs_off().empty());
+    CHECK(again.library_show().session().outputs_off().empty());
 }
 
 TEST_CASE("Only a library made here starts with an output; one opened keeps what it has",
@@ -294,24 +294,24 @@ TEST_CASE("Only a library made here starts with an output; one opened keeps what
         SessionFacade facade;
         REQUIRE(facade.init_libraries(tmp.path));
         // Made at the first start: Main.
-        REQUIRE(facade.outputs()->rowCount() == 1);
-        CHECK(facade.session().outputs().front().name == "Main");
+        REQUIRE(facade.library_show().outputs()->rowCount() == 1);
+        CHECK(facade.library_show().session().outputs().front().name == "Main");
         // The last output goes too.
-        REQUIRE(facade.outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
-        CHECK(facade.outputs()->rowCount() == 0);
+        REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
+        CHECK(facade.library_show().outputs()->rowCount() == 0);
         // A library made here starts with Main as well...
         REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
-        CHECK(facade.outputs()->rowCount() == 1);
+        CHECK(facade.library_show().outputs()->rowCount() == 1);
         // ...and one opened has what it has, none included.
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
-        CHECK(facade.outputs()->rowCount() == 0);
-        CHECK(facade.outputsOn()->rowCount() == 0);
+        CHECK(facade.library_show().outputs()->rowCount() == 0);
+        CHECK(facade.library_show().outputsOn()->rowCount() == 0);
     }
     SessionFacade restarted;
     REQUIRE(restarted.init_libraries(tmp.path));
-    CHECK(restarted.outputs()->rowCount() == 0);
-    CHECK(restarted.session().primary_output() == nullptr);
+    CHECK(restarted.library_show().outputs()->rowCount() == 0);
+    CHECK(restarted.library_show().session().primary_output() == nullptr);
     // Nothing was written for it.
     const auto* entry = restarted.open_library().registry()->active();
     REQUIRE(entry != nullptr);
@@ -326,10 +326,10 @@ TEST_CASE("A library refuses an output past the most it may have", "[app][librar
     const seventhslide::test::TempDir tmp;
     SessionFacade facade;
     REQUIRE(facade.init_libraries(tmp.path));
-    facade.session().outputs().resize(seventhslide::model::k_max_outputs);
-    const auto created = facade.outputSettings()->createOutput(QStringLiteral("Spare"));
+    facade.library_show().session().outputs().resize(seventhslide::model::k_max_outputs);
+    const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Spare"));
     CHECK(created.value(QStringLiteral("error")).toString().contains(QStringLiteral("at most 64 outputs")));
-    CHECK(facade.session().outputs().size() == seventhslide::model::k_max_outputs);
+    CHECK(facade.library_show().session().outputs().size() == seventhslide::model::k_max_outputs);
 }
 
 TEST_CASE("SessionFacade switches libraries and keeps each one separate", "[app][library]")
@@ -497,9 +497,9 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     SessionFacade facade;
     facade.set_output_host(&host);
     REQUIRE(facade.init_libraries(data_dir));
-    const QString main = facade.primary_output_name();
+    const QString main = facade.library_show().primary_output_name();
     REQUIRE_FALSE(main.isEmpty());
-    const QString sunday_main = QString::fromStdString(facade.session().primary_output()->id);
+    const QString sunday_main = QString::fromStdString(facade.library_show().session().primary_output()->id);
     const QString sunday = host.add_destination(sunday_main, QStringLiteral("display"));
     REQUIRE_FALSE(sunday.isEmpty());
     REQUIRE(host.set_destination_name(sunday, QStringLiteral("Sanctuary")));
@@ -507,9 +507,9 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     REQUIRE(facade.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
     // Same output name, different library: nothing carried over.
-    REQUIRE(facade.primary_output_name() == main);
+    REQUIRE(facade.library_show().primary_output_name() == main);
     REQUIRE(seventhslide::app::destination_rows(host).isEmpty());
-    const QString kids_main = QString::fromStdString(facade.session().primary_output()->id);
+    const QString kids_main = QString::fromStdString(facade.library_show().session().primary_output()->id);
     REQUIRE(kids_main != sunday_main);
     const QString kids = host.add_destination(kids_main, QStringLiteral("display"));
     REQUIRE(host.set_destination_name(kids, QStringLiteral("Kids Room")));
@@ -520,7 +520,7 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     REQUIRE(titles(host) == QStringList{kids_main + QStringLiteral("/Kids Room")});
 
     // Stored by output id: a rename keeps them, and they survive a restart.
-    REQUIRE(facade.outputSettings()->updateOutputSettings(main, {{QStringLiteral("name"), QStringLiteral("Front")},
+    REQUIRE(facade.library_show().outputSettings()->updateOutputSettings(main, {{QStringLiteral("name"), QStringLiteral("Front")},
                                           {QStringLiteral("canvasWidth"), 1920},
                                           {QStringLiteral("canvasHeight"), 1080}})
                 .value(QStringLiteral("error"))
@@ -533,13 +533,13 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
         REQUIRE(restarted.init_libraries(data_dir));
         REQUIRE(restarted.libraries()->activeLibraryId() == QStringLiteral("kids"));
         REQUIRE(titles(host2) == QStringList{kids_main + QStringLiteral("/Kids Room")});
-        REQUIRE(restarted.primary_output_name() == QStringLiteral("Front"));
+        REQUIRE(restarted.library_show().primary_output_name() == QStringLiteral("Front"));
     }
 
     // Deleting the output forgets its destinations for good. (A library keeps
     // at least one output, hence the spare.)
-    REQUIRE(facade.outputSettings()->createOutput(QStringLiteral("Spare")).value(QStringLiteral("error")).isNull());
-    REQUIRE(facade.outputSettings()->deleteOutput(QStringLiteral("Front")).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Spare")).value(QStringLiteral("error")).isNull());
+    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Front")).isEmpty());
     REQUIRE(seventhslide::app::destination_rows(host).isEmpty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
@@ -683,9 +683,9 @@ TEST_CASE("A library this computer only views opens read-only, and nothing is pu
     CHECK(facade.readOnly());
     CHECK(facade.open_library().last_error().isEmpty());
     // Put right for the window, and not written.
-    REQUIRE(facade.session().outputs().size() == 1);
-    CHECK_FALSE(facade.session().outputs().front().id.empty());
-    CHECK_FALSE(facade.session().outputs().front().song_themes.empty());
+    REQUIRE(facade.library_show().session().outputs().size() == 1);
+    CHECK_FALSE(facade.library_show().session().outputs().front().id.empty());
+    CHECK_FALSE(facade.library_show().session().outputs().front().song_themes.empty());
     CHECK(count("SELECT COUNT(*) FROM sync_outbox") == 0);
     CHECK(count("SELECT COUNT(*) FROM style_profiles") == 0);
     {
@@ -738,7 +738,7 @@ struct ViewedLibrary {
     [[nodiscard]] std::vector<std::string> ids() const
     {
         std::vector<std::string> out;
-        for (const auto& oc : facade.session().outputs()) {
+        for (const auto& oc : facade.library_show().session().outputs()) {
             out.push_back(oc.id);
         }
         return out;
@@ -857,23 +857,23 @@ TEST_CASE("A library opened while another is active keeps its own outputs' setti
     REQUIRE(facade.library_setup().store_key() == "kids");
 
     // What this computer keeps for it is kept under it, not the active one.
-    const auto main = facade.stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
-    REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
+    const auto main = facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
+    REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     const auto* console = facade.open_library().console_store();
     CHECK(console->preview_stacks("kids").contains(main.toStdString()));
     CHECK_FALSE(console->preview_stacks("default").contains(main.toStdString()));
 
-    const auto side = facade.outputSettings()->createOutput(QStringLiteral("Side"));
+    const auto side = facade.library_show().outputSettings()->createOutput(QStringLiteral("Side"));
     REQUIRE_FALSE(side.contains(QStringLiteral("error")));
-    REQUIRE(facade.outputSettings()->setOutputOn(QStringLiteral("Side"), false).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Side"), false).isEmpty());
     const auto* side_output =
-        seventhslide::model::find_output_by_name(facade.session().outputs(), "Side");
+        seventhslide::model::find_output_by_name(facade.library_show().session().outputs(), "Side");
     REQUIRE(side_output != nullptr);
     const auto* destinations = facade.open_library().destination_store();
     CHECK(destinations->outputs_off("kids").contains(side_output->id));
     CHECK_FALSE(destinations->outputs_off("default").contains(side_output->id));
 
-    REQUIRE(facade.mixer()->setGainDb(QStringLiteral("stack"), main, -12.0).isEmpty());
+    REQUIRE(facade.library_show().mixer()->setGainDb(QStringLiteral("stack"), main, -12.0).isEmpty());
     CHECK(QTest::qWaitFor(
         [&] {
             const auto mix = seventhslide::library::AudioMixStore(tmp.path).load("kids");
@@ -1050,7 +1050,7 @@ TEST_CASE("SessionFacade reports a database failure instead of throwing", "[app]
     QSqlDatabase::removeDatabase(QStringLiteral("facade-breaker"));
 
     REQUIRE(facade.library()->createService(QStringLiteral("Evening")) == -1);
-    REQUIRE_FALSE(facade.rundown()->openService(service_id));
+    REQUIRE_FALSE(facade.library_show().rundown()->openService(service_id));
     REQUIRE_FALSE(facade.library()->updateService(service_id, {{QStringLiteral("name"), QStringLiteral("Renamed")}}).isEmpty());
 }
 
@@ -1157,7 +1157,7 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
 
     SECTION("a controller's entry point")
     {
-        REQUIRE_FALSE(facade.live()->playImageFolder(1, 0));
+        REQUIRE_FALSE(facade.library_show().live()->playImageFolder(1, 0));
         REQUIRE(errors.size() == 1);
         // In words for the operator: SQLite's own ("no such table:
         // image_folders") stay in the log.
@@ -1176,7 +1176,7 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
     }
     SECTION("the facade's own entry point")
     {
-        REQUIRE_FALSE(facade.live()->playSong(1));
+        REQUIRE_FALSE(facade.library_show().live()->playSong(1));
         REQUIRE(errors.size() == 1);
         REQUIRE_FALSE(errors.front().isEmpty());
     }
@@ -1221,45 +1221,45 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    QSignalSpy session_changed(&facade, &SessionFacade::sessionChanged);
-    QSignalSpy frames(&facade, &SessionFacade::framesChanged);
+    QSignalSpy session_changed(&facade.library_show(), &ShowConsole::sessionChanged);
+    QSignalSpy frames(&facade.library_show(), &ShowConsole::framesChanged);
 
     SECTION("live content changed: the models follow")
     {
-        emit facade.rundown()->liveChanged(true);
-        emit facade.live()->liveChanged(true);
-        emit facade.stacks()->liveChanged(true);
-        emit facade.program()->liveChanged(false);
+        emit facade.library_show().rundown()->liveChanged(true);
+        emit facade.library_show().live()->liveChanged(true);
+        emit facade.library_show().stacks()->liveChanged(true);
+        emit facade.library_show().program()->liveChanged(false);
         CHECK(session_changed.count() == 4);
     }
     SECTION("a service made, changed or deleted in the library: the rundown follows")
     {
         const auto svc = facade.library()->createService(QStringLiteral("Easter"));
         REQUIRE(svc > 0);
-        CHECK(facade.openServiceId() == svc);
+        CHECK(facade.library_show().rundown()->serviceId() == svc);
         facade.service_repo()->rename_service(svc, "Easter Day");
         emit facade.library()->serviceChanged(svc);
-        CHECK(facade.rundown()->name() == QStringLiteral("Easter Day"));
+        CHECK(facade.library_show().rundown()->name() == QStringLiteral("Easter Day"));
         emit facade.library()->serviceDeleted(svc);
-        CHECK(facade.openServiceId() == -1);
-        CHECK(facade.rundown()->name().isEmpty());
+        CHECK(facade.library_show().rundown()->serviceId() == -1);
+        CHECK(facade.library_show().rundown()->name().isEmpty());
     }
     SECTION("the title is read from what is live, with no signal to follow")
     {
-        const auto output = facade.session().outputs().front().id;
-        facade.session().play_freeform(seventhslide::app::FreeformLibraryController::live_content(
+        const auto output = facade.library_show().session().outputs().front().id;
+        facade.library_show().session().play_freeform(seventhslide::app::FreeformLibraryController::live_content(
             -1, seventhslide::freeform::make_document("Promo", {output})));
-        CHECK(facade.live()->current_title() == QStringLiteral("Promo"));
+        CHECK(facade.library_show().live()->current_title() == QStringLiteral("Promo"));
     }
     SECTION("outputs edited in place are saved")
     {
         auto* config = facade.open_library().config();
-        const auto name = QString::fromStdString(facade.session().outputs().front().name);
-        const auto renamed = facade.outputSettings()->updateOutputSettings(
+        const auto name = QString::fromStdString(facade.library_show().session().outputs().front().name);
+        const auto renamed = facade.library_show().outputSettings()->updateOutputSettings(
             name, {{QStringLiteral("name"), QStringLiteral("Renamed")}});
         REQUIRE_FALSE(renamed.contains(QStringLiteral("error")));
         CHECK(config->load_outputs().front().name == "Renamed");
-        const auto theme = facade.themes()->create(QStringLiteral("Renamed"), QStringLiteral("song"),
+        const auto theme = facade.library_show().themes()->create(QStringLiteral("Renamed"), QStringLiteral("song"),
                                                    QStringLiteral("Kept"));
         REQUIRE_FALSE(theme.contains(QStringLiteral("error")));
         const auto stored = config->load_outputs().front().song_themes;
@@ -1269,13 +1269,13 @@ TEST_CASE("The facade follows what every controller announces", "[app][wiring]")
     }
     SECTION("repaints and previews")
     {
-        emit facade.playback()->repaintRequested();
-        emit facade.destinations()->repaintRequested();
+        emit facade.library_show().playback()->repaintRequested();
+        emit facade.library_show().destinations()->repaintRequested();
         CHECK(frames.count() == 2);
-        QSignalSpy preview(&facade, &SessionFacade::previewRevisionChanged);
-        emit facade.playback()->previewChanged();
+        QSignalSpy preview(&facade.library_show(), &ShowConsole::previewRevisionChanged);
+        emit facade.library_show().playback()->previewChanged();
         CHECK(preview.count() == 1);
-        emit facade.destinations()->liveStateChanged();
+        emit facade.library_show().destinations()->liveStateChanged();
         CHECK(session_changed.count() == 1);
     }
     SECTION("a profile switch re-reads the profiles")
@@ -1308,7 +1308,7 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    auto* stacks = facade.stacks();
+    auto* stacks = facade.library_show().stacks();
     const auto names = [stacks]() {
         QStringList out;
         for (const auto& row : stacks->stacks()) {
@@ -1356,7 +1356,7 @@ TEST_CASE("Stack commands pass the model's refusal through and save only what it
     SessionFacade again;
     REQUIRE(again.open_database(dir.path / "library.db"));
     QStringList reread;
-    for (const auto& row : again.stacks()->stacks()) {
+    for (const auto& row : again.library_show().stacks()->stacks()) {
         reread << row.toMap().value(QStringLiteral("name")).toString();
     }
     CHECK(reread == names());
@@ -1369,7 +1369,7 @@ TEST_CASE("SRT codecs are found off the window's thread, and said when they are"
     // (Known already when an earlier test in this run asked.)
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
-    auto* destinations = facade.destinations();
+    auto* destinations = facade.library_show().destinations();
     bool ready = false;
     QObject::connect(destinations, &seventhslide::app::DestinationsController::streamCodecsReady,
                      [&] { ready = true; });
@@ -1390,21 +1390,21 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir tmp;
     const auto row_of = [](SessionFacade& f, const QString& id) {
-        for (const auto& row : f.stacks()->stacks()) {
+        for (const auto& row : f.library_show().stacks()->stacks()) {
             if (row.toMap().value(QStringLiteral("id")).toString() == id) {
                 return row.toMap();
             }
         }
         return QVariantMap{};
     };
-    const auto previews = [](SessionFacade& f) { return f.session().preview_stack_ids(); };
+    const auto previews = [](SessionFacade& f) { return f.library_show().session().preview_stack_ids(); };
     using Ids = std::set<std::string, std::less<>>;
     QString main;
     QString lower;
     {
         SessionFacade facade;
         REQUIRE(facade.init_libraries(tmp.path));
-        auto* stacks = facade.stacks();
+        auto* stacks = facade.library_show().stacks();
         main = stacks->stacks().front().toMap().value(QStringLiteral("id")).toString();
         REQUIRE(stacks->addStack(QStringLiteral("Lower thirds"), QStringLiteral("layers")).isEmpty());
         lower = stacks->stacks().back().toMap().value(QStringLiteral("id")).toString();
@@ -1441,8 +1441,8 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
         CHECK(previews(facade).empty());
         const auto kids_main =
-            facade.stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
-        REQUIRE(facade.stacks()->setStackPreview(kids_main, true).isEmpty());
+            facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
+        REQUIRE(facade.library_show().stacks()->setStackPreview(kids_main, true).isEmpty());
         REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
         CHECK(previews(facade) == Ids{main.toStdString()});
         // A library removed takes its own with it.
@@ -1452,28 +1452,28 @@ TEST_CASE("A stack's Preview is this computer's, kept per library and over a res
     }
     SessionFacade restarted;
     REQUIRE(restarted.init_libraries(tmp.path));
-    CHECK(restarted.session().preview_stack_ids() == Ids{main.toStdString()});
+    CHECK(restarted.library_show().session().preview_stack_ids() == Ids{main.toStdString()});
 
     // Something cued is what taking the Preview away drops; what is live
     // stays.
-    auto* stack = restarted.session().find_stack(main.toStdString());
+    auto* stack = restarted.library_show().session().find_stack(main.toStdString());
     REQUIRE(stack != nullptr);
     REQUIRE(stack->preview);
     seventhslide::model::Song song;
     song.title = "Be Thou My Vision";
     song.lyrics = "---[Verse:1]---\nBe thou my vision\n";
     song.verse_order = "v1";
-    restarted.session().play_song(song, main.toStdString(), seventhslide::session::Land::Live);
-    restarted.session().play_song(song, main.toStdString());
-    CHECK(restarted.stacks()->previewCued(main));
-    REQUIRE(restarted.stacks()->setStackPreview(main, false).isEmpty());
-    CHECK(restarted.session().runtime({main.toStdString(), StackSide::Preview}) == nullptr);
-    CHECK(restarted.session().find_stack(main.toStdString())->program.occupied());
-    CHECK_FALSE(restarted.stacks()->previewCued(main));
+    restarted.library_show().session().play_song(song, main.toStdString(), seventhslide::session::Land::Live);
+    restarted.library_show().session().play_song(song, main.toStdString());
+    CHECK(restarted.library_show().stacks()->previewCued(main));
+    REQUIRE(restarted.library_show().stacks()->setStackPreview(main, false).isEmpty());
+    CHECK(restarted.library_show().session().runtime({main.toStdString(), StackSide::Preview}) == nullptr);
+    CHECK(restarted.library_show().session().find_stack(main.toStdString())->program.occupied());
+    CHECK_FALSE(restarted.library_show().stacks()->previewCued(main));
 
     SessionFacade again;
     REQUIRE(again.init_libraries(tmp.path));
-    CHECK(again.session().preview_stack_ids().empty());
+    CHECK(again.library_show().session().preview_stack_ids().empty());
 }
 
 TEST_CASE("A stack's Preview lasts the run without a console store", "[app][stacks][preview]")
@@ -1481,15 +1481,15 @@ TEST_CASE("A stack's Preview lasts the run without a console store", "[app][stac
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto* stacks = facade.stacks();
+    auto* stacks = facade.library_show().stacks();
     const auto main = stacks->stacks().front().toMap().value(QStringLiteral("id")).toString();
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());
     // Stack edits apply the settings again, and keep it.
     REQUIRE(stacks->addStack(QStringLiteral("Lower thirds"), QStringLiteral("layers")).isEmpty());
-    CHECK(facade.session().preview_stack_ids()
+    CHECK(facade.library_show().session().preview_stack_ids()
           == std::set<std::string, std::less<>>{main.toStdString()});
     REQUIRE(stacks->setStackPreview(main, false).isEmpty());
-    CHECK(facade.session().preview_stack_ids().empty());
+    CHECK(facade.library_show().session().preview_stack_ids().empty());
 }
 
 TEST_CASE("A copy opened beside another leaves alone what may be the other's", "[app]")

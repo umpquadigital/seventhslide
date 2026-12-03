@@ -299,8 +299,8 @@ TEST_CASE("A library joined here opens only once all of it is here, and adds not
     REQUIRE(wait_until([&] { return imported.size() == 1; }));
     REQUIRE(church.sync->putOnline(k_password).isEmpty());
     REQUIRE(church.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
-    REQUIRE(church.facade.session().outputs().size() == 1);
-    const auto main_id = church.facade.session().outputs().front().id;
+    REQUIRE(church.facade.library_show().session().outputs().size() == 1);
+    const auto main_id = church.facade.library_show().session().outputs().front().id;
 
     REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
     const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
@@ -331,8 +331,8 @@ TEST_CASE("A library joined here opens only once all of it is here, and adds not
     // The operator opens it at the first chance: by then all of it is here,
     // the church's output among it.
     REQUIRE(wait_until([&] { return laptop.facade.libraries()->switchLibrary(id).isEmpty(); }, 60000));
-    REQUIRE(laptop.facade.session().outputs().size() == 1);
-    CHECK(laptop.facade.session().outputs().front().id == main_id);
+    REQUIRE(laptop.facade.library_show().session().outputs().size() == 1);
+    CHECK(laptop.facade.library_show().session().outputs().front().id == main_id);
     const auto media_path = church.text("SELECT path FROM sync_media");
     CHECK(std::filesystem::file_size(seventhslide::library::media_root(entry->root) / media_path)
           == 24 * 1000 * 1000);
@@ -1346,10 +1346,10 @@ TEST_CASE("Syncing waits a moment after the last live item closes", "[syncapp]")
     REQUIRE(laptop.sync->pauseDuringServices());
     const auto song = std::stoll(laptop.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
     const auto go_live = [&] {
-        REQUIRE(laptop.facade.live()->playSong(song));
+        REQUIRE(laptop.facade.library_show().live()->playSong(song));
         REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
     };
-    const auto clear_live = [&] { laptop.facade.stacks()->clearAllStacks(); };
+    const auto clear_live = [&] { laptop.facade.library_show().stacks()->clearAllStacks(); };
     CHECK_FALSE(laptop.facade.media()->syncPaused());
     go_live();
     // What is on its way says it is paused too.
@@ -1396,7 +1396,7 @@ TEST_CASE("Syncing waits while something is live, when the operator wants that",
 
     // Something live on the laptop: the church's change waits.
     const auto song = std::stoll(laptop.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
-    REQUIRE(laptop.facade.live()->playSong(song));
+    REQUIRE(laptop.facade.library_show().live()->playSong(song));
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
     // Nothing goes over the network either: the church hears the laptop paused.
     CHECK(laptop.sync->link().paused());
@@ -1412,7 +1412,7 @@ TEST_CASE("Syncing waits while something is live, when the operator wants that",
     CHECK(laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("paused"));
 
     // Cleared: it comes in.
-    laptop.facade.stacks()->clearAllStacks();
+    laptop.facade.library_show().stacks()->clearAllStacks();
     REQUIRE(wait_until([&] { return laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "Bb"; }));
     CHECK_FALSE(laptop.sync->paused_now());
     CHECK_FALSE(laptop.sync->link().paused());
@@ -1725,7 +1725,7 @@ TEST_CASE("The Collaboration window's log: messages both ways, notes of edits, w
 
     // Something live on the laptop: syncing waits there, the log does not.
     const auto song = std::stoll(laptop.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
-    REQUIRE(laptop.facade.live()->playSong(song));
+    REQUIRE(laptop.facade.library_show().live()->playSong(song));
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
 
     CHECK_FALSE(church.sync->log()->send(QStringLiteral("   ")).isEmpty());
@@ -1763,7 +1763,7 @@ TEST_CASE("The Collaboration window's log: messages both ways, notes of edits, w
 
     // A picture chosen on the laptop's Sync page shows at the church, once
     // nothing is live there: it goes on the member list, which waits.
-    laptop.facade.stacks()->clearAllStacks();
+    laptop.facade.library_show().stacks()->clearAllStacks();
     REQUIRE(laptop.sync->setComputerPicture(QStringLiteral("headphones"), QStringLiteral("#e0a43a")).isEmpty());
     CHECK_FALSE(laptop.sync->setComputerPicture(QStringLiteral("headphones"), QStringLiteral("orange")).isEmpty());
     CHECK(laptop.sync->computerPicture().value(QStringLiteral("glyph")).toString() == QStringLiteral("headphones"));
@@ -1864,16 +1864,16 @@ TEST_CASE("A viewer's library opens with nothing written to it, though its outpu
     CHECK(stage.facade.readOnly());
     CHECK(stage.facade.open_library().last_error().isEmpty());
     // Put right for the window, and kept as the church wrote it.
-    REQUIRE(stage.facade.session().outputs().size() == 1);
-    CHECK_FALSE(stage.facade.session().outputs().front().song_themes.empty());
+    REQUIRE(stage.facade.library_show().session().outputs().size() == 1);
+    CHECK_FALSE(stage.facade.library_show().session().outputs().front().song_themes.empty());
     REQUIRE(stored().size() == 1);
     CHECK(stored().front().song_themes.empty());
 
     // The outputs changed by the church are read again, and put right again
     // without a write.
     without_themes("Main screen");
-    REQUIRE(wait_until([&] { return stage.facade.session().outputs().front().name == "Main screen"; }));
-    CHECK_FALSE(stage.facade.session().outputs().front().song_themes.empty());
+    REQUIRE(wait_until([&] { return stage.facade.library_show().session().outputs().front().name == "Main screen"; }));
+    CHECK_FALSE(stage.facade.library_show().session().outputs().front().song_themes.empty());
     CHECK(stored().front().song_themes.empty());
     CHECK(stage.facade.open_library().last_error().isEmpty());
 }
@@ -1919,7 +1919,7 @@ TEST_CASE("A viewer started again with the library it views open writes nothing 
     REQUIRE(again.open_active_library());
     CHECK(again.readOnly());
     CHECK(again.open_library().last_error().isEmpty());
-    CHECK_FALSE(again.session().outputs().front().song_themes.empty());
+    CHECK_FALSE(again.library_show().session().outputs().front().song_themes.empty());
     run_events_for(1500);
     CHECK(stored().front().song_themes.empty());
     CHECK(unsent() == 0);
@@ -2718,7 +2718,7 @@ TEST_CASE("A library that could not be read is synced again once it can, and no 
     }
     SECTION("nothing is tried while something is live")
     {
-        REQUIRE(laptop.facade.live()->playSong(
+        REQUIRE(laptop.facade.library_show().live()->playSong(
             std::stoll(laptop.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"))));
         REQUIRE(laptop.facade.anything_live());
         repair();
@@ -2726,7 +2726,7 @@ TEST_CASE("A library that could not be read is synced again once it can, and no 
         CHECK(laptop.sync->open_sync() == nullptr);
         REQUIRE(laptop.facade.libraries()->renameLibrary(copy, QStringLiteral("Old copy")).isEmpty());
         CHECK(laptop.sync->open_sync() == nullptr);
-        laptop.facade.stacks()->clearAllStacks();
+        laptop.facade.library_show().stacks()->clearAllStacks();
         laptop.sync->syncNow();
         check_held();
     }
@@ -3066,8 +3066,8 @@ TEST_CASE("A sync leaves the lists where they are scrolled", "[syncapp]")
 
     // The same for the rundown open.
     const auto service = std::stoll(laptop.text("SELECT id FROM services"));
-    REQUIRE(laptop.facade.rundown()->openService(service));
-    auto* items = laptop.facade.rundown()->items();
+    REQUIRE(laptop.facade.library_show().rundown()->openService(service));
+    auto* items = laptop.facade.library_show().rundown()->items();
     const auto item_rows = items->rowCount();
     QSignalSpy item_resets(items, &QAbstractItemModel::modelReset);
     church.db().exec("INSERT INTO service_items (service_id, order_num, item_type) "
@@ -4290,10 +4290,10 @@ TEST_CASE("A computer apart from the others too long asks, once nothing is live,
     CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "1");
     const auto song = std::stoll(laptop.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
     for (int item = 0; item < 2; ++item) {
-        REQUIRE(laptop.facade.live()->playSong(song));
+        REQUIRE(laptop.facade.library_show().live()->playSong(song));
         REQUIRE(wait_until([&] { return !laptop.state().value(QStringLiteral("askNow")).toBool(); }));
         CHECK(laptop.state().value(QStringLiteral("askApart")).toBool());
-        laptop.facade.stacks()->clearAllStacks();
+        laptop.facade.library_show().stacks()->clearAllStacks();
         REQUIRE(wait_until([&] { return !laptop.facade.anything_live(); }));
         CHECK_FALSE(laptop.state().value(QStringLiteral("askNow")).toBool());
     }

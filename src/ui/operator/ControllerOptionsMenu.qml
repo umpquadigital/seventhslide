@@ -109,8 +109,8 @@ AppMenu {
             onActivated: {
                 ctrlMenu.close()
                 // The stack the Controller shows, and no other.
-                if (ctrlMenu.column.session && ctrlMenu.column.focusedEntry)
-                    ctrlMenu.column.session.stacks.clearStack(ctrlMenu.column.focusedEntry.id)
+                if (ctrlMenu.column.show && ctrlMenu.column.focusedEntry)
+                    ctrlMenu.column.show.stacks.clearStack(ctrlMenu.column.focusedEntry.id)
             }
         }
 
@@ -118,8 +118,8 @@ AppMenu {
             label: qsTr("Clear all stacks")
             onActivated: {
                 ctrlMenu.close()
-                if (ctrlMenu.column.session)
-                    ctrlMenu.column.session.stacks.clearAllStacks()
+                if (ctrlMenu.column.show)
+                    ctrlMenu.column.show.stacks.clearAllStacks()
             }
         }
     }

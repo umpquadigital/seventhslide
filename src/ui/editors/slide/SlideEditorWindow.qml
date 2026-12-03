@@ -13,6 +13,8 @@ import SeventhSlide
 Item {
     id: root
     required property SessionFacade session
+    /// The show whose outputs and themes the editor designs for.
+    required property ShowConsole show
     readonly property SlideEditSession edit: root.session ? root.session.slideEdit : null
 
     visible: !!root.edit && root.edit.active
@@ -24,6 +26,7 @@ Item {
     SlideEditState {
         id: dialog
         session: root.session
+        show: root.show
         onFlattenAsked: flattenConfirm.open = true
         onFieldsAsked: fieldsWindow.show()
         onSlideBgImageAsked: slideBgImageDialog.open()
@@ -117,7 +120,7 @@ Item {
                 out.push({ value: names[i], label: names[i] })
             return out
         }
-        const model = root.session.outputs
+        const model = root.show.outputs
         for (let r = 0; r < model.rowCount(); ++r) {
             const name = model.data(model.index(r, 0), OutputListModel.NameRole)
             out.push({ value: name, label: name })
@@ -546,7 +549,7 @@ Item {
     ThemePickerDialog {
         id: slideThemePicker
         onOpenChanged: if (!open) root.forceActiveFocus()
-        session: root.session
+        show: root.show
         inheritTiles: []
         onAccepted: function (themeId) {
             if (!root.edit)

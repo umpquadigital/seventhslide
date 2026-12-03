@@ -31,11 +31,12 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Style.controlH
             Layout.maximumWidth: 10000
-            text: svcToolbar.panel.session && svcToolbar.panel.session.rundown.name.length
-                  ? svcToolbar.panel.session.rundown.name
+            text: svcToolbar.panel.show && svcToolbar.panel.show.rundown.name.length
+                  ? svcToolbar.panel.show.rundown.name
                   : qsTr("Select service…")
-            placeholder: !(svcToolbar.panel.session && svcToolbar.panel.session.openServiceId >= 0)
+            placeholder: !(svcToolbar.panel.show && svcToolbar.panel.show.rundown.serviceId >= 0)
             open: svcToolbar.panel.pickerOpen
+            enabled: svcToolbar.panel.servicesHere
             onPressed: svcToolbar.panel.interacted()
             onClicked: svcToolbar.panel.servicePicker().show()
         }
@@ -68,7 +69,7 @@ Rectangle {
         ServiceToolButton {
             panel: svcToolbar.panel
             icon: "settings"
-            enabled: svcToolbar.panel.serviceOpen
+            enabled: svcToolbar.panel.serviceOpen && svcToolbar.panel.servicesHere
             onClicked: svcToolbar.panel.serviceSettings().openDialog()
         }
         ServiceToolButton {

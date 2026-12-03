@@ -22,6 +22,8 @@ Item {
     focus: open
 
     required property SessionFacade session
+    /// The library show: services open in it, and are themed for its outputs.
+    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
     property bool open: false
     property string errorText: ""
 
@@ -39,7 +41,7 @@ Item {
     /// Time columns.
     readonly property int thumbH: 36
     readonly property int thumbW: {
-        const aspect = root.session ? root.session.outputPreviews.slideAspect : 16 / 9
+        const aspect = root.libraryShow ? root.libraryShow.outputPreviews.slideAspect : 16 / 9
         return Math.round(root.thumbH * Math.max(1, Math.min(aspect, 2.4)))
     }
     readonly property int dateW: 132

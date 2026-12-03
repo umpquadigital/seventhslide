@@ -4,7 +4,7 @@ import QtQuick
 import SeventhSlide
 
 // Under the controller's heading, while what is live needs files that are not
-// here yet: which, and how far each has come (``session.liveArrivals``). It
+// here yet: which, and how far each has come (``show.liveArrivals``). It
 // stops nothing: what is here shows, and the rest shows once it has come.
 // While sync is paused for what is live, the files are paused too, and it
 // says so.
@@ -12,8 +12,10 @@ Rectangle {
     id: note
 
     property var session: null
+    /// The show whose live content it speaks of.
+    property ShowConsole show: null
 
-    readonly property var arrivals: note.session ? note.session.liveArrivals : []
+    readonly property var arrivals: note.show ? note.show.liveArrivals : []
     readonly property bool paused: !!note.session && note.session.media.syncPaused
     /// Some of them will come: not all are missing on every computer connected.
     readonly property bool coming: note.arrivals.some(function (a) { return a.state !== "missing" })

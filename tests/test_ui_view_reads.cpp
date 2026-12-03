@@ -100,19 +100,19 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     const Library lib = build(facade, dir.path);
     const auto& it = lib.items;
     using seventhslide::app::ServiceItemModel;
-    const auto* items = facade.rundown()->items();
+    const auto* items = facade.library_show().rundown()->items();
     // A companion has to play on another stack.
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lower"), QStringLiteral("layers")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower"), QStringLiteral("layers")).isEmpty());
     QString lower;
-    for (const auto& row : facade.stacks()->stacks()) {
+    for (const auto& row : facade.library_show().stacks()->stacks()) {
         const auto m = row.toMap();
         if (m.value(QStringLiteral("name")).toString() == QLatin1String("Lower")) {
             lower = m.value(QStringLiteral("id")).toString();
         }
     }
     REQUIRE_FALSE(lower.isEmpty());
-    REQUIRE(facade.rundown()->set_item_stack(it[1], lower).isEmpty());
-    const QString linked = facade.rundown()->set_item_also_play(it[0], QVariantList{it[1]});
+    REQUIRE(facade.library_show().rundown()->set_item_stack(it[1], lower).isEmpty());
+    const QString linked = facade.library_show().rundown()->set_item_also_play(it[0], QVariantList{it[1]});
     INFO(linked.toStdString());
     REQUIRE(linked.isEmpty());
 
@@ -150,7 +150,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
         CHECK(model_value(items, 0, ServiceItemModel::LinkSetRole).toInt() == -1);
         CHECK_FALSE(column->property("selectionIsLinked").toBool());
         // And linking it again shows it.
-        REQUIRE(facade.rundown()->set_item_also_play(it[0], QVariantList{it[1]}).isEmpty());
+        REQUIRE(facade.library_show().rundown()->set_item_also_play(it[0], QVariantList{it[1]}).isEmpty());
         QTest::qWait(20);
         CHECK(column->property("selectionIsLinked").toBool());
     }
@@ -159,7 +159,7 @@ TEST_CASE("Operator views read their models' rows by role", "[ui][roles]")
     {
         QObject* column = ui.find_component("OutputsPanel");
         REQUIRE(column != nullptr);
-        const auto* outputs = facade.outputsOn();
+        const auto* outputs = facade.library_show().outputsOn();
         REQUIRE(outputs->rowCount() > 0);
         CHECK(call(column, "outputNameAt", 0).toString()
               == model_value(outputs, 0, seventhslide::app::OutputListModel::NameRole).toString());
@@ -227,7 +227,7 @@ TEST_CASE("A media file on its way says so where it is listed", "[ui][media][syn
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    REQUIRE(facade.rundown()->addImage(QStringLiteral("a.png")));
+    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("a.png")));
 
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("LibraryPanel");
@@ -272,7 +272,7 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     (void)build(facade, dir.path);
-    REQUIRE(facade.rundown()->addImage(QStringLiteral("a.png")));
+    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("a.png")));
     OperatorUi ui(facade);
     QTest::qWait(50);
     const auto notes = [&] { return visible_qml_items_of(ui.window()->contentItem(), "ControllerArrivalNote"); };
@@ -280,8 +280,8 @@ TEST_CASE("The controller says what live needs that is still on its way", "[ui][
 
     using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{"images/a.png", {FileArrival::State::Downloading, 250, 1000}}});
-    const int row = facade.rundown()->items()->rowCount() - 1;
-    REQUIRE(facade.live()->selectServiceItem(row));
+    const int row = facade.library_show().rundown()->items()->rowCount() - 1;
+    REQUIRE(facade.library_show().live()->selectServiceItem(row));
     REQUIRE(QTest::qWaitFor([&] { return notes().size() == 1; }, 2000));
     auto* note = notes().front();
     // Its lines have their width once the note is laid out, a frame after it
@@ -732,7 +732,7 @@ TEST_CASE("Next and previous step the live item and stop at its ends", "[ui][con
     // Nothing live: no step.
     CHECK_FALSE(call(controller, "navigateNext").toBool());
 
-    REQUIRE(facade.live()->playSong(id));
+    REQUIRE(facade.library_show().live()->playSong(id));
     CHECK(call(controller, "navigateNext").toBool());
     CHECK_FALSE(call(controller, "navigateNext").toBool());
     CHECK(call(controller, "navigatePrev").toBool());
@@ -755,7 +755,7 @@ TEST_CASE("The controller shows audio as its transport alone", "[ui][controller]
     auto* content = ui.window()->contentItem();
 
     // A song: the line list and the slide transport.
-    REQUIRE(facade.live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
     QTest::qWait(20);
     CHECK_FALSE(well->property("mediaControls").toBool());
     CHECK(visible_text_under(content, QStringLiteral("Next")) != nullptr);
@@ -764,10 +764,10 @@ TEST_CASE("The controller shows audio as its transport alone", "[ui][controller]
     // Audio replaces it on the same stack: the seek strip and the
     // Play/Pause - Blank - Freeze - Restart transport, and the mark, not words,
     // in the centre.
-    REQUIRE(facade.live()->playAudio(QStringLiteral("hymn.mp3")));
+    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("hymn.mp3")));
     QTest::qWait(20);
-    CHECK(facade.program()->mediaTransport());
-    CHECK_FALSE(facade.program()->videoMode());
+    CHECK(facade.library_show().program()->mediaTransport());
+    CHECK_FALSE(facade.library_show().program()->videoMode());
     CHECK(well->property("mediaControls").toBool());
     CHECK(visible_text_under(content, QStringLiteral("Restart")) != nullptr);
     CHECK(visible_text_under(content, QStringLiteral("Next")) == nullptr);
@@ -807,8 +807,8 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     const auto value = [&] { return slider->property("value").toDouble(); };
 
     // Paused at once, before the file has opened: its length still arrives.
-    REQUIRE(facade.live()->playAudio(QStringLiteral("bed.wav")));
-    REQUIRE(facade.program()->mediaPause());
+    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
+    REQUIRE(facade.library_show().program()->mediaPause());
     REQUIRE(QTest::qWaitFor([&] { return slider->property("to").toDouble() > 3.5; }, 5000));
     REQUIRE(bar->isVisible());
     REQUIRE(slider->isEnabled());
@@ -826,11 +826,11 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
             .toPoint();
     };
     seventhslide::test::drag(ui.window(), at(0.0), at(0.75));
-    const double landed = facade.program()->mediaPositionSec();
+    const double landed = facade.library_show().program()->mediaPositionSec();
     CHECK(landed == Catch::Approx(3.0).margin(0.3));
     QTest::qWait(100);
     CHECK(value() == Catch::Approx(landed).margin(0.05));
-    CHECK(facade.program()->mediaPositionSec() == Catch::Approx(landed).margin(0.01));
+    CHECK(facade.library_show().program()->mediaPositionSec() == Catch::Approx(landed).margin(0.01));
 
     // A slow drag back seeks in steps, not on every move: paused, each seek
     // announces the clock at most twice (at once, and the one tick after),
@@ -838,7 +838,7 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     // 100 ms apart, so a slower machine's longer drag has more of them.
     int announced = 0;
     const auto counting = QObject::connect(
-        facade.program(), &seventhslide::app::SideView::mediaPositionChanged,
+        facade.library_show().program(), &seventhslide::app::SideView::mediaPositionChanged,
         [&] { ++announced; });
     const QPoint from = at(landed / 4.0);
     const QPoint to = at(0.25);
@@ -858,11 +858,11 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
     CHECK(announced >= 1);
     // The steps, one at the start and one on letting go.
     CHECK(announced <= 2 * (steps + 2));
-    CHECK(facade.program()->mediaPositionSec() == Catch::Approx(1.0).margin(0.3));
-    const double back = facade.program()->mediaPositionSec();
+    CHECK(facade.library_show().program()->mediaPositionSec() == Catch::Approx(1.0).margin(0.3));
+    const double back = facade.library_show().program()->mediaPositionSec();
 
     // Played, the bar follows the clock.
-    REQUIRE(facade.program()->mediaPlay());
+    REQUIRE(facade.library_show().program()->mediaPlay());
     REQUIRE(QTest::qWaitFor([&] { return value() > back + 0.2; }, 5000));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
@@ -884,7 +884,7 @@ TEST_CASE("Stack settings list every content type a stack can default for", "[ui
     for (const auto& row : stacks->property("stackTypeItems").toList()) {
         shown.push_back(row.toMap().value(QStringLiteral("key")).toString());
     }
-    QStringList kept = facade.stacks()->stackTypeDefaults().keys();
+    QStringList kept = facade.library_show().stacks()->stackTypeDefaults().keys();
     shown.sort();
     kept.sort();
     CHECK(shown == kept);
@@ -1063,7 +1063,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     REQUIRE(friday != nullptr);
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(friday));
     QTest::qWait(30);
-    CHECK(facade.openServiceId() == lib.other_service);
+    CHECK(facade.library_show().rundown()->serviceId() == lib.other_service);
     CHECK_FALSE(dialog->property("open").toBool());
 
     // Enter loads the one selected.
@@ -1071,7 +1071,7 @@ TEST_CASE("Services: sorted by a column, narrowed by tag, and Open or a double-c
     call(state, "select", QVariant::fromValue<qint64>(lib.service));
     QTest::qWait(30);
     QTest::keyClick(ui.window(), Qt::Key_Return);
-    CHECK(facade.openServiceId() == lib.service);
+    CHECK(facade.library_show().rundown()->serviceId() == lib.service);
     CHECK_FALSE(dialog->property("open").toBool());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
@@ -1420,8 +1420,8 @@ TEST_CASE("Service Settings: Themes sets the service's audio fades on each outpu
     REQUIRE(settings != nullptr);
     auto* root = qobject_cast<QQuickItem*>(settings);
     const auto stored = [&] { return facade.service_repo()->get_service(lib.service)->audio_fades; };
-    const auto output = facade.session().outputs().front().id;
-    const auto main_fades = [&] { return facade.session().audio_fades_on("main").at(output); };
+    const auto output = facade.library_show().session().outputs().front().id;
+    const auto main_fades = [&] { return facade.library_show().session().audio_fades_on("main").at(output); };
     const auto open_themes = [&] {
         call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
         REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
@@ -1493,14 +1493,14 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     const auto lib = seventhslide::test::fill_sample_library(facade);
-    REQUIRE(facade.outputSettings()
+    REQUIRE(facade.library_show().outputSettings()
                 ->createOutput(QStringLiteral("Stage"))
                 .value(QStringLiteral("error"))
                 .toString()
                 .isEmpty());
-    REQUIRE(facade.session().outputs().size() >= 2);
-    const auto main_id = facade.session().outputs().front().id;
-    const auto stage_id = facade.session().outputs().back().id;
+    REQUIRE(facade.library_show().session().outputs().size() >= 2);
+    const auto main_id = facade.library_show().session().outputs().front().id;
+    const auto stage_id = facade.library_show().session().outputs().back().id;
     // Stage has its own already.
     REQUIRE(facade.library()
                 ->updateService(lib.service,
@@ -1567,7 +1567,7 @@ TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and emp
     REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
     QTest::qWait(30);
     QQuickItem* dialog =
-        open_service_audio(ui.window(), settings, facade.session().outputs().front().id);
+        open_service_audio(ui.window(), settings, facade.library_show().session().outputs().front().id);
     const auto draft = [dialog](const char* key) {
         return dialog->property("typed").toMap().value(QString::fromLatin1(key)).toString();
     };
@@ -1737,7 +1737,7 @@ TEST_CASE("Service panel: ⋯ Close Service closes the open service", "[ui][serv
     REQUIRE(facade.open_database(dir.path / "library.db"));
     (void)seventhslide::test::fill_sample_library(facade);
     OperatorUi ui(facade);
-    REQUIRE(facade.live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
     QTest::qWait(30);
 
     auto* toolbar = qobject_cast<QQuickItem*>(ui.find_component("ServiceToolbar"));
@@ -1761,8 +1761,8 @@ TEST_CASE("Service panel: ⋯ Close Service closes the open service", "[ui][serv
     CHECK(visible_text_under(overlay, QStringLiteral("Export service…")) == nullptr);
     click(ui.window(), centre_of(label));
     QTest::qWait(30);
-    CHECK(facade.openServiceId() < 0);
-    CHECK(facade.session().occupied_stacks().empty());
+    CHECK(facade.library_show().rundown()->serviceId() < 0);
+    CHECK(facade.library_show().session().occupied_stacks().empty());
     // The menu closed, and ⋯ is off with no service open.
     CHECK(visible_text_under(overlay, QStringLiteral("Close Service")) == nullptr);
     CHECK_FALSE(more->isEnabled());
@@ -1978,8 +1978,8 @@ TEST_CASE("Settings > Stacks keeps a name being typed when the list changes unde
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
-    const auto stacks = facade.stacks()->stacks();
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
+    const auto stacks = facade.library_show().stacks()->stacks();
     const QString lower = stacks.back().toMap().value(QStringLiteral("id")).toString();
     const QString other = stacks.front().toMap().value(QStringLiteral("id")).toString();
 
@@ -2014,12 +2014,12 @@ TEST_CASE("Settings > Stacks keeps a name being typed when the list changes unde
     // Another stack changes (the remote, say) and the rows are made again:
     // the name typed so far is kept, as clicking away keeps it, and nothing
     // is left open.
-    REQUIRE(facade.stacks()->setStackIcon(other, QStringLiteral("star")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackIcon(other, QStringLiteral("star")).isEmpty());
     QTest::qWait(20);
     CHECK(open_field() == nullptr);
     CHECK(panel->property("editingId").toString().isEmpty());
     QString name;
-    for (const QVariant& v : facade.stacks()->stacks()) {
+    for (const QVariant& v : facade.library_show().stacks()->stacks()) {
         if (v.toMap().value(QStringLiteral("id")).toString() == lower) {
             name = v.toMap().value(QStringLiteral("name")).toString();
         }
@@ -2035,14 +2035,14 @@ TEST_CASE("Settings > Stacks ticks and unticks what a stack receives", "[ui][set
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
-    const QString lower = facade.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
+    const QString lower = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
     OperatorUi ui(facade);
     QObject* state = qml_object(ui.find_component("AppSettingsDialog"), "SettingsStacksState");
     REQUIRE(state != nullptr);
 
     const auto on = [&](const char* type) {
-        return facade.stacks()->stackTypeDefaults().value(QString::fromLatin1(type)).toString();
+        return facade.library_show().stacks()->stackTypeDefaults().value(QString::fromLatin1(type)).toString();
     };
     const auto item = [&](const QString& stack, const char* type) {
         for (const QVariant& v : call(state, "receivesModel", stack).toList()) {
@@ -2085,7 +2085,7 @@ TEST_CASE("Settings > Outputs opens an output's settings over Settings", "[ui][s
     QTest::qWait(50);
 
     auto* sheet = qobject_cast<QQuickItem*>(settings);
-    const QString name = facade.primary_output_name();
+    const QString name = facade.library_show().primary_output_name();
     // The main window shows the output's name too; this is the page's row. A
     // click picks it; a double click opens it.
     QQuickItem* row = visible_text_under(sheet, name);
@@ -2110,9 +2110,9 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const QString main = facade.primary_output_name();
-    REQUIRE(facade.outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
-    const auto first = [&facade] { return QString::fromStdString(facade.session().outputs().front().name); };
+    const QString main = facade.library_show().primary_output_name();
+    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+    const auto first = [&facade] { return QString::fromStdString(facade.library_show().session().outputs().front().name); };
     REQUIRE(first() == main);
 
     OperatorUi ui(facade);
@@ -2145,7 +2145,7 @@ TEST_CASE("Settings > Outputs: the arrows move the picked output", "[ui][setting
     // Renamed in its Output window, it stays the one picked.
     QObject* panel = qml_object(settings, "SettingsOutputsState");
     REQUIRE(panel != nullptr);
-    REQUIRE(facade.outputSettings()
+    REQUIRE(facade.library_show().outputSettings()
                 ->updateOutputSettings(QStringLiteral("Stage"),
                                        {{QStringLiteral("name"), QStringLiteral("Stage 2")}})
                 .contains(QStringLiteral("name")));
@@ -2162,15 +2162,15 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const QString main = facade.primary_output_name();
-    REQUIRE(facade.outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+    const QString main = facade.library_show().primary_output_name();
+    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
 
     OperatorUi ui(facade);
     QObject* settings = ui.find_component("AppSettingsDialog");
     REQUIRE(settings != nullptr);
     QObject* strip = ui.find_component("OutputsPanel");
     REQUIRE(strip != nullptr);
-    QQuickItem* cards = list_view_of(strip, facade.outputsOn());
+    QQuickItem* cards = list_view_of(strip, facade.library_show().outputsOn());
     REQUIRE(cards != nullptr);
     CHECK(cards->property("count").toInt() == 2);
     REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
@@ -2185,8 +2185,8 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
 
     click(ui.window(), centre_of(switches[1]));
     QTest::qWait(20);
-    CHECK_FALSE(facade.session().output_is_on(
-        facade.session().outputs().back().id));
+    CHECK_FALSE(facade.library_show().session().output_is_on(
+        facade.library_show().session().outputs().back().id));
     CHECK_FALSE(switches[1]->property("checked").toBool());
     // Still listed here, to switch back on; gone from the main page.
     CHECK(visible_text_under(sheet, QStringLiteral("Stage")) != nullptr);
@@ -2196,7 +2196,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     // The last one on stays on, and says why.
     click(ui.window(), centre_of(switches[0]));
     QTest::qWait(20);
-    CHECK(facade.session().output_is_on(facade.session().outputs().front().id));
+    CHECK(facade.library_show().session().output_is_on(facade.library_show().session().outputs().front().id));
     CHECK(switches[0]->property("checked").toBool());
     CHECK_FALSE(settings->property("errorText").toString().isEmpty());
 
@@ -2204,7 +2204,7 @@ TEST_CASE("Settings > Outputs switches an output off, and the main page drops it
     QTest::qWait(20);
     CHECK(switches[1]->property("checked").toBool());
     CHECK(cards->property("count").toInt() == 2);
-    CHECK(facade.primary_output_name() == main);
+    CHECK(facade.library_show().primary_output_name() == main);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -2504,12 +2504,12 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     for (const char* title : {"One", "Two", "Three", "Four"}) {
-        REQUIRE(facade.rundown()->addDivider(QString::fromLatin1(title)));
+        REQUIRE(facade.library_show().rundown()->addDivider(QString::fromLatin1(title)));
     }
     const auto ids = [&] {
         QVariantList out;
-        for (int r = 0; r < facade.rundown()->items()->rowCount(); ++r) {
-            out.push_back(facade.rundown()->items()->data(facade.rundown()->items()->index(r),
+        for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
+            out.push_back(facade.library_show().rundown()->items()->data(facade.library_show().rundown()->items()->index(r),
                                                       seventhslide::app::ServiceItemModel::ItemIdRole));
         }
         return out;
@@ -2517,14 +2517,14 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
     OperatorUi ui(facade);
     QObject* panel = ui.find_component("ServicePanel");
     REQUIRE(panel != nullptr);
-    QSignalSpy reloads(facade.rundown(), &seventhslide::app::RundownController::liveChanged);
+    QSignalSpy reloads(facade.library_show().rundown(), &seventhslide::app::RundownController::liveChanged);
 
     const QVariantList three = ids().mid(0, 3);
     REQUIRE(panel->setProperty("stackMenuIds", three));
     REQUIRE(QMetaObject::invokeMethod(panel, "applyStackToMenuIds", Q_ARG(QVariant, QStringLiteral("main"))));
     CHECK(reloads.size() == 1);
     for (int r = 0; r < 3; ++r) {
-        CHECK(facade.rundown()->items()->data(facade.rundown()->items()->index(r), seventhslide::app::ServiceItemModel::StackIdRole)
+        CHECK(facade.library_show().rundown()->items()->data(facade.library_show().rundown()->items()->index(r), seventhslide::app::ServiceItemModel::StackIdRole)
                   .toString() == QStringLiteral("main"));
     }
 
@@ -2535,7 +2535,7 @@ TEST_CASE("The rundown's selection is deleted and pinned in one command", "[ui]"
                                       Q_ARG(QVariant, three.front()), Q_ARG(QVariant, three.front())));
     REQUIRE(QMetaObject::invokeMethod(panel, "toolDeleteItem"));
     CHECK(reloads.size() == 1);
-    CHECK(facade.rundown()->items()->rowCount() == 1);
+    CHECK(facade.library_show().rundown()->items()->rowCount() == 1);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

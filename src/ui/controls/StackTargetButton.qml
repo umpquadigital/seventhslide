@@ -8,11 +8,12 @@ import "../js/Stacks.js" as Stacks
 // Service rundown pins still win. Hidden while only one stack exists.
 Item {
     id: root
-    required property SessionFacade session
+    /// The show whose stacks it offers.
+    required property ShowConsole show
 
-    readonly property bool active: !!(session && session.stacks.all && session.stacks.all.length >= 2)
-    readonly property string armedId: session ? session.stacks.armedSendToId : ""
-    readonly property var armedStack: session ? Stacks.findById(session.stacks.all, armedId) : null
+    readonly property bool active: !!(show && show.stacks.all && show.stacks.all.length >= 2)
+    readonly property string armedId: show ? show.stacks.armedSendToId : ""
+    readonly property var armedStack: show ? Stacks.findById(show.stacks.all, armedId) : null
 
     visible: active
     implicitWidth: active ? btn.width : 0
@@ -25,7 +26,7 @@ Item {
         size: "compact"
         toggled: root.armedId.length > 0
         iconSource: {
-            if (!root.session)
+            if (!root.show)
                 return ""
             if (root.armedStack)
                 return Icons.url(root.armedStack.icon, Style.textStrong, 2)
@@ -42,13 +43,13 @@ Item {
     StackSendMenu {
         id: targetMenu
         objectName: "sendToMenu"
-        session: root.session
+        show: root.show
         anchorItem: btn
         chosenId: root.armedId
         // Picking the armed stack again disarms it.
         onPicked: function (stackId) {
-            if (root.session)
-                root.session.stacks.armSendTo(stackId === root.armedId ? "" : stackId)
+            if (root.show)
+                root.show.stacks.armSendTo(stackId === root.armedId ? "" : stackId)
         }
     }
 }

@@ -21,7 +21,7 @@ Item {
     readonly property int moreWidth: 78
     /// Longest name a tab shows before eliding.
     readonly property int nameCap: 132
-    readonly property var stacks: stripWrap.column.session ? stripWrap.column.session.stacks.occupied : []
+    readonly property var stacks: stripWrap.column.show ? stripWrap.column.show.stacks.occupied : []
     /// The stack whose tab a drag is over, lit as where it would drop; "" for none.
     property string dropHoverId: ""
 
@@ -87,8 +87,8 @@ Item {
             out.push(stripWrap.stacks[i])
         return out
     }
-    readonly property var focusedOverflow: stripWrap.column.session
-            ? Stacks.findById(stripWrap.overflow, stripWrap.column.session.stacks.focusedId)
+    readonly property var focusedOverflow: stripWrap.column.show
+            ? Stacks.findById(stripWrap.overflow, stripWrap.column.show.stacks.focusedId)
             : null
     readonly property bool overflowAdvancing: {
         for (let i = 0; i < stripWrap.overflow.length; ++i) {
@@ -146,8 +146,8 @@ Item {
                 id: stackTab
                 required property var modelData
                 required property int index
-                readonly property bool active: !!(stripWrap.column.session
-                        && stripWrap.column.session.stacks.focusedId === modelData.id)
+                readonly property bool active: !!(stripWrap.column.show
+                        && stripWrap.column.show.stacks.focusedId === modelData.id)
                 readonly property bool hovered: tabPress.containsMouse
                 /// A dragged row would drop here.
                 readonly property bool dropTarget: stripWrap.dropHoverId === modelData.id
@@ -246,14 +246,14 @@ Item {
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
                     onClicked: function (mouse) {
-                        if (!stripWrap.column.session)
+                        if (!stripWrap.column.show)
                             return
                         stripWrap.column.interacted()
                         if (mouse.button === Qt.MiddleButton
                                 || (mouse.modifiers & Qt.ShiftModifier))
-                            stripWrap.column.session.stacks.clearTab(stackTab.modelData.id)
+                            stripWrap.column.show.stacks.clearTab(stackTab.modelData.id)
                         else
-                            stripWrap.column.session.stacks.focusedId = stackTab.modelData.id
+                            stripWrap.column.show.stacks.focusedId = stackTab.modelData.id
                     }
                 }
             }
@@ -358,8 +358,8 @@ Item {
                         id: overflowRow
                         required property var modelData
                         label: Stacks.displayName(overflowRow.modelData)
-                        chosen: !!stripWrap.column.session
-                                && stripWrap.column.session.stacks.focusedId === overflowRow.modelData.id
+                        chosen: !!stripWrap.column.show
+                                && stripWrap.column.show.stacks.focusedId === overflowRow.modelData.id
                         advancing: stripWrap.column.advancingStackIds.indexOf(overflowRow.modelData.id) >= 0
                         blank: !!overflowRow.modelData.blank
                         frozen: !!overflowRow.modelData.frozen
@@ -368,10 +368,10 @@ Item {
                                                      overflowRow.glyphInk, 2)
                         onClicked: {
                             moreMenu.close()
-                            if (!stripWrap.column.session)
+                            if (!stripWrap.column.show)
                                 return
                             stripWrap.column.interacted()
-                            stripWrap.column.session.stacks.focusedId = overflowRow.modelData.id
+                            stripWrap.column.show.stacks.focusedId = overflowRow.modelData.id
                         }
                     }
                 }

@@ -65,7 +65,7 @@ struct EditorWindow {
                                                 "Window {\n id: win; width: 1400; height: 900; visible: true\n"
                                                 " required property SessionFacade facade\n"
                                                 " property alias dialog: dialog\n "
-                                                "SlideEditorWindow { id: dialog; session: win.facade }\n}\n"),
+                                                "SlideEditorWindow { id: dialog; session: win.facade; show: win.facade.libraryShow }\n}\n"),
                               {}, {{QStringLiteral("facade"), QVariant::fromValue(&facade)}});
         dialog = window->property("dialog").value<QObject*>();
         REQUIRE(dialog != nullptr);
@@ -136,7 +136,7 @@ struct EditorWindow {
     }
     void open_theme(const char* kind)
     {
-        const auto themes = facade.themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
+        const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
         REQUIRE(!themes.isEmpty());
         REQUIRE(edit()->openTheme(QStringLiteral("Main"), QString::fromLatin1(kind),
                                   themes.front().toMap().value(QStringLiteral("id")).toString()));

@@ -532,6 +532,7 @@ try {
         return why;
     }
     emit takeFadeMsChanged();
+    emit takeFadeEdited();
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);

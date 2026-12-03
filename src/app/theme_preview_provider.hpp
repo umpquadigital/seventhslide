@@ -12,8 +12,11 @@ namespace seventhslide::app {
  * Serves theme preview images:
  * - ``image://themepreview/draft?r=<rev>`` - live designer draft (surface only)
  * - ``image://themepreview/grid?cell=<px>`` - display-sized transparency grid
- * - ``image://themepreview/theme/<output>/<kind>/<id>?r=<rev>[&c=<ctx>]`` - gallery
- *   thumb, in context ``ctx`` when it is one of the kind's, else the kind's first
+ * - ``image://themepreview/theme/<output>/<kind>/<id>?r=<rev>[&c=<ctx>]&show=<show>`` -
+ *   gallery thumb of show ``show``'s output (ShowConsole::id), in context ``ctx``
+ *   when it is one of the kind's, else the kind's first
+ * - ``image://themepreview/look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>[&c=<ctx>]&show=<show>`` -
+ *   text theme ``theme`` on background theme ``bg``, likewise
  *
  * ``request`` receives the image id (path + optional query) and requested size.
  */

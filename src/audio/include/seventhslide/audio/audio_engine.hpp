@@ -11,6 +11,11 @@
 // over within 100 ms (three periods, for a device that asks seldom), so the
 // outputs' sound never stops with the headphones.
 //
+// The engine's own mixer is the show that plays on this computer's outputs.
+// Any other show running beside it has a mixer of its own, Listen only
+// (``Mixer::Feeds::ListenOnly``), which the engine runs on the same clock
+// while it is added: the Listen device plays the sum of every show's.
+//
 // Seam: plain C++20 (no Qt); miniaudio stays in the .cpp.
 
 #include "seventhslide/audio/mixer.hpp"
@@ -38,7 +43,14 @@ public:
     AudioEngine(const AudioEngine&) = delete;
     AudioEngine& operator=(const AudioEngine&) = delete;
 
+    /// The mixer of the show that plays on this computer's outputs.
     [[nodiscard]] Mixer& mixer() noexcept { return mixer_; }
+
+    /// Run ``mixer`` (another show's) from the next block on, its Listen
+    /// summed with the others'. Once ``remove_mixer`` returns, no block reads
+    /// it, and the caller may destroy it.
+    void add_mixer(Mixer& mixer);
+    void remove_mixer(Mixer& mixer);
 
     /// Start the clock on the system's default device, or on the timer when
     /// none opens. True when a device plays; false on the timer.

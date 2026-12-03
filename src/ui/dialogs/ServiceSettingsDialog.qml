@@ -17,6 +17,8 @@ Item {
     focus: open
 
     required property SessionFacade session
+    /// The library show: services open in it, and are themed for its outputs.
+    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
 
     property bool open: false
     property string errorText: ""
@@ -40,7 +42,7 @@ Item {
     function openDialog(page) {
         if (!root.session)
             return
-        root.openFor(root.session.openServiceId, false)
+        root.openFor(root.libraryShow.rundown.serviceId, false)
         if (page && root.open)
             root.tab = page
     }
@@ -205,7 +207,7 @@ Item {
             // with the audio fades beside it.
             Repeater {
                 id: themeOutRepeater
-                model: root.session ? root.session.outputs : null
+                model: root.libraryShow ? root.libraryShow.outputs : null
                 delegate: Item {
                     id: screen
                     required property string outputId
@@ -242,7 +244,7 @@ Item {
 
     ThemePickerDialog {
         id: themePicker
-        session: root.session
+        show: root.libraryShow
     }
 
     ServiceAudioDialog {
@@ -254,7 +256,7 @@ Item {
 
     ThemeMapEditor {
         id: themeMapEditor
-        session: root.session
+        show: root.libraryShow
         picker: themePicker
         scope: "service"
         inheritChoices: [{ id: "", slotName: qsTr("Output Default"),

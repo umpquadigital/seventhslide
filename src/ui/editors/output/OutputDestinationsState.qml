@@ -9,11 +9,13 @@ QtObject {
     id: state
 
     property SessionFacade session
+    /// The show whose outputs' destinations it edits.
+    property ShowConsole show
     /// The output whose destinations these are.
     property string outputId: ""
     /// Its display name: what "used by" labels say for it.
     property string outputName: ""
-    /// The tab is on screen: the list follows the session while it is.
+    /// The tab is on screen: the list follows the show while it is.
     property bool shown: false
     /// The output's canvas in pixels (as General has it, saved or not): the
     /// size a destination matches, or scales down from.
@@ -30,7 +32,7 @@ QtObject {
     property var bmdRuntime: ({ available: false, installed: false, version: "", path: "", message: "",
                                  deviceCount: 0 })
     /// What each kind of destination is on this computer now
-    /// (session.destinations.types()), read again with the runtimes as the
+    /// (show.destinations.types()), read again with the runtimes as the
     /// editor opens and as the New menu does (``refreshRuntimes``): a runtime
     /// installed meanwhile shows.
     property var destTypes: []
@@ -48,16 +50,16 @@ QtObject {
     property var streamCodecs: []
 
     function loadDestinations() {
-        if (!state.session || !state.outputId) {
+        if (!state.show || !state.outputId) {
             state.destinations = []
             state.selectedDestId = ""
             return
         }
-        state.session.destinations.refreshDisplays()
-        state.cameras = state.session.destinations.virtualCameras() || []
-        state.bmdDevices = state.session.destinations.blackmagicDevices() || []
-        state.ndiRuntime = state.session.destinations.ndiRuntimeInfo() || state.ndiRuntime
-        const list = state.session.destinations.list(state.outputId) || []
+        state.show.destinations.refreshDisplays()
+        state.cameras = state.show.destinations.virtualCameras() || []
+        state.bmdDevices = state.show.destinations.blackmagicDevices() || []
+        state.ndiRuntime = state.show.destinations.ndiRuntimeInfo() || state.ndiRuntime
+        const list = state.show.destinations.list(state.outputId) || []
         state.destinations = list
         // The selection stays while it exists; otherwise the first shows, so
         // the settings beside the list are never empty while there is one.
@@ -74,16 +76,16 @@ QtObject {
     /// The list again, for what running destinations report (receivers, a
     /// stream's connection): nothing else is asked for.
     function reloadStatus() {
-        if (state.session && state.outputId)
-            state.destinations = state.session.destinations.list(state.outputId) || []
+        if (state.show && state.outputId)
+            state.destinations = state.show.destinations.list(state.outputId) || []
     }
 
     /// The codecs an SRT stream can use, once one shows. Empty while this
     /// computer's encoders are being tried; asked again when they are known.
     function loadStreamCodecs() {
         const shown = state.selectedDestination()
-        if (state.session && shown && shown.type === "srt" && state.streamCodecs.length === 0)
-            state.streamCodecs = state.session.destinations.streamCodecs() || []
+        if (state.show && shown && shown.type === "srt" && state.streamCodecs.length === 0)
+            state.streamCodecs = state.show.destinations.streamCodecs() || []
     }
 
     /// Show destination ``id``'s settings.
@@ -99,8 +101,8 @@ QtObject {
     /// window.
     function loadSoundDevices() {
         const dest = state.selectedDestination()
-        state.soundDevices = state.session && state.destHasSoundDevice(dest)
-                             ? (state.session.destinations.soundDevices(dest.id) || []) : []
+        state.soundDevices = state.show && state.destHasSoundDevice(dest)
+                             ? (state.show.destinations.soundDevices(dest.id) || []) : []
     }
 
     /// ``dest`` has a window whose sound plays on a device of its own (a
@@ -121,9 +123,9 @@ QtObject {
     }
 
     function setDestinationAudioDevice(id, key) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return false
-        return state.applyDestPick(state.session.destinations.setAudioDevice(id, key))
+        return state.applyDestPick(state.show.destinations.setAudioDevice(id, key))
     }
 
     function selectedDestination() {
@@ -186,7 +188,7 @@ QtObject {
 
     /// Read what each kind of destination is on this computer again.
     function loadDestTypes() {
-        const next = state.session ? (state.session.destinations.types() || []) : []
+        const next = state.show ? (state.show.destinations.types() || []) : []
         // Unchanged, the New menu keeps its rows.
         if (JSON.stringify(next) !== JSON.stringify(state.destTypes))
             state.destTypes = next
@@ -213,9 +215,9 @@ QtObject {
     }
 
     function addDestination(type) {
-        if (!state.session || !state.destTypeAvailable(type))
+        if (!state.show || !state.destTypeAvailable(type))
             return
-        const result = state.session.destinations.add(state.outputId, type)
+        const result = state.show.destinations.add(state.outputId, type)
         if (result && result.error) {
             state.reported(result.error)
             return
@@ -250,9 +252,9 @@ QtObject {
     }
 
     function removeDestination(id) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.remove(id)
+        const err = state.show.destinations.remove(id)
         state.reported(err)
         if (err.length)
             return
@@ -273,9 +275,9 @@ QtObject {
     }
 
     function moveDestination(id, step) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.move(id, step)
+        const err = state.show.destinations.move(id, step)
         state.reported(err)
         if (err.length)
             return
@@ -283,9 +285,9 @@ QtObject {
     }
 
     function setDestinationName(id, name) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setName(id, name)
+        const err = state.show.destinations.setName(id, name)
         state.reported(err)
         if (err.length)
             return
@@ -293,33 +295,33 @@ QtObject {
     }
 
     function setDestinationEnabled(id, enabled) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setEnabled(id, enabled)
+        const err = state.show.destinations.setEnabled(id, enabled)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationIgnoreLive(id, ignore) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setIgnoreLive(id, ignore)
+        const err = state.show.destinations.setIgnoreLive(id, ignore)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationNdiName(id, name) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setNdiName(id, name)
+        const err = state.show.destinations.setNdiName(id, name)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationAlpha(id, on) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setAlpha(id, on)
+        const err = state.show.destinations.setAlpha(id, on)
         state.reported(err)
         state.loadDestinations()
     }
@@ -332,35 +334,35 @@ QtObject {
     }
 
     function setDestinationAudio(id, on) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setAudio(id, on)
+        const err = state.show.destinations.setAudio(id, on)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationScreen(id, key) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return false
-        return state.applyDestPick(state.session.destinations.setScreen(id, key))
+        return state.applyDestPick(state.show.destinations.setScreen(id, key))
     }
 
     function setDestinationBmdDevice(id, key) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return false
-        return state.applyDestPick(state.session.destinations.setBmdDevice(id, key))
+        return state.applyDestPick(state.show.destinations.setBmdDevice(id, key))
     }
 
     function setDestinationBmdMode(id, key) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return false
-        return state.applyDestPick(state.session.destinations.setBmdMode(id, key))
+        return state.applyDestPick(state.show.destinations.setBmdMode(id, key))
     }
 
     function setDestinationCamera(id, key) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return false
-        return state.applyDestPick(state.session.destinations.setCamera(id, key))
+        return state.applyDestPick(state.show.destinations.setCamera(id, key))
     }
 
     // --- A destination's format ---
@@ -378,8 +380,8 @@ QtObject {
     /// The sizes a destination can be drawn at, largest first ({w, h, label}):
     /// the output's, then the usual heights under it in its shape.
     function destSizeOptions() {
-        const rows = state.session
-                ? (state.session.destinations.sizeOptions(state.canvasW, state.canvasH) || [])
+        const rows = state.show
+                ? (state.show.destinations.sizeOptions(state.canvasW, state.canvasH) || [])
                 : []
         return rows.map(function (r) {
             return { w: r.w, h: r.h, label: qsTr("%1p").arg(r.h) }
@@ -414,9 +416,9 @@ QtObject {
 
     /// Send ``dest``'s format to the host and show the result.
     function setDestinationFormat(id, maxHeight, video) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setFormat(id, maxHeight, video)
+        const err = state.show.destinations.setFormat(id, maxHeight, video)
         state.reported(err)
         state.loadDestinations()
     }
@@ -456,9 +458,9 @@ QtObject {
     /// Change how SRT destination ``id`` streams: ``changes`` by its row's
     /// ``stream`` names, and "passphrase".
     function setDestinationStream(id, changes) {
-        if (!state.session || !id)
+        if (!state.show || !id)
             return
-        const err = state.session.destinations.setStream(id, changes)
+        const err = state.show.destinations.setStream(id, changes)
         state.reported(err)
         state.loadDestinations()
     }
@@ -481,8 +483,8 @@ QtObject {
     /// then fixed rates.
     function streamBitrateOptions(dest) {
         const size = state.destSize(dest)
-        const rates = state.session && dest && size
-                ? (state.session.destinations.streamRates(dest.id, size.w, size.h) || {}) : {}
+        const rates = state.show && dest && size
+                ? (state.show.destinations.streamRates(dest.id, size.w, size.h) || {}) : {}
         const mbps = function (kbps) { return (kbps / 1000).toLocaleString(Qt.locale(), "f", 1) }
         const out = [{ value: 0, label: qsTr("Automatic"),
                        note: rates.auto ? qsTr("%1 Mb/s").arg(mbps(rates.auto)) : "" }]
@@ -624,16 +626,16 @@ QtObject {
     /// The targets a ``kind`` menu lists (see OutputDestinationMenu), asked
     /// for again as it opens.
     function loadTargets(kind) {
-        if (state.session)
-            state.session.destinations.refreshDisplays()
-        state.cameras = state.session ? (state.session.destinations.virtualCameras() || []) : []
+        if (state.show)
+            state.show.destinations.refreshDisplays()
+        state.cameras = state.show ? (state.show.destinations.virtualCameras() || []) : []
         if (kind === "sound")
             state.loadSoundDevices()
-        if (state.session && (kind === "bmd" || kind === "bmdmode")) {
-            state.bmdDevices = state.session.destinations.blackmagicDevices() || []
+        if (state.show && (kind === "bmd" || kind === "bmdmode")) {
+            state.bmdDevices = state.show.destinations.blackmagicDevices() || []
             const d = state.selectedDestination()
             state.bmdModes = (d && d.targetKey)
-                    ? (state.session.destinations.blackmagicModes(d.targetKey) || []) : []
+                    ? (state.show.destinations.blackmagicModes(d.targetKey) || []) : []
         }
     }
 
@@ -641,15 +643,15 @@ QtObject {
     /// installed since the app started (Desktop Video is found only once it
     /// restarts). Cheap when one is already loaded.
     function refreshRuntimes() {
-        if (!state.session)
+        if (!state.show)
             return
-        state.ndiRuntime = state.session.destinations.refreshNdiRuntime() || state.ndiRuntime
-        state.bmdRuntime = state.session.destinations.refreshBmdRuntime() || state.bmdRuntime
+        state.ndiRuntime = state.show.destinations.refreshNdiRuntime() || state.ndiRuntime
+        state.bmdRuntime = state.show.destinations.refreshBmdRuntime() || state.bmdRuntime
         state.loadDestTypes()
     }
 
     readonly property Connections destinationsWatch: Connections {
-        target: state.session ? state.session.destinations : null
+        target: state.show ? state.show.destinations : null
         function onChanged() {
             if (state.shown)
                 state.loadDestinations()

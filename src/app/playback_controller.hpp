@@ -20,14 +20,15 @@
 // its fades on that output (``model::AudioFades``), the transport's Play and
 // Pause too when they say so (AudioTransport).
 //
-// SessionFacade owns one. Previews read the video frames from here. What a
-// well shows of a side's video or audio - playing, position - and its
+// Each show's ShowEngine owns one. Previews read the video frames from here.
+// What a well shows of a side's video or audio - playing, position - and its
 // transport are SideView's, on the runtime's own player. What plays comes
-// from the session and its file from the open library's media folder;
-// previewChanged and repaintRequested tell the application what to follow.
+// from the session and its file from the show's media folder
+// (IShowResources); previewChanged and repaintRequested tell the application
+// what to follow.
 
 #include "audio_transport.hpp"
-#include "open_library.hpp"
+#include "show_resources.hpp"
 #include "video_with_sound.hpp"
 
 #include <seventhslide/audio/audio_file_player.hpp>
@@ -66,7 +67,7 @@ class PlaybackController : public QObject {
 public:
     /// Audio players are added to ``mixer`` as their stack's sources; it must
     /// outlive this.
-    PlaybackController(session::Session& session, OpenLibrary& library, audio::Mixer& mixer,
+    PlaybackController(session::Session& session, const IShowResources& resources, audio::Mixer& mixer,
                        QObject* parent = nullptr);
     ~PlaybackController() override;
 
@@ -365,7 +366,7 @@ private:
     void announce_clock();
 
     session::Session& session_;
-    OpenLibrary& library_;
+    const IShowResources& resources_;
     audio::Mixer& mixer_;
     render::OutputWindowHost* windows_ = nullptr;
     /// Every item's deck, by ``media_instance``.

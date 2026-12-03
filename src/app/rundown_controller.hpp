@@ -17,7 +17,7 @@
 // makes its data. Each change announces liveChanged, and the application
 // reloads what follows the rundown and repaints.
 //
-// SessionFacade owns the library show's and exposes it as `session.rundown`.
+// Each show's ShowConsole owns one, and exposes it as `show.rundown`.
 
 #include "rundown_rows.hpp"
 #include "service_item_model.hpp"
@@ -56,6 +56,8 @@ class RundownController : public QObject {
     Q_PROPERTY(seventhslide::app::ServiceItemModel* items READ items CONSTANT)
     /// The open service's name; empty when none is open.
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)
+    /// The open service's id; -1 when none is open.
+    Q_PROPERTY(qint64 serviceId READ serviceId NOTIFY serviceOpened)
 
 public:
     /// The rundown ``session`` plays, of ``library``'s services, its rows
@@ -75,6 +77,7 @@ public:
     {
         return session_.service_id();
     }
+    [[nodiscard]] qint64 serviceId() const noexcept { return service_id().value_or(-1); }
 
     // --- the service open ---
     Q_INVOKABLE bool openService(qint64 service_id);

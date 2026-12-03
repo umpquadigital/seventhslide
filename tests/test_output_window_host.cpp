@@ -153,6 +153,45 @@ TEST_CASE("OutputWindowHost replays the last frame when a window opens later", "
     REQUIRE(host.set_destination_enabled(dest, false));
 }
 
+TEST_CASE("A preview-only host takes no destination, and presents to the previews",
+          "[render][preview][shows]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    OutputWindowHost audience;
+    const QString shown =
+        seventhslide::test::open_on_first_display(audience, QStringLiteral("out-main"));
+
+    OutputWindowHost host(OutputWindowHost::Kind::PreviewOnly);
+    REQUIRE(host.preview_only());
+    REQUIRE_FALSE(audience.preview_only());
+    const auto display =
+        seventhslide::render::destination_kind_name(seventhslide::render::DestinationKind::Display);
+    CHECK(host.add_destination(QStringLiteral("out-main"), display).isEmpty());
+    CHECK_FALSE(host.last_error().isEmpty());
+
+    // Another computer's or another show's records are not taken either, so
+    // nothing opens and the screen stays the audience host's.
+    host.replace_destinations(audience.destination_records());
+    CHECK(host.registry().all().empty());
+    host.restore();
+    CHECK_FALSE(host.is_open(QStringLiteral("out-main")));
+    CHECK(audience.is_open(QStringLiteral("out-main")));
+    CHECK(audience.registry().find(shown) != nullptr);
+
+    SceneFrame frame;
+    frame.output_id = "out-main";
+    frame.mode = SceneMode::Song;
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = "#204060";
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(frame));
+    auto* held = host.hold_presenter(QStringLiteral("out-main"));
+    REQUIRE(held != nullptr);
+    REQUIRE(held->current_frame() != nullptr);
+    CHECK(held->current_frame()->background.color == "#204060");
+    host.release_presenter(QStringLiteral("out-main"));
+}
+
 TEST_CASE("A preview's hold keeps its output's presenter until the last release", "[render][preview]")
 {
     seventhslide::test::ensure_qt_application();

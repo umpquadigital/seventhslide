@@ -4,33 +4,14 @@
 
 namespace seventhslide::app {
 
-SessionFacade* SessionLink::get() const
-{
-    return session_.data();
-}
-
-bool SessionLink::reset(SessionFacade* next)
-{
-    if (held_ == next) {
-        return false;
-    }
-    for (const auto& connection : connections_) {
-        QObject::disconnect(connection);
-    }
-    connections_.clear();
-    held_ = next;
-    session_ = next;
-    return true;
-}
-
-void SessionLink::keep(QMetaObject::Connection connection)
-{
-    connections_.push_back(std::move(connection));
-}
-
 SessionBoundItem::SessionBoundItem(QQuickItem* parent)
     : QQuickItem(parent)
 {
+}
+
+SessionFacade* SessionBoundItem::session() const
+{
+    return link_.get();
 }
 
 void SessionBoundItem::setSession(SessionFacade* session)
@@ -50,6 +31,11 @@ void SessionBoundItem::setSession(SessionFacade* session)
 SessionBoundPaintedItem::SessionBoundPaintedItem(QQuickItem* parent)
     : QQuickPaintedItem(parent)
 {
+}
+
+SessionFacade* SessionBoundPaintedItem::session() const
+{
+    return link_.get();
 }
 
 void SessionBoundPaintedItem::setSession(SessionFacade* session)

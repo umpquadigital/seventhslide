@@ -13,6 +13,8 @@ Item {
     id: tab
 
     required property SessionFacade session
+    /// The show its items play on and are added to the rundown of.
+    required property ShowConsole show
     /// The Service panel, for library -> service drag-to-add.
     property ServicePanel serviceHost: null
     /// The tab showing. Set by the panel.
@@ -67,7 +69,7 @@ Item {
     property bool canDelete: false
     /// Something is selected that can be exported.
     property bool canExport: false
-    readonly property bool serviceOpen: !!tab.session && tab.session.openServiceId >= 0
+    readonly property bool serviceOpen: !!tab.show && tab.show.rundown.serviceId >= 0
     /// A row dragged out has somewhere to go: the open service, or a stack's
     /// tab in the Controller.
     readonly property bool canDragOut: tab.serviceOpen

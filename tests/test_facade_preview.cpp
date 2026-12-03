@@ -23,7 +23,7 @@ namespace {
 /// cued on it.
 [[nodiscard]] QVariantMap entry_of(SessionFacade& facade, const QString& id)
 {
-    for (const auto& row : facade.stacks()->occupiedStacks()) {
+    for (const auto& row : facade.library_show().stacks()->occupiedStacks()) {
         if (row.toMap().value(QStringLiteral("id")).toString() == id) {
             return row.toMap();
         }
@@ -33,7 +33,7 @@ namespace {
 
 [[nodiscard]] QString main_id(SessionFacade& facade)
 {
-    return facade.stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
+    return facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id")).toString();
 }
 
 }  // namespace
@@ -44,18 +44,18 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto* stacks = facade.stacks();
+    auto* stacks = facade.library_show().stacks();
     const auto main = main_id(facade);
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());
     QSignalSpy live(stacks, &StackController::liveChanged);
 
     // Cued: the Preview's side has it, the Program's not; the stack is listed
     // as cued, and one stack is no reason for tabs.
-    facade.live()->play_song(demo_song());
-    CHECK(facade.preview()->preview());
-    CHECK(facade.preview()->occupied());
-    CHECK(facade.preview()->totalLines() > 0);
-    CHECK_FALSE(facade.program()->occupied());
+    facade.library_show().live()->play_song(demo_song());
+    CHECK(facade.library_show().preview()->preview());
+    CHECK(facade.library_show().preview()->occupied());
+    CHECK(facade.library_show().preview()->totalLines() > 0);
+    CHECK_FALSE(facade.library_show().program()->occupied());
     auto entry = entry_of(facade, main);
     CHECK(entry.value(QStringLiteral("cued")).toBool());
     CHECK_FALSE(entry.value(QStringLiteral("live")).toBool());
@@ -65,24 +65,24 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     // Taken by the theme's transition.
     REQUIRE(stacks->transition(main).isEmpty());
     CHECK(live.count() == 1);
-    CHECK(facade.program()->occupied());
-    CHECK_FALSE(facade.preview()->occupied());
+    CHECK(facade.library_show().program()->occupied());
+    CHECK_FALSE(facade.library_show().preview()->occupied());
     entry = entry_of(facade, main);
     CHECK(entry.value(QStringLiteral("live")).toBool());
     CHECK_FALSE(entry.value(QStringLiteral("cued")).toBool());
     // Nothing cued now: the take sends what is live back to the Preview.
     REQUIRE(stacks->transition(main).isEmpty());
     CHECK(live.count() == 2);
-    CHECK_FALSE(facade.program()->occupied());
-    CHECK(facade.preview()->occupied());
+    CHECK_FALSE(facade.library_show().program()->occupied());
+    CHECK(facade.library_show().preview()->occupied());
     entry = entry_of(facade, main);
     CHECK(entry.value(QStringLiteral("cued")).toBool());
     CHECK_FALSE(entry.value(QStringLiteral("live")).toBool());
     // And on again.
     REQUIRE(stacks->transition(main).isEmpty());
     CHECK(live.count() == 3);
-    CHECK(facade.program()->occupied());
-    CHECK_FALSE(facade.preview()->occupied());
+    CHECK(facade.library_show().program()->occupied());
+    CHECK_FALSE(facade.library_show().preview()->occupied());
 
     // Neither side holds anything: refused, and nothing moves.
     REQUIRE(stacks->clearStack(main).isEmpty());
@@ -91,40 +91,40 @@ TEST_CASE("The Controller cues on a stack with Preview on and takes it live",
     CHECK(live.count() == cleared);
 
     // Taken by one of its own.
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
     REQUIRE(stacks->transitionWith(main, QStringLiteral("fade_through_black"), 1234,
                                    QStringLiteral("right"))
                 .isEmpty());
-    CHECK(facade.session().transition_ms_on(main.toStdString()) == 1234);
+    CHECK(facade.library_show().session().transition_ms_on(main.toStdString()) == 1234);
     // Its easing as named; a name the model does not know is refused, not
     // taken as a cut.
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
     REQUIRE(stacks->transitionWith(main, QStringLiteral("fade"), 400, QString(),
                                    QStringLiteral("linear"))
                 .isEmpty());
-    CHECK(facade.session().scene_frames().front().content_transition.easing
+    CHECK(facade.library_show().session().scene_frames().front().content_transition.easing
           == seventhslide::model::TransitionEasing::Linear);
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
     CHECK_FALSE(stacks->transitionWith(main, QStringLiteral("swirl"), 400, QString()).isEmpty());
     CHECK_FALSE(stacks->transitionWith(main, QStringLiteral("push"), 400, QStringLiteral("inward"))
                     .isEmpty());
-    CHECK(facade.preview()->occupied());
+    CHECK(facade.library_show().preview()->occupied());
 
     // Cleared, a Preview drops its cue and leaves what is live.
-    facade.live()->play_song(demo_song());
-    REQUIRE(facade.preview()->occupied());
+    facade.library_show().live()->play_song(demo_song());
+    REQUIRE(facade.library_show().preview()->occupied());
     REQUIRE(stacks->clearPreview(main).isEmpty());
-    CHECK_FALSE(facade.preview()->occupied());
-    CHECK(facade.program()->occupied());
+    CHECK_FALSE(facade.library_show().preview()->occupied());
+    CHECK(facade.library_show().program()->occupied());
 
     // Straight live, past the Preview.
-    facade.live()->play_song(demo_song(), Land::Live);
-    CHECK_FALSE(facade.preview()->occupied());
+    facade.library_show().live()->play_song(demo_song(), Land::Live);
+    CHECK_FALSE(facade.library_show().preview()->occupied());
 
     // A stack without a Preview has none to clear.
     REQUIRE(stacks->setStackPreview(main, false).isEmpty());
     CHECK_FALSE(stacks->clearPreview(main).isEmpty());
-    CHECK_FALSE(facade.preview()->occupied());
+    CHECK_FALSE(facade.library_show().preview()->occupied());
 }
 
 TEST_CASE("The take's Fade length is this computer's, kept as it is changed",
@@ -135,7 +135,7 @@ TEST_CASE("The take's Fade length is this computer's, kept as it is changed",
     {
         SessionFacade facade;
         REQUIRE(facade.init_libraries(tmp.path));
-        auto* stacks = facade.stacks();
+        auto* stacks = facade.library_show().stacks();
         CHECK(stacks->takeFadeMs() == 500);
         QSignalSpy changed(stacks, &StackController::takeFadeMsChanged);
 
@@ -152,7 +152,7 @@ TEST_CASE("The take's Fade length is this computer's, kept as it is changed",
     }
     SessionFacade restarted;
     REQUIRE(restarted.init_libraries(tmp.path));
-    CHECK(restarted.stacks()->takeFadeMs() == 750);
+    CHECK(restarted.library_show().stacks()->takeFadeMs() == 750);
 }
 
 TEST_CASE("The service list marks the row cued in the focused stack's Preview",
@@ -171,37 +171,37 @@ TEST_CASE("The service list marks the row cued in the focused stack's Preview",
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.rundown()->addImageFolder(static_cast<qint64>(folder_id)));
-    REQUIRE(facade.stacks()->setStackPreview(facade.stacks()->focusedStackId(), true).isEmpty());
+    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.library_show().stacks()->setStackPreview(facade.library_show().stacks()->focusedStackId(), true).isEmpty());
 
-    auto* rows = facade.rundown()->items();
+    auto* rows = facade.library_show().rundown()->items();
     const auto role = [rows](int r) { return rows->data(rows->index(0), r).toBool(); };
 
     // Cued at its third picture: in the Preview, and marked so.
-    REQUIRE(facade.live()->selectServiceItemAtImage(0, 2));
-    CHECK(facade.preview()->lineCursor() == 2);
-    CHECK_FALSE(facade.program()->occupied());
+    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 2));
+    CHECK(facade.library_show().preview()->lineCursor() == 2);
+    CHECK_FALSE(facade.library_show().program()->occupied());
     CHECK(role(ServiceItemModel::CuedRole));
     CHECK_FALSE(role(ServiceItemModel::SelectedRole));
 
     // Taken: live, where it was cued.
-    REQUIRE(facade.stacks()->transition(facade.stacks()->focusedStackId()).isEmpty());
-    CHECK(facade.program()->lineCursor() == 2);
+    REQUIRE(facade.library_show().stacks()->transition(facade.library_show().stacks()->focusedStackId()).isEmpty());
+    CHECK(facade.library_show().program()->lineCursor() == 2);
     CHECK(role(ServiceItemModel::SelectedRole));
     CHECK_FALSE(role(ServiceItemModel::CuedRole));
-    CHECK(facade.live()->service_item_index() == 0);
+    CHECK(facade.library_show().live()->service_item_index() == 0);
 
     // Shift+double-click: straight live, past the Preview.
-    REQUIRE(facade.live()->selectServiceItemAtImage(0, 1, /*live=*/true));
-    CHECK(facade.program()->lineCursor() == 1);
-    CHECK_FALSE(facade.preview()->occupied());
+    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 1, /*live=*/true));
+    CHECK(facade.library_show().program()->lineCursor() == 1);
+    CHECK_FALSE(facade.library_show().preview()->occupied());
 
     // Cued again, then sent straight live at another picture: each side where
     // it was sent, the cued one left alone.
-    REQUIRE(facade.live()->selectServiceItemAtImage(0, 1));
-    REQUIRE(facade.live()->selectServiceItemAtImage(0, 2, /*live=*/true));
-    CHECK(facade.program()->lineCursor() == 2);
-    CHECK(facade.preview()->lineCursor() == 1);
+    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 1));
+    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 2, /*live=*/true));
+    CHECK(facade.library_show().program()->lineCursor() == 2);
+    CHECK(facade.library_show().preview()->lineCursor() == 1);
 }
 
 TEST_CASE("A take says the focused stack's sides are traded before it lists them again",
@@ -210,7 +210,7 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto* stacks = facade.stacks();
+    auto* stacks = facade.library_show().stacks();
     const auto main = main_id(facade);
     REQUIRE(stacks->setStackPreview(main, true).isEmpty());
 
@@ -218,20 +218,20 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
     auto other = demo_song();
     other.title = "Other Song";
     other.lyrics = "[V1]\nA line of its own\n\n[V2]\nAnd another";
-    facade.live()->play_song(demo_song(), Land::Live);
-    facade.live()->play_song(other);
-    REQUIRE(facade.program()->occupied());
-    REQUIRE(facade.preview()->occupied());
+    facade.library_show().live()->play_song(demo_song(), Land::Live);
+    facade.library_show().live()->play_song(other);
+    REQUIRE(facade.library_show().program()->occupied());
+    REQUIRE(facade.library_show().preview()->occupied());
 
     // What the wells hear, in the order they hear it.
     std::vector<std::string> heard;
-    QObject::connect(&facade, &SessionFacade::focusedSidesSwapping,
+    QObject::connect(&facade.library_show(), &ShowConsole::focusedSidesSwapping,
                      [&] { heard.emplace_back("swapping"); });
-    QObject::connect(facade.program()->lines(), &QAbstractItemModel::modelAboutToBeReset,
+    QObject::connect(facade.library_show().program()->lines(), &QAbstractItemModel::modelAboutToBeReset,
                      [&] { heard.emplace_back("program reset"); });
-    QObject::connect(facade.preview()->lines(), &QAbstractItemModel::modelAboutToBeReset,
+    QObject::connect(facade.library_show().preview()->lines(), &QAbstractItemModel::modelAboutToBeReset,
                      [&] { heard.emplace_back("preview reset"); });
-    QObject::connect(&facade, &SessionFacade::focusedStackChanged,
+    QObject::connect(&facade.library_show(), &ShowConsole::focusedStackChanged,
                      [&] { heard.emplace_back("focus"); });
 
     // The take: said once, before either side's lines are reset and before
@@ -243,10 +243,10 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
     CHECK(std::ranges::count(heard, std::string("program reset")) == 1);
     CHECK(std::ranges::count(heard, std::string("preview reset")) == 1);
     CHECK(std::ranges::count(heard, std::string("focus")) >= 1);
-    CHECK(facade.session().focused_stack().program.song().title == "Other Song");
+    CHECK(facade.library_show().session().focused_stack().program.song().title == "Other Song");
 
     // Clearing what is cued trades nothing.
-    QSignalSpy swapping(&facade, &SessionFacade::focusedSidesSwapping);
+    QSignalSpy swapping(&facade.library_show(), &ShowConsole::focusedSidesSwapping);
     REQUIRE(stacks->clearPreview(main).isEmpty());
     CHECK(swapping.isEmpty());
 
@@ -255,7 +255,7 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
     const auto lobby = stacks->stacks().back().toMap().value(QStringLiteral("id")).toString();
     REQUIRE(stacks->setStackPreview(lobby, true).isEmpty());
     stacks->armSendTo(lobby);
-    facade.live()->play_song(other);
+    facade.library_show().live()->play_song(other);
     stacks->setFocusedStackId(main);
     REQUIRE(stacks->focusedStackId() == main);
     REQUIRE(stacks->transition(lobby).isEmpty());
@@ -264,19 +264,19 @@ TEST_CASE("A take says the focused stack's sides are traded before it lists them
     // Nor later, once it is shown: that take was let go with its change.
     stacks->setFocusedStackId(lobby);
     REQUIRE(stacks->focusedStackId() == lobby);
-    REQUIRE(facade.program()->jumpToLine(1));
+    REQUIRE(facade.library_show().program()->jumpToLine(1));
     CHECK(swapping.isEmpty());
 
     // And on the one it shows, it does.
     stacks->armSendTo(main);
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
     stacks->setFocusedStackId(main);
     REQUIRE(stacks->transition(main).isEmpty());
     CHECK(swapping.count() == 1);
 
     // By a transition of its own too, as Transition's menu takes.
-    facade.live()->play_song(other);
-    REQUIRE(facade.preview()->occupied());
+    facade.library_show().live()->play_song(other);
+    REQUIRE(facade.library_show().preview()->occupied());
     REQUIRE(stacks->transitionWith(main, QStringLiteral("fade"), 300, QString()).isEmpty());
     CHECK(swapping.count() == 2);
 }

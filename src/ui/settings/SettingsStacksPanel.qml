@@ -16,8 +16,8 @@ Item {
     id: panel
 
     required property SettingsStacksState dialog
-    /// ``dialog.session``, typed, so calls on it are checked.
-    readonly property SessionFacade session: panel.dialog.session
+    /// ``dialog.show``, typed, so calls on it are checked.
+    readonly property ShowConsole show: panel.dialog.show
     /// The stack whose name is open for editing, or "".
     property string editingId: ""
     /// The columns but Order and Name, header and rows alike, padding and all.
@@ -87,7 +87,7 @@ Item {
                 primary: true
                 label: qsTr("New")
                 iconSource: Icons.url("plus", ink)
-                enabled: !!panel.session
+                enabled: !!panel.show
                 onClicked: panel.dialog.addNewStack()
             }
         }
@@ -179,7 +179,7 @@ Item {
                             Layout.fillHeight: true
                             IconPickerButton {
                                 anchors.centerIn: parent
-                                icons: panel.session ? panel.session.stacks.iconIds() : []
+                                icons: panel.show ? panel.show.stacks.iconIds() : []
                                 current: stack.modelData.icon
                                 onPicked: function (id) {
                                     panel.dialog.selectStack(stack.stackId)

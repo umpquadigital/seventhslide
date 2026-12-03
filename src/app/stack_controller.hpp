@@ -136,8 +136,11 @@ public:
 
     [[nodiscard]] int takeFadeMs() const;
     /// Set how long the Fade takes, brought into its range
-    /// (``model::normalize_take_fade_ms``). Kept on this computer at once.
+    /// (``model::normalize_take_fade_ms``). Kept on this computer at once,
+    /// for every show: ``takeFadeEdited`` says so to the others'.
     Q_INVOKABLE [[nodiscard]] QString setTakeFadeMs(int duration_ms);
+    /// Another show's controller set the Fade: this one's takes it too.
+    void take_fade_edited_elsewhere() { emit takeFadeMsChanged(); }
 
     // --- per-stack auto-advance ---
     // Owned by Session rather than ControllerColumn.qml so the web remote can
@@ -173,6 +176,9 @@ signals:
     void appSettingsChanged();
     void autoAdvanceChanged();
     void takeFadeMsChanged();
+    /// This controller set the Fade (``setTakeFadeMs``), which is every
+    /// show's on this computer.
+    void takeFadeEdited();
     /// Focus moved: everything the controller column shows changed with it.
     /// Nothing went live, so the application only follows the new focus.
     void focusedStackChanged();

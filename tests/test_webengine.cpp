@@ -89,12 +89,12 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
              {QStringLiteral("width"), 640},
              {QStringLiteral("height"), 360}});
     REQUIRE(saved.contains(QStringLiteral("id")));
-    REQUIRE(facade.live()->playWebPage(saved.value(QStringLiteral("id")).toLongLong()));
-    const auto out_id = QString::fromStdString(facade.session().primary_output()->id);
+    REQUIRE(facade.library_show().live()->playWebPage(saved.value(QStringLiteral("id")).toLongLong()));
+    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
     QDeadlineTimer live_deadline(20000);
     QImage preview;
     while (true) {
-        preview = facade.outputPreviews()->render_output_preview(out_id, QSize(160, 90));
+        preview = facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90));
         if (!preview.isNull() && preview.pixelColor(80, 45) == QColor(Qt::blue)) {
             break;
         }
