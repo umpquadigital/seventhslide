@@ -1115,13 +1115,15 @@ try {
                                fs::path(leaf).extension().string()};
     };
     const auto tree = repo->folders(*mk);
+    // Each folder once within one chosen: synced folders may hold each other.
+    std::set<std::int64_t> seen_folders;
     const auto folder_of = [&](const auto& self, const model::Folder& f) -> MediaExportFolder {
         MediaExportFolder out{f.name, {}, {}};
         for (const auto& item : repo->list_folder_items(*mk, *f.id)) {
             out.files.push_back(file_of(item.filename));
         }
         for (const auto& child : tree.children(*f.id)) {
-            if (child.id) {
+            if (child.id && seen_folders.insert(*child.id).second) {
                 out.folders.push_back(self(self, child));
             }
         }
@@ -1134,6 +1136,7 @@ try {
     }
     for (const auto id : *folder_ids) {
         if (auto f = tree.get(id); f && f->id) {
+            seen_folders = {*f->id};
             root->folders.push_back(folder_of(folder_of, *f));
         }
     }
