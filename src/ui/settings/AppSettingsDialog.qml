@@ -23,6 +23,8 @@ FocusScope {
     z: Style.sheetZ
 
     required property SessionFacade session
+    /// The show whose outputs and stacks the Outputs and Stacks pages edit.
+    required property ShowConsole show
     /// The web remote's live state (running, port, devices). Null when the
     /// dialog is shown without one.
     property RemoteController remote: null
@@ -96,6 +98,7 @@ FocusScope {
     SettingsOutputsState {
         id: outputsState
         session: root.session
+        show: root.show
         onReported: function (error) { root.errorText = error }
         onOutputSettingsRequested: function (name) { root.outputSettingsRequested(name) }
         onDeleteAsked: function (name, message) {
@@ -106,7 +109,7 @@ FocusScope {
 
     SettingsStacksState {
         id: stackState
-        session: root.session
+        show: root.show
         onReported: function (error) { root.errorText = error }
         onDeleteAsked: function (message) { deleteStackConfirm.ask(message) }
         onPreviewOffAsked: function (message) { previewOffConfirm.ask(message) }

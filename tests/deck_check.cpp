@@ -72,18 +72,18 @@ void render_deck(const fs::path& folder, const FontIndex& fonts)
     output.canvas_height = height;
     facade.set_outputs({output});
 
-    const auto output_id = facade.session().primary_output()->id;
+    const auto output_id = facade.library_show().session().primary_output()->id;
     deck["output"] = output_id;
     seventhslide::model::FreeformItem item;
     item.name = folder.filename().string();
     item.document = document;
     const auto id = facade.freeform_repo()->create_item(item);
     facade.refresh_library();
-    REQUIRE(facade.live()->playFreeform(static_cast<qint64>(id)));
+    REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(id)));
 
     fs::create_directories(folder / "out");
     for (int i = 0; i < slide_count; ++i) {
-        const QImage image = facade.outputPreviews()->render_output_preview(
+        const QImage image = facade.library_show().outputPreviews()->render_output_preview(
             QString::fromStdString(output_id), QSize(width, height), i);
         REQUIRE_FALSE(image.isNull());
         char name[32];

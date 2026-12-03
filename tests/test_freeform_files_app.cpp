@@ -147,7 +147,7 @@ void write_file(const fs::path& path, const std::string& bytes)
 
 [[nodiscard]] model::OutputConfig output(SessionFacade& facade, std::string id, std::string name, int w, int h)
 {
-    auto oc = facade.session().outputs().front();
+    auto oc = facade.library_show().session().outputs().front();
     oc.id = std::move(id);
     oc.name = std::move(name);
     oc.canvas_width = w;
@@ -736,7 +736,7 @@ TEST_CASE("An import stopped, or whose library changes, leaves nothing", "[freef
     facade.set_media_root(root.path);
     std::vector<std::string> ids;
     seventhslide::exchange::BundleSource source;
-    for (const auto& oc : facade.session().outputs()) {
+    for (const auto& oc : facade.library_show().session().outputs()) {
         ids.push_back(oc.id);
         source.outputs.push_back({oc.id, oc.name, model::output_canvas(oc)});
     }
@@ -796,7 +796,7 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
         REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureSans-Bold.ttf")).error.empty());
     }
     std::vector<std::string> ids;
-    for (const auto& oc : from.session().outputs()) {
+    for (const auto& oc : from.library_show().session().outputs()) {
         ids.push_back(oc.id);
     }
     model::FreeformItem item;
@@ -923,7 +923,7 @@ TEST_CASE("A font is kept by what its file is, whatever the file says of it", "[
     REQUIRE(to.open_memory_database());
     to.set_media_root(to_root.path);
     std::vector<std::string> ids;
-    for (const auto& oc : to.session().outputs()) {
+    for (const auto& oc : to.library_show().session().outputs()) {
         ids.push_back(oc.id);
         source.outputs.push_back({oc.id, oc.name, model::output_canvas(oc)});
     }
@@ -1202,7 +1202,7 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
         REQUIRE(fonts.import_file(seventhslide::test::fixture_font("SSFixtureWide-Bold.ttf")).error.empty());
     }
     from.fonts()->library_fonts_changed();
-    const auto from_outputs = from.session().outputs();
+    const auto from_outputs = from.library_show().session().outputs();
     const auto made = pixel_document(from_outputs);
     model::FreeformItem item;
     item.name = "Pixels";
@@ -1254,7 +1254,7 @@ TEST_CASE("An imported Freeform paints pixel for pixel as it did where it was ma
     REQUIRE(items.size() == 1);
     const auto came = ff::load_document(items.front().document, "Pixels");
     REQUIRE(came);
-    const auto to_outputs = to.session().outputs();
+    const auto to_outputs = to.library_show().session().outputs();
 
     // The library it was made in paints its pictures and its font: a sample
     // inside each box shows that picture's top-left quarter.
@@ -1428,8 +1428,8 @@ TEST_CASE("A song or passage in a package paints, imported, as it played in its 
     const auto rows = to.service_repo()->list_items(result.value(QStringLiteral("serviceId")).toLongLong());
     REQUIRE(rows.size() == 2);
 
-    const auto from_outputs = from.session().outputs();
-    const auto to_outputs = to.session().outputs();
+    const auto from_outputs = from.library_show().session().outputs();
+    const auto to_outputs = to.library_show().session().outputs();
     for (std::size_t r = 0; r < rows.size(); ++r) {
         CHECK(rows[r].kind() == model::ContentKind::Freeform);
         // The theme's picture is the row's document's own now, not the

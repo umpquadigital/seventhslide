@@ -1,6 +1,7 @@
 #include "live_source_item.hpp"
 
-#include "session_facade.hpp"
+#include "output_preview_controller.hpp"
+#include "show_console.hpp"
 
 namespace seventhslide::app {
 
@@ -9,10 +10,10 @@ LiveSourceItem::LiveSourceItem(QQuickItem* parent)
 {
 }
 
-void LiveSourceItem::connect_session(SessionFacade& session)
+void LiveSourceItem::connect_show(ShowConsole& show)
 {
     // A new picture.
-    keep(connect(&session, &SessionFacade::liveSourceFrameChanged, this, &LiveSourceItem::take_frame));
+    keep(connect(&show, &ShowConsole::liveSourceFrameChanged, this, &LiveSourceItem::take_frame));
 }
 
 void LiveSourceItem::setView(SideView* view)
@@ -34,9 +35,9 @@ void LiveSourceItem::setView(SideView* view)
 
 void LiveSourceItem::take_frame()
 {
-    SessionFacade* facade = session();
-    show_frame(facade != nullptr && view_
-                   ? facade->outputPreviews()->live_source_frame(view_->live_source_key())
+    ShowConsole* console = show();
+    show_frame(console != nullptr && view_
+                   ? console->outputPreviews()->live_source_frame(view_->live_source_key())
                    : QImage());
 }
 

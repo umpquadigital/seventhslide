@@ -25,14 +25,15 @@ import "../js/ThemeMap.js" as ThemeMap
 Item {
     id: view
 
-    required property SessionFacade session
-    /// ``session.themes.list(outputName, kind)``.
+    /// The show whose outputs' themes it shows.
+    required property ShowConsole show
+    /// ``show.themes.list(outputName, kind)``.
     property var themes: []
-    /// ``session.themes.categoryDefaults(outputName)``: marks the defaults a
+    /// ``show.themes.categoryDefaults(outputName)``: marks the defaults a
     /// card holds (``defaultSlots``) on it.
     property var defaults: ({})
     property string outputName: ""
-    property string kind: "song" // one of session.themes.kinds
+    property string kind: "song" // one of show.themes.kinds
     property string selectedId: ""
     property bool editable: false
 
@@ -69,8 +70,8 @@ Item {
     /// again with the themes, which reload when the output is edited.
     readonly property real canvasAspect: {
         const reload = view.themes
-        const s = view.session && view.outputName
-                  ? view.session.outputSettings.getOutputSettings(view.outputName) : null
+        const s = view.show && view.outputName
+                  ? view.show.outputSettings.getOutputSettings(view.outputName) : null
         return s && s.canvasWidth > 0 && s.canvasHeight > 0 ? s.canvasWidth / s.canvasHeight : 16 / 9
     }
 
@@ -126,7 +127,7 @@ Item {
     // shared by everything that shows it.
     /// The defaults a card of this kind can hold, in order (its chips):
     /// [{category, field, label}].
-    readonly property var defaultSlots: view.session ? view.session.themes.defaultSlots(view.kind)
+    readonly property var defaultSlots: view.show ? view.show.themes.defaultSlots(view.kind)
                                                      : []
     /// The theme each of ``defaultSlots`` names now ("" for none).
     readonly property var _defaultIds: view.defaultSlots.map(function (slot) {
@@ -160,9 +161,9 @@ Item {
 
     /// Tags for a card through the stored rule (theme::normalize_theme_tags).
     function tagsOf(theme) {
-        if (!theme || !view.session)
+        if (!theme || !view.show)
             return []
-        return Array.from(view.session.themes.normalizeTags(theme.tags))
+        return Array.from(view.show.themes.normalizeTags(theme.tags))
     }
 
     function holdsDefault(category, themeId) {
@@ -174,10 +175,10 @@ Item {
     }
 
     function thumbUrl(themeId) {
-        if (!view.session)
+        if (!view.show)
             return ""
-        return ThemeMap.thumbUrl(view.outputName, view.kind, themeId,
-                                 view.session.themes.libraryRevision)
+        return ThemeMap.thumbUrl(view.show.id, view.outputName, view.kind, themeId,
+                                 view.show.themes.libraryRevision)
     }
 
     /// Scroll so the card for ``themeId`` shows (a new or duplicated theme).

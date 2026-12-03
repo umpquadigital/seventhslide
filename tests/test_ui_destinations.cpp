@@ -278,7 +278,7 @@ TEST_CASE("The New menu offers each kind as this computer has it when the menu o
     // not here now. (No test can install or remove a runtime.)
     const bool ndi_here = seventhslide::render::ndi_runtime_available();
     QVariantList stale;
-    for (const auto& row : facade.destinations()->types()) {
+    for (const auto& row : facade.library_show().destinations()->types()) {
         auto type = row.toMap();
         if (type.value(QStringLiteral("type")).toString() == QStringLiteral("ndi")) {
             type.insert(QStringLiteral("available"), !ndi_here);
@@ -441,7 +441,7 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
 
     SECTION("displays: the current one is checked, and a pick closes the menu")
     {
-        const auto* displays = facade.destinations()->displays();
+        const auto* displays = facade.library_show().destinations()->displays();
         REQUIRE(displays->rowCount() >= 1);
         const auto at = [displays](const char* role) {
             const auto roles = displays->roleNames();
@@ -1097,7 +1097,7 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     OperatorUi ui(facade);
     QTest::qWait(50);
 
-    const QString out = QString::fromStdString(facade.session().primary_output()->id);
+    const QString out = QString::fromStdString(facade.library_show().session().primary_output()->id);
     const QString dest = host.add_destination(out, QStringLiteral("display"));
     REQUIRE(host.set_destination_screen(dest, seventhslide::test::first_display_key(host)));
     REQUIRE(host.set_destination_enabled(dest, true));
@@ -1120,7 +1120,7 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
 
     // On: what is enabled opens.
     press(live);
-    CHECK(facade.destinations()->liveOn());
+    CHECK(facade.library_show().destinations()->liveOn());
     CHECK(host.is_open(out));
 
     // Off while it sends asks first; Cancel leaves it on.
@@ -1133,7 +1133,7 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     // Turn Off stops it, and it stays enabled.
     press(live);
     press(confirm_button(QStringLiteral("Turn Off")));
-    CHECK_FALSE(facade.destinations()->liveOn());
+    CHECK_FALSE(facade.library_show().destinations()->liveOn());
     CHECK_FALSE(host.is_open(out));
     CHECK(host.registry().find(dest)->enabled);
 

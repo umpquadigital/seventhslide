@@ -16,6 +16,8 @@ FocusScope {
     id: root
 
     required property SessionFacade session
+    /// The show whose outputs it edits.
+    required property ShowConsole show
     /// Whether the editor is up.
     readonly property alias open: outputEditState.open
 
@@ -28,6 +30,7 @@ FocusScope {
     OutputEditState {
         id: outputEditState
         session: root.session
+        show: root.show
         onThemeDeleteAsked: function (message) { themeDeleteConfirm.ask(message) }
     }
 

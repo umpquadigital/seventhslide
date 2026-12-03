@@ -62,8 +62,8 @@ try {
     build::SlideBuildInput in;
     in.kind = build::BuildKind::Song;
     in.selection.kind = model::ContentKind::Song;
-    in.selection.theme_priority = session_.theme_priority();
-    in.outputs = session_.outputs();
+    in.selection.theme_priority = library_engine_->session().theme_priority();
+    in.outputs = library_engine_->session().outputs();
     in.song = *song;
     in.ccli_licence_number = open_library_.settings().ccli_licence_number;
     const auto built = build::build_slides(in, previews_.measurer());
@@ -128,8 +128,8 @@ QVariantMap SessionFacade::save_bible_ref_as_freeform(qint64 bible_id,
     build::SlideBuildInput in;
     in.kind = build::BuildKind::Bible;
     in.selection.kind = model::ContentKind::Bible;
-    in.selection.theme_priority = session_.theme_priority();
-    in.outputs = session_.outputs();
+    in.selection.theme_priority = library_engine_->session().theme_priority();
+    in.outputs = library_engine_->session().outputs();
     in.bible.chapter = live->chapter;
     in.bible.verses = live->verses;
     const auto built = build::build_slides(in, previews_.measurer());

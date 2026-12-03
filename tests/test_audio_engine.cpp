@@ -274,6 +274,26 @@ TEST_CASE("Mixer: Listen hears the stacks and outputs on it, clipped at full sca
     REQUIRE(listen[0] == 1.0f);
 }
 
+TEST_CASE("Mixer: a Listen-only mixer is metered and heard on Listen, and feeds no sink",
+          "[audio][mixer][shows]")
+{
+    audio::Mixer mixer(audio::Mixer::Feeds::ListenOnly);
+    REQUIRE(mixer.listen_only());
+    ConstSource a(0.5f, 0.5f);
+    mixer.set_strip(audio::StripKind::Output, "o1", ChannelMix{0.0, false, true});
+    mixer.set_routing({{"a"}, {{"o1", {"a"}}}});
+    mixer.add_source("a", &a);
+    CaptureSink sink;
+    CHECK_FALSE(mixer.add_sink("o1", &sink));
+
+    const auto listen = mix_block(mixer);
+    CHECK(listen[0] == Approx(0.5f));
+    CHECK(mixer.meter(audio::StripKind::Output, "o1").level_db[0] > -60.0f);
+    CHECK(sink.pushes == 0);
+    mixer.remove_sink(&sink);
+    mixer.remove_source(&a);
+}
+
 TEST_CASE("Mixer: meters fall back at OBS's rate and hold their peak", "[audio][mixer]")
 {
     audio::Mixer mixer;
@@ -1630,6 +1650,46 @@ TEST_CASE("AudioEngine: a file through a stack and an output to Listen", "[audio
     REQUIRE(player.position_sec() == 0.1);
     REQUIRE(mixer.meter(audio::StripKind::Stack, "main").level_db[0] > -60.0f);
     mixer.remove_source(&player);
+}
+
+TEST_CASE("AudioEngine: another show's mixer is heard on Listen with its own, until removed",
+          "[audio][engine][shows]")
+{
+    audio::AudioEngine engine(audio::AudioEngine::Backend::Null);
+    ConstSource first(0.6f, 0.6f);
+    engine.mixer().set_strip(audio::StripKind::Stack, "main", ChannelMix{0.0, false, true});
+    engine.mixer().set_routing({{"main"}, {}});
+    engine.mixer().add_source("main", &first);
+
+    // The other show has a stack "main" too: its strip is its own.
+    audio::Mixer other(audio::Mixer::Feeds::ListenOnly);
+    ConstSource second(0.5f, -0.5f);
+    other.set_strip(audio::StripKind::Stack, "main", ChannelMix{-6.0, false, true});
+    other.set_routing({{"main"}, {}});
+    other.add_source("main", &second);
+    engine.add_mixer(other);
+    engine.add_mixer(other);
+
+    auto listen = block_of_silence();
+    engine.render(listen.data(), k_block);
+    CHECK(listen[0] == Approx(0.6f + 0.5f * gain(-6.0)));
+    CHECK(listen[1] == Approx(0.6f - 0.5f * gain(-6.0)));
+    CHECK(engine.mixer().strip(audio::StripKind::Stack, "main").gain_db == 0.0);
+
+    // The sum is clipped, as one mixer's is, and not each show's before it.
+    other.set_strip(audio::StripKind::Stack, "main", ChannelMix{0.0, false, true});
+    engine.render(listen.data(), k_block);
+    engine.render(listen.data(), k_block);
+    CHECK(listen[0] == 1.0f);
+    CHECK(listen[1] == Approx(0.1f));
+
+    engine.remove_mixer(other);
+    const int reads = second.reads;
+    engine.render(listen.data(), k_block);
+    CHECK(second.reads == reads);
+    CHECK(listen[0] == Approx(0.6f));
+    other.remove_source(&second);
+    engine.mixer().remove_source(&first);
 }
 
 TEST_CASE("AudioEngine keeps time on a timer when there is no device", "[audio][engine]")

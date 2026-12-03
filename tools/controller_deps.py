@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check that src/app's controllers hold no other controller than they may.
 
-The area controllers share state (OpenLibrary, PreviewResources, the session)
-and announce changes by signals; SessionFacade::wire_controllers decides what
-follows. A controller that holds another controller is a dependency docs/CODING.md
+The area controllers share state (OpenLibrary, PreviewResources, a show's
+session and setup) and announce changes by signals; a show's ShowConsole
+decides what follows within the show, and SessionFacade::wire_controllers
+what follows across the library and its shows. A controller that holds another controller is a dependency docs/CODING.md
 has to name. This lists every ``SomethingController&`` or ``*`` a header in
 src/app holds or takes, other than its own class's, and fails on any not in
 ALLOWED. It knows a controller by that name alone: a class that is one, named
@@ -11,8 +12,8 @@ otherwise, is not seen.
 
     python3 tools/controller_deps.py    # exit 1 and list each one not allowed
 
-SessionFacade, the composition root, and main.cpp make them all, so they are
-not checked.
+SessionFacade, the composition root, and main.cpp make them all, and a
+show's ShowEngine and ShowConsole make its own, so they are not checked.
 """
 import pathlib
 import re
@@ -52,7 +53,7 @@ ALLOWED = {
     "audio_meter_item.hpp": {"MixerController"},
 }
 
-SKIPPED = {"session_facade.hpp"}
+SKIPPED = {"session_facade.hpp", "show_engine.hpp", "show_console.hpp"}
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "src" / "app"
 HELD = re.compile(r"\b([A-Z]\w*Controller)\s*[&*]")

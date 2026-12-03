@@ -290,7 +290,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
                 follow_arrivals();
             });
     connect(&facade_, &SessionFacade::readyChanged, this, &SyncController::follow_open_library);
-    connect(&facade_, &SessionFacade::sessionChanged, this, &SyncController::follow_live);
+    connect(&facade_.library_show(), &ShowConsole::sessionChanged, this, &SyncController::follow_live);
     live_grace_.setSingleShot(true);
     connect(&live_grace_, &QTimer::timeout, this, &SyncController::let_live_go);
     ask_grace_.setSingleShot(true);

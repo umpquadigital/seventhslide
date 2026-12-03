@@ -167,7 +167,7 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
     QObject* column = ui.find_component("ServicePanel");
     REQUIRE(column != nullptr);
     QTest::qWait(50);
-    QQuickItem* list = list_view_of(column, facade.rundown()->items());
+    QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
     REQUIRE(list != nullptr);
     auto* w = ui.window();
     const auto selected = [column] { return id_set(column->property("selectedItemIds")); };
@@ -353,14 +353,14 @@ TEST_CASE("Dragging rundown rows reorders the service", "[ui][selection][drag]")
     QObject* column = ui.find_component("ServicePanel");
     REQUIRE(column != nullptr);
     QTest::qWait(50);
-    QQuickItem* list = list_view_of(column, facade.rundown()->items());
+    QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
     REQUIRE(list != nullptr);
     auto* w = ui.window();
     const auto order = [&facade] {
         std::vector<qint64> out;
-        for (int r = 0; r < facade.rundown()->items()->rowCount(); ++r) {
-            out.push_back(facade.rundown()->items()
-                              ->data(facade.rundown()->items()->index(r, 0),
+        for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
+            out.push_back(facade.library_show().rundown()->items()
+                              ->data(facade.library_show().rundown()->items()->index(r, 0),
                                      seventhslide::app::ServiceItemModel::ItemIdRole)
                               .toLongLong());
         }

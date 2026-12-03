@@ -18,6 +18,14 @@ Window {
     /// This computer's sync; null when it is off (and in tests).
     property SyncController sync: null
 
+    /// The show the operator panels work: the library show, or a second show
+    /// while one is open.
+    readonly property ShowConsole show: root.session ? root.session.shownShow : null
+    /// The library show. Global Blank and Freeze and the Live switch are its,
+    /// whatever show is shown; so are the outputs, stacks and themes the
+    /// dialogs edit.
+    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
+
     /// Something else was worked: the library's search and the controller's
     /// address bar give up the keys, so the operator's shortcuts work again.
     function blurFields() {
@@ -64,7 +72,7 @@ Window {
     property int armedOutput: -1
 
     function armOutput(index) {
-        const outputs = root.session.outputsOn
+        const outputs = root.show.outputsOn
         if (index >= outputs.rowCount()) {
             root.disarmOutput()
             return
@@ -78,19 +86,19 @@ Window {
         armedOutputTimer.stop()
     }
 
-    /// B or F: the armed output's, else global.
+    /// B or F: the armed output's, else the library show's global one.
     function blankOrFreeze(freeze) {
         const index = root.armedOutput
         root.disarmOutput()
-        const live = root.session.live
         if (index < 0) {
             if (freeze)
-                live.toggleGlobalFreeze()
+                root.libraryShow.live.toggleGlobalFreeze()
             else
-                live.toggleGlobalBlank()
+                root.libraryShow.live.toggleGlobalBlank()
             return
         }
-        const outputs = root.session.outputsOn
+        const live = root.show.live
+        const outputs = root.show.outputsOn
         const id = outputs.data(outputs.index(index, 0), OutputListModel.IdRole) || ""
         if (freeze)
             live.toggleOutputFreeze(id)
@@ -151,7 +159,7 @@ Window {
         enabled: root.operatorKeysEnabled
         onActivated: {
             root.disarmOutput()
-            root.session.live.clearBlankFreeze()
+            root.libraryShow.live.clearBlankFreeze()
         }
     }
 
@@ -194,6 +202,7 @@ Window {
                     width: controller.place ? controller.place.width : 0
                     height: controller.place ? controller.place.height : 0
                     session: root.session
+                    show: root.show
                     onInteracted: root.blurFields()
                 }
 
@@ -206,6 +215,7 @@ Window {
                         id: servicePanel
                         anchors.fill: parent
                         session: root.session
+                        show: root.show
                         controllerColumn: controller
                         onInteracted: root.blurFields()
                         onFailed: message => operationErrorDialog.ask(message)
@@ -222,6 +232,7 @@ Window {
                         id: libraryPanel
                         anchors.fill: parent
                         session: root.session
+                        show: root.show
                         serviceHost: servicePanel
                         onRequestSaveAsFreeform: function (songId, name) {
                             root.saveAsFreeform().prepareSong(songId)
@@ -241,7 +252,8 @@ Window {
 
                     OutputsPanel {
                         anchors.fill: parent
-                        session: root.session
+                        show: root.show
+                        outputSettingsOffered: root.show === root.libraryShow
                         armedIndex: root.armedOutput
                         onInteracted: root.blurFields()
                         onOutputSettingsRequested: name => root.outputEditor().openFor(name)
@@ -255,7 +267,7 @@ Window {
 
                     AudioMixerPanel {
                         anchors.fill: parent
-                        session: root.session
+                        show: root.show
                         onFailed: message => operationErrorDialog.ask(message)
                     }
                 }
@@ -264,6 +276,7 @@ Window {
             AppBar {
                 Layout.fillWidth: true
                 session: root.session
+                libraryShow: root.libraryShow
                 sync: root.sync
                 layout: dockLayout
                 onInteracted: root.blurFields()
@@ -312,6 +325,7 @@ Window {
         objectName: "AppSettingsDialog"
         sourceComponent: AppSettingsDialog {
             session: root.session
+            show: root.libraryShow
             remote: root.remote
             sync: root.sync
             onOutputSettingsRequested: name => root.outputEditor().openFor(name)
@@ -339,6 +353,7 @@ Window {
         sourceComponent: OutputEditDialog {
             id: outputEditor
             session: root.session
+            show: root.libraryShow
             z: Style.sheetZ + 1
             onOpenChanged: {
                 if (!outputEditor.open)
@@ -353,6 +368,7 @@ Window {
         sourceComponent: SongEditDialog {
             id: songEditor
             session: root.session
+            show: root.libraryShow
             z: Style.sheetZ + 1
             onOpenChanged: {
                 if (!songEditor.open)
@@ -368,6 +384,7 @@ Window {
         objectName: "SlideEditorWindow"
         sourceComponent: SlideEditorWindow {
             session: root.session
+            show: root.libraryShow
         }
     }
 
@@ -472,7 +489,7 @@ Window {
     }
 
     Connections {
-        target: root.session ? root.session.outputSettings : null
+        target: root.libraryShow ? root.libraryShow.outputSettings : null
         function onCanvasFitted(message) {
             canvasFittedDialog.ask(message)
         }

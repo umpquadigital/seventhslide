@@ -136,7 +136,7 @@ TEST_CASE("Themes are kept with the outputs by the show's setup", "[app][themes]
     seventhslide::session::Session session(previews.measurer());
     MemoryShowSetup setup;
     OpenLibrary library;
-    ThemeController themes(session, setup, library, previews);
+    ThemeController themes(session, setup, library, previews, QStringLiteral("show"));
     session.set_outputs({seventhslide::theme::new_output("Main", {})});
 
     const auto created = themes.create(QStringLiteral("Main"), QStringLiteral("song"),

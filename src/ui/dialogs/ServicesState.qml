@@ -11,6 +11,8 @@ QtObject {
     id: state
 
     property SessionFacade session
+    /// The library show: services open in it, and are themed for its outputs.
+    readonly property ShowConsole libraryShow: state.session ? state.session.libraryShow : null
     /// The tags the page narrows to: the services with every one. None, all.
     property var filterTags: []
     property string search: ""
@@ -79,7 +81,7 @@ QtObject {
         state.filterTags = []
         state.search = ""
         state.browser.refresh()
-        state.selectedId = state.session ? state.session.openServiceId : -1
+        state.selectedId = state.libraryShow ? state.libraryShow.rundown.serviceId : -1
         state.reported("")
     }
 
@@ -138,7 +140,7 @@ QtObject {
     function openService(id) {
         if (!state.session || id < 0)
             return
-        if (state.session.rundown.openService(id))
+        if (state.libraryShow.rundown.openService(id))
             state.opened()
     }
 

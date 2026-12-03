@@ -18,6 +18,9 @@ FocusScope {
     id: root
 
     required property SessionFacade session
+    /// The show whose outputs the song's themes are picked for, and whose
+    /// rundown holds a service item's copy.
+    required property ShowConsole show
     /// Whether the editor is up.
     readonly property alias open: songEditState.open
     /// The tab showing: "lyrics", "authors", "topics".
@@ -29,6 +32,7 @@ FocusScope {
     SongEditState {
         id: songEditState
         session: root.session
+        show: root.show
         themeMapEditor: mapEditor
         onArrangementNameAsked: function (mode, initial) {
             arrangementNamePrompt.mode = mode
@@ -176,14 +180,14 @@ FocusScope {
 
     ThemePickerDialog {
         id: themePicker
-        session: root.session
+        show: root.show
     }
 
     // A slot edits the map of the selected theme chip, which is written back
     // to the chip after each change.
     ThemeMapEditor {
         id: mapEditor
-        session: root.session
+        show: root.show
         picker: themePicker
         scope: "song"
         inheritChoices: songEditState.themeInheritChoices

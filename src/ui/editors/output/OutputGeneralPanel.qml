@@ -139,7 +139,7 @@ ScrollPage {
                 Layout.fillWidth: true
                 label: qsTr("Icon")
                 IconPickerButton {
-                    icons: panel.dialog.session ? panel.dialog.session.outputSettings.iconIds() : []
+                    icons: panel.dialog.show ? panel.dialog.show.outputSettings.iconIds() : []
                     current: panel.dialog.editIcon
                     onPicked: function (id) { panel.dialog.editIcon = id }
                 }
@@ -154,7 +154,7 @@ ScrollPage {
         width: panel.columnWidth
 
         Repeater {
-            model: panel.dialog.session ? panel.dialog.session.stacks.all : []
+            model: panel.dialog.show ? panel.dialog.show.stacks.all : []
             delegate: IconToggleRow {
                 required property var modelData
                 icon: modelData.icon

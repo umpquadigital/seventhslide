@@ -194,7 +194,7 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     Library lib;
     auto& media = *lib.facade.media();
     REQUIRE(lib.facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(lib.facade.rundown()->addVideo(QString::fromStdString(lib.clip)));
+    REQUIRE(lib.facade.library_show().rundown()->addVideo(QString::fromStdString(lib.clip)));
     const qint64 folder = media.library(MediaKindQml::Video)->createFolder(QStringLiteral("Clips"));
     REQUIRE(folder > 0);
     REQUIRE(media.library(MediaKindQml::Video)->moveItems({QString::fromStdString(lib.clip)}, folder)
@@ -219,7 +219,7 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     // The service plays it, in the database and in the open rundown.
     CHECK(repo.count_playback_refs(MediaKind::Video, made) == 1);
     CHECK(repo.count_playback_refs(MediaKind::Video, lib.clip) == 0);
-    const auto& rundown = lib.facade.session().service_items();
+    const auto& rundown = lib.facade.library_show().session().service_items();
     REQUIRE(rundown.size() == 1);
     CHECK(rundown[0].data["filename"] == made);
     CHECK_FALSE(any_staging(lib.on_disk()));

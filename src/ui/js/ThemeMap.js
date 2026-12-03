@@ -39,15 +39,16 @@ function withThemeId(map, outputId, category, field, themeId) {
     return next
 }
 
-/// Thumbnail URL for one theme on one output, or "" when there is nothing to
-/// show. ``libraryRevision`` is session.themeLibraryRevision: it busts the
-/// cached image when a theme is edited somewhere else.
+/// Thumbnail URL for one theme on one output of the show ``showId``
+/// (show.id), or "" when there is nothing to show. ``libraryRevision`` is
+/// show.themes.libraryRevision: it busts the cached image when a theme is
+/// edited somewhere else.
 /// The thumbnail shows the kind's own first context (the provider's choice).
-function thumbUrl(outputName, kind, themeId, libraryRevision) {
-    if (!outputName || !kind || !themeId)
+function thumbUrl(showId, outputName, kind, themeId, libraryRevision) {
+    if (!showId || !outputName || !kind || !themeId)
         return ""
     const o = encodeURIComponent(outputName)
     const id = encodeURIComponent(themeId)
     return "image://themepreview/theme/" + o + "/" + encodeURIComponent(kind) + "/" + id
-           + "?r=" + String(libraryRevision)
+           + "?r=" + String(libraryRevision) + "&show=" + encodeURIComponent(showId)
 }

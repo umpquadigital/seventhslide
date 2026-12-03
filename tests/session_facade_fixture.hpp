@@ -70,6 +70,7 @@
 
 using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::SessionFacade;
+using seventhslide::app::ShowConsole;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ServiceItem;
 using seventhslide::model::Song;
@@ -119,7 +120,7 @@ inline QString add_text(SessionFacade& facade, const QString& text)
 /// The id of ``facade``'s first output (a new library's Main has a fresh one).
 inline QString first_output_id(const SessionFacade& facade)
 {
-    return QString::fromStdString(facade.session().outputs().front().id);
+    return QString::fromStdString(facade.library_show().session().outputs().front().id);
 }
 
 inline Song demo_song()
@@ -198,7 +199,7 @@ inline nlohmann::json song_theme_json_with_chip(nlohmann::json chip)
 /// A library Freeform with ``slides`` slides, each holding one text box.
 inline qint64 add_library_freeform(SessionFacade& facade, const std::string& name, int slides)
 {
-    auto doc = seventhslide::freeform::make_document(name, {facade.session().primary_output()->id});
+    auto doc = seventhslide::freeform::make_document(name, {facade.library_show().session().primary_output()->id});
     for (int i = 1; i < slides; ++i) {
         REQUIRE(seventhslide::freeform::insert_slide(doc, i).ok);
     }

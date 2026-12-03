@@ -2,7 +2,6 @@
 
 #include "store_problems.hpp"
 
-#include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/media/audio_levels.hpp>
 #include <seventhslide/model/output_config.hpp>
 
@@ -54,11 +53,11 @@ std::vector<std::string> output_ids(const audio::Routing& routing)
 
 } // namespace
 
-MixerController::MixerController(session::Session& session, OpenLibrary& library, QObject* parent)
+MixerController::MixerController(const session::Session& session, audio::Mixer& mixer,
+                                 QObject* parent)
     : QObject(parent)
     , session_(session)
-    , library_(library)
-    , engine_(std::make_unique<audio::AudioEngine>())
+    , mixer_(mixer)
     , stacks_(new MixerChannelModel(this))
     , outputs_(new MixerChannelModel(this))
     , save_timer_(new QTimer(this))
@@ -70,35 +69,34 @@ MixerController::MixerController(session::Session& session, OpenLibrary& library
     save_timer_->setSingleShot(true);
     save_timer_->setInterval(k_save_delay_ms);
     connect(save_timer_, &QTimer::timeout, this, [this]() { (void)save_now(); });
-    engine_->start_timer();
 }
 
 MixerController::~MixerController()
 {
     if (save_timer_->isActive()) {
         save_timer_->stop();
-        auto* store = store_for_library();
-        if (store != nullptr && !store->save(library_id_, mix_)) {
+        auto* store = kept_in();
+        if (store != nullptr && !store->save(key_, mix_)) {
             qWarning("SeventhSlide: could not save the Audio Mixer's levels to %s",
                      store->file().string().c_str());
         }
     }
-    engine_->stop();
 }
 
-library::AudioMixStore* MixerController::store_for_library() noexcept
+library::AudioMixStore* MixerController::kept_in() const noexcept
 {
-    return library_id_.empty() ? nullptr : library_.audio_mix_store();
+    return key_.empty() ? nullptr : store_;
 }
 
-void MixerController::open_library(std::string library_id)
+void MixerController::open(library::AudioMixStore* store, std::string key)
 {
     flush();
-    library_id_ = std::move(library_id);
-    auto* store = store_for_library();
+    store_ = store;
+    key_ = std::move(key);
+    store = kept_in();
     std::optional<library::LibraryMix> kept;
     if (store != nullptr) {
-        kept = store->load(library_id_);
+        kept = store->load(key_);
     }
     if (kept) {
         mix_ = std::move(*kept);
@@ -118,10 +116,11 @@ void MixerController::open_library(std::string library_id)
     sync();
 }
 
-void MixerController::close_library()
+void MixerController::close()
 {
     flush();
-    library_id_.clear();
+    store_ = nullptr;
+    key_.clear();
     mix_ = {};
     set_every_strip_ = true;
 }
@@ -182,10 +181,10 @@ void MixerController::sync()
         }
     }
 
-    // The engine keeps strips by id across libraries, and every library has a
-    // stack "main": every strip is set when a library opens, the defaults
-    // included, and a new one when it first appears.
-    auto& mixer = engine_->mixer();
+    // The mixer keeps strips by id across shows it has played, and every
+    // show has a stack "main": every strip is set when a show opens, the
+    // defaults included, and a new one when it first appears.
+    auto& mixer = mixer_;
     const auto before_outputs = output_ids(routing_);
     for (auto& row : stack_rows) {
         row.mix = mix_.stack(row.id);
@@ -212,7 +211,7 @@ void MixerController::sync()
 
 void MixerController::schedule_save()
 {
-    if (store_for_library() != nullptr) {
+    if (kept_in() != nullptr) {
         save_timer_->start();
     }
 }
@@ -227,11 +226,11 @@ void MixerController::flush()
 
 bool MixerController::save_now()
 {
-    auto* store = store_for_library();
+    auto* store = kept_in();
     if (store == nullptr) {
         return true;
     }
-    if (!store->save(library_id_, mix_)) {
+    if (!store->save(key_, mix_)) {
         if (const auto why = store_write_failure(
                 *store, tr("Could not save the Audio Mixer's levels to %1")
                             .arg(QString::fromStdString(store->file().string())))) {
@@ -264,7 +263,7 @@ QString MixerController::change_strip(const QString& kind, const QString& id, Ed
         return {};
     }
     (stack ? mix_.stacks : mix_.outputs)[key] = mix;
-    engine_->mixer().set_strip(*which, key, mix);
+    mixer_.set_strip(*which, key, mix);
     model->set_mix(key, mix);
     schedule_save();
     return {};
@@ -295,15 +294,6 @@ double MixerController::faderDb(double position) const
     return media::fader_db(position);
 }
 
-void MixerController::start_listen_device()
-{
-    if (engine_->start()) {
-        qInfo("SeventhSlide: Listen plays on %s", engine_->device_name().c_str());
-    } else {
-        qWarning("SeventhSlide: no sound device opened; the mixer runs on its timer");
-    }
-}
-
 void MixerController::setShownTab(const QString& tab)
 {
     const auto next = normalized_tab(tab);
@@ -322,7 +312,7 @@ double MixerController::meterPosition(double db) const
 
 audio::MeterReading MixerController::meter(audio::StripKind kind, std::string_view id) const
 {
-    return engine_->mixer().meter(kind, id);
+    return mixer_.meter(kind, id);
 }
 
 void MixerController::add_meter_view()

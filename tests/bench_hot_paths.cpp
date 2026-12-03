@@ -910,11 +910,11 @@ TEST_CASE("bench: remote", "[.bench]")
     }
     facade.library()->refresh_songs();
     const auto service = facade.library()->createService(QStringLiteral("Sunday"));
-    REQUIRE(facade.rundown()->openService(service));
+    REQUIRE(facade.library_show().rundown()->openService(service));
     for (qint64 id = 1; id <= 20; ++id) {
-        REQUIRE(facade.rundown()->addSong(id));
+        REQUIRE(facade.library_show().rundown()->addSong(id));
     }
-    REQUIRE(facade.live()->selectServiceItem(3));
+    REQUIRE(facade.library_show().live()->selectServiceItem(3));
 
     seventhslide::app::SessionRemoteBridge bridge(facade);
     seventhslide::remote::View view;
@@ -1300,7 +1300,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 20)});
 
-    const auto theme = facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
+    const auto theme = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
                            .front().toMap();
     const auto style = seventhslide::app::to_json(theme.value(QStringLiteral("style")));
     REQUIRE(facade.slideEdit()->openTheme(QStringLiteral("Main"), QStringLiteral("song"),
@@ -1320,16 +1320,16 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
         REQUIRE(cold.open_memory_database());
         cold.set_outputs({make_output("Main", 1920, 1080, 0, 20)});
         report("first preview after opening the designer (one-off)", ms_per_call(1, [&] {
-                   cold.themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
+                   cold.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
                                                 QStringLiteral("song"), style, QString());
-                   REQUIRE(!cold.themes()->render_draft_preview(QSize(960, 540)).isNull());
+                   REQUIRE(!cold.library_show().themes()->render_draft_preview(QSize(960, 540)).isNull());
                }));
     }
 
     // Warm the measurer the way an open designer already is.
-    facade.themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
+    facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
                                    QStringLiteral("song"), style, QString());
-    (void)facade.themes()->render_draft_preview(QSize(960, 540));
+    (void)facade.library_show().themes()->render_draft_preview(QSize(960, 540));
 
     edit->beginGesture();
     double x = 100;
@@ -1344,13 +1344,13 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     edit->endGesture();
 
     report("live-preview tick: updateThemeDraftPreview", ms_per_call(50, [&] {
-               facade.themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
+               facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
                                               QStringLiteral("song"), style, QString());
            }));
     report("  + render_theme_draft_preview (the raster QML asks for)", ms_per_call(50, [&] {
-               facade.themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
+               facade.library_show().themes()->update_draft_preview(QStringLiteral("Main"), QStringLiteral("song"),
                                               QStringLiteral("song"), style, QString());
-               REQUIRE(!facade.themes()->render_draft_preview(QSize(960, 540)).isNull());
+               REQUIRE(!facade.library_show().themes()->render_draft_preview(QSize(960, 540)).isNull());
            }));
 }
 
@@ -1582,20 +1582,20 @@ TEST_CASE("bench: theme edits", "[.bench]")
                        make_output("Stage", 1920, 1080, 3, 60),
                        make_output("Lower Third", 1920, 240, 0, 60)});
 
-    const auto themes = facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE(!themes.isEmpty());
     const auto id = themes.front().toMap().value(QStringLiteral("id")).toString();
 
     std::printf("\ntheme edits (3 outputs, 60 text themes each)\n");
     int n = 0;
     report("updateTheme() (persist + rebuild)", ms_per_call(20, [&] {
-               const auto err = facade.themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
+               const auto err = facade.library_show().themes()->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
                                                    id, QStringLiteral("Renamed %1").arg(++n),
                                                    nlohmann::json::object(), QString(), false);
                REQUIRE(err.isEmpty());
            }));
     report("listThemes()",
-           ms_per_call(50, [&] { (void)facade.themes()->list(QStringLiteral("Main"),
+           ms_per_call(50, [&] { (void)facade.library_show().themes()->list(QStringLiteral("Main"),
                                                          QStringLiteral("song")); }));
 }
 
@@ -1607,9 +1607,9 @@ TEST_CASE("bench: previews", "[.bench]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_output("Main", 1920, 1080, 0, 30)});
-    facade.live()->play_song(long_song());
+    facade.library_show().live()->play_song(long_song());
 
-    const auto themes = facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE(!themes.isEmpty());
     const QSize tile(320, 180);
     std::printf("\npreviews (320x180)\n");
@@ -1617,17 +1617,17 @@ TEST_CASE("bench: previews", "[.bench]")
     int i = 0;
     report("theme preview, cold (distinct theme)", ms_per_call(themes.size(), [&] {
                const auto id = themes.at(i++).toMap().value(QStringLiteral("id")).toString();
-               (void)facade.themes()->render_preview(
+               (void)facade.library_show().themes()->render_preview(
                    QStringLiteral("theme/Main/song/") + id + QStringLiteral("?c=song"), tile);
            }));
     const auto first = themes.front().toMap().value(QStringLiteral("id")).toString();
     report("theme preview, cached", ms_per_call(200, [&] {
-               (void)facade.themes()->render_preview(
+               (void)facade.library_show().themes()->render_preview(
                    QStringLiteral("theme/Main/song/") + first + QStringLiteral("?c=song"), tile);
            }));
-    REQUIRE_FALSE(facade.outputPreviews()->render_output_preview(QStringLiteral("out-Main"), tile).isNull());
+    REQUIRE_FALSE(facade.library_show().outputPreviews()->render_output_preview(QStringLiteral("out-Main"), tile).isNull());
     report("output preview (live slide)", ms_per_call(200, [&] {
-               (void)facade.outputPreviews()->render_output_preview(QStringLiteral("out-Main"), tile);
+               (void)facade.library_show().outputPreviews()->render_output_preview(QStringLiteral("out-Main"), tile);
            }));
 }
 

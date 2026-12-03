@@ -1,6 +1,7 @@
 #include "output_preview_item.hpp"
 
-#include "session_facade.hpp"
+#include "output_preview_controller.hpp"
+#include "show_console.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/presenter_view.hpp>
@@ -8,7 +9,7 @@
 namespace seventhslide::app {
 
 OutputPreviewItem::OutputPreviewItem(QQuickItem* parent)
-    : SessionBoundItem(parent)
+    : ShowBoundItem(parent)
     , view_(new render::PresenterView(this))
 {
     setClip(true);
@@ -31,23 +32,24 @@ void OutputPreviewItem::setOutputId(const QString& id)
     attach();
 }
 
-void OutputPreviewItem::connect_session(SessionFacade& session)
+void OutputPreviewItem::connect_show(ShowConsole& show)
 {
-    keep(connect(session.outputPreviews(), &OutputPreviewController::outputHostChanged, this,
+    keep(connect(show.outputPreviews(), &OutputPreviewController::outputHostChanged, this,
                  &OutputPreviewItem::attach));
 }
 
 void OutputPreviewItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry)
 {
-    SessionBoundItem::geometryChange(newGeometry, oldGeometry);
+    ShowBoundItem::geometryChange(newGeometry, oldGeometry);
     view_->setSize(newGeometry.size());
 }
 
 void OutputPreviewItem::attach()
 {
     detach();
-    SessionFacade* facade = session();
-    render::OutputWindowHost* host = facade != nullptr ? facade->outputPreviews()->output_host() : nullptr;
+    ShowConsole* console = show();
+    render::OutputWindowHost* host =
+        console != nullptr ? console->outputPreviews()->output_host() : nullptr;
     if (host == nullptr || output_id_.isEmpty()) {
         return;
     }

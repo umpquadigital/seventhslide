@@ -11,11 +11,12 @@ Item {
     z: Style.pickerZ
     focus: open
 
-    required property SessionFacade session
+    /// The show whose outputs' themes it shows.
+    required property ShowConsole show
 
     property bool open: false
     property string outputName: ""
-    property string kind: "song" // one of session.themes.kinds
+    property string kind: "song" // one of show.themes.kinds
     property string selectedId: ""
     /// The tiles that lead the gallery for no theme of its own, each
     /// ``{id, label, icon, caption}`` (ThemeGalleryView.inheritTiles): what a
@@ -33,8 +34,8 @@ Item {
         root.kind = String(themeKind || "")
         root.selectedId = String(currentId || "")
         root.resetBrowse()
-        root.defaults = (root.session && root.outputName.length)
-                        ? (root.session.themes.categoryDefaults(root.outputName) || {})
+        root.defaults = (root.show && root.outputName.length)
+                        ? (root.show.themes.categoryDefaults(root.outputName) || {})
                         : ({})
         root.galleryRevision += 1
         root.open = true
@@ -58,10 +59,10 @@ Item {
     // ``themes.list`` is a method, so a binding that called it directly would
     // never re-run; naming the revisions here makes it track them.
     readonly property var themes: (
-        (root.session ? root.session.themes.libraryRevision : 0),
+        (root.show ? root.show.themes.libraryRevision : 0),
         root.galleryRevision,
-        ((root.session && root.outputName.length)
-         ? (root.session.themes.list(root.outputName, root.kind) || [])
+        ((root.show && root.outputName.length)
+         ? (root.show.themes.list(root.outputName, root.kind) || [])
          : [])
     )
 
@@ -115,7 +116,7 @@ Item {
         ThemeGalleryView {
             id: gallery
             anchors.fill: parent
-            session: root.session
+            show: root.show
             themes: root.themes
             defaults: root.defaults
             outputName: root.outputName

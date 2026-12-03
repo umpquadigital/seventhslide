@@ -665,7 +665,7 @@ LibraryTab {
         }
         if (kind === "folder") {
             if (shiftHeld && root.isImage && root.session) {
-                root.session.live.playImageFolder(entryId, 0)
+                root.show.live.playImageFolder(entryId, 0)
                 return
             }
             root.enterFolder(entryId)
@@ -674,16 +674,16 @@ LibraryTab {
         if (kind === "file") {
             const live = !!shiftHeld
             if (root.isFreeform && entryId >= 0)
-                root.session.live.playFreeform(entryId, live)
+                root.show.live.playFreeform(entryId, live)
             else if (root.isWeb && entryId >= 0)
-                root.session.live.playWebPage(entryId, live)
+                root.show.live.playWebPage(entryId, live)
             else if (filename && filename.length) {
                 if (root.isImage)
-                    root.session.live.playImage(filename, live)
+                    root.show.live.playImage(filename, live)
                 else if (root.isVideo)
-                    root.session.live.playVideo(filename, false, live)
+                    root.show.live.playVideo(filename, false, live)
                 else if (root.isAudio)
-                    root.session.live.playAudio(filename, false, live)
+                    root.show.live.playAudio(filename, false, live)
             }
         }
     }
@@ -969,11 +969,11 @@ LibraryTab {
     /// or a stack's tab. Clicks and in-library reorders must not flash a
     /// service ghost.
     function hoverServiceAddFrom(mapItem, mx, my, label) {
-        if (!root.serviceHost || !root.session)
+        if (!root.serviceHost || !root.show)
             return false
         // Where first, then what: the payload walks every row.
         const overStack = root.serviceHost.stackTabAt(mapItem, mx, my).length > 0
-        const at = !overStack && root.session.openServiceId >= 0
+        const at = !overStack && root.show.rundown.serviceId >= 0
                  ? root.serviceHost.serviceDropIndexAt(mapItem, mx, my) : -1
         const payload = overStack || at >= 0 ? root.serviceAddPayload() : null
         if (!payload || (overStack && !root.serviceHost.stackSendable(payload))) {

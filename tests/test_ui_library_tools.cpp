@@ -65,7 +65,7 @@ namespace {
 QStringList rundown_titles(SessionFacade& facade)
 {
     QStringList out;
-    auto* m = facade.rundown()->items();
+    auto* m = facade.library_show().rundown()->items();
     for (int r = 0; r < m->rowCount(); ++r) {
         out.push_back(m->data(m->index(r, 0), seventhslide::app::ServiceItemModel::TitleRole)
                           .toString());
@@ -144,7 +144,7 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 2)), k_ctrl);
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.rundown()->items()->rowCount();
+    const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
     const QStringList titles = rundown_titles(facade);
     REQUIRE(titles.size() == before + 2);
@@ -308,9 +308,9 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     click(w, centre_of(row_of(list, 3)), k_ctrl);
     CHECK(active_tab(panel)->property("addItemCount").toInt() == 2);
     CHECK_FALSE(panel->property("canConvert").toBool());
-    const int before = facade.rundown()->items()->rowCount();
+    const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    CHECK(facade.rundown()->items()->rowCount() == before + 2);
+    CHECK(facade.library_show().rundown()->items()->rowCount() == before + 2);
 
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 1)), k_shift);
@@ -620,7 +620,7 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
 
     click(w, centre_of(row_of(list, 0)));
     click(w, centre_of(row_of(list, 1)), k_ctrl);
-    const int before = facade.rundown()->items()->rowCount();
+    const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
     const QStringList titles = rundown_titles(facade);
     REQUIRE(titles.size() > before);
@@ -732,13 +732,13 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
 
     // The Service button adds the file as an audio item.
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.rundown()->items()->rowCount();
+    const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
-    REQUIRE(facade.rundown()->items()->rowCount() == before + 1);
-    const auto added = facade.rundown()->items()->index(before, 0);
-    CHECK(facade.rundown()->items()->data(added, seventhslide::app::ServiceItemModel::TitleRole).toString()
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == before + 1);
+    const auto added = facade.library_show().rundown()->items()->index(before, 0);
+    CHECK(facade.library_show().rundown()->items()->data(added, seventhslide::app::ServiceItemModel::TitleRole).toString()
           == QStringLiteral("hymn.mp3"));
-    CHECK(facade.rundown()->items()->data(added, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
+    CHECK(facade.library_show().rundown()->items()->data(added, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
           == QStringLiteral("audio"));
 
     // Opening a file plays it on the audio stack, sound only.
@@ -747,10 +747,10 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
                                       Q_ARG(QVariant, QStringLiteral("hymn.mp3")),
                                       Q_ARG(QVariant, false)));
     QTest::qWait(10);
-    CHECK(facade.session().focused_stack().program.audio_mode_active());
-    CHECK(facade.session().focused_stack().program.playback().filename == "hymn.mp3");
-    CHECK(facade.program()->mediaTransport());
-    CHECK_FALSE(facade.program()->videoMode());
+    CHECK(facade.library_show().session().focused_stack().program.audio_mode_active());
+    CHECK(facade.library_show().session().focused_stack().program.playback().filename == "hymn.mp3");
+    CHECK(facade.library_show().program()->mediaTransport());
+    CHECK_FALSE(facade.library_show().program()->videoMode());
 
     // A file a service plays cannot be deleted; one that none plays can.
     QVariant refusal;
@@ -963,7 +963,7 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     namespace ex = seventhslide::exchange;
     ex::BundleSource source;
     std::vector<std::string> ids;
-    for (const auto& oc : facade.session().outputs()) {
+    for (const auto& oc : facade.library_show().session().outputs()) {
         source.outputs.push_back({oc.id, oc.name, seventhslide::model::output_canvas(oc)});
         ids.push_back(oc.id);
     }
@@ -1516,7 +1516,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     // service under its name.
     REQUIRE(panel->property("canEdit").toBool());
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.rundown()->items()->rowCount();
+    const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("Countdown"));
@@ -1638,11 +1638,11 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                                       Q_ARG(QVariant, QVariant(id)), Q_ARG(QVariant, QString()),
                                       Q_ARG(QVariant, false)));
     QTest::qWait(20);
-    REQUIRE(facade.program()->webMode());
+    REQUIRE(facade.library_show().program()->webMode());
     // One renderer for the outputs (the thumbnails have their own).
-    REQUIRE(facade.web_sources()->count() == 1);
+    REQUIRE(facade.library_show().web_sources()->count() == 1);
     auto* live_page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
-        facade.web_sources()->renderer(facade.program()->webSource().toStdString()));
+        facade.library_show().web_sources()->renderer(facade.library_show().program()->webSource().toStdString()));
     REQUIRE(live_page != nullptr);
     QObject* content = ui.window();
     auto* preview = seventhslide::test::program_well(content)->findChild<QQuickItem*>(QStringLiteral("liveWebPreview"));
@@ -1796,7 +1796,7 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     CHECK(std::ranges::any_of(inputs, [](const auto& in) {
         return in.type == QEvent::KeyPress && in.key == Qt::Key_B;
     }));
-    CHECK_FALSE(facade.live()->global_blank());
+    CHECK_FALSE(facade.library_show().live()->global_blank());
 
     // The pointer passing over the page, and leaving the view, it hears.
     inputs.clear();
@@ -1889,10 +1889,10 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     auto* w = ui.window();
     w->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(w));
-    REQUIRE(facade.live()->playWebPage(countdown));
+    REQUIRE(facade.library_show().live()->playWebPage(countdown));
     QTest::qWait(20);
     auto* live_page = dynamic_cast<seventhslide::test::FakeWebRenderer*>(
-        facade.web_sources()->renderer(facade.program()->webSource().toStdString()));
+        facade.library_show().web_sources()->renderer(facade.library_show().program()->webSource().toStdString()));
     REQUIRE(live_page != nullptr);
     auto* address = seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("webAddress"));
     REQUIRE(address != nullptr);
@@ -1926,8 +1926,8 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
                             c.isUpper() ? Qt::ShiftModifier : Qt::NoModifier);
         }
     };
-    const auto stack = facade.stacks()->focusedStackId();
-    const auto& session = facade.session();
+    const auto stack = facade.library_show().stacks()->focusedStackId();
+    const auto& session = facade.library_show().session();
 
     // The first click takes the whole address, so what is typed replaces it,
     // and the keys typed are the bar's, not the app's shortcuts: an output's
@@ -1939,8 +1939,8 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
           == QStringLiteral("https://example.com/countdown"));
     type_text(QStringLiteral("example.org/1bfBF"));
     CHECK(text() == QStringLiteral("example.org/1bfBF"));
-    CHECK_FALSE(facade.live()->global_blank());
-    CHECK_FALSE(facade.live()->global_freeze());
+    CHECK_FALSE(facade.library_show().live()->global_blank());
+    CHECK_FALSE(facade.library_show().live()->global_freeze());
     CHECK_FALSE(session.stack_is_blank(stack.toStdString()));
     CHECK_FALSE(session.stack_is_frozen(stack.toStdString()));
     for (const auto key : {Qt::Key_Up, Qt::Key_Down, Qt::Key_PageUp, Qt::Key_PageDown}) {
@@ -1952,8 +1952,8 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     // The page moving on meanwhile, or the stack blanked from elsewhere,
     // leaves what is typed.
     live_page->follow(QUrl(QStringLiteral("https://example.com/elsewhere")));
-    REQUIRE(facade.stacks()->toggleStackBlank(stack));
-    REQUIRE(facade.stacks()->toggleStackBlank(stack));
+    REQUIRE(facade.library_show().stacks()->toggleStackBlank(stack));
+    REQUIRE(facade.library_show().stacks()->toggleStackBlank(stack));
     QTest::qWait(10);
     CHECK(text() == QStringLiteral("example.org/1bfBF"));
 
@@ -2032,9 +2032,9 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     CHECK(live_page->reloads_ == 1);
     CHECK_FALSE(address->hasActiveFocus());
     QTest::keyClick(w, Qt::Key_B);
-    CHECK(facade.live()->global_blank());
+    CHECK(facade.library_show().live()->global_blank());
     QTest::keyClick(w, Qt::Key_B);
-    CHECK_FALSE(facade.live()->global_blank());
+    CHECK_FALSE(facade.library_show().live()->global_blank());
     CHECK(text() == QStringLiteral("https://example.com/countdown"));
 
     // Another page going live drops what was typed for this one, so Enter
@@ -2042,7 +2042,7 @@ TEST_CASE("The controller's address bar sends the live page where it is typed",
     click(w, centre_of(address));
     REQUIRE(address->hasActiveFocus());
     type_text(QStringLiteral("example.org"));
-    REQUIRE(facade.live()->playWebPage(welcome));
+    REQUIRE(facade.library_show().live()->playWebPage(welcome));
     QTest::qWait(20);
     CHECK_FALSE(address->hasActiveFocus());
     CHECK(text() == QStringLiteral("https://example.com/welcome"));
@@ -2065,23 +2065,23 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     };
     const auto live_id = save(QStringLiteral("example.com/live"));
     const auto cued_id = save(QStringLiteral("example.com/cued"));
-    const auto stack = facade.stacks()->focusedStackId();
-    REQUIRE(facade.stacks()->setStackPreview(stack, true).isEmpty());
+    const auto stack = facade.library_show().stacks()->focusedStackId();
+    REQUIRE(facade.library_show().stacks()->setStackPreview(stack, true).isEmpty());
 
     OperatorUi ui(facade);
     QTest::qWait(50);
     auto* w = ui.window();
     w->requestActivate();
     REQUIRE(QTest::qWaitForWindowActive(w));
-    REQUIRE(facade.live()->playWebPage(live_id, /*live=*/true));
-    REQUIRE(facade.live()->playWebPage(cued_id));
+    REQUIRE(facade.library_show().live()->playWebPage(live_id, /*live=*/true));
+    REQUIRE(facade.library_show().live()->playWebPage(cued_id));
     QTest::qWait(20);
     const auto page_of = [&](const seventhslide::app::SideView* view) {
         return dynamic_cast<seventhslide::test::FakeWebRenderer*>(
-            facade.web_sources()->renderer(view->webSource().toStdString()));
+            facade.library_show().web_sources()->renderer(view->webSource().toStdString()));
     };
-    auto* live_page = page_of(facade.program());
-    auto* cued_page = page_of(facade.preview());
+    auto* live_page = page_of(facade.library_show().program());
+    auto* cued_page = page_of(facade.library_show().preview());
     REQUIRE(live_page != nullptr);
     REQUIRE(cued_page != nullptr);
     REQUIRE(live_page != cued_page);
@@ -2157,7 +2157,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     click(w, centre_of(row_of(list, 0)));
     CHECK(tab->property("selectedName").toString() == QStringLiteral("STAGE (Camera 1)"));
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.rundown()->items()->rowCount();
+    const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("STAGE (Camera 1)"));
@@ -2178,7 +2178,7 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     seventhslide::test::drag(ui.window(), centre_of(row_of(list, 1)), centre_of(service));
     REQUIRE(rundown_titles(facade).size() == before + 4);
     CHECK(rundown_titles(facade).contains(QStringLiteral("STAGE (Camera 2)")));
-    CHECK_FALSE(facade.program()->liveSourceMode());  // dragged, not played
+    CHECK_FALSE(facade.library_show().program()->liveSourceMode());  // dragged, not played
 
     // A double-click shows it live; the Controller shows its picture. The
     // rows stay the rows they were (the list is not made again, which would
@@ -2186,8 +2186,8 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     const QPointer<QQuickItem> first_row = row_of(list, 0);
     QTest::mouseDClick(w, Qt::LeftButton, {}, centre_of(row_of(list, 1)));
     QTest::qWait(20);
-    REQUIRE(facade.program()->liveSourceMode());
-    CHECK(facade.session().focused_stack().program.scene_extras().live.value().name == "STAGE (Camera 2)");
+    REQUIRE(facade.library_show().program()->liveSourceMode());
+    CHECK(facade.library_show().session().focused_stack().program.scene_extras().live.value().name == "STAGE (Camera 2)");
     // Each row's dot says its picture came; each has its thumbnail.
     QTest::qWait(10);
     auto* dot1 = row_of(list, 0)->findChild<QQuickItem*>(QStringLiteral("signalDot"));
@@ -2226,13 +2226,13 @@ TEST_CASE("Library toolbar on Live: sources found are played and put in the serv
     QTest::qWait(10);
     CHECK(list->property("count").toInt() == 2);
     // One receiver for the outputs (the tab's thumbnails have their own).
-    REQUIRE(facade.live_sources()->count() == 1);
+    REQUIRE(facade.library_show().live_sources()->count() == 1);
     auto* preview = seventhslide::test::program_well(w)->findChild<QQuickItem*>(QStringLiteral("liveSourcePreview"));
     REQUIRE(preview != nullptr);
     CHECK(preview->isVisible());
     // Its picture from the start (the receiver had one when it was made).
-    CHECK(facade.live_sources()->frames().size() == 1);
-    CHECK(facade.program()->liveSourceProblem().isEmpty());
+    CHECK(facade.library_show().live_sources()->frames().size() == 1);
+    CHECK(facade.library_show().program()->liveSourceProblem().isEmpty());
     CHECK(ui.warnings().empty());
 }
 
@@ -2281,7 +2281,7 @@ TEST_CASE("Library toolbar on Live: a source that is no longer found leaves the 
           == QVariantList{QStringLiteral("ndi:STAGE (Camera 1)")});
     CHECK(tab->property("selectedName").toString() == QStringLiteral("STAGE (Camera 1)"));
     REQUIRE(panel->property("canAdd").toBool());
-    const int before = facade.rundown()->items()->rowCount();
+    const int before = facade.library_show().rundown()->items()->rowCount();
     call(panel, "toolAdd");
     REQUIRE(rundown_titles(facade).size() == before + 1);
     CHECK(rundown_titles(facade).last() == QStringLiteral("STAGE (Camera 1)"));

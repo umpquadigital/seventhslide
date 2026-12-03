@@ -13,7 +13,8 @@ import "../js/ThemeMap.js" as ThemeMap
 QtObject {
     id: editor
 
-    required property SessionFacade session
+    /// The show whose outputs' themes it shows.
+    required property ShowConsole show
     /// The picker a slot opens.
     required property ThemePickerDialog picker
     /// Whose map it is: "service", or a content kind ("song" for a song's
@@ -37,8 +38,8 @@ QtObject {
 
     /// The slots each output shows, grouped by category:
     /// [{category, label, slots: [{category, field, kind, label}]}].
-    readonly property var slotGroups: editor.session
-                                      ? editor.session.themes.pickSlots(editor.scope) : []
+    readonly property var slotGroups: editor.show
+                                      ? editor.show.themes.pickSlots(editor.scope) : []
 
     /// A slot changed the map.
     signal edited()
@@ -83,9 +84,9 @@ QtObject {
         const id = String(themeId || "")
         // libraryRevision is read as a value, so renames, replacements and
         // deletions are followed.
-        if (!id.length || !editor.session || editor.session.themes.libraryRevision < 0)
+        if (!id.length || !editor.show || editor.show.themes.libraryRevision < 0)
             return null
-        const themes = editor.session.themes.list(outputName, kind) || []
+        const themes = editor.show.themes.list(outputName, kind) || []
         for (let i = 0; i < themes.length; ++i) {
             if (String(themes[i].id || "") === id)
                 return themes[i]
@@ -110,10 +111,10 @@ QtObject {
     }
 
     function thumbUrl(outputName, kind, themeId) {
-        if (!editor.session)
+        if (!editor.show)
             return ""
-        return ThemeMap.thumbUrl(outputName, kind, themeId,
-                                 editor.session.themes.libraryRevision)
+        return ThemeMap.thumbUrl(editor.show.id, outputName, kind, themeId,
+                                 editor.show.themes.libraryRevision)
     }
 
     /// Open the picker for one of ``outputId``'s slots (a ``slotGroups`` slot).

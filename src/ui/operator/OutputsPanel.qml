@@ -17,16 +17,20 @@ Rectangle {
     id: root
     color: Style.panelBg
 
-    required property SessionFacade session
+    /// The show whose outputs it shows.
+    required property ShowConsole show
     /// The card whose number was just pressed, waiting for B or F; -1 for none.
     property int armedIndex: -1
     /// A press in the panel: the window ends a search being typed elsewhere.
     signal interacted()
+    /// Whether a card offers its output's settings: the Output window edits
+    /// the library show's outputs, so another show's cards offer none.
+    property bool outputSettingsOffered: true
     /// Output ``name``'s gear: open its settings.
     signal outputSettingsRequested(string name)
 
     function outputNameAt(i) {
-        const m = root.session ? root.session.outputsOn : null
+        const m = root.show ? root.show.outputsOn : null
         if (!m || i < 0 || i >= outputList.count)
             return ""
         return m.data(m.index(i, 0), OutputListModel.NameRole) || ""
@@ -39,20 +43,20 @@ Rectangle {
         outputList.dropInsertIndex = -1
         outputList.hideDragGhost()
         const to = Reorder.landing(from, insertBefore, outputList.count)
-        if (!root.session || to < 0)
+        if (!root.show || to < 0)
             return
         const shown = []
         for (let i = 0; i < outputList.count; ++i)
             shown.push(root.outputNameAt(i))
         const moved = Reorder.moved(shown, from, to)
         // The cards are the outputs on; those off keep their places among them.
-        const all = root.session.outputs
+        const all = root.show.outputs
         const names = []
         for (let i = 0, next = 0; i < all.rowCount(); ++i) {
             const name = all.data(all.index(i, 0), OutputListModel.NameRole)
             names.push(shown.indexOf(name) >= 0 ? moved[next++] : name)
         }
-        root.session.outputSettings.reorderOutputs(names)
+        root.show.outputSettings.reorderOutputs(names)
     }
 
     ColumnLayout {
@@ -70,7 +74,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: root.session ? root.session.outputsOn : null
+            model: root.show ? root.show.outputsOn : null
             spacing: 8
             interactive: !outputList.dragActive
             boundsBehavior: Flickable.StopAtBounds
@@ -320,15 +324,16 @@ Rectangle {
                             PreviewCtrlBtn {
                                 icon: "freeze"
                                 active: cardShell.isFrozen
-                                onClicked: root.session.live.toggleOutputFreeze(cardShell.outputId)
+                                onClicked: root.show.live.toggleOutputFreeze(cardShell.outputId)
                             }
                             PreviewCtrlBtn {
                                 icon: "blank"
                                 active: cardShell.isBlank
-                                onClicked: root.session.live.toggleOutputBlank(cardShell.outputId)
+                                onClicked: root.show.live.toggleOutputBlank(cardShell.outputId)
                             }
                             PreviewCtrlBtn {
                                 icon: "settings"
+                                visible: root.outputSettingsOffered
                                 active: false
                                 onClicked: root.outputSettingsRequested(cardShell.name)
                             }
@@ -355,7 +360,7 @@ Rectangle {
                             width: cardShell.previewW
                             height: cardShell.previewH
                             outputId: cardShell.outputId
-                            session: root.session
+                            show: root.show
                         }
                     }
                     }
@@ -454,7 +459,7 @@ Rectangle {
     }
 
     Component.onCompleted: {
-        if (root.session)
-            root.session.destinations.refreshDisplays()
+        if (root.show)
+            root.show.destinations.refreshDisplays()
     }
 }

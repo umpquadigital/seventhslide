@@ -51,7 +51,7 @@ WellPane {
             // side by side (ThemeMapEditor.slotGroups).
             Repeater {
                 id: screenRepeater
-                model: screensPane.dialog.session ? screensPane.dialog.session.outputs : null
+                model: screensPane.dialog.show ? screensPane.dialog.show.outputs : null
                 delegate: ScreenThemeSlots {
                     id: screen
                     required property string name

@@ -10,6 +10,8 @@ AppDialog {
     id: root
 
     required property SessionFacade session
+    /// The library show: what is exported is drawn for its outputs.
+    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
     /// What the ZIP file is named for (a song's title, "Songs").
     property string fileTitle: ""
     /// The output whose slides are exported; "" for every output. Kept from
@@ -41,7 +43,7 @@ AppDialog {
         label: qsTr("Slides as shown on")
         hint: qsTr("Each slide is a PNG image the size of its output.")
         OutputPickField {
-            outputs: root.session ? root.session.outputs : null
+            outputs: root.libraryShow ? root.libraryShow.outputs : null
             value: root.outputId
             onPicked: function (value) { root.outputId = value }
         }

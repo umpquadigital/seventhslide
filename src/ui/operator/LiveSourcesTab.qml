@@ -90,7 +90,7 @@ LibraryTab {
     function play(key, live) {
         const source = root.sourceOf(key)
         if (root.session && source)
-            root.session.live.playLiveSource(source.kind, root.callName(source), !!live)
+            root.show.live.playLiveSource(source.kind, root.callName(source), !!live)
     }
 
     /// The selected sources, in the list's order, as the service takes them.

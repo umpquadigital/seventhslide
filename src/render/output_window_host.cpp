@@ -18,9 +18,17 @@
 namespace seventhslide::render {
 
 OutputWindowHost::OutputWindowHost(QObject* parent)
-    : QObject(parent)
+    : OutputWindowHost(Kind::Audience, parent)
 {
-    if (auto* app = qobject_cast<QGuiApplication*>(QGuiApplication::instance())) {
+}
+
+OutputWindowHost::OutputWindowHost(Kind kind, QObject* parent)
+    : QObject(parent)
+    , kind_(kind)
+{
+    // One with no windows has no screens to follow and none to close.
+    auto* app = qobject_cast<QGuiApplication*>(QGuiApplication::instance());
+    if (app != nullptr && !preview_only()) {
         connect(app, &QGuiApplication::screenAdded, this, &OutputWindowHost::on_screen_added);
         connect(app, &QGuiApplication::screenRemoved, this, &OutputWindowHost::on_screen_removed);
         for (QScreen* screen : QGuiApplication::screens()) {
@@ -83,6 +91,10 @@ void OutputWindowHost::disable_others_on_target(DestinationKind kind,
 
 QString OutputWindowHost::add_destination(const QString& output_id, const QString& type)
 {
+    if (preview_only()) {
+        last_error_ = QStringLiteral("This show's outputs are previewed only");
+        return {};
+    }
     const auto kind = destination_kind_from_name(type);
     if (output_id.isEmpty() || !kind || !destination_kind_available(*kind)) {
         return {};
@@ -799,7 +811,7 @@ void OutputWindowHost::replace_destinations(const nlohmann::json& records)
     // Too late to save: the owner has another library open by now (it calls
     // flush_edits before closing the last).
     place_save_.stop();
-    registry_.replace(records);
+    registry_.replace(preview_only() ? nlohmann::json::array() : records);
     closed_.clear();
     sync_display_sounds();
     emit changed();

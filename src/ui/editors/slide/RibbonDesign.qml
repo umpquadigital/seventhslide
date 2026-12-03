@@ -7,11 +7,11 @@ import SeventhSlide
 Row {
     id: tab
     required property SlideEditState dialog
-    readonly property SessionFacade session: tab.dialog.session
+    readonly property ShowConsole show: tab.dialog.show
     readonly property var bg: tab.dialog.edit ? tab.dialog.edit.slides.background : ({})
-    readonly property bool assetCopying: !!(tab.session && tab.session.themes.copyingAsset)
-    readonly property int assetCopyPercent: tab.session
-        ? Math.round(tab.session.themes.assetCopyProgress * 100) : 0
+    readonly property bool assetCopying: !!(tab.show && tab.show.themes.copyingAsset)
+    readonly property int assetCopyPercent: tab.show
+        ? Math.round(tab.show.themes.assetCopyProgress * 100) : 0
     spacing: 0
     height: parent ? parent.height : implicitHeight
 

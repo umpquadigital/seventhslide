@@ -8,7 +8,8 @@ import "../js/Stacks.js" as Stacks
 // picking one does is the caller's (``picked``); the menu closes itself.
 AppMenu {
     id: menu
-    required property SessionFacade session
+    /// The show whose stacks it offers.
+    required property ShowConsole show
     /// The stack chosen; "" for the type default.
     property string chosenId: ""
     /// Rows chosen differently (a mixed selection): none is marked.
@@ -33,7 +34,7 @@ AppMenu {
     }
     MenuRule {}
     Repeater {
-        model: menu.session ? menu.session.stacks.all : []
+        model: menu.show ? menu.show.stacks.all : []
         delegate: StackMenuRow {
             id: stackRow
             required property var modelData
