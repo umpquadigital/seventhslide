@@ -100,7 +100,7 @@ try {
 
 QString RundownController::closeService()
 try {
-    if (!session_.service_id()) {
+    if (!service_id()) {
         return refusal::no_service_open();
     }
     open_rundown(std::nullopt, nullptr);
@@ -111,29 +111,33 @@ try {
 
 void RundownController::service_changed(std::int64_t service_id)
 {
-    if (session_.service_id() != service_id) {
+    if (this->service_id() == service_id) {
+        follow_header();
+    }
+}
+
+void RundownController::follow_header()
+{
+    const auto header = rows_ ? rows_->header() : std::nullopt;
+    if (!header) {
         return;
     }
-    const auto svc = library_.service(service_id);
-    if (!svc) {
-        return;
+    set_name(QString::fromStdString(header->name));
+    if (header->audio_fades != applied_audio_fades_) {
+        applied_audio_fades_ = header->audio_fades;
+        session_.set_service_audio_fades(header->audio_fades);
     }
-    set_name(QString::fromStdString(svc->name));
-    if (svc->audio_fades != applied_audio_fades_) {
-        applied_audio_fades_ = svc->audio_fades;
-        session_.set_service_audio_fades(svc->audio_fades);
-    }
-    if (svc->theme_map != applied_theme_map_) {
-        applied_theme_map_ = svc->theme_map;
+    if (header->theme_map != applied_theme_map_) {
+        applied_theme_map_ = header->theme_map;
         // Live slides pick up the new picks in place.
-        session_.set_service_themes(theme::service_themes_from_json(svc->theme_map));
+        session_.set_service_themes(theme::service_themes_from_json(header->theme_map));
         emit liveChanged(true);
     }
 }
 
 void RundownController::service_deleted(std::int64_t service_id)
 {
-    if (session_.service_id() == service_id) {
+    if (this->service_id() == service_id) {
         open_rundown(std::nullopt, nullptr);
     }
 }
@@ -141,6 +145,7 @@ void RundownController::service_deleted(std::int64_t service_id)
 void RundownController::clear()
 {
     rows_.reset();
+    schedule_ = false;
     applied_theme_map_ = nlohmann::json::object();
     applied_audio_fades_ = nlohmann::json::object();
     session_.open_service(std::nullopt, {}, {});
@@ -148,26 +153,27 @@ void RundownController::clear()
     emit serviceOpened();
 }
 
-void RundownController::open_rundown(std::optional<std::int64_t> service_id,
+void RundownController::open_rundown(std::optional<std::int64_t> id,
                                      std::unique_ptr<IRundownRows> rows)
 {
-    if (!service_id) {
+    if (!id) {
         rows.reset();
     }
     auto items = rows ? rows->list() : std::vector<model::ServiceItem>{};
+    const auto header = rows ? rows->header() : std::nullopt;
     rows_ = std::move(rows);
-    const auto svc = service_id ? library_.service(*service_id) : std::nullopt;
-    applied_theme_map_ = svc ? svc->theme_map : nlohmann::json::object();
-    applied_audio_fades_ = svc ? svc->audio_fades : nlohmann::json::object();
-    session_.open_service(service_id, theme::service_themes_from_json(applied_theme_map_),
+    schedule_ = header && header->schedule;
+    applied_theme_map_ = header ? header->theme_map : nlohmann::json::object();
+    applied_audio_fades_ = header ? header->audio_fades : nlohmann::json::object();
+    session_.open_service(id, theme::service_themes_from_json(applied_theme_map_),
                           std::move(items));
     session_.set_service_audio_fades(applied_audio_fades_);
-    if (!service_id) {
+    if (!id) {
         set_name({});
-    } else if (svc) {
-        set_name(QString::fromStdString(svc->name));
+    } else if (header && !header->name.empty()) {
+        set_name(QString::fromStdString(header->name));
     } else {
-        set_name(tr("Service %1").arg(static_cast<qint64>(*service_id)));
+        set_name(tr("Service %1").arg(static_cast<qint64>(*id)));
     }
     emit serviceOpened();
     emit liveChanged(true);
@@ -175,12 +181,11 @@ void RundownController::open_rundown(std::optional<std::int64_t> service_id,
 
 bool RundownController::reload(std::optional<std::int64_t> edited_item_id)
 {
-    const auto open = session_.service_id();
-    if (!rows_ || !open) {
+    if (!rows_ || !session_.service_id()) {
         return false;
     }
-    if (const auto svc = library_.service(*open)) {
-        set_name(QString::fromStdString(svc->name));
+    if (const auto header = rows_->header(); header && !header->name.empty()) {
+        set_name(QString::fromStdString(header->name));
     }
     // Rundown edits only change the rundown. What is live stays live, where it
     // is; the one exception is the edited item itself, re-shown in place.
@@ -202,7 +207,13 @@ bool RundownController::append_item(std::string_view item_type,
     if (!rows_) {
         return false;
     }
-    rows_->add({{std::string(item_type), std::move(data), song_id}}, optional_index(at_index));
+    if (const auto why = rows_->add({{std::string(item_type), std::move(data), song_id}},
+                                    optional_index(at_index));
+        !why.empty()) {
+        // Core's words (signage::copy_for_program).
+        emit errorOccurred(QString::fromStdString(why));
+        return false;
+    }
     return reload();
 }
 
@@ -218,7 +229,10 @@ bool RundownController::append_items(std::string_view item_type,
     for (const auto& data : items) {
         rows.push_back({std::string(item_type), data, std::nullopt});
     }
-    rows_->add(rows, optional_index(at_index));
+    if (const auto why = rows_->add(rows, optional_index(at_index)); !why.empty()) {
+        emit errorOccurred(QString::fromStdString(why));
+        return false;
+    }
     return reload();
 }
 
@@ -630,10 +644,21 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
-QString RundownController::set_item_also_play(qint64 item_id, const QVariantList& companion_ids)
-try {
+QString RundownController::why_no_also_play() const
+{
     if (!rows_) {
         return refusal::no_service_open();
+    }
+    if (schedule_) {
+        return tr("A schedule's entries each play in their own time, not together.");
+    }
+    return {};
+}
+
+QString RundownController::set_item_also_play(qint64 item_id, const QVariantList& companion_ids)
+try {
+    if (const auto why = why_no_also_play(); !why.isEmpty()) {
+        return why;
     }
     const auto item = item_id < 0 ? std::nullopt : rows_->get(item_id);
     if (!item) {
@@ -659,8 +684,8 @@ try {
 
 QString RundownController::linkItems(const QVariantList& item_ids)
 try {
-    if (!rows_) {
-        return refusal::no_service_open();
+    if (const auto why = why_no_also_play(); !why.isEmpty()) {
+        return why;
     }
     const auto ids = parse_id_list(item_ids);
     if (!ids) {

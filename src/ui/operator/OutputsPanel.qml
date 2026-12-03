@@ -23,9 +23,6 @@ Rectangle {
     property int armedIndex: -1
     /// A press in the panel: the window ends a search being typed elsewhere.
     signal interacted()
-    /// Whether a card offers its output's settings: the Output window edits
-    /// the library show's outputs, so another show's cards offer none.
-    property bool outputSettingsOffered: true
     /// Output ``name``'s gear: open its settings.
     signal outputSettingsRequested(string name)
 
@@ -333,7 +330,6 @@ Rectangle {
                             }
                             PreviewCtrlBtn {
                                 icon: "settings"
-                                visible: root.outputSettingsOffered
                                 active: false
                                 onClicked: root.outputSettingsRequested(cardShell.name)
                             }

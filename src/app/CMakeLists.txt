@@ -20,6 +20,17 @@ set(SEVENTHSLIDE_APP_SOURCES
     library_controller.cpp
     library_resources.cpp
     library_setup.cpp
+    signage_setup.cpp
+    programs_controller.cpp
+    signage_machines_controller.cpp
+    signage_machine_rows.cpp
+    edition_maker.cpp
+    edition_comparer.cpp
+    machine_destinations.cpp
+    schedule_controller.cpp
+    schedule_player.cpp
+    signage_entry_rows.cpp
+    signage_time.cpp
     rundown_controller.cpp
     service_rows.cpp
     song_editor_fields.cpp
@@ -29,6 +40,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     theme_controller.cpp
     destination_rows.cpp
     lan_addresses.cpp
+    destination_editor.hpp
     destinations_controller.cpp
     slide_edit_session.cpp
     slide_objects_canvas.cpp
@@ -40,6 +52,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     font_store.cpp
     font_controller.cpp
     ui_font.cpp
+    interface_setup.cpp
     qml_memory.cpp
     media_kind_qml.hpp
     folder_browser.cpp
@@ -55,6 +68,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     freeform_import_controller.cpp
     ytdlp_updater.cpp
     app_updater.cpp
+    release_notes.cpp
     signed_release_fetch.cpp
     verified_download.cpp
     download_controller.cpp
@@ -132,6 +146,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     sync_off.cpp
     collaboration_log.cpp
     sync_admin.cpp
+    signage_pairing.cpp
     already_running.cpp
     start_failure.cpp
     startup_check.cpp

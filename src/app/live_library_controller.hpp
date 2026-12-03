@@ -10,7 +10,10 @@
 // once each time the tab shows: from the source's picture when it is live,
 // else from a preview stream opened for it and closed as soon as it has one.
 // Found sources are not saved; a service remembers a source by its kind and
-// name.
+// name. While a signage program is open, the list is what a signage machine
+// can show: this computer's capture devices and DeckLink inputs give way to
+// the program's device specific live sources, named by hand, which a machine
+// shows with a device of its own picked as the program is sent to it.
 // SessionFacade owns one and exposes it as ``session.liveLibrary``.
 
 #include "live_receiver.hpp"
@@ -67,6 +70,9 @@ class LiveLibraryController : public QObject {
     Q_PROPERTY(bool searching READ searching WRITE setSearching NOTIFY searchingChanged)
     /// Why no sources can be found (no NDI runtime); empty when they can.
     Q_PROPERTY(QString unavailable READ unavailable CONSTANT)
+    /// A signage program is open: the list is a signage machine's (see the
+    /// top). Set by SessionFacade.
+    Q_PROPERTY(bool signage READ signage NOTIFY signageChanged)
 
 public:
     /// What finds the sources on the network now.
@@ -77,6 +83,9 @@ public:
 
     /// The library setting the streams are kept in: ``[{name, url}]``.
     static constexpr std::string_view k_streams_setting = "live_streams";
+    /// The library setting the device specific live sources are kept in:
+    /// ``[{name}]``.
+    static constexpr std::string_view k_device_specific_setting = "live_device_specific";
     ~LiveLibraryController() override;
 
     /// Tests: find with ``finder`` (and say nothing is missing); on the GUI
@@ -118,6 +127,8 @@ public:
     [[nodiscard]] bool searching() const noexcept { return searching_; }
     void setSearching(bool searching);
     [[nodiscard]] QString unavailable() const;
+    [[nodiscard]] bool signage() const noexcept { return signage_; }
+    void set_signage(bool signage);
 
     /// Look again now (the tab's refresh, and the poll). The list changes
     /// when what is found comes back.
@@ -139,10 +150,18 @@ public:
     /// Forget the stream at ``url``. Returns why not; empty when it went.
     Q_INVOKABLE QString deleteStream(const QString& url);
 
+    // --- device specific live sources (a signage program's) ---
+    /// Name a new one ``name``. Returns ``{key}``, or ``{error}`` saying why
+    /// not.
+    Q_INVOKABLE QVariantMap addDeviceSpecific(const QString& name);
+    /// Forget the one named ``name``. Returns why not; empty when it went.
+    Q_INVOKABLE QString deleteDeviceSpecific(const QString& name);
+
 signals:
     void sourcesChanged();
     void searchChanged();
     void searchingChanged();
+    void signageChanged();
     /// Some thumbnail has a new picture.
     void thumbnailsChanged();
     void errorOccurred(const QString& message);
@@ -174,6 +193,9 @@ private:
     /// The streams the library keeps.
     [[nodiscard]] std::vector<model::LiveSource> saved_streams() const;
     void save_streams(const std::vector<model::LiveSource>& streams);
+    /// The device specific live sources the library keeps.
+    [[nodiscard]] std::vector<model::LiveSource> saved_device_specific() const;
+    void save_device_specific(const std::vector<model::LiveSource>& sources);
     /// Start or stop looking, as the tab and the lease say together.
     void update_searching();
     /// A source as the operator names it in a call: a stream by its address.
@@ -194,6 +216,7 @@ private:
     /// that made them.
     std::uint64_t finder_generation_ = 0;
     std::vector<model::LiveSource> found_;
+    bool signage_ = false;
     LiveReceiverFactory factory_;
     LiveSources* live_sources_ = nullptr;
     struct Preview {

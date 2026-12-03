@@ -16,8 +16,8 @@ FocusScope {
     id: root
 
     required property SessionFacade session
-    /// The show whose outputs it edits.
-    required property ShowConsole show
+    /// The show whose output it edits, as it was opened.
+    readonly property alias show: outputEditState.show
     /// Whether the editor is up.
     readonly property alias open: outputEditState.open
 
@@ -30,14 +30,18 @@ FocusScope {
     OutputEditState {
         id: outputEditState
         session: root.session
-        show: root.show
         onThemeDeleteAsked: function (message) { themeDeleteConfirm.ask(message) }
     }
 
+    /// Close at once, unsaved.
+    function close() {
+        outputEditState.close()
+    }
 
-    /// Open on output ``name``, at tab ``startTab`` ("general" by default).
-    function openFor(name, startTab) {
-        outputEditState.openFor(name, startTab)
+    /// Open on ``show``'s output ``name``, at tab ``startTab`` ("general" by
+    /// default).
+    function openFor(show, name, startTab) {
+        outputEditState.openFor(show, name, startTab)
     }
 
     function clearFieldFocus() {
@@ -65,15 +69,17 @@ FocusScope {
         height: Math.min(Style.outputWindowH, parent.height - 40)
         color: Style.panelBg
         title: qsTr("Output")
-        // General, a gallery per theme library, then Destinations. A text
-        // theme's library has its content's icon (ContentTypes); Media's is
-        // the video one, Backgrounds keeping the picture.
+        // General, a gallery per theme library, then Destinations, which an
+        // output previewed here only has none of. A text theme's library has
+        // its content's icon (ContentTypes); Media's is the video one,
+        // Backgrounds keeping the picture.
         readonly property var kindIcons: ({ song: "song", bible: "bible", media: "video", bg: "image" })
         pages: [{ id: "general", label: qsTr("General"), icon: "settings" }]
                .concat(outputEditState.themeKinds.map(function (k) {
                    return { id: k.kind, label: k.label, icon: modalBox.kindIcons[k.kind] }
                }))
-               .concat([{ id: "destinations", label: qsTr("Destinations"), icon: "display" }])
+               .concat(root.show && root.show.destinations.previewOnly
+                       ? [] : [{ id: "destinations", label: qsTr("Destinations"), icon: "display" }])
         page: outputEditState.tab
         onPageActivated: function (id) {
             root.clearFieldFocus()

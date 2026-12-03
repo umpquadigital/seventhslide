@@ -18,6 +18,7 @@
 #include "output_settings_controller.hpp"
 #include "playback_controller.hpp"
 #include "profile_controller.hpp"
+#include "programs_controller.hpp"
 #include "rundown_controller.hpp"
 #include "service_item_model.hpp"
 #include "session_facade.hpp"

@@ -2,11 +2,14 @@
 
 // Where a rundown's rows are kept. RundownController reads and writes its
 // rows through this alone, whatever keeps them: the library show's are the
-// items of the service open in it (ServiceRows, service_rows.hpp).
+// items of the service open in it (ServiceRows, service_rows.hpp); a signage
+// program's are the entries of its schedule (SignageEntryRows,
+// signage_entry_rows.hpp).
 //
 // A row is a model::ServiceItem: its type, the copy of what it plays, and for
 // a song row the library song it was copied from. Each write is all or
-// nothing.
+// nothing. What holds the rows says what the rundown is called and what it
+// sets for every row (``header``).
 //
 // Seam: plain C++ (nlohmann/json). Call on the GUI thread.
 
@@ -30,6 +33,18 @@ struct RundownRow {
     std::optional<std::int64_t> song_id;
 };
 
+/// What a rundown is, beside its rows.
+struct RundownHeader {
+    std::string name;
+    /// The theme picks it makes for every row (``theme::service_themes_from_json``).
+    nlohmann::json theme_map = nlohmann::json::object();
+    /// The fades it sets for every audio row (``model::set_service_audio_fades``).
+    nlohmann::json audio_fades = nlohmann::json::object();
+    /// A signage program's schedule: its rows are entries, which play by
+    /// their own times and speeds, with no dividers and no Also play.
+    bool schedule = false;
+};
+
 class IRundownRows {
 public:
     IRundownRows() = default;
@@ -39,13 +54,18 @@ public:
     IRundownRows(IRundownRows&&) = delete;
     IRundownRows& operator=(IRundownRows&&) = delete;
 
+    /// What the rundown is now; none when what holds it is gone.
+    [[nodiscard]] virtual std::optional<RundownHeader> header() = 0;
     /// Every row, in order.
     [[nodiscard]] virtual std::vector<model::ServiceItem> list() = 0;
     /// Row ``item_id``; nullopt when there is none.
     [[nodiscard]] virtual std::optional<model::ServiceItem> get(std::int64_t item_id) = 0;
     /// Add ``rows`` in order, the first at ``at_index`` (nullopt: after the
-    /// last row). Throws when they cannot be kept, and then none is.
-    virtual void add(const std::vector<RundownRow>& rows, std::optional<int> at_index) = 0;
+    /// last row). Empty when they were; else why not, for people, and none
+    /// was (a row this rundown cannot hold). Throws when they cannot be kept,
+    /// and then none is.
+    [[nodiscard]] virtual std::string add(const std::vector<RundownRow>& rows,
+                                          std::optional<int> at_index) = 0;
     /// Take rows ``item_ids`` out. False, and none taken, when one is not a
     /// row. Throws when they cannot be taken out, and then none is.
     [[nodiscard]] virtual bool remove(const std::vector<std::int64_t>& item_ids) = 0;

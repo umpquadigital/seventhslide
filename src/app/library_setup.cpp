@@ -2,6 +2,8 @@
 
 #include "library_setup.hpp"
 
+#include "store_problems.hpp"
+
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
@@ -127,6 +129,34 @@ void LibrarySetup::save_stacks(const ShowStacks& stacks)
 std::vector<std::string> LibrarySetup::theme_priority() const
 {
     return library_.settings().theme_priority;
+}
+
+std::string LibrarySetup::new_output_id() const
+{
+    return model::new_output_id();
+}
+
+bool LibrarySetup::keeps_mix() const
+{
+    return library_.audio_mix_store() != nullptr && !store_key_.empty();
+}
+
+std::optional<library::LibraryMix> LibrarySetup::mix()
+{
+    return keeps_mix() ? library_.audio_mix_store()->load(store_key_) : std::nullopt;
+}
+
+bool LibrarySetup::listen_kept() const
+{
+    return keeps_mix() && library_.audio_mix_store()->load(store_key_).has_value();
+}
+
+std::optional<QString> LibrarySetup::save_mix(const library::LibraryMix& mix)
+{
+    if (!keeps_mix()) {
+        return std::nullopt;
+    }
+    return save_mix_in(*library_.audio_mix_store(), store_key_, mix);
 }
 
 }  // namespace seventhslide::app

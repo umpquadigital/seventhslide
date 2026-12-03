@@ -151,7 +151,7 @@ Rectangle {
                 // raster squeezed by the GPU shimmers and goes jagged.
                 sourceSize: Qt.size(slide.width * Screen.devicePixelRatio, slide.height * Screen.devicePixelRatio)
                 smooth: true
-                source: stage.dialog.isTheme ? "image://themepreview/draft?r=" + stage.dialog.draftRevision : ""
+                source: stage.dialog.isTheme && stage.dialog.show ? "image://themepreview/draft?r=" + stage.dialog.draftRevision + "&show=" + encodeURIComponent(stage.dialog.show.id) : ""
             }
             Rectangle {
                 anchors.fill: parent

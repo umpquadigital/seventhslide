@@ -20,7 +20,9 @@ struct DeviceInfo;
 }
 
 namespace seventhslide::render {
+class DestinationRegistry;
 class OutputWindowHost;
+struct Destination;
 }
 
 namespace seventhslide::app {
@@ -48,7 +50,16 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 /// false is a kind this system cannot have at all (``destination_kind_built``).
 /// A virtual camera's also has the {message} for when it has no device.
 [[nodiscard]] QVariantList destination_type_rows();
-/// Destinations of the output ``output_id`` (empty = every output).
+/// What destination ``d`` of ``registry`` is set to do, as a row, called
+/// ``title`` (``registry.titles()``): {id, output, type, enabled, ignoreLive,
+/// screenKey, targetKey, name, alpha, audio, audioCapable, sizable,
+/// soundAloneCapable, maxHeight, video, conflictOutput}, and of its kind
+/// modeKey, audioDevice or stream. Not how it runs (screenLabel, live, closed,
+/// missing, and its kind's status), which is whoever runs it's to add.
+[[nodiscard]] QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
+                                                  const render::Destination& d, const QString& title);
+/// Destinations of the output ``output_id`` (empty = every output), as they
+/// run here.
 [[nodiscard]] QVariantList destination_rows(const render::OutputWindowHost& host,
                                             const QString& output_id = {});
 /// The sizes a destination of an output ``canvas`` big can be drawn at,

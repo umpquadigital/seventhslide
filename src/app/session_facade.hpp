@@ -29,6 +29,7 @@
 #include "library_switcher.hpp"
 #include "open_library.hpp"
 #include "preview_resources.hpp"
+#include "schedule_controller.hpp"
 #include "live_receiver.hpp"
 #include "show_console.hpp"
 #include "web_renderer.hpp"
@@ -67,6 +68,7 @@ Q_MOC_INCLUDE("library_registry_controller.hpp")
 Q_MOC_INCLUDE("media_controller.hpp")
 Q_MOC_INCLUDE("tools_controller.hpp")
 Q_MOC_INCLUDE("app_updater.hpp")
+Q_MOC_INCLUDE("release_notes.hpp")
 Q_MOC_INCLUDE("convert_controller.hpp")
 Q_MOC_INCLUDE("download_controller.hpp")
 Q_MOC_INCLUDE("export_controller.hpp")
@@ -75,6 +77,7 @@ Q_MOC_INCLUDE("service_thumbs.hpp")
 Q_MOC_INCLUDE("slide_edit_session.hpp")
 Q_MOC_INCLUDE("web_library_controller.hpp")
 Q_MOC_INCLUDE("live_library_controller.hpp")
+Q_MOC_INCLUDE("signage_machines_controller.hpp")
 
 namespace seventhslide::db {
 class BibleRepository;
@@ -113,11 +116,14 @@ class MediaController;
 class ServiceThumbs;
 class ToolsController;
 class AppUpdater;
+class ReleaseNotes;
 class FontController;
 class ConvertController;
 class DownloadController;
 class ExportController;
 class FreeformImportController;
+class ProgramsController;
+class SignageMachinesController;
 class PointerConfinement;
 class ProfileController;
 class WebLibraryController;
@@ -153,9 +159,20 @@ class SessionFacade : public QObject,
     /// The library show: its session plays the library's services on this
     /// computer's outputs, and the web remote works it.
     Q_PROPERTY(seventhslide::app::ShowConsole* libraryShow READ libraryShow CONSTANT)
-    /// The show the operator works: the library show, or the second show
-    /// while one is open.
+    /// The show the operator works: the second show while one is open (a
+    /// signage program), else the library show.
     Q_PROPERTY(seventhslide::app::ShowConsole* shownShow READ shownShow NOTIFY shownShowChanged)
+    /// The show whose outputs and themes the slide editor designs for: the
+    /// one a theme is open in, else the library show.
+    Q_PROPERTY(seventhslide::app::ShowConsole* designedShow READ designedShow NOTIFY designedShowChanged)
+    /// The library's signage programs (see programs_controller.hpp).
+    Q_PROPERTY(seventhslide::app::ProgramsController* programs READ programs CONSTANT)
+    /// The library's signage machines (see signage_machines_controller.hpp).
+    Q_PROPERTY(seventhslide::app::SignageMachinesController* signageMachines READ signageMachines CONSTANT)
+    /// The signage program open as the second show; -1 while none is.
+    Q_PROPERTY(qint64 openProgramId READ openProgramId NOTIFY openProgramChanged)
+    /// Its name; empty while none is open.
+    Q_PROPERTY(QString openProgramName READ openProgramName NOTIFY openProgramChanged)
     /// The slide editor: a Freeform item or a theme (see slide_edit_session.hpp).
     Q_PROPERTY(seventhslide::app::SlideEditSession* slideEdit READ slideEdit CONSTANT)
     /// The song, Bible and service library (see library_controller.hpp).
@@ -181,6 +198,8 @@ class SessionFacade : public QObject,
     Q_PROPERTY(seventhslide::app::ToolsController* tools READ tools CONSTANT)
     /// SeventhSlide's own updates from GitHub (see app_updater.hpp).
     Q_PROPERTY(seventhslide::app::AppUpdater* updates READ updates CONSTANT)
+    /// The notes of one release, by its version (see release_notes.hpp).
+    Q_PROPERTY(seventhslide::app::ReleaseNotes* releaseNotes READ releaseNotes CONSTANT)
     /// Convert: library files re-encoded into new ones (convert_controller.hpp).
     Q_PROPERTY(seventhslide::app::ConvertController* convert READ convert CONSTANT)
     /// Download from the internet with yt-dlp (download_controller.hpp).
@@ -237,7 +256,10 @@ public:
     /// show it: previewed only, heard on Listen only, so the library show
     /// keeps its outputs and what is live on them. One open before is closed
     /// first. Null, and nothing opens, while no library is open.
-    ShowConsole* open_show(std::unique_ptr<IShowSetup> setup);
+    /// ``fit_out`` gives its console what it has beyond any show's (a
+    /// program's schedule) before anything shows it.
+    ShowConsole* open_show(std::unique_ptr<IShowSetup> setup,
+                           const std::function<void(ShowConsole&)>& fit_out = {});
     /// Close the second show (if one is open) and show the library show.
     void close_show();
     /// The second show; null while none is open.
@@ -282,6 +304,9 @@ public:
     /// was shown or drawn without them is shown again with them, the outputs
     /// too.
     void media_arrived(const std::vector<std::string>& paths);
+    /// The library's media files came or went: what waits for them, or plays
+    /// them, looks again.
+    void files_changed();
     [[nodiscard]] bool remoteEnabled() const noexcept
     {
         return open_library_.machine_settings().remote_enabled;
@@ -324,6 +349,20 @@ public:
     Q_INVOKABLE QVariantMap saveBibleAsFreeform(int verse_start, int verse_end,
                                                const QString& name);
     [[nodiscard]] SlideEditSession* slideEdit() noexcept { return slide_edit_.get(); }
+    [[nodiscard]] ProgramsController* programs() noexcept { return programs_.get(); }
+    [[nodiscard]] SignageMachinesController* signageMachines() noexcept { return signage_machines_.get(); }
+    [[nodiscard]] ShowConsole* designedShow() noexcept;
+
+    // --- Signage programs ---
+    [[nodiscard]] qint64 openProgramId() const noexcept { return open_program_id_; }
+    [[nodiscard]] QString openProgramName() const;
+    /// Open signage program ``id`` as the second show and show it: its
+    /// outputs, stacks and themes, previewed only, while the library show
+    /// plays on. A show open before closes first. Empty when it opened; else
+    /// why not.
+    Q_INVOKABLE QString openProgram(qint64 id);
+    /// Close the program open, and show the library show.
+    Q_INVOKABLE void closeProgram();
     [[nodiscard]] const SlideEditSession* slideEdit() const noexcept { return slide_edit_.get(); }
     [[nodiscard]] LibraryController* library() noexcept { return library_.get(); }
     [[nodiscard]] const LibraryController* library() const noexcept { return library_.get(); }
@@ -349,6 +388,7 @@ public:
     [[nodiscard]] ServiceThumbs* serviceThumbs() noexcept { return service_thumbs_.get(); }
     [[nodiscard]] ToolsController* tools() noexcept { return tools_.get(); }
     [[nodiscard]] AppUpdater* updates() noexcept { return updates_.get(); }
+    [[nodiscard]] ReleaseNotes* releaseNotes() noexcept { return release_notes_.get(); }
     [[nodiscard]] FontController* fonts() noexcept { return fonts_.get(); }
     [[nodiscard]] ConvertController* convert() noexcept { return convert_.get(); }
     /// The fonts and measurer every preview draws with (OverlayTextItem).
@@ -398,6 +438,9 @@ public:
 
 signals:
     void readyChanged();
+    /// A program opened or closed, or the open one was renamed.
+    void openProgramChanged();
+    void designedShowChanged();
     void readOnlyChanged();
     void syncOffChanged();
     void appSettingsChanged();
@@ -411,6 +454,13 @@ private:
     /// A second show: its setup, the preview-only host it paints to, its
     /// engine and its console, each going before what it borrows.
     struct OtherShow;
+
+    /// The fades the library's audio files set, for ``show``: none for a
+    /// program's, whose entries keep their own.
+    [[nodiscard]] std::map<std::string, nlohmann::json, std::less<>> library_file_fades(
+        const ShowConsole& show) const;
+    /// What a program's schedule borrows of the library.
+    [[nodiscard]] ScheduleController::Sources schedule_sources();
 
     /// Connect what each controller announces to what follows from it.
     void wire_controllers();
@@ -467,6 +517,9 @@ private:
     /// Give ``show`` what the library sets for every show: the CCLI licence,
     /// the audio files' fades, and its own setup's theme priority and stacks.
     void apply_library_settings(ShowConsole& show);
+    /// The open program changed, here or on another computer: show it as it
+    /// is now, or close it when it was deleted.
+    void reload_program();
     void load_app_settings();
     void apply_app_settings_live(bool rebuild);
 
@@ -481,6 +534,7 @@ private:
     std::unique_ptr<audio::AudioEngine> audio_;
     std::unique_ptr<ToolsController> tools_;
     std::unique_ptr<AppUpdater> updates_;
+    std::unique_ptr<ReleaseNotes> release_notes_;
     std::unique_ptr<FontController> fonts_;
     /// The library show's session and players. Before the library tabs: the
     /// Freeform tiles are drawn for its outputs.
@@ -508,6 +562,8 @@ private:
     /// before any of them goes.
     std::unique_ptr<ExportController> exporter_;
     std::unique_ptr<FreeformImportController> freeform_import_;
+    std::unique_ptr<ProgramsController> programs_;
+    std::unique_ptr<SignageMachinesController> signage_machines_;
     /// Last: it borrows everything above.
     std::unique_ptr<OtherShow> other_;
 
@@ -518,6 +574,8 @@ private:
     QStringList start_problems_;
     /// How many second shows have opened: each is named by its count.
     int shows_opened_ = 0;
+    /// The program the second show is; -1 for none.
+    std::int64_t open_program_id_ = -1;
 };
 
 } // namespace seventhslide::app

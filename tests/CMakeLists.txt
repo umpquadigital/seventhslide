@@ -300,6 +300,7 @@ seventhslide_add_tests(app APP
     SOURCES
         test_app_list_models.cpp
         test_app_updater.cpp
+        test_release_notes.cpp
         test_author_list_model.cpp
         test_convert_controller.cpp
         test_destination_format.cpp
@@ -336,6 +337,9 @@ seventhslide_add_tests(app APP
         test_platform_qml.cpp
         test_pointer_confinement.cpp
         test_preview_jobs.cpp
+        test_programs.cpp
+        test_signage_machines.cpp
+        test_schedule.cpp
         test_qr_code.cpp
         test_qt_listener.cpp
         test_qvariant_json.cpp
@@ -438,6 +442,7 @@ seventhslide_add_tests(ui QML SOURCES
         test_icon_provider.cpp
         test_modal_scrim.cpp
         test_reorder_js.cpp
+        test_date_text_js.cpp
         test_rich_edit_bridge.cpp
         test_slide_editor_ui.cpp
         test_theme_gallery.cpp
@@ -449,6 +454,7 @@ seventhslide_add_tests(ui QML SOURCES
         test_ui_loads.cpp
         test_ui_mixer.cpp
         test_ui_output_general.cpp
+        test_ui_programs.cpp
         test_ui_selection.cpp
         test_ui_shows.cpp
         test_ui_stack_drop.cpp

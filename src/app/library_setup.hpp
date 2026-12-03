@@ -15,6 +15,7 @@
 #include "open_library.hpp"
 #include "show_setup.hpp"
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,6 +36,8 @@ public:
     /// all.
     [[nodiscard]] std::vector<model::OutputConfig> load_outputs(bool made_now);
     void save_outputs(const std::vector<model::OutputConfig>& outputs) override;
+    /// ``model::new_output_id``.
+    [[nodiscard]] std::string new_output_id() const override;
     [[nodiscard]] int save_outputs_fitted(const std::vector<model::OutputConfig>& outputs,
                                           const std::string& output_id,
                                           geom::CanvasSize canvas) override;
@@ -45,7 +48,18 @@ public:
 
     [[nodiscard]] ShowStacks stacks() const override;
     void save_stacks(const ShowStacks& stacks) override;
+    /// No: a service's stacks play its rows as the operator moves on.
+    [[nodiscard]] bool keeps_loops() const override { return false; }
     [[nodiscard]] std::vector<std::string> theme_priority() const override;
+    [[nodiscard]] bool hears_file_fades() const override { return true; }
+
+    /// The Audio Mixer is this computer's, as its sound system is: kept in
+    /// its AudioMixStore under ``store_key``.
+    [[nodiscard]] bool keeps_mix() const override;
+    [[nodiscard]] std::optional<library::LibraryMix> mix() override;
+    /// Kept with the rest of it.
+    [[nodiscard]] bool listen_kept() const override;
+    [[nodiscard]] std::optional<QString> save_mix(const library::LibraryMix& mix) override;
 
     /// The library's id in the registry, as it was opened: the stores keep
     /// its things under it even while a switch is changing the active one.

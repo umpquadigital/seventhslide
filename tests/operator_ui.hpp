@@ -99,6 +99,18 @@ public:
         return nullptr;
     }
 
+    // The output editor, opened on output ``name`` of the show shown, at
+    // ``tab``.
+    QObject* open_output(const QString& name, const QString& tab) const
+    {
+        QObject* dialog = find_component("OutputEditDialog");
+        if (dialog != nullptr) {
+            QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, window()->property("show")),
+                                      Q_ARG(QVariant, name), Q_ARG(QVariant, tab));
+        }
+        return dialog;
+    }
+
     // The first instance of a QML-defined component made so far.
     [[nodiscard]] QObject* built_component(const char* name) const
     {

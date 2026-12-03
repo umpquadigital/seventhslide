@@ -1,13 +1,22 @@
 #include "advance_timer.hpp"
 
+#include "entry_error.hpp"
+
 #include <seventhslide/session/session.hpp>
 
 #include <QTimer>
 
 #include <algorithm>
+#include <exception>
 #include <limits>
 
 namespace seventhslide::app {
+namespace {
+
+/// How long a step that failed waits to be taken again.
+constexpr int k_again_ms = 1000;
+
+}  // namespace
 
 AdvanceTimer::AdvanceTimer(session::Session& session, QObject* parent)
     : QObject(parent)
@@ -66,12 +75,15 @@ void AdvanceTimer::arm()
 }
 
 void AdvanceTimer::on_due()
-{
+try {
     const auto steps = clock_.run(session_, now());
     arm();
     if (!steps.empty()) {
         emit stepped(steps);
     }
+} catch (const std::exception& ex) {
+    wake_->start(k_again_ms);
+    emit errorOccurred(report_entry_error(__func__, ex));
 }
 
 } // namespace seventhslide::app

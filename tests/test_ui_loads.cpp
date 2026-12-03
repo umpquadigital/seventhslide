@@ -600,8 +600,7 @@ SlideEditor open_theme_design(SessionFacade& facade, OperatorUi& ui, const char*
     REQUIRE(dialog != nullptr);
     QObject* state = qml_object(dialog, "OutputEditState");
     REQUIRE(state != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                      Q_ARG(QVariant, QString::fromLatin1(kind))));
+    ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
     REQUIRE(QMetaObject::invokeMethod(state, "enterDesign", Q_ARG(QVariant, theme_id)));
     REQUIRE(facade.slideEdit()->active());
     // What is open: a text theme of whichever kind, or a background.
@@ -1138,7 +1137,7 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
     CHECK_FALSE(std::filesystem::exists(copy));
 
     // Saved, it is the theme's.
-    REQUIRE(facade.slideEdit()->openTheme(QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
     theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
     REQUIRE(QTest::qWaitFor([&] { return draft_image() != before; }, 10000));
     const auto kept = draft_image();
@@ -1153,7 +1152,7 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
                              std::filesystem::directory_iterator());
     };
     const auto files_before = files_here();
-    REQUIRE(facade.slideEdit()->openTheme(QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
     QSignalSpy finished(facade.library_show().themes(), &seventhslide::app::ThemeController::assetUploadFinished);
     theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
     facade.slideEdit()->cancel();
@@ -3430,8 +3429,7 @@ TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]"
     QObject* theme_confirm = titled(QStringLiteral("Delete theme"));
     REQUIRE(theme_confirm != nullptr);
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                      Q_ARG(QVariant, QStringLiteral("song"))));
+    ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE(state->setProperty("selectedId", theme));
     REQUIRE(QMetaObject::invokeMethod(state, "deleteSelected"));
     CHECK(theme_confirm->property("open").toBool());
@@ -3461,8 +3459,7 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     REQUIRE(dialog != nullptr);
     QObject* state = qml_object(dialog, "OutputEditState");
     REQUIRE(state != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                      Q_ARG(QVariant, QStringLiteral("song"))));
+    ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     QTest::qWait(50);
     QObject* gallery = qml_object(dialog, "OutputThemeGallery");
     REQUIRE(gallery != nullptr);

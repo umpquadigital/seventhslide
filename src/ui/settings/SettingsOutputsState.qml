@@ -30,6 +30,11 @@ QtObject {
     /// performDeleteOutput(name).
     signal deleteAsked(string name, string message)
 
+    /// No output picked: the rows are another show's.
+    function reset() {
+        state.selectedId = ""
+    }
+
     function addOutput() {
         if (!state.show)
             return

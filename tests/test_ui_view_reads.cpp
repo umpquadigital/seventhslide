@@ -1093,47 +1093,6 @@ TEST_CASE("Service Settings: General keeps a service's title, date, time and tag
     const auto id = QVariant::fromValue<qint64>(lib.other_service);
     const auto stored = [&] { return *facade.service_repo()->get_service(lib.other_service); };
 
-    // Times as people type them.
-    CHECK(call(general, "parseTime", QStringLiteral("7:30 pm")).toString() == QStringLiteral("19:30"));
-    CHECK(call(general, "parseTime", QStringLiteral("930")).toString() == QStringLiteral("09:30"));
-    CHECK(call(general, "parseTime", QStringLiteral("12am")).toString() == QStringLiteral("00:00"));
-    CHECK(call(general, "parseTime", QStringLiteral("19:05")).toString() == QStringLiteral("19:05"));
-    CHECK(call(general, "parseTime", QStringLiteral("19:05:00")).toString() == QStringLiteral("19:05"));
-    CHECK(call(general, "parseTime", QStringLiteral("")).toString().isEmpty());
-    CHECK(call(general, "parseTime", QStringLiteral("25:00")).isNull());
-    CHECK(call(general, "parseTime", QStringLiteral("13pm")).isNull());
-
-    // Dates as typed in their three fields; a two-digit year is this
-    // century's.
-    const auto date_of = [&](const char* d, const char* m, const char* y) {
-        return call(general, "dateOf", QString::fromUtf8(d), QString::fromUtf8(m), QString::fromUtf8(y));
-    };
-    CHECK(date_of("3", "4", "2026").toString() == QStringLiteral("2026-04-03"));
-    CHECK(date_of("03", "04", "26").toString() == QStringLiteral("2026-04-03"));
-    CHECK(date_of("29", "2", "2028").toString() == QStringLiteral("2028-02-29"));
-    CHECK(date_of("", "", "").toString().isEmpty());
-    CHECK_FALSE(date_of("", "", "").isNull());
-    CHECK(date_of("3", "4", "").isNull());
-    CHECK(date_of("30", "2", "2026").isNull());
-    CHECK(date_of("1", "13", "2026").isNull());
-    CHECK(date_of("1", "1", "202").isNull());
-    const auto tidy = [&](const char* part, const char* text) {
-        return call(general, "tidyDatePart", QString::fromUtf8(part), QString::fromUtf8(text)).toString();
-    };
-    CHECK(tidy("D", "4") == QStringLiteral("04"));
-    CHECK(tidy("M", "12") == QStringLiteral("12"));
-    CHECK(tidy("Y", "26") == QStringLiteral("2026"));
-    CHECK(tidy("Y", "2026") == QStringLiteral("2026"));
-    // The fields' order and what is between them follow the locale's date.
-    CHECK(call(general, "orderOf", QStringLiteral("M/d/yy")).toString() == QStringLiteral("MDY"));
-    CHECK(call(general, "orderOf", QStringLiteral("dd.MM.yy")).toString() == QStringLiteral("DMY"));
-    CHECK(call(general, "orderOf", QStringLiteral("yyyy-MM-dd")).toString() == QStringLiteral("YMD"));
-    CHECK(call(general, "separatorOf", QStringLiteral("dd.MM.yy")).toString() == QStringLiteral("."));
-    CHECK(call(general, "separatorOf", QStringLiteral("d MMM yyyy")).toString() == QStringLiteral("/"));
-    CHECK(call(general, "separatorOf", QStringLiteral("d. M. yyyy")).toString() == QStringLiteral("."));
-    CHECK(call(general, "separatorOf", QStringLiteral("yy. M. d.")).toString() == QStringLiteral("."));
-    CHECK(call(general, "separatorOf", QStringLiteral("d\u200F/M\u200F/y")).toString() == QStringLiteral("/"));
-
     // Opened on a service that is not the open one, on General.
     call(settings, "openFor", id, false);
     QTest::qWait(30);

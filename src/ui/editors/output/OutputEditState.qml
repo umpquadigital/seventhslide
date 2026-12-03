@@ -12,8 +12,8 @@ QtObject {
     id: state
 
     property SessionFacade session
-    /// The show whose outputs it edits.
-    property ShowConsole show
+    /// The show whose output it edits, as it was opened.
+    property ShowConsole show: null
 
     /// Deleting the selected theme needs the operator's word. On yes, call
     /// confirmDeleteTheme.
@@ -44,7 +44,7 @@ QtObject {
     // --- General ---
     readonly property OutputDestinationsState destState: OutputDestinationsState {
         session: state.session
-        show: state.show
+        editor: state.show ? state.show.destinations : null
         outputId: state.outputId
         outputName: state.outputName
         canvasW: state.canvasSize.width
@@ -98,9 +98,10 @@ QtObject {
         font.pixelSize: Style.fontUi
     }
 
-    function openFor(name, startTab = "general") {
-        if (!state.show || !name)
+    function openFor(show, name, startTab = "general") {
+        if (!show || !name)
             return
+        state.show = show
         state.outputName = name
         state.outputId = ""
         state.errorText = ""
@@ -347,7 +348,7 @@ QtObject {
         state.selectedId = tid
         state.closeGalleryMenus()
         state.errorText = ""
-        if (!state.session.slideEdit.openTheme(state.outputName, state.kind, tid))
+        if (!state.session.slideEdit.openTheme(state.show.themes, state.outputName, state.kind, tid))
             state.errorText = qsTr("Could not open the theme")
     }
 

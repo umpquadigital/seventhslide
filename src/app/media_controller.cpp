@@ -329,6 +329,7 @@ void MediaController::delete_unlisted_files(db::MediaKind kind,
         }
         remove_thumbs(media_dir, kind, fn);
     }
+    emit filesRemoved();
 }
 
 QString MediaController::delete_media_file(db::MediaKind kind, const QString& filename)

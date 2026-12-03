@@ -137,11 +137,15 @@ QtObject {
             state.openService(state.selectedId)
     }
 
+    /// Open service ``id`` in the library show, and show it: a program
+    /// open closes.
     function openService(id) {
         if (!state.session || id < 0)
             return
-        if (state.libraryShow.rundown.openService(id))
+        if (state.libraryShow.rundown.openService(id)) {
+            state.session.closeProgram()
             state.opened()
+        }
     }
 
     /// A new service, dated now: picked, to be named.
@@ -157,6 +161,7 @@ QtObject {
             return
         state.selectedId = id
         state.reported("")
+        state.session.closeProgram()
         state.created(id)
     }
 

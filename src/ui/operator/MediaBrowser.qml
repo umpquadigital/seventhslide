@@ -953,15 +953,14 @@ LibraryTab {
         const n = root.selectionCount
         if (n > 1)
             return qsTr("%1 items").arg(n)
-        if (!payload)
-            return qsTr("Add to service")
-        if (payload.filenames && payload.filenames.length)
+        if (payload && payload.filenames && payload.filenames.length)
             return payload.filenames[0]
-        if (payload.kind === "freeform")
+        if (payload && payload.kind === "freeform")
             return qsTr("Freeform")
-        if (payload.folderIds)
+        if (payload && payload.folderIds)
             return qsTr("Folder")
-        return qsTr("Add to service")
+        // The panel words it for its rundown: a service or a schedule.
+        return ""
     }
 
     /// Arm the drop out of the library (to the service, or to a stack's tab)
@@ -973,7 +972,7 @@ LibraryTab {
             return false
         // Where first, then what: the payload walks every row.
         const overStack = root.serviceHost.stackTabAt(mapItem, mx, my).length > 0
-        const at = !overStack && root.show.rundown.serviceId >= 0
+        const at = !overStack && root.show.rundown.open
                  ? root.serviceHost.serviceDropIndexAt(mapItem, mx, my) : -1
         const payload = overStack || at >= 0 ? root.serviceAddPayload() : null
         if (!payload || (overStack && !root.serviceHost.stackSendable(payload))) {

@@ -5,9 +5,13 @@
 // Its rows are kept where IRundownRows keeps them, and its session plays
 // them: each edit is kept there and the session reads the rows again. What
 // is live stays live through an edit; only an edited row that is live is
-// shown again in place. The library show's rundown is the service open in it
-// (ServiceRows): opening, closing and following a service's name, theme
-// picks and audio fades are that form's.
+// shown again in place. What holds the rows names the rundown and sets its
+// theme picks and audio fades (IRundownRows::header). It has two forms:
+// - the service open in the library show (ServiceRows): opening, closing and
+//   following a service are that form's;
+// - a signage program's schedule (SignageEntryRows), open as long as its
+//   show is. Its rows are entries: no dividers and no Also play, and how
+//   each plays (its stack aside) is ScheduleController's.
 //
 // Each row carries a copy of what it plays, made by the library tab that
 // holds it: a song or Bible passage (LibraryController), a picture, video,
@@ -54,9 +58,13 @@ class RundownController : public QObject {
 
     /// The rows, as the service panel lists them.
     Q_PROPERTY(seventhslide::app::ServiceItemModel* items READ items CONSTANT)
-    /// The open service's name; empty when none is open.
+    /// The open rundown's name; empty when none is open.
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)
-    /// The open service's id; -1 when none is open.
+    /// A rundown is open: rows can be added.
+    Q_PROPERTY(bool open READ is_open NOTIFY serviceOpened)
+    /// The rundown open is a signage program's schedule.
+    Q_PROPERTY(bool schedule READ schedule NOTIFY serviceOpened)
+    /// The open service's id; -1 when none is open, as in a schedule.
     Q_PROPERTY(qint64 serviceId READ serviceId NOTIFY serviceOpened)
 
 public:
@@ -72,10 +80,12 @@ public:
 
     [[nodiscard]] ServiceItemModel* items() noexcept { return &items_; }
     [[nodiscard]] QString name() const { return name_; }
-    /// The service open; none when none is.
+    [[nodiscard]] bool is_open() const noexcept { return rows_ != nullptr; }
+    [[nodiscard]] bool schedule() const noexcept { return schedule_; }
+    /// The service open; none when none is, or the rundown is a schedule.
     [[nodiscard]] std::optional<std::int64_t> service_id() const noexcept
     {
-        return session_.service_id();
+        return schedule_ ? std::nullopt : session_.service_id();
     }
     [[nodiscard]] qint64 serviceId() const noexcept { return service_id().value_or(-1); }
 
@@ -88,16 +98,19 @@ public:
     /// Service ``service_id`` changed in the library (its name, theme picks
     /// or audio fades): when it is the one open, what shows them follows.
     void service_changed(std::int64_t service_id);
+    /// What holds the open rundown changed (its name, theme picks or audio
+    /// fades): what shows them follows.
+    void follow_header();
     /// Service ``service_id`` was deleted: when it is the one open, it closes.
     void service_deleted(std::int64_t service_id);
     /// The library is closing: no service is open, and the stacks are
     /// cleared. What follows is the closing's to announce.
     void clear();
-    /// Make ``rows`` the rundown of service ``service_id`` (none, and no
-    /// rows: close it), with the service's name, theme picks and audio fades
-    /// as the library keeps them. ``openService`` opens the service's own
-    /// rows.
-    void open_rundown(std::optional<std::int64_t> service_id, std::unique_ptr<IRundownRows> rows);
+    /// Make ``rows`` the rundown open, named ``id`` in the session (a
+    /// service's id, or a program's for its schedule; none, and no rows:
+    /// close it), with the name, theme picks and audio fades its header
+    /// gives. ``openService`` opens a service's own rows.
+    void open_rundown(std::optional<std::int64_t> id, std::unique_ptr<IRundownRows> rows);
     /// Read the rows again after a change to what they show. Nothing goes
     /// live and live stacks stay where they are; ``edited_item_id``, if it is
     /// live, is shown again in place. False when no rundown is open.
@@ -183,7 +196,7 @@ public:
 
 signals:
     void nameChanged();
-    /// A service opened or closed.
+    /// A rundown opened or closed: a service, or a schedule.
     void serviceOpened();
     /// The rundown or what is live around it changed: the application
     /// reloads what follows it and repaints. ``rebuildModels`` is false for
@@ -194,6 +207,8 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
+    /// Why the rundown open takes no Also play; empty when it does.
+    [[nodiscard]] QString why_no_also_play() const;
     /// Add one row of ``item_type``, ``data`` as the type keeps it.
     [[nodiscard]] bool append_item(std::string_view item_type,
                                    nlohmann::json data,
@@ -221,8 +236,10 @@ private:
     /// Where the open rundown's rows are kept; null when none is open.
     std::unique_ptr<IRundownRows> rows_;
     QString name_;
-    /// The open service's theme picks and audio fades as the session has
-    /// them, as the library kept them: ``service_changed`` passes on only a
+    /// The rundown open is a schedule (RundownHeader::schedule).
+    bool schedule_ = false;
+    /// The open rundown's theme picks and audio fades as the session has
+    /// them, as its header gave them: ``follow_header`` passes on only a
     /// change.
     nlohmann::json applied_theme_map_ = nlohmann::json::object();
     nlohmann::json applied_audio_fades_ = nlohmann::json::object();

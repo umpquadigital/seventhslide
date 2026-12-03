@@ -25,6 +25,7 @@
 #include <QString>
 
 #include <optional>
+#include <string>
 
 namespace seventhslide::app {
 
@@ -49,5 +50,15 @@ template <class Store>
     }
     return store_problem_to_tell(store);
 }
+
+/// Keep ``mix`` in ``store`` under ``key``: nothing when it was saved;
+/// otherwise what to tell the operator, empty when they have been told
+/// already.
+[[nodiscard]] std::optional<QString> save_mix_in(library::AudioMixStore& store,
+                                                 const std::string& key,
+                                                 const library::LibraryMix& mix);
+/// What the operator is told when a show's levels could not be saved to
+/// ``where``.
+[[nodiscard]] QString mix_not_saved_to(const QString& where);
 
 }  // namespace seventhslide::app

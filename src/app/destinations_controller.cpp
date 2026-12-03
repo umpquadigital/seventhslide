@@ -35,7 +35,7 @@ QString outputs_not_running()
 } // namespace
 
 DestinationsController::DestinationsController(const session::Session& session, QObject* parent)
-    : QObject(parent)
+    : DestinationEditor(parent)
     , session_(session)
     , displays_(this)
 {
@@ -64,6 +64,11 @@ void DestinationsController::set_output_host(render::OutputWindowHost* host)
 bool DestinationsController::liveOn() const
 {
     return host_ != nullptr && host_->live();
+}
+
+bool DestinationsController::previewOnly() const
+{
+    return host_ != nullptr && host_->preview_only();
 }
 
 void DestinationsController::setLiveOn(bool on)

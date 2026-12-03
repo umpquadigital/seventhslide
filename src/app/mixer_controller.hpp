@@ -1,13 +1,14 @@
 #pragma once
 
 // The Audio Mixer of one show: every stack's and output's level, mute and
-// Listen, kept for the show on this computer.
+// Listen, kept where the show's setup keeps it.
 //
 // Gives the show's mixer (src/audio) the stacks and outputs there are (sync,
 // after every change). The library show's mixer is the AudioEngine's own,
 // whose outputs feed their destinations; any other show's is Listen only.
-// Settings are kept in this computer's AudioMixStore under the show's key
-// (IShowSetup::store_key), read when the show opens (``open``):
+// Settings are kept by the show's setup (IShowSetup::mix): the library's on
+// this computer, a signage program's in the program. They are read when the
+// show opens (``open``):
 //
 // - a show opened on this computer for the first time starts with its first
 //   output on Listen (LibraryMix::first_use), saved at once so the rule
@@ -21,6 +22,7 @@
 // `show.mixer`.
 
 #include "mixer_channel_model.hpp"
+#include "show_setup.hpp"
 
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
@@ -67,10 +69,15 @@ public:
     [[nodiscard]] MixerChannelModel* outputs() noexcept { return outputs_; }
 
     /// The show has opened (its stacks and outputs are the session's): load
-    /// what ``store`` keeps under ``key``, or start it as new, and set every
-    /// strip. With no store or an empty key the settings are not kept.
-    /// ``store`` must outlive the show's being open.
-    void open(library::AudioMixStore* store, std::string key);
+    /// the mixer ``setup`` keeps, or start it as new, and set every strip.
+    /// Listen starts as new where this computer has kept none for the show.
+    /// With no setup, or one that keeps no mixer, the settings are not kept.
+    /// ``setup`` must outlive the show's being open.
+    void open(IShowSetup* setup);
+    /// The show's setup changed elsewhere (by sync): what is pending here is
+    /// kept, then its levels and mutes are read again. Listen is this
+    /// computer's, and stays.
+    void reload();
     /// Save what is pending and let the show's settings go.
     void close();
     /// Give the mixer the stacks and outputs there are now and what each
@@ -116,8 +123,8 @@ private:
     /// Change one strip's settings with ``edit``; "" or why not.
     template <typename Edit>
     QString change_strip(const QString& kind, const QString& id, Edit edit);
-    /// The store, when settings are kept for the show.
-    [[nodiscard]] library::AudioMixStore* kept_in() const noexcept;
+    /// The setup, when it keeps the show's mixer.
+    [[nodiscard]] IShowSetup* kept_in() const;
     void schedule_save();
     /// Write the show's mixer; false (reported) on failure.
     bool save_now();
@@ -131,9 +138,8 @@ private:
     int meter_views_ = 0;
     QString shown_tab_;
 
-    /// Where ``mix_`` is kept, under ``key_``; null or empty for nowhere.
-    library::AudioMixStore* store_ = nullptr;
-    std::string key_;
+    /// What keeps ``mix_``; null for nothing.
+    IShowSetup* setup_ = nullptr;
     library::LibraryMix mix_;
     /// What the mixer was last given.
     audio::Routing routing_;

@@ -36,6 +36,9 @@ Item {
     /// A second way to accept, beside Cancel: shown when it has a label.
     property string otherLabel: ""
     property bool acceptEnabled: true
+    /// Accepting closes it; off, for one that stays until what it asked for is
+    /// done, which closes it then.
+    property bool closeOnAccept: true
     /// Destructive accept (delete / remove). Primary chrome when false.
     property bool danger: true
     /// Message-only: a single Close button and no accept.
@@ -63,7 +66,8 @@ Item {
     function submit() {
         if (!root.acceptEnabled || root.acknowledge)
             return
-        root.open = false
+        if (root.closeOnAccept)
+            root.open = false
         root.accepted()
     }
 

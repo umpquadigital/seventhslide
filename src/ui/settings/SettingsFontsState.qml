@@ -139,14 +139,17 @@ QtObject {
     }
 
     /// Open ``use`` (``FontController::uses``) where it is edited. A service
-    /// row other than a song's has no editor of its own: it stays as it is.
+    /// row other than a song's has no editor of its own: it stays as it is,
+    /// as does anything of a signage program's, which is edited in the
+    /// program.
     function openUse(use) {
         if (!state.session || !use)
             return
         state.reported("")
         switch (String(use.kind)) {
         case "theme":
-            state.session.slideEdit.openTheme(String(use.within), String(use.type), String(use.id))
+            state.session.slideEdit.openTheme(state.session.libraryShow.themes, String(use.within),
+                                              String(use.type), String(use.id))
             break
         case "freeform":
             state.session.slideEdit.openFreeform(Number(use.id))

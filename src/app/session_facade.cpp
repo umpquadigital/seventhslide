@@ -23,10 +23,14 @@
 #include "mixer_controller.hpp"
 #include "tools_controller.hpp"
 #include "app_updater.hpp"
+#include "release_notes.hpp"
 #include "convert_controller.hpp"
 #include "download_controller.hpp"
 #include "export_controller.hpp"
 #include "freeform_import_controller.hpp"
+#include "programs_controller.hpp"
+#include "signage_machines_controller.hpp"
+#include "signage_setup.hpp"
 #include "media_thumb_cache.hpp"
 #include "theme_thumb_cache.hpp"
 #include "output_settings_controller.hpp"
@@ -34,6 +38,7 @@
 #include "profile_controller.hpp"
 #include "qvariant_json.hpp"
 #include "rundown_controller.hpp"
+#include "schedule_controller.hpp"
 #include "service_thumbs.hpp"
 #include "show_engine.hpp"
 #include "stack_controller.hpp"
@@ -44,6 +49,7 @@
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/platform/tools.hpp>
@@ -105,6 +111,7 @@ SessionFacade::SessionFacade(QObject* parent)
                                      QCoreApplication::applicationDirPath().toStdString()),
           this))
     , updates_(std::make_unique<AppUpdater>(this))
+    , release_notes_(std::make_unique<ReleaseNotes>(this))
     , fonts_(std::make_unique<FontController>(open_library_, previews_, this))
     , library_engine_(std::make_unique<ShowEngine>(resources_, library_setup_, *audio_,
                                                    ShowEngine::Sound::Outputs, this))
@@ -124,7 +131,7 @@ SessionFacade::SessionFacade(QObject* parent)
                                                      *library_console_->themes(), this))
     , profile_ctl_(std::make_unique<ProfileController>(open_library_, this))
     , library_reg_(std::make_unique<LibraryRegistryController>(open_library_, *this, this))
-    , service_thumbs_(std::make_unique<ServiceThumbs>(library_engine_->session(), *library_,
+    , service_thumbs_(std::make_unique<ServiceThumbs>(library_engine_->session(), *library_, open_library_,
                                                       previews_, this))
     , convert_(std::make_unique<ConvertController>(*tools_, open_library_, *media_, this))
     , download_(std::make_unique<DownloadController>(*tools_, open_library_, *media_, this))
@@ -134,6 +141,8 @@ SessionFacade::SessionFacade(QObject* parent)
     , freeform_import_(std::make_unique<FreeformImportController>(
           library_engine_->session(), open_library_, *freeform_library_, *media_, *fonts_,
           *library_, this))
+    , programs_(std::make_unique<ProgramsController>(open_library_, this))
+    , signage_machines_(std::make_unique<SignageMachinesController>(open_library_, this))
 {
     bg_copier_ = std::make_unique<BackgroundThemeCopier>(library_engine_->session(), open_library_,
                                                          *media_, this);
@@ -235,25 +244,31 @@ std::vector<nlohmann::json> SessionFacade::live_freeform_documents() const
     return documents;
 }
 
-ShowConsole* SessionFacade::open_show(std::unique_ptr<IShowSetup> setup)
+ShowConsole* SessionFacade::open_show(std::unique_ptr<IShowSetup> setup,
+                                      const std::function<void(ShowConsole&)>& fit_out)
 {
     if (!ready_ || setup == nullptr) {
         return nullptr;
     }
     close_show();
-    // Each its own name, so nothing cached for one is taken for the next.
-    other_ = std::make_unique<OtherShow>(
+    // Built whole before it is the show open: one that fails part-way is
+    // never anyone's. Each its own name, so nothing cached for one is taken
+    // for the next.
+    auto opening = std::make_unique<OtherShow>(
         QStringLiteral("show-%1").arg(++shows_opened_), std::move(setup), resources_, *audio_,
         LibraryTabs{*library_, *freeform_library_, *media_, *web_library_, *live_library_},
         open_library_);
-    auto& show = other_->console;
-    auto& session = show.session();
+    auto& show = opening->console;
     wire_show(show);
-    show.set_output_host(&other_->host);
-    session.set_outputs(other_->setup->load_outputs());
+    show.set_output_host(&opening->host);
+    show.session().set_outputs(opening->setup->load_outputs());
     show.load_outputs_off();
     apply_library_settings(show);
-    show.mixer()->open(open_library_.audio_mix_store(), other_->setup->store_key());
+    show.mixer()->open(opening->setup.get());
+    if (fit_out) {
+        fit_out(show);
+    }
+    other_ = std::move(opening);
     show.after_mutation(true);
     emit shownShowChanged();
     return &show;
@@ -264,15 +279,95 @@ void SessionFacade::close_show()
     if (!other_) {
         return;
     }
+    // A theme of its open in the designer goes with it.
+    slide_edit_->let_go_of(*other_->console.themes());
     other_->console.mixer()->close();
     other_->engine.clear();
     // What shows it lets go of it before it goes: the library show is shown
     // from here on.
     auto closing = std::move(other_);
+    const bool was_program = std::exchange(open_program_id_, -1) >= 0;
+    live_library_->set_signage(false);
     emit shownShowChanged();
+    if (was_program) {
+        emit openProgramChanged();
+    }
+    emit designedShowChanged();
     closing.reset();
     // A font may have waited only on what it had live.
     fonts_->retry_waiting();
+}
+
+ShowConsole* SessionFacade::designedShow() noexcept
+{
+    for (auto* show : shows()) {
+        if (show->themes() == slide_edit_->themes()) {
+            return show;
+        }
+    }
+    return library_console_.get();
+}
+
+QString SessionFacade::openProgramName() const
+{
+    return open_program_id_ >= 0
+               ? programs_->program(open_program_id_).value(QStringLiteral("name")).toString()
+               : QString();
+}
+
+QString SessionFacade::openProgram(qint64 id)
+try {
+    if (!ready_) {
+        return refusal::no_library();
+    }
+    if (other_ && open_program_id_ == id) {
+        return {};
+    }
+    const auto program = db::SignageRepository(*open_library_.database()).program_settings(id);
+    if (!program) {
+        return refusal::program_gone();
+    }
+    const auto with_schedule = [this, id](ShowConsole& show) {
+        show.open_schedule(id, schedule_sources()).open();
+    };
+    if (open_show(std::make_unique<SignageSetup>(open_library_, id, program->uid), with_schedule)
+        == nullptr) {
+        return tr("The program could not be opened.");
+    }
+    open_program_id_ = id;
+    live_library_->set_signage(true);
+    emit openProgramChanged();
+    return {};
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
+}
+
+void SessionFacade::closeProgram()
+{
+    if (open_program_id_ >= 0) {
+        close_show();
+    }
+}
+
+void SessionFacade::reload_program()
+{
+    if (open_program_id_ < 0 || !other_) {
+        return;
+    }
+    if (programs_->program(open_program_id_).isEmpty()) {
+        // Deleted on another computer.
+        close_show();
+        return;
+    }
+    auto& show = other_->console;
+    apply_library_settings(show);
+    show.reload_outputs();
+    show.mixer()->reload();
+    if (auto* schedule = show.schedule()) {
+        schedule->program_changed();
+    }
+    show.after_mutation(true);
+    emit openProgramChanged();
 }
 
 void SessionFacade::apply_library_settings(ShowConsole& show)
@@ -280,8 +375,31 @@ void SessionFacade::apply_library_settings(ShowConsole& show)
     auto& session = show.session();
     session.set_ccli_licence_number(open_library_.settings().ccli_licence_number);
     session.set_theme_priority(show.engine().setup().theme_priority());
-    session.set_audio_file_fades(media_->audio_file_fades());
+    session.set_audio_file_fades(library_file_fades(show));
     show.stacks()->apply_settings();
+}
+
+std::map<std::string, nlohmann::json, std::less<>> SessionFacade::library_file_fades(
+    const ShowConsole& show) const
+{
+    return show.engine().setup().hears_file_fades()
+               ? media_->audio_file_fades()
+               : std::map<std::string, nlohmann::json, std::less<>>{};
+}
+
+ScheduleController::Sources SessionFacade::schedule_sources()
+{
+    return {
+        open_library_,
+        *freeform_library_,
+        [this] { return library_engine_->session().outputs(); },
+        [this](std::string_view filename) {
+            const auto fades = media_->audio_file_fades();
+            const auto it = fades.find(filename);
+            return it == fades.end() ? nlohmann::json::object() : it->second;
+        },
+        [this](const std::string& family) { return fonts_->files_not_here(family).empty(); },
+    };
 }
 
 void SessionFacade::wire_show(ShowConsole& show)
@@ -302,18 +420,23 @@ void SessionFacade::wire_show(ShowConsole& show)
             }
         }
     });
-    // The Freeform tiles are drawn for the library show's outputs; the
-    // editor's slide backdrops are theme renders of the show it designs.
+    // The editor's slide backdrops are theme renders of the show it designs,
+    // and any show's theme can be designed.
+    connect(show.themes(), &ThemeController::libraryChanged, slide_edit_.get(),
+            [this, themes = show.themes()] {
+                if (slide_edit_->themes() == themes) {
+                    slide_edit_->on_theme_library_changed();
+                }
+            });
+    show.themes()->add_designer(slide_edit_.get());
+    // The Freeform tiles are drawn for the library show's outputs.
     if (&show == library_console_.get()) {
-        connect(show.themes(), &ThemeController::libraryChanged, slide_edit_.get(),
-                &SlideEditSession::on_theme_library_changed);
         connect(show.themes(), &ThemeController::libraryChanged, freeform_library_.get(),
                 &FreeformLibraryController::rebuild_freeform_browser);
         connect(show.outputSettings(), &OutputSettingsController::outputsEdited,
                 freeform_library_.get(), &FreeformLibraryController::rebuild_freeform_browser);
         connect(show.stacks(), &StackController::appSettingsChanged, this,
                 &SessionFacade::appSettingsChanged);
-        show.themes()->add_designer(slide_edit_.get());
     }
 }
 
@@ -332,6 +455,32 @@ void SessionFacade::wire_controllers()
     };
     report_errors(*library_);
     report_errors(*media_);
+    report_errors(*programs_);
+    report_errors(*signage_machines_);
+    connect(slide_edit_.get(), &SlideEditSession::documentChanged, this,
+            &SessionFacade::designedShowChanged);
+    // What a machine was sent is listed by its program.
+    connect(programs_.get(), &ProgramsController::programsChanged, signage_machines_.get(),
+            &SignageMachinesController::refresh);
+    connect(programs_.get(), &ProgramsController::deleted, this, [this](const QString& uid, bool auto_send) {
+        if (auto_send) {
+            signage_machines_->stop_deleted(uid);
+        }
+    });
+    // The program open goes before it is deleted.
+    connect(programs_.get(), &ProgramsController::deleting, this, [this](qint64 id) {
+        if (id == open_program_id_) {
+            close_show();
+        }
+    });
+    // The program open follows its name, the time zone its schedule's times
+    // are read in, and its themes' own copies of their backgrounds.
+    connect(programs_.get(), &ProgramsController::programEdited, this, [this](qint64 id) {
+        if (id == open_program_id_) {
+            reload_program();
+        }
+    });
+    programs_->set_still_coming([this](const std::string& path) { return media_->on_its_way(path); });
     report_errors(*freeform_library_);
     report_errors(*web_library_);
     report_errors(*live_library_);
@@ -365,7 +514,7 @@ void SessionFacade::wire_controllers()
             [this, rundown] { library_->set_open_service(rundown->service_id()); });
     connect(media_.get(), &MediaController::audioFileFadesChanged, this, [this] {
         for (auto* show : shows()) {
-            show->session().set_audio_file_fades(media_->audio_file_fades());
+            show->session().set_audio_file_fades(library_file_fades(*show));
         }
     });
     connect(media_.get(), &MediaController::filesReplaced, this, [this] {
@@ -373,6 +522,7 @@ void SessionFacade::wire_controllers()
             (void)show->rundown()->reload();
         }
     });
+    connect(media_.get(), &MediaController::filesRemoved, this, &SessionFacade::files_changed);
     connect(freeform_library_.get(), &FreeformLibraryController::documentSaved, this,
             [this](qint64 freeform_id, const freeform::Document& stored) {
                 // What shows the item live shows what was stored, in place.
@@ -536,9 +686,11 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     load_app_settings();
     library_->refresh_services();
     refresh_library();
+    programs_->refresh();
+    signage_machines_->refresh();
     // The stacks and outputs are the library's now. A database opened with no
     // registry (tests) has no key, and its mixer is not kept.
-    show.mixer()->open(open_library_.audio_mix_store(), library_setup_.store_key());
+    show.mixer()->open(&library_setup_);
     show.after_mutation(true);
     show.load_output_destinations();
     show.restore_output_windows();
@@ -676,6 +828,7 @@ void SessionFacade::close_library()
     tools_->jobs().cancel_all();
     exporter_->cancel_exports();
     freeform_import_->library_closing();
+    programs_->library_closing();
     // The active profile always mirrors the live tables, so flush it before the
     // database it lives in goes away. A failure is reported, and the library
     // closes all the same.
@@ -714,9 +867,11 @@ void SessionFacade::release_library()
     library_console_->themes()->clear_previews();
     previews_.clear_image_cache();
 
-    // Repositories are null now, so both refreshes empty their models.
+    // Repositories are null now, so the refreshes empty their models.
     library_->refresh_services();
     refresh_library();
+    programs_->refresh();
+    signage_machines_->refresh();
     emit library_->bibleBrowseChanged();
     // Not ready before readOnly changes: what follows it sees no library open.
     ready_ = false;
@@ -739,6 +894,8 @@ void SessionFacade::set_read_only(bool read_only)
     if (!read_only && ready_) {
         write_open_repairs();
     }
+    programs_->refresh();
+    signage_machines_->refresh();
     emit readOnlyChanged();
 }
 
@@ -766,19 +923,25 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
     const auto touched = [&](std::initializer_list<std::string_view> tables) {
         return std::ranges::any_of(tables, [&](std::string_view t) { return changed.touches(t); });
     };
+    // The program open first: one deleted closes before anything reads it.
+    if (touched({"signage_programs", "signage_outputs", "signage_entries"})) {
+        programs_->refresh();
+        reload_program();
+    }
     if (changed.touches("font_files")) {
         fonts_->library_fonts_changed();
     }
+    if (touched({"signage_machines", "signage_destinations", "signage_routes", "signage_sources"})) {
+        signage_machines_->refresh();
+    }
+    // Whatever came may be in what a machine is sent: its program, a file,
+    // a font, the CCLI number.
+    signage_machines_->library_changed();
     const bool themes_changed = touched({"outputs", "app_settings", "style_profiles"});
     if (themes_changed) {
-        // Held here and written back whole: read again before any save.
-        auto& show = *library_console_;
-        show.session().set_outputs(library_setup_.load_outputs());
-        show.load_outputs_off();
         load_app_settings();
-        show.themes()->library_changed();
+        library_console_->reload_outputs();
         profile_ctl_->refresh();
-        show.sync_output_host_state();
     }
     // Each list by what it shows. A library holds thousands of songs, so
     // only those changed are read again.
@@ -794,6 +957,9 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         const auto tables = db::media_tables(kind);
         if (touched({tables.files, tables.folders, tables.items})) {
             media_->refresh(kind);
+        }
+        if (changed.touches(tables.files)) {
+            files_changed();
         }
     }
     // The Freeform tiles, drawn in the outputs' themes, were built again
@@ -813,6 +979,20 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         }
     }
     library_console_->after_mutation(true);
+    if (auto* show = other_show(); show != nullptr && changed.touches("app_settings")) {
+        // Its slides show the library's CCLI number.
+        show->session().rebuild();
+        show->after_mutation(true);
+    }
+}
+
+void SessionFacade::files_changed()
+{
+    for (auto* show : shows()) {
+        if (auto* schedule = show->schedule()) {
+            schedule->files_changed();
+        }
+    }
 }
 
 void SessionFacade::media_arrived(const std::vector<std::string>& paths)
@@ -855,6 +1035,8 @@ void SessionFacade::media_arrived(const std::vector<std::string>& paths)
     if (fonts) {
         fonts_->files_may_have_arrived();
     }
+    // An entry of a schedule waiting for its files may play now.
+    files_changed();
     // A picture found missing is looked for again by everything drawing one:
     // the outputs, and the previews and thumbnails drawn without it, which
     // ask again. Only those: files often come hundreds at a time. A theme's

@@ -22,8 +22,7 @@ Window {
     /// while one is open.
     readonly property ShowConsole show: root.session ? root.session.shownShow : null
     /// The library show. Global Blank and Freeze and the Live switch are its,
-    /// whatever show is shown; so are the outputs, stacks and themes the
-    /// dialogs edit.
+    /// whatever show is shown; so are the songs the dialogs edit.
     readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
 
     /// Something else was worked: the library's search and the controller's
@@ -253,10 +252,9 @@ Window {
                     OutputsPanel {
                         anchors.fill: parent
                         show: root.show
-                        outputSettingsOffered: root.show === root.libraryShow
                         armedIndex: root.armedOutput
                         onInteracted: root.blurFields()
-                        onOutputSettingsRequested: name => root.outputEditor().openFor(name)
+                        onOutputSettingsRequested: name => root.outputEditor().openFor(root.show, name)
                     }
                 }
 
@@ -325,10 +323,10 @@ Window {
         objectName: "AppSettingsDialog"
         sourceComponent: AppSettingsDialog {
             session: root.session
-            show: root.libraryShow
+            show: root.show
             remote: root.remote
             sync: root.sync
-            onOutputSettingsRequested: name => root.outputEditor().openFor(name)
+            onOutputSettingsRequested: (show, name) => root.outputEditor().openFor(show, name)
             onSongEditRequested: function (id, item) {
                 if (item)
                     root.settingsSongEditor().openItem(id)
@@ -353,7 +351,6 @@ Window {
         sourceComponent: OutputEditDialog {
             id: outputEditor
             session: root.session
-            show: root.libraryShow
             z: Style.sheetZ + 1
             onOpenChanged: {
                 if (!outputEditor.open)
@@ -384,7 +381,20 @@ Window {
         objectName: "SlideEditorWindow"
         sourceComponent: SlideEditorWindow {
             session: root.session
-            show: root.libraryShow
+            show: root.session.designedShow
+        }
+    }
+
+    // Another show is shown: an output's number pressed was the other's, and
+    // the Output window on a program's output closes, unsaved, as the program
+    // has. (Settings' own pages of the show follow it.)
+    Connections {
+        target: root.session
+        function onShownShowChanged() {
+            root.disarmOutput()
+            const editor = outputEditorLoader.item as OutputEditDialog
+            if (editor && editor.open && editor.show !== root.libraryShow)
+                editor.close()
         }
     }
 
@@ -489,7 +499,7 @@ Window {
     }
 
     Connections {
-        target: root.libraryShow ? root.libraryShow.outputSettings : null
+        target: root.show ? root.show.outputSettings : null
         function onCanvasFitted(message) {
             canvasFittedDialog.ask(message)
         }

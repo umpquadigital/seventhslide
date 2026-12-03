@@ -6,8 +6,9 @@ import QtQuick.Controls
 import SeventhSlide
 
 // Stacks page of Settings, laid out as Bibles is: a dark well holding a table
-// of the stacks front to back, Order, Icon, Name, Default Reception and P/P
-// (whether it has a Preview), and over it arrows that move the picked stack up
+// of the stacks front to back, Order, Icon, Name, Default Reception, P/P
+// (whether it has a Preview) and, for a signage program, Loop, and over it
+// arrows that move the picked stack up
 // and down, then Delete and New. Each row leads with its place (1 in front); a
 // double click on the name edits it in place, and its icon, what it receives
 // and whether it has a Preview are set in their cells. Its state and actions
@@ -25,6 +26,9 @@ Item {
     /// The icon picker with a little room either side, as Outputs' icons.
     readonly property int iconW: 58
     readonly property int previewW: 72
+    readonly property int loopW: 72
+    /// The show's stacks each have a Loop (a signage program's).
+    readonly property bool loopsKept: !!panel.show && panel.show.stacks.loopsKept
 
     /// Close the name open, keeping ``text`` when ``keep``. Kept a moment
     /// later: the list rebuilding its rows closes an edit, and a rename then
@@ -131,6 +135,12 @@ Item {
                         Layout.preferredWidth: panel.previewW + 6
                         label: qsTr("P/P")
                     }
+                    TableGroove { visible: panel.loopsKept }
+                    TableColumnHead {
+                        visible: panel.loopsKept
+                        Layout.preferredWidth: panel.loopW + 6
+                        label: qsTr("Loop")
+                    }
                 }
 
                 ListView {
@@ -234,6 +244,23 @@ Item {
                                 onToggled: {
                                     panel.dialog.selectStack(stack.stackId)
                                     panel.dialog.setPreview(stack.stackId, !stack.modelData.preview)
+                                }
+                            }
+                        }
+                        TableGroove { visible: panel.loopsKept }
+                        Item {
+                            visible: panel.loopsKept
+                            Layout.preferredWidth: panel.loopW
+                            Layout.fillHeight: true
+                            ToggleSwitch {
+                                objectName: "stackLoop"
+                                anchors.left: parent.left
+                                anchors.leftMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: !!stack.modelData.loop
+                                onToggled: {
+                                    panel.dialog.selectStack(stack.stackId)
+                                    panel.dialog.setLoop(stack.stackId, !stack.modelData.loop)
                                 }
                             }
                         }

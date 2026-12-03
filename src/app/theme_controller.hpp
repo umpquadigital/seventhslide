@@ -79,6 +79,9 @@ public:
                     QString show_id,
                     QObject* parent = nullptr);
 
+    /// The show's session, whose outputs' themes these are.
+    [[nodiscard]] const session::Session& session() const noexcept { return session_; }
+
     /// A designer whose draft elements are folded into a theme before it is
     /// painted or saved. Each is asked; the one with the theme open answers.
     void add_designer(const ElementDraftSource* designer);
