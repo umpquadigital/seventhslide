@@ -991,9 +991,9 @@ built. Nothing in `src/core` may depend on it.
 ## Platforms
 
 CI's Windows job (`windows.yml`) builds the Windows code with MSYS2's GCC and
-runs the tests on every push, as the release workflow (`release.yml`) builds
-the installer. No CI job builds it with MSVC, so the `MSVC` branches may not
-build. The Windows code is:
+runs the tests on every pull request, as the release workflow
+(`release.yml`) builds the installer. No CI job builds it with MSVC, so the
+`MSVC` branches may not build. The Windows code is:
 
 - `src/app/pointer_confinement_windows.cpp`
 - `cmake/SeventhSlideWindows.cmake`

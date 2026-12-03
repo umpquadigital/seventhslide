@@ -346,16 +346,18 @@ for i in 1 2 3 4 5 6 7 8 9; do sudo ifconfig lo0 alias "127.0.1.$i" up; done
 
 There are four workflows in `.github/workflows`.
 
-In `linux.yml`, `macos.yml` and `windows.yml`, a new push to a branch or pull
-request cancels the run still going for the one before; each commit on
-`main` keeps its own run. Every job has a time limit (`timeout-minutes`).
-The jobs that compile on Linux and macOS cache their compiles with ccache:
-only runs on `main` save the cache, and every run starts from it. The
-release workflow uses no compile cache and downloads its own Qt.
+`linux.yml`, `macos.yml` and `windows.yml` run on every pull request and on
+every push to `main` or of a tag. A push to another branch runs them only
+through its pull request; to run one without, start it by hand (Actions > Run
+workflow). A new push to a pull request cancels the run still going for the
+one before; each commit on `main` keeps its own run. Every job has a time
+limit (`timeout-minutes`). The jobs that compile on Linux and macOS cache
+their compiles with ccache: only runs on `main` save the cache, and every run
+starts from it. The release workflow uses no compile cache and downloads its
+own Qt.
 
-`linux.yml` runs on every push and pull request. It runs on Ubuntu 24.04
-with Qt 6.8.3 installed by aqt (`.github/actions/linux-deps`), and has these
-jobs:
+`linux.yml` runs on Ubuntu 24.04 with Qt 6.8.3 installed by aqt
+(`.github/actions/linux-deps`), and has these jobs:
 
 - `build-and-test` runs the Python checks in `tools/`, then builds with the
   `linux-ci` preset, builds `seventhslide_tests_dev` and
@@ -369,23 +371,22 @@ jobs:
   `seventhslide_tests_app` with it, runs clang-tidy over the WebEngine code,
   and runs the `[webengine]` tests as described in [Hidden tests](#hidden-tests).
 
-`macos.yml` runs on every push and pull request, on macOS 26 with Homebrew's
-packages. It runs some of the Python checks and builds with the `macos-ci`
-preset. This is the only build that compiles the `.mm` files, and it also
-compiles the WebEngine code, because Homebrew's `qt` includes Qt WebEngine.
-It then runs the tests with the loopback addresses described in
-[macOS](#macos), but not the `[webengine]` tests. If the tests fail, it
-prints the stack of any test program that crashed, from macOS's crash
-reports. Finally, it builds the `macos_app` disk image and keeps it as an
-artifact of the run.
+`macos.yml` runs on macOS 26 with Homebrew's packages. It runs some of the
+Python checks and builds with the `macos-ci` preset. This is the only build
+that compiles the `.mm` files, and it also compiles the WebEngine code,
+because Homebrew's `qt` includes Qt WebEngine. It then runs the tests with
+the loopback addresses described in [macOS](#macos), but not the
+`[webengine]` tests. If the tests fail, it prints the stack of any test
+program that crashed, from macOS's crash reports. Finally, it builds the
+`macos_app` disk image and keeps it as an artifact of the run.
 
-`windows.yml` runs on every push and pull request, on Windows Server 2025
-with MSYS2's UCRT64 packages, as the release builds the installer with. It
-builds with the `windows-ci` preset, gathers the program as the installer
-carries it (`packaging/windows/deploy.sh`) and starts it from there
+`windows.yml` runs on Windows Server 2025 with MSYS2's UCRT64 packages, as
+the release builds the installer with. It builds with the `windows-ci`
+preset, gathers the program as the installer carries it
+(`packaging/windows/deploy.sh`) and starts it from there
 (`packaging/windows/check.ps1`, below), then runs `ctest --preset
-windows-ci`. The browser
-tests are not among them: CMake finds no Node there, so it leaves them out.
+windows-ci`. The browser tests are not among them: CMake finds no Node there,
+so it leaves them out.
 
 `packaging/windows/check.ps1 <folder>` starts the Windows programs in a
 folder with nothing of MSYS2 on `PATH` and no Qt variables set, so they find
