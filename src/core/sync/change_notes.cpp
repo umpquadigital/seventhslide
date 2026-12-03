@@ -16,7 +16,7 @@ namespace {
 using nlohmann::json;
 
 /// What each table's records are to people; the tables left out are not noted.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 16> k_kinds{{
+constexpr std::array<std::pair<std::string_view, std::string_view>, 19> k_kinds{{
     {"songs", "song"},
     {"services", "service"},
     {"service_items", "service"},
@@ -33,7 +33,35 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 16> k_kinds{
     {"font_files", "font"},
     {"bibles", "bible"},
     {"outputs", "output"},
+    {"signage_programs", "program"},
+    {"signage_outputs", "program"},
+    {"signage_entries", "program"},
 }};
+
+/// A table whose records are parts of another's, as people know them: the
+/// column naming that record, and the field it says changed there.
+struct PartOf {
+    std::string_view table;
+    const char* owner_column;
+    std::string_view kind;
+    std::string_view field;
+};
+
+constexpr std::array<PartOf, 3> k_parts_of{{
+    {"service_items", "service_id", "service", "items"},
+    {"signage_outputs", "program_id", "program", "outputs"},
+    {"signage_entries", "program_id", "program", "schedule"},
+}};
+
+const PartOf* part_of(std::string_view table)
+{
+    for (const auto& part : k_parts_of) {
+        if (part.table == table) {
+            return &part;
+        }
+    }
+    return nullptr;
+}
 
 std::optional<std::string_view> kind_of(std::string_view table)
 {
@@ -122,7 +150,7 @@ void differing(const json& before, const json& after, const char* name, std::set
 /// Only moved among its neighbours: what it is did not change.
 bool only_moved(const SentRecord& r)
 {
-    return !r.added && !r.removed && r.table != "service_items" && !r.fields.empty()
+    return !r.added && !r.removed && part_of(r.table) == nullptr && !r.fields.empty()
            && std::ranges::all_of(r.fields, [](const std::string& f) { return f == "sort_order" || f == "order_num"; });
 }
 
@@ -151,8 +179,8 @@ SentRecord sent_record(const Change& change, const json& before)
             out.fields.push_back(field);
         }
     }
-    if (change.table == "service_items") {
-        out.service = text_at(doc, "service_id");
+    if (const auto* part = part_of(change.table)) {
+        out.owner = text_at(doc, part->owner_column);
     }
     if (change.table == "style_profiles" && !out.added && !out.removed
         && std::ranges::find(out.fields, "data") != out.fields.end()) {
@@ -205,9 +233,9 @@ ChangeNotes change_notes(db::Database& db, const std::vector<SentRecord>& sent)
         if (!kind || only_moved(r)) {
             continue;
         }
-        if (r.table == "service_items") {
-            if (!r.service.empty()) {
-                note("service", r.service, {}, "changed", {"items"});
+        if (const auto* part = part_of(r.table)) {
+            if (!r.owner.empty()) {
+                note(std::string(part->kind), r.owner, {}, "changed", {std::string(part->field)});
             }
             continue;
         }
@@ -229,6 +257,8 @@ ChangeNotes change_notes(db::Database& db, const std::vector<SentRecord>& sent)
             item.title = lookup(db, "SELECT title FROM songs WHERE uid = ?", item.key);
         } else if (item.title.empty() && item.kind == "service") {
             item.title = lookup(db, "SELECT name FROM services WHERE uid = ?", item.key);
+        } else if (item.title.empty() && item.kind == "program") {
+            item.title = lookup(db, "SELECT name FROM signage_programs WHERE uid = ?", item.key);
         }
         ++out.counts[item.kind][item.action];
     }

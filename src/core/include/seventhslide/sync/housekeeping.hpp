@@ -14,6 +14,7 @@
 // heard from for ``k_stale_days`` holds nothing up; if it comes back, it
 // catches up from the newest snapshot (``SyncEngine::sync``). A member never
 // heard from holds everything up until then, from when it was first noticed.
+// A signage machine applies nothing, and holds nothing up.
 //
 // Computers apart that long may each let go of files the other never had: a
 // laptop away of its own, once its own snapshot holds them; each half of a

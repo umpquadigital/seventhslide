@@ -91,9 +91,9 @@
 // the record stays with everything that belongs to it, and is sent whole, so
 // it comes back on every computer. One deleted here comes back here so, whole,
 // when the change arrives before the delete is sent, which then is not. A
-// folder's entries are deleted, and come back, with it. What named a record
-// deleted reads without it, and names it again once it is back, as it was
-// shared (``restore_naming``).
+// record's entries (``db::holders_of``) are deleted, and come back, with it.
+// What named a record deleted reads without it, and names it again once it is
+// back, as it was shared (``restore_naming``).
 //
 // A change that needs a record not here yet (a service item before its
 // service, or the song it names) is held, never written in part, and tried
@@ -511,10 +511,11 @@ private:
     /// Keep a record another computer deleted: the shared copy takes the
     /// delete, and the record is sent whole, to come back everywhere.
     void keep(const Change& change, const Origin& origin);
-    /// The entries of ``folders``'s record ``folder`` deleted with it, as it
-    /// was: their shared copies take the delete ``version``. Their keys.
-    std::vector<std::string> delete_entries(const std::string& folders, const std::string& folder,
-                                            const db::SyncVersion& version);
+    /// The entries of ``table``'s record ``key`` (``db::holders_of``) deleted
+    /// with it, as it was: their shared copies take the delete ``version``.
+    /// What they are.
+    std::vector<db::MarkedRecord> delete_entries(const std::string& table, const std::string& key,
+                                                 const db::SyncVersion& version);
     /// ``table``'s record ``key`` is shared as deleted now: not one only
     /// deleted here, which a change may bring back.
     void shared_as_deleted(std::string_view table, std::string_view key);
@@ -602,7 +603,7 @@ private:
     /// tied to it: using counts as editing, which wins over a delete. A Bible
     /// cannot be rebuilt here (its shared copy keeps only a fingerprint of its
     /// verses): the computer that used it keeps it and sends it whole.
-    /// Changing one is using it too. Its entries come back with a folder. With
+    /// Changing one is using it too. Its entries come back with it. With
     /// ``returned``, ``change`` was just written as a record not here: what
     /// was deleted here and names it, or belongs to it, comes back with it.
     void bring_back_used(const Change& change, bool returned = false);

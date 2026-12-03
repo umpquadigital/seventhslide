@@ -99,6 +99,16 @@ this in CI, so if you change the list, change it there and here together.
     theme designer's preview frame and the Freeform snapshot of a build.
 12. `session`: the live command API (stacks, the player, and frames per
     output).
+13. `signage`: signage programs, as a show of their own: a program made
+    new or duplicated, and the copy of a library item an entry plays
+    (`copy_for_program`). The program itself is a model value
+    (`model::SignageProgram`), so the repositories in `db` read and write it.
+    How an entry plays (`schedule.hpp`: its pace, speeds and times, and the
+    data its row plays with) and what it needs here (`needs.hpp`); the
+    playback rules (`plan.hpp`), pure, on instants; and the `Runner`
+    (`runner.hpp`), which carries the plan out on a show's session, its
+    steps timed by the show's advance clock (`IStepTimer`). Its clock is an
+    argument, so a test runs a week of schedule at once.
 
 Nothing in `src/core` may depend on `src/devsupport`; `tools/core_layers.py`
 checks this as well.
@@ -111,6 +121,8 @@ Only these parts of core use Qt:
 - `sync`, which is built on `db` and Qt Core
 - the two `layout/qt_*` adapters
 - `platform/computer_name`, which uses Qt Core's `QSysInfo`
+- `platform/quit_on_signals`, which ends Qt Core's event loop when the
+  system asks the program to stop
 
 Only `crypto` includes OpenSSL.
 
@@ -196,10 +208,10 @@ levels (`audio_mixer.json`), this computer's settings and sync ids
   The schema is checked in as `fixtures/schema/library.txt`, so any change to
   the schema also changes that file. To update it, run the schema tests with
   `SEVENTHSLIDE_UPDATE_SCHEMA=1` and review the diff.
-- There are no migrations or conversion scripts, because no released build
-  has created a library yet. When the schema changes, `k_schema_version` goes
-  up and a library at any other version is refused; libraries made by
-  development builds are updated by hand or made anew.
+- There are no migrations or conversion scripts until a release that is not a
+  beta has created a library. When the schema changes, `k_schema_version` goes
+  up and a library at any other version is refused; libraries made by betas
+  and development builds are updated by hand or made anew.
 
 ### Retired names and unused fixtures
 

@@ -116,8 +116,136 @@ void mark_changes(Database& db, std::string_view table, std::string_view record_
             + " FOR EACH ROW BEGIN " + mark + "SELECT " + key("OLD.") + " AS k" + end);
 }
 
+/// Signage programs (model::SignageProgram), each with its outputs and its
+/// schedule's entries. Each of a program's settings is a column of its own,
+/// so changes to two of them on two computers both stand. An output's row is
+/// saved on its own, its uid its id.
+void create_signage_tables(Database& db)
+{
+    db.exec(R"SQL(
+CREATE TABLE signage_programs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    sort_order INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%S','now','localtime')),
+    time_zone TEXT NOT NULL DEFAULT '',
+    stacks TEXT NOT NULL DEFAULT '[]',
+    stack_type_defaults TEXT NOT NULL DEFAULT '{}',
+    stack_loops TEXT NOT NULL DEFAULT '{}',
+    theme_priority TEXT NOT NULL DEFAULT '[]',
+    mix TEXT NOT NULL DEFAULT '{}',
+    uid TEXT,
+    auto_send INTEGER NOT NULL DEFAULT 0
+)
+)SQL");
+
+    db.exec(R"SQL(
+CREATE TABLE signage_outputs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL,
+    order_num INTEGER NOT NULL DEFAULT 0,
+    data TEXT NOT NULL DEFAULT '{}',
+    uid TEXT,
+    FOREIGN KEY(program_id) REFERENCES signage_programs(id) ON DELETE CASCADE
+)
+)SQL");
+    db.exec("CREATE INDEX idx_signage_outputs_program ON signage_outputs(program_id)");
+
+    db.exec(R"SQL(
+CREATE TABLE signage_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL,
+    order_num INTEGER NOT NULL,
+    item_type TEXT NOT NULL,
+    data TEXT NOT NULL DEFAULT '{}',
+    starts_at TEXT NOT NULL DEFAULT '',
+    ends_at TEXT NOT NULL DEFAULT '',
+    speed_ms INTEGER NOT NULL DEFAULT 0,
+    uid TEXT,
+    FOREIGN KEY(program_id) REFERENCES signage_programs(id) ON DELETE CASCADE
+)
+)SQL");
+    db.exec("CREATE INDEX idx_signage_entries_program ON signage_entries(program_id)");
+
+    // Per machine: what each signage machine last said it has, and what it
+    // shows each program on and from. Named by the machine's id, which is the
+    // same everywhere, and by the rows they belong to, whose deletion takes
+    // them.
+    db.exec(R"SQL(
+CREATE TABLE signage_machines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    machine_id TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    hardware TEXT NOT NULL DEFAULT '{}',
+    reported_at TEXT NOT NULL DEFAULT ''
+)
+)SQL");
+    db.exec("CREATE UNIQUE INDEX idx_signage_machines_machine ON signage_machines(machine_id)");
+
+    // A machine's destinations: each a record in the shape the output host
+    // reads (``render::DestinationRegistry::records``), named by its own id,
+    // set up once for the machine whatever it plays.
+    db.exec(R"SQL(
+CREATE TABLE signage_destinations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    machine_id TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    data TEXT NOT NULL DEFAULT '{}'
+)
+)SQL");
+    db.exec("CREATE UNIQUE INDEX idx_signage_destinations_key ON signage_destinations(machine_id, destination)");
+
+    // Which of a program's outputs drives each of a machine's destinations:
+    // one output at most for each, none for a destination left dark. An output
+    // deleted takes its routes with it.
+    db.exec(R"SQL(
+CREATE TABLE signage_routes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL,
+    machine_id TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    output_id INTEGER NOT NULL,
+    FOREIGN KEY(program_id) REFERENCES signage_programs(id) ON DELETE CASCADE,
+    FOREIGN KEY(output_id) REFERENCES signage_outputs(id) ON DELETE CASCADE
+)
+)SQL");
+    db.exec("CREATE UNIQUE INDEX idx_signage_routes_key ON signage_routes(program_id, machine_id, destination)");
+    db.exec("CREATE INDEX idx_signage_routes_output ON signage_routes(output_id)");
+
+    // ``source`` is the SHA-256 of what names the live source, which ``data``
+    // says: a device's name may be of any length, and a row's key may not.
+    db.exec(R"SQL(
+CREATE TABLE signage_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL,
+    machine_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    data TEXT NOT NULL DEFAULT '{}',
+    FOREIGN KEY(program_id) REFERENCES signage_programs(id) ON DELETE CASCADE
+)
+)SQL");
+    db.exec("CREATE UNIQUE INDEX idx_signage_sources_key ON signage_sources(program_id, machine_id, source)");
+
+    // Each Send to a machine (signage/send.hpp): the Send sealed by its sender,
+    // and the edition it sends as it was made. Not a program's: what was sent
+    // stays sent when the program goes.
+    db.exec(R"SQL(
+CREATE TABLE signage_sends (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    machine_id TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    send TEXT NOT NULL,
+    edition TEXT NOT NULL DEFAULT '',
+    uid TEXT
+)
+)SQL");
+    db.exec("CREATE INDEX idx_signage_sends_machine ON signage_sends(machine_id)");
+}
+
 /// The content: songs, services, outputs and settings, the media registries
-/// and folders, Bibles, Freeform documents, style profiles and web pages.
+/// and folders, Bibles, Freeform documents, style profiles, web pages and
+/// signage programs.
 void create_content_tables(Database& db)
 {
     db.exec(R"SQL(
@@ -293,6 +421,8 @@ CREATE TABLE library_meta (
 )SQL");
     db.exec("INSERT INTO library_meta (key, value) VALUES ('" + std::string(k_library_uid_key)
             + "', " + std::string(k_new_uid_sql) + ")");
+
+    create_signage_tables(db);
 }
 
 /// This computer's bookkeeping for syncing (``sync_bookkeeping.hpp``) and the
@@ -363,7 +493,8 @@ CREATE TABLE sync_media (
     for (const std::string_view table :
          {"songs", "services", "service_items", "freeform_folders", "freeform_items",
           "image_folders", "video_folders", "audio_folders", "bibles", "style_profiles",
-          "web_folders", "web_pages"}) {
+          "web_folders", "web_pages", "signage_programs", "signage_outputs",
+          "signage_entries", "signage_sends"}) {
         index_uid(db, table);
         mark_changes(db, table, table, "ROW.uid");
     }
@@ -379,6 +510,17 @@ CREATE TABLE sync_media (
                      "ROW.filename");
     }
     mark_changes(db, "font_files", "font_files", "ROW.filename");
+    // A machine by its id; its destinations and sources also by the output's
+    // or program's uid. A program or output deleted takes them with it, and is
+    // gone by the time their triggers run: its own mark covers them.
+    mark_changes(db, "signage_machines", "signage_machines", "ROW.machine_id");
+    mark_changes(db, "signage_destinations", "signage_destinations", "ROW.machine_id || '/' || ROW.destination");
+    mark_changes(db, "signage_routes", "signage_routes",
+                 "(SELECT uid FROM signage_programs WHERE id = ROW.program_id) || '/' || ROW.machine_id "
+                 "|| '/' || ROW.destination");
+    mark_changes(db, "signage_sources", "signage_sources",
+                 "(SELECT uid FROM signage_programs WHERE id = ROW.program_id) || '/' || ROW.machine_id "
+                 "|| '/' || ROW.source");
     // Every save rewrites all the outputs, so the mark is for the whole table.
     mark_changes(db, "outputs", "outputs", "''");
     // A verse is part of its Bible. As with folder items, a Bible deleted is

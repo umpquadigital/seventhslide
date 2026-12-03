@@ -182,7 +182,8 @@ bool Gate::may_count(std::string_view machine, std::int64_t sequence) const
     if (members_.may_have_written(machine, sequence)) {
         return true;
     }
-    return members_.find(machine) != nullptr && vouches_ != nullptr
+    // A signage machine's count on no one's word: it writes nothing.
+    return members_.holds_library(machine) && vouches_ != nullptr
            && vouches_->up_to(machine, members_) >= sequence;
 }
 
@@ -218,6 +219,9 @@ ChangeFile Gate::read_change_file(std::string_view machine, std::int64_t sequenc
     return guarded(what, [&] {
         const auto envelope = unseal(text, what);
         check_writer(envelope, machine, what);
+        if (!members_.holds_library(machine)) {
+            refuse(what, "it is from a signage machine, which writes nothing to a library");
+        }
         auto file = readable_change_file(envelope.body);
         if (file.library != members_.library) {
             refuse(what, "it belongs to another library");

@@ -1,5 +1,6 @@
 #include "seventhslide/session/session.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/stack.hpp"
 #include "seventhslide/model/output_library.hpp"
@@ -1402,7 +1403,15 @@ ByOutput<model::AudioFades> Session::audio_fades_on(std::string_view stack_id) c
     const auto* stack = find_stack(stack_id);
     static const nlohmann::json k_none = nlohmann::json::object();
     const nlohmann::json* file = &k_none;
-    if (stack != nullptr) {
+    // A row that carries its file's fades (a schedule entry's copy) plays by
+    // them, whatever the library's file says now.
+    const auto row = stack != nullptr ? service_item_index_on(stack_id) : -1;
+    const auto* own = row >= 0 ? json::member(service_items_[static_cast<std::size_t>(row)].data,
+                                              model::k_audio_fades_key)
+                               : nullptr;
+    if (own != nullptr) {
+        file = own;
+    } else if (stack != nullptr) {
         if (const auto it = audio_file_fades_.find(stack->program.playback().filename);
             it != audio_file_fades_.end()) {
             file = &it->second;

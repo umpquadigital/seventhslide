@@ -2,6 +2,11 @@
 
 #include "seventhslide/db/query.hpp"
 
+#include <QSqlQuery>
+#include <QVariant>
+
+#include <algorithm>
+#include <stdexcept>
 #include <unordered_map>
 
 namespace seventhslide::db {
@@ -35,6 +40,15 @@ std::vector<bool> longest_rising(const std::vector<std::int64_t>& values)
 QString name(std::string_view identifier)
 {
     return QString::fromUtf8(identifier);
+}
+
+/// The condition that picks ``list``'s rows, taking ``sql_id(list.parent)``
+/// as its one value: the rows naming that list, or, for a list that is the
+/// whole table, every row (its value is then always NULL).
+QString in_list(const OrderedList& list)
+{
+    return list.parent_column.empty() ? QStringLiteral("? IS NULL")
+                                      : name(list.parent_column) + QStringLiteral(" IS ?");
 }
 
 }  // namespace
@@ -101,8 +115,8 @@ std::vector<std::int64_t> reordered(const std::vector<std::int64_t>& now)
 std::int64_t next_order(Database& db, const OrderedList& list)
 {
     auto q = exec(db,
-                  QStringLiteral("SELECT MAX(%1) FROM %2 WHERE %3 IS ?")
-                      .arg(name(list.order_column), name(list.table), name(list.parent_column)),
+                  QStringLiteral("SELECT MAX(%1) FROM %2 WHERE %3")
+                      .arg(name(list.order_column), name(list.table), in_list(list)),
                   {sql_id(list.parent)}, "next order");
     if (!q.next() || q.value(0).isNull()) {
         return 0;
@@ -119,8 +133,8 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
     std::unordered_map<std::int64_t, std::int64_t> numbers;
     {
         auto q = exec(db,
-                      QStringLiteral("SELECT id, %1 FROM %2 WHERE %3 IS ?")
-                          .arg(name(list.order_column), name(list.table), name(list.parent_column)),
+                      QStringLiteral("SELECT id, %1 FROM %2 WHERE %3")
+                          .arg(name(list.order_column), name(list.table), in_list(list)),
                       {sql_id(list.parent)}, "reorder");
         while (q.next()) {
             numbers.emplace(q.value(0).toLongLong(), q.value(1).toLongLong());
@@ -145,6 +159,74 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
         }
     }
     tx.commit();
+}
+
+namespace {
+
+/// Number ``list``'s rows a gap apart, in their order.
+void space_out(Database& db, const OrderedList& list)
+{
+    std::vector<std::int64_t> ids;
+    {
+        auto q = exec(db,
+                      QStringLiteral("SELECT id FROM %1 WHERE %2 ORDER BY %3 ASC, uid ASC")
+                          .arg(name(list.table), in_list(list), name(list.order_column)),
+                      {sql_id(list.parent)}, "space out a list");
+        while (q.next()) {
+            ids.push_back(q.value(0).toLongLong());
+        }
+    }
+    auto set = prepare(db,
+                       QStringLiteral("UPDATE %1 SET %2 = ? WHERE id = ?")
+                           .arg(name(list.table), name(list.order_column)),
+                       "space out a list");
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        exec(set, {static_cast<qint64>(static_cast<std::int64_t>(i) * k_order_gap),
+                   static_cast<qint64>(ids[i])},
+             "space out a list");
+    }
+}
+
+}  // namespace
+
+std::vector<std::int64_t> insert_orders(Database& db,
+                                        const OrderedList& list,
+                                        std::optional<int> at_index,
+                                        int count)
+{
+    if (count <= 0) {
+        return {};
+    }
+    for (int attempt = 0;; ++attempt) {
+        auto rows = exec(db,
+                         QStringLiteral("SELECT %1 FROM %2 WHERE %3 ORDER BY %1 ASC, uid ASC")
+                             .arg(name(list.order_column), name(list.table), in_list(list)),
+                         {sql_id(list.parent)}, "list orders");
+        std::vector<std::int64_t> orders;
+        while (rows.next()) {
+            orders.push_back(rows.value(0).toLongLong());
+        }
+        std::optional<std::int64_t> low;
+        std::optional<std::int64_t> high;
+        if (!at_index || *at_index >= static_cast<int>(orders.size())) {
+            if (!orders.empty()) {
+                low = orders.back();
+            }
+        } else {
+            const auto index = static_cast<std::size_t>(std::max(*at_index, 0));
+            if (index > 0) {
+                low = orders[index - 1];
+            }
+            high = orders[index];
+        }
+        if (auto out = orders_between(low, high, count)) {
+            return std::move(*out);
+        }
+        if (attempt > 0) {
+            throw std::runtime_error("No room in the list's order");
+        }
+        space_out(db, list);
+    }
 }
 
 }  // namespace seventhslide::db

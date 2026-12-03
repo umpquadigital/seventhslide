@@ -19,8 +19,9 @@
 //   - an output marks the whole of ``outputs`` (key ""): every save rewrites
 //     all of them, and the outputs are told apart by the ids in their JSON.
 // A record deleted along with the one it belongs to (a folder's items, a
-// Bible's verses) is covered by that record's mark: a folder marked, not here
-// and last shared as here marks each item last shared as in it.
+// Bible's verses) is covered by that record's mark: one that holds entries
+// (``holders_of``), marked, not here and last shared as here marks each entry
+// last shared as in it.
 //
 // Seam: Qt SQL via Database.
 

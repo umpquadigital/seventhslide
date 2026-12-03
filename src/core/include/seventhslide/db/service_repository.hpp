@@ -79,15 +79,6 @@ public:
 
 private:
     Database& db_;
-
-    /// Order numbers for ``count`` new items at ``at_index`` (nullopt: the
-    /// end), between their neighbours' (``list_order.hpp``); the service is
-    /// spaced out first when there is no room.
-    [[nodiscard]] std::vector<std::int64_t> open_insert_orders(std::int64_t service_id,
-                                                               std::optional<int> at_index,
-                                                               int count);
-    /// Renumber the service's items a gap apart, in their order.
-    void space_out(std::int64_t service_id);
 };
 
 }  // namespace seventhslide::db

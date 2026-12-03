@@ -8,7 +8,7 @@
 namespace seventhslide::db {
 namespace {
 
-/// The records of ``entries`` a mark on their folder covers (the header).
+/// The records of ``entries`` a mark on what holds them covers (the header).
 QString covered(std::string_view entries)
 {
     return QStringLiteral("SELECT e.record_table, e.record_key FROM sync_outbox o "
@@ -17,7 +17,7 @@ QString covered(std::string_view entries)
                           "JOIN sync_shared e ON e.record_table = '%1' AND e.record_key > o.record_key || '/' "
                           "AND e.record_key < o.record_key || '0' AND e.document IS NOT NULL "
                           "WHERE o.record_table = '%2' AND NOT EXISTS (SELECT 1 FROM %2 WHERE uid = o.record_key)")
-        .arg(sql_text(entries), sql_text(folders_of(entries)));
+        .arg(sql_text(entries), sql_text(holders_of(entries)));
 }
 
 /// Every mark, or ``only`` this table's.
@@ -28,7 +28,7 @@ QString marks_sql(std::string_view only = {})
         sql += QStringLiteral(" WHERE record_table = ?");
     }
     for (const auto& t : k_sync_tables) {
-        if (is_folder_entry(t.table) && (only.empty() || t.table == only)) {
+        if (is_entry(t.table) && (only.empty() || t.table == only)) {
             sql += QStringLiteral(" UNION ") + covered(t.table);
         }
     }
@@ -73,12 +73,12 @@ bool is_marked(Database& db, std::string_view table, std::string_view key)
     if (q.next()) {
         return true;
     }
-    if (!is_folder_entry(table)) {
+    if (!is_entry(table)) {
         return false;
     }
-    auto by_folder = exec(db, QStringLiteral("SELECT 1 FROM (%1) WHERE record_key = ?").arg(covered(table)),
+    auto by_holder = exec(db, QStringLiteral("SELECT 1 FROM (%1) WHERE record_key = ?").arg(covered(table)),
                           {sql_text(key)}, "read the sync outbox");
-    return by_folder.next();
+    return by_holder.next();
 }
 
 }  // namespace seventhslide::db

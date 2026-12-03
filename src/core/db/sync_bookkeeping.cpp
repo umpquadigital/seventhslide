@@ -170,19 +170,20 @@ std::vector<std::string> SyncBookkeeping::shared_keys(std::string_view table)
     return out;
 }
 
-std::vector<std::string> SyncBookkeeping::shared_entries(std::string_view folders, std::string_view folder)
+std::vector<MarkedRecord> SyncBookkeeping::shared_entries(std::string_view table, std::string_view key)
 {
-    const auto entries = entries_of(folders);
-    if (entries.empty()) {
-        return {};
-    }
-    auto q = exec(db_,
-                  QStringLiteral("SELECT record_key FROM sync_shared WHERE record_table = ? AND record_key > ? || '/' "
-                                 "AND record_key < ? || '0' AND document IS NOT NULL ORDER BY record_key"),
-                  {sql_text(entries), sql_text(folder), sql_text(folder)}, "list a folder's shared entries");
-    std::vector<std::string> out;
-    while (q.next()) {
-        out.push_back(q.value(0).toString().toStdString());
+    std::vector<MarkedRecord> out;
+    for (const auto& t : k_sync_tables) {
+        if (table.empty() || holders_of(t.table) != table) {
+            continue;
+        }
+        auto q = exec(db_,
+                      QStringLiteral("SELECT record_key FROM sync_shared WHERE record_table = ? AND record_key > ? "
+                                     "|| '/' AND record_key < ? || '0' AND document IS NOT NULL ORDER BY record_key"),
+                      {sql_text(t.table), sql_text(key), sql_text(key)}, "list a record's shared entries");
+        while (q.next()) {
+            out.push_back({std::string(t.table), q.value(0).toString().toStdString()});
+        }
     }
     return out;
 }
