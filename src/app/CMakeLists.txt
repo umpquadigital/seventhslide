@@ -55,6 +55,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     freeform_import_controller.cpp
     ytdlp_updater.cpp
     app_updater.cpp
+    signed_release_fetch.cpp
     verified_download.cpp
     download_controller.cpp
     service_item_model.cpp

@@ -563,6 +563,9 @@ release on each channel that is newer than the running version. When the
 newest on the chosen channel is not signed, the check says so and offers
 nothing from it.
 
+`SignedReleaseFetch` fetches a release's checksums and their signature and
+checks them.
+
 A packaged build knows which file of each release is its own
 (`package_file()`, from `SEVENTHSLIDE_PACKAGE_FILE`). The updater downloads
 that file (`VerifiedDownload`) and keeps it only if its SHA-256 is the one the

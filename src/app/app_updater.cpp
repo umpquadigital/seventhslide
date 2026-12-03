@@ -50,16 +50,6 @@ QString path_text(const std::filesystem::path& path)
     return QString::fromStdU16String(path.u16string());
 }
 
-/// The request every call to GitHub makes: GitHub refuses one without a
-/// User-Agent.
-QNetworkRequest github_request(const QUrl& url)
-{
-    QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("SeventhSlide/%1").arg(QString::fromUtf8(version_string())));
-    return request;
-}
-
 QVariantList notes_list(const update::Release& release)
 {
     QVariantList out;
@@ -438,32 +428,13 @@ void AppUpdater::fail_check(const QString& message)
     emit checked(false, message);
 }
 
-void AppUpdater::fetch_release_file(const update::Release& release, std::string_view name,
-                                    void (AppUpdater::*then)(QNetworkReply*))
+QUrl AppUpdater::release_file(const update::Release& release, std::string_view name) const
 {
+    if (!download_base_.isEmpty()) {
+        return download_base_.resolved(QUrl(from_std(release.tag + "/" + std::string(name))));
+    }
     const update::ReleaseFile* file = release.file(name);
-    // Absent files are refused before this is asked.
-    const QUrl url = download_base_.isEmpty()
-                         ? QUrl(from_std(file->url))
-                         : download_base_.resolved(
-                               QUrl(from_std(release.tag + "/" + std::string(name))));
-    // Release files are sent on from github.com to where they are kept: a
-    // redirect to another host, over HTTPS still (Qt's default policy).
-    constexpr qint64 k_max_bytes = 64 * 1024;
-    QNetworkReply* reply = get_small(network(), github_request(url), k_max_bytes, list_timeout_);
-    reply_ = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, then] {
-        reply->deleteLater();
-        if (reply != reply_ || !check_) {
-            return;
-        }
-        reply_ = nullptr;
-        if (reply->error() != QNetworkReply::NoError) {
-            fail_check(tr("Could not reach GitHub: %1").arg(reply->errorString()));
-            return;
-        }
-        (this->*then)(reply);
-    });
+    return file != nullptr ? QUrl(from_std(file->url)) : QUrl{};
 }
 
 void AppUpdater::verify_next()
@@ -476,42 +447,42 @@ void AppUpdater::verify_next()
         return;
     }
     const update::Release& release = check_->to_verify.front();
-    if (!key_ || release.file(update::k_sums_file) == nullptr
+    const auto key = key_;
+    if (!key || release.file(update::k_sums_file) == nullptr
         || release.file(update::k_sums_signature_file) == nullptr) {
         // Not signed: not offered.
         check_->to_verify.erase(check_->to_verify.begin());
         verify_next();
         return;
     }
-    fetch_release_file(release, update::k_sums_signature_file, &AppUpdater::on_signature);
+    verifying_ = new SignedReleaseFetch(network(),
+                                        {.signature = release_file(release, update::k_sums_signature_file),
+                                         .sums = release_file(release, update::k_sums_file),
+                                         .version = release.version,
+                                         .key = *key,
+                                         .timeout = list_timeout_},
+                                        this);
+    connect(verifying_, &SignedReleaseFetch::finished, this, &AppUpdater::on_verified);
+    verifying_->start();
 }
 
-void AppUpdater::on_signature(QNetworkReply* reply)
+void AppUpdater::on_verified(SignedReleaseFetch::Outcome outcome, const QString& detail)
 {
+    SignedReleaseFetch* done = verifying_;
+    verifying_ = nullptr;
+    done->deleteLater();
     if (!check_) {
         return;
     }
-    check_->signature = reply->readAll().toStdString();
-    fetch_release_file(check_->to_verify.front(), update::k_sums_file, &AppUpdater::on_checksums);
-}
-
-void AppUpdater::on_checksums(QNetworkReply* reply)
-{
-    if (!check_) {
+    if (outcome == SignedReleaseFetch::Outcome::failed || outcome == SignedReleaseFetch::Outcome::not_there) {
+        fail_check(tr("Could not reach GitHub: %1").arg(detail));
         return;
     }
-    const QByteArray sums = reply->readAll();
     update::Release release = std::move(check_->to_verify.front());
     check_->to_verify.erase(check_->to_verify.begin());
-    if (key_) {
-        auto checksums = update::signed_checksums(
-            std::string_view{sums.constData(), static_cast<std::size_t>(sums.size())},
-            check_->signature, *key_, release.version);
-        if (checksums) {
-            check_->verified.push_back({std::move(release), std::move(*checksums)});
-        }
+    if (outcome == SignedReleaseFetch::Outcome::signed_release) {
+        check_->verified.push_back({std::move(release), done->checksums()});
     }
-    check_->signature.clear();
     verify_next();
 }
 
@@ -564,9 +535,7 @@ void AppUpdater::download()
     percent_ = -1;
     // GitHub's link sends the download on to where its files are kept: a
     // redirect to another host, over HTTPS still (Qt's default policy).
-    const QUrl url = download_base_.isEmpty()
-                         ? QUrl(from_std(file->url))
-                         : download_base_.resolved(QUrl(from_std(offer_->tag + "/" + file->name)));
+    const QUrl url = release_file(*offer_, file->name);
     VerifiedDownload::Spec spec;
     spec.request = github_request(url);
     spec.part = dir / (file->name + ".part");
