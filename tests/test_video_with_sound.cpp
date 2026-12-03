@@ -8,12 +8,14 @@
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/audio_file_player.hpp>
+#include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
 
 #include <QElapsedTimer>
 #include <QTest>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <deque>
 #include <string>
@@ -67,30 +69,53 @@ constexpr double k_lip_sync_sec = 0.045;
 constexpr int k_settle_ms = 2500;
 
 /// A video with sound as the app plays it: the picture on mpv, the sound on a
-/// mixer whose clock is miniaudio's null device (real time, no sound).
-/// Declared in this order so the engine, whose clock reads the sound, stops
-/// first.
+/// mixer. The rig mixes the sound itself, up to the time it is, as a sound
+/// card keeps time. A thread keeping it (miniaudio's null device, the
+/// engine's timer) wakes tens of milliseconds late at times on a busy
+/// computer, and the sound then reads as behind its picture when it is the
+/// thread that is late.
 struct SyncRig {
     seventhslide::render::MpvMediaPlayer picture;
     audio::AudioFilePlayer sound;
     VideoWithSound video{picture, sound};
-    audio::AudioEngine engine{audio::AudioEngine::Backend::Null};
+    /// Never started: play_sound() is its clock.
+    audio::AudioEngine engine;
+    QElapsedTimer sound_clock;
+    /// Blocks mixed since ``sound_clock`` started.
+    qint64 blocks = 0;
 
     explicit SyncRig(bool loop)
     {
         seventhslide::test::ensure_qt_application();
         engine.mixer().set_routing({{"main"}, {}});
         engine.mixer().add_source("main", &sound);
-        engine.start();
+        sound_clock.start();
         REQUIRE(video.load(SEVENTHSLIDE_FIXTURES_DIR "/video/tone_3366cc_64x36_8s.mp4", loop));
         REQUIRE(QTest::qWaitFor([&] { return video.duration_sec() > 7.5; }, 10000));
         REQUIRE(sound.has_media());
     }
 
-    ~SyncRig()
+    ~SyncRig() { engine.mixer().remove_source(&sound); }
+
+    /// Play the sound on to the time it is now, a whole block (10 ms) at a
+    /// time, as the engine does.
+    void play_sound()
     {
-        engine.stop();
-        engine.mixer().remove_source(&sound);
+        std::array<float, audio::k_block_frames * audio::k_channels> heard{};
+        constexpr auto block_ns = static_cast<qint64>(audio::k_block_frames) * 1'000'000'000
+                                / audio::k_sample_rate;
+        while ((blocks + 1) * block_ns <= sound_clock.nsecsElapsed()) {
+            engine.render(heard.data(), audio::k_block_frames);
+            ++blocks;
+        }
+    }
+
+    /// Wait out a tick, the sound playing on: what comes next, a seek or a
+    /// pause too, finds it where it is.
+    void wait_a_tick()
+    {
+        QTest::qWait(33);
+        play_sound();
     }
 
     [[nodiscard]] double drift() const
@@ -136,11 +161,14 @@ struct SyncRig {
 
     /// As the app does every 33 ms: pull a frame and keep in step. Then
     /// notes the drift, unless the sound is still waiting for the picture.
+    /// The sound is brought up to now before each reading of it.
     void tick(Stretch& s, const QElapsedTimer& clock)
     {
         constexpr double half_frame = 0.5 / 25.0;
         (void)picture.current_frame();
+        play_sound();
         video.keep_in_step();
+        play_sound();
         const qint64 now = clock.elapsed();
         s.trace += ' ' + std::to_string(now) + ':';
         if (video.sound_waiting()) {
@@ -176,7 +204,7 @@ struct SyncRig {
         clock.start();
         while (clock.elapsed() < ms) {
             tick(s, clock);
-            QTest::qWait(33);
+            wait_a_tick();
         }
         return ended_on(s);
     }
@@ -193,7 +221,7 @@ struct SyncRig {
             if (done()) {
                 return true;
             }
-            QTest::qWait(33);
+            wait_a_tick();
         }
         (void)ended_on(s);
         return false;
@@ -217,7 +245,7 @@ struct SyncRig {
             if (s.in_step()) {
                 return true;
             }
-            QTest::qWait(33);
+            wait_a_tick();
         }
         (void)ended_on(s);
         return false;
