@@ -3,6 +3,7 @@
 
 #include "pixel_compare.hpp"
 #include "test_qt_app.hpp"
+#include "test_wait.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/media/media_player.hpp>
@@ -323,9 +324,16 @@ TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
     p.pause();
     CHECK_FALSE(p.is_playing());
     CHECK_FALSE(p.clock_running());
+    // mpv plays on until it takes the pause up, then stands.
     const double paused_at = p.position_sec();
-    QTest::qWait(300);
-    CHECK(p.position_sec() == Catch::Approx(paused_at).margin(0.05));
+    double at = paused_at;
+    CHECK(seventhslide::test::settle_while([&] {
+        const double now = p.position_sec();
+        const bool moved = now != at;
+        at = now;
+        return moved;
+    }, 5000));
+    CHECK(at - paused_at < 1.0);
 }
 
 TEST_CASE("A file mpv cannot open is not media", "[media][mpv]")

@@ -203,7 +203,8 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
     std::string error;
     REQUIRE(streamer.start(*settings, 320, 180, error));
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Waiting; }, 5s));
-    CHECK(told > 0);
+    // The state is set before the listener is told of it.
+    CHECK(wait_until([&] { return told > 0; }, 5s));
 
     // A picture to send, and its sound.
     std::vector<std::uint8_t> picture(320 * 180 * 4, 0x80);
