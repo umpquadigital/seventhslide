@@ -18,6 +18,10 @@ namespace seventhslide::server {
 /// The exit status: 0 done, 1 not done (and why is printed).
 [[nodiscard]] int run_command(const CommandLine& command);
 
+/// What the reply ``j``, or a part of it, says at ``name``: null when it says
+/// nothing there, as a server of another version may not.
+[[nodiscard]] const nlohmann::json& field(const nlohmann::json& j, const char* name);
+
 /// ``status``'s reply, as the operator reads it.
 [[nodiscard]] std::string describe_status(const nlohmann::json& status);
 /// How a library of ``status``'s reply stands, in a sentence.

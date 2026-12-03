@@ -45,8 +45,7 @@ std::string shown(const json& value)
 
 std::string text(const json& j, const char* name)
 {
-    const auto it = j.find(name);
-    return it != j.end() ? shown(*it) : std::string();
+    return shown(field(j, name));
 }
 
 json ask(const CommandLine& cl, const json& request)
@@ -61,8 +60,8 @@ json ask(const CommandLine& cl, const json& request)
 
 std::int64_t number(const json& j, const char* name)
 {
-    const auto it = j.find(name);
-    return it != j.end() && it->is_number_integer() ? it->get<std::int64_t>() : 0;
+    const auto& value = field(j, name);
+    return value.is_number_integer() ? value.get<std::int64_t>() : 0;
 }
 
 std::string padded(const std::string& s, std::size_t width)
@@ -74,7 +73,7 @@ std::string padded(const std::string& s, std::size_t width)
 std::string library_of(const CommandLine& cl, const json& status)
 {
     std::vector<std::string> uids;
-    for (const auto& lib : status["libraries"]) {
+    for (const auto& lib : field(status, "libraries")) {
         uids.push_back(text(lib, "uid"));
     }
     const auto choice = choose_library(uids, cl.library);
@@ -86,7 +85,7 @@ std::string library_of(const CommandLine& cl, const json& status)
 
 const json& library_in(const json& status, const std::string& uid)
 {
-    for (const auto& lib : status["libraries"]) {
+    for (const auto& lib : field(status, "libraries")) {
         if (text(lib, "uid") == uid) {
             return lib;
         }
@@ -97,7 +96,7 @@ const json& library_in(const json& status, const std::string& uid)
 std::string computer_names(const json& lib)
 {
     std::string out;
-    for (const auto& c : lib["computers"]) {
+    for (const auto& c : field(lib, "computers")) {
         if (!c.value("this_computer", false)) {
             out += (out.empty() ? "" : ", ") + text(c, "name");
         }
@@ -166,7 +165,7 @@ int admin(const CommandLine& cl)
     if (action.empty()) {
         std::ostringstream out;
         out << "Library " << uid << "\n";
-        for (const auto& c : lib["computers"]) {
+        for (const auto& c : field(lib, "computers")) {
             out << "  " << padded(text(c, "name"), 20) << padded(text(c, "role"), 8) << text(c, "machine") << '\n';
         }
         if (const auto it = lib.find("invites"); it != lib.end() && !it->empty()) {
@@ -395,12 +394,19 @@ int leave(const CommandLine& cl)
         std::cout << "\nThe library still lists this server, so its computers will keep looking for\n"
                      "it. Remove it there: on an editor computer (Settings > Sync), or here before\n"
                      "leaving next time (admin LIB remove \""
-                  << text(state["server"], "name") << "\").\n";
+                  << text(field(state, "server"), "name") << "\").\n";
     }
     return 0;
 }
 
 }  // namespace
+
+const json& field(const json& j, const char* name)
+{
+    static const json k_none;
+    const auto it = j.find(name);
+    return it != j.end() ? *it : k_none;
+}
 
 std::string describe_when(const std::string& iso)
 {
@@ -542,6 +548,9 @@ std::int64_t port_setting(const std::string& value)
 
 std::string describe_setting(const json& value)
 {
+    if (value.is_null()) {
+        return "not said by the server";
+    }
     if (value.is_boolean()) {
         return value.get<bool>() ? "on" : "off";
     }
@@ -562,7 +571,7 @@ std::string describe_upload_cap(std::int64_t kbit)
 
 std::string describe_settings(const json& reply)
 {
-    const auto& saved = reply["settings"];
+    const auto& saved = field(reply, "settings");
     const auto marked = [&](const char* name) {
         const auto named = [&](const char* list) {
             const auto it = reply.find(list);
@@ -570,7 +579,7 @@ std::string describe_settings(const json& reply)
         };
         std::string out;
         if (named("flags")) {
-            out = " (a flag sets this for this run: " + describe_setting(reply["now"][name]) + ")";
+            out = " (a flag sets this for this run: " + describe_setting(field(field(reply, "now"), name)) + ")";
         } else if (named("after_restart")) {
             out = " (takes effect when the server next starts)";
         }
@@ -578,16 +587,19 @@ std::string describe_settings(const json& reply)
     };
     std::ostringstream out;
     const auto name = text(saved, "computer_name");
+    const auto& addresses = field(saved, "addresses");
+    const auto& port = field(saved, "port");
+    const auto& cap = field(saved, "upload_cap_kbit");
     out << "Name                     " << (name.empty() ? "this computer's own name" : name) << marked("computer_name") << '\n'
         << "Routable address         "
-        << (saved["addresses"].empty() ? "its addresses on its networks" : describe_setting(saved["addresses"]))
+        << (addresses.empty() ? "its addresses on its networks" : describe_setting(addresses))
         << marked("addresses") << '\n'
-        << "Port                     " << (saved["port"].is_null() ? "the usual one, " + std::to_string(link::k_usual_port) : saved["port"].dump())
+        << "Port                     " << (port.is_null() ? "the usual one, " + std::to_string(link::k_usual_port) : port.dump())
         << marked("port") << '\n'
-        << "Announce on the network  " << describe_setting(saved["discovery"]) << marked("discovery") << '\n'
-        << "Sync automatically       " << describe_setting(saved["sync_automatically"]) << '\n'
-        << "Upload speed cap         " << describe_upload_cap(saved.value("upload_cap_kbit", std::int64_t{0})) << '\n'
-        << "Share its address        " << describe_setting(saved.value("share_address", true)) << '\n';
+        << "Announce on the network  " << describe_setting(field(saved, "discovery")) << marked("discovery") << '\n'
+        << "Sync automatically       " << describe_setting(field(saved, "sync_automatically")) << '\n'
+        << "Upload speed cap         " << (cap.is_number_integer() ? describe_upload_cap(cap.get<std::int64_t>()) : describe_setting(cap)) << '\n'
+        << "Share its address        " << describe_setting(field(saved, "share_address")) << '\n';
     if (!reply.value("running", false)) {
         out << "\nThe server is not running: these are what it will start with.\n";
     }
@@ -597,12 +609,12 @@ std::string describe_settings(const json& reply)
 std::string describe_status(const json& status)
 {
     std::ostringstream out;
-    const auto& s = status["server"];
+    const auto& s = field(status, "server");
     out << text(s, "name") << " (SeventhSlide " << text(s, "version") << "), up since "
         << describe_when(text(s, "started")) << "\n"
         << "  Key " << text(s, "fingerprint") << "; listening on port " << number(s, "port") << "\n"
         << "  Computers reach it at:";
-    for (const auto& a : s["addresses"]) {
+    for (const auto& a : field(s, "addresses")) {
         out << ' ' << shown(a);
     }
     out << "\n  Data: " << text(s, "data");
@@ -615,11 +627,11 @@ std::string describe_status(const json& status)
         }
     }
     out << "\n";
-    if (!s.value("sync_automatically", true)) {
+    if (field(s, "sync_automatically") == json(false)) {
         out << "  Syncs only when asked: seventhslide --server sync\n";
     }
 
-    const auto& libraries = status["libraries"];
+    const auto& libraries = field(status, "libraries");
     if (libraries.empty()) {
         out << "\nNo libraries yet. To join one: seventhslide --server join, with an invite "
                "from an editor computer.\n";
@@ -643,7 +655,7 @@ std::string describe_status(const json& status)
             }
         }
         out << "  Computers:\n";
-        for (const auto& c : lib["computers"]) {
+        for (const auto& c : field(lib, "computers")) {
             out << "    " << padded(text(c, "name"), 20);
             out << padded(text(c, "role") + (c.value("holds_admin_key", false) && text(c, "role") == "viewer" ? "+key" : ""), 12);
             if (c.value("earlier_entry", false)) {
@@ -692,7 +704,7 @@ std::string describe_status(const json& status)
         }
     }
 
-    const auto& connections = status["connections"];
+    const auto& connections = field(status, "connections");
     out << '\n';
     if (connections.empty()) {
         out << "No computers connected.\n";

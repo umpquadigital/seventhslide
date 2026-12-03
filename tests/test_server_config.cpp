@@ -663,6 +663,25 @@ TEST_CASE("Which data folder, and who may use it", "[server][config]")
     CHECK_FALSE(seventhslide::server::user_refused(dir.path, true, "config"));
 }
 
+TEST_CASE("What a server of another version does not say is left out of the screens", "[server][config]")
+{
+    Snapshot now;
+    now.running = true;
+    now.status = {{"ok", true},
+                  {"libraries", json::array({json{{"uid", "one"}, {"standing", "member"}}})}};
+    now.settings = {{"ok", true}, {"settings", json::object()}, {"flags", json::array({"port"})}};
+    const ConfigModel model("data", [](const json&, int) -> json { throw NoServer("none runs"); });
+
+    CHECK(library_rows(now).size() == 1);
+    CHECK(computer_rows(now, "one").empty());
+    // Not known to hold the admin key: leaving it alone is offered.
+    CHECK(model.library_actions(now, "one").size() == 1);
+    CHECK(model.computer_actions(now, "one", "laptop").empty());
+    CHECK(settings_fields(now).addresses.empty());
+    CHECK(settings_fields(now).port.empty());
+    CHECK(setting_note(now, "port") == "A flag sets this for this run: not said by the server");
+}
+
 TEST_CASE("The command line of config and settings", "[server][config]")
 {
     using seventhslide::server::Command;

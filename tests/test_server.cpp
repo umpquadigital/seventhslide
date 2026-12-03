@@ -521,6 +521,24 @@ TEST_CASE("The server's status shows what other computers named, with no control
     CHECK(std::ranges::none_of(said, [](char c) { return (static_cast<unsigned char>(c) < 0x20 && c != '\n') || c == '\x7f'; }));
 }
 
+TEST_CASE("What a server of another version does not say is left out, not read", "[server]")
+{
+    using namespace seventhslide::server;
+    const json no_fields{{"ok", true}, {"server", json::object()}, {"libraries", json::array({json::object()})}};
+    for (const auto& status : {json{{"ok", true}}, no_fields}) {
+        const auto said = describe_status(status);
+        CHECK_THAT(said, ContainsSubstring("No computers connected."));
+    }
+    CHECK_THAT(describe_status(no_fields), ContainsSubstring("Computers:"));
+
+    const json flagged{{"ok", true}, {"running", true}, {"flags", json::array({"port"})}};
+    for (const auto& reply : {json{{"ok", true}}, flagged, json{{"ok", true}, {"settings", json::object()}}}) {
+        CHECK_THAT(describe_settings(reply), ContainsSubstring("Announce on the network  not said by the server"));
+        CHECK_THAT(describe_settings(reply), ContainsSubstring("Upload speed cap         not said by the server"));
+    }
+    CHECK_THAT(describe_settings(flagged), ContainsSubstring("for this run: not said by the server"));
+}
+
 TEST_CASE("Computers that never meet sync through the server", "[server]")
 {
     Computer church{"church", "Church PC"};
