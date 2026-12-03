@@ -27,7 +27,7 @@ const json* library_in(const Snapshot& now, const std::string& uid)
     if (!now.status.is_object() || !now.status.contains("libraries")) {
         return nullptr;
     }
-    for (const auto& lib : now.status["libraries"]) {
+    for (const auto& lib : field(now.status, "libraries")) {
         if (lib.value("uid", std::string()) == uid) {
             return &lib;
         }
@@ -37,7 +37,7 @@ const json* library_in(const Snapshot& now, const std::string& uid)
 
 const json* computer_in(const json& lib, const std::string& machine)
 {
-    for (const auto& c : lib["computers"]) {
+    for (const auto& c : field(lib, "computers")) {
         if (c.value("machine", std::string()) == machine) {
             return &c;
         }
@@ -51,7 +51,7 @@ bool holds_admin_key(const json& lib)
     if (lib.value("standing", std::string()) != "member") {
         return false;
     }
-    return std::ranges::any_of(lib["computers"], [](const json& c) {
+    return std::ranges::any_of(field(lib, "computers"), [](const json& c) {
         return c.value("this_computer", false) && c.value("holds_admin_key", false);
     });
 }
@@ -165,7 +165,7 @@ std::vector<LibraryRow> library_rows(const Snapshot& now)
     if (!now.status.is_object() || !now.status.contains("libraries")) {
         return out;
     }
-    for (const auto& lib : now.status["libraries"]) {
+    for (const auto& lib : field(now.status, "libraries")) {
         const auto uid = lib.value("uid", std::string());
         out.push_back({uid, uid.substr(0, 8), describe_library_state(lib)});
     }
@@ -179,7 +179,7 @@ std::vector<ComputerRow> computer_rows(const Snapshot& now, const std::string& u
     if (lib == nullptr) {
         return out;
     }
-    for (const auto& c : (*lib)["computers"]) {
+    for (const auto& c : field(*lib, "computers")) {
         const bool viewer = c.value("role", std::string()) == "viewer";
         out.push_back({c.value("machine", std::string()), {}, c.value("name", std::string()),
                        !viewer ? "Editor" : c.value("holds_admin_key", false) ? "Viewer with the admin key" : "Viewer",
@@ -203,7 +203,7 @@ SettingsFields settings_fields(const Snapshot& now)
     if (!now.settings.is_object() || !now.settings.contains("settings")) {
         return out;
     }
-    const auto& saved = now.settings["settings"];
+    const auto& saved = field(now.settings, "settings");
     out.name = saved.value("computer_name", std::string());
     if (out.name.empty()) {
         // What it goes by unless told otherwise.
@@ -211,11 +211,11 @@ SettingsFields settings_fields(const Snapshot& now)
         out.name = it != now.settings.end() ? it->value("computer_name", std::string())
                                             : platform::computer_name();
     }
-    for (const auto& a : saved["addresses"]) {
+    for (const auto& a : field(saved, "addresses")) {
         out.addresses += (out.addresses.empty() ? "" : ", ") + a.get<std::string>();
     }
-    if (saved["port"].is_number_integer()) {
-        out.port = std::to_string(saved["port"].get<std::int64_t>());
+    if (const auto& port = field(saved, "port"); port.is_number_integer()) {
+        out.port = std::to_string(port.get<std::int64_t>());
     }
     out.discovery = saved.value("discovery", true);
     out.sync_automatically = saved.value("sync_automatically", true);
@@ -234,8 +234,7 @@ std::string setting_note(const Snapshot& now, const std::string& name)
         return it != now.settings.end() && std::ranges::find(*it, json(name)) != it->end();
     };
     if (lists("flags")) {
-        const auto& value = now.settings["now"][name];
-        return "A flag sets this for this run: " + describe_setting(value);
+        return "A flag sets this for this run: " + describe_setting(field(field(now.settings, "now"), name.c_str()));
     }
     return lists("after_restart") ? "Takes effect when the server next starts" : "";
 }
