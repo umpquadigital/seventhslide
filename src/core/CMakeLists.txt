@@ -44,6 +44,7 @@ add_library(seventhslide_core STATIC
     platform/computer_name.cpp
     platform/library_search.cpp
     platform/paths.cpp
+    platform/quit_on_signals.cpp
     platform/tools.cpp
 
     media/audio_levels.cpp
@@ -98,6 +99,8 @@ add_library(seventhslide_core STATIC
     model/rich_text.cpp
     model/rich_text_edit.cpp
     model/rich_text_import.cpp
+    model/signage_machine.cpp
+    model/signage_program.cpp
     model/songbook.cpp
     model/stack.cpp
     model/static_media.cpp
@@ -181,6 +184,7 @@ add_library(seventhslide_core STATIC
     db/schema.cpp
     db/search_text.cpp
     db/service_repository.cpp
+    db/signage_repository.cpp
     db/song_repository.cpp
     db/style_profile_repository.cpp
     db/style_profiles.cpp
@@ -229,6 +233,16 @@ add_library(seventhslide_core STATIC
     session/session.cpp
     session/stack_runtime.cpp
     session/still_frames.cpp
+
+    signage/copy.cpp
+    signage/edition.cpp
+    signage/needs.cpp
+    signage/pairing.cpp
+    signage/plan.cpp
+    signage/program.cpp
+    signage/runner.cpp
+    signage/schedule.cpp
+    signage/send.cpp
 )
 
 add_library(SeventhSlide::core ALIAS seventhslide_core)

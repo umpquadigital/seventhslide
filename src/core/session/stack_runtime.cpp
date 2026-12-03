@@ -440,8 +440,13 @@ bool StackRuntime::refresh_from_service_item(const model::ServiceItem& item,
         return true;
     }
     // Media keeps its loaded playlist / video / audio; only the data blob (theme map,
-    // stack pin, ...) is swapped, so playback is not interrupted.
+    // stack pin, ...) is swapped, so playback is not interrupted. Whether a
+    // video or sound loops is taken at once, where it stands.
     load_service_item_content(item);
+    if (!playback_.empty()) {
+        playback_.loop = json::bool_or(media_.data, "loop", false);
+        sync_playback();
+    }
     refresh(ctx);
     return false;
 }

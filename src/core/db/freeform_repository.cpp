@@ -2,6 +2,7 @@
 
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/sync_tables.hpp"
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/freeform/compile.hpp"
@@ -65,13 +66,16 @@ std::set<std::string, std::less<>> own_media_named(Database& db)
         freeform::note_own_media(parse_json_text(items.value(0).toString(), nlohmann::json::object()),
                                  named);
     }
-    auto rows = exec(db,
-                     QStringLiteral("SELECT data FROM service_items WHERE item_type = 'freeform'"),
-                     {}, "read service freeform own media");
-    while (rows.next()) {
-        const auto data = parse_json_text(rows.value(0).toString(), nlohmann::json::object());
-        if (const auto* doc = json::member(data, "document")) {
-            freeform::note_own_media(*doc, named);
+    for (const auto table : k_item_data_tables) {
+        auto rows = exec(db,
+                         QStringLiteral("SELECT data FROM %1 WHERE item_type = 'freeform'")
+                             .arg(QLatin1String(table.data(), static_cast<qsizetype>(table.size()))),
+                         {}, "read freeform copies' own media");
+        while (rows.next()) {
+            const auto data = parse_json_text(rows.value(0).toString(), nlohmann::json::object());
+            if (const auto* doc = json::member(data, "document")) {
+                freeform::note_own_media(*doc, named);
+            }
         }
     }
     return named;

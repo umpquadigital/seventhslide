@@ -1,0 +1,171 @@
+// Sends to a signage machine (signage/send.hpp): sealed, ordered, kept in the
+// library one row each, the newest read alike everywhere and naming nothing
+// a sync brings back; and the numbers pairing works out (signage/pairing.hpp).
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include "test_qt_app.hpp"
+
+#include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/db/database.hpp>
+#include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/db/sync_records.hpp>
+#include <seventhslide/signage/pairing.hpp>
+#include <seventhslide/signage/program.hpp>
+#include <seventhslide/signage/send.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+
+using seventhslide::crypto::SigningKey;
+using seventhslide::signage::Send;
+
+namespace {
+
+constexpr auto k_library = "0123456789abcdef0123456789abcdef";
+constexpr auto k_machine = "fedcba9876543210fedcba9876543210";
+constexpr auto k_church = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+Send stop_at(std::string sent_at, std::string sender = k_church)
+{
+    Send send;
+    send.uid = seventhslide::signage::new_send_uid();
+    send.library = k_library;
+    send.machine = k_machine;
+    send.sent_at = std::move(sent_at);
+    send.sender = std::move(sender);
+    return send;
+}
+
+}  // namespace
+
+TEST_CASE("A Send is sealed by its sender, and read back only whole", "[signage][send]")
+{
+    using seventhslide::signage::seal_send;
+    using seventhslide::signage::unseal_send;
+    const auto key = SigningKey::generate();
+    auto send = stop_at(seventhslide::signage::send_time_now());
+    send.program = "11111111111111111111111111111111";
+    send.edition = std::string(64, 'e');
+    const auto sealed = unseal_send(seal_send(send, key));
+    CHECK(sealed.send == send);
+    CHECK(sealed.key == key.public_key());
+
+    // Changed after it was sealed: not one.
+    auto text = seal_send(send, key);
+    text.replace(text.find(k_machine), 4, "0000");
+    CHECK_THROWS(unseal_send(text));
+
+    // Of its form only.
+    auto j = seventhslide::signage::send_to_json(send);
+    j["sent_at"] = "yesterday";
+    CHECK_THROWS_AS(seventhslide::signage::send_from_json(j), std::runtime_error);
+    j = seventhslide::signage::send_to_json(send);
+    j["edition"] = "";  // a program with no edition
+    CHECK_THROWS_AS(seventhslide::signage::send_from_json(j), std::runtime_error);
+    j = seventhslide::signage::send_to_json(send);
+    j["machine"] = "../elsewhere";
+    CHECK_THROWS_AS(seventhslide::signage::send_from_json(j), std::runtime_error);
+}
+
+TEST_CASE("The newest Send is by its time, then its sender, then its uid", "[signage][send]")
+{
+    using seventhslide::signage::newer;
+    const auto a = stop_at("2026-12-01T10:00:00.000Z");
+    const auto b = stop_at("2026-12-01T10:00:00.001Z");
+    CHECK(newer(b, a));
+    CHECK_FALSE(newer(a, b));
+    auto c = stop_at("2026-12-01T10:00:00.000Z", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    CHECK(newer(c, a));
+    CHECK_FALSE(newer(a, a));
+
+    // Times compare as text, one millisecond apart at the least.
+    CHECK(seventhslide::signage::send_time_after("2026-12-01T10:00:00.999Z") == "2026-12-01T10:00:01.000Z");
+    CHECK(seventhslide::signage::is_send_time(seventhslide::signage::send_time_now()));
+    CHECK_FALSE(seventhslide::signage::is_send_time("2026-12-01T10:00:00Z"));
+    CHECK(seventhslide::signage::send_time_from_now(60'000) > seventhslide::signage::send_time_now());
+}
+
+TEST_CASE("The library keeps the newest Send to each machine, with its edition, naming nothing", "[signage][send][db]")
+{
+    seventhslide::test::ensure_qt_application();
+    auto db = seventhslide::db::Database::open_memory();
+    seventhslide::db::ensure_schema(db);
+    seventhslide::db::SignageRepository repo(db);
+    const auto key = SigningKey::generate();
+
+    // An edition of a program, kept with its Send.
+    seventhslide::signage::EditionContent content;
+    content.program = seventhslide::signage::new_program("Lobby", "UTC");
+    content.program.uid = "22222222222222222222222222222222";
+    const auto edition = seventhslide::signage::make_edition(content, k_library, k_machine, [](const std::string&) {
+        return std::optional<seventhslide::db::MediaDigest>();
+    });
+    auto first = stop_at("2026-12-01T10:00:00.000Z");
+    first.program = content.program.uid;
+    first.edition = edition.hash;
+    repo.add_send(seventhslide::signage::send_row(first, key, &edition));
+    const auto row = repo.newest_send(k_machine);
+    REQUIRE(row.has_value());
+    CHECK(seventhslide::signage::unseal_send(row->send).send == first);
+    const auto read = seventhslide::signage::edition_from_json(nlohmann::json::parse(row->edition));
+    CHECK(read.hash == edition.hash);
+    CHECK(read.parts == edition.parts);
+    // Read without its edition.
+    CHECK(repo.newest_send(k_machine, false)->edition.empty());
+
+    // What it holds is a copy: the program's and its entries' uids in it
+    // name nothing, so none deleted comes back with it.
+    nlohmann::json document{{"machine_id", k_machine}, {"send", row->send}, {"edition", row->edition}};
+    CHECK(seventhslide::db::names_in("signage_sends", first.uid, document).empty());
+
+    // A newer one lets go of the older; an older one written after stays
+    // behind it.
+    const auto second = stop_at("2026-12-01T10:05:00.000Z");
+    repo.add_send(seventhslide::signage::send_row(second, key, nullptr));
+    CHECK(repo.newest_send(k_machine)->uid == second.uid);
+    CHECK(db.query_int("SELECT COUNT(*) FROM signage_sends", 0) == 1);
+    const auto late = stop_at("2026-12-01T09:00:00.000Z");
+    repo.add_send(seventhslide::signage::send_row(late, key, nullptr));
+    CHECK(repo.newest_send(k_machine)->uid == second.uid);
+    const auto all = repo.newest_sends();
+    REQUIRE(all.size() == 1);
+    CHECK(all.at(k_machine).uid == second.uid);
+
+    // A machine forgotten takes its Sends with it.
+    repo.forget_machine(k_machine);
+    CHECK_FALSE(repo.newest_send(k_machine).has_value());
+}
+
+TEST_CASE("A pairing code is six digits from both keys and both nonces, and a commitment holds its nonce",
+          "[signage][pairing]")
+{
+    using seventhslide::signage::pairing_code;
+    const auto computer = std::string(64, 'a');
+    const auto machine = std::string(64, 'b');
+    const auto mine = seventhslide::signage::new_pairing_nonce();
+    const auto theirs = seventhslide::signage::new_pairing_nonce();
+    CHECK(seventhslide::signage::is_pairing_nonce(mine));
+    CHECK_FALSE(seventhslide::signage::is_pairing_nonce("abc"));
+    CHECK(mine != theirs);
+
+    const auto code = pairing_code(computer, machine, mine, theirs);
+    CHECK(code.size() == 6);
+    CHECK(code.find_first_not_of("0123456789") == std::string::npos);
+    CHECK(pairing_code(computer, machine, mine, theirs) == code);
+    // Any of the four changed, it is another code (as near as one in a
+    // million: these are fixed, so it is checked once).
+    std::set<std::string> codes{code, pairing_code(std::string(64, 'c'), machine, mine, theirs),
+                                pairing_code(computer, std::string(64, 'c'), mine, theirs),
+                                pairing_code(computer, machine, theirs, mine)};
+    CHECK(codes.size() == 4);
+
+    CHECK(seventhslide::signage::pairing_commitment(mine) == seventhslide::signage::pairing_commitment(mine));
+    CHECK(seventhslide::signage::pairing_commitment(mine) != seventhslide::signage::pairing_commitment(theirs));
+}

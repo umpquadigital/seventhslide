@@ -157,7 +157,8 @@ LiveSource live_source_from_item_data(const nlohmann::json& data)
         source.name = given.empty() || given == *address ? stream_display_name(*address) : given;
         return source;
     }
-    if ((k != k_live_kind_ndi && k != k_live_kind_device && k != k_live_kind_decklink)
+    if ((k != k_live_kind_ndi && k != k_live_kind_device && k != k_live_kind_decklink
+         && k != k_live_kind_device_specific)
         || name->get<std::string>().empty()) {
         return source;
     }

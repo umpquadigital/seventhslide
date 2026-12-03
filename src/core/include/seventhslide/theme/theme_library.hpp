@@ -59,6 +59,11 @@ bool seed_default_themes(model::OutputConfig& oc);
 /// unique among ``existing``, the reference canvas, and the Base themes.
 [[nodiscard]] model::OutputConfig new_output(std::string_view name,
                                              const std::vector<model::OutputConfig>& existing);
+/// The same with the id ``id``, which its Base themes take theirs from: for a
+/// show whose outputs' ids are of a form of their own (a signage program's).
+[[nodiscard]] model::OutputConfig new_output(std::string_view name,
+                                             const std::vector<model::OutputConfig>& existing,
+                                             std::string id);
 
 [[nodiscard]] std::vector<model::ThemeEntry>& theme_list(model::OutputConfig& oc, ThemeKind kind);
 [[nodiscard]] const std::vector<model::ThemeEntry>& theme_list(const model::OutputConfig& oc,

@@ -138,8 +138,8 @@ function(seventhslide_add_tests name)
     endif()
 endfunction()
 
-# util, model, parse, layout, canvas, freeform, theme, db, build, scene and
-# session.
+# util, model, parse, layout, canvas, freeform, theme, db, build, scene, session
+# and signage.
 seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_advance_clock.cpp
         test_app_settings.cpp
@@ -207,6 +207,13 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_schema.cpp
         test_session.cpp
         test_session_preview.cpp
+        test_signage_copy.cpp
+        test_signage_plan.cpp
+        test_signage_program.cpp
+        test_signage_repository.cpp
+        test_signage_runner.cpp
+        test_signage_schedule.cpp
+        test_signage_sends.cpp
         test_slide_builder.cpp
         test_song_chord_rows.cpp
         test_song_import.cpp

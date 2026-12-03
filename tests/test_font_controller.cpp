@@ -732,6 +732,15 @@ TEST_CASE("What names a missing font is found by what the library calls it", "[f
         (70, 7, 1, 'song', '{"title":"Amazing Grace","lyrics":"<font=Gotham>Amazing</font>"}'),
         (71, 7, 2, 'song', '{"title":"Other","lyrics":"<font=Tahoma>words</font>"}'),
         (72, 7, 3, 'freeform', '{"name":"Welcome","document":{"objects":[{"font_family":"Gotham"}]}}'))");
+    // A signage program's: its output's themes, the output, then its entries.
+    db.exec("INSERT INTO signage_programs (id, name) VALUES (8, 'Lobby')");
+    db.exec(R"(INSERT INTO signage_outputs (program_id, order_num, data) VALUES
+        (8, 0, '{"name":"Window","category_defaults":{"font_family":"Gotham"},
+                 "song_themes":[{"id":"p1","name":"Welcome words","style":{"font_family":"Gotham"}}]}'))");
+    db.exec(R"(INSERT INTO signage_entries (program_id, order_num, item_type, data) VALUES
+        (8, 0, 'song', '{"title":"Amazing Grace","lyrics":"<font=Gotham>Amazing</font>"}'),
+        (8, 1, 'image', '{"filename":"a.png","title":"Plain"}'),
+        (8, 2, 'freeform', '{"name":"Notices","document":{"objects":[{"font_family":"Futura"}]}}'))");
 
     using Kind = seventhslide::db::FontUse::Kind;
     const std::vector<seventhslide::db::FontUse> expected{
@@ -744,6 +753,9 @@ TEST_CASE("What names a missing font is found by what the library calls it", "[f
         {Kind::Freeform, "Welcome", "", "60", ""},
         {Kind::ServiceItem, "Amazing Grace", "Easter", "70", "song"},
         {Kind::ServiceItem, "Welcome", "Easter", "72", "freeform"},
+        {Kind::Program, "Welcome words", "Lobby", "8", "theme"},
+        {Kind::Program, "Window", "Lobby", "8", "output"},
+        {Kind::Program, "Amazing Grace", "Lobby", "8", "song"},
     };
     // Case aside, each once, a damaged document passed over.
     CHECK(FontRepository(db).uses_of("Gotham") == expected);
@@ -766,6 +778,11 @@ TEST_CASE("What names a missing font is found by what the library calls it", "[f
     CHECK(field(7, "kind") == QStringLiteral("service"));
     CHECK(field(7, "id") == QStringLiteral("70"));
     CHECK(field(7, "within") == QStringLiteral("Easter"));
+    CHECK(field(9, "kind") == QStringLiteral("program"));
+    CHECK(field(9, "within") == QStringLiteral("Lobby"));
+    CHECK(field(11, "type") == QStringLiteral("song"));
+    // A family only a program names is named all the same.
+    CHECK(FontRepository(db).families_named().contains("Futura"));
 }
 
 TEST_CASE("A library's fonts leave Qt with it", "[fonts][app]")

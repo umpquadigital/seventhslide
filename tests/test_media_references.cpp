@@ -10,6 +10,8 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/signage/program.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 
 #include <set>
@@ -427,6 +429,63 @@ TEST_CASE("Deleting a video folder refuses while a service uses one of its video
     REQUIRE(media->folders(MediaKind::Video).list().empty());
     REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "used.mp4"));
     REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "spare.mp4"));
+}
+
+TEST_CASE("Deleting a file a signage program plays hides it, or is refused, as for a service",
+          "[app][media][refs][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const seventhslide::test::TempDir tmp;
+    const auto& root = fresh_media_root(tmp);
+    facade.set_media_root(root);
+    auto* media = facade.media_repo();
+    for (const char* fn : {"lobby.png", "in-slides.png"}) {
+        touch(root / "images" / fn);
+        media->upsert_file(MediaKind::Image, fn, std::string("Nice ") + fn);
+    }
+    touch(root / "videos" / "loop.mp4");
+    const auto clips = media->folders(MediaKind::Video).create("Clips");
+    (void)media->add_folder_item(MediaKind::Video, clips, "loop.mp4");
+
+    seventhslide::db::SignageRepository programs(*facade.open_library().database());
+    const auto program = programs.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
+    seventhslide::model::SignageEntry picture;
+    picture.item_type = "image";
+    picture.data = seventhslide::model::image_item_data("lobby.png", "Lobby");
+    (void)programs.add_entry(program.id, picture);
+    seventhslide::model::SignageEntry slides;
+    slides.item_type = "freeform";
+    slides.data = {{"name", "Notices"}, {"document", doc_with_image("in-slides.png")}};
+    (void)programs.add_entry(program.id, slides);
+    seventhslide::model::SignageEntry clip;
+    clip.item_type = "video";
+    clip.data = seventhslide::model::playback_item_data("loop.mp4", "Loop");
+    (void)programs.add_entry(program.id, clip);
+
+    CHECK(referenced(*media, "lobby.png"));
+    CHECK(referenced(*media, "in-slides.png"));
+    CHECK(media->count_playback_refs(MediaKind::Video, "loop.mp4") == 1);
+
+    // A picture it shows is hidden, not deleted.
+    for (const char* fn : {"lobby.png", "in-slides.png"}) {
+        INFO(fn);
+        REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItem(QString::fromUtf8(fn)).isEmpty());
+        CHECK(std::filesystem::exists(root / "images" / fn));
+        const auto kept = media->get_file(MediaKind::Image, fn);
+        REQUIRE(kept);
+        CHECK_FALSE(kept->library_visible);
+    }
+    // A video it plays cannot go.
+    CHECK_FALSE(facade.media()->library(MediaKindQml::Video)->deleteFolder(clips).isEmpty());
+    CHECK(std::filesystem::exists(root / "videos" / "loop.mp4"));
+
+    // A file replaced is replaced in the program too.
+    CHECK(media->retarget_file(MediaKind::Image, "lobby.png", "lobby2.png") >= 1);
+    CHECK(programs.list_entries(program.id).front().data.at("filename") == "lobby2.png");
+    CHECK(media->retarget_file(MediaKind::Video, "loop.mp4", "loop2.mp4") >= 1);
+    CHECK(programs.list_entries(program.id).back().data.at("filename") == "loop2.mp4");
 }
 
 TEST_CASE("A Freeform's video objects use their videos and their posters", "[db][media][refs][video]")
