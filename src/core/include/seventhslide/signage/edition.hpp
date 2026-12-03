@@ -107,8 +107,6 @@ struct EditionFont {
     bool variable = false;
     /// Its file, under the media folder's ``fonts``.
     std::string filename;
-
-    friend bool operator==(const EditionFont&, const EditionFont&) = default;
 };
 
 /// What an edition holds.
@@ -124,8 +122,6 @@ struct EditionContent {
     std::map<std::string, nlohmann::json> sources;
     std::string ccli_licence;
     std::vector<EditionFont> fonts;
-
-    friend bool operator==(const EditionContent&, const EditionContent&) = default;
 };
 
 /// Program ``program_id`` of ``db`` as machine ``machine`` would be sent it.

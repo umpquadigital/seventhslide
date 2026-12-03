@@ -144,10 +144,10 @@ void AutoSender::look(const std::string& uid)
                 continue;
             }
             now->make_edition(send.program, machine,
-                              [self, uid, machine = machine, program = send.program](
+                              [self, uid, to = machine, program = send.program](
                                   const LibrarySync::MadeEdition& made) {
                                   if (self) {
-                                      self->made(uid, machine, program, made);
+                                      self->made(uid, to, program, made);
                                   }
                               });
         }
