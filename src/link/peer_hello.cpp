@@ -391,7 +391,8 @@ std::optional<sync::Role> Peer::role_there(const SyncedLibrary& lib) const
 
 std::optional<sync::Role> Peer::role_here(const SyncedLibrary& lib) const
 {
-    if (const auto* me = members(lib).find(lib.machine)) {
+    const auto list = members(lib);
+    if (const auto* me = list.find(lib.machine)) {
         return me->role;
     }
     for (const auto& j : joining_) {

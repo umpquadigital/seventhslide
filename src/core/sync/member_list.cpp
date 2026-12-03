@@ -1718,7 +1718,8 @@ void MemberLog::set_role(std::string_view target, Role role, const crypto::Signi
 {
     auto b = body("role");
     b["target"] = std::string(target);
-    if (const auto* now = members().find(target); now != nullptr && !role_may_change(now->role, role)) {
+    const auto list = members();
+    if (const auto* now = list.find(target); now != nullptr && !role_may_change(now->role, role)) {
         throw std::invalid_argument("A signage machine stays one, and no computer becomes one.");
     }
     b["role"] = std::string(role_name(role));
@@ -1730,7 +1731,8 @@ void MemberLog::set_role(std::string_view target, Role role, const crypto::Signi
 
 void MemberLog::set_key_holder(std::string_view target, bool holds, const crypto::SigningKey& admin)
 {
-    if (const auto* now = members().find(target); holds && now != nullptr && !may_hold_admin_key(now->role)) {
+    const auto list = members();
+    if (const auto* now = list.find(target); holds && now != nullptr && !may_hold_admin_key(now->role)) {
         throw std::invalid_argument("A signage machine holds no admin key.");
     }
     auto b = body("holds_key");
