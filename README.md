@@ -58,12 +58,21 @@ GPG. SeventhSlide checks that signature itself before it offers an update. To
 check a download by hand, check the signature and then the file:
 
 ```bash
-minisign -Vm SHA2-256SUMS -x SHA2-256SUMS.sig -P <release key>
+minisign -Vm SHA2-256SUMS -x SHA2-256SUMS.sig -P RWQ4F2pjJvOo7P1MEgAACP5ZRds8rhLhartqchkWl/VevRS2n1Cjmhir
 sha256sum --check --ignore-missing SHA2-256SUMS
 ```
 
-The release key is not published yet. It will be given here, with its
-fingerprint and the GPG key's, before the first release.
+The release key is:
+
+```text
+untrusted comment: minisign public key ECA8F326636A1738
+RWQ4F2pjJvOo7P1MEgAACP5ZRds8rhLhartqchkWl/VevRS2n1Cjmhir
+```
+
+Its fingerprint (the SHA-256 of the key's 32 bytes) is
+`38176a6326f3a8eccc46ccbc5ffc39e64c18391b44c67ba459cdded19347a203`. The GPG
+key is `SeventhSlide releases <webmaster@seventhslide.org>`, with the
+fingerprint `FD6D E1A8 17FD BD4A B5DC 7AAD 1C11 6DD2 33D7 44B1`.
 
 To update, install the newer package over the old one, or let SeventhSlide do
 it from **Settings › Updates & Tools**.

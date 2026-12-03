@@ -233,7 +233,7 @@ cancels every invite made before the change.
 
 ```text
 $ seventhslide --server status
-Main server (SeventhSlide 0.1.0), up since 2026-10-25 09:00
+Main server (SeventhSlide 1.0.0), up since 2026-10-25 09:00
   Key 80d2 11b1 822c 6df1; listening on port 8766
   Computers reach it at: slides.example.org:8766
   Data: /var/lib/seventhslide-server, 231.2 GB free of 502.4 GB

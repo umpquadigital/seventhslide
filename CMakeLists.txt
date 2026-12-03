@@ -16,7 +16,7 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 
 project(SeventhSlide
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "SeventhSlide C++/Qt application"
     LANGUAGES CXX
 )
