@@ -198,6 +198,7 @@ Server::Server(ServerOptions options, QObject* parent)
     node.reach_options = options_.reach_options;
     node.syncs_at_once = options_.syncs_at_once;
     node.box_params = options_.box_params;
+    node.auto_send = options_.auto_send;
     node_ = std::make_unique<link::SyncNode>(
         sync::Identity{machines_->machine_id(), name, library::load_computer_key(options_.data)}, node);
     if (!node_->listening()) {
@@ -254,6 +255,12 @@ void Server::join(const std::string& code, std::function<void(json)> done)
     const auto uid = invite.invite.library;
     if (!sync::is_library_uid(uid)) {
         done({{"ok", false}, {"error", "This invite is not for a library."}});
+        return;
+    }
+    if (!sync::holds_library(invite.invite.role)) {
+        done({{"ok", false},
+              {"error", "This invite is for a signage machine. Enter it on that machine, which joins the "
+                        "library to play its programs."}});
         return;
     }
     if (held_.contains(uid)) {

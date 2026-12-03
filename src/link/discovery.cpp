@@ -34,9 +34,11 @@ constexpr qint64 k_answer_gap_ms = 2000;
 
 QByteArray encode_announcement(const Announcement& a)
 {
-    return QByteArray::fromStdString(
-        json{{"kind", k_kind}, {"version", k_version}, {"fingerprint", a.fingerprint}, {"port", a.port}}
-            .dump());
+    json j{{"kind", k_kind}, {"version", k_version}, {"fingerprint", a.fingerprint}, {"port", a.port}};
+    if (a.pairs) {
+        j["pairs"] = true;
+    }
+    return QByteArray::fromStdString(j.dump());
 }
 
 std::optional<Announcement> read_announcement(const QByteArray& datagram)
@@ -61,7 +63,9 @@ std::optional<Announcement> read_announcement(const QByteArray& datagram)
         return std::nullopt;
     }
     // A later version says at least this much, the same way.
-    return Announcement{fingerprint->get<std::string>(), static_cast<quint16>(port->get<std::int64_t>())};
+    const auto pairs = j.find("pairs");
+    return Announcement{fingerprint->get<std::string>(), static_cast<quint16>(port->get<std::int64_t>()),
+                        pairs != j.end() && pairs->is_boolean() && pairs->get<bool>()};
 }
 
 Discovery::Discovery(std::string fingerprint, quint16 link_port, Options options, QObject* parent)
@@ -123,7 +127,7 @@ std::vector<std::pair<QHostAddress, quint16>> Discovery::targets() const
 
 void Discovery::announce()
 {
-    const auto datagram = encode_announcement({fingerprint_, link_port_});
+    const auto datagram = encode_announcement({fingerprint_, link_port_, pairs_});
     for (const auto& [address, port] : targets()) {
         socket_.writeDatagram(datagram, address, port);
     }
@@ -163,8 +167,41 @@ void Discovery::read()
         }
         qCDebug(lc_discovery).noquote() << "heard" << QString::fromStdString(heard_one->fingerprint.substr(0, 8))
                                         << "at" << from.toString() << heard_one->port;
+        // Waiting to be paired, or no longer.
+        if (heard_one->pairs) {
+            const bool known = pairable_.contains(heard_one->fingerprint);
+            if (known || pairable_.size() < k_most_pairable) {
+                auto& waiting = pairable_[heard_one->fingerprint];
+                waiting.machine = {heard_one->fingerprint, from, heard_one->port};
+                waiting.heard.start();
+                if (!known) {
+                    emit pairable_changed();
+                }
+            }
+        } else if (pairable_.erase(heard_one->fingerprint) > 0) {
+            emit pairable_changed();
+        }
         emit heard(heard_one->fingerprint, from, heard_one->port);
     }
+}
+
+void Discovery::set_pairs(bool pairs)
+{
+    if (pairs == pairs_) {
+        return;
+    }
+    pairs_ = pairs;
+    announce();
+}
+
+std::vector<Discovery::Pairable> Discovery::pairable() const
+{
+    std::vector<Pairable> out;
+    out.reserve(pairable_.size());
+    for (const auto& [fingerprint, waiting] : pairable_) {
+        out.push_back(waiting.machine);
+    }
+    return out;
 }
 
 void Discovery::forget_unheard(std::size_t room)
@@ -175,6 +212,12 @@ void Discovery::forget_unheard(std::size_t room)
         last_heard_.erase(std::ranges::max_element(last_heard_, {}, [](const auto& entry) {
             return entry.second.elapsed();
         }));
+    }
+    const auto gone = std::erase_if(pairable_, [this](const auto& entry) {
+        return entry.second.heard.elapsed() > 2LL * options_.interval_ms;
+    });
+    if (gone > 0) {
+        emit pairable_changed();
     }
 }
 

@@ -32,11 +32,19 @@
 // It waits while the library's files go on coming (``files_coming``), and
 // joins anyway once none has come for a while (``Options::join_wait_ms``).
 //
+// A signage machine keeps the member list of a library alone
+// (``Options::list_only``): no database is opened, no media folder made, and
+// nothing applied, sent or let go of; its store holds the list, which the
+// link fills, and this computer's own entries.
+//
 // Seam: Qt Core (a thread, timers), the sync engine.
 
 #include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
 #include "seventhslide/link/sync_turns.hpp"
+#include "seventhslide/model/signage_machine.hpp"
+#include "seventhslide/link/sent_send.hpp"
+#include "seventhslide/signage/edition.hpp"
 #include "seventhslide/sync/changed.hpp"
 #include "seventhslide/sync/housekeeping.hpp"
 #include "seventhslide/sync/identity.hpp"
@@ -72,6 +80,8 @@ public:
         /// Send what is edited here: the app's libraries; not the server's,
         /// where nothing is.
         bool watch_edits = false;
+        /// Keep the member list alone: a signage machine's.
+        bool list_only = false;
         /// How long an edit here settles before it is sent.
         int edit_settle_ms = 1500;
         /// Joining gives up waiting for the link after this long with none of
@@ -152,6 +162,60 @@ public:
     /// Whether a sync is due or under way, or admin work.
     [[nodiscard]] bool busy() const;
 
+    /// Keep what signage machine ``machine`` said it has, on the library's
+    /// thread, when it differs from its row (``db::SignageRepository::record_machine``);
+    /// what was written goes with the next sync. Nothing without a database.
+    void record_machine(model::SignageMachine machine);
+    /// The programs whose changes are sent by themselves, by uid
+    /// (``db::SignageRepository::auto_send_programs``), read on the library's
+    /// thread; ``done`` gets them, back on this thread: none when they could
+    /// not be read.
+    void read_auto_send(std::function<void(std::set<std::string>)> done);
+    /// An edition made on the library's thread (``make_edition``); none
+    /// when the library has no such program.
+    struct MadeEdition {
+        std::shared_ptr<const signage::Edition> edition;
+        /// Why it could not be made; empty when it was, or the library has
+        /// no such program.
+        std::string problem;
+    };
+    /// Make, on the library's thread, the edition of the program whose uid is
+    /// ``program`` for signage machine ``machine``, as the library has it
+    /// now; ``done`` gets it, back on this thread.
+    void make_edition(std::string program, std::string machine, std::function<void(MadeEdition)> done);
+    /// The library's member list as this computer has it; none, and the
+    /// reason logged, when it could not be read.
+    [[nodiscard]] std::optional<sync::Members> members() const;
+    /// What a signage machine is sent.
+    struct NewSend {
+        std::string machine;
+        /// The program's uid, and the edition of it; none for a Stop.
+        std::string program;
+        std::shared_ptr<const signage::Edition> edition;
+        /// The uid of the Send it is made in place of, which the library must
+        /// still hold as its newest for the machine; empty for whichever.
+        std::string replaces;
+        /// The machine's clock when it was last heard, in ms since the epoch;
+        /// 0 when it was not.
+        std::int64_t machine_clock = 0;
+    };
+    /// Write ``send`` to the library on its thread, sealed as this computer
+    /// in the library, newer than any it holds for the machine that counts
+    /// (``signage::is_ahead``, by this computer's clock or the machine's,
+    /// whichever is later; one that does not is let go of). It goes with the
+    /// next sync, and is read back (``sends``). ``done`` gets why it could
+    /// not, for people, or nothing.
+    void write_send(NewSend send, std::function<void(std::string)> done);
+    /// The newest Send the library has for each machine, as last read
+    /// (``read_sends``): what this computer hands on.
+    [[nodiscard]] const std::map<std::string, std::shared_ptr<const SentSend>>& sends() const noexcept
+    {
+        return sends_;
+    }
+    /// Read the newest Sends again, on the library's thread; ``sends_changed``
+    /// says when they differ. Each sync turn and each Send written here reads
+    /// them; an edition is read only for a Send new here.
+    void read_sends();
     /// Admin work (``admin_work``) on the library's thread; ``done`` gets the
     /// reply here.
     void admin(nlohmann::json request, std::function<void(nlohmann::json)> done);
@@ -259,6 +323,8 @@ signals:
     /// The library's thread wrote to the store: a change file, a snapshot,
     /// or admin work.
     void wrote();
+    /// A sync turn ended, whatever it did: ``ok``, it did not fail.
+    void turn_ended(bool ok);
     /// A sync finished: what it did, for the log. ``problem`` is why it
     /// could not, in words; empty when it could.
     void synced(int files_applied, bool snapshot_written, const QString& problem);
@@ -270,6 +336,12 @@ signals:
     void applied(const seventhslide::sync::Changed& changed);
     /// ``report()`` changed.
     void reportChanged();
+    /// Another connection to the library's database committed: an edit
+    /// made here (``Options::watch_edits``).
+    void edited();
+    /// The newest Sends (``sends``) changed: for each machine in
+    /// ``machines``, another, or none.
+    void sends_changed(const std::set<std::string>& machines);
 
 private:
     struct Work;
@@ -287,6 +359,11 @@ private:
                      const sync::Changed& changed);
 
     std::filesystem::path root_;
+    /// The newest Send for each machine, as last read (``read_sends``).
+    std::map<std::string, std::shared_ptr<const SentSend>> sends_;
+    /// A read of the Sends is under way, and another was asked for since.
+    bool reading_sends_ = false;
+    bool read_sends_again_ = false;
     std::string uid_;
     std::string machine_;
     std::function<bool()> link_busy_;

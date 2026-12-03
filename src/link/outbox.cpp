@@ -47,7 +47,7 @@ constexpr std::int64_t k_max_media_pieces =
 /// or a part's SHA-256.
 json named(json message, StoreFile kind, const std::string& name, std::int64_t number, bool pieces = false)
 {
-    if (kind == StoreFile::Part) {
+    if (kind == StoreFile::Part || kind == StoreFile::EditionPart) {
         message["sha256"] = name;
         return message;
     }
@@ -90,7 +90,8 @@ QString file_name(StoreFile kind, const std::string& name, std::int64_t number)
 {
     auto out =
         QStringLiteral("%1/%2").arg(QString::fromUtf8(store_file_name(kind)), QString::fromStdString(name));
-    return kind == StoreFile::Part ? out : out + QStringLiteral("/%1").arg(number);
+    return kind == StoreFile::Part || kind == StoreFile::EditionPart ? out
+                                                                     : out + QStringLiteral("/%1").arg(number);
 }
 
 }  // namespace
@@ -129,12 +130,28 @@ void Outbox::entry(std::string library, Entry kind, std::string name, std::int64
 
 void Outbox::file(std::string library, StoreFile kind, std::string machine, std::int64_t number)
 {
-    file_jobs_.push_back({std::move(library), kind, std::move(machine), number, nullptr, 0});
+    file_jobs_.push_back({std::move(library), kind, std::move(machine), number, nullptr, 0, {}});
 }
 
 void Outbox::part(std::string library, std::string sha256)
 {
-    part_jobs_.push_back({std::move(library), StoreFile::Part, std::move(sha256), 0, nullptr, 0});
+    part_jobs_.push_back({std::move(library), StoreFile::Part, std::move(sha256), 0, nullptr, 0, {}});
+}
+
+void Outbox::edition_part(std::string library, std::string edition, std::string sha256,
+                          std::shared_ptr<const std::string> text)
+{
+    // Read already: an edition is held by the computer that sends it.
+    part_jobs_.push_back(
+        {std::move(library), StoreFile::EditionPart, std::move(sha256), 0, std::move(text), 0, std::move(edition)});
+}
+
+void Outbox::drop_edition_parts(const std::string& library)
+{
+    // One begun in pieces goes on: the other end holds it in part.
+    std::erase_if(part_jobs_, [&](const FileJob& job) {
+        return job.kind == StoreFile::EditionPart && job.library == library && job.offset == 0;
+    });
 }
 
 void Outbox::too_large(const std::string& library, const QString& file, std::int64_t size)
@@ -249,21 +266,27 @@ void Outbox::drop_library(const std::string& library)
     }
 }
 
-void Outbox::drop_files()
+void Outbox::drop_files(const std::function<bool(const std::string& library)>& keep)
 {
+    const auto dropped = [&keep](const std::string& library) { return !keep || !keep(library); };
     std::set<std::string> left;
     for (const auto& job : media_jobs_) {
-        left.insert(job.library);
+        if (dropped(job.library)) {
+            left.insert(job.library);
+        }
     }
     for (const auto& [key, ask] : hashing_) {
-        left.insert(key.substr(0, key.find('/')));
+        if (const auto library = key.substr(0, key.find('/')); dropped(library)) {
+            left.insert(library);
+        }
     }
     // The shared log goes on moving.
     std::erase_if(entry_jobs_, [](const EntryJob& job) { return job.kind != Entry::Log; });
-    file_jobs_.clear();
-    part_jobs_.clear();
-    media_jobs_.clear();
-    hashing_.clear();
+    // One begun in pieces is dropped whole, or not at all.
+    std::erase_if(file_jobs_, [&](const FileJob& job) { return dropped(job.library); });
+    std::erase_if(part_jobs_, [&](const FileJob& job) { return dropped(job.library); });
+    std::erase_if(media_jobs_, [&](const MediaJob& job) { return dropped(job.library); });
+    std::erase_if(hashing_, [&](const auto& entry) { return dropped(entry.first.substr(0, entry.first.find('/'))); });
     for (const auto& library : left) {
         media_left(library);
     }
@@ -540,6 +563,8 @@ bool Outbox::read_file_job(std::deque<FileJob>& queue)
                     return std::make_shared<const std::string>(store->read_snapshot({name, number}));
                 case StoreFile::Part:
                     break;
+                case StoreFile::EditionPart:
+                    return nullptr;  // held, never read
                 }
                 auto text = std::make_shared<const std::string>(store->read_part(name));
                 if (crypto::sha256_hex(*text) != name) {
@@ -582,18 +607,25 @@ void Outbox::write_file_job(std::deque<FileJob>& queue)
     if (size <= k_inline_file) {
         auto message =
             named({{"type", store_file_name(job.kind)}, {"library", job.library}}, job.kind, job.name, job.number);
+        if (job.kind == StoreFile::EditionPart) {
+            message["edition"] = job.edition;
+        }
         message["text"] = *job.text;
         socket_.write(encode_message(message));
         queue.pop_front();
         return;
     }
     const auto n = std::min<std::int64_t>(k_max_bytes_frame, size - job.offset);
-    socket_.write(encode_message(named({{"type", "piece"},
-                                        {"library", job.library},
-                                        {"kind", store_file_name(job.kind)},
-                                        {"offset", job.offset},
-                                        {"size", size}},
-                                       job.kind, job.name, job.number, true)));
+    auto announce = named({{"type", "piece"},
+                           {"library", job.library},
+                           {"kind", store_file_name(job.kind)},
+                           {"offset", job.offset},
+                           {"size", size}},
+                          job.kind, job.name, job.number, true);
+    if (job.kind == StoreFile::EditionPart) {
+        announce["edition"] = job.edition;
+    }
+    socket_.write(encode_message(announce));
     socket_.write(encode_bytes(QByteArray(job.text->data() + job.offset, static_cast<qsizetype>(n))));
     job.offset += n;
     if (job.offset >= size) {

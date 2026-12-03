@@ -1,10 +1,8 @@
 #pragma once
 
 // How the commands (``join``, ``status``, ``admin``, ``leave`` and the rest) and
-// the settings screens reach the server running with the same data folder: a local socket, this user's
-// only, beside its data (``<data>/control``; on Windows, and where that path
-// is too long for a socket, a name made from the data folder's path). One
-// request, one reply, each a JSON frame as the link sends them.
+// the settings screens reach the server running with the same data folder:
+// its local socket (``link::LocalControl``). One request, one reply.
 //
 // Requests: ``{"command": "join", "code": ...}``, ``{"command": "status"}``,
 // ``{"command": "sync"}``, ``{"command": "settings"}`` with ``"set": {...}`` to
@@ -15,13 +13,15 @@
 //
 // Seam: Qt Network (QLocalServer, QLocalSocket).
 
-#include <QLocalServer>
+#include "seventhslide/link/local_control.hpp"
+
 #include <QObject>
 #include <QString>
 
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <stdexcept>
 
 namespace seventhslide::server {
@@ -40,10 +40,10 @@ public:
     void listen(const std::filesystem::path& data);
 
 private:
-    void answer(QLocalSocket* socket, const nlohmann::json& request);
+    void answer(const nlohmann::json& request, const std::function<void(nlohmann::json)>& reply);
 
     Server& server_;
-    QLocalServer local_;
+    link::LocalControl local_;
 };
 
 /// No server takes requests there.

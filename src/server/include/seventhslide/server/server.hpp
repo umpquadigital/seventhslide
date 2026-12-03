@@ -105,6 +105,8 @@ struct ServerOptions {
     qint64 apart_retry_ms = 60LL * 1000;
     /// How often a library that could not be read is tried again.
     int hold_again_ms = 60 * 1000;
+    /// As ``link::SyncNode::Options::auto_send`` (tests wait less).
+    link::AutoSender::Waits auto_send;
 };
 
 /// The library ``text`` names among ``uids``: the whole uid or enough of its

@@ -16,6 +16,10 @@ add_library(seventhslide_link STATIC
     peer_want.cpp
     peer_media.cpp
     peer_pieces.cpp
+    peer_editions.cpp
+    editions_in.cpp
+    auto_sender.cpp
+    pairing.cpp
     peer_files.cpp
     peer_parts.cpp
     link.cpp
@@ -25,6 +29,7 @@ add_library(seventhslide_link STATIC
     library_sync.cpp
     sync_node.cpp
     sync_settings.cpp
+    local_control.cpp
     # Listed so AUTOMOC sees Q_OBJECT in headers that do not sit beside their
     # translation unit.
     include/seventhslide/link/peer.hpp
@@ -34,6 +39,10 @@ add_library(seventhslide_link STATIC
     include/seventhslide/link/library_sync.hpp
     include/seventhslide/link/sync_turns.hpp
     include/seventhslide/link/sync_node.hpp
+    include/seventhslide/link/local_control.hpp
+    include/seventhslide/link/editions_in.hpp
+    include/seventhslide/link/auto_sender.hpp
+    include/seventhslide/link/pairing.hpp
 )
 
 add_library(SeventhSlide::link ALIAS seventhslide_link)

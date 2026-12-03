@@ -1448,6 +1448,131 @@ TEST_CASE("No file nested deeper than any is let in: an entry, a change file, a 
                       ContainsSubstring("nested too deep"));
 }
 
+TEST_CASE("A signage machine joins holding nothing, and is one for good", "[sync][members][signage]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto sign = who("sign");
+    f.admit(laptop);
+    f.admit(sign, Role::Signage);
+    MemberLog own(f.store, sign, k_library);
+
+    // Joined: no change file of its own counts, and no admin key.
+    const auto first = f.members();
+    const auto* joined = first.find("sign");
+    REQUIRE(joined != nullptr);
+    INFO(describe(first));
+    CHECK(joined->role == Role::Signage);
+    CHECK(joined->files_kept == 0);
+    CHECK_FALSE(joined->has_edited);
+    CHECK_FALSE(joined->has_admin_key());
+    CHECK_FALSE(f.members().holds_library("sign"));
+    CHECK_FALSE(f.members().may_write("sign"));
+    CHECK(f.members().holds_library("laptop"));
+
+    // It names itself, and says where it takes connections, as any member;
+    // an invite never names it as a way in, holding nothing to let one in to.
+    own.rename("Lobby screen");
+    own.set_addresses({"10.0.0.9:7433"});
+    MemberLog(f.store, laptop, k_library).set_addresses({"10.0.0.8:7433"});
+    CHECK(f.members().find("sign")->name == "Lobby screen");
+    const auto through = read_invite(f.log.invite(Role::Editor, k_expires, f.admin())).invite.through;
+    CHECK(std::ranges::none_of(through, [](const auto& c) { return c.machine == "sign"; }));
+    CHECK(std::ranges::any_of(through, [](const auto& c) { return c.machine == "laptop"; }));
+
+    // No role change to or from a signage machine: refused here, and on the
+    // list when written all the same.
+    CHECK_THROWS_AS(f.log.set_role("sign", Role::Editor, f.admin()), std::invalid_argument);
+    CHECK_THROWS_AS(f.log.set_role("laptop", Role::Signage, f.admin()), std::invalid_argument);
+    CHECK_THROWS_AS(f.log.set_key_holder("sign", true, f.admin()), std::invalid_argument);
+    const auto by_hand = [&](const std::string& kind, json fields) {
+        const auto next = static_cast<std::int64_t>(f.store.sequences(Numbered::Members, "church").size()) + 1;
+        write_entry(f.store, f.church, next, seen_in(f.store, "church"), kind, std::move(fields),
+                    {{k_signed_as_admin, &f.admin()}});
+    };
+    by_hand("role", {{"target", "sign"}, {"role", "editor"}});
+    by_hand("role", {{"target", "laptop"}, {"role", "signage"}, {"files_kept", 0}});
+    by_hand("holds_key", {{"target", "sign"}, {"holds", true}});
+    const auto after = f.members();
+    INFO(describe(after));
+    CHECK(after.find("sign")->role == Role::Signage);
+    CHECK(after.find("laptop")->role == Role::Editor);
+    CHECK_FALSE(after.find("sign")->has_admin_key());
+    CHECK(refused_for(after, "church", "a signage machine is one for good"));
+    CHECK(refused_for(after, "church", "holds no admin key"));
+
+    // Nor does it do admin work, whatever signs the entry.
+    own.set_size_limit(1000, f.admin());
+    const auto limited = f.members();
+    CHECK(limited.size_limit == 0);
+    CHECK(refused_for(limited, "sign", "may not"));
+}
+
+TEST_CASE("The gate refuses a signage machine's files, whoever built on them", "[sync][members][signage]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    const auto sign = who("sign");
+    f.admit(laptop);
+    f.admit(sign, Role::Signage);
+    const auto by = [&](const Identity& id, const json& j) { return seal(j, {{k_signed_as_computer, &id.key}}); };
+
+    // The laptop's change file says it was made on top of the machine's: no
+    // matter, the machine's is never one.
+    seventhslide::sync::ChangeFile laptops;
+    laptops.library = k_library;
+    laptops.machine = "laptop";
+    laptops.sequence = 1;
+    laptops.seen = {{"sign", 1}};
+    f.store.write(Numbered::Changes, "laptop", 1, by(laptop, change_file_to_json(laptops)));
+    seventhslide::sync::Vouches vouches(f.store);
+    vouches.refresh();
+    REQUIRE(vouches.up_to("sign", f.members()) == 1);
+    const Gate gate(f.members(), &vouches);
+    CHECK_FALSE(gate.may_count("sign", 1));
+
+    seventhslide::sync::ChangeFile signs;
+    signs.library = k_library;
+    signs.machine = "sign";
+    signs.sequence = 1;
+    CHECK_THROWS_WITH(gate.change_file("sign", 1, by(sign, change_file_to_json(signs))),
+                      ContainsSubstring("signage machine"));
+
+    seventhslide::sync::SnapshotIndex snapshot;
+    snapshot.library = k_library;
+    snapshot.machine = "sign";
+    snapshot.files = {{"church", 2}};
+    CHECK_THROWS_WITH(gate.snapshot({"sign", 2}, by(sign, snapshot_index_to_json(snapshot))),
+                      ContainsSubstring("may not write snapshots"));
+    // Its own entries go, as any member's.
+    CHECK_NOTHROW(gate.member_entry("sign", 1, f.store.read(Numbered::Members, "sign", 1)));
+}
+
+TEST_CASE("An entry naming a role this SeventhSlide does not know is refused alone", "[sync][members]")
+{
+    Founded f;
+    const auto laptop = who("laptop");
+    f.admit(laptop);
+    // An earlier SeventhSlide, met with a later role: the role change and the
+    // invite naming it are refused, and the entries after them count.
+    for (const auto& [kind, fields] :
+         {std::pair<std::string, json>{"role", {{"target", "laptop"}, {"role", "projectionist"}}},
+          std::pair<std::string, json>{"invite", {{"invite", "0123456789abcdef"}, {"role", "projectionist"},
+                                                  {"expires", k_expires}}}}) {
+        const auto next = static_cast<std::int64_t>(f.store.sequences(Numbered::Members, "church").size()) + 1;
+        write_entry(f.store, f.church, next, seen_in(f.store, "church"), kind, fields,
+                    {{k_signed_as_admin, &f.admin()}});
+    }
+    f.log.set_size_limit(5000, f.admin());
+    const auto list = f.members();
+    INFO(describe(list));
+    CHECK(list.refused.size() == 2);
+    CHECK(refused_for(list, "church", "not a role"));
+    CHECK(list.find("laptop")->role == Role::Editor);
+    CHECK(list.size_limit == 5000);
+    CHECK(list.invites.empty());
+}
+
 TEST_CASE("A signed envelope is read back as it was, or refused", "[sync][members]")
 {
     const auto key = SigningKey::generate();

@@ -9,12 +9,18 @@
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
+#include "seventhslide/version.hpp"
+
+#include <QTimer>
 
 #include <algorithm>
 #include <utility>
 
 namespace seventhslide::link {
 namespace {
+
+/// The largest a machine's status may be, sealed: what it has, listed.
+constexpr std::size_t k_largest_status = 256 * 1024;
 
 /// The machine id join entry ``entry`` adds; empty for what is not one.
 std::string joined_as(const std::string& entry)
@@ -33,6 +39,23 @@ bool join_turned_away(const sync::Members& list, const std::string& machine, con
 {
     const auto* joined = list.find(machine);
     return joined != nullptr ? joined->removed || joined->key != key : list.turned_away(machine);
+}
+
+/// Whether ``machine`` is a signage machine on ``list``.
+bool signage_in(const sync::Members& list, const std::string& machine)
+{
+    const auto* m = list.find(machine);
+    return m != nullptr && !sync::holds_library(m->role);
+}
+
+/// Whether ``key``'s entries on ``list``, one or more, have it share the
+/// library with the computer ``machine``: not both signage machines, as
+/// neither holds anything for the other.
+bool listed_to_share(const sync::Members& list, const std::string& machine, const crypto::PublicKey& key)
+{
+    return !signage_in(list, machine)
+           || std::ranges::any_of(list.on_list(key),
+                                  [](const sync::Member* m) { return sync::holds_library(m->role); });
 }
 
 }  // namespace
@@ -78,8 +101,17 @@ void Peer::on_encrypted()
             offered.push_back(std::move(entry));
             offered_.insert(lib.uid);
         }
-        json hello{{"type", "hello"}, {"version", k_protocol_version}, {"machine", me_.machine}};
-        if (!offered.empty()) {
+        json hello{{"type", "hello"},
+                   {"version", k_protocol_version},
+                   {"app", std::string(version_string())},
+                   {"machine", me_.machine}};
+        if (pairing_) {
+            // To pair a signage machine: no library, but who it is.
+            offered = json::array();
+            offered_.clear();
+            hello["pair"] = true;
+        }
+        if (!offered.empty() || pairing_) {
             hello["name"] = me_.computer;
         }
         if (replaces_) {
@@ -88,6 +120,12 @@ void Peer::on_encrypted()
         hello["libraries"] = std::move(offered);
         send(hello);
         said_hello_ = true;
+        // The opening's last part, read whatever protocol the other end speaks.
+        if (shared_.update_now) {
+            if (const auto version = shared_.update_now(*this)) {
+                send({{"type", "update_now"}, {"version", *version}});
+            }
+        }
     });
 }
 
@@ -124,7 +162,7 @@ bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
         return false;  // only the computers this one joins through, above
     }
     if (!list.on_list(*key_).empty()) {
-        return true;
+        return listed_to_share(list, lib.machine, *key_);
     }
     // A computer joining by an invite: new to the library, or off its list.
     const auto entry = offered.find("join");
@@ -136,6 +174,9 @@ bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
     // joining computer in is the one that checks it.
     if (!invite || invite->admin != list.admin || sync::invite_expired(invite->invite)
         || list.invites_used.contains(invite->invite.id) || list.invites_withdrawn.contains(invite->invite.id)) {
+        return false;
+    }
+    if (signage_in(list, lib.machine) && !sync::holds_library(invite->invite.role)) {
         return false;
     }
     auto machine = joined_as(invite->entry);
@@ -157,7 +198,7 @@ bool Peer::still_allowed(const SyncedLibrary& lib, const sync::Members& list) co
         return false;
     }
     if (!list.on_list(*key_).empty()) {
-        return true;
+        return listed_to_share(list, lib.machine, *key_);
     }
     const auto invited = invited_.find(lib.uid);
     if (invited == invited_.end()) {
@@ -310,13 +351,68 @@ bool Peer::may_hold_admin_key(const SyncedLibrary& lib)
     const auto& list = members(lib);
     if (const auto on = list.on_list(*key_); !on.empty()) {
         // Under any of its machine ids there.
-        return std::ranges::any_of(on, [](const sync::Member* member) {
-            return member->role != sync::Role::Viewer || member->holds_admin_key;
-        });
+        return std::ranges::any_of(on, [](const sync::Member* member) { return member->has_admin_key(); });
+    }
+    // Joining as an editor, which holds one from the start.
+    const auto invited = invited_.find(lib.uid);
+    return invited != invited_.end() && sync::edits(invited->second.role);
+}
+
+std::string Peer::machine_in(const std::string& uid) const
+{
+    const auto* lib = library(uid);
+    if (lib == nullptr || !key_) {
+        return {};
+    }
+    const auto list = members(*lib);
+    const auto on = list.on_list(*key_);
+    if (on.empty()) {
+        return {};
+    }
+    const auto latest = std::ranges::find_if(on, [&](const sync::Member* m) { return !list.earlier_entry(*m); });
+    return (latest != on.end() ? *latest : on.front())->machine;
+}
+
+std::optional<sync::Role> Peer::role_there(const SyncedLibrary& lib) const
+{
+    if (!key_) {
+        return std::nullopt;
+    }
+    const auto& list = members(lib);
+    if (const auto on = list.on_list(*key_); !on.empty()) {
+        // As its latest entry there says, where it joined again.
+        const auto latest = std::ranges::find_if(on, [&](const sync::Member* m) { return !list.earlier_entry(*m); });
+        return (latest != on.end() ? *latest : on.front())->role;
     }
     // Not on the list: as the invite it joins by says.
     const auto invited = invited_.find(lib.uid);
-    return invited != invited_.end() && invited->second.role != sync::Role::Viewer;
+    return invited != invited_.end() ? std::optional(invited->second.role) : std::nullopt;
+}
+
+std::optional<sync::Role> Peer::role_here(const SyncedLibrary& lib) const
+{
+    const auto list = members(lib);
+    if (const auto* me = list.find(lib.machine)) {
+        return me->role;
+    }
+    for (const auto& j : joining_) {
+        if (j.library == lib.uid) {
+            try {
+                return sync::join_entry_invite(j.entry).invite.role;
+            } catch (const std::exception&) {
+                return std::nullopt;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+bool Peer::list_only(const SyncedLibrary& lib) const
+{
+    const auto holds = [](const std::optional<sync::Role>& role) {
+        return !role || sync::holds_library(*role);
+    };
+    return !holds(role_there(lib)) || !holds(role_here(lib));
 }
 
 void Peer::library_added(const std::string& uid)
@@ -341,11 +437,17 @@ void Peer::library_added(const std::string& uid)
         }
         send(offer);
         send(have(*lib));
+        emit library_shared(uid);
     });
 }
 
 void Peer::library_removed(const std::string& uid)
 {
+    if (!closed_) {
+        contained([&] {
+            edition_failed(uid, QStringLiteral("The library is shared with that computer no longer."));
+        });
+    }
     // What it was told is on its way here is not, any more.
     if (const auto st = state_.find(uid);
         ready_ && !closed_ && st != state_.end() && !st->second.told_coming.empty()) {
@@ -368,6 +470,7 @@ void Peer::library_removed(const std::string& uid)
         incoming_->accept = false;
     }
     changed_.erase(uid);
+    signage_.erase(uid);
 }
 
 void Peer::join(Joining joining)
@@ -412,15 +515,27 @@ void Peer::offer_joining()
 
 void Peer::take_hello(const json& message)
 {
-    const auto version = number_of(message, "version");
-    if (version > k_protocol_version) {
-        close(QStringLiteral("The other computer runs a newer SeventhSlide. Update this one to "
-                             "sync with it."));
-        return;
+    if (ready_ || !other_protocol_.isEmpty()) {
+        malformed("a second hello");
     }
-    if (version < k_protocol_version) {
-        close(QStringLiteral("The other computer runs an earlier SeventhSlide. Update it to "
-                             "sync with this one."));
+    // What it runs, before anything that may differ between versions.
+    if (const auto app = message.find("app"); app != message.end() && app->is_string()
+                                              && app->get_ref<const std::string&>().size() <= k_longest_version) {
+        app_ = app->get<std::string>();
+    }
+    const auto version = number_of(message, "version");
+    if (version != k_protocol_version) {
+        const auto runs = app_.empty() ? QString() : QStringLiteral(" (%1)").arg(QString::fromStdString(app_));
+        other_protocol_ = version > k_protocol_version
+                              ? QStringLiteral("The other computer runs a newer SeventhSlide%1. Update this "
+                                               "one to sync with it.")
+                                    .arg(runs)
+                              : QStringLiteral("The other computer runs an earlier SeventhSlide%1. Update "
+                                               "it to sync with this one.")
+                                    .arg(runs);
+        // The opening's last part, an ``update_now``, may follow the hello:
+        // closed once anything more comes, or in a moment.
+        QTimer::singleShot(k_opening_grace_ms, this, &Peer::close_after_opening);
         return;
     }
     machine_ = text_of(message, "machine");
@@ -433,6 +548,22 @@ void Peer::take_hello(const json& message)
     if (const auto replaces = message.find("replaces"); replaces != message.end() && replaces->is_boolean()) {
         replaces_ = replaces_ || replaces->get<bool>();
     }
+    // To pair: let in only while this machine waits to be paired; a pairing
+    // connection made from here is ready once it hears back.
+    if (const auto pair = message.find("pair"); pair != message.end() && pair->is_boolean() && pair->get<bool>()) {
+        if (!shared_.pairs || !shared_.pairs()) {
+            close(QStringLiteral("This signage machine is linked to a library already, or pairs with no computer "
+                                 "now"));
+            return;
+        }
+        pairing_ = true;
+    }
+    if (pairing_) {
+        ready_ = true;
+        emit opening_read();
+        emit pairing_ready();
+        return;
+    }
     for (const auto& offered : list_of(message, "libraries")) {
         if (!offered.is_object() || !offered.contains("library") || !offered["library"].is_string()) {
             continue;
@@ -444,6 +575,7 @@ void Peer::take_hello(const json& message)
         return;
     }
     ready_ = true;
+    emit opening_read();
     emit became_ready();
     if (shared_.paused) {
         send({{"type", "pause"}, {"paused", true}});  // before what is here: nothing is to be asked yet
@@ -461,6 +593,213 @@ void Peer::take_hello(const json& message)
     }
     // A library joined here after the hello went: offered now.
     offer_joining();
+    share_signage_status();
+}
+
+void Peer::send_pairing(const json& message)
+{
+    if (ready_ && !closed_ && !failing_ && pairing_) {
+        contained([&] { send(message); });
+    }
+}
+
+void Peer::close_after_opening()
+{
+    if (closed_) {
+        return;
+    }
+    emit opening_read();
+    // The other end reads this one's opening too: it goes before the close.
+    close(other_protocol_, true);
+}
+
+void Peer::take_update_now(const json& message)
+{
+    if (!ready_ && other_protocol_.isEmpty()) {
+        malformed("spoke before saying hello");
+    }
+    auto version = text_of(message, "version");
+    if (version.empty() || version.size() > k_longest_version) {
+        malformed("a version that is not one");
+    }
+    update_now_ = std::move(version);
+    emit update_asked(update_now_);
+    if (!other_protocol_.isEmpty()) {
+        close_after_opening();
+    }
+}
+
+void Peer::send_update_now(const std::string& version)
+{
+    if (!ready_ || closed_ || failing_ || pairing_) {
+        return;
+    }
+    contained([&] { send({{"type", "update_now"}, {"version", version}}); });
+}
+
+void Peer::send_update_settings(const std::string& library, const update::UpdateSettings& settings)
+{
+    if (!ready_ || closed_ || failing_ || !allowed_.contains(library)) {
+        return;
+    }
+    contained([&] { send({{"type", "update_settings"}, {"library", library}, {"settings", settings.to_json()}}); });
+}
+
+void Peer::send_check_updates(const std::string& library)
+{
+    if (!ready_ || closed_ || failing_ || !allowed_.contains(library)) {
+        return;
+    }
+    contained([&] { send({{"type", "check_updates"}, {"library", library}}); });
+}
+
+bool Peer::may_set_updates(const SyncedLibrary& lib) const
+{
+    const auto here = role_here(lib);
+    const auto there = role_there(lib);
+    return here && !sync::holds_library(*here) && there && sync::edits(*there);
+}
+
+void Peer::take_update_settings(const SyncedLibrary& lib, const json& m)
+{
+    if (!may_set_updates(lib)) {
+        return;
+    }
+    const auto settings = update::UpdateSettings::from_json(m.value("settings", json()));
+    if (!settings) {
+        malformed("update settings that are not any");
+    }
+    emit update_settings_set(lib.uid, *settings);
+}
+
+void Peer::take_check_updates(const SyncedLibrary& lib, const json&)
+{
+    if (may_set_updates(lib)) {
+        emit update_check_asked(lib.uid);
+    }
+}
+
+void Peer::share_signage_status()
+{
+    if (!ready_ || closed_ || failing_ || !shared_.signage_status) {
+        return;
+    }
+    contained([&] {
+        for (const auto& uid : allowed_) {
+            const auto* lib = library(uid);
+            const auto here = lib != nullptr ? role_here(*lib) : std::nullopt;
+            if (!here || sync::holds_library(*here)) {
+                continue;
+            }
+            auto status = shared_.signage_status(uid);
+            if (!status) {
+                continue;
+            }
+            auto& told = signage_[uid].told_status;
+            if (told == *status) {
+                continue;
+            }
+            told = *status;
+            send({{"type", "signage_status"}, {"library", uid}, {"status", std::move(*status)}});
+        }
+    });
+}
+
+void Peer::pass_on_status(const std::string& library, const SignageStatus& status)
+{
+    if (!ready_ || closed_ || failing_ || !allowed_.contains(library)) {
+        return;
+    }
+    contained([&] {
+        if (!holds_both(library)) {
+            return;
+        }
+        auto& passed = signage_[library].passed_status[status.machine];
+        if (passed >= status.n) {
+            return;
+        }
+        passed = status.n;
+        send({{"type", "signage_status"}, {"library", library}, {"status", status.sealed}, {"relayed", true}});
+    });
+}
+
+void Peer::take_signage_status(const SyncedLibrary& lib, const json& m)
+{
+    const auto text = text_of(m, "status");
+    if (text.size() > k_largest_status) {
+        return;
+    }
+    const auto relayed = m.find("relayed");
+    const bool direct = relayed == m.end() || !relayed->is_boolean() || !relayed->get<bool>();
+    // From the machine itself, or passed on by a computer that holds the
+    // library.
+    const auto there = role_there(lib);
+    if (!there || sync::holds_library(*there) != !direct) {
+        return;
+    }
+    SignageStatus status;
+    try {
+        const auto envelope = sync::unseal(text, "A signage machine's status");
+        const auto* key = envelope.signed_as(sync::k_signed_as_computer);
+        const auto& body = envelope.body;
+        if (key == nullptr || !body.is_object() || body.value("library", std::string()) != lib.uid
+            || !body.contains("n") || !body["n"].is_number_integer() || !body.contains("status")
+            || !body["status"].is_object()) {
+            return;
+        }
+        status.machine = body.value("machine", std::string());
+        status.n = body["n"].get<std::int64_t>();
+        status.at = number_of(body, "at");
+        status.status = body["status"];
+        status.sealed = text;
+        // The machine it names, as this computer's list has it: a signage
+        // machine, whose key sealed it; and, from it directly, the other end.
+        if (!sync::is_machine_id(status.machine)) {
+            return;
+        }
+        const auto list = members(lib);
+        const auto* machine = list.find(status.machine);
+        if (machine == nullptr) {
+            hold_unlisted_status(lib.uid, status.machine, status.n, m);
+            return;
+        }
+        if (machine->removed || sync::holds_library(machine->role) || machine->key != *key
+            || (direct && (!key_ || *key_ != *key))) {
+            return;
+        }
+    } catch (const std::exception& ex) {
+        qCDebug(lc_link).noquote() << "A signage machine's status could not be read:" << ex.what();
+        return;
+    }
+    emit signage_status(lib.uid, status, direct);
+}
+
+void Peer::hold_unlisted_status(const std::string& library, const std::string& machine, std::int64_t n,
+                                const json& m)
+{
+    auto& held = signage_[library].unlisted_statuses;
+    const auto it = held.find(machine);
+    if (it == held.end()) {
+        if (held.size() < k_unlisted_statuses) {
+            held.emplace(machine, std::pair(n, m));
+        }
+    } else if (it->second.first < n) {
+        it->second = {n, m};  // only the newest is worth reading again
+    }
+}
+
+void Peer::read_unlisted_statuses(const std::string& library)
+{
+    const auto st = signage_.find(library);
+    const auto* lib = this->library(library);
+    if (st == signage_.end() || lib == nullptr || closed_) {
+        return;
+    }
+    // One still not named is held again.
+    const auto held = std::exchange(st->second.unlisted_statuses, {});
+    for (const auto& [machine, status] : held) {
+        take_signage_status(*lib, status.second);
+    }
 }
 
 void Peer::take_offer(const std::string& uid, const json& message)
@@ -483,6 +822,12 @@ void Peer::take_offer(const std::string& uid, const json& message)
     // It may have forgotten: told again at the next look.
     state_[uid].told_coming.clear();
     state_[uid].told_met.clear();
+    auto& signage = signage_[uid];
+    signage.offered.reset();
+    signage.told_status.clear();
+    signage.passed_status.clear();
+    share_signage_status();
+    emit library_shared(uid);
 }
 
 void Peer::take_introduce(const SyncedLibrary& lib, const json& m)

@@ -219,7 +219,7 @@ between the computers that sync them.
   seventhslide --server sync         sync every library now (for a server set
                                      not to sync automatically)
   seventhslide --server admin LIB    the library's computers, and admin work on it:
-      invite editor|viewer [--days N] [--at HOST[:PORT]]...
+      invite editor|viewer|signage [--days N] [--at HOST[:PORT]]...
                                         an invite for a computer (7 days unless
                                         given); --at is where the computer joining
                                         is, when it cannot reach any computer here

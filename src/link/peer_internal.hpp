@@ -249,6 +249,8 @@ struct Peer::Incoming {
     /// A change file's sequence, or how many files an index's snapshot
     /// holds; none for a part.
     std::int64_t number = 0;
+    /// Of an edition's part, the edition's hash.
+    std::string edition;
 };
 
 }  // namespace seventhslide::link

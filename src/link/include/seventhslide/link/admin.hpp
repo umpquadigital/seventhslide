@@ -8,13 +8,15 @@
 //
 // A request names its ``action`` and what it needs:
 //
-//   invite    role ("editor"/"viewer"), days, password, and optionally the
-//             library's name and where the computer making it takes
-//             connections (from: addresses)
+//   invite    role ("editor"/"viewer"/"signage"), days, password, and
+//             optionally the library's name and where the computer making
+//             it takes connections (from: addresses)
 //                                     -> code, invite_id, expires
 //   withdraw  invite, password         -> invite (its whole id)
 //   role      computer, role, password, and optionally holds (whether a
-//             viewer holds the admin key): what differs is changed
+//             viewer holds the admin key): what differs is changed; a
+//             signage machine's role does not change, nor does another
+//             computer become one
 //   key       computer, holds, password
 //   remove    computer, password
 //   limit     bytes (0 for none), password

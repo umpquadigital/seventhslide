@@ -497,8 +497,12 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
     };
     for (const auto& lib : link_.libraries()) {
         const auto list = sync::read_members(*lib.store, lib.uid);
+        // Signage machines never reach each other: neither holds anything
+        // for the other.
+        const bool signage_here = !list.holds_library(lib.machine) && list.find(lib.machine) != nullptr;
         for (const auto& [machine, m] : list.members) {
-            if (!m.removed && m.key.fingerprint() != fingerprint_) {
+            if (!m.removed && m.key.fingerprint() != fingerprint_
+                && !(signage_here && !sync::holds_library(m.role))) {
                 (void)want(m.key, m.addresses);
             }
         }

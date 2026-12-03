@@ -135,6 +135,8 @@ public:
     bool hand_over(const std::string& library, const std::string& path);
     void forget_library(const std::string& library);
     void forget_all();
+    /// ``forget_all``, but for the files of the libraries ``keep`` names.
+    void forget_all_but(const std::function<bool(const std::string& library)>& keep);
     /// The files of ``library`` this connection is writing, by path.
     [[nodiscard]] std::map<std::string, Arriving> arriving(const std::string& library) const;
     /// Of those, the ones whose bytes are coming now (their hashes came, and

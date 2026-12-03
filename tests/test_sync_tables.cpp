@@ -246,6 +246,22 @@ TEST_CASE("Word lists, copies' names, fields that take the later change and the 
     }
 }
 
+TEST_CASE("Every table of copied items names files and owns Freeform files as a service's rows do",
+          "[db][sync]")
+{
+    Database db = current_library();
+    for (const auto table : seventhslide::db::k_item_data_tables) {
+        INFO(table);
+        CHECK(columns(db, table).contains("item_type"));
+        CHECK(columns(db, table).contains("data"));
+        CHECK(seventhslide::db::names_files(table, "data"));
+        CHECK(std::ranges::any_of(seventhslide::db::k_sync_files, [&](const auto& f) {
+            return f.table == table && f.in == seventhslide::db::FileIn::Url
+                   && f.folder == seventhslide::model::k_freeform_media_subdir && f.per_owner;
+        }));
+    }
+}
+
 TEST_CASE("A file's name is found only where a record may name one", "[db][sync]")
 {
     using seventhslide::db::k_sync_file_names;
@@ -255,6 +271,14 @@ TEST_CASE("A file's name is found only where a record may name one", "[db][sync]
                VALUES (1, 3, 'image', '{"filename":"ab12.png","title":"Lilies"}'),
                       (1, 4, 'video', '{"filename":"cd34.mp4"}'),
                       (1, 5, 'audio', '{"filename":"ef56.mp3"}'))");
+    // A signage program's schedule names them as a service does, kind by kind
+    // (fill_library's has an image).
+    db.exec(R"(INSERT INTO signage_entries (program_id, order_num, item_type, data)
+               VALUES (1, 1, 'image_folder', '{"folder_name":"Easter","images":["ab12.png"]}'),
+                      (1, 2, 'video', '{"filename":"cd34.mp4"}'),
+                      (1, 3, 'audio', '{"filename":"ef56.mp3"}'),
+                      (1, 4, 'freeform', '{"name":"Notices","document":{"decks":[{"slides":[
+                        {"objects":[{"type":"image","filename":"ab12.png"}]}]}]}}'))");
     db.exec(R"(INSERT INTO freeform_items (name, document) VALUES ('Welcome',
                '{"decks":[{"slides":[{"background":{"kind":"image","image":"images/ab12.png"},
                  "objects":[{"type":"image","filename":"ab12.png"}]}]}]}'))");

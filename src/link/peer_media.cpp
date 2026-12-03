@@ -81,8 +81,9 @@ void Peer::measure(double seconds)
 bool Peer::could_take(const std::string& library, const db::MediaDigest& file) const
 {
     const auto st = state_.find(library);
+    const auto* lib = this->library(library);
     if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library) || st == state_.end()
-        || !st->second.their_have) {
+        || !st->second.their_have || lib == nullptr || list_only(*lib)) {
         return false;
     }
     const auto name = item("media", file.path);
@@ -194,7 +195,9 @@ bool Peer::media_room(std::int64_t size) const
 
 void Peer::tell_coming(const std::string& library, const std::set<std::string>& paths)
 {
-    if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library)) {
+    const auto* lib = this->library(library);
+    if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library) || lib == nullptr
+        || list_only(*lib)) {
         return;
     }
     std::set<std::string> told(paths.begin(),
@@ -213,7 +216,7 @@ void Peer::media_arrived(const std::string& uid, const std::string& path)
         return;
     }
     contained([&] {
-        if (ready_ && !closed_ && allowed_.contains(uid)) {
+        if (const auto* lib = library(uid); ready_ && allowed_.contains(uid) && lib != nullptr && !list_only(*lib)) {
             send({{"type", "have_media"}, {"library", uid}, {"path", path}});
         }
         const auto it = state_.find(uid);
@@ -259,6 +262,10 @@ void Peer::take_cancel(const SyncedLibrary& lib, const json& m)
 
 void Peer::drop_media(const std::string& uid, const std::string& path, const QString& why)
 {
+    if (edition_file_asked(uid, path)) {
+        edition_failed(uid, QStringLiteral("A file of the program came that is not what it names."));
+        return;
+    }
     auto& st = state_[uid];
     st.missing_there.insert(item("media", path));
     // What else of it is on its way is let go by.
@@ -273,6 +280,10 @@ void Peer::drop_media(const std::string& uid, const std::string& path, const QSt
 
 void Peer::media_failed(const std::string& uid, const std::string& path, const QString& why)
 {
+    if (edition_file_asked(uid, path)) {
+        edition_failed(uid, why.arg(QString::fromStdString(path)));
+        return;
+    }
     // This computer's own trouble: the other end is not blamed, and what
     // waits for the file goes on waiting. Asked for again once more is known
     // here, not at once: a full disk would take the same piece for ever.
@@ -285,6 +296,16 @@ void Peer::media_failed(const std::string& uid, const std::string& path, const Q
 
 void Peer::media_placed(const std::string& uid, const std::string& path)
 {
+    if (edition_file_asked(uid, path)) {
+        edition_file_placed(uid, path);
+        return;
+    }
+    // Over a connection with a signage machine, files are an edition's
+    // alone: one placed after its edition went is let go of.
+    if (const auto* lib = library(uid); lib != nullptr && list_only(*lib)) {
+        stray_edition_file(uid, path);
+        return;
+    }
     if (library(uid) == nullptr) {
         got(uid, item("media", path), Got::NotHere);  // taken offline here meanwhile
         return;
