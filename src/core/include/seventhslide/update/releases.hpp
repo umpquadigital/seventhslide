@@ -104,6 +104,14 @@ struct Release {
 /// as GitHub matches them.
 [[nodiscard]] bool is_release_url(std::string_view url, const Repository& repo);
 
+/// Where ``repo``'s release of ``version`` keeps its file ``name``, as GitHub
+/// places a release's files: nothing there when no such release is published.
+[[nodiscard]] std::string release_file_url(const Repository& repo, const Version& version,
+                                           std::string_view name);
+
+/// The page of ``repo``'s release of ``version``.
+[[nodiscard]] std::string release_page_url(const Repository& repo, const Version& version);
+
 /// The releases in GitHub's reply to ``/repos/<owner>/<repo>/releases``,
 /// newest version first. Left out: drafts, a release whose tag is not a
 /// version, and one whose page is not under ``repo``'s releases. A file
@@ -111,6 +119,12 @@ struct Release {
 /// out of its release. Nullopt when the reply is not a list of releases.
 [[nodiscard]] std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
                                                                  const Repository& repo);
+
+/// The one release in GitHub's reply to
+/// ``/repos/<owner>/<repo>/releases/tags/<tag>``. Nullopt when that is not
+/// one, or is one that ``parse_releases`` leaves out.
+[[nodiscard]] std::optional<Release> parse_release(std::string_view json_text,
+                                                   const Repository& repo);
 
 /// Which releases are offered.
 enum class Channel {

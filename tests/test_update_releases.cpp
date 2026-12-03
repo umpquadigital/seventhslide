@@ -167,6 +167,24 @@ TEST_CASE("A reply that is not a list of releases is refused", "[update]")
     CHECK(junk->empty());
 }
 
+TEST_CASE("One release is read by its tag, as the list reads it", "[update]")
+{
+    const auto release = parse_release(R"({"tag_name": "v2.0.0", "body": "New",
+        "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v2.0.0"})",
+                                       k_repo);
+    REQUIRE(release);
+    CHECK(release->version.text() == "2.0.0");
+    CHECK(release->notes == "New");
+    CHECK(release_page_url(k_repo, release->version) == release->page_url);
+    for (const char* other : {"", "[]", R"({"message": "Not Found"})",
+                              R"({"tag_name": "v2.0.0", "html_url": "https://example.com/"})",
+                              R"({"tag_name": "v2.0.0", "draft": true,
+                                  "html_url": "https://github.com/umpquadigital/seventhslide/releases/tag/v2.0.0"})"}) {
+        INFO(other);
+        CHECK_FALSE(parse_release(other, k_repo));
+    }
+}
+
 TEST_CASE("A file must be named as its link names it", "[update]")
 {
     const auto releases = parse_releases(R"([{
