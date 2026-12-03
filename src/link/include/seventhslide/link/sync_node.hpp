@@ -114,6 +114,10 @@ struct AddressesFor {
 [[nodiscard]] AddressesFor read_addresses_for(const std::vector<std::string>& typed,
                                               const std::vector<std::string>& its_own = {});
 
+/// Whether every folder of library ``root``'s member list can be looked into
+/// (none there counts): ``sync::FolderStore`` takes one that cannot for empty.
+[[nodiscard]] bool can_list_members(const std::filesystem::path& root);
+
 class SyncNode final : public QObject {
     Q_OBJECT
 public:
@@ -247,8 +251,28 @@ public:
     /// under way: ``MachineStore::start_move_in``), from an id of this
     /// computer's on the list: the move is given up, and the library held as
     /// that id, which it writes under only while it still sends as it
-    /// (``sync::SyncEngine::taken_as_another``).
+    /// (``sync::SyncEngine::taken_as_another``). Null too when its list names
+    /// that id with another key than this computer's (nothing it wrote there
+    /// would count), or cannot be read; ``not_held`` says which.
     LibrarySync* hold(const std::string& uid, const std::filesystem::path& root);
+    /// Why a library was not held (``hold``).
+    enum class NotHeld {
+        /// This computer has no place of its own in it.
+        NoPlace,
+        /// This computer's key is not the one it joined with: with that key
+        /// put back, it is held again.
+        AnotherKey,
+        /// Its list of computers, or its folder, could not be read: perhaps
+        /// only for now, so its host tries again (``hold``): the app when
+        /// asked, as this may hold its window up, the server by itself.
+        Unreadable,
+    };
+    /// Why ``uid`` was not held, when ``hold`` did not.
+    [[nodiscard]] std::optional<NotHeld> not_held(const std::string& uid) const
+    {
+        const auto it = not_held_.find(uid);
+        return it != not_held_.end() ? std::optional(it->second) : std::nullopt;
+    }
     /// ``hold`` ``uid`` under a machine id new to it, kept from now on: as
     /// this computer founds or joins it, so nothing it writes there takes a
     /// number it wrote under before. Null when the id could not be kept.
@@ -373,6 +397,7 @@ private:
     std::unique_ptr<Discovery> discovery_;
     std::shared_ptr<SyncTurns> turns_;
     std::map<std::string, Held> held_;
+    std::map<std::string, NotHeld> not_held_;
     /// The libraries being taken as the others have them (``refresh``).
     /// What to say when each ends (``end_refresh``).
     std::map<std::string, std::function<void(bool held_again, const std::string& problem)>> refreshing_;

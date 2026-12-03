@@ -151,6 +151,9 @@ class SessionFacade : public QObject,
     /// The open library is a viewer's (sync): nothing in it can be changed
     /// here, as nothing changed here would reach the other computers.
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY readOnlyChanged)
+    /// Why sync is off on this computer, for the Sync page; empty while it is
+    /// not (and in tests without sync).
+    Q_PROPERTY(QString syncOff READ syncOff NOTIFY syncOffChanged)
     /// The files what is live needs that are not here, as sync knows of them:
     /// ``MediaController::arrival`` with ``file``, its name, each. Empty when
     /// everything live is here.
@@ -279,6 +282,12 @@ public:
     /// says no.
     using ReadOnlyCheck = std::function<bool(const std::string& id)>;
     void set_read_only_check(ReadOnlyCheck check) { read_only_check_ = std::move(check); }
+    [[nodiscard]] const QString& syncOff() const noexcept { return sync_off_; }
+    /// Sync could not start, for ``why`` (``sync_is_off``).
+    void set_sync_off(const QString& why);
+    /// Tell the operator of ``problem`` through ``errorOccurred`` once the
+    /// event loop runs, in one message with every other told so before that.
+    void tell_at_start(const QString& problem);
     /// Whether anything is live, on any stack.
     [[nodiscard]] bool anything_live() const;
     /// Sync wrote the other computers' changes into the ``changed`` records
@@ -462,6 +471,7 @@ signals:
     void liveArrivalsChanged();
     void readyChanged();
     void readOnlyChanged();
+    void syncOffChanged();
     void appSettingsChanged();
     /// An entry point failed and has no return value to carry the reason (its
     /// own, or one of its controllers'). The shell shows ``message`` to the
@@ -481,9 +491,9 @@ private:
     }
     /// Remove the staging files an interrupted copy left in the media root.
     void sweep_import_staging() const;
-    /// Tell the operator, in one message, of every store of this computer's
-    /// own (destinations, console, Audio Mixer) whose file is refused and has
-    /// not been told of yet (store_problems.hpp).
+    /// Tell the operator (``tell_at_start``) of every store of this computer's
+    /// own (destinations, console, Audio Mixer, machine.json) whose file is
+    /// refused and has not been told of yet (store_problems.hpp).
     void tell_store_problems();
     /// Save just-converted ``doc`` as a new item once its slides own their
     /// background files. The result's ``id`` is -1 with no
@@ -648,6 +658,9 @@ private:
     QVariantList live_arrivals_;
     bool ready_ = false;
     ReadOnlyCheck read_only_check_;
+    QString sync_off_;
+    /// Not told yet (``tell_at_start``).
+    QStringList start_problems_;
     /// The session's outputs were put right and not written: the library
     /// is read-only.
     bool outputs_unwritten_ = false;

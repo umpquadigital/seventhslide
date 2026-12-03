@@ -1,8 +1,8 @@
 #pragma once
 
 // A file this computer keeps for itself in the app data dir (the library
-// list, the destinations, the console, the Audio Mixer's levels), read and
-// written so that what is there is never lost.
+// list, the destinations, its sync key, its settings), read and written so
+// that what is there is never lost.
 //
 // A file that is not there is a first run: it reads as nothing kept, and the
 // first write makes it. A file that is there but cannot be read (its
@@ -60,6 +60,20 @@ struct StoreFileRead {
     }
 };
 
+/// For the operator, in this computer's app or on a server: ``what`` ("The file
+/// that keeps this computer's sync key"), ``file``, which ``got`` could not use,
+/// is refused, and what to do. ``moved_aside`` says what moving a damaged one
+/// aside costs; ``found`` is what is wrong with it, where its owner can say.
+[[nodiscard]] std::string store_file_refusal(std::string_view what,
+                                             const std::filesystem::path& file,
+                                             const StoreFileRead& got,
+                                             std::string_view moved_aside,
+                                             std::string_view found = {});
+/// The same of one whose ``version`` is newer than this build reads.
+[[nodiscard]] std::string store_file_refusal(std::string_view what,
+                                             const std::filesystem::path& file,
+                                             const nlohmann::json& version);
+
 class StoreFile {
 public:
     explicit StoreFile(std::filesystem::path file);
@@ -77,8 +91,9 @@ public:
     /// Write ``contents`` in place of the file, whole, readable by this
     /// computer's user alone, making its folder first. Refused (false, nothing
     /// touched) unless the last read found the file missing or read: never
-    /// over a file not yet read, nor one found unreadable or damaged. False on
-    /// I/O failure too.
+    /// over a file not yet read, nor one found unreadable or damaged, nor one
+    /// found missing that another program has made since. False on I/O failure
+    /// too.
     [[nodiscard]] bool write(std::string_view contents) const;
 
     /// Whether the last read found the file unreadable or damaged, so every

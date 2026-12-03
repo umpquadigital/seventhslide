@@ -39,7 +39,8 @@ enum class NewFile { Written, There, Failed };
 /// ``path`` is looked for and then renamed to, which a write at that moment
 /// can still replace. The parent directory must exist.
 [[nodiscard]] NewFile write_new_file_atomically(const std::filesystem::path& path,
-                                                std::string_view contents);
+                                                std::string_view contents,
+                                                FileAccess access = FileAccess::Default);
 
 namespace detail {
 

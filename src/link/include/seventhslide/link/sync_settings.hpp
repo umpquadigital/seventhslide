@@ -55,10 +55,13 @@ struct SyncSettings {
 
     friend bool operator==(const SyncSettings&, const SyncSettings&) = default;
 
-    /// What ``data`` holds; the defaults for what it does not, a file that is
-    /// not there or cannot be read among it.
+    /// What ``data`` holds; the defaults for what it does not, or where there
+    /// is no file. Throws ``std::runtime_error``, in words for the operator,
+    /// when the file is there but cannot be read or is damaged: the defaults
+    /// would be put on every library's list, and sync on again where it was off.
     [[nodiscard]] static SyncSettings load(const std::filesystem::path& data);
-    /// False when it could not be written.
+    /// False when it could not be written, or is there but cannot be read or
+    /// is damaged (``library::JsonStoreFile``).
     [[nodiscard]] bool save(const std::filesystem::path& data) const;
 };
 

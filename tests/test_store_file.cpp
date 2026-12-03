@@ -55,6 +55,25 @@ TEST_CASE("A store file is written only once it has been read", "[library][store
     CHECK(file_bytes(path) == "{");
 }
 
+TEST_CASE("A store file found missing is not written over once another program has made it", "[library][store_file]")
+{
+    TempDir tmp;
+    const auto path = tmp.path / "store.json";
+    const JsonStoreFile file(path);
+    REQUIRE(file.read().state == State::Missing);
+    write_file_bytes(path, R"({"version": 7})");
+    CHECK_FALSE(file.write({{"version", 1}}));
+    CHECK(file_bytes(path) == R"({"version": 7})");
+    // Read, it is written again; and so is one this made.
+    REQUIRE(file.read().state == State::Read);
+    CHECK(file.write({{"version", 2}}));
+    const JsonStoreFile made(tmp.path / "made.json");
+    REQUIRE(made.read().state == State::Missing);
+    CHECK(made.write({{"version", 1}}));
+    CHECK(made.write({{"version", 2}}));
+    CHECK(made.read().doc.at("version") == 2);
+}
+
 TEST_CASE("A damaged store file is never written over, and its bytes are given back",
           "[library][store_file]")
 {

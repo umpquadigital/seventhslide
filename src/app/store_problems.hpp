@@ -1,8 +1,9 @@
 #pragma once
 
 // What the operator is told when a file this computer keeps for itself (the
-// destinations, the console, the Audio Mixer's levels) is there but cannot be
-// read, or is damaged.
+// destinations, the console, the Audio Mixer's levels, its settings, the
+// addresses typed for other computers) is there but cannot be read, or is
+// damaged.
 //
 // Such a file is never written over (library::JsonStoreFile), so what it
 // holds is not lost; but nothing changed meanwhile is saved, and the operator
@@ -18,6 +19,8 @@
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/library/console_store.hpp>
 #include <seventhslide/library/destination_store.hpp>
+#include <seventhslide/library/machine_store.hpp>
+#include <seventhslide/link/reach.hpp>
 
 #include <QString>
 
@@ -32,6 +35,8 @@ namespace seventhslide::app {
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const library::DestinationStore& store);
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const library::ConsoleStore& store);
 [[nodiscard]] std::optional<QString> store_problem_to_tell(const library::AudioMixStore& store);
+[[nodiscard]] std::optional<QString> store_problem_to_tell(const library::MachineStore& store);
+[[nodiscard]] std::optional<QString> store_problem_to_tell(const link::Reach& reach);
 
 /// What the operator is told when a change to ``store`` was not saved: why,
 /// the first time its file refused one (``store_problem_to_tell``), and

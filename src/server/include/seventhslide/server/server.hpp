@@ -41,6 +41,7 @@
 #include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/library/machine_store.hpp"
+#include "seventhslide/library/store_file.hpp"
 #include "seventhslide/link/discovery.hpp"
 #include "seventhslide/link/library_sync.hpp"
 #include "seventhslide/link/link.hpp"
@@ -54,6 +55,7 @@
 #include <QLockFile>
 #include <QObject>
 #include <QThreadPool>
+#include <QTimer>
 
 #include <nlohmann/json.hpp>
 
@@ -101,6 +103,8 @@ struct ServerOptions {
     /// is tried again after this long, then twice as long each time
     /// (``Server::take_apart``).
     qint64 apart_retry_ms = 60LL * 1000;
+    /// How often a library that could not be read is tried again.
+    int hold_again_ms = 60 * 1000;
 };
 
 /// The library ``text`` names among ``uids``: the whole uid or enough of its
@@ -119,7 +123,8 @@ class Server final : public QObject {
 public:
     /// Throws ``std::runtime_error``, in words for the operator, when another
     /// server runs with the same data folder, the folder or the key cannot be
-    /// had, or the port is taken.
+    /// had, a file that says who it is, how it is set or what it holds cannot be
+    /// read or is damaged (and is left as it is), or the port is taken.
     explicit Server(ServerOptions options, QObject* parent = nullptr);
     ~Server() override;
     Server(const Server&) = delete;
@@ -179,8 +184,13 @@ public:
     [[nodiscard]] bool busy() const;
 
 private:
+    /// Throws ``std::runtime_error``, in words for the operator, when
+    /// ``held.json`` is there but cannot be read or is damaged.
     void load_registry();
     void save_registry() const;
+    /// Hold every library not held: at the start, and after that those that
+    /// could not be read (``SyncNode::NotHeld::Unreadable``).
+    void hold_libraries();
     /// Library ``uid`` is apart from the others (``link::SyncNode::apart``):
     /// asked of no one, it is copied as it is here to ``apart/``, a library of
     /// its own, and taken as they have it. One that could not be is tried
@@ -194,14 +204,16 @@ private:
 
     ServerOptions options_;
     QLockFile lock_;
+    library::JsonStoreFile held_file_;
     QDateTime started_;
     std::unique_ptr<library::MachineStore> machines_;
     std::unique_ptr<link::SyncNode> node_;
     /// The libraries it holds, and since when.
     std::map<std::string, std::string> held_;
-    /// Those of them not synced, as it has no machine id of its own in them
-    /// (``SyncNode::hold``): listed, and let go of, but nothing more.
+    /// Those of them not synced (``SyncNode::not_held``): listed, and let go
+    /// of, but nothing more.
     std::set<std::string> unheld_;
+    QTimer hold_again_;
     /// Each library that could not be taken as the others have it
     /// (``take_apart``): how often, when it is tried again, and why.
     struct ApartTry {

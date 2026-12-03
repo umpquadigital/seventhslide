@@ -13,6 +13,8 @@ QtObject {
     /// Null in a build or a test without sync.
     property SyncController sync: null
     readonly property bool available: state.sync !== null
+    /// Why there is none, for the operator.
+    readonly property string offReason: state.session ? state.session.syncOff : ""
     /// The open library, as the controller says it.
     readonly property var library: state.available ? state.sync.openLibrary : ({})
     readonly property bool synced: !!state.library.synced

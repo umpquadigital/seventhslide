@@ -119,6 +119,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     session_remote_bridge.cpp
     remote_controller.cpp
     sync_controller.cpp
+    sync_off.cpp
     collaboration_log.cpp
     sync_admin.cpp
     start_failure.cpp

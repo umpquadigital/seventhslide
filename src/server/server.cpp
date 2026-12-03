@@ -1,5 +1,6 @@
 #include "seventhslide/server/server.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/library/computer_key.hpp"
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/library/machine_store.hpp"
@@ -14,8 +15,6 @@
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
 #include "seventhslide/sync/sync_store.hpp"
-#include "seventhslide/util/atomic_file.hpp"
-#include "seventhslide/util/read_file.hpp"
 #include "seventhslide/version.hpp"
 
 #include <QCoreApplication>
@@ -103,19 +102,6 @@ std::string short_fingerprint(const crypto::PublicKey& key)
     return out;
 }
 
-json read_json_file(const fs::path& path)
-{
-    const auto text = util::read_file(path);
-    return text ? json::parse(*text, nullptr, /*allow_exceptions=*/false) : json(nullptr);
-}
-
-void write_json_file(const fs::path& path, const json& j)
-{
-    if (!util::write_file_atomically(path, j.dump(2))) {
-        qCWarning(lc_server).noquote() << "Could not write" << q(path.string());
-    }
-}
-
 }  // namespace
 
 LibraryChoice choose_library(const std::vector<std::string>& uids, std::string_view text)
@@ -160,6 +146,7 @@ std::string lacking_for_server(bool sqlite, bool tls, const std::vector<std::str
 Server::Server(ServerOptions options, QObject* parent)
     : QObject(parent), options_(std::move(options)),
       lock_(q((options_.data / "server.lock").string())),
+      held_file_(options_.data / k_held_filename),
       started_(QDateTime::currentDateTimeUtc())
 {
     std::vector<std::string> plugin_folders;
@@ -189,8 +176,9 @@ Server::Server(ServerOptions options, QObject* parent)
     machines_ = std::make_unique<library::MachineStore>(options_.data);
     machines_->load();
     if (machines_->machine_id().empty()) {
-        throw std::runtime_error("The server's id could not be written in " + shown);
+        throw std::runtime_error(machines_->load_error());
     }
+    load_registry();
     // The same settings as a window's Sync page; a flag overrides one for this
     // run, and is not written back.
     const auto settings = link::SyncSettings::load(options_.data);
@@ -231,13 +219,12 @@ Server::Server(ServerOptions options, QObject* parent)
                                  "the router forwards another port.");
     }
     connect(node_.get(), &link::SyncNode::apart, this, [this](const std::string& uid) { take_apart(uid); });
-    load_registry();
+    hold_libraries();
     for (const auto& [uid, since] : held_) {
-        if (node_->hold(uid, options_.data / library::k_libraries_dirname / uid) == nullptr) {
-            unheld_.insert(uid);
-        }
         look_at_copies(uid);
     }
+    connect(&hold_again_, &QTimer::timeout, this, &Server::hold_libraries);
+    hold_again_.start(options_.hold_again_ms);
     if (options_.control) {
         control_ = std::make_unique<Control>(*this);
         control_->listen(options_.data);
@@ -448,8 +435,12 @@ json Server::leave(const std::string& uid)
         const auto* self = list.find(lib->machine());
         still_listed = self != nullptr && !self->removed;
     } else {
-        sync::FolderStore store(library::sync_root(root));
-        still_listed = !sync::read_members(store, uid).on_list(identity().key.public_key()).empty();
+        try {
+            sync::FolderStore store(library::sync_root(root));
+            still_listed = !sync::read_members(store, uid).on_list(identity().key.public_key()).empty();
+        } catch (const std::exception&) {
+            still_listed = true;  // as far as can be told
+        }
     }
     node_->forget(uid);  // waits for its thread
     held_.erase(uid);
@@ -556,13 +547,21 @@ json Server::status() const
     }
     auto out = node_->status();
     for (const auto& uid : unheld_) {
+        const auto reason = node_->not_held(uid);
+        const std::string why =
+            reason == link::SyncNode::NotHeld::AnotherKey
+                ? "this server's sync key is not the one it joined this library with, so it does not sync it. Put the "
+                  "key back and start the server again, or let it go"
+            : reason == link::SyncNode::NotHeld::Unreadable
+                ? "this library's folder cannot all be read here, so it is not synced until it can be. Put it "
+                  "right, or let it go"
+                : "this server has no place of its own in this library, so it does not sync it. Let it go";
         out["libraries"].push_back(
             {{"uid", uid},
              {"founded", false},
              {"standing", "not_synced"},
              {"joined", false},
-             {"problem", "this server has no place of its own in this library, so it does not sync it. "
-                         "Let it go (seventhslide --server leave " + uid.substr(0, 8)
+             {"problem", why + " (seventhslide --server leave " + uid.substr(0, 8)
                              + "), then join it again by a new invite."},
              {"computers", json::array()},
              {"invites", json::array()},
@@ -595,7 +594,7 @@ json Server::status() const
 }
 
 json Server::settings() const
-{
+try {
     const auto saved = link::SyncSettings::load(options_.data);
     const bool discovering = node_->discovery() != nullptr;
     json flags = json::array();
@@ -633,10 +632,12 @@ json Server::settings() const
               {"share_address", node_->share_address()}}},
             {"flags", std::move(flags)},
             {"after_restart", std::move(after_restart)}};
+} catch (const std::runtime_error& ex) {
+    return {{"ok", false}, {"error", ex.what()}};
 }
 
 json Server::set_settings(const json& changes)
-{
+try {
     auto saved = link::SyncSettings::load(options_.data);
     if (auto why = apply_settings_changes(saved, changes); !why.empty()) {
         return {{"ok", false}, {"error", std::move(why)}};
@@ -661,23 +662,52 @@ json Server::set_settings(const json& changes)
     }
     qCInfo(lc_server).noquote() << "Settings changed:" << q(changes.dump());
     return settings();
+} catch (const std::runtime_error& ex) {
+    return {{"ok", false}, {"error", ex.what()}};
+}
+
+void Server::hold_libraries()
+{
+    for (const auto& [uid, since] : held_) {
+        const bool tried = unheld_.contains(uid);
+        if (library(uid) != nullptr || (tried && node_->not_held(uid) != link::SyncNode::NotHeld::Unreadable)) {
+            continue;
+        }
+        if (node_->hold(uid, options_.data / library::k_libraries_dirname / uid) == nullptr) {
+            unheld_.insert(uid);
+        } else if (unheld_.erase(uid) > 0) {
+            qCInfo(lc_server).noquote() << "Library" << q(uid) << "can be read again, and is synced";
+        }
+    }
 }
 
 void Server::load_registry()
 {
-    const auto j = read_json_file(options_.data / k_held_filename);
-    if (!j.is_object() || !j.contains("libraries") || !j["libraries"].is_array()) {
+    constexpr std::string_view what = "The file that lists the libraries this server holds";
+    const auto got = held_file_.read();
+    if (got.state == library::StoreFileRead::State::Missing) {
         return;
     }
-    for (const auto& entry : j["libraries"]) {
-        if (!entry.is_object() || !entry.contains("uid") || !entry["uid"].is_string()
-            || !sync::is_library_uid(entry["uid"].get<std::string>())) {
-            continue;
+    const auto& doc = got.doc;
+    const auto refused = [&](std::string_view found = {}) {
+        return std::runtime_error(library::store_file_refusal(
+            what, held_file_.path(), got, "the server holds none, and must be invited to each again", found));
+    };
+    const auto format = doc.find("format");
+    if (format != doc.end() && format->is_number_integer() && *format > k_registry_format) {
+        throw std::runtime_error(library::store_file_refusal(what, held_file_.path(), *format));
+    }
+    const auto libraries = doc.find("libraries");
+    if (format == doc.end() || *format != k_registry_format || libraries == doc.end() || !libraries->is_array()) {
+        throw refused();
+    }
+    // Every library or none: one dropped would be lost at the next save.
+    for (const auto& entry : *libraries) {
+        const auto uid = seventhslide::json::str_or(entry, "uid");
+        if (!sync::is_library_uid(uid)) {
+            throw refused("it lists a library without its id");
         }
-        auto& since = held_[entry["uid"].get<std::string>()];
-        if (const auto when = entry.find("since"); when != entry.end() && when->is_string()) {
-            since = when->get<std::string>();
-        }
+        held_[uid] = seventhslide::json::str_or(entry, "since");
     }
 }
 
@@ -687,8 +717,9 @@ void Server::save_registry() const
     for (const auto& [uid, since] : held_) {
         libraries.push_back({{"uid", uid}, {"since", since}});
     }
-    write_json_file(options_.data / k_held_filename,
-                    {{"format", k_registry_format}, {"libraries", std::move(libraries)}});
+    if (!held_file_.write({{"format", k_registry_format}, {"libraries", std::move(libraries)}})) {
+        qCWarning(lc_server).noquote() << "Could not write" << q(held_file_.path().string());
+    }
 }
 
 }  // namespace seventhslide::server

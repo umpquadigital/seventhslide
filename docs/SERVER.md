@@ -68,6 +68,16 @@ refuses.
 
 Only one server can run with a given data folder at a time.
 
+The server does not start when one of its own files in the data folder is there
+but cannot be read, or is damaged: `computer_key.pem` (its key), `machine.json`
+(its ids), `sync_settings.json` (its settings) or `held.json` (the libraries it
+holds). It says which file and why, and leaves the file as it is. Try again,
+give the server's user permission to read it, put it right, or restore it from a
+backup.
+Moving one aside starts it afresh: without `sync_settings.json` the server has
+its usual settings, and without any of the others it must be invited to its
+libraries again.
+
 To keep the server running across restarts, run it as a service. See
 [Linux: as a service](#linux-as-a-service),
 [macOS: as a service](#macos-as-a-service) and [Windows](#windows).
@@ -253,6 +263,13 @@ id, on a line that starts with `Problem:`. Problems include the following:
 - The server has no place of its own in the library (its `machine.json` was
   lost, or the library's folder came from elsewhere), so it does not sync it.
   Let it go with `leave`, then join it again by a new invite.
+- The server's sync key is not the one it joined the library with (its
+  `computer_key.pem` was lost, and a new one made), so it does not sync it. Put
+  the key back from a backup and start the server again, or let the library go
+  with `leave`, then join it again by a new invite.
+- The library's folder on the server cannot all be read, so it is not synced.
+  It is tried again about once a minute: put it right, or let it go with
+  `leave`, then join it again by a new invite.
 - The library was changed by a newer version of SeventhSlide: "This library was
   changed by a newer version of SeventhSlide. Update SeventhSlide on this
   computer to keep it in sync." Only that computer's later changes wait; the

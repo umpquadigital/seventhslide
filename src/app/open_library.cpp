@@ -141,7 +141,10 @@ std::filesystem::path OpenLibrary::resolve_media_path(std::string_view subdir,
 
 bool OpenLibrary::save_machine_settings(model::MachineSettings settings)
 {
-    if (machine_store_ && !machine_store_->save_settings(settings.to_json())) {
+    // With the file left as it is (or no id to write in one), they last the
+    // run, and the operator was told when it was read (store_problems.hpp).
+    if (machine_store_ && !machine_store_->save_settings(settings.to_json())
+        && machine_store_->load_error().empty()) {
         return false;
     }
     machine_settings_ = std::move(settings);

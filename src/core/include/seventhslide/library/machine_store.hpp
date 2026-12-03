@@ -13,6 +13,8 @@
 //
 // Seam: plain C++20 + std::filesystem + nlohmann/json (no Qt).
 
+#include "seventhslide/library/store_file.hpp"
+
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
@@ -31,17 +33,23 @@ inline constexpr std::string_view k_machine_filename = "machine.json";
 
 class MachineStore {
 public:
-    explicit MachineStore(std::filesystem::path data_dir);
+    explicit MachineStore(const std::filesystem::path& data_dir);
 
     [[nodiscard]] std::filesystem::path file() const;
 
-    /// Read the file, and give this computer its id the first time, writing
-    /// it at once. A missing or unreadable file reads as a computer never
-    /// seen before.
+    /// Read the file, and give this computer its id the first time (no file
+    /// there), writing it at once. A file that is there but cannot be read, or
+    /// is damaged (any id in it that is not one, a version this build does not
+    /// know), gives no id, and ``load_error`` says why: this computer is someone,
+    /// and nothing writes over the file that says who. The settings in it are
+    /// read all the same when they can be.
     void load();
+    /// Why the last ``load`` found no id, for the operator; empty when it did.
+    [[nodiscard]] const std::string& load_error() const noexcept { return load_error_; }
+    [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// 32 lower-case hex digits, made once per computer and kept. Empty
-    /// before ``load``.
+    /// before ``load``, and while ``load_error`` is set.
     [[nodiscard]] const std::string& machine_id() const noexcept { return machine_id_; }
 
     /// This computer's machine id in the synced library ``library``
@@ -75,11 +83,14 @@ public:
     {
         return settings_;
     }
-    /// Replace the settings object. False on I/O failure, and then nothing
-    /// changes.
+    /// Replace the settings object. False on I/O failure, and while the file
+    /// is refused (``load``), and then nothing changes.
     bool save_settings(nlohmann::json settings);
 
 private:
+    /// The ids ``doc`` holds, taken; or what is wrong with it, for the
+    /// operator, when one of them is not an id.
+    [[nodiscard]] std::string read_ids(const nlohmann::json& doc);
     [[nodiscard]] bool write(const std::optional<nlohmann::json>& settings,
                              const std::map<std::string, std::string, std::less<>>& machine_ids,
                              const std::map<std::string, std::string, std::less<>>& moving) const;
@@ -87,7 +98,8 @@ private:
     [[nodiscard]] bool keep(std::map<std::string, std::string, std::less<>> machine_ids,
                             std::map<std::string, std::string, std::less<>> moving);
 
-    std::filesystem::path data_dir_;
+    JsonStoreFile file_;
+    std::string load_error_;
     std::string machine_id_;
     std::optional<nlohmann::json> settings_;
     /// By library uid.

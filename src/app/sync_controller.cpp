@@ -7,6 +7,8 @@
 #include "session_facade.hpp"
 #include "entry_error.hpp"
 #include "refusals.hpp"
+#include "store_problems.hpp"
+#include "sync_off.hpp"
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
@@ -30,12 +32,12 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QUrl>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <fstream>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -48,26 +50,60 @@ Q_LOGGING_CATEGORY(lc_sync, "seventhslide.sync", QtInfoMsg)
 using nlohmann::json;
 namespace fs = std::filesystem;
 
-/// The library ``root`` syncs, as its member list names it; none when it
-/// is not a synced library.
-std::optional<std::string> synced_uid(const fs::path& root)
-{
+/// What ``root``'s sync folder says of it.
+struct SyncedAs {
+    /// The library it syncs, as its member list names it; empty when it is not
+    /// a synced library, or that could not be read.
+    std::string uid;
+    /// It may be one: something of its member list could not be read.
+    bool unreadable = false;
+};
+
+SyncedAs synced_as(const fs::path& root)
+try {
+    if (!link::can_list_members(root)) {
+        return {{}, true};
+    }
     sync::FolderStore store(library::sync_root(root));
     for (const auto& machine : store.machines(sync::Numbered::Members)) {
         for (const auto n : store.sequences(sync::Numbered::Members, machine)) {
+            const auto text = store.read(sync::Numbered::Members, machine, n);
             try {
-                const auto envelope =
-                    sync::unseal(store.read(sync::Numbered::Members, machine, n), "A sync member list entry");
-                const auto uid = envelope.body.value("library", std::string());
+                const auto envelope = sync::unseal(text, "A sync member list entry");
+                auto uid = envelope.body.value("library", std::string());
                 if (sync::is_library_uid(uid)) {
-                    return uid;
+                    return {std::move(uid), false};
                 }
             } catch (const std::exception&) {
                 // the next one may say
             }
         }
     }
-    return std::nullopt;
+    return {};
+} catch (const std::exception&) {
+    return {{}, true};  // the first that cannot be read ends it: each may take a while
+}
+
+/// The uid library ``root``'s database has, for one whose sync folder cannot
+/// say; empty when that cannot be read either.
+std::string stored_uid(const fs::path& root)
+try {
+    const auto file = library::database_file(root);
+    std::error_code ec;
+    if (!fs::exists(file, ec)) {
+        return {};
+    }
+    auto db = db::Database::open_file(file);
+    return db::library_uid(db);
+} catch (const std::exception&) {
+    return {};
+}
+
+/// Whether library ``root``'s folder is there.
+bool is_there(const fs::path& root)
+{
+    std::error_code ec;
+    return fs::is_directory(root, ec);
 }
 
 QString q(const std::string& s)
@@ -107,15 +143,6 @@ QString addresses_problem(const link::AddressesFor& read)
                                   static_cast<int>(sync::k_most_addresses));
     }
     return {};
-}
-
-/// The mark of a library joined here that has not all arrived: it is not
-/// opened until it has (``SyncController::why_not_open``), after a restart
-/// too. It is this computer's own, in the library's sync folder, which no
-/// other computer reads.
-fs::path arriving_mark(const fs::path& root)
-{
-    return library::sync_root(root) / "arriving";
 }
 
 /// Move library ``root``'s sync folder aside, kept beside it and not used.
@@ -190,6 +217,9 @@ struct SyncController::Held {
     fs::path root;
     /// Joined here, and not all of it has arrived yet (``arriving_mark``).
     bool arriving = false;
+    /// Whether it is marked as one this computer only views
+    /// (``viewing_mark``); none until its list says.
+    std::optional<bool> viewing;
 
     /// Its member list (``sync::read_members``).
     [[nodiscard]] sync::Members members() const { return sync::read_members(sync->store(), sync->uid()); }
@@ -210,7 +240,8 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
 {
     auto* machine = facade_.open_library().machine_store();
     if (machine == nullptr || machine->machine_id().empty()) {
-        throw std::runtime_error("This computer has no id yet: its settings could not be read.");
+        throw std::runtime_error(machine != nullptr ? machine->load_error()
+                                                    : "This computer has no id yet: its settings were not read.");
     }
     settings_ = link::SyncSettings::load(options_.data_dir);
     link::SyncNode::Options node{.machines = *machine};
@@ -236,6 +267,9 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
         sync::Identity{machine->machine_id(), computerName().toStdString(),
                        library::load_computer_key(options_.data_dir)},
         node);
+    if (const auto problem = store_problem_to_tell(node_->reach())) {
+        facade_.tell_at_start(*problem);
+    }
     connect(node_.get(), &link::SyncNode::changed, this, &SyncController::changed);
     // Apart, what this computer holds that the others never had would be
     // left behind: the window asks (``state_of``).
@@ -247,6 +281,8 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     });
     connect(facade_.libraries(), &LibraryRegistryController::librariesChanged, this,
             &SyncController::follow_registry);
+    // Nothing of the window keeps a controller that was not made.
+    auto made = qScopeGuard([this] { end(); });
     facade_.set_read_only_check([this](const std::string& id) { return views_only(id); });
     facade_.libraries()->set_open_check([this](const std::string& id) {
         const auto why = why_not_open(id);
@@ -265,8 +301,12 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     // A library joined here has the fonts and Bibles the others have, no more:
     // the shipped ones are copied in only where it was made.
     const auto made_here = [this] {
-        const auto* held = open_held();
-        return held == nullptr || !sync::joined_here(held->sync->store(), held->sync->uid(), held->sync->machine());
+        if (const auto* held = open_held()) {
+            return !sync::joined_here(held->sync->store(), held->sync->uid(), held->sync->machine());
+        }
+        const auto* registry = facade_.open_library().registry();
+        const auto* entry = registry != nullptr ? registry->find(open_id()) : nullptr;
+        return entry == nullptr || !has_sync_folder(entry->root);
     };
     facade_.fonts()->set_may_take_shipped(made_here);
     facade_.library()->set_may_take_shipped(made_here);
@@ -347,15 +387,24 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     });
 
     follow_registry();
+    made.dismiss();
 }
 
 SyncController::~SyncController()
+{
+    end();
+}
+
+void SyncController::end()
 {
     facade_.set_read_only_check({});
     facade_.libraries()->set_open_check({});
     facade_.libraries()->set_delete_wait({});
     facade_.media()->set_import_note({});
     facade_.fonts()->set_import_note({});
+    // Where a library came from is sync's to say.
+    facade_.fonts()->set_may_take_shipped([] { return false; });
+    facade_.library()->set_may_take_shipped([] { return false; });
     held_.clear();
     node_.reset();  // every library off the link, its thread waited for
 }
@@ -387,11 +436,7 @@ QString SyncController::setComputerName(const QString& name)
     }
     auto settings = settings_;
     settings.computer_name = trimmed.toStdString();
-    if (auto why = keep_settings(std::move(settings)); !why.isEmpty()) {
-        return why;
-    }
-    node_->set_computer_name(settings_.computer_name);
-    return {};
+    return keep_settings(std::move(settings), [this] { node_->set_computer_name(settings_.computer_name); });
 }
 
 QString SyncController::setComputerPicture(const QString& glyph, const QString& colour)
@@ -405,11 +450,7 @@ QString SyncController::setComputerPicture(const QString& glyph, const QString& 
     }
     auto settings = settings_;
     settings.picture = std::move(picture);
-    if (auto why = keep_settings(std::move(settings)); !why.isEmpty()) {
-        return why;
-    }
-    node_->set_computer_picture(settings_.picture);
-    return {};
+    return keep_settings(std::move(settings), [this] { node_->set_computer_picture(settings_.picture); });
 }
 
 QString SyncController::setComputerPictureFile(const QString& url)
@@ -450,19 +491,16 @@ QString SyncController::setComputerPictureFile(const QString& url)
     }
     auto settings = settings_;
     settings.picture = sync::Picture{{}, {}, std::move(base64)};
-    if (auto why = keep_settings(std::move(settings)); !why.isEmpty()) {
-        return why;
-    }
-    node_->set_computer_picture(settings_.picture);
-    return {};
+    return keep_settings(std::move(settings), [this] { node_->set_computer_picture(settings_.picture); });
 }
 
-QString SyncController::keep_settings(link::SyncSettings settings)
+QString SyncController::keep_settings(link::SyncSettings settings, const std::function<void()>& apply)
 {
     if (!settings.save(options_.data_dir)) {
         return tr("This computer’s settings could not be saved.");
     }
     settings_ = std::move(settings);
+    apply();
     emit settingsChanged();
     return {};
 }
@@ -522,14 +560,8 @@ QString SyncController::setReachAddresses(const QString& addresses)
         return tr("A computer gives %n address(es) at most.", nullptr, static_cast<int>(sync::k_most_addresses));
     }
     auto settings = settings_;
-    settings.addresses = typed.addresses;
-    if (!settings.save(options_.data_dir)) {
-        return tr("This computer’s settings could not be saved.");
-    }
-    settings_ = std::move(settings);
-    node_->set_addresses(std::move(typed.addresses));
-    emit settingsChanged();
-    return {};
+    settings.addresses = std::move(typed.addresses);
+    return keep_settings(std::move(settings), [this] { node_->set_addresses(settings_.addresses); });
 }
 
 QString SyncController::setChosenPort(const QString& port)
@@ -546,12 +578,8 @@ QString SyncController::setChosenPort(const QString& port)
         }
         settings.port = static_cast<std::uint16_t>(value);
     }
-    if (!settings.save(options_.data_dir)) {
-        return tr("This computer’s settings could not be saved.");
-    }
-    settings_ = std::move(settings);
-    emit settingsChanged();
-    return {};
+    // Taken up at the next start.
+    return keep_settings(std::move(settings), [] {});
 }
 
 QString SyncController::setUploadCap(const QString& megabits)
@@ -562,26 +590,14 @@ QString SyncController::setUploadCap(const QString& megabits)
     }
     auto settings = settings_;
     settings.upload_cap_kbit = *kbit;
-    if (!settings.save(options_.data_dir)) {
-        return tr("This computer’s settings could not be saved.");
-    }
-    settings_ = std::move(settings);
-    node_->set_upload_cap(*kbit);
-    emit settingsChanged();
-    return {};
+    return keep_settings(std::move(settings), [this] { node_->set_upload_cap(settings_.upload_cap_kbit); });
 }
 
 QString SyncController::setShareAddress(bool share)
 {
     auto settings = settings_;
     settings.share_address = share;
-    if (!settings.save(options_.data_dir)) {
-        return tr("This computer’s settings could not be saved.");
-    }
-    settings_ = std::move(settings);
-    node_->set_share_address(share);
-    emit settingsChanged();
-    return {};
+    return keep_settings(std::move(settings), [this] { node_->set_share_address(settings_.share_address); });
 }
 
 QString SyncController::setComputerAddresses(const QString& machine, const QStringList& addresses)
@@ -648,14 +664,10 @@ QString SyncController::setSyncAutomatically(bool automatically)
 {
     auto settings = settings_;
     settings.sync_automatically = automatically;
-    if (!settings.save(options_.data_dir)) {
-        return tr("This computer’s settings could not be saved.");
-    }
-    settings_ = std::move(settings);
-    node_->set_sync_automatically(automatically);
-    emit settingsChanged();
-    changed();
-    return {};
+    return keep_settings(std::move(settings), [this] {
+        node_->set_sync_automatically(settings_.sync_automatically);
+        changed();
+    });
 }
 
 QString SyncController::setPauseDuringServices(bool pause)
@@ -723,14 +735,25 @@ bool SyncController::all_here(const Held& held) const
 
 void SyncController::mark_arriving(Held& held, bool arriving)
 {
-    const auto mark = arriving_mark(held.root);
-    if (arriving) {
-        std::ofstream(mark) << "Joined here: not all of the library has arrived yet.\n";
-    } else {
-        std::error_code ec;
-        fs::remove(mark, ec);
-    }
+    (void)set_mark(arriving_mark(held.root), arriving ? "Joined here: not all of the library has arrived yet.\n" : "");
+    // For this run: a mark that will not go is seen again at the next start.
     held.arriving = arriving;
+}
+
+void SyncController::mark_viewing(Held& held)
+try {
+    const auto list = held.members();
+    const auto* me = list.find(held.sync->machine());
+    if (me == nullptr) {
+        return;  // as it was
+    }
+    const bool viewing = !me->removed && me->role == sync::Role::Viewer;
+    if (held.viewing != viewing
+        && set_mark(viewing_mark(held.root), viewing ? "This computer only views the library.\n" : "")) {
+        held.viewing = viewing;
+    }
+} catch (const std::exception& ex) {
+    qCWarning(lc_sync).noquote() << "A library's list of computers could not be read:" << ex.what();
 }
 
 void SyncController::follow_registry()
@@ -739,62 +762,79 @@ void SyncController::follow_registry()
     if (registry == nullptr) {
         return;
     }
-    std::set<std::string> synced;
-    // Each said once why it is not held.
-    auto unheld = std::exchange(unheld_, {});
-    for (const auto& entry : registry->entries()) {
-        std::error_code ec;
-        if (!fs::is_directory(entry.root, ec)) {
-            continue;
+    // Let go of first what is no longer here. One deleted is forgotten, so no
+    // copy of it has its place next; one whose folder is away for now keeps
+    // it, and so is no copy's either.
+    std::erase_if(unheld_, [&](const auto& u) {
+        const bool gone = registry->find(u.first) == nullptr;
+        if (gone) {
+            forget(u.second);
         }
-        if (held_.contains(entry.id)) {
-            synced.insert(entry.id);
-            continue;
-        }
-        const auto uid = synced_uid(entry.root);
-        if (!uid) {
-            continue;
-        }
-        // A folder copied by hand: the same library twice would sync as
-        // one. Of two, the one held, else the first, is synced here.
-        const auto same = [&](const auto& other) { return other.second == *uid; };
-        const auto copy = [&] {
-            qCWarning(lc_sync).noquote() << "Not syncing" << q(entry.name)
-                                         << ": another library here is the same synced library";
-        };
-        if (held_uid(*uid)) {
-            copy();
-        } else if (const auto it = unheld.find(entry.id); it != unheld.end()) {
-            unheld_.insert(*it);
-        } else if (auto* sync = node_->hold(*uid, entry.root)) {
-            synced.insert(entry.id);
-            hold(entry.id, *sync);
-        } else if (std::ranges::any_of(unheld_, same)) {
-            copy();
-        } else {
-            unheld_.emplace(entry.id, *uid);
-        }
-    }
-    // One not held beside one held of the same library is a copy of it.
-    std::erase_if(unheld_, [&](const auto& u) { return held_uid(u.second); });
-    // One deleted here is forgotten; one whose folder is away for now, not.
-    const auto listed = [&](const std::string& id) { return registry->find(id) != nullptr; };
+        return gone;
+    });
     for (auto it = held_.begin(); it != held_.end();) {
-        if (!synced.contains(it->first)) {
-            const auto id = it->first;
-            ++it;
-            let_go(id, !listed(id));
-        } else {
-            ++it;
+        const auto id = it->first;
+        const auto uid = it->second->sync->uid();
+        ++it;
+        const auto* entry = registry->find(id);
+        if (entry == nullptr) {
+            let_go(id, true);
+        } else if (!is_there(entry->root)) {
+            let_go(id);
+            unheld_[id] = {uid, NotHeld::Unreadable};
         }
     }
-    for (const auto& [id, uid] : unheld) {
-        if (!listed(id)) {
-            forget_unheld(uid);
+    // Tried again: one that could not be read, and a copy. Reading them may
+    // hold the window up, so not while something is live.
+    const bool again = !facade_.anything_live();
+    for (const auto& entry : registry->entries()) {
+        const auto it = unheld_.find(entry.id);
+        const bool first = it == unheld_.end() && !held_.contains(entry.id);
+        if ((first || (it != unheld_.end() && it->second.tried_again() && again)) && is_there(entry.root)) {
+            hold_entry(entry);
+        }
+    }
+    for (auto& [id, unheld] : unheld_) {
+        if (has_place_elsewhere(unheld.uid, id)) {
+            unheld.reason.reset();
         }
     }
     follow_open_library();
     changed();
+}
+
+void SyncController::hold_entry(const library::LibraryEntry& entry)
+{
+    unheld_.erase(entry.id);
+    auto as = synced_as(entry.root);
+    const bool readable = !as.uid.empty();
+    if (!readable && !as.unreadable && !has_mark(viewing_mark(entry.root)) && !has_mark(arriving_mark(entry.root))) {
+        return;  // a plain library
+    }
+    const auto uid = readable ? std::move(as.uid) : stored_uid(entry.root);
+    if (has_place_elsewhere(uid, entry.id)) {
+        unheld_[entry.id] = {uid, std::nullopt};
+    } else if (!readable) {
+        unheld_[entry.id] = {uid, NotHeld::Unreadable};
+    } else if (auto* sync = node_->hold(uid, entry.root)) {
+        hold(entry.id, *sync);
+    } else {
+        unheld_[entry.id] = {uid, node_->not_held(uid).value_or(NotHeld::NoPlace)};
+    }
+}
+
+bool SyncController::has_place_elsewhere(const std::string& uid, const std::string& id) const
+{
+    return held_uid(uid) || std::ranges::any_of(unheld_, [&](const auto& u) {
+               return u.first != id && !uid.empty() && u.second.uid == uid && u.second.has_place();
+           });
+}
+
+void SyncController::forget(const Unheld& unheld)
+{
+    if (unheld.reason && !unheld.uid.empty()) {
+        node_->forget(unheld.uid);
+    }
 }
 
 SyncController::Held& SyncController::hold(const std::string& id, link::LibrarySync& sync_here)
@@ -803,8 +843,7 @@ SyncController::Held& SyncController::hold(const std::string& id, link::LibraryS
     auto held = std::make_unique<Held>();
     held->id = id;
     held->root = sync_here.root();
-    std::error_code ec;
-    held->arriving = fs::exists(arriving_mark(held->root), ec);
+    held->arriving = has_mark(arriving_mark(held->root));
     held->sync = &sync_here;
     auto* sync = held->sync;
     connect(sync, &link::LibrarySync::applied, this, [this, id](const sync::Changed& changed) {
@@ -813,6 +852,9 @@ SyncController::Held& SyncController::hold(const std::string& id, link::LibraryS
         }
     });
     connect(sync, &link::LibrarySync::reportChanged, this, [this, id] {
+        if (auto* reported = held_for_id(id)) {
+            mark_viewing(*reported);
+        }
         if (id == open_id()) {
             follow_open_library();
             facade_.fonts()->files_may_have_arrived();
@@ -820,19 +862,13 @@ SyncController::Held& SyncController::hold(const std::string& id, link::LibraryS
     });
     auto& out = *held;
     held_[id] = std::move(held);
+    mark_viewing(out);
     return out;
 }
 
 bool SyncController::held_uid(const std::string& uid) const
 {
     return std::ranges::any_of(held_, [&](const auto& h) { return h.second->sync->uid() == uid; });
-}
-
-void SyncController::forget_unheld(const std::string& uid)
-{
-    if (!held_uid(uid)) {
-        node_->forget(uid);
-    }
 }
 
 void SyncController::let_go(const std::string& id, bool for_good)
@@ -862,11 +898,16 @@ bool SyncController::views_only(const std::string& id) const
 {
     const auto* held = held_for_id(id);
     if (held == nullptr) {
-        return false;
+        const auto* entry = unheld_.contains(id) ? facade_.open_library().registry()->find(id) : nullptr;
+        return entry != nullptr && has_mark(viewing_mark(entry->root));
     }
-    const auto list = held->members();
-    const auto* me = list.find(held->sync->machine());
-    return me != nullptr && !me->removed && me->role == sync::Role::Viewer;
+    try {
+        const auto list = held->members();
+        const auto* me = list.find(held->sync->machine());
+        return me != nullptr && !me->removed && me->role == sync::Role::Viewer;
+    } catch (const std::exception&) {
+        return has_mark(viewing_mark(held->root));
+    }
 }
 
 void SyncController::follow_open_library()
@@ -1190,11 +1231,23 @@ QVariantMap SyncController::libraryStates() const
         for (const auto& [id, held] : held_) {
             out[q(id)] = state_of(*held);
         }
-        for (const auto& [id, uid] : unheld_) {
+        for (const auto& [id, unheld] : unheld_) {
+            const auto reason = unheld.reason;
+            const auto text =
+                !reason ? tr("Another library here is this same synced library, so this copy of it is not synced. Stop "
+                             "syncing it to keep it as a library of its own, or remove it from the list of libraries.")
+                : reason == NotHeld::AnotherKey
+                    ? tr("This computer’s sync key is not the one it joined this library with. Put the key back from a "
+                         "backup and open SeventhSlide again, or stop syncing it here, then join it again by a new "
+                         "invite.")
+                : reason == NotHeld::Unreadable
+                    ? tr("This library’s sync folder cannot all be read, so it is not synced here. Press "
+                         "Sync Now to try again, or start SeventhSlide again; or stop syncing it here, then join it "
+                         "again by a new invite.")
+                    : tr("This computer has no place of its own in this synced library here: stop syncing it, then "
+                         "join it again by a new invite.");
             out[q(id)] = QVariantMap{{QStringLiteral("state"), QStringLiteral("problem")},
-                                     {QStringLiteral("text"), tr("This computer has no place of its own in this "
-                                                                 "synced library here: stop syncing it, then join it "
-                                                                 "again by a new invite.")},
+                                     {QStringLiteral("text"), text},
                                      {QStringLiteral("trouble"), true}};
         }
         states_ = std::move(out);
@@ -1301,7 +1354,11 @@ QString SyncController::why_not_open(const std::string& id) const
     // go to every computer.
     const auto* held = held_for_id(id);
     if (held == nullptr) {
-        return {};
+        const auto* entry = unheld_.contains(id) ? facade_.open_library().registry()->find(id) : nullptr;
+        return entry != nullptr && has_mark(arriving_mark(entry->root))
+                   ? tr("This library had not all arrived from the other computers, and is not synced here: its line "
+                        "here says why.")
+                   : QString();
     }
     const auto report = held->sync->report();
     if (report.arrived && (!held->arriving || all_here(*held))) {
@@ -1386,6 +1443,13 @@ QString SyncController::putOnline(const QString& passphrase)
     if (open_held() != nullptr) {
         return tr("This library is synced already.");
     }
+    if (facade_.readOnly()) {
+        return tr("This library is view only on this computer: stop syncing it here first.");
+    }
+    const auto unheld = unheld_.find(open_id());
+    if (unheld != unheld_.end() && unheld->second.tried_again()) {
+        return tr("This library is synced already, though it cannot be now: stop syncing it here first.");
+    }
     if (const auto problem = sync::passphrase_problem(passphrase.toStdString())) {
         return q(*problem);
     }
@@ -1396,6 +1460,11 @@ QString SyncController::putOnline(const QString& passphrase)
     }
     if (auto problem = clear_earlier_sync(entry->root); !problem.isEmpty()) {
         return problem;
+    }
+    if (unheld != unheld_.end()) {
+        // The library it was is let go of here for good.
+        forget(unheld->second);
+        unheld_.erase(unheld);
     }
     uid = db::library_uid(*facade_.open_library().database());
     const auto id = entry->id;
@@ -1444,7 +1513,7 @@ QString SyncController::joinLibrary(const QString& code)
     }
     const auto uid = invite.invite.library;
     if (std::ranges::any_of(held_, [&](const auto& h) { return h.second->sync->uid() == uid; })
-        || std::ranges::any_of(unheld_, [&](const auto& u) { return u.second == uid; })) {
+        || std::ranges::any_of(unheld_, [&](const auto& u) { return u.second.uid == uid; })) {
         return tr("This computer has that library already: stop syncing the copy here first.");
     }
     auto* registry = facade_.open_library().registry();
@@ -1643,14 +1712,17 @@ void SyncController::finish_stop(const std::string& id, bool heard)
         return;
     }
     const auto root = held != nullptr ? held->sync->root() : entry->root;
-    const auto uid = held != nullptr ? held->sync->uid() : unheld_.at(id);
     const bool was_held = held != nullptr;
+    const auto was = was_held ? Unheld{held->sync->uid(), std::nullopt} : unheld_.at(id);
     let_go(id);
     unheld_.erase(id);
     // A plain library again: what it synced with is kept beside it, not used.
     const auto ec = put_sync_aside(root);
     if (ec) {
-        follow_registry();  // synced still, with this computer off its list
+        // Synced still, with this computer off its list; its place here still
+        // its own, whatever copy of it is listed before it.
+        unheld_[id] = {was.uid, was_held ? std::optional(NotHeld::Unreadable) : was.reason};
+        follow_registry();
         done(QStringLiteral("stopSyncing"),
              failure(tr("The library's sync folder could not be moved aside (%1), so it still counts as "
                         "synced here. Try Stop Syncing again.")
@@ -1659,9 +1731,9 @@ void SyncController::finish_stop(const std::string& id, bool heard)
         return;
     }
     if (was_held) {
-        node_->forget(uid);
+        node_->forget(was.uid);
     } else {
-        forget_unheld(uid);
+        forget(was);
     }
     try {
         // Its own library from now on, under a uid of its own.
@@ -1676,7 +1748,7 @@ void SyncController::finish_stop(const std::string& id, bool heard)
                          .toStdString()));
         return;
     }
-    follow_open_library();
+    follow_registry();  // a copy of it here may be no copy now
     done(QStringLiteral("stopSyncing"), json{{"ok", true}, {"heard", heard}});
 }
 
@@ -1685,6 +1757,7 @@ void SyncController::syncNow()
     // Nothing is live: the moment after the last item need not be waited out.
     if (!facade_.anything_live()) {
         let_live_go();
+        follow_registry();
     }
     node_->sync_now();
     changed();

@@ -4,12 +4,17 @@
 
 #include <seventhslide/library/computer_key.hpp>
 
+#include "store_file_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
 #include <filesystem>
-#include <fstream>
-#include <stdexcept>
+#include <string>
+
+using Catch::Matchers::ContainsSubstring;
+using seventhslide::test::file_bytes;
+using seventhslide::test::UnreadableFile;
+using seventhslide::test::write_file_bytes;
 
 TEST_CASE("A computer's key is made once and kept for its user alone", "[library][sync]")
 {
@@ -28,14 +33,35 @@ TEST_CASE("A computer's key is made once and kept for its user alone", "[library
     CHECK((perms & std::filesystem::perms::others_all) == std::filesystem::perms::none);
 #endif
 
+    const auto check_refused = [&](const char* why) {
+        CHECK_THROWS_WITH(seventhslide::library::load_computer_key(data),
+                          ContainsSubstring(why) && ContainsSubstring(file.string()));
+    };
     SECTION("a file that is not a key is not replaced")
     {
-        std::ofstream(file) << "not a key";
-        CHECK_THROWS_WITH(seventhslide::library::load_computer_key(data),
-                          Catch::Matchers::ContainsSubstring("not a key"));
-        std::ifstream in(file);
-        std::string contents;
-        std::getline(in, contents);
-        CHECK(contents == "not a key");
+        for (const std::string bytes : {"not a key", ""}) {
+            write_file_bytes(file, bytes);
+            check_refused("is damaged");
+            CHECK(file_bytes(file) == bytes);
+        }
+    }
+    SECTION("a folder in its place is not replaced")
+    {
+        std::filesystem::remove(file);
+        std::filesystem::create_directories(file);
+        check_refused("cannot be read");
+        CHECK(std::filesystem::is_directory(file));
+    }
+    SECTION("a key that cannot be read is not replaced")
+    {
+        const auto bytes = file_bytes(file);
+        UnreadableFile locked(file);
+        if (!locked.unreadable()) {
+            SKIP("Every file can be read here (Windows, or root)");
+        }
+        check_refused("cannot be read");
+        locked.restore();
+        CHECK(file_bytes(file) == bytes);
+        CHECK(seventhslide::library::load_computer_key(data) == key);
     }
 }

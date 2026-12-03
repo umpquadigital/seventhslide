@@ -10,6 +10,27 @@ namespace seventhslide::library {
 
 namespace fs = std::filesystem;
 
+std::string store_file_refusal(std::string_view what, const fs::path& file, const StoreFileRead& got,
+                               std::string_view moved_aside, std::string_view found)
+{
+    const auto it = std::string(what) + ", " + file.string() + ", ";
+    if (got.state == StoreFileRead::State::Unreadable) {
+        return it + "cannot be read. It is left as it is. Try again by starting SeventhSlide again, or give this "
+                    "user permission to read it first.";
+    }
+    return it + "is damaged" + (found.empty() ? "" : ": ") + std::string(found)
+           + ". It is left as it is. Put it right or restore it from a backup, then start SeventhSlide again. "
+             "Moved aside, "
+           + std::string(moved_aside) + ".";
+}
+
+std::string store_file_refusal(std::string_view what, const fs::path& file, const nlohmann::json& version)
+{
+    return std::string(what) + ", " + file.string() + ", is version " + version.dump()
+           + ", which this build does not read. It is left as it is. Open it with the newer SeventhSlide that "
+             "wrote it.";
+}
+
 StoreFile::StoreFile(fs::path file)
     : file_(std::move(file))
 {
@@ -64,6 +85,13 @@ bool StoreFile::write(std::string_view contents) const
     }
     std::error_code ec;
     fs::create_directories(file_.parent_path(), ec);
+    if (last_->state == StoreFileRead::State::Missing) {
+        if (util::write_new_file_atomically(file_, contents, util::FileAccess::OwnerOnly) != util::NewFile::Written) {
+            return false;
+        }
+        last_->state = StoreFileRead::State::Read;
+        return true;
+    }
     return util::write_file_atomically(file_, contents, util::FileAccess::OwnerOnly);
 }
 

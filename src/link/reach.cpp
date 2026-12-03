@@ -1,11 +1,10 @@
 #include "seventhslide/link/reach.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/link/peer.hpp"
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
-#include "seventhslide/util/atomic_file.hpp"
-#include "seventhslide/util/read_file.hpp"
 
 #include <QHostInfo>
 #include <QLoggingCategory>
@@ -755,15 +754,25 @@ void Reach::reached(Peer* peer)
 
 void Reach::load()
 {
-    if (file_.empty()) {
+    if (file_.path().empty()) {
         return;
     }
-    const auto text = util::read_file(file_);
-    if (!text) {
+    const auto got = file_.read();
+    const auto& j = got.doc;
+    if (got.state == library::StoreFileRead::State::Read
+        && (!j.value("computers", json()).is_object() || !j.value("typed", json::object()).is_object()
+            || !j.value("invites", json::array()).is_array()
+            || seventhslide::json::int_or(j, "format", 0) > k_file_format)) {
+        file_.found_damaged("its addresses are not lists, or it is of a newer format");
+    }
+    if (file_.refusing()) {
+        // What was typed is in it: sync goes on without, and leaves it be.
+        qCWarning(lc_reach).noquote() << QString::fromStdString(file_.path().string())
+                                      << "cannot be read or is damaged: it is left as it is, and addresses are "
+                                         "not kept";
         return;
     }
-    const auto j = json::parse(*text, nullptr, /*allow_exceptions=*/false);
-    if (!j.is_object() || !j.contains("computers") || !j["computers"].is_object()) {
+    if (got.state == library::StoreFileRead::State::Missing) {
         return;
     }
     // The addresses of each, "host:port" each; one alone as an earlier
@@ -841,7 +850,7 @@ void Reach::load()
 
 void Reach::save() const
 {
-    if (file_.empty()) {
+    if (file_.path().empty() || file_.refusing()) {
         return;
     }
     json invites = json::array();
@@ -849,12 +858,11 @@ void Reach::save() const
         invites.push_back(
             {{"library", e.library}, {"invite", e.invite}, {"expires", e.expires}, {"addresses", e.addresses}});
     }
-    if (!util::write_file_atomically(file_, json{{"format", k_file_format},
-                                                 {"computers", remembered_},
-                                                 {"typed", typed_},
-                                                 {"invites", std::move(invites)}}
-                                                .dump(2))) {
-        qCWarning(lc_reach).noquote() << "Could not write" << QString::fromStdString(file_.string());
+    if (!file_.write({{"format", k_file_format},
+                      {"computers", remembered_},
+                      {"typed", typed_},
+                      {"invites", std::move(invites)}})) {
+        qCWarning(lc_reach).noquote() << "Could not write" << QString::fromStdString(file_.path().string());
     }
 }
 

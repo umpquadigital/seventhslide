@@ -1,10 +1,8 @@
 #include "seventhslide/library/computer_key.hpp"
 
-#include "seventhslide/util/atomic_file.hpp"
-#include "seventhslide/util/read_file.hpp"
+#include "seventhslide/library/store_file.hpp"
 
 #include <stdexcept>
-#include <system_error>
 
 namespace seventhslide::library {
 
@@ -15,26 +13,27 @@ std::filesystem::path computer_key_file(const std::filesystem::path& data_dir)
 
 crypto::SigningKey load_computer_key(const std::filesystem::path& data_dir)
 {
-    const auto file = computer_key_file(data_dir);
-    const auto shown = file.string();
-    if (const auto pem = util::read_file(file)) {
-        auto key = crypto::SigningKey::from_pem(*pem);
-        if (!key) {
-            throw std::runtime_error("This computer's sync key file is not a key: " + shown
-                                     + ". Move it away to make a new one (other computers will "
-                                       "then need to invite this one again).");
+    const StoreFile file(computer_key_file(data_dir));
+    auto got = file.read();
+    if (got.state == StoreFileRead::State::Missing) {
+        auto key = crypto::SigningKey::generate();
+        if (file.write(key.pem())) {
+            return key;
         }
-        return *key;
+        // Made by another start meanwhile, that one is the key.
+        got = file.read();
+        if (got.state == StoreFileRead::State::Missing) {
+            throw std::runtime_error("This computer's sync key could not be written: " + file.path().string());
+        }
     }
-
-    auto key = crypto::SigningKey::generate();
-    std::error_code ec;
-    std::filesystem::create_directories(data_dir, ec);
-    // The key is this user's alone, from the moment its file exists.
-    if (!util::write_file_atomically(file, key.pem(), util::FileAccess::OwnerOnly)) {
-        throw std::runtime_error("This computer's sync key could not be written: " + shown);
+    if (got.state == StoreFileRead::State::Read) {
+        if (auto key = crypto::SigningKey::from_pem(got.bytes)) {
+            return *key;
+        }
+        file.found_damaged("not a key");
     }
-    return key;
+    throw std::runtime_error(store_file_refusal("The file that keeps this computer's sync key", file.path(), got,
+                                                "this computer must be invited to its libraries again"));
 }
 
 }  // namespace seventhslide::library
