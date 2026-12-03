@@ -15,6 +15,8 @@ QtObject {
     id: state
 
     property SessionFacade session
+    /// The show whose outputs and themes the editor designs for.
+    property ShowConsole show
     readonly property SlideEditSession edit: state.session ? state.session.slideEdit : null
     readonly property bool active: !!(state.edit && state.edit.active)
     /// "" | freeform | text | bg.
@@ -966,7 +968,7 @@ QtObject {
         if (state.edit && state.isTheme)
             state.edit.theme.refreshDraft(state.textEditing ? state.textEditId : "")
     }
-    readonly property int draftRevision: state.session ? state.session.themes.draftRevision : 0
+    readonly property int draftRevision: state.show ? state.show.themes.draftRevision : 0
     /// The tint over a selected stand-in on a theme's stage: a media area, or
     /// a picture not chosen yet. The raster paints the stand-in itself, at its
     /// place in the stack; this is chrome that says what kind of box it is.

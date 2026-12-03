@@ -46,7 +46,7 @@ ScrollPage {
             label: qsTr("Slides as shown on")
             OutputPickField {
                 implicitWidth: Style.fieldLongW
-                outputs: page.dialog.session ? page.dialog.session.outputs : null
+                outputs: page.dialog.libraryShow ? page.dialog.libraryShow.outputs : null
                 value: page.dialog.outputId
                 onPicked: function (value) { page.dialog.outputId = value }
             }

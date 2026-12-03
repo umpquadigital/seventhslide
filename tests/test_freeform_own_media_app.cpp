@@ -237,7 +237,7 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
     facade.media_repo()->upsert_file(MediaKind::Image, "cd34.png", "Banner.png");
 
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Live"));
-    REQUIRE(facade.live()->playFreeform(id));
+    REQUIRE(facade.library_show().live()->playFreeform(id));
     auto doc = facade.freeformLibrary()->load_freeform_document(id);
     REQUIRE(doc);
     auto& background = doc->decks[0].slides[0].background;
@@ -246,7 +246,7 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
 
     // The outputs show what was stored: the item's own copy, not the library's.
-    const auto& live = facade.session().focused_stack().program.freeform();
+    const auto& live = facade.library_show().session().focused_stack().program.freeform();
     REQUIRE(live.library_id == id);
     const auto own = ff::own_media_of(live.document.decks[0].slides[0].background.image);
     REQUIRE(own);
@@ -255,7 +255,7 @@ TEST_CASE("A live item shows its own files, and keeps them while it is live", "[
     // Deleted while it is live, its files stay until it leaves the screen.
     REQUIRE(facade.freeformLibrary()->deleteItem(id).isEmpty());
     CHECK(fs::exists(ff::own_media_path(media_dir, *own)));
-    facade.stacks()->clearAllStacks();
+    facade.library_show().stacks()->clearAllStacks();
     facade.freeformLibrary()->prune_own_media();
     CHECK_FALSE(fs::exists(ff::own_media_path(media_dir, *own)));
 }

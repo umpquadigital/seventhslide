@@ -388,12 +388,12 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
     const seventhslide::test::TempDir tmp;
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto hall = facade.session().outputs().front();
+    auto hall = facade.library_show().session().outputs().front();
     hall.id = "out-hall";
     hall.name = "Hall: West";
     hall.canvas_width = 1280;
     hall.canvas_height = 720;
-    auto outputs = facade.session().outputs();
+    auto outputs = facade.library_show().session().outputs();
     outputs.push_back(hall);
     facade.set_outputs(outputs);
 
@@ -417,7 +417,7 @@ TEST_CASE("Export a service as images: a folder per output, media left out", "[e
     CHECK(result.value(QStringLiteral("skipped")).toInt() == 1);
 
     const auto entries = read_zip(read_file(file));
-    const auto main = facade.session().outputs().front().name;
+    const auto main = facade.library_show().session().outputs().front().name;
     REQUIRE(names_of(entries)
             == std::vector<std::string>{main + "/01-01 Test Song.png", main + "/01-02 Test Song.png",
                                         "Hall. West/01-01 Test Song.png",

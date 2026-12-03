@@ -12,6 +12,8 @@ import "../js/LibraryTabs.js" as LibraryTabs
 Item {
     id: root
     required property SessionFacade session
+    /// The show its items play on and are added to the rundown of.
+    required property ShowConsole show
     /// The Service panel, which takes what is dragged or added from here.
     property ServicePanel serviceHost: null
 
@@ -464,6 +466,7 @@ Item {
                 marqueeBleed: root.listPad
                 current: root.activeTab === songsTab
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 onInteracted: root.clearFieldFocus()
                 onSaveAsFreeformRequested: function (songId, name) {
@@ -479,6 +482,7 @@ Item {
                 marqueeBleed: root.listPad
                 current: root.activeTab === freeformBrowser
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 freeform: true
                 onInteracted: root.clearFieldFocus()
@@ -492,6 +496,7 @@ Item {
                 marqueeBleed: root.listPad
                 current: root.activeTab === biblesTab
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 searchAnchor: searchField
                 onInteracted: root.clearFieldFocus()
@@ -508,6 +513,7 @@ Item {
                 marqueeBleed: root.listPad
                 current: root.activeTab === videoBrowser
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 kind: MediaKind.Video
                 onInteracted: root.clearFieldFocus()
@@ -521,6 +527,7 @@ Item {
                 marqueeBleed: root.listPad
                 current: root.activeTab === imageBrowser
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 kind: MediaKind.Image
                 onInteracted: root.clearFieldFocus()
@@ -534,6 +541,7 @@ Item {
                 marqueeBleed: root.listPad
                 current: root.activeTab === audioBrowser
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 kind: MediaKind.Audio
                 onInteracted: root.clearFieldFocus()
@@ -547,6 +555,7 @@ Item {
                 marqueeBleed: root.listPad
                 current: root.activeTab === browserTab
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 web: true
                 onInteracted: root.clearFieldFocus()
@@ -558,6 +567,7 @@ Item {
                 anchors.margins: root.listPad
                 current: root.activeTab === liveTab
                 session: root.session
+                show: root.show
                 serviceHost: root.serviceHost
                 tabId: "live"
                 onInteracted: root.clearFieldFocus()

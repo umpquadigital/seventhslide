@@ -386,14 +386,19 @@ and PipeWire provides microphones in builds where CMake found it. `render`,
 - `AudioEngine` is the clock. It runs on the Listen device's callback, with a
   timer standing in when there is no device. Tests run it on miniaudio's null
   device or on the timer, and make no sound.
+- One mixer is one show's. The engine's own mixer is the show on this
+  computer's outputs; another show's (`Mixer::Feeds::ListenOnly`) keeps no
+  sink, and the engine runs it on the same clock while it is added
+  (`add_mixer`), summing every show's Listen before it clips.
 - Every sink runs on its own clock, so it takes the mix through a
   `DriftBuffer` and keeps its place in the mixer with a `MixerLink`. A sink
   must leave the mixer before it releases the memory that `push` writes to.
 - A video's picture follows its sound (`app/video_with_sound.hpp`).
 
-In the app, `MixerController` (`session.mixer`) owns the engine. After every
-change it passes the engine the current stacks and outputs (`sync`), and it
-stores each library's levels on this computer (`library::AudioMixStore`).
+In the app, `SessionFacade` owns the engine, and each show's `MixerController`
+(`show.mixer`) its strips. After every change it passes the show's mixer the
+current stacks and outputs (`sync`), and it stores the show's levels on this
+computer under its store key (`library::AudioMixStore`).
 
 ## Stream (`src/stream`)
 
@@ -417,15 +422,50 @@ it can be tested headless. `render` links it.
 
 ### SessionFacade and the controllers
 
-`SessionFacade` is the composition root and the QML entry point. The area
-controllers (`session.library`, `session.themes`, ...) do not know about the
-facade. They know about each other only where `tools/controller_deps.py`
-(which CI runs) allows it.
+`SessionFacade` is the composition root and the QML entry point. It owns the
+library context and the shows that play from it:
 
-- Controllers borrow shared state by reference: `session::Session`,
-  `OpenLibrary` (the open library's database, settings, media folder, the
-  registry and this computer's own stores) and `PreviewResources` (fonts,
-  measurer, image cache and theme revision).
+- **The library context.** `OpenLibrary` (the open library's database,
+  settings, media folder, the registry and this computer's own stores), the
+  library tabs (`session.library`, `session.media`, ...), the slide editor,
+  the tools, the registry, profiles and sync.
+- **`PreviewResources`** (fonts, measurer, image cache and theme revision)
+  and **`LibraryResources`**, the library's `IShowResources`
+  (`show_resources.hpp`): what every show draws and plays with, which is no
+  show's own.
+- **The shows.** A show is one session with its own outputs, stacks, themes
+  and rundown. The library show plays the library's services on this
+  computer's outputs. While one is open, a second show runs beside it,
+  previewed only and heard on Listen only (`open_show`, `close_show`).
+
+Each show is a `ShowEngine` worked through a `ShowConsole`:
+
+- `ShowEngine` (`show_engine.hpp`) owns the `session::Session` and what
+  follows what is live on it: `PlaybackController`, `WebSources`,
+  `LiveSources`, the show's Audio Mixer strips (`MixerController`), and the
+  present pass to its output host. It needs no operator.
+- `ShowConsole` (`show_console.hpp`) is what QML binds a show's panels to:
+  `live`, `stacks`, `rundown`, `themes`, `outputs`, `outputSettings`,
+  `destinations`, `outputPreviews`, `mixer`, and the Controller's two
+  `SideView`s. `after_mutation` is what follows any change within the show,
+  and `run_in_view` runs the web remote's commands against its own stack
+  tab.
+
+The process has one `audio::AudioEngine`. The library show plays on its own
+mixer, whose outputs feed their destinations. Another show's mixer is
+`Mixer::Feeds::ListenOnly` and its output host `OutputWindowHost::Kind::
+PreviewOnly`, so nothing of it reaches a screen, a device or a sound output.
+
+The area controllers do not know about the facade or the console. They know
+about each other only where `tools/controller_deps.py` (which CI runs) allows
+it.
+
+- Controllers borrow shared state by reference: a show's `session::Session`,
+  `OpenLibrary` and `PreviewResources`. What a show's engine plays from (its
+  media folder, the web and live source factories) it reaches through
+  `IShowResources`, never through `OpenLibrary`. A console's controllers,
+  which only an operator's computer has, may reach `OpenLibrary` for this
+  computer's stores and the folder themes keep their pictures in.
 - A show's setup is reached through `IShowSetup` (`show_setup.hpp`): its
   outputs and stacks are read and kept through it, its theme priority read,
   and its `store_key` names what this computer's stores keep its
@@ -437,35 +477,44 @@ facade. They know about each other only where `tools/controller_deps.py`
   (`rundown_rows.hpp`). `ServiceRows` is a service's, which
   `LibraryController::service_rows` makes for the rundown that opens it.
 - Controllers announce changes with signals (`liveChanged`, `outputsEdited`,
-  ...). `SessionFacade::wire_controllers` is the one place that decides what
-  happens in response.
+  ...). A show's `ShowConsole` decides what follows within the show;
+  `SessionFacade::wire_controllers` is the one place that decides what
+  follows across the library and its shows.
 - The library tabs touch no show and hold no writable `session::Session`
   (the Freeform library reads the library show's outputs). Each makes
-  what a row or a live item of its content carries; `RundownController`
-  (`session.rundown`) adds the rows and `LiveController` (`session.live`)
-  plays them. What changes in the library that a show plays, or holds a copy
-  of, the tab announces (`serviceChanged`, `audioFileFadesChanged`,
-  `documentSaved`, ...), and `wire_controllers` passes it to the show.
+  what a row or a live item of its content carries; a show's
+  `RundownController` (`show.rundown`) adds the rows and its
+  `LiveController` (`show.live`) plays them (`LibraryTabs`). What changes in
+  the library that a show plays, or holds a copy of, the tab announces
+  (`serviceChanged`, `audioFileFadesChanged`, `documentSaved`, ...), and
+  `wire_controllers` passes it to every show that holds it.
+- "Something is live" means two things. Sync waits while the library show
+  has anything live (`SessionFacade::anything_live`), because that pause
+  protects a running service. Fonts reload only while no show has anything
+  live, because fonts are registered for the whole process.
 - Where a controller needs an answer from the application, an interface
   stands in: `ILibrarySwitcher` (open another library),
-  `IFreeformDocumentStore` (the Freeform editor's documents, faked in tests)
-  and `IShowSetup` (a show's setup; `MemoryShowSetup` in tests).
+  `IFreeformDocumentStore` (the Freeform editor's documents, faked in tests),
+  `IShowSetup` (a show's setup; `MemoryShowSetup` in tests) and
+  `IShowResources` (what a show plays from).
 - A few controllers hold another controller because of what they are. The
   list of which ones, and why, is `ALLOWED` in `tools/controller_deps.py`.
-  Add any new one there, with the reason.
+  Add any new one there, with the reason. `SessionFacade`, `ShowEngine` and
+  `ShowConsole` make the controllers, and are not checked.
 
 ### Live output
 
-`LiveController` (`session.live`) owns what goes live: every play command,
-the service selection, and the outputs' blank and freeze. The open service's
-rows, and every edit of them, are `RundownController`'s (`session.rundown`).
+A show's `LiveController` (`show.live`) owns what goes live: every play
+command, the service selection, and the outputs' blank and freeze. The
+rundown's rows, and every edit of them, are its `RundownController`'s
+(`show.rundown`).
 
 What one well of the Controller shows of one side of the focused stack is a
-`SideView`: `session.program`, and `session.preview` for a stack with Preview
-on. The facade wires both in the same way (`wire_side`), and the items that
+`SideView`: `show.program`, and `show.preview` for a stack with Preview on.
+The console wires both in the same way (`wire_side`), and the items that
 draw a side take the view they draw.
 
-The take belongs to `StackController` (`session.stacks`).
+The take belongs to `StackController` (`show.stacks`).
 
 ### Library tabs and search
 
@@ -604,12 +653,33 @@ QML receives the session and the web remote as required properties of
 loads. Sync arrives as the `sync` property, which is null when sync is off and
 in most UI tests. Do not add context properties.
 
-A C++ item that draws from the session derives from `SessionBoundItem`, or
-from `SessionBoundPaintedItem` if it paints with QPainter
-(`session_bound_item.hpp`). Its `session` property is a typed
-`SessionFacade`, so qmllint checks what is bound to it. The item connects to
-whatever it follows in the session in `connect_session`, and the base class
-drops those connections when the session changes.
+A show reaches QML as a `ShowConsole`: `session.libraryShow`, and
+`session.shownShow`, the show the operator works. `Main.qml` passes the
+shown show to the panels that work a show (the Controller, the Service and
+Library panels, Outputs, the Audio Mixer), each as a
+`required property ShowConsole show`. It passes the library show to the app
+bar's Live switch, to global Blank and Freeze, and to the dialogs that edit
+outputs, stacks and themes (so another show's output cards offer no
+settings). The song editor takes the show whose rundown row it edits, kept
+from when it opened, or the library show for a song in the library. A dialog
+about services (the Services window, Service Settings) takes the library
+show itself, since services open only there, and the Service panel offers it
+only while that show is shown.
+
+A C++ item that draws a show (the live pictures in the Controller's wells,
+the output cards' previews) derives from `ShowBoundItem`
+(`show_bound_item.hpp`). Its `show` property is a typed `ShowConsole`. An
+item that draws from the library context (the editor stage's painted shapes,
+pictures and text, the Live tab's thumbnails) derives from
+`SessionBoundItem`, or from `SessionBoundPaintedItem` if it paints with
+QPainter (`session_bound_item.hpp`), and takes a typed `session`. Either way
+qmllint checks what is bound to it. The item connects to whatever it follows
+in `connect_show` or `connect_session`, and the base class drops those
+connections when what it holds changes.
+
+An image provider URL that draws from a show names it with `show=` and the
+show's `id` (`library` for the library show). The provider asks that show,
+and draws nothing for one that has closed.
 
 ### Sync in the app
 

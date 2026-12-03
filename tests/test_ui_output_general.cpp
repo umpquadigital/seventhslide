@@ -168,7 +168,7 @@ TEST_CASE("An output's General tab switches each content type on and off",
     OperatorUi ui(facade);
     GeneralTab tab(ui);
     const auto disabled = [&facade]() {
-        return facade.session().outputs().front().disabled_content_types;
+        return facade.library_show().session().outputs().front().disabled_content_types;
     };
 
     // Everything is on to begin with, and nothing is kept until Save.
@@ -206,7 +206,7 @@ TEST_CASE("An output's General tab sets how audio fades on it", "[ui][output-edi
     REQUIRE(facade.init_libraries(dir.path / "data"));
     OperatorUi ui(facade);
     GeneralTab tab(ui);
-    const auto fades = [&facade]() { return facade.session().outputs().front().audio_fades; };
+    const auto fades = [&facade]() { return facade.library_show().session().outputs().front().audio_fades; };
 
     // All cuts to begin with, in seconds.
     CHECK(tab.on_row("Fade in", "FadeField")->property("text").toString() == QStringLiteral("0 s"));
@@ -303,8 +303,8 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(visible_text_under(tab.panel, too_large) == nullptr);
     REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
     CHECK_FALSE(tab.state->property("open").toBool());
-    CHECK(facade.session().outputs().front().canvas_width == 1366);
-    CHECK(facade.session().outputs().front().canvas_height == 768);
+    CHECK(facade.library_show().session().outputs().front().canvas_width == 1366);
+    CHECK(facade.library_show().session().outputs().front().canvas_height == 768);
     // Its text theme was carried onto the new canvas, and the window says so.
     QTest::qWait(20);
     const QString fitted = QStringLiteral("3 themes were fitted to 1366 × 768");

@@ -27,7 +27,7 @@ WellPane {
         return -1
     }
     /// The screen the pictures show: the first.
-    readonly property var outputs: listPane.dialog.session ? listPane.dialog.session.outputs : null
+    readonly property var outputs: listPane.dialog.show ? listPane.dialog.show.outputs : null
     readonly property string outputName: listPane.outputs && listPane.outputs.names.length
                                          ? String(listPane.outputs.names[0]) : ""
 
@@ -37,7 +37,7 @@ WellPane {
     /// editor is open, so the chips, the order and the themes are all it
     /// follows.
     readonly property var looks: {
-        const themes = listPane.dialog.session ? listPane.dialog.session.themes : null
+        const themes = listPane.dialog.show ? listPane.dialog.show.themes : null
         // libraryRevision is read so an edited, renamed or deleted theme repaints.
         if (!themes || themes.libraryRevision < 0 || !listPane.outputName.length)
             return []

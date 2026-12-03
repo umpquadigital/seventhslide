@@ -1,18 +1,19 @@
 #pragma once
 
-// A picture from the session that changes many times a second, drawn
-// stretched to the item: the live video's frame, a live web page's. Each new
-// picture goes to the GPU once; the item's implicit size is the picture's, so
-// a parent can fit it by aspect.
+// A picture from a show that changes many times a second, drawn stretched to
+// the item: the live video's frame, a live web page's, a live source's. Each
+// new picture goes to the GPU once; the item's implicit size is the
+// picture's, so a parent can fit it by aspect.
 
-#include "session_bound_item.hpp"
+#include "frame_picture.hpp"
+#include "show_bound_item.hpp"
 
 #include <QtQml/qqmlregistration.h>
 #include <QImage>
 
 namespace seventhslide::app {
 
-class LiveFrameItem : public SessionBoundItem {
+class LiveFrameItem : public ShowBoundItem {
     Q_OBJECT
     QML_ANONYMOUS
 
@@ -22,14 +23,12 @@ public:
 protected:
     /// Show ``frame`` if it is a new picture (null: none, and no size).
     void show_frame(QImage frame);
-    [[nodiscard]] const QImage& frame() const noexcept { return frame_; }
+    [[nodiscard]] const QImage& frame() const noexcept { return picture_.image(); }
 
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData* data) override;
 
 private:
-    QImage frame_;
-    /// ``frame_`` is not on the GPU yet.
-    bool upload_ = false;
+    FramePicture picture_;
 };
 
 } // namespace seventhslide::app

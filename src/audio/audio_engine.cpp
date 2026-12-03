@@ -7,7 +7,10 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <mutex>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace seventhslide::audio {
 namespace {
@@ -57,13 +60,43 @@ struct AudioEngine::Impl {
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
 
+    /// One block of every show's mixer into ``listen``. On the clock's
+    /// thread, or a caller's with no clock running.
+    void mix(float* listen, std::size_t frames)
+    {
+        std::lock_guard lock(others_mu);
+        if (others.empty()) {
+            mixer.process(listen, frames);
+            return;
+        }
+        const std::size_t samples = frames * k_channels;
+        std::fill_n(listen, samples, 0.0f);
+        mixer.process_adding(listen, frames);
+        for (auto* other : others) {
+            other->process_adding(listen, frames);
+        }
+        for (std::size_t i = 0; i < samples; ++i) {
+            listen[i] = std::clamp(listen[i], -1.0f, 1.0f);
+        }
+    }
+
+    /// Swap in ``next`` as the other shows' mixers. The list is made and
+    /// freed off the block's lock, so a block never waits on an allocation.
+    /// The app's thread only.
+    void replace_others(std::vector<Mixer*> next)
+    {
+        std::unique_lock lock(others_mu);
+        std::swap(others, next);
+        lock.unlock();
+    }
+
     /// The device asks for ``frames``; the mixer makes whole blocks.
     void pull(float* out, std::size_t frames)
     {
         last_device_pull_ns = now_ns();
         while (frames > 0) {
             if (block_left == 0) {
-                mixer.process(block.data(), k_block_frames);
+                mix(block.data(), k_block_frames);
                 block_left = k_block_frames;
             }
             const std::size_t n = std::min(frames, block_left);
@@ -127,7 +160,7 @@ struct AudioEngine::Impl {
             while (!timer_stop) {
                 const auto quiet = now_ns() - last_device_pull_ns.load();
                 if (!device_ok || quiet > stall_ns.load()) {
-                    mixer.process(discard.data(), k_block_frames);
+                    mix(discard.data(), k_block_frames);
                 }
                 next += period;
                 // Asleep too long (a suspended laptop): carry on from now
@@ -154,6 +187,10 @@ struct AudioEngine::Impl {
     }
 
     Mixer& mixer;
+    /// The other shows' mixers. Changed only from the app's thread, under the
+    /// lock; a block holds it while it mixes them.
+    std::mutex others_mu;
+    std::vector<Mixer*> others;
     const Backend backend;
     bool context_tried = false;
     bool context_ok = false;
@@ -212,6 +249,24 @@ void AudioEngine::stop_device_for_tests()
     }
 }
 
+void AudioEngine::add_mixer(Mixer& mixer)
+{
+    // Only this thread changes the list, so it reads it without the lock.
+    auto next = impl_->others;
+    if (&mixer == &mixer_ || std::ranges::find(next, &mixer) != next.end()) {
+        return;
+    }
+    next.push_back(&mixer);
+    impl_->replace_others(std::move(next));
+}
+
+void AudioEngine::remove_mixer(Mixer& mixer)
+{
+    auto next = impl_->others;
+    std::erase(next, &mixer);
+    impl_->replace_others(std::move(next));
+}
+
 std::string AudioEngine::device_name() const
 {
     return impl_->name;
@@ -221,7 +276,7 @@ void AudioEngine::render(float* listen, std::size_t frames)
 {
     while (frames > 0) {
         const std::size_t n = std::min(frames, k_block_frames);
-        mixer_.process(listen, n);
+        impl_->mix(listen, n);
         listen += n * k_channels;
         frames -= n;
     }

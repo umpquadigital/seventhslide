@@ -18,6 +18,8 @@ Rectangle {
     id: bar
 
     required property SessionFacade session
+    /// The library show: the Live switch is its outputs'.
+    required property ShowConsole libraryShow
     required property DockLayout layout
     /// This computer's sync; null when it is off.
     property SyncController sync: null
@@ -222,14 +224,14 @@ Rectangle {
     BarButton {
         id: liveButton
         objectName: "liveButton"
-        readonly property bool liveOn: !!bar.session && bar.session.destinations.liveOn
+        readonly property bool liveOn: !!bar.libraryShow && bar.libraryShow.destinations.liveOn
         anchors.left: syncButton.visible ? syncButton.right : libraryButton.right
         anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 1
         enabled: !!bar.session && bar.session.ready
         onClicked: {
-            const destinations = bar.session.destinations
+            const destinations = bar.libraryShow.destinations
             if (!liveButton.liveOn)
                 destinations.setLiveOn(true)
             else if (destinations.liveOffStops())
@@ -260,7 +262,7 @@ Rectangle {
         objectName: "liveOffConfirm"
         title: qsTr("Turn Live off?")
         acceptLabel: qsTr("Turn Off")
-        onAccepted: bar.session.destinations.setLiveOn(false)
+        onAccepted: bar.libraryShow.destinations.setLiveOn(false)
     }
 
     // Text showing in something other than its font. Opens Settings › Fonts,

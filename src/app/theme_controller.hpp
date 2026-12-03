@@ -39,6 +39,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -69,11 +70,13 @@ class ThemeController : public QObject {
 
 public:
     /// The themes of ``session``'s outputs, kept through ``setup``. Their
-    /// files are under ``library``'s media folder.
+    /// files are under ``library``'s media folder. The show's id,
+    /// ``show_id``, names it in the pictures' URLs it makes.
     ThemeController(session::Session& session,
                     IShowSetup& setup,
                     OpenLibrary& library,
                     PreviewResources& previews,
+                    QString show_id,
                     QObject* parent = nullptr);
 
     /// A designer whose draft elements are folded into a theme before it is
@@ -198,9 +201,10 @@ public:
     /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>[&c=<ctx>]``: text
     /// theme ``theme`` of ``kind`` on background theme ``bg``, as the output
     /// shows the pair (either "" for none: the stock design, the default
-    /// fill). Gallery thumbs and looks are LRU-cached; ``draft`` / ``grid``
-    /// are never cached. Text-theme thumbs isolate typography on a
-    /// checkerboard; a look has none.
+    /// fill); each for an output of this controller's show (the provider
+    /// finds the show by the URL's ``show``). Gallery thumbs and looks are
+    /// LRU-cached; ``draft`` / ``grid`` are never cached. Text-theme thumbs
+    /// isolate typography on a checkerboard; a look has none.
     [[nodiscard]] QImage render_preview(const QString& id, const QSize& size) const;
     /// ``render_preview``, prepared here and painted by whoever finishes it
     /// (see preview_job.hpp). GUI thread.
@@ -217,7 +221,7 @@ public:
     /// Drops the cached thumbs and bumps ``libraryRevision``.
     void library_changed();
     /// Forget cached thumbs without announcing a change (the library closed).
-    void clear_previews() { preview_cache_.clear(); }
+    void clear_previews() { preview_cache_->clear(); }
     /// Stop every background copy: the library they were for is closing.
     /// Each upload still reports, as stopped.
     void cancel_asset_copies() { asset_copier_.cancel_all(); }
@@ -283,6 +287,7 @@ private:
     IShowSetup& setup_;
     OpenLibrary& library_;
     PreviewResources& previews_;
+    const QString show_id_;
     std::function<bool(const std::string& path)> on_its_way_;
     void apply_designer_elements(nlohmann::json& style) const;
 
@@ -295,7 +300,9 @@ private:
     /// own refresh and the editor's after it) builds nothing.
     nlohmann::json draft_inputs_;
     /// Rendered gallery thumbs by key; cleared whenever a theme changes.
-    mutable ImageLruCache preview_cache_{128};
+    /// Shared with the preview jobs in flight, which finish on Qt's image
+    /// thread and may outlive the controller (a show closed meanwhile).
+    std::shared_ptr<ImageLruCache> preview_cache_ = std::make_shared<ImageLruCache>(128);
     qint64 last_upload_id_ = 0;
     /// Draft uploads still copying whose file is not to be kept.
     std::set<qint64> dropped_drafts_;

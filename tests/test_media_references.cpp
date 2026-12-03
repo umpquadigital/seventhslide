@@ -408,7 +408,7 @@ TEST_CASE("Deleting a video folder refuses while a service uses one of its video
 
     const auto sid = facade.library()->createService(QStringLiteral("S"));
     REQUIRE(sid > 0);
-    REQUIRE(facade.rundown()->addVideo(QStringLiteral("used.mp4")));
+    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("used.mp4")));
 
     const auto refused = facade.media()->library(MediaKindQml::Video)->deleteFolder(folder);
     REQUIRE_FALSE(refused.isEmpty());
@@ -418,11 +418,11 @@ TEST_CASE("Deleting a video folder refuses while a service uses one of its video
     REQUIRE(std::filesystem::exists(root / "videos" / "spare.mp4"));
 
     // Once the rundown no longer uses it, the folder and its files go.
-    const auto item_id = facade.rundown()->items()
-                             ->data(facade.rundown()->items()->index(0),
+    const auto item_id = facade.library_show().rundown()->items()
+                             ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
-    REQUIRE(facade.rundown()->remove_item(item_id));
+    REQUIRE(facade.library_show().rundown()->remove_item(item_id));
     REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteFolder(folder).isEmpty());
     REQUIRE(media->folders(MediaKind::Video).list().empty());
     REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "used.mp4"));

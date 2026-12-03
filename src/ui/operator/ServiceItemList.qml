@@ -24,7 +24,7 @@ ListView {
         anchors.fill: parent
         anchors.margins: 6
         clip: true
-        model: itemList.panel.session ? itemList.panel.session.rundown.items : null
+        model: itemList.panel.show ? itemList.panel.show.rundown.items : null
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
         interactive: !itemList.panel.itemSelection.marqueeActive && !itemList.dragActive
@@ -391,7 +391,7 @@ ListView {
                     }
                     onDoubleClicked: function (mouse) {
                         itemList.panel.itemSelection.selectOnly(row.itemId)
-                        itemList.panel.session.live.selectServiceItem(
+                        itemList.panel.show.live.selectServiceItem(
                             row.itemIndex, !!(mouse.modifiers & Qt.ShiftModifier))
                     }
                 }
@@ -416,9 +416,9 @@ ListView {
                         height: 28
                         color: {
                             const live = row.selected
-                                    && itemList.panel.session
-                                    && itemList.panel.session.program.imageMode
-                                    && itemList.panel.session.program.lineCursor === nested.index
+                                    && itemList.panel.show
+                                    && itemList.panel.show.program.imageMode
+                                    && itemList.panel.show.program.lineCursor === nested.index
                             if (live)
                                 return nestedHover.containsMouse ? Style.lineLiveHover : Style.lineLive
                             return nestedHover.containsMouse ? Style.chipBg : Style.thumbWell
@@ -481,7 +481,7 @@ ListView {
                             }
                             onDoubleClicked: function (mouse) {
                                 itemList.panel.itemSelection.selectOnly(row.itemId)
-                                itemList.panel.session.live.selectServiceItemAtImage(
+                                itemList.panel.show.live.selectServiceItemAtImage(
                                     row.itemIndex, nested.index,
                                     !!(mouse.modifiers & Qt.ShiftModifier))
                             }

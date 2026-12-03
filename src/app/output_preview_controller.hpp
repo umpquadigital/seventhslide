@@ -42,13 +42,16 @@ class OutputPreviewController : public QObject {
     Q_PROPERTY(qreal slideAspect READ slideAspect NOTIFY slideAspectChanged)
 
 public:
+    /// The previews of show ``show_id``'s ``session``: its id names it in
+    /// every URL here, so the image provider asks that show.
     OutputPreviewController(const session::Session& session,
                             const PlaybackController& playback,
                             const OpenLibrary& library,
                             PreviewResources& previews,
+                            QString show_id,
                             QObject* parent = nullptr);
 
-    /// ``image://outputpreview/<primary output id>?slide=N&side=S&r=build&p=pictures``:
+    /// ``image://outputpreview/<primary output id>?slide=N&side=S&r=build&p=pictures&show=ID``:
     /// slide ``slide_index`` of the side ``view`` shows, for a well's gallery.
     /// ``revision`` (``MediaController::filesRevision``) is only there for a
     /// binding to follow.
@@ -106,6 +109,7 @@ private:
     const PlaybackController& playback_;
     const OpenLibrary& library_;
     PreviewResources& previews_;
+    const QString show_id_;
     render::OutputWindowHost* host_ = nullptr;
     const WebSources* web_sources_ = nullptr;
     const LiveSources* live_sources_ = nullptr;

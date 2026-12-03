@@ -124,6 +124,12 @@ QVariantMap DestinationsController::add(const QString& output_id, const QString&
         out.insert(QStringLiteral("error"), outputs_not_running());
         return out;
     }
+    if (host_->preview_only()) {
+        out.insert(QStringLiteral("error"),
+                   tr("This show's outputs are previewed here only: they paint to no screen "
+                      "or device."));
+        return out;
+    }
     const auto* oc = find_output(output_id);
     if (oc == nullptr) {
         out.insert(QStringLiteral("error"), refusal::output_gone());

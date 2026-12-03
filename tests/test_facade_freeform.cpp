@@ -27,7 +27,7 @@ TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    auto doc = seventhslide::freeform::make_document("Hello Ann", {facade.session().primary_output()->id});
+    auto doc = seventhslide::freeform::make_document("Hello Ann", {facade.library_show().session().primary_output()->id});
     seventhslide::freeform::Object box;
     box.type = seventhslide::freeform::ObjectType::Text;
     box.x = 10;
@@ -45,17 +45,17 @@ TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
     const auto freeform_id = facade.freeform_repo()->create_item(item);
     facade.refresh_library();
 
-    REQUIRE(facade.live()->playFreeform(static_cast<qint64>(freeform_id)));
-    REQUIRE(facade.live()->mode() == QStringLiteral("freeform"));
-    REQUIRE(facade.live()->current_title().contains(QStringLiteral("Hello")));
+    REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(freeform_id)));
+    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("freeform"));
+    REQUIRE(facade.library_show().live()->current_title().contains(QStringLiteral("Hello")));
 
-    const auto frames = facade.session().scene_frames();
+    const auto frames = facade.library_show().session().scene_frames();
     REQUIRE_FALSE(frames.empty());
     REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Freeform);
     REQUIRE(frames[0].overlay.empty());
     REQUIRE_FALSE(frames[0].objects.empty());
     REQUIRE(seventhslide::model::plain_text(frames[0].objects[0].text->lines[0]) == "On Screen");
-    REQUIRE(facade.program()->freeformGallery());
+    REQUIRE(facade.library_show().program()->freeformGallery());
 }
 
 TEST_CASE("SessionFacade says why a Freeform item from another version will not open", "[app][freeform]")
@@ -65,7 +65,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto document = seventhslide::freeform::make_document("Newer", {facade.session().primary_output()->id})
+    auto document = seventhslide::freeform::make_document("Newer", {facade.library_show().session().primary_output()->id})
                         .to_json();
     document["schema_version"] = seventhslide::freeform::k_schema_version + 1;
     seventhslide::model::FreeformItem item;
@@ -74,7 +74,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
     const auto id = static_cast<qint64>(facade.freeform_repo()->create_item(item));
 
     QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
-    CHECK_FALSE(facade.live()->playFreeform(id));
+    CHECK_FALSE(facade.library_show().live()->playFreeform(id));
     CHECK_FALSE(facade.slideEdit()->openFreeform(id));
     REQUIRE(errors.size() == 2);
     for (const auto& error : errors) {
@@ -121,10 +121,10 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
 
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.rundown()->addFreeform(dup));
-    REQUIRE(facade.rundown()->items()->rowCount() == 1);
-    REQUIRE(facade.rundown()->items()
-                ->data(facade.rundown()->items()->index(0),
+    REQUIRE(facade.library_show().rundown()->addFreeform(dup));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
+    REQUIRE(facade.library_show().rundown()->items()
+                ->data(facade.library_show().rundown()->items()->index(0),
                        seventhslide::app::ServiceItemModel::ItemTypeRole)
                 .toString()
             == QStringLiteral("freeform"));
@@ -137,38 +137,38 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     using seventhslide::model::FreeformItem;
     // The fixture's decks are keyed by fixture ids; bind them to this
     // library's outputs.
-    j["decks"][0]["output"] = facade.session().primary_output()->id;
+    j["decks"][0]["output"] = facade.library_show().session().primary_output()->id;
     FreeformItem item;
     item.name = "Welcome";
     item.document = j;
     const auto fid = facade.freeform_repo()->create_item(item);
-    REQUIRE(facade.live()->playFreeform(static_cast<qint64>(fid)));
-    REQUIRE(facade.program()->freeformGallery());
-    REQUIRE(facade.program()->totalLines() == 3);
-    REQUIRE(facade.program()->lines()->rowCount() == 3);
-    REQUIRE(facade.program()->jumpToLine(2));
-    REQUIRE(facade.program()->lineCursor() == 2);
-    const auto thumb = facade.outputPreviews()->slideThumbUrl(facade.program(), 2);
+    REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(fid)));
+    REQUIRE(facade.library_show().program()->freeformGallery());
+    REQUIRE(facade.library_show().program()->totalLines() == 3);
+    REQUIRE(facade.library_show().program()->lines()->rowCount() == 3);
+    REQUIRE(facade.library_show().program()->jumpToLine(2));
+    REQUIRE(facade.library_show().program()->lineCursor() == 2);
+    const auto thumb = facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 2);
     REQUIRE(thumb.contains(QStringLiteral("slide=2")));
     // What is live names no side; its slide is drawn from the Program.
     CHECK_FALSE(thumb.contains(QStringLiteral("side=")));
-    const auto out = facade.session().primary_output()->id;
-    const auto at = facade.session().scene_frame_at({facade.session().focused_stack_id()}, out, 2);
+    const auto out = facade.library_show().session().primary_output()->id;
+    const auto at = facade.library_show().session().scene_frame_at({facade.library_show().session().focused_stack_id()}, out, 2);
     REQUIRE(at.has_value());
     REQUIRE_FALSE(at->objects.empty());
     REQUIRE(seventhslide::model::plain_text(at->objects[0].text->lines[0]) == "Main only — slot 3");
-    CHECK_FALSE(facade.outputPreviews()
+    CHECK_FALSE(facade.library_show().outputPreviews()
                     ->render_output_preview(QString::fromStdString(out), QSize(160, 90), 2)
                     .isNull());
 
     // A Preview's slide says so in its address, and is drawn from the
     // Preview: nothing, while the stack has none.
     using seventhslide::session::StackSide;
-    seventhslide::app::SideView preview(facade.session(), StackSide::Preview);
-    const auto cued = facade.outputPreviews()->slideThumbUrl(&preview, 2);
+    seventhslide::app::SideView preview(facade.library_show().session(), StackSide::Preview);
+    const auto cued = facade.library_show().outputPreviews()->slideThumbUrl(&preview, 2);
     CHECK(cued.contains(QStringLiteral("slide=2")));
     CHECK(cued.contains(QStringLiteral("side=preview")));
-    CHECK(facade.outputPreviews()
+    CHECK(facade.library_show().outputPreviews()
               ->render_output_preview(QString::fromStdString(out), QSize(160, 90), 2,
                                       StackSide::Preview)
               .isNull());
@@ -265,8 +265,8 @@ TEST_CASE("SessionFacade Freeform browser folders search and service expand", "[
     facade.freeformLibrary()->setSearch(QString());
 
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.rundown()->addFreeformFolder(folder));
-    REQUIRE(facade.rundown()->items()->rowCount() == 1);
+    REQUIRE(facade.library_show().rundown()->addFreeformFolder(folder));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
 
     REQUIRE(facade.freeformLibrary()->deleteFolder(folder).isEmpty());
     REQUIRE_FALSE(facade.freeform_repo()->get_item(static_cast<std::int64_t>(nested)));
@@ -321,14 +321,14 @@ TEST_CASE("Saving a different Freeform leaves the live one on air", "[app][freef
     const auto live_id = add_library_freeform(facade, "On Air", 1);
     const auto edited_id = add_library_freeform(facade, "Draft", 1);
 
-    REQUIRE(facade.live()->playFreeform(live_id));
+    REQUIRE(facade.library_show().live()->playFreeform(live_id));
     REQUIRE(facade.slideEdit()->openFreeform(edited_id));
     REQUIRE(facade.slideEdit()->setName(QStringLiteral("Draft v2")).isEmpty());
     REQUIRE(facade.slideEdit()->save().isEmpty());
 
-    REQUIRE(facade.session().focused_stack().program.freeform().name == "On Air");
-    REQUIRE(facade.session().focused_stack().program.freeform().library_id == live_id);
-    REQUIRE(facade.live()->current_title() == QStringLiteral("On Air"));
+    REQUIRE(facade.library_show().session().focused_stack().program.freeform().name == "On Air");
+    REQUIRE(facade.library_show().session().focused_stack().program.freeform().library_id == live_id);
+    REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("On Air"));
 }
 
 TEST_CASE("Saving the live Freeform updates it in place and keeps the slide", "[app][freeform]")
@@ -338,18 +338,18 @@ TEST_CASE("Saving the live Freeform updates it in place and keeps the slide", "[
     REQUIRE(facade.open_memory_database());
     const auto id = add_library_freeform(facade, "Welcome", 3);
 
-    REQUIRE(facade.live()->playFreeform(id));
-    REQUIRE(facade.program()->nextSlide());
-    const int cursor = facade.program()->lineCursor();
+    REQUIRE(facade.library_show().live()->playFreeform(id));
+    REQUIRE(facade.library_show().program()->nextSlide());
+    const int cursor = facade.library_show().program()->lineCursor();
     REQUIRE(cursor == 1);
 
     REQUIRE(facade.slideEdit()->openFreeform(id));
     REQUIRE(facade.slideEdit()->setName(QStringLiteral("Welcome v2")).isEmpty());
     REQUIRE(facade.slideEdit()->save().isEmpty());
 
-    REQUIRE(facade.session().focused_stack().program.freeform().name == "Welcome v2");
-    REQUIRE(facade.live()->current_title() == QStringLiteral("Welcome v2"));
-    REQUIRE(facade.program()->lineCursor() == cursor);
+    REQUIRE(facade.library_show().session().focused_stack().program.freeform().name == "Welcome v2");
+    REQUIRE(facade.library_show().live()->current_title() == QStringLiteral("Welcome v2"));
+    REQUIRE(facade.library_show().program()->lineCursor() == cursor);
 }
 
 TEST_CASE("Saving a library Freeform does not touch a rundown copy of it", "[app][freeform]")
@@ -360,17 +360,17 @@ TEST_CASE("Saving a library Freeform does not touch a rundown copy of it", "[app
     const auto id = add_library_freeform(facade, "Announcements", 1);
 
     const auto service_id = facade.service_repo()->create_service("Sunday");
-    REQUIRE(facade.rundown()->openService(static_cast<qint64>(service_id)));
-    REQUIRE(facade.rundown()->addFreeform(id));
-    REQUIRE(facade.live()->selectServiceItem(0));
-    REQUIRE(facade.live()->service_item_index() == 0);
+    REQUIRE(facade.library_show().rundown()->openService(static_cast<qint64>(service_id)));
+    REQUIRE(facade.library_show().rundown()->addFreeform(id));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->service_item_index() == 0);
 
     REQUIRE(facade.slideEdit()->openFreeform(id));
     REQUIRE(facade.slideEdit()->setName(QStringLiteral("Changed")).isEmpty());
     REQUIRE(facade.slideEdit()->save().isEmpty());
 
-    REQUIRE(facade.live()->service_item_index() == 0);
-    REQUIRE(facade.session().focused_stack().program.freeform().name == "Announcements");
+    REQUIRE(facade.library_show().live()->service_item_index() == 0);
+    REQUIRE(facade.library_show().session().focused_stack().program.freeform().name == "Announcements");
 }
 
 TEST_CASE("Freeform editor clipboard is reachable from the editor's shortcuts", "[app][freeform][clipboard]")
@@ -411,8 +411,8 @@ struct StoreEditor {
     {
         REQUIRE(facade.open_memory_database());
         facade.set_outputs(std::move(outputs));
-        edit = std::make_unique<seventhslide::app::SlideEditSession>(facade.session(), facade.previews(),
-                                                                     host, *facade.themes());
+        edit = std::make_unique<seventhslide::app::SlideEditSession>(facade.library_show().session(), facade.previews(),
+                                                                     host, *facade.library_show().themes());
     }
 };
 
@@ -524,7 +524,7 @@ TEST_CASE("Freeform editor offers only the outputs that are on", "[app][freeform
     lobby.id = "out-lobby";
     lobby.name = "Lobby";
     StoreEditor w({make_main(), stage, lobby});
-    REQUIRE(w.facade.session().set_output_on("out-stage", false));
+    REQUIRE(w.facade.library_show().session().set_output_on("out-stage", false));
     auto& edit = *w.edit;
     auto& host = w.host;
 
@@ -800,14 +800,14 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
         REQUIRE(first.contains(QStringLiteral("&t=")));
 
         // Nothing else touches the browser: the edit alone moves the tile on.
-        REQUIRE_FALSE(facade.themes()
+        REQUIRE_FALSE(facade.library_show().themes()
                           ->create(QStringLiteral("Main"), QStringLiteral("song"),
                                    QStringLiteral("Stage"))
                           .contains(QStringLiteral("error")));
         const auto themed = freeform_tile_url(facade, QStringLiteral("Card"));
         CHECK(themed != first);
 
-        REQUIRE(facade.outputSettings()
+        REQUIRE(facade.library_show().outputSettings()
                     ->updateOutputSettings(QStringLiteral("Main"),
                                            {{QStringLiteral("canvasWidth"), 1080},
                                             {QStringLiteral("canvasHeight"), 1920}})
@@ -854,7 +854,7 @@ TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[
     REQUIRE(tile.width() == 160);
     REQUIRE(tile.height() == 90);
 
-    REQUIRE(facade.outputSettings()->updateOutputSettings(QStringLiteral("Main"),
+    REQUIRE(facade.library_show().outputSettings()->updateOutputSettings(QStringLiteral("Main"),
                                         {{QStringLiteral("canvasWidth"), 1080},
                                          {QStringLiteral("canvasHeight"), 1920}})
                 .value(QStringLiteral("name"))
@@ -937,17 +937,17 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     const auto before = freeform_tile_url(facade, QStringLiteral("Card"));
     const auto without = centre();
     CHECK_FALSE(fresh(before));
-    const auto slide_before = facade.outputPreviews()->slideThumbUrl(facade.program(), 0);
+    const auto slide_before = facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0);
 
     // Another picture arriving: nothing drawn without it, nothing asked for again.
     std::filesystem::create_directories(tmp.path / "images");
     const auto themes_before = facade.previews().theme_revision();
-    const auto previews_before = facade.preview_revision();
+    const auto previews_before = facade.library_show().preview_revision();
     facade.media_arrived({"images/other.png"});
     CHECK(freeform_tile_url(facade, QStringLiteral("Card")) == before);
-    CHECK(facade.outputPreviews()->slideThumbUrl(facade.program(), 0) == slide_before);
+    CHECK(facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0) == slide_before);
     CHECK(facade.previews().theme_revision() == themes_before);
-    CHECK(facade.preview_revision() == previews_before);
+    CHECK(facade.library_show().preview_revision() == previews_before);
 
     QImage red(64, 36, QImage::Format_RGB32);
     red.fill(Qt::red);
@@ -959,8 +959,8 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     CHECK(after != before);
     // So is the controller's slide thumbnail, drawn as the outputs draw, and
     // every preview of what is shown.
-    CHECK(facade.outputPreviews()->slideThumbUrl(facade.program(), 0) != slide_before);
-    CHECK(facade.preview_revision() != previews_before);
+    CHECK(facade.library_show().outputPreviews()->slideThumbUrl(facade.library_show().program(), 0) != slide_before);
+    CHECK(facade.library_show().preview_revision() != previews_before);
     const auto with = centre();
     CHECK(with != without);
     CHECK(with.red() > 200);
@@ -1054,9 +1054,9 @@ TEST_CASE("SessionFacade Freeform controller labels use cue verse codes", "[app]
     REQUIRE(cues->insert(QStringLiteral("A bulwark never failing")).isEmpty());
     REQUIRE(cues->setVerse(QStringLiteral("Chorus"), 2).isEmpty());
     REQUIRE(facade.slideEdit()->save().isEmpty());
-    REQUIRE(facade.live()->playFreeform(id));
-    REQUIRE(facade.session().focused_stack().program.freeform().document.line_control);
-    auto* map = facade.program()->lines();
+    REQUIRE(facade.library_show().live()->playFreeform(id));
+    REQUIRE(facade.library_show().session().focused_stack().program.freeform().document.line_control);
+    auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() == 2);
     REQUIRE(map->data(map->index(0), seventhslide::app::LineMapModel::LabelRole).toString()
             == QStringLiteral("v1"));
@@ -1084,13 +1084,13 @@ TEST_CASE("SessionFacade Freeform line-control uses line list", "[app][freeform]
     item.name = "Fortress";
     item.document = j;
     const auto fid = facade.freeform_repo()->create_item(item);
-    REQUIRE(facade.live()->playFreeform(static_cast<qint64>(fid)));
-    REQUIRE_FALSE(facade.program()->freeformGallery());
-    REQUIRE(facade.session().focused_stack().program.freeform().document.line_control);
-    REQUIRE(facade.program()->totalLines() == 8);
-    REQUIRE(facade.program()->lines()->rowCount() == 8);
-    REQUIRE(facade.program()->jumpToLine(4));
-    REQUIRE(facade.program()->lineCursor() == 4);
+    REQUIRE(facade.library_show().live()->playFreeform(static_cast<qint64>(fid)));
+    REQUIRE_FALSE(facade.library_show().program()->freeformGallery());
+    REQUIRE(facade.library_show().session().focused_stack().program.freeform().document.line_control);
+    REQUIRE(facade.library_show().program()->totalLines() == 8);
+    REQUIRE(facade.library_show().program()->lines()->rowCount() == 8);
+    REQUIRE(facade.library_show().program()->jumpToLine(4));
+    REQUIRE(facade.library_show().program()->lineCursor() == 4);
 }
 
 TEST_CASE("SessionFacade Freeform editor cue map and sorter", "[app][freeform]")
@@ -1140,8 +1140,8 @@ TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_main()});
-    facade.live()->play_song(demo_song());
-    const auto live_title = facade.live()->current_title();
+    facade.library_show().live()->play_song(demo_song());
+    const auto live_title = facade.library_show().live()->current_title();
     Song lib;
     lib.title = "Library Hymn";
     lib.lyrics = "[V1]\nBe thou my vision\nO Lord of my heart";
@@ -1152,8 +1152,8 @@ TEST_CASE("SessionFacade saveSongAsFreeform leaves the live song alone", "[app][
     REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
     const auto id = result.value(QStringLiteral("id")).toLongLong();
     REQUIRE(id >= 0);
-    REQUIRE(facade.live()->current_title() == live_title);
-    REQUIRE(facade.live()->mode() == QStringLiteral("song"));
+    REQUIRE(facade.library_show().live()->current_title() == live_title);
+    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("song"));
     REQUIRE_FALSE(facade.slideEdit()->active());
     REQUIRE(facade.slideEdit()->openFreeform(id));
     REQUIRE(facade.slideEdit()->cues()->lineControl());
@@ -1232,15 +1232,15 @@ TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on
     const auto path = "fonts/" + added.faces.front().filename;
     std::filesystem::remove(facade.media_root() / path);
     facade.fonts()->library_fonts_changed();
-    const auto tid = facade.themes()
+    const auto tid = facade.library_show().themes()
                          ->create(QStringLiteral("Main"), QStringLiteral("bible"), QStringLiteral("Fonty"))
                          .value(QStringLiteral("id"))
                          .toString();
     REQUIRE_FALSE(tid.isEmpty());
-    REQUIRE(facade.themes()
+    REQUIRE(facade.library_show().themes()
                 ->setDefault(QStringLiteral("Main"), QStringLiteral("bible"), QStringLiteral("theme"), tid)
                 .isEmpty());
-    auto outputs = facade.session().outputs();
+    auto outputs = facade.library_show().session().outputs();
     REQUIRE_FALSE(outputs.empty());
     REQUIRE_FALSE(outputs.front().bible_themes.empty());
     for (auto& theme : outputs.front().bible_themes) {
@@ -1319,8 +1319,8 @@ TEST_CASE("An output switched off still gets its deck in a song saved as Freefor
     facade.set_outputs({make_main(), stage});
     const auto shown = saved_deck_slides();
     REQUIRE_FALSE(shown.empty());
-    REQUIRE(facade.outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
-    REQUIRE_FALSE(facade.session().output_is_on("out-stage"));
+    REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+    REQUIRE_FALSE(facade.library_show().session().output_is_on("out-stage"));
     REQUIRE(saved_deck_slides() == shown);
 }
 
@@ -1330,8 +1330,8 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     facade.set_outputs({make_main()});
-    facade.live()->play_song(demo_song());
-    const auto live_title = facade.live()->current_title();
+    facade.library_show().live()->play_song(demo_song());
+    const auto live_title = facade.library_show().live()->current_title();
 
     using seventhslide::model::BibleVerse;
     std::vector<BibleVerse> verses{
@@ -1347,8 +1347,8 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
     REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());
     const auto id = result.value(QStringLiteral("id")).toLongLong();
     REQUIRE(id >= 0);
-    REQUIRE(facade.live()->current_title() == live_title);
-    REQUIRE(facade.live()->mode() == QStringLiteral("song"));
+    REQUIRE(facade.library_show().live()->current_title() == live_title);
+    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("song"));
     REQUIRE_FALSE(facade.slideEdit()->active());
     REQUIRE(facade.slideEdit()->openFreeform(id));
     REQUIRE(facade.slideEdit()->cues()->lineControl());
@@ -1371,7 +1371,7 @@ TEST_CASE("A stored Freeform that cannot be read is refused, not overwritten", "
 
     REQUIRE_FALSE(facade.slideEdit()->openFreeform(id));
     REQUIRE_FALSE(facade.slideEdit()->active());
-    REQUIRE_FALSE(facade.live()->playFreeform(id));
+    REQUIRE_FALSE(facade.library_show().live()->playFreeform(id));
     REQUIRE(facade.freeform_repo()->get_item(id)->document == foreign);
 }
 
@@ -1381,7 +1381,7 @@ TEST_CASE("The Freeform canvas leaves the room a linked box keeps between its li
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto doc = seventhslide::freeform::make_document("Gaps", {facade.session().primary_output()->id});
+    auto doc = seventhslide::freeform::make_document("Gaps", {facade.library_show().session().primary_output()->id});
     doc.line_control = true;
     doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "Verse one"},
                 seventhslide::freeform::Cue{.id = "c2", .text = "Verse two"}};

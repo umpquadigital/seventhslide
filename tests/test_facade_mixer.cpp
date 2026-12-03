@@ -31,12 +31,12 @@ namespace {
 
 std::string first_output(SessionFacade& facade)
 {
-    return facade.session().outputs().front().id;
+    return facade.library_show().session().outputs().front().id;
 }
 
 ChannelMix engine_strip(SessionFacade& facade, audio::StripKind kind, const std::string& id)
 {
-    return facade.mixer()->engine().mixer().strip(kind, id);
+    return facade.library_show().mixer()->mixer().strip(kind, id);
 }
 
 /// What the tab shows for ``id``: {gainDb, muted, listen}.
@@ -56,7 +56,7 @@ ChannelMix model_strip(const MixerChannelModel& model, const std::string& id)
 
 QString new_stack_id(SessionFacade& facade)
 {
-    return facade.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    return facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
 }
 
 }  // namespace
@@ -70,7 +70,7 @@ TEST_CASE("A new library's first output Listens, and what is left is kept",
     {
         SessionFacade facade;
         REQUIRE(facade.init_libraries(tmp.path));
-        auto& mixer = *facade.mixer();
+        auto& mixer = *facade.library_show().mixer();
         main_output = first_output(facade);
 
         // Main's output plays on this computer; nothing else does.
@@ -108,7 +108,7 @@ TEST_CASE("A new library's first output Listens, and what is left is kept",
     REQUIRE(engine_strip(restarted, audio::StripKind::Output, main_output) == ChannelMix{});
     REQUIRE(engine_strip(restarted, audio::StripKind::Stack, "main")
             == ChannelMix{-9.0, true, false});
-    REQUIRE(model_strip(*restarted.mixer()->stacks(), "main") == ChannelMix{-9.0, true, false});
+    REQUIRE(model_strip(*restarted.library_show().mixer()->stacks(), "main") == ChannelMix{-9.0, true, false});
 }
 
 TEST_CASE("Each library keeps its own Audio Mixer", "[app][audio][libraries]")
@@ -117,7 +117,7 @@ TEST_CASE("Each library keeps its own Audio Mixer", "[app][audio][libraries]")
     const seventhslide::test::TempDir tmp;
     SessionFacade facade;
     REQUIRE(facade.init_libraries(tmp.path));
-    auto& mixer = *facade.mixer();
+    auto& mixer = *facade.library_show().mixer();
     const auto sunday_output = first_output(facade);
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), -20.0).isEmpty());
     REQUIRE(mixer.setMuted(QStringLiteral("output"), QString::fromStdString(sunday_output), true)
@@ -158,23 +158,23 @@ TEST_CASE("A deleted stack or output loses its Audio Mixer strip", "[app][audio]
     const seventhslide::test::TempDir tmp;
     SessionFacade facade;
     REQUIRE(facade.init_libraries(tmp.path));
-    auto& mixer = *facade.mixer();
+    auto& mixer = *facade.library_show().mixer();
 
     // A stack added gets a strip at the defaults, in the stacks' order.
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     const auto lobby = new_stack_id(facade);
     REQUIRE(mixer.stacks()->rows().back().id == lobby.toStdString());
     REQUIRE(mixer.stacks()->rows().back().name == QStringLiteral("Lobby"));
     REQUIRE(model_strip(*mixer.stacks(), lobby.toStdString()) == ChannelMix{});
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), lobby, -30.0).isEmpty());
     // A rename shows in the tab and keeps the level.
-    REQUIRE(facade.stacks()->renameStack(lobby, QStringLiteral("Foyer")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->renameStack(lobby, QStringLiteral("Foyer")).isEmpty());
     REQUIRE(mixer.stacks()->rows().back().name == QStringLiteral("Foyer"));
     REQUIRE(model_strip(*mixer.stacks(), lobby.toStdString()).gain_db == -30.0);
 
-    const auto created = facade.outputSettings()->createOutput(QStringLiteral("Stream"));
+    const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stream"));
     REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
-    const auto stream = facade.session().outputs().back().id;
+    const auto stream = facade.library_show().session().outputs().back().id;
     REQUIRE(mixer.outputs()->contains(stream));
     REQUIRE(mixer.setGainDb(QStringLiteral("output"), QString::fromStdString(stream), -3.0)
                 .isEmpty());
@@ -183,8 +183,8 @@ TEST_CASE("A deleted stack or output loses its Audio Mixer strip", "[app][audio]
     REQUIRE(store.load("default")->stacks.contains(lobby.toStdString()));
     REQUIRE(store.load("default")->outputs.contains(stream));
 
-    REQUIRE(facade.stacks()->removeStack(lobby).isEmpty());
-    REQUIRE(facade.outputSettings()->deleteOutput(created.value(QStringLiteral("name")).toString()).isEmpty());
+    REQUIRE(facade.library_show().stacks()->removeStack(lobby).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->deleteOutput(created.value(QStringLiteral("name")).toString()).isEmpty());
     REQUIRE_FALSE(mixer.stacks()->contains(lobby.toStdString()));
     REQUIRE_FALSE(mixer.outputs()->contains(stream));
     REQUIRE_FALSE(mixer.library_mix().stacks.contains(lobby.toStdString()));
@@ -205,14 +205,14 @@ TEST_CASE("An output switched off has no Audio Mixer strip, and keeps its level"
     {
         SessionFacade facade;
         REQUIRE(facade.init_libraries(tmp.path));
-        auto& mixer = *facade.mixer();
-        REQUIRE(facade.outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
-        stage = facade.session().outputs().back().id;
+        auto& mixer = *facade.library_show().mixer();
+        REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+        stage = facade.library_show().session().outputs().back().id;
         REQUIRE(mixer.setGainDb(QStringLiteral("output"), QString::fromStdString(stage), -12.0)
                     .isEmpty());
 
         // Off: no strip, and no sound routed to it.
-        REQUIRE(facade.outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+        REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
         CHECK_FALSE(mixer.outputs()->contains(stage));
         CHECK(mixer.outputs()->contains(first_output(facade)));
         CHECK(mixer.library_mix().outputs.contains(stage));
@@ -222,9 +222,9 @@ TEST_CASE("An output switched off has no Audio Mixer strip, and keeps its level"
     // Still off after a restart; on again, its strip has its level.
     SessionFacade restarted;
     REQUIRE(restarted.init_libraries(tmp.path));
-    auto& mixer = *restarted.mixer();
+    auto& mixer = *restarted.library_show().mixer();
     CHECK_FALSE(mixer.outputs()->contains(stage));
-    REQUIRE(restarted.outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
+    REQUIRE(restarted.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), true).isEmpty());
     REQUIRE(mixer.outputs()->contains(stage));
     CHECK(model_strip(*mixer.outputs(), stage).gain_db == -12.0);
     CHECK(engine_strip(restarted, audio::StripKind::Output, stage).gain_db == -12.0);
@@ -235,7 +235,7 @@ TEST_CASE("The Audio Mixer's entry points say what they refuse", "[app][audio]")
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto& mixer = *facade.mixer();
+    auto& mixer = *facade.library_show().mixer();
 
     REQUIRE_FALSE(mixer.setGainDb(QStringLiteral("bus"), QStringLiteral("main"), -6.0).isEmpty());
     REQUIRE_FALSE(mixer.setMuted(QStringLiteral("stack"), QStringLiteral("nope"), true).isEmpty());
@@ -282,11 +282,11 @@ TEST_CASE("The facade's destinations send their output's mix", "[app][audio][ndi
     const QString ndi = host.add_destination(main_output, QStringLiteral("ndi"));
     REQUIRE_FALSE(ndi.isEmpty());
     REQUIRE(host.set_destination_ndi_name(ndi, QStringLiteral("SeventhSlide FacadeAudioTest")));
-    REQUIRE(facade.destinations()->setEnabled(ndi, true).isEmpty());
+    REQUIRE(facade.library_show().destinations()->setEnabled(ndi, true).isEmpty());
     CHECK(host.outputs_sending_audio() == QStringList{main_output});
-    REQUIRE(facade.destinations()->setAudio(ndi, false).isEmpty());
+    REQUIRE(facade.library_show().destinations()->setAudio(ndi, false).isEmpty());
     CHECK(host.outputs_sending_audio().isEmpty());
-    REQUIRE(facade.destinations()->setAudio(ndi, true).isEmpty());
+    REQUIRE(facade.library_show().destinations()->setAudio(ndi, true).isEmpty());
     CHECK(host.outputs_sending_audio() == QStringList{main_output});
     host.shutdown();
 }
@@ -298,8 +298,8 @@ TEST_CASE("A stack with Preview on has a cue strip under it, kept with the other
     const seventhslide::test::TempDir tmp;
     SessionFacade facade;
     REQUIRE(facade.init_libraries(tmp.path));
-    auto& mixer = *facade.mixer();
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    auto& mixer = *facade.library_show().mixer();
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     const auto lobby = new_stack_id(facade);
     const auto cue = audio::cue_strip_id(lobby.toStdString());
     const auto cue_row = [&]() -> const MixerChannelModel::Row* {
@@ -310,7 +310,7 @@ TEST_CASE("A stack with Preview on has a cue strip under it, kept with the other
     REQUIRE(cue_row() == nullptr);
 
     // On: a strip of its own, under its stack's, named for it.
-    REQUIRE(facade.stacks()->setStackPreview(lobby, true).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(lobby, true).isEmpty());
     const auto& rows = mixer.stacks()->rows();
     REQUIRE(rows.size() >= 2);
     CHECK(rows[rows.size() - 2].id == lobby.toStdString());
@@ -328,25 +328,25 @@ TEST_CASE("A stack with Preview on has a cue strip under it, kept with the other
     CHECK(store.load("default")->stack(cue) == ChannelMix{-12.0, false, true});
 
     // Off, the strip goes and its settings stay for when it is on again.
-    REQUIRE(facade.stacks()->setStackPreview(lobby, false).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(lobby, false).isEmpty());
     CHECK(cue_row() == nullptr);
     CHECK(mixer.library_mix().stacks.contains(cue));
-    REQUIRE(facade.stacks()->setStackPreview(lobby, true).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(lobby, true).isEmpty());
     REQUIRE(cue_row() != nullptr);
     CHECK(model_strip(*mixer.stacks(), cue) == ChannelMix{-12.0, false, true});
 
     // The stack deleted, they go with it, and as much with its Preview off.
-    REQUIRE(facade.stacks()->removeStack(lobby).isEmpty());
+    REQUIRE(facade.library_show().stacks()->removeStack(lobby).isEmpty());
     CHECK(cue_row() == nullptr);
     CHECK_FALSE(mixer.library_mix().stacks.contains(cue));
 
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Hall"), QStringLiteral("info")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Hall"), QStringLiteral("info")).isEmpty());
     const auto hall = new_stack_id(facade);
     const auto hall_cue = QString::fromStdString(audio::cue_strip_id(hall.toStdString()));
-    REQUIRE(facade.stacks()->setStackPreview(hall, true).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(hall, true).isEmpty());
     REQUIRE(mixer.setGainDb(QStringLiteral("stack"), hall_cue, -6.0).isEmpty());
-    REQUIRE(facade.stacks()->setStackPreview(hall, false).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(hall, false).isEmpty());
     REQUIRE(mixer.library_mix().stacks.contains(hall_cue.toStdString()));
-    REQUIRE(facade.stacks()->removeStack(hall).isEmpty());
+    REQUIRE(facade.library_show().stacks()->removeStack(hall).isEmpty());
     CHECK_FALSE(mixer.library_mix().stacks.contains(hall_cue.toStdString()));
 }

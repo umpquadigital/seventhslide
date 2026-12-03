@@ -20,7 +20,7 @@ ThemeGalleryView {
 
     readonly property bool anyMenuOpen: gallery.menuOpen
 
-    session: gallery.dialog.session
+    show: gallery.dialog.show
     themes: gallery.dialog.themes
     defaults: gallery.dialog.defaults
     outputName: gallery.dialog.outputName

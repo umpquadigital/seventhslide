@@ -32,6 +32,12 @@
 // hears a source at the level ``fade_source`` gives outputs it names none
 // for.
 //
+// A mixer is one show's. A show that plays on this computer's outputs feeds
+// their sinks; any other show's is Listen only (``Feeds::ListenOnly``): its
+// strips are metered and heard on Listen, and its outputs feed no sink, so
+// nothing of it reaches a destination. AudioEngine runs every show's mixer
+// on one clock and sums their Listen.
+//
 // Seam: plain C++20 (no Qt).
 
 #include "seventhslide/audio/audio_format.hpp"
@@ -160,7 +166,17 @@ public:
     static constexpr double k_meter_decay_db_per_sec = 23.53;
     static constexpr double k_peak_hold_sec = 20.0;
 
-    Mixer();
+    /// Where the outputs' mixes go.
+    enum class Feeds {
+        /// To the sinks added for them.
+        Sinks,
+        /// Nowhere but Listen: a sink added is not kept.
+        ListenOnly,
+    };
+
+    explicit Mixer(Feeds feeds = Feeds::Sinks);
+
+    [[nodiscard]] bool listen_only() const noexcept { return feeds_ == Feeds::ListenOnly; }
 
     /// The stacks and outputs there are, and what each output carries.
     /// Strips keep their settings by id across changes.
@@ -205,8 +221,9 @@ public:
     [[nodiscard]] std::optional<float> source_level(const AudioSource* source,
                                                     std::string_view output_id) const;
 
-    /// ``sink`` receives output ``output_id``'s mix until removed.
-    void add_sink(std::string_view output_id, OutputAudioSink* sink);
+    /// ``sink`` receives output ``output_id``'s mix until removed. A Listen
+    /// only mixer keeps none, and says so with false.
+    bool add_sink(std::string_view output_id, OutputAudioSink* sink);
     /// Once this returns the audio thread will not push to ``sink`` again.
     void remove_sink(OutputAudioSink* sink);
 
@@ -225,6 +242,9 @@ public:
     /// ``k_block_frames``), push each output's mix to its sinks, and write
     /// the Listen mix to ``listen`` (interleaved stereo, clipped to +-1).
     void process(float* listen, std::size_t frames);
+    /// ``process``, adding the Listen mix to what ``listen`` holds, unclipped:
+    /// for a clock summing several shows' mixers, which clips the sum.
+    void process_adding(float* listen, std::size_t frames);
 
 private:
     /// A gain that moves from where it is to a new target across one block.
@@ -396,6 +416,7 @@ private:
     std::vector<float> output_block_;
     /// Under ``change_mu_`` (``set_planned_hook_for_tests``).
     std::function<void()> planned_hook_;
+    const Feeds feeds_;
 };
 
 } // namespace seventhslide::audio

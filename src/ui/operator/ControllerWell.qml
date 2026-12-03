@@ -16,7 +16,9 @@ ColumnLayout {
     spacing: 10
 
     required property SessionFacade session
-    /// The side it shows (``session.program`` or ``session.preview``).
+    /// The show it works.
+    required property ShowConsole show
+    /// The side it shows (``show.program`` or ``show.preview``).
     required property SideView view
     /// The stack's entry on the tab strip (``stacks.occupied``): its blanks
     /// and freeze, which the transport's Blank (a Program's or a Preview's)
@@ -28,9 +30,9 @@ ColumnLayout {
     /// another): it marks what comes next, the next line's row green and the
     /// next slide's or image's thumb edged green. The other well does not.
     property bool keyed: false
-    /// It has a session and a side to show; a Preview the stack does not have
+    /// It has a show and a side to show; a Preview the stack does not have
     /// is no side, and the well shows nothing.
-    readonly property bool ready: !!(well.session && well.view)
+    readonly property bool ready: !!(well.show && well.view)
     /// It shows a Preview: what is cued, not what is live.
     readonly property bool cued: !!(well.view && well.view.preview)
     signal interacted()
@@ -86,22 +88,22 @@ ColumnLayout {
         if (!well.canBlank)
             return
         if (well.cued)
-            well.session.stacks.togglePreviewBlank(well.stackEntry.id)
+            well.show.stacks.togglePreviewBlank(well.stackEntry.id)
         else
-            well.session.stacks.toggleStackBlank(well.stackEntry.id)
+            well.show.stacks.toggleStackBlank(well.stackEntry.id)
     }
     /// Freeze the stack on every output (Freeze, Shift+F): a Program's.
     /// Nothing while the stack is neither live nor frozen.
     function toggleStackFreeze() {
         if (well.ready && !well.cued && well.stackEntry
                 && (well.stackEntry.live || well.stackEntry.frozen))
-            well.session.stacks.toggleStackFreeze(well.stackEntry.id)
+            well.show.stacks.toggleStackFreeze(well.stackEntry.id)
     }
 
     /// Drop what is cued (a Preview's Clear); what is live stays.
     function clearCue() {
         if (well.ready && well.cued)
-            well.session.stacks.clearPreview(well.session.stacks.focusedId)
+            well.show.stacks.clearPreview(well.show.stacks.focusedId)
     }
 
     /// ``sec`` as the transport reads it: "1:05", and past an hour
@@ -212,11 +214,11 @@ ColumnLayout {
 
     // Keep the live line in view when the cursor moves from auto-advance or the
     // web remote. A local line click sets skipFollowOnce so the list stays put.
-    // Other content is put in place rather than scrolled to. The session's
+    // Other content is put in place rather than scrolled to. The show's
     // signal reaches the side's own first (it is forwarded to it), so the
     // side's properties, and the bindings on them, read what it now shows.
     Connections {
-        target: well.session
+        target: well.show
         enabled: well.ready
 
         function onFocusedStackChanged() {
@@ -273,7 +275,7 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 6
             visible: parent.videoPreview
-            liveSession: parent.videoPreview ? well.session : null
+            liveShow: parent.videoPreview ? well.show : null
             liveView: parent.videoPreview ? well.view : null
             rimColor: Style.accent
         }
@@ -285,7 +287,7 @@ ColumnLayout {
             anchors.margins: 6
             visible: parent.sourcePreview
             liveKind: "source"
-            liveSession: parent.sourcePreview ? well.session : null
+            liveShow: parent.sourcePreview ? well.show : null
             liveView: parent.sourcePreview ? well.view : null
             // Its last picture held: the source has stopped.
             rimColor: well.ready && well.view.liveSourceLost ? Style.signalLost : Style.accent
@@ -310,7 +312,7 @@ ColumnLayout {
             anchors.margins: 6
             visible: parent.webPreview
             liveKind: "web"
-            liveSession: parent.webPreview ? well.session : null
+            liveShow: parent.webPreview ? well.show : null
             liveView: parent.webPreview ? well.view : null
             rimColor: Style.accent
         }
@@ -367,7 +369,7 @@ ColumnLayout {
             }
             // The slides' shape: the primary output's, no taller than 9:16.
             readonly property real slideAspect:
-                well.ready ? Math.max(9 / 16, well.session.outputPreviews.slideAspect) : 16 / 9
+                well.ready ? Math.max(9 / 16, well.show.outputPreviews.slideAspect) : 16 / 9
             // From the gutter-free width, so the scrollbar appearing cannot
             // shrink rows and toggle overflow.
             readonly property int thumbH:
@@ -488,7 +490,7 @@ ColumnLayout {
                             const files = well.session.media.filesRevision
                             if (well.view.imageMode)
                                 return well.session.media.mediaThumbUrl(MediaKind.Image, cell.text, files)
-                            return well.session.outputPreviews.slideThumbUrl(
+                            return well.show.outputPreviews.slideThumbUrl(
                                 well.view, cell.lineIndex, files)
                         }
                         fillMode: Image.PreserveAspectCrop

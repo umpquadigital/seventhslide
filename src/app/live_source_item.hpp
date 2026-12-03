@@ -13,7 +13,7 @@
 
 namespace seventhslide::app {
 
-/// QML: ``LiveSourceItem { session: root.session; view: well.view }``
+/// QML: ``LiveSourceItem { show: root.show; view: well.view }``
 class LiveSourceItem : public LiveFrameItem {
     Q_OBJECT
     QML_ELEMENT
@@ -30,8 +30,8 @@ signals:
     void viewChanged();
 
 protected:
-    void connect_session(SessionFacade& session) override;
-    void session_changed() override { take_frame(); }
+    void connect_show(ShowConsole& show) override;
+    void show_changed() override { take_frame(); }
 
 private:
     void take_frame();

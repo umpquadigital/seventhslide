@@ -1,0 +1,363 @@
+#include "show_engine.hpp"
+
+#include "live_sources.hpp"
+#include "mixer_controller.hpp"
+#include "playback_controller.hpp"
+#include "preview_resources.hpp"
+#include "web_sources.hpp"
+
+#include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/audio/mixer.hpp>
+#include <seventhslide/canvas/object.hpp>
+#include <seventhslide/freeform/document.hpp>
+#include <seventhslide/model/static_media.hpp>
+#include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/render/text_painter.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <QHash>
+#include <QSet>
+#include <QTimer>
+
+#include <algorithm>
+#include <string_view>
+#include <utility>
+
+namespace seventhslide::app {
+
+ShowEngine::ShowEngine(IShowResources& resources,
+                       IShowSetup& setup,
+                       audio::AudioEngine& audio,
+                       Sound sound,
+                       QObject* parent)
+    : QObject(parent)
+    , resources_(resources)
+    , setup_(setup)
+    , audio_(audio)
+    , own_mixer_(sound == Sound::ListenOnly
+                     ? std::make_unique<audio::Mixer>(audio::Mixer::Feeds::ListenOnly)
+                     : nullptr)
+    , session_(resources.previews().measurer())
+    , mixer_(std::make_unique<MixerController>(session_, audio_mixer(), this))
+    , playback_(std::make_unique<PlaybackController>(session_, resources_, audio_mixer(), this))
+    , web_sources_(std::make_unique<WebSources>(session_, &audio_mixer(), this))
+    , live_sources_(std::make_unique<LiveSources>(session_, &audio_mixer(), this))
+    , clock_tick_(new QTimer(this))
+{
+    if (own_mixer_) {
+        audio_.add_mixer(*own_mixer_);
+    }
+    web_sources_->set_factory(resources_.web_renderer_factory());
+    live_sources_->set_factory(resources_.live_receiver_factory());
+    clock_tick_->setInterval(1000);
+    connect(clock_tick_, &QTimer::timeout, this, [this]() { on_clock_tick(); });
+    connect(playback_.get(), &PlaybackController::repaintRequested, this, &ShowEngine::present);
+    mixer_->sync();
+}
+
+ShowEngine::~ShowEngine()
+{
+    // The host may outlive the show (main() makes the audience one first):
+    // its sinks leave the mixer before the mixer goes.
+    if (host_ != nullptr) {
+        host_->set_audio_mixer(nullptr);
+    }
+    // No block reads the show's own mixer from here on; its sources leave it
+    // as the players go.
+    if (own_mixer_) {
+        audio_.remove_mixer(*own_mixer_);
+    }
+}
+
+audio::Mixer& ShowEngine::audio_mixer() noexcept
+{
+    return own_mixer_ ? *own_mixer_ : audio_.mixer();
+}
+
+render::OutputWindowHost* ShowEngine::output_host() const noexcept
+{
+    return host_;
+}
+
+void ShowEngine::set_output_host(render::OutputWindowHost* host)
+{
+    if (host_ == host) {
+        return;
+    }
+    if (host_ != nullptr) {
+        QObject::disconnect(host_, nullptr, this, nullptr);
+        host_->set_audio_mixer(nullptr);
+    }
+    hand_out_output_host(host);
+    if (host_ == nullptr) {
+        return;
+    }
+    // A host may go first (tests make it after the session): nothing here
+    // reaches for it after.
+    connect(host_, &QObject::destroyed, this, [this] { hand_out_output_host(nullptr); });
+    // Its destinations send their output's mix.
+    host_->set_audio_mixer(&audio_mixer());
+    host_->set_font_faces(&resources_.previews().measurer().faces());
+    if (const auto root = resources_.media_root(); !root.empty()) {
+        host_->set_static_root(root);
+    }
+}
+
+void ShowEngine::hand_out_output_host(render::OutputWindowHost* host)
+{
+    host_ = host;
+    playback_->set_output_host(host);
+    web_sources_->set_output_host(host);
+    live_sources_->set_output_host(host);
+}
+
+void ShowEngine::media_root_changed()
+{
+    if (host_ != nullptr) {
+        host_->set_static_root(resources_.media_root());
+    }
+}
+
+bool ShowEngine::restore_destinations()
+{
+    if (host_ == nullptr || !audience_outputs_enabled_) {
+        return false;
+    }
+    host_->restore();
+    present();
+    return true;
+}
+
+void ShowEngine::push_outputs_off()
+{
+    if (host_ == nullptr) {
+        return;
+    }
+    QSet<QString> off;
+    for (const auto& id : session_.outputs_off()) {
+        off.insert(QString::fromStdString(id));
+    }
+    host_->set_outputs_off(std::move(off));
+}
+
+void ShowEngine::push_output_names()
+{
+    if (host_ == nullptr) {
+        return;
+    }
+    QHash<QString, QString> names;
+    for (const auto& oc : session_.outputs()) {
+        names.insert(QString::fromStdString(oc.id), QString::fromStdString(oc.name));
+    }
+    host_->set_output_names(std::move(names));
+}
+
+void ShowEngine::follow_factories()
+{
+    web_sources_->set_factory(resources_.web_renderer_factory());
+    web_sources_->sync();
+    live_sources_->set_factory(resources_.live_receiver_factory());
+    live_sources_->sync();
+}
+
+void ShowEngine::follow_live()
+{
+    // Load and play video and audio before the previews ask for pictures, so
+    // the first does not catch the hold frame's black plate.
+    mixer_->sync();
+    playback_->sync_backends();
+    web_sources_->sync();
+    live_sources_->sync();
+}
+
+void ShowEngine::clear()
+{
+    // mpv still holds the files of what was live.
+    session_.clear_all_stacks();
+    playback_->sync_backends();
+    playback_->sync_background_video({});
+    web_sources_->sync();
+    live_sources_->sync();
+}
+
+bool ShowEngine::anything_live() const
+{
+    return !session_.occupied_stacks().empty();
+}
+
+std::vector<nlohmann::json> ShowEngine::live_freeform_documents() const
+{
+    std::vector<nlohmann::json> documents;
+    for (const auto& stack : session_.stacks()) {
+        for (const auto side : {session::StackSide::Program, session::StackSide::Preview}) {
+            const auto* runtime = stack.side(side);
+            if (runtime != nullptr && runtime->content_kind() == model::ContentKind::Freeform) {
+                documents.push_back(runtime->freeform().document.to_json());
+            }
+        }
+    }
+    return documents;
+}
+
+void ShowEngine::queue_present()
+{
+    if (present_queued_) {
+        return;
+    }
+    present_queued_ = true;
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            present_queued_ = false;
+            present();
+        },
+        Qt::QueuedConnection);
+}
+
+void ShowEngine::on_clock_tick()
+{
+    // Only the time moved, and only on the outputs showing a clock: recompose
+    // those.
+    for (const auto& [output_id, frame] : shown_frames_) {
+        if (!render::scene_frame_has_clock(*frame)) {
+            continue;
+        }
+        if (auto fresh = session_.scene_frame(output_id)) {
+            presented_frames_.push_back(scene::share_frame(std::move(*fresh)));
+        }
+    }
+    publish_frames(false);
+}
+
+void ShowEngine::present()
+{
+    // Compose once for this pass; every destination of an output, its preview
+    // included, draws from the one presenter these go to, and the theme's
+    // background video is found in the same frames.
+    for (auto& frame : session_.scene_frames()) {
+        presented_frames_.push_back(scene::share_frame(std::move(frame)));
+    }
+    playback_->sync_background_video(presented_frames_);
+    publish_frames(true);
+    prefetch_neighbour_images();
+    emit composed();
+}
+
+std::set<std::string> ShowEngine::live_media() const
+{
+    std::set<std::string> urls;
+    for (const auto& [output_id, frame] : shown_frames_) {
+        scene::note_frame_media(*frame, urls);
+    }
+    const auto note = [&](std::string_view subdir, const std::string& name) {
+        if (name.starts_with("/static/")) {
+            urls.insert(name);
+        } else if (auto url = model::static_media_url(subdir, name)) {
+            urls.insert(std::move(*url));
+        }
+    };
+    for (const auto* stack : session_.occupied_stacks()) {
+        const auto& st = stack->program;
+        for (const auto& image : st.image_playlist().images) {
+            note(model::k_images_subdir, image);
+        }
+        if (!st.playback().empty()) {
+            note(st.audio_mode_active() ? model::k_audio_subdir : model::k_videos_subdir,
+                 st.playback().filename);
+        }
+        if (!st.freeform_mode_active()) {
+            continue;
+        }
+        // The slides to come, not only the one showing.
+        for (const auto& deck : st.freeform().document.decks) {
+            for (const auto& slide : deck.slides) {
+                if (slide.background.kind == freeform::SlideBackgroundKind::Image) {
+                    note(model::k_images_subdir, slide.background.image);
+                }
+                for (const auto& object : slide.objects) {
+                    if (auto url = canvas::object_media_url(object)) {
+                        urls.insert(std::move(*url));
+                    }
+                    if (auto url = canvas::fill_picture_url(object.fill)) {
+                        urls.insert(std::move(*url));
+                    }
+                }
+            }
+        }
+    }
+    constexpr std::string_view k_static = "/static/";
+    std::set<std::string> out;
+    for (const auto& url : urls) {
+        out.insert(url.substr(k_static.size()));
+    }
+    return out;
+}
+
+void ShowEngine::publish_frames(bool every_output)
+{
+    if (every_output) {
+        shown_frames_.clear();
+    }
+    for (const auto& frame : presented_frames_) {
+        shown_frames_.insert_or_assign(frame->output_id, frame);
+    }
+    if (host_ != nullptr) {
+        // Before the emit, so whatever it prompts sees the destinations
+        // already showing this pass.
+        host_->present_all(presented_frames_);
+    }
+    emit framesChanged();
+    presented_frames_.clear();
+
+    // The clock ticks while an output shows one.
+    const bool clock_shown = std::ranges::any_of(shown_frames_, [](const auto& entry) {
+        return render::scene_frame_has_clock(*entry.second);
+    });
+    if (clock_shown && !clock_tick_->isActive()) {
+        clock_tick_->start();
+    } else if (!clock_shown && clock_tick_->isActive()) {
+        clock_tick_->stop();
+    }
+}
+
+void ShowEngine::prefetch_neighbour_images()
+{
+    if (!session_.focused_stack().program.image_mode_active()) {
+        return;
+    }
+    const auto& pl = session_.focused_stack().program.image_playlist();
+    if (pl.count() <= 1) {
+        return;
+    }
+    std::vector<std::string> urls;
+    urls.reserve(2);
+    auto push_url = [&](int idx) {
+        if (idx < 0 || idx >= pl.count()) {
+            return;
+        }
+        if (const auto url = model::static_media_url(model::k_images_subdir,
+                                                     pl.images[static_cast<std::size_t>(idx)])) {
+            urls.push_back(*url);
+        }
+    };
+    push_url(pl.index - 1);
+    push_url(pl.index + 1);
+    if (urls.empty()) {
+        return;
+    }
+    // Canvas sizes come from the outputs themselves; composing a second set of
+    // frames just to read them back was the most expensive way to ask.
+    int edge = 1920;
+    for (const auto& oc : session_.outputs()) {
+        edge = std::max(edge, std::max(oc.canvas_width, oc.canvas_height));
+    }
+    // Defer so the current slide paints first.
+    QTimer::singleShot(0, this, [this, urls = std::move(urls), edge]() {
+        if (host_ != nullptr) {
+            host_->prefetch_static_urls(urls, edge);
+        }
+    });
+}
+
+}  // namespace seventhslide::app

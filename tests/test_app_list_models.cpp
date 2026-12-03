@@ -113,9 +113,9 @@ TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved",
     }
     song.lyrics = lyrics;
     song.verse_order = "v1";
-    facade.live()->play_song(std::move(song));
+    facade.library_show().live()->play_song(std::move(song));
 
-    auto* map = facade.program()->lines();
+    auto* map = facade.library_show().program()->lines();
     const int rows = map->rowCount();
     REQUIRE(rows >= 20);
 
@@ -127,7 +127,7 @@ TEST_CASE("LineMapModel: a slide step notifies only the rows whose flags moved",
                          widest = std::max(widest, last.row() - first.row() + 1);
                      });
 
-    REQUIRE(facade.program()->nextSlide());
+    REQUIRE(facade.library_show().program()->nextSlide());
     REQUIRE(notifications >= 1);
     REQUIRE(widest > 0);
     REQUIRE(widest < rows);
@@ -144,8 +144,8 @@ TEST_CASE("LineMapModel: a reload of the same lines keeps the list where it is",
     song.title = "Long";
     song.lyrics = "[V1]\nOne\nTwo\nThree\n";
     song.verse_order = "v1";
-    facade.live()->play_song(song);
-    auto* map = facade.program()->lines();
+    facade.library_show().live()->play_song(song);
+    auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() > 0);
 
     QSignalSpy resets(map, &QAbstractItemModel::modelReset);
@@ -159,7 +159,7 @@ TEST_CASE("LineMapModel: a reload of the same lines keeps the list where it is",
     CHECK_FALSE(changes.isEmpty());
 
     song.lyrics = "[V1]\nOther\nWords\n";
-    facade.live()->play_song(song);
+    facade.library_show().live()->play_song(song);
     CHECK(resets.size() == 1);
 }
 
@@ -168,12 +168,12 @@ TEST_CASE("LineMapModel: isVisible marks other lines on the live slide", "[app][
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     facade.set_outputs({make_main()});
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
 
-    auto* map = facade.program()->lines();
+    auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() > 1);
 
-    const auto& player = facade.session().focused_stack().program.player();
+    const auto& player = facade.library_show().session().focused_stack().program.player();
 
     // Rather than hard-code a layout, assert the definition: a row is visible
     // exactly when some output is currently showing the slide that
@@ -208,10 +208,10 @@ TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app]
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     facade.set_outputs({make_main()});
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
 
-    auto* map = facade.program()->lines();
-    const auto& player = facade.session().focused_stack().program.player();
+    auto* map = facade.library_show().program()->lines();
+    const auto& player = facade.library_show().session().focused_stack().program.player();
 
     const auto check = [&] {
         const auto next = player.find_next_change_line(player.line_cursor(), +1);
@@ -236,7 +236,7 @@ TEST_CASE("LineMapModel: isNext marks at most one row, never the cursor", "[app]
     };
 
     check();
-    while (facade.program()->nextSlide()) {
+    while (facade.library_show().program()->nextSlide()) {
         check();
     }
     // At the end of the song there is no next change line left to mark.
@@ -251,8 +251,8 @@ TEST_CASE("LineMapModel: long labels are truncated for the list column", "[app][
 
     // Short verse codes pass through; a label over five characters is cut to
     // three plus an ellipsis so the label gutter cannot widen.
-    facade.live()->play_song(demo_song());
-    auto* map = facade.program()->lines();
+    facade.library_show().live()->play_song(demo_song());
+    auto* map = facade.library_show().program()->lines();
     for (int row = 0; row < map->rowCount(); ++row) {
         const QString label =
             map->data(map->index(row), LineMapModel::LabelRole).toString();
@@ -276,8 +276,8 @@ TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line
     song.title = "Sections";
     song.lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\nD\n\n---[Verse:2]---\nE\nF";
     song.verse_order = "v1 c1 c1 v2";
-    facade.live()->play_song(std::move(song));
-    auto* map = facade.program()->lines();
+    facade.library_show().live()->play_song(std::move(song));
+    auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() == 8);
 
     for (int row = 0; row < 8; ++row) {
@@ -302,8 +302,8 @@ TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][l
     song.title = "Split";
     song.lyrics = "---[Verse:1]---\nFirst\n" + longest + "\nLast\n\n---[Verse:2]---\nAfter";
     song.verse_order = "v1 v2";
-    facade.live()->play_song(std::move(song));
-    auto* map = facade.program()->lines();
+    facade.library_show().live()->play_song(std::move(song));
+    auto* map = facade.library_show().program()->lines();
     const int rows = map->rowCount();
     REQUIRE(rows > 4);
 
@@ -326,9 +326,9 @@ TEST_CASE("LineMapModel: rows show markup as text, never as raw tags or entities
     song.title = "Rock & Roll";
     song.lyrics = "---[Verse:1]---\n<b>I</b> <3 you\nsay &lt;b> & a < b";
     song.verse_order = "";  // title slide first
-    facade.live()->play_song(song);
+    facade.library_show().live()->play_song(song);
 
-    auto* map = facade.program()->lines();
+    auto* map = facade.library_show().program()->lines();
     QStringList text;
     QStringList rich;
     for (int row = 0; row < map->rowCount(); ++row) {
@@ -361,10 +361,10 @@ TEST_CASE("LineMapModel: image mode numbers the playlist", "[app][line_map]")
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder, "three.png");
     facade.refresh_library();
 
-    REQUIRE(facade.live()->playImageFolder(static_cast<qint64>(folder), 1));
-    REQUIRE(facade.program()->imageMode());
+    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder), 1));
+    REQUIRE(facade.library_show().program()->imageMode());
 
-    auto* map = facade.program()->lines();
+    auto* map = facade.library_show().program()->lines();
     REQUIRE(map->rowCount() == 3);
 
     // Text is the filename; the label is a 1-based position, not a verse code.
@@ -398,9 +398,9 @@ TEST_CASE("LineMapModel: an out-of-range row yields nothing", "[app][line_map]")
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     facade.set_outputs({make_main()});
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
 
-    auto* map = facade.program()->lines();
+    auto* map = facade.library_show().program()->lines();
     REQUIRE_FALSE(map->data(map->index(map->rowCount() + 5), LineMapModel::TextRole)
                       .isValid());
     REQUIRE_FALSE(map->data(QModelIndex(), LineMapModel::TextRole).isValid());
@@ -421,9 +421,9 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
     items.push_back(make_song_item("Second"));
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 2);
     REQUIRE(model->data(model->index(1), ServiceItemModel::DisplayNumberRole).toInt() == 2);
 
@@ -432,7 +432,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     QObject::connect(model, &QAbstractItemModel::modelReset, [&] { ++resets; });
     QObject::connect(model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
 
-    REQUIRE(facade.live()->selectServiceItem(1));
+    REQUIRE(facade.library_show().live()->selectServiceItem(1));
     REQUIRE(resets == 0);
     REQUIRE(changes >= 1);
     REQUIRE(model->data(model->index(1), ServiceItemModel::SelectedRole).toBool());
@@ -440,7 +440,7 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     // A different set of rows still resets.
     std::vector<ServiceItem> shorter;
     shorter.push_back(make_song_item("First"));
-    facade.rundown()->open_rundown(2, seventhslide::test::memory_rows(std::move(shorter)));
+    facade.library_show().rundown()->open_rundown(2, seventhslide::test::memory_rows(std::move(shorter)));
     REQUIRE(resets >= 1);
     REQUIRE(model->rowCount() == 1);
 }
@@ -453,9 +453,9 @@ TEST_CASE("ServiceItemModel: stackId is empty until a row is pinned", "[app][ser
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 1);
 
     // No explicit pin: stackId is blank, and the icon falls through to the
@@ -474,21 +474,21 @@ TEST_CASE("ServiceItemModel: stackIcon follows the type default", "[app][service
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
                 .isEmpty());
     const QString lobby =
-        facade.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
     REQUIRE(lobby != QStringLiteral("main"));
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
 
-    REQUIRE(facade.stacks()->setStackTypeDefault(QStringLiteral("song"), lobby).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("song"), lobby).isEmpty());
     model->reload();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("info"));
@@ -505,10 +505,10 @@ TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][
     SessionFacade facade;
     facade.set_outputs({make_main()});
 
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lower Third"), QStringLiteral("titles"))
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower Third"), QStringLiteral("titles"))
                 .isEmpty());
     const QString lower =
-        facade.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
 
     ServiceItem pinned = make_song_item("Pinned");
     pinned.data["stack_id"] = lower.toStdString();
@@ -516,9 +516,9 @@ TEST_CASE("ServiceItemModel: a pinned stack wins over the type default", "[app][
     std::vector<ServiceItem> items;
     items.push_back(pinned);
     items.push_back(make_song_item("Unpinned"));
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
             == lower);
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
@@ -545,9 +545,9 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
 
     std::vector<ServiceItem> items;
     items.push_back(orphan);
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIdRole).toString()
             == QStringLiteral("deleted-stack-id"));
 
@@ -563,25 +563,25 @@ TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
 
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info"))
                 .isEmpty());
     const QString lobby =
-        facade.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+        facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
 
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("First"));
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
 
-    facade.stacks()->armSendTo(lobby);
+    facade.library_show().stacks()->armSendTo(lobby);
     model->reload();
     REQUIRE(model->data(model->index(0), ServiceItemModel::StackIconRole).toString()
             == QStringLiteral("display"));
-    REQUIRE(facade.session().resolve_target_stack("song", "") == lobby.toStdString());
-    REQUIRE(facade.live()->resolvePlannedStack(QStringLiteral("song")) != lobby);
+    REQUIRE(facade.library_show().session().resolve_target_stack("song", "") == lobby.toStdString());
+    REQUIRE(facade.library_show().live()->resolvePlannedStack(QStringLiteral("song")) != lobby);
 }
 
 TEST_CASE("ServiceItemModel: alsoPlayIds and alsoPlayWith", "[app][service_items]")
@@ -602,9 +602,9 @@ TEST_CASE("ServiceItemModel: alsoPlayIds and alsoPlayWith", "[app][service_items
     std::vector<ServiceItem> items;
     items.push_back(parent);
     items.push_back(child);
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     const QVariantList ids =
         model->data(model->index(0), ServiceItemModel::AlsoPlayIdsRole).toList();
     REQUIRE(ids.size() == 1);
@@ -629,9 +629,9 @@ TEST_CASE("ServiceItemModel: display numbers skip dividers", "[app][service_item
     items.push_back(make_song_item("Two"));
     items.push_back(make_divider("Message"));
     items.push_back(make_song_item("Three"));
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->rowCount() == 5);
 
     const auto number = [&](int row) {
@@ -658,9 +658,9 @@ TEST_CASE("ServiceItemModel: folderImages is empty for non-folder rows", "[app][
     std::vector<ServiceItem> items;
     items.push_back(make_song_item("A song"));
     items.push_back(folder);
-    facade.rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(std::move(items)));
 
-    auto* model = facade.rundown()->items();
+    auto* model = facade.library_show().rundown()->items();
     REQUIRE(model->data(model->index(0), ServiceItemModel::FolderImagesRole)
                 .toStringList()
                 .isEmpty());
