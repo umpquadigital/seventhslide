@@ -890,10 +890,14 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
         bin, "ffprobe",
         "echo '{\"streams\":[{\"codec_type\":\"video\",\"width\":1920,\"height\":1080},"
         "{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"2.0\"}}'");
+    // It answers once it may: the dialog is looked at before and after.
+    const fs::path may_answer = dir.path / "may-answer";
     (void)seventhslide::test::write_fake_tool(
         bin, "ffmpeg",
-        seventhslide::test::answer_encoders(
-            seventhslide::test::encoder_listing({"libx264", "libx265", "libsvtav1"})));
+        "n=0\nwhile [ \"$2\" = -encoders ] && [ ! -f '" + may_answer.generic_string()
+            + "' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done\n"
+            + seventhslide::test::answer_encoders(
+                seventhslide::test::encoder_listing({"libx264", "libx265", "libsvtav1"})));
     seventhslide::platform::ToolSearch search;
     search.platform_id = seventhslide::test::tool_platform();
     search.path_env = bin.string();
@@ -922,6 +926,7 @@ TEST_CASE("Library toolbar on videos converts to what ffmpeg has encoders for",
     QObject* dialog = ui.find_component("ConvertDialog");
     REQUIRE(dialog != nullptr);
     CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    std::ofstream{may_answer} << "yes";
     REQUIRE(QTest::qWaitFor([&] { return dialog->property("acceptEnabled").toBool(); },
                             seventhslide::test::k_tool_wait_ms));
     // MP4 was to start with, and nothing in it can be made.
