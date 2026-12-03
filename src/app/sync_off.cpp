@@ -89,7 +89,7 @@ QString sync_is_off(SessionFacade& facade, const std::exception& why)
     const auto* machine = facade.open_library().machine_store();
     if (machine == nullptr || !machine->store_file().refusing()) {
         facade.tell_at_start(
-            QCoreApplication::translate("SyncOff", "Sync is off on this computer. %1").arg(reason));
+            QCoreApplication::translate("SyncOff", "Sync is off. %1").arg(reason));
     }
     return reason;
 }

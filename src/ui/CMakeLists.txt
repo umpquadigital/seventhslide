@@ -23,6 +23,7 @@ qt_add_qml_module(seventhslide_ui
     IMPORTS SeventhSlide.Native
     QML_FILES
         Main.qml
+        AlreadyRunning.qml
         Style.qml
         ContentTypes.qml
         TransitionKinds.qml

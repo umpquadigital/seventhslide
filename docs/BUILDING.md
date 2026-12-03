@@ -299,6 +299,10 @@ Libraries, settings and media are stored in the platform's data directory
 (`~/.local/share/SeventhSlide` on Linux). To use a different directory, such
 as a scratch directory for testing, set `SEVENTHSLIDE_DATA_DIR`.
 
+One copy of the app uses a data directory at a time, held by a lock on its
+`app.lock`. A second copy waits for the first to close, and says so after a
+few seconds.
+
 Settings that belong to the computer rather than to a library, such as the
 main window's panel layout and the media browsers' view, are stored in Qt's
 settings: `~/.config/SeventhSlide/SeventhSlide.conf` on Linux, the registry

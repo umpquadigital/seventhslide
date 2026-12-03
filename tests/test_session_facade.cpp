@@ -1,5 +1,6 @@
 // The facade as a whole: libraries and their switching, settings, profiles, errors and the wiring between controllers.
 
+#include "already_running.hpp"
 #include "destination_rows.hpp"
 #include "refusals.hpp"
 #include "font_controller.hpp"
@@ -1451,4 +1452,63 @@ TEST_CASE("A stack's Preview lasts the run without a console store", "[app][stac
           == std::set<std::string, std::less<>>{main.toStdString()});
     REQUIRE(stacks->setStackPreview(main, false).isEmpty());
     CHECK(facade.session().preview_stack_ids().empty());
+}
+
+TEST_CASE("A copy opened beside another leaves alone what may be the other's", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    namespace fs = std::filesystem;
+    const seventhslide::test::TempDir tmp;
+    const auto& data = tmp.path;
+    {
+        SessionFacade first;
+        REQUIRE(first.init_libraries(data));
+        REQUIRE(first.libraries()->createLibrary(QStringLiteral("Kids")).isEmpty());
+    }
+    const auto library = data / "libraries" / "default";
+    // An import under way, a thumbnail being written, and a picture brought
+    // into a Freeform item being edited, its item not saved with it yet.
+    const std::vector<fs::path> others{
+        library / "media" / "images" / ".import-0123abcd.part",
+        library / "media" / "thumbs" / "160" / "a.jpg.1-2.tmp",
+        library / "media" / "freeform_media" / std::string(32, 'a') / "Sunrise_0123abcd.png",
+    };
+    for (const auto& file : others) {
+        fs::create_directories(file.parent_path());
+        seventhslide::test::write_file_bytes(file, "x");
+    }
+    const auto list = seventhslide::test::file_bytes(data / "libraries.json");
+    const auto machine = seventhslide::test::file_bytes(data / "machine.json");
+    const auto why = seventhslide::app::opened_beside_another();
+    {
+        SessionFacade beside;
+        beside.load_libraries(data, why);
+        REQUIRE(beside.open_active_library());
+        for (const auto& file : others) {
+            CAPTURE(file);
+            CHECK(fs::exists(file));
+        }
+        CHECK(beside.libraries()->createLibrary(QStringLiteral("Youth")) == why);
+        CHECK(beside.libraries()->renameLibrary(QStringLiteral("kids"), QStringLiteral("Children")) == why);
+        CHECK(beside.libraries()->deleteLibrary(QStringLiteral("kids"), QStringLiteral("Kids")) == why);
+        CHECK(fs::is_directory(data / "libraries" / "kids"));
+        // Settings last the run.
+        CHECK(beside.updateAppSettings({{QStringLiteral("remotePin"), QStringLiteral("8642")}}).isEmpty());
+        CHECK(beside.remotePin() == QStringLiteral("8642"));
+        // Another library opens, this run.
+        CHECK(beside.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
+        CHECK(beside.libraries()->activeLibraryId() == QStringLiteral("kids"));
+        CHECK(beside.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
+        CHECK(beside.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
+    }
+    CHECK(seventhslide::test::file_bytes(data / "libraries.json") == list);
+    CHECK(seventhslide::test::file_bytes(data / "machine.json") == machine);
+
+    SessionFacade again;
+    REQUIRE(again.init_libraries(data));
+    CHECK(again.libraries()->activeLibraryId() == QStringLiteral("default"));
+    for (const auto& file : others) {
+        CAPTURE(file);
+        CHECK_FALSE(fs::exists(file));
+    }
 }

@@ -555,9 +555,9 @@ void apply_ndi_transport(const OpenLibrary& library)
 
 }  // namespace
 
-void SessionFacade::load_libraries(const std::filesystem::path& data_dir)
+void SessionFacade::load_libraries(const std::filesystem::path& data_dir, const QString& beside_another)
 {
-    open_library_.load_registry(data_dir);
+    open_library_.load_registry(data_dir, beside_another.toStdString());
     apply_ndi_transport(open_library_);
     tell_store_problems();
 }
@@ -1038,7 +1038,7 @@ void SessionFacade::sweep_import_staging() const
     // A copy cut short by a crash leaves its staging file where the file was
     // going (see FileImporter), and a thumbnail write its temp file.
     const auto& root = open_library_.media_root();
-    if (root.empty()) {
+    if (root.empty() || open_library_.beside_another()) {
         return;
     }
     for (const auto kind : db::k_media_kinds) {

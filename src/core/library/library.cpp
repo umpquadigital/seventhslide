@@ -265,10 +265,15 @@ void LibraryRegistry::load()
     }
 }
 
+void LibraryRegistry::hold(std::string why)
+{
+    held_ = std::move(why);
+}
+
 bool LibraryRegistry::save() const
 {
     // The file load refused may list every library this computer has.
-    if (!load_error_.empty()) {
+    if (!load_error_.empty() || !held_.empty()) {
         return false;
     }
     nlohmann::json doc{
@@ -350,8 +355,9 @@ LibraryResult LibraryRegistry::set_active(std::string_view id)
         return LibraryResult::success(std::string{id});
     }
     active_id_ = std::string{id};
-    if (!save()) {
-        return LibraryResult::failure("Could not write the library registry");
+    // Held, it is this run's alone.
+    if (!save() && held_.empty()) {
+        return not_saved();
     }
     return LibraryResult::success(active_id_);
 }
@@ -408,8 +414,8 @@ LibraryResult LibraryRegistry::attach(const fs::path& root, std::string_view nam
 LibraryResult LibraryRegistry::add_entry(LibraryEntry entry, std::string_view could_not)
 {
     // Refused before anything is made on disk, with the reason the list is.
-    if (!load_error_.empty()) {
-        return LibraryResult::failure(load_error_);
+    if (!load_error_.empty() || !held_.empty()) {
+        return not_saved();
     }
     const fs::path root = entry.root;
     const fs::path media = media_root(root);
@@ -433,9 +439,17 @@ LibraryResult LibraryRegistry::add_entry(LibraryEntry entry, std::string_view co
         if (!root_existed) {
             fs::remove(root, cleanup);
         }
-        return LibraryResult::failure("Could not write the library registry");
+        return not_saved();
     }
     return LibraryResult::success(id);
+}
+
+LibraryResult LibraryRegistry::not_saved() const
+{
+    if (!load_error_.empty()) {
+        return LibraryResult::failure(load_error_);
+    }
+    return LibraryResult::failure(!held_.empty() ? held_ : "Could not write the library registry");
 }
 
 LibraryResult LibraryRegistry::rename(std::string_view id, std::string_view name)
@@ -457,7 +471,7 @@ LibraryResult LibraryRegistry::rename(std::string_view id, std::string_view name
     it->name = clean;
     if (!save()) {
         it->name = previous;
-        return LibraryResult::failure("Could not write the library registry");
+        return not_saved();
     }
     return LibraryResult::success(it->id);
 }
@@ -484,7 +498,7 @@ LibraryResult LibraryRegistry::remove(std::string_view id)
     if (!save()) {
         // Back where it was: the list order is what the operator sees.
         entries_.insert(entries_.begin() + position, std::move(backup));
-        return LibraryResult::failure("Could not write the library registry");
+        return not_saved();
     }
     return LibraryResult::success(std::string{id});
 }

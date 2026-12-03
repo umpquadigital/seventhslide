@@ -52,8 +52,14 @@ public:
     // --- the registry (for the whole run) ---------------------------------
     /// Load the registry, the destination store, the Audio Mixer's store, the
     /// console store and the machine store rooted at ``data_dir``, with a
-    /// default library when there is none.
-    void load_registry(const std::filesystem::path& data_dir);
+    /// default library when there is none. ``beside_another`` is why this run
+    /// leaves the library list and this computer's ids to another that has the
+    /// data folder (already_running.hpp); empty when it has the folder itself.
+    void load_registry(const std::filesystem::path& data_dir, const std::string& beside_another = {});
+    /// Whether another running copy has the data folder: no file is taken for
+    /// one nothing uses, as it may be the other's, except a theme's own files
+    /// when it is saved.
+    [[nodiscard]] bool beside_another() const noexcept { return beside_another_; }
     /// Null until ``load_registry`` (an in-memory database in tests has none).
     [[nodiscard]] library::LibraryRegistry* registry() noexcept { return registry_.get(); }
     [[nodiscard]] const library::LibraryRegistry* registry() const noexcept { return registry_.get(); }
@@ -184,6 +190,7 @@ private:
     std::unique_ptr<db::StyleProfileRepository> profiles_;
     std::unique_ptr<db::StyleProfileService> profile_service_;
     bool read_only_ = false;
+    bool beside_another_ = false;
 
     std::filesystem::path media_root_;
     /// The media root as other threads read it, and its ``weakly_canonical``

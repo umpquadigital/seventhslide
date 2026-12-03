@@ -44,7 +44,12 @@ public:
     /// and nothing writes over the file that says who. The settings in it are
     /// read all the same when they can be.
     void load();
-    /// Why the last ``load`` found no id, for the operator; empty when it did.
+    /// After ``load``: for this run, another running program has the file. It
+    /// is not written, and this computer has no id here, for ``why``
+    /// (``load_error``, for the operator); the settings read stand.
+    void hold(std::string why);
+    /// Why there is no id since the last ``load``, for the operator; empty when
+    /// there is one.
     [[nodiscard]] const std::string& load_error() const noexcept { return load_error_; }
     [[nodiscard]] const JsonStoreFile& store_file() const noexcept { return file_; }
 

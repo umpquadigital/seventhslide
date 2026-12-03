@@ -108,6 +108,14 @@ void MachineStore::load()
     }
 }
 
+void MachineStore::hold(std::string why)
+{
+    machine_id_.clear();
+    machine_ids_.clear();
+    moving_.clear();
+    load_error_ = std::move(why);
+}
+
 std::string MachineStore::read_ids(const nlohmann::json& doc)
 {
     // Every id or none: one dropped would be lost at the next save.

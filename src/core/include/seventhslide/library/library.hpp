@@ -133,9 +133,14 @@ public:
     /// Why the last ``load`` refused the registry file, for the operator; empty
     /// when it read it or there was none.
     [[nodiscard]] const std::string& load_error() const noexcept { return load_error_; }
+    /// After ``load``: for this run, another running program has the file. It
+    /// is not written, and no library is created, attached, renamed or
+    /// removed, for ``why`` (for the operator). The active one changes for this
+    /// run only.
+    void hold(std::string why);
     /// Write the registry atomically (temp file + rename), readable by this
     /// computer's user alone. False on I/O failure, while ``load_error`` is
-    /// set, and before ``load``.
+    /// set or the file is held, and before ``load``.
     bool save() const;
 
     [[nodiscard]] const std::vector<LibraryEntry>& entries() const noexcept { return entries_; }
@@ -174,12 +179,16 @@ private:
     /// behind: the folders made just now go, never anything that was there.
     /// ``could_not`` starts the message when the folders cannot be made.
     LibraryResult add_entry(LibraryEntry entry, std::string_view could_not);
+    /// The failure of a change ``save`` did not write.
+    [[nodiscard]] LibraryResult not_saved() const;
 
     std::filesystem::path data_dir_;
     JsonStoreFile file_;
     std::vector<LibraryEntry> entries_;
     std::string active_id_;
     std::string load_error_;
+    /// Why the file is another program's this run (``hold``); empty otherwise.
+    std::string held_;
 };
 
 } // namespace seventhslide::library
