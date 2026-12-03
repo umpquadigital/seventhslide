@@ -23,6 +23,7 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QTcpServer>
 
 #include <ftxui/component/component.hpp>
@@ -37,6 +38,15 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <cstdlib>
+#include <fcntl.h>
+#include <sys/ioctl.h>
+#include <termios.h>
+#include <unistd.h>
+#endif
 
 using Catch::Matchers::ContainsSubstring;
 using nlohmann::json;
@@ -900,6 +910,61 @@ TEST_CASE("With no server, the screens say so, and settings still work", "[serve
     CHECK_THAT(s.drawn(), ContainsSubstring("starts with these"));
     CHECK_FALSE(SyncSettings::load(data).computer_name.empty());
 }
+
+#if defined(Q_OS_UNIX) && defined(SEVENTHSLIDE_APP_PROGRAM)
+TEST_CASE("The program ended while a secret is typed leaves the terminal showing what is typed", "[server][config]")
+{
+    seventhslide::test::QtBootstrap qt;
+    seventhslide::test::TempDir dir;
+    const int keyboard = posix_openpt(O_RDWR | O_NOCTTY);
+    REQUIRE(keyboard >= 0);
+    const auto close_keyboard = qScopeGuard([&] { ::close(keyboard); });
+    REQUIRE(grantpt(keyboard) == 0);
+    REQUIRE(unlockpt(keyboard) == 0);
+    const std::string name = ptsname(keyboard);
+    const int terminal = ::open(name.c_str(), O_RDWR | O_NOCTTY);
+    REQUIRE(terminal >= 0);
+    const auto close_terminal = qScopeGuard([&] { ::close(terminal); });
+    const auto shown = [&] {
+        termios now{};
+        REQUIRE(tcgetattr(terminal, &now) == 0);
+        return (now.c_lflag & ECHO) != 0;
+    };
+    REQUIRE(shown());
+
+    // The terminal is a shell's, which runs the program, so that Ctrl-C typed
+    // there ends it. The shell outlives it, reading on, until the test ends: a
+    // terminal may be taken from everyone once the one whose it is ends.
+    QProcess p;
+    p.setStandardInputFile(QString::fromStdString(name));
+    p.setChildProcessModifier([] {
+        ::signal(SIGINT, SIG_DFL);  // ignored where the tests run in the background
+        ::setsid();
+        ::ioctl(STDIN_FILENO, TIOCSCTTY, 0);
+    });
+    p.start(QStringLiteral("/bin/sh"),
+            {QStringLiteral("-c"), QStringLiteral("trap : INT; \"$0\" \"$@\"; echo \"ended $?\"; read -r line"),
+             QStringLiteral(SEVENTHSLIDE_APP_PROGRAM), QStringLiteral("--server"), QStringLiteral("join"),
+             QStringLiteral("--data"), QString::fromStdString((dir.path / "server").string())});
+    const auto stop = qScopeGuard([&] {
+        p.kill();
+        p.waitForFinished();
+    });
+    REQUIRE(p.waitForStarted());
+    REQUIRE(seventhslide::test::wait_until([&] { return !shown(); }, 30000));
+    REQUIRE(::write(keyboard, "\x03", 1) == 1);
+    QByteArray said;
+    REQUIRE(seventhslide::test::wait_until(
+        [&] {
+            said += p.readAllStandardOutput();
+            return said.endsWith('\n');
+        },
+        30000));
+    CHECK(said.toStdString() == "ended " + std::to_string(128 + SIGINT) + "\n");
+    CHECK(p.state() == QProcess::Running);
+    CHECK(shown());
+}
+#endif
 
 TEST_CASE("The program: no terminal, no screen, and settings for a script", "[server][config]")
 {

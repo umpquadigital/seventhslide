@@ -11,7 +11,9 @@
 
 namespace seventhslide::server {
 
-/// Throws ``std::runtime_error`` when nothing more can be read.
+/// Throws ``std::runtime_error`` when nothing more can be read. A terminal
+/// shows what is typed again after, though the program is ended meanwhile
+/// (Ctrl-C).
 [[nodiscard]] std::string read_secret(std::string_view prompt);
 [[nodiscard]] std::string read_line(std::string_view prompt);
 /// Whether the answer to ``prompt`` is "yes".
