@@ -5007,3 +5007,31 @@ TEST_CASE("Of two snapshots holding as many change files, each computer fetches 
     CHECK(std::ranges::find(at_church, seventhslide::sync::SnapshotName{"laptop", 5}) != at_church.end());
     CHECK(at_laptop == std::vector<seventhslide::sync::SnapshotName>{{"laptop", 5}});
 }
+
+TEST_CASE("A founding that comes before this computer's own join entry waits for it", "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    laptop.share(church.uid);
+    laptop.members().join(seventhslide::sync::read_invite(code));
+    // Offered as it joins, while its own entry is not written yet.
+    const auto entry = laptop.store.read(Numbered::Members, "laptop", 1);
+    std::filesystem::remove_all(laptop.root.path / "sync" / "members" / "laptop");
+    REQUIRE(laptop.store.sequences(Numbered::Members, "laptop").empty());
+    laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{church.uid, entry}});
+    REQUIRE(settle({&church, &laptop}));
+    CHECK(laptop.link.peer_with(church.key()) != nullptr);
+    CHECK_FALSE(laptop.list().founded());
+    CHECK(laptop.refused.empty());
+
+    // Written, the founding is asked for again over the same connection.
+    laptop.store.write(Numbered::Members, "laptop", 1, entry);
+    laptop.link.library_changed(church.uid);
+    REQUIRE(settle({&church, &laptop}));
+    INFO("laptop refused: " << (laptop.refused.empty() ? "" : laptop.refused.front().toStdString()));
+    CHECK(laptop.list().founded());
+    CHECK(laptop.list().find("laptop") != nullptr);
+    CHECK(laptop.closed.empty());
+}

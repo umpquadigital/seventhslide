@@ -158,7 +158,8 @@ public:
     /// ``vouches`` may be null: no file is then let in on another's word.
     /// ``founding``: while the list is not founded, the only founding entry
     /// let in is the one with this digest (``Invite::founding``, from this
-    /// computer's own invite); none lets in any.
+    /// computer's own invite); none lets in any. Empty, that invite is not
+    /// here: a founding waits for it.
     explicit Gate(Members members, Vouches* vouches = nullptr, std::optional<std::string> founding = std::nullopt)
         : members_(std::move(members)), vouches_(vouches), founding_(std::move(founding))
     {
