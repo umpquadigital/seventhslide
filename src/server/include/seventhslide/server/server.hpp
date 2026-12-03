@@ -101,6 +101,8 @@ struct ServerOptions {
     /// is tried again after this long, then twice as long each time
     /// (``Server::take_apart``).
     qint64 apart_retry_ms = 60LL * 1000;
+    /// As ``link::SyncNode::Options::auto_send`` (tests wait less).
+    link::AutoSender::Waits auto_send;
 };
 
 /// The library ``text`` names among ``uids``: the whole uid or enough of its

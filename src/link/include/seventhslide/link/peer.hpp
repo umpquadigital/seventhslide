@@ -83,6 +83,63 @@
 // its hello (``replaces``): both ends then keep it and close the one there was,
 // unless a plain one crosses it just then (``Link::keep_one``).
 //
+// **The opening** is fixed for good, in every protocol version from 11: the
+// ``hello`` says ``app``, the SeventhSlide version ("1.4.0", "1.4.0-beta.2"),
+// and one ``update_now`` may follow it, naming a version to update to
+// (``PeerShared::update_now``). Each end reads them before it compares
+// protocol versions: one that speaks another still closes the connection,
+// but only once it knows what the other end runs (``app``), and has read an
+// ``update_now`` sent with the hello. TLS proved the other end's key first,
+// so what it says is its own. Acting on ``update_now`` is for whoever holds
+// the peer (``update_asked``). One may come later too, over a connection let
+// in (``send_update_now``).
+//
+// **A signage machine** (``sync::Role::Signage``) holds nothing of a
+// library: over a connection where either end is one, only the member list
+// moves, every entry of it, either way (``list_only``). Its other files
+// (the locked admin key, change files, snapshots, the shared log, media) are
+// never said to be had, asked for or sent. Two signage machines never
+// connect. A signage machine tells the other end, a computer of its library
+// on any network, its status there (``signage_status``: what it is, has and
+// plays, as ``PeerShared::signage_status`` gives it, sealed with its key and
+// numbered), when the connection is ready and whenever it changes
+// (``share_signage_status``). A computer of the library passes a status on
+// to the others connected to it that hold the library (``pass_on_status``,
+// marked ``relayed``), so a computer anywhere hears a machine any of them
+// reaches. A status is taken only sealed by the key the library's list has
+// for the machine it names, and, from the machine itself, by the key of the
+// other end.
+//
+// Over the machine's own connection, an editor of the library says how its
+// updates are set (``update_settings``), and to check for one
+// (``check_updates``); both are taken from an editor alone
+// (``update_settings_set``, ``update_check_asked``).
+//
+// **Sends.** A computer of a library hands its machine the newest Send the
+// library has for it (``signage/send.hpp``, ``SentSend``): ``signage_send``
+// with the sealed Send, and its edition's index (``offer_send``). The machine
+// takes it only sealed by a member of the library, on its own list, whose
+// role may send, under the machine id the Send names as its sender, and only
+// one for itself (``stands``), or once its list names a sender it did not
+// yet; whichever computer hands it on is
+// trusted with nothing. Whoever holds the machine's peer decides whether it
+// is the newest (``send_offered``) and says what it lacks of its edition
+// (``fetch_edition``); the machine asks for it (``signage_want``): the parts,
+// sent as a snapshot's are (``edition_part``, in ``piece`` frames when
+// large), and the files, as media is, each checked against its digest. A
+// computer serves a Send's parts and the files it has of it only to the
+// machine it is for, and only while it is the one it offers there: asked
+// for another, it says ``signage_gone``; for a file it has not got as the
+// edition names it, ``missing``. None of this is held by a pause: over a
+// connection with a signage machine, what either end pauses is the member
+// list alone.
+//
+// **Pairing.** A connection made to pair a signage machine (``set_pairing``,
+// ``hello`` with ``pair``) shares no library: the machine lets it in only
+// while it pairs (``PeerShared::pairs``), and over it only the ``pair_*``
+// messages go, handed to whoever holds the peer (``pairing_message``,
+// ``send_pairing``; ``link/pairing.hpp``).
+//
 // Media is asked for a few files at a time (``k_media_at_once``), so the
 // computer's other connections share the work: what a connection would ask for
 // that is any connection's to fetch (missing here, or owed), it leaves to one
@@ -138,10 +195,13 @@
 #include "seventhslide/link/outbox.hpp"
 #include "seventhslide/link/peer_shared.hpp"
 #include "seventhslide/link/synced_library.hpp"
+#include "seventhslide/link/sent_send.hpp"
+#include "seventhslide/signage/edition.hpp"
 #include "seventhslide/sync/gate.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/sync_store.hpp"
+#include "seventhslide/update/update_settings.hpp"
 
 #include <QElapsedTimer>
 #include <QHostAddress>
@@ -154,6 +214,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <list>
@@ -162,6 +223,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::link {
@@ -176,8 +238,29 @@ namespace seventhslide::link {
 /// many change files is the one from the higher machine id (``sync::older``).
 /// 10: a ``have`` says how far each computer's change files were let go of
 /// there (``dropped``), and none of those is asked of it. 11: a locked admin
-/// key is signed by the admin key it locks (``sync/admin_key.hpp``).
-inline constexpr int k_protocol_version = 12;
+/// key is signed by the admin key it locks (``sync/admin_key.hpp``). 13:
+/// signage machines, which are sent the member list alone; and the fixed
+/// opening (``hello`` with ``app``, then perhaps ``update_now``), read before
+/// the versions are compared.
+inline constexpr int k_protocol_version = 13;
+/// How long a connection whose other end speaks another protocol stays open
+/// after its hello, for an ``update_now`` that may follow it.
+inline constexpr int k_opening_grace_ms = 2000;
+/// The longest SeventhSlide version a hello or ``update_now`` may say.
+inline constexpr std::size_t k_longest_version = 64;
+/// A signage machine's status (``signage_status``), as it sealed it with its
+/// key: the body ``{library, machine, n, at, status}``, numbered so the newest
+/// is known, and its sealed text, which is passed on as it is.
+struct SignageStatus {
+    /// Its machine id in the library.
+    std::string machine;
+    std::int64_t n = 0;
+    /// When it said it, by its clock: ms since the epoch.
+    std::int64_t at = 0;
+    nlohmann::json status;
+    std::string sealed;
+};
+
 /// A library this computer joins through the peer, by an invite: its own join
 /// entry, which it offers.
 struct Joining {
@@ -203,6 +286,18 @@ public:
     [[nodiscard]] const std::optional<crypto::PublicKey>& key() const noexcept { return key_; }
     /// The machine id its hello gave.
     [[nodiscard]] const std::string& machine() const noexcept { return machine_; }
+    /// The other end's machine id in library ``uid``, as the library's list
+    /// has its key: its latest entry there. Empty when it is not on it.
+    [[nodiscard]] std::string machine_in(const std::string& uid) const;
+    /// The SeventhSlide version the other end runs, as its hello said it;
+    /// empty until then, or when it did not say (an earlier one's).
+    [[nodiscard]] const std::string& app() const noexcept { return app_; }
+    /// The version the other end said to update to (``update_now``); empty
+    /// for none.
+    [[nodiscard]] const std::string& update_now() const noexcept { return update_now_; }
+    /// The other end speaks another protocol: it closes once its opening is
+    /// read.
+    [[nodiscard]] bool other_protocol() const noexcept { return !other_protocol_.isEmpty(); }
     /// What to call the other end: its name on a library's list, once its key
     /// is found there; until then the name its hello gave, as text may be
     /// shown (``util::printable``); else its key's fingerprint, in short.
@@ -224,6 +319,13 @@ public:
     /// This connection takes the place of the one there is to that computer:
     /// said in the hello, so before that.
     void set_replaces() noexcept { replaces_ = true; }
+    /// Made to pair a signage machine: its hello says so, and asks for no
+    /// library. Before it is connected.
+    void set_pairing() noexcept { pairing_ = true; }
+    /// It is a pairing connection, either end.
+    [[nodiscard]] bool pairing() const noexcept { return pairing_; }
+    /// Send ``message``, a ``pair_*`` message, over a pairing connection.
+    void send_pairing(const nlohmann::json& message);
     /// Whether it does, as this end made it or the other said.
     [[nodiscard]] bool replaces() const noexcept { return replaces_; }
     /// The libraries this computer joins through this connection.
@@ -238,6 +340,9 @@ public:
                                           const std::string& machine) const;
     /// Whether the other end shares ``library`` and has said what it has of it.
     [[nodiscard]] bool told(const std::string& library) const;
+    /// Whether ``library`` moves whole over this connection: both ends share
+    /// it and hold it (neither is a signage machine).
+    [[nodiscard]] bool holds_both(const std::string& library) const;
     /// Whether anything of ``library`` the other end has is still to come
     /// here: asked for (media too), held back for its media, a snapshot
     /// waiting for its parts, or a change file
@@ -307,6 +412,35 @@ public:
     void ask_again_for_what_it_left();
     /// The upload speed cap changed: what waited for it goes, if it may now.
     void upload_cap_changed();
+    /// Offer the other end, a signage machine of ``library``, ``sent``: the
+    /// newest Send this computer has for it. Its parts and files are served
+    /// to it while it is the one offered. The same Send again says nothing,
+    /// unless this computer has a file of it that it had not got.
+    void offer_send(const std::string& library, std::shared_ptr<const SentSend> sent);
+    /// Fetch, of edition ``hash`` of ``library`` that the other end offered
+    /// (``send_offered``), ``parts`` (by SHA-256, with their sizes) and
+    /// ``files``: what this machine lacks of it, in place of any edition of
+    /// ``library`` being fetched over this connection. False when nothing is
+    /// fetched over it now.
+    [[nodiscard]] bool fetch_edition(const std::string& library, const std::string& hash,
+                       const std::map<std::string, std::int64_t>& parts, const std::vector<db::MediaDigest>& files);
+    /// Fetch no more of the edition of ``library`` being fetched, if any.
+    void drop_edition(const std::string& library);
+    /// This computer's status as a signage machine may have changed: the
+    /// other end is told, for each library both share, when it differs from
+    /// what it was told last (``signage_status``).
+    void share_signage_status();
+    /// Tell the other end to update to ``version`` now (``update_now``).
+    void send_update_now(const std::string& version);
+    /// Tell the other end, a signage machine of ``library``, how its updates
+    /// are set.
+    void send_update_settings(const std::string& library, const update::UpdateSettings& settings);
+    /// Tell it to check for an update now.
+    void send_check_updates(const std::string& library);
+    /// Pass ``status``, of a signage machine of ``library``, on to the other
+    /// end, a computer that holds the library, unless it was told it or a
+    /// newer one.
+    void pass_on_status(const std::string& library, const SignageStatus& status);
 
     /// The port the other end takes connections on, when it asked to be
     /// introduced to the others of ``library``; nullopt when it has not.
@@ -351,7 +485,11 @@ public:
     /// The bytes of what waits here to go out to the other end
     /// (``Outbox::queued``; tests watch it).
     [[nodiscard]] std::int64_t queued() const { return outbox_.queued(); }
-    void close(const QString& why);
+    /// Close the connection, saying ``why`` in the log. ``said_first``: what
+    /// was written to it goes out first (for a while at most), as the
+    /// opening must reach a computer that speaks another protocol; otherwise
+    /// what is still to go is let go of.
+    void close(const QString& why, bool said_first = false);
 
 signals:
     /// Something new went into our store of ``library`` from this peer.
@@ -369,6 +507,51 @@ signals:
     /// ``bytes`` of ``path`` have arrived so far.
     void media_progress(const std::string& library, const std::string& path, std::int64_t bytes);
     void became_ready();
+    /// The other end's hello was read, and its ``update_now`` if it sent one
+    /// with it (``app``, ``update_now``): whether or not it speaks this
+    /// protocol.
+    void opening_read();
+    /// The other end said to update to ``version`` (``update_now``).
+    void update_asked(const std::string& version);
+    /// The other end, an editor of ``library``, said how the updates of this
+    /// computer, a signage machine of it, are set.
+    void update_settings_set(const std::string& library, const seventhslide::update::UpdateSettings& settings);
+    /// The other end, an editor of ``library``, said to check for an update.
+    void update_check_asked(const std::string& library);
+    /// A pairing connection is ready: both have said hello.
+    void pairing_ready();
+    /// A ``pair_*`` message came over a pairing connection.
+    void pairing_message(const nlohmann::json& message);
+    /// The status of a signage machine of ``library`` came, checked: from the
+    /// machine itself (``direct``), or passed on by another computer of the
+    /// library.
+    void signage_status(const std::string& library, const seventhslide::link::SignageStatus& status, bool direct);
+    /// The other end, a computer of ``library``, offered ``send`` for this
+    /// machine, checked (``stands``), with its edition's ``index`` (none
+    /// for a Stop): whoever holds the peer decides whether to take it, and
+    /// ``fetch_edition`` what it lacks.
+    void send_offered(const std::string& library, const seventhslide::signage::SealedSend& send,
+                      const std::optional<seventhslide::signage::EditionIndex>& index);
+    /// Part ``sha256`` of edition ``hash`` came, unchecked.
+    void edition_part(const std::string& library, const std::string& hash, const std::string& sha256,
+                      std::shared_ptr<const std::string> text);
+    /// File ``path`` of edition ``hash`` came, checked, and is in the
+    /// library's media folder. No hash: of an edition no longer fetched, to
+    /// be let go of.
+    void edition_file(const std::string& library, const std::string& hash, const std::string& path);
+    /// All asked for of edition ``hash`` came over this connection
+    /// (``edition_part``, ``edition_file``), but ``lacking``: the files the
+    /// other end has not got as it names them.
+    void edition_ended(const std::string& library, const std::string& hash, const std::set<std::string>& lacking);
+    /// What is still to come of edition ``hash`` will not come over this
+    /// connection: ``why``.
+    void edition_lost(const std::string& library, const std::string& hash, const QString& why);
+    /// ``send``, offered for this machine by an editor, sends a program this
+    /// version cannot read.
+    void send_unreadable(const std::string& library, const seventhslide::signage::Send& send);
+    /// ``library`` is shared over this connection, though not since it was
+    /// made, or again.
+    void library_shared(const std::string& library);
     /// A file the gate refused, or one that arrived damaged: why.
     void refused(const QString& why);
     /// Something of ``library`` this connection was fetching was not had
@@ -471,6 +654,10 @@ private:
     using Handler = void (Peer::*)(const SyncedLibrary& lib, const nlohmann::json& message);
     [[nodiscard]] static const std::map<std::string, Handler, std::less<>>& handlers();
     void take_hello(const nlohmann::json& message);
+    /// The opening of another protocol's connection read (``hello``, and
+    /// ``update_now`` if one came): it closes, saying why.
+    void close_after_opening();
+    void take_update_now(const nlohmann::json& message);
     void take_pause(const nlohmann::json& message);
     void take_offer(const std::string& uid, const nlohmann::json& message);
     void take_have(const SyncedLibrary& lib, const nlohmann::json& message);
@@ -492,6 +679,65 @@ private:
     void take_cancel(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_introduce(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_met(const SyncedLibrary& lib, const nlohmann::json& m);
+    void take_signage_status(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// The other end, an editor of ``lib``, may say what this computer, a
+    /// signage machine of it, does about its updates.
+    [[nodiscard]] bool may_set_updates(const SyncedLibrary& lib) const;
+    void take_update_settings(const SyncedLibrary& lib, const nlohmann::json& m);
+    void take_check_updates(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// Hold status message ``m`` (numbered ``n``) of ``machine``, which this
+    /// computer's list of ``library`` does not name yet.
+    void hold_unlisted_status(const std::string& library, const std::string& machine, std::int64_t n,
+                              const nlohmann::json& m);
+    /// Read again each status of ``library`` held so.
+    void read_unlisted_statuses(const std::string& library);
+    // --- editions (peer_editions.cpp) ---
+    /// Whether ``send``, sealed, offered of ``lib``, is one this machine
+    /// takes: for it, and from an editor; ``Unlisted``: from a computer its
+    /// list does not name yet.
+    enum class SendStands { Taken, Unlisted, Refused };
+    [[nodiscard]] SendStands stands(const SyncedLibrary& lib, const signage::SealedSend& send) const;
+    /// Whether the other end is a signage machine of ``lib``.
+    [[nodiscard]] bool signage_there(const SyncedLibrary& lib) const;
+    void take_signage_send(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// Read again the Send of ``library`` whose sender was not listed.
+    void read_unlisted_send(const std::string& library);
+    void take_signage_want(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// An edition's part, whole.
+    void take_edition_part(const SyncedLibrary& lib, const nlohmann::json& m);
+    void take_signage_gone(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// Part ``sha256`` of edition ``hash`` came, whole: passed on, if it was
+    /// asked for.
+    void edition_part_came(const SyncedLibrary& lib, const std::string& hash, const std::string& sha256,
+                           std::string text);
+    /// Ask for more of the files of the edition of ``uid`` being fetched, as
+    /// many as ``k_media_at_once`` lets be on their way.
+    void ask_edition_files(const std::string& uid);
+    /// Whether ``path`` of ``uid`` is a file of an edition being fetched.
+    [[nodiscard]] bool edition_file_asked(const std::string& uid, const std::string& path);
+    /// A file of ``uid`` was put in place that no edition fetched here asks
+    /// for any more: let go of where it lies (``edition_file``, no hash).
+    void stray_edition_file(const std::string& uid, const std::string& path);
+    /// File ``path`` of the edition of ``uid`` being fetched is in place.
+    void edition_file_placed(const std::string& uid, const std::string& path);
+    /// The other end has not got file ``path`` of the edition of ``uid``
+    /// being fetched; the rest of it still comes.
+    void edition_file_missing(const std::string& uid, const std::string& path);
+    /// Nothing more of the edition of ``uid`` comes over this connection
+    /// once each thing asked for came, or is not at the other end
+    /// (``edition_ended``).
+    void end_if_all_came(const std::string& uid);
+    /// Let go of the edition of ``uid`` being fetched, if any: what was asked
+    /// for of it is let by.
+    void let_go_edition(const std::string& uid);
+    /// The edition of ``uid`` being fetched will not come over this
+    /// connection: ``why`` (``edition_lost``).
+    void edition_failed(const std::string& uid, const QString& why);
+    /// Each edition being fetched is lost: the connection ends.
+    void editions_end(const QString& why);
+    /// Nothing of an edition being fetched has come for
+    /// ``PeerShared::parts_quiet_ms``: it is lost over this connection.
+    void let_go_of_quiet_editions();
     /// Ask to be introduced to the others of ``uid``, or to be no more.
     void ask_introductions(const std::string& uid);
     void take_missing(const SyncedLibrary& lib, const nlohmann::json& m);
@@ -513,7 +759,7 @@ private:
     /// it in.
     [[nodiscard]] bool allowed(const SyncedLibrary& lib, const nlohmann::json& offered);
     /// Whether the other end may go on sharing ``lib``, shared already, by
-    /// ``list``, its member list now: its key is on the list, or the invite
+    /// ``list``, its member list now: on it, as ``allowed`` asks, or the invite
     /// it came in by is signed by the admin key now, neither used nor
     /// withdrawn, and its join entry not turned away (whether it ran out is
     /// not asked again: a join under way is not cut off). Through a computer
@@ -537,6 +783,15 @@ private:
     /// Whether the other end may hold the locked admin key: an editor, a
     /// viewer given it, or joining as an editor.
     [[nodiscard]] bool may_hold_admin_key(const SyncedLibrary& lib);
+    /// The other end's role in ``lib``: as a member, or as the invite it
+    /// joins by says; none while not known.
+    [[nodiscard]] std::optional<sync::Role> role_there(const SyncedLibrary& lib) const;
+    /// This computer's role in ``lib``: as a member, or as the invite it joins
+    /// by says; none while not known.
+    [[nodiscard]] std::optional<sync::Role> role_here(const SyncedLibrary& lib) const;
+    /// Whether only the member list of ``lib`` moves over this connection:
+    /// either end is a signage machine.
+    [[nodiscard]] bool list_only(const SyncedLibrary& lib) const;
     void store_changed(const std::string& uid);
     [[nodiscard]] nlohmann::json have(const SyncedLibrary& lib) const;
     void want_more(const std::string& uid);
@@ -685,6 +940,50 @@ private:
     /// a part was asked for.
     QElapsedTimer files_heard_;
     bool said_hello_ = false;
+    /// The other end speaks another protocol, said why (``take_hello``): it
+    /// closes once its opening is read.
+    QString other_protocol_;
+    std::string app_;
+    std::string update_now_;
+    /// How many machines' statuses are held for a list that does not name
+    /// them yet, of each library.
+    static constexpr std::size_t k_unlisted_statuses = 8;
+    /// An edition this computer, a signage machine, is fetching: the parts
+    /// still to come (with their sizes), the files still to ask for, those
+    /// asked for, and those the other end has not got; and since when nothing
+    /// of it came.
+    struct EditionIn {
+        std::string hash;
+        std::map<std::string, std::int64_t> parts;
+        std::vector<db::MediaDigest> files;
+        std::set<std::string> asked;
+        std::set<std::string> lacking;
+        QElapsedTimer heard;
+    };
+    /// What of a library's signage goes over this connection.
+    struct Signage {
+        /// The Send this computer offers the other end, its signage machine:
+        /// what of it is served.
+        std::shared_ptr<const SentSend> offered;
+        /// The edition fetched here.
+        std::optional<EditionIn> in;
+        /// A Send offered here before this computer's list named its sender:
+        /// read again each time the library changes here
+        /// (``library_changed``), as the list may name it then.
+        std::optional<nlohmann::json> unlisted_send;
+        /// Likewise the newest status (its number and its message) of each
+        /// signage machine heard before the list named it
+        /// (``k_unlisted_statuses`` at most).
+        std::map<std::string, std::pair<std::int64_t, nlohmann::json>> unlisted_statuses;
+        /// This computer's status as last told (``share_signage_status``),
+        /// sealed.
+        std::string told_status;
+        /// The newest status passed on of each machine: its number.
+        std::map<std::string, std::int64_t> passed_status;
+    };
+    std::map<std::string, Signage> signage_;
+    /// The edition of ``uid`` being fetched; null for none.
+    [[nodiscard]] EditionIn* edition_in(const std::string& uid);
     bool ready_ = false;
     bool closed_ = false;
     /// Something threw (``contained``): closed in a moment, and until then
@@ -693,8 +992,13 @@ private:
     /// Reading stopped for a file waiting to be checked: read again once it
     /// is taken up (``check_next``).
     bool waiting_for_check_ = false;
+    /// Closed, with what was written still going out (``close``'s
+    /// ``said_first``).
+    bool flushing_ = false;
     bool their_pause_ = false;
     bool replaces_ = false;
+    /// A pairing connection (``set_pairing``, or let in to pair).
+    bool pairing_ = false;
     std::set<std::string> allowed_;
     /// The libraries we offered the other end (in the hello, or since).
     std::set<std::string> offered_;

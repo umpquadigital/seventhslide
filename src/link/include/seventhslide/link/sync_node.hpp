@@ -16,7 +16,7 @@
 // computer's name, its picture and the addresses typed for it are put on each
 // library's member list. Paused, nothing syncs and nothing moves over any
 // connection but each library's shared log, where a message posted here
-// (``post_message``) goes at once.
+// (``post_message``) goes at once, and a signage machine's editions.
 //
 // Whether it may sync now is asked here, once: not while its host holds it
 // back (``set_paused``: something live on the window), and, when it does not
@@ -24,11 +24,31 @@
 // until everything has moved (``sync_now``).
 //
 // What its host adds: the app, which libraries (its registry) and the open
-// one's window; the server, which libraries it keeps, and its commands.
+// one's window; the server, which libraries it keeps, and its commands; a
+// signage machine, its status.
+//
+// A signage machine's node (``Options::signage``) keeps each library's member
+// list alone (``LibrarySync::Options::list_only``), posts nothing, and tells
+// the members connected, on any network, its status (``set_signage_status``,
+// ``Peer::share_signage_status``). Any node keeps the signage machines heard
+// so, while they are connected (``found_machines``); one that edits a library
+// writes what a machine has (``model::SignageMachine``) to the library when it
+// differs from its row (``LibrarySync::record_machine``).
 //
 // A library this computer is apart from the others in (``sync/housekeeping.hpp``)
 // syncs no more, and its host decides (``apart``): to take the library as the
 // others have it, its work kept first in a copy or not (``refresh``).
+//
+// An editor's node sends a signage machine of a library a program, wherever
+// either is (``send``): a Send written to the library, which syncs. Every
+// node that holds the library hands each machine connected to it the newest
+// Send the library has for it (``LibrarySync::sends``, ``Peer::offer_send``),
+// now and whenever that changes. A signage machine's node takes the newest
+// Send it is offered, and keeps the editions sent in its folder by digest
+// (``Options::editions``, ``EditionsIn``); it says when one is all here
+// (``edition_arrived``) or a Stop came (``stop_asked``), and its host plays it.
+// The changes to a program with automatic sending on, an editor's node sends by
+// itself to the machines that play it (``AutoSender``).
 //
 // In its data folder it keeps where it last reached each computer
 // (``sync_addresses.json``) and when it last heard from each
@@ -40,7 +60,9 @@
 #include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/library/machine_store.hpp"
+#include "seventhslide/link/auto_sender.hpp"
 #include "seventhslide/link/discovery.hpp"
+#include "seventhslide/link/editions_in.hpp"
 #include "seventhslide/link/library_sync.hpp"
 #include "seventhslide/link/link.hpp"
 #include "seventhslide/link/reach.hpp"
@@ -53,6 +75,7 @@
 #include <QHostAddress>
 #include <QNetworkAddressEntry>
 #include <QObject>
+#include <QPointer>
 #include <QThreadPool>
 #include <QTimer>
 
@@ -182,6 +205,33 @@ public:
         qint64 join_wait_ms = 60LL * 1000;
         /// As ``LibrarySync::Options::after_move``: tests fail a refresh there.
         std::function<void()> after_move;
+        /// A signage machine's node: the member lists alone.
+        bool signage = false;
+        /// A signage machine's: where the editions it is sent are kept
+        /// (``EditionsIn``). None are taken without one.
+        std::filesystem::path editions;
+        /// How long a library is quiet before its machines are sent its
+        /// changes (``AutoSender``; tests wait less).
+        AutoSender::Waits auto_send;
+    };
+
+    /// A signage machine heard, as it said itself last.
+    struct FoundMachine {
+        std::string machine;
+        /// Its status (``Peer::signage_status``).
+        nlohmann::json status;
+        /// When it was last heard: ISO 8601, UTC.
+        std::string heard;
+        /// The computer that passed its status on, by name; empty when it
+        /// came from the machine itself.
+        std::string through;
+        /// It is connected to this computer now.
+        bool connected = false;
+        /// It speaks another protocol, so all that is known of it is the
+        /// SeventhSlide it runs (``status["app"]``), from the opening of a
+        /// connection: it syncs with this computer again once both run the
+        /// same.
+        bool other_protocol = false;
     };
 
     /// Listens at once, when on the network; whether it could is
@@ -230,6 +280,48 @@ public:
     /// This computer's picture, from now on, on each library's member list.
     void set_computer_picture(sync::Picture picture);
     [[nodiscard]] const sync::Picture& computer_picture() const noexcept { return options_.picture; }
+
+    /// This computer's status as a signage machine, for each library
+    /// (``PeerShared::signage_status``): told to the members connected, now
+    /// and whenever ``signage_status_changed`` says.
+    void set_signage_status(std::function<std::optional<nlohmann::json>(const std::string& library)> status);
+    void signage_status_changed();
+    /// The signage machines of ``uid`` heard, connected here or through
+    /// another computer, by machine id.
+    [[nodiscard]] std::map<std::string, FoundMachine> found_machines(const std::string& uid) const;
+
+    /// Tell signage machine ``machine`` of ``uid`` to update to ``version``
+    /// now, over its connection (empty: to the SeventhSlide this computer
+    /// runs), or, where it speaks another protocol, to this computer's, as
+    /// the next one opens. It listens to an editor on its own network alone.
+    /// Why not, in words for the operator; empty when it is told.
+    [[nodiscard]] std::string update_machine(const std::string& uid, const std::string& machine,
+                                             const std::string& version = {});
+    /// Tell ``machine`` of ``uid``, connected here, how its updates are set,
+    /// and to check for one now. Why not, or empty.
+    [[nodiscard]] std::string set_update_settings(const std::string& uid, const std::string& machine,
+                                                  const update::UpdateSettings& settings);
+    [[nodiscard]] std::string check_machine_updates(const std::string& uid, const std::string& machine);
+
+    /// Send signage machine ``machine`` of library ``uid`` ``edition`` of the
+    /// program whose uid is ``program``, wherever it is: a Send written to
+    /// the library (``LibrarySync::write_send``), refused unless this
+    /// computer may send and ``machine`` is a signage machine of the library.
+    /// ``replaces``: only in place of that Send (``LibrarySync::NewSend``).
+    /// ``done`` gets why not, in words for the operator, or nothing.
+    void send(const std::string& uid, const std::string& machine, const std::string& program,
+              std::shared_ptr<const signage::Edition> edition, std::function<void(std::string)> done,
+              const std::string& replaces = {});
+    /// Send ``machine`` a Stop: it plays nothing of ``uid``.
+    void stop_signage(const std::string& uid, const std::string& machine, std::function<void(std::string)> done);
+    /// The newest Send library ``uid`` has for ``machine``, as read here;
+    /// null for none.
+    [[nodiscard]] std::shared_ptr<const SentSend> newest_send(const std::string& uid,
+                                                              const std::string& machine) const;
+    /// What sends by itself; null for a signage machine's node.
+    [[nodiscard]] AutoSender* auto_sender() noexcept { return auto_sender_.get(); }
+    /// A signage machine's editions on their way; null for another node.
+    [[nodiscard]] EditionsIn* editions() noexcept { return editions_in_.get(); }
 
     /// Post ``text`` to library ``uid``'s shared log, off this thread (not
     /// behind a sync), and tell every connection; ``done`` gets why it could
@@ -330,6 +422,20 @@ signals:
     /// Library ``uid`` is apart from the others and not being taken as they
     /// have it (``refresh``): said after each of its syncs until it is.
     void apart(const std::string& uid);
+    /// The signage machines of ``uid`` heard changed: one said a new status,
+    /// or its connection closed (``found_machines``).
+    void machines_changed(const std::string& uid);
+    /// The newest Sends of ``uid`` changed (``newest_send``).
+    void sends_changed(const std::string& uid);
+    /// The edition ``send`` sends (``index``) of ``uid`` is all here: this
+    /// machine plays it.
+    void edition_arrived(const std::string& uid, const seventhslide::signage::Send& send,
+                         const seventhslide::signage::EditionIndex& index);
+    /// ``send``, offered for this machine by an editor of ``uid``, sends a
+    /// program this version cannot read; it is newer than the one taken.
+    void send_unreadable(const std::string& uid, const seventhslide::signage::Send& send);
+    /// ``send``, a Stop, of ``uid`` was taken: this machine plays nothing.
+    void stop_asked(const std::string& uid, const seventhslide::signage::Send& send);
 
 private:
     struct Held {
@@ -364,6 +470,29 @@ private:
     /// longer is.
     void watch_disk();
     void heard(const Peer& peer);
+    /// ``status`` of a signage machine of ``uid`` came over ``peer``, from the
+    /// machine (``direct``) or passed on: kept when it is the newest heard,
+    /// passed on, and its hardware written to the library when this computer
+    /// edits it.
+    void machine_heard(Peer& peer, const std::string& uid, const SignageStatus& status, bool direct);
+    /// ``peer`` speaks another protocol: kept, when it is a signage machine
+    /// of a library held.
+    void hear_other_protocol(const Peer& peer);
+    /// Why this computer may not set up ``machine`` of ``uid``: it is no
+    /// editor, or that is no signage machine of it; empty when it may.
+    [[nodiscard]] std::string why_not_machine(const std::string& uid, const std::string& machine) const;
+    /// The connection to signage machine ``machine`` of ``uid``; null for none.
+    [[nodiscard]] Peer* machine_peer(const std::string& uid, const std::string& machine) const;
+    /// Hand ``peer``'s machine its newest Send, and hear what it is offered
+    /// of Sends.
+    void follow_editions(Peer& peer);
+    /// Offer ``peer``, a signage machine of ``uid`` when it is one of
+    /// ``machines``, its newest Send.
+    void offer_sends(Peer& peer, const std::string& uid, const std::set<std::string>& machines);
+    /// Offer ``peer``'s machine its newest Send in each library it shares.
+    void offer_sends(Peer& peer);
+    /// What is heard of each machine of ``uid``, passed on to ``peer``.
+    void pass_on_statuses(Peer& peer, const std::string& uid);
     void load_heard();
     void save_heard() const;
 
@@ -378,6 +507,33 @@ private:
     std::map<std::string, std::function<void(bool held_again, const std::string& problem)>> refreshing_;
     /// Last heard, by key fingerprint: ISO 8601 UTC.
     std::map<std::string, std::string> heard_;
+    /// The signage machines found, by library and machine id, and the
+    /// connection each was heard over.
+    struct Found {
+        FoundMachine machine;
+        /// The newest status heard, sealed (passed on to computers that
+        /// connect later).
+        SignageStatus status;
+        /// The connection to the machine itself; null when not connected.
+        const Peer* over = nullptr;
+    };
+    /// The machines told to update as their next connection opens, by their
+    /// keys' fingerprints (``update_machine``), and the connection whose
+    /// opening told each: told once, however often it connects.
+    std::map<std::string, QPointer<const Peer>> tell_to_update_;
+    /// This computer's own status as a signage machine, by library, as last
+    /// sealed (``set_signage_status``).
+    std::map<std::string, SignageStatus> told_status_;
+    /// The number its next status is numbered from, at least: past any it
+    /// said before it started (``k_status_filename``).
+    std::int64_t status_from_ = 0;
+    /// The last one kept as used.
+    std::int64_t status_kept_ = 0;
+    /// The number of its next status.
+    [[nodiscard]] std::int64_t next_status_number();
+    std::map<std::string, std::map<std::string, Found>> found_;
+    std::unique_ptr<EditionsIn> editions_in_;
+    std::unique_ptr<AutoSender> auto_sender_;
     /// Its host holds syncing back (``set_paused``).
     bool host_paused_ = false;
     /// Asked to sync, not automatically, and not done yet.

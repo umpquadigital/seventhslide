@@ -16,11 +16,14 @@
 #include <QObject>
 #include <QThreadPool>
 
+#include <nlohmann/json.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
@@ -158,6 +161,18 @@ struct PeerShared {
     /// unread, as at a computer slow to answer, though what was read before
     /// goes on. None when not given (tests hold one back).
     std::function<bool()> hold_reading;
+    /// The version to tell the computer at the other end of ``peer`` to update
+    /// to, said right after the hello (``update_now``); none for none, and
+    /// when not given.
+    std::function<std::optional<std::string>(const Peer& peer)> update_now;
+    /// This computer is a signage machine waiting to be paired: it lets in a
+    /// pairing connection (``Peer::set_pairing``). None: it lets in none.
+    std::function<bool()> pairs;
+    /// This computer is a signage machine: what it says of itself to the
+    /// members of ``library`` connected (``signage_status``), sealed and
+    /// numbered (``SignageStatus``); none for a library it is not one of, and
+    /// when not given.
+    std::function<std::optional<std::string>(const std::string& library)> signage_status;
     /// The files too large to pass between computers that were logged: by
     /// the computer that sent one (empty for this one), library and name.
     /// Each is asked for again at every sync, and said once. A library let go

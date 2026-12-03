@@ -1,6 +1,7 @@
 #include "seventhslide/server/run.hpp"
 
 #include "commands.hpp"
+#include "seventhslide/platform/quit_on_signals.hpp"
 #include "seventhslide/server/command_line.hpp"
 #include "seventhslide/server/config_screen.hpp"
 #include "seventhslide/server/data_folder.hpp"
@@ -24,95 +25,8 @@
 #include <string>
 #include <vector>
 
-#ifdef Q_OS_WIN
-#include <QAbstractNativeEventFilter>
-
-#include <windows.h>
-#else
-#include <QSocketNotifier>
-
-#include <csignal>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
-
 namespace seventhslide::server {
 namespace {
-
-#ifdef Q_OS_WIN
-
-BOOL WINAPI on_console_event(DWORD)
-{
-    QMetaObject::invokeMethod(QCoreApplication::instance(), &QCoreApplication::quit,
-                              Qt::QueuedConnection);
-    return TRUE;
-}
-
-/// A polite stop with no console: QProcess::terminate(), and what else
-/// stops a program that has no window, posts WM_CLOSE to its main thread.
-/// The same as SIGTERM elsewhere.
-class QuitOnClose final : public QAbstractNativeEventFilter
-{
-public:
-    bool nativeEventFilter(const QByteArray& type, void* message, qintptr* /*result*/) override
-    {
-        if (type == "windows_generic_MSG" && static_cast<const MSG*>(message)->message == WM_CLOSE) {
-            QCoreApplication::quit();
-            return true;
-        }
-        return false;
-    }
-};
-
-void quit_on_signals()
-{
-    SetConsoleCtrlHandler(on_console_event, TRUE);
-    static QuitOnClose quit_on_close;
-    QCoreApplication::instance()->installNativeEventFilter(&quit_on_close);
-}
-
-#else
-
-/// A signal handler may only write; the event loop reads the other end.
-int g_signal_pipe[2] = {-1, -1};
-
-void on_signal(int)
-{
-    const char one = 1;
-    if (::write(g_signal_pipe[0], &one, 1) < 0) {
-        // nothing more a signal handler can do
-    }
-}
-
-void quit_on_signals()
-{
-    if (::socketpair(AF_UNIX, SOCK_STREAM, 0, g_signal_pipe) != 0) {
-        return;
-    }
-    auto* notifier = new QSocketNotifier(g_signal_pipe[1], QSocketNotifier::Read,
-                                         QCoreApplication::instance());
-    QObject::connect(notifier, &QSocketNotifier::activated, notifier, [] {
-        char got = 0;
-        if (::read(g_signal_pipe[1], &got, 1) >= 0) {
-            QCoreApplication::quit();
-        }
-    });
-    struct sigaction action {};
-    action.sa_handler = on_signal;
-    sigemptyset(&action.sa_mask);
-    action.sa_flags = SA_RESTART;
-    for (const int signal : {SIGTERM, SIGINT, SIGHUP}) {
-        // One ignored already stays so: started with nohup, the server
-        // outlives the terminal that started it.
-        struct sigaction before {};
-        if (sigaction(signal, nullptr, &before) == 0 && before.sa_handler == SIG_IGN) {
-            continue;
-        }
-        sigaction(signal, &action, nullptr);
-    }
-}
-
-#endif
 
 /// ``args`` as typed again, with the data folder said, for a person to run as is.
 std::string command_again(const std::vector<std::string>& args, const std::filesystem::path& data)
@@ -146,7 +60,7 @@ int serve(const CommandLine& cl)
         std::cerr << ex.what() << '\n';
         return 1;
     }
-    quit_on_signals();
+    platform::quit_on_signals();
     const int status = QCoreApplication::exec();
     server.reset();
     std::cerr << "The server stopped.\n";

@@ -78,6 +78,29 @@ inline void fill_library(db::Database& db)
     foldback.id = "foldback";
     foldback.name = "Foldback";
     config.save_outputs({main, foldback});
+    // A signage program, its output and an entry of its schedule.
+    db.exec("INSERT INTO signage_programs (id, name, time_zone, auto_send) VALUES (1, 'Lobby', 'UTC', 1)");
+    db.exec(R"(INSERT INTO signage_outputs (program_id, order_num, data, uid)
+            VALUES (1, 0, '{"name":"Window"}', '0123456789abcdef0123456789abcdef'))");
+    db.exec(R"(INSERT INTO signage_entries (program_id, order_num, item_type, data)
+            VALUES (1, 0, 'image', '{"filename":"ab12.png","title":"Lilies"}'))");
+    // A signage machine, its screen, the program's output on it, and a
+    // source of its.
+    db.exec(R"(INSERT INTO signage_machines (machine_id, name, hardware, reported_at)
+            VALUES ('lobby', 'Lobby screen', '{"displays":[{"key":"serial:A1","label":"Screen 1"}]}',
+                    '2026-11-30T09:00:00Z'))");
+    db.exec(R"(INSERT INTO signage_destinations (machine_id, destination, data)
+            VALUES ('lobby', 'd1', '{"id":"d1","type":"display","enabled":true,"key":"serial:A1",
+                                     "name":"Screen 1","label":"Screen 1"}'))");
+    db.exec(R"(INSERT INTO signage_routes (program_id, machine_id, destination, output_id)
+            VALUES (1, 'lobby', 'd1', (SELECT id FROM signage_outputs WHERE program_id = 1)))");
+    db.exec(R"sql(INSERT INTO signage_sources (program_id, machine_id, source, data)
+            VALUES (1, 'lobby', 'a088ff7fc3d50451f597ed6c10f3442761536583200574dd73034a84032e3c68',
+                    '{"source":"ndi:CAM (1)","shows":{"kind":"device","name":"USB Camera"}}'))sql");
+    // A Send to it, as the row keeps it (its sealed text is not read here).
+    db.exec(R"(INSERT INTO signage_sends (machine_id, sent_at, sender, send, edition, uid)
+            VALUES ('lobby', '2026-11-30T09:00:00.000Z', 'church', 'a sealed Send', '',
+                    'fedcba9876543210fedcba9876543210'))");
 }
 
 /// ``a`` and ``b`` hold the same records, each the same.

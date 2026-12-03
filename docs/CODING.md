@@ -1035,7 +1035,9 @@ Network. It never uses Qt Quick and never links `src/app`.
   `sync_settings.json`), and each adds only what is its own. Every sync
   setting or action exists in both, or the code says why it does not.
 - Whether syncing may happen now is decided in one place,
-  `SyncNode::follow_pause`.
+  `SyncNode::follow_pause`. What a pause holds over a connection is decided
+  in one place too, `Peer::halt`: the shared log, and a signage machine's
+  editions, move whatever it says.
 - A computer writes in each library under a machine id of its own there,
   made new each time it founds or joins the library, or moves to a new one
   there (`SyncNode::refresh`), so nothing it writes can take a number it
@@ -1053,6 +1055,49 @@ Network. It never uses Qt Quick and never links `src/app`.
   to keep a copy of the library first (never by itself while something is
   live); the server always keeps one. Edits made between the copy and taking
   the library are in neither.
+- **The opening of a connection never changes.** From link protocol 13, the
+  `hello` says `app` (the SeventhSlide version) and one `update_now` may
+  follow it. Both keep their fields and meaning in every later protocol
+  version, and each end reads them before it compares protocol versions, so
+  a computer left behind still learns what the other runs, and may be told
+  to update. A new protocol adds to what comes after them.
+- What a computer may do in a library is asked of its role by name
+  (`sync::holds_library`, `edits`, `writes_snapshots`, `may_hold_admin_key`,
+  `may_send_to_signage`, `role_may_change`), never by comparing roles, so a
+  role added later is weighed everywhere one is. Over a connection where
+  either end is a signage machine, only the member list moves
+  (`Peer::list_only`), and the newest Send for the machine, which any
+  computer that holds the library hands on (`Peer::offer_send`).
+- A signage machine says what it has and plays (`signage_status`) to every
+  computer of its library it is connected to, sealed with its key and
+  numbered, so each passes the newest on to the others that hold the library.
+  An editor that hears one writes the hardware it names to the library's
+  `signage_machines` (`LibrarySync::record_machine`). The machine's `SyncNode`
+  runs in signage mode: it keeps its library's member list alone and writes
+  nothing else.
+- An editor sends a signage machine a program as an edition by writing a Send
+  to the library (`SyncNode::send`). Any computer that holds the library
+  hands the machine its newest Send, and the machine fetches the parts and
+  files it lacks from them, parts as a snapshot's are and files as media is,
+  keeps them by digest (`EditionsIn`), and says in its status what it plays. A
+  transfer cut off goes on from where it stopped on the next connection.
+- How a machine's updates are set (`update_settings`), and to check for one
+  (`check_updates`), come from an editor connected to it; what a machine of
+  another protocol runs comes from the opening of its connection alone
+  (`SyncNode::hear_other_protocol`).
+- Automatic sending (`AutoSender`) is every editor's node's, for the programs
+  it is on for (`signage_programs.auto_send`) and the machines that play them,
+  whether the library is open or not: it makes an edition on the library's
+  own thread (`LibrarySync::make_edition`) a moment after an edit made here
+  settles, and longer after a change from elsewhere, so the computer a change
+  is made on sends it and the others stand in for it (`AutoSender::Waits`). It
+  sends it only when the machine plays another, and nothing before this
+  computer has caught up with the computers that hold the library
+  (`Link::caught_up`). It has caught up no longer once none of them is
+  connected (`AutoSender::connections_changed`). It sends each version once
+  (`last_`), and not again one it found sent already.
+- A process's commands reach it over a local socket in its data folder
+  (`LocalControl`, `ask_local`): the server's and a signage machine's.
 - Each library's shared log (`sync/shared_log.hpp`) holds the Collaboration
   window's messages and a note of each change file sent
   (`sync/change_notes.hpp`). The log changes nothing in the library, so it

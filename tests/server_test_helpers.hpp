@@ -40,9 +40,15 @@ struct ServerHost {
     std::string name = "Church server";
     /// How soon a library apart that could not be taken is tried again.
     qint64 apart_retry_ms = 60LL * 1000;
+    /// How long automatic sending waits: one that edits sends soon.
+    seventhslide::link::AutoSender::Waits auto_send{.settle_ms = 500, .stand_in_ms = 500};
 
     ServerHost() { start(); }
     explicit ServerHost(bool announcing) : discovery(announcing) { start(); }
+    ServerHost(bool announcing, seventhslide::link::AutoSender::Waits waits) : discovery(announcing), auto_send(waits)
+    {
+        start();
+    }
 
     std::filesystem::path data() const { return dir.path / "server"; }
     void start()
@@ -59,6 +65,7 @@ struct ServerHost {
         options.discovery_options.port = 0;
         options.discovery_options.targets = {{QHostAddress::LocalHost, 9}};
         options.apart_retry_ms = apart_retry_ms;
+        options.auto_send = auto_send;
         server = std::make_unique<Server>(std::move(options));
     }
     void stop() { server.reset(); }

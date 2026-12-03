@@ -17,6 +17,7 @@
 #include <QSslError>
 
 #include <algorithm>
+#include <set>
 #include <string_view>
 #include <utility>
 
@@ -147,7 +148,20 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
     }
 }
 
-Peer::~Peer() = default;
+Peer::~Peer()
+{
+    // What it said before closing is still going out: the connection goes
+    // once it has, or in a moment, whichever is first.
+    if (flushing_ && socket_->state() != QAbstractSocket::UnconnectedState) {
+        auto* socket = socket_;
+        socket->setParent(nullptr);
+        QObject::connect(socket, &QAbstractSocket::disconnected, socket, &QObject::deleteLater);
+        QTimer::singleShot(k_opening_grace_ms, socket, [socket] {
+            socket->abort();
+            socket->deleteLater();
+        });
+    }
+}
 
 void Peer::keep_alive()
 {
@@ -168,6 +182,7 @@ void Peer::keep_alive()
         send({{"type", "ping"}});
     }
     let_go_of_quiet_parts();
+    let_go_of_quiet_editions();
 }
 
 bool Peer::busy() const
@@ -210,6 +225,10 @@ void Peer::library_changed(const std::string& uid)
         }
         // A snapshot stored since may be newer than one waiting here.
         settle_waiting(uid);
+        // The member list may name a signage machine, or a Send's sender,
+        // heard before it did.
+        read_unlisted_statuses(uid);
+        read_unlisted_send(uid);
         // What waited for more to be known here, through any connection, and
         // what was refused by who might write until now (``keep_sharing``),
         // is asked for again.
@@ -258,7 +277,7 @@ void Peer::upload_cap_changed()
     }
 }
 
-void Peer::close(const QString& why)
+void Peer::close(const QString& why, bool said_first)
 {
     if (closed_) {
         return;
@@ -270,7 +289,13 @@ void Peer::close(const QString& why)
     store_held();
     outbox_.close();
     media_in_.forget_all();
-    socket_->abort();
+    editions_end(why);
+    if (said_first) {
+        flushing_ = true;
+        socket_->disconnectFromHost();
+    } else {
+        socket_->abort();
+    }
     emit closed(why);
 }
 
@@ -397,11 +422,27 @@ void Peer::handle(const json& message)
         take_hello(message);
         return;
     }
+    // The rest of the opening, read whatever protocol the other end speaks.
+    if (type == "update_now") {
+        take_update_now(message);
+        return;
+    }
+    if (!other_protocol_.isEmpty()) {
+        close_after_opening();  // the opening is over: nothing else is read
+        return;
+    }
     if (!ready_) {
         malformed("spoke before saying hello");
     }
     if (type == "ping") {
         return;  // heard: that is all it asks
+    }
+    // Over a pairing connection, pairing alone.
+    if (pairing_) {
+        if (type.starts_with("pair_")) {
+            emit pairing_message(message);
+        }
+        return;
     }
     if (type == "pause") {
         take_pause(message);
@@ -450,6 +491,13 @@ const std::map<std::string, Peer::Handler, std::less<>>& Peer::handlers()
         {"cancel", &Peer::take_cancel},
         {"missing", &Peer::take_missing},
         {"introduce", &Peer::take_introduce},
+        {"signage_status", &Peer::take_signage_status},
+        {"update_settings", &Peer::take_update_settings},
+        {"check_updates", &Peer::take_check_updates},
+        {"signage_send", &Peer::take_signage_send},
+        {"signage_want", &Peer::take_signage_want},
+        {store_file_name(StoreFile::EditionPart), &Peer::take_edition_part},
+        {"signage_gone", &Peer::take_signage_gone},
         {"met", &Peer::take_met},
     };
     return table;
@@ -494,23 +542,36 @@ void Peer::pause_changed()
 
 void Peer::halt()
 {
-    outbox_.drop_files();
-    media_in_.forget_all();
+    // A signage machine's editions go on moving: over a connection with one,
+    // a pause holds the member list alone.
+    std::set<std::string> signage;
+    for (const auto& uid : allowed_) {
+        if (const auto* lib = library(uid); lib != nullptr && list_only(*lib)) {
+            signage.insert(uid);
+        }
+    }
+    const auto editions = [&signage](const std::string& uid) { return signage.contains(uid); };
+    outbox_.drop_files(editions);
+    media_in_.forget_all_but(editions);
     handing_to_.clear();
     arrived_.clear();
     read_soon();
-    if (incoming_) {
+    if (incoming_ && !editions(incoming_->library)) {
         incoming_->accept = false;
     }
     std::vector<std::string> let_go_of;
     for (auto& [uid, st] : state_) {
         bool any = false;
+        const bool keeps_editions = editions(uid);
         for (auto it = st.requested.begin(); it != st.requested.end();) {
             // A media file being put in place stays this connection's: no
             // other may write its part meanwhile.
             const bool checking = it->starts_with("media/") && media_in_.placing(uid, it->substr(6));
+            const bool edition = keeps_editions
+                                 && (it->starts_with("media/")
+                                     || it->starts_with(std::string(store_file_name(StoreFile::EditionPart)) + "/"));
             // The shared log goes on moving.
-            if (checking || it->starts_with("log/")) {
+            if (checking || edition || it->starts_with("log/")) {
                 ++it;
                 continue;
             }
@@ -531,7 +592,10 @@ void Peer::halt()
         }
         st.pending.clear();
         st.waiting.clear();
-        st.in_pieces.clear();
+        std::erase_if(st.in_pieces, [&](const auto& entry) {
+            return !keeps_editions
+                   || !entry.first.starts_with(std::string(store_file_name(StoreFile::EditionPart)) + "/");
+        });
         if (any) {
             let_go_of.push_back(uid);
         }

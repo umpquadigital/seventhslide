@@ -470,6 +470,15 @@ void MediaIn::forget_all()
     collecting_.reset();
 }
 
+void MediaIn::forget_all_but(const std::function<bool(const std::string& library)>& keep)
+{
+    std::erase_if(parts_, [&](const auto& entry) { return !keep(entry.first.first); });
+    std::erase_if(waiting_, [&](const WholePiece& piece) { return !keep(piece.key.first); });
+    if (collecting_ && !keep(collecting_->first)) {
+        collecting_.reset();
+    }
+}
+
 bool MediaIn::placing(const std::string& library, const std::string& path) const
 {
     return placing_.contains({library, path});
