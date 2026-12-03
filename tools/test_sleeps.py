@@ -61,6 +61,8 @@ ALLOWED = {
                                    "a close the same PIN must not cause, requests spaced over a "
                                    "connection's time, a socket and a thumbnail kept past it, "
                                    "a request held while another arrives, and one not drawn before its time"),
+    "test_session_facade.cpp": (1, "time passing before a take, so its new interval is told from the "
+                                   "one it replaced"),
     "test_shipped_bibles.cpp": (2, "a copy of the shipped Bibles that must not be taken, and a "
                                    "second copy that must not begin"),
     "test_server.cpp": (2, "a starting server polled, and a pause that must not come"),

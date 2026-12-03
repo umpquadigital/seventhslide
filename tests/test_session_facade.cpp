@@ -1,10 +1,12 @@
 // The facade as a whole: libraries and their switching, settings, profiles, errors and the wiring between controllers.
 
+#include "advance_timer.hpp"
 #include "already_running.hpp"
 #include "destination_rows.hpp"
 #include "refusals.hpp"
 #include "font_controller.hpp"
 #include "session_facade_fixture.hpp"
+#include "show_engine.hpp"
 #include "stack_controller.hpp"
 #include "store_file_helpers.hpp"
 #include "test_wait.hpp"
@@ -24,6 +26,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -139,6 +142,83 @@ TEST_CASE("A stack's auto-advance settings are always whole: the defaults where 
     const auto state = facade.library_show().stacks()->autoAdvanceFor(stack);
     CHECK(state.value(QStringLiteral("intervalSec")).toInt() == 12);
     CHECK(state.value(QStringLiteral("loop")).toBool());
+}
+
+TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from when it is set",
+          "[app][auto-advance]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto& show = facade.library_show();
+    auto song = demo_song();
+    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
+    song.verse_order = "v1";
+    show.live()->play_song(song, seventhslide::session::Land::Live);
+    const auto stack = show.stacks()->focusedStackId();
+    const auto line = [&] { return show.session().focused_stack().program.player().line_cursor(); };
+    REQUIRE(line() == 0);
+    QSignalSpy moved(show.stacks(), &seventhslide::app::StackController::liveChanged);
+
+    QElapsedTimer since;
+    since.start();
+    REQUIRE(show.stacks()->setAutoAdvance(stack, true, 1, false, false, false).isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return line() == 1; }, 5000));
+    CHECK(since.elapsed() >= 1000);
+    CHECK(moved.count() == 1);
+    CHECK(show.stacks()->advancingStackIds().contains(stack));
+}
+
+TEST_CASE("New settings, a take, a stack removed and a stack run out each set when auto-advance "
+          "next steps",
+          "[app][auto-advance]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto& show = facade.library_show();
+    auto& advance = show.engine().advance();
+    auto* stacks = show.stacks();
+    const auto stack = stacks->focusedStackId();
+    const auto id = stack.toStdString();
+    auto song = demo_song();
+    song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n[---][---]\nThree\n";
+    song.verse_order = "v1";
+    show.live()->play_song(song, seventhslide::session::Land::Live);
+    CHECK_FALSE(advance.next_step_in());
+
+    // Set: an interval from now.
+    REQUIRE(stacks->setAutoAdvance(stack, true, 5, true, false, false).isEmpty());
+    REQUIRE(advance.next_step_in());
+    CHECK(*advance.next_step_in() > 4500);
+    CHECK(*advance.next_step_in() <= 5000);
+
+    // Taken: what came in has its whole interval, from the end of its
+    // transition.
+    REQUIRE(stacks->setStackPreview(stack, true).isEmpty());
+    show.live()->play_song(song, seventhslide::session::Land::Cue);
+    QTest::qWait(300);
+    REQUIRE(stacks->transition(stack).isEmpty());
+    const auto coming_in = show.session().transition_ms_on(id);
+    REQUIRE(advance.next_step_in());
+    CHECK(*advance.next_step_in() > coming_in + 4500);
+    CHECK(*advance.next_step_in() <= coming_in + 5000);
+
+    // Another stack advancing, then removed: only this one's step is left.
+    REQUIRE(stacks->addStack(QStringLiteral("Ticker")).isEmpty());
+    const auto ticker = QString::fromStdString(show.session().stack_defs().back().id);
+    REQUIRE(ticker != stack);
+    REQUIRE(stacks->setAutoAdvance(ticker, true, 1, false, false, false).isEmpty());
+    CHECK(*advance.next_step_in() <= 1000);
+    REQUIRE(stacks->removeStack(ticker).isEmpty());
+    REQUIRE(advance.next_step_in());
+    CHECK(*advance.next_step_in() > 1000);
+
+    // Run out: nothing is due.
+    show.live()->play_song(demo_song(), seventhslide::session::Land::Live);
+    REQUIRE(stacks->setAutoAdvance(stack, true, 1, false, false, false).isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return stacks->advancingStackIds().isEmpty(); }, 10000));
+    CHECK_FALSE(advance.next_step_in());
 }
 
 TEST_CASE("A library's folder is deleted only for its typed name, and only when it is the library's alone",
