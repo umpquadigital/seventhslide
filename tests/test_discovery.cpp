@@ -1337,7 +1337,8 @@ TEST_CASE("An introduction to a wrong address gets nothing, and is not tried in 
     // 0.3 s, then 0.6, 1.2: four tries at most in 2.5 s, not one each check.
     CHECK(wrong >= 1);
     CHECK(wrong <= 4);
-    CHECK(home.link.peer_with(stage.key()) == nullptr);
+    // A try still on its way has no key yet, and is none with the stage.
+    CHECK(std::ranges::none_of(home.link.peers(), [&](const auto* p) { return p->key() == stage.key(); }));
 }
 
 TEST_CASE("Few introductions are kept, and fewer taken a minute", "[discovery][introductions]")
