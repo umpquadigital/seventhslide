@@ -2105,6 +2105,18 @@ struct SnapshotToPass {
                                         {{seventhslide::sync::k_signed_as_computer, &church.me.key}});
     }
     std::string part_text(std::size_t n) { return church.store.read_part(parts.at(n).sha256); }
+    /// How many times ``raw`` was asked for a snapshot: what the laptop asks
+    /// before it answers a want of its own has come.
+    int snapshots_asked(RawPeer& raw)
+    {
+        raw.send({{"type", "want"},
+                  {"library", church.uid},
+                  {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
+        REQUIRE(raw.run_until("member"));
+        return static_cast<int>(std::ranges::count_if(raw.got, [](const nlohmann::json& m) {
+            return m.value("type", "") == "want" && m.contains("snapshots") && !m.at("snapshots").empty();
+        }));
+    }
 };
 
 }  // namespace
@@ -2400,6 +2412,22 @@ TEST_CASE("A snapshot naming more parts than any library has is refused", "[link
     REQUIRE(s.laptop.refused.size() == 1);
     CHECK_THAT(s.laptop.refused.front().toStdString(), ContainsSubstring("more parts than any library has"));
     CHECK(parts_wanted(raw).empty());
+    CHECK(s.snapshots_asked(raw) == 1);
+}
+
+TEST_CASE("A snapshot counting a computer not known here waits, and is not asked for again meanwhile",
+          "[link][hardening]")
+{
+    SnapshotToPass s;
+    const auto index = s.forged([](seventhslide::sync::SnapshotIndex& label) {
+        label.files["nobody"] = 1;
+        label.stamps["nobody"] = label.stamps.begin()->second;
+    });
+    RawPeer raw("office");
+    s.offer(raw, {s.name.machine, s.name.files + 1}, index);
+    REQUIRE_FALSE(s.laptop.refused.empty());
+    CHECK_THAT(s.laptop.refused.back().toStdString(), ContainsSubstring("a computer this one does not know"));
+    CHECK(s.snapshots_asked(raw) == 1);
 }
 
 TEST_CASE("A part not of the size its snapshot names is blamed on its sender", "[link][hardening]")
@@ -5216,4 +5244,104 @@ TEST_CASE("A founding that comes before this computer's own join entry waits for
     CHECK(laptop.list().founded());
     CHECK(laptop.list().find("laptop") != nullptr);
     CHECK(laptop.closed.empty());
+}
+
+TEST_CASE("What the member list did not let in is asked for again once it may", "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    Computer pew{"pew", "Pew computer"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    const auto fetch = [&](Computer& c, Role role) {
+        join_through(c, church.uid, church.members().invite(role, k_expires, founded.admin), church.key(), church.port());
+        REQUIRE(settle({&church, &c}));
+    };
+    fetch(pew, Role::Editor);
+    fetch(laptop, Role::Viewer);
+    REQUIRE(settle({&church, &pew, &laptop}));
+    REQUIRE(pew.list().find("laptop") != nullptr);
+    // The laptop is away, the pew computer connected.
+    for (auto* p : std::vector(laptop.link.peers())) {
+        p->close(QStringLiteral("away"));
+    }
+    run_events_for(0);
+
+    SECTION("a note of a computer made an editor")
+    {
+        // Both at once: the note is asked for, and comes, before the entry.
+        church.members().set_role("laptop", Role::Editor, founded.admin);
+        seventhslide::sync::LogBook notes(church.store, laptop.me, church.uid);
+        notes.post_message("Can I sing this one?");
+        notes.post_message("In D");
+        church.link.library_changed(church.uid);
+        REQUIRE(settle({&church, &pew}));
+        CHECK(pew.list().find("laptop")->role == Role::Editor);
+        CHECK(pew.store.sequences(Numbered::Log, "laptop") == std::vector<std::int64_t>{1, 2});
+    }
+    SECTION("a snapshot of a computer made an editor")
+    {
+        seventhslide::test::TempDir dir;
+        std::filesystem::copy(church.root.path / "sync", dir.path / "sync", std::filesystem::copy_options::recursive);
+        FolderStore later(dir.path / "sync");
+        MemberLog(later, church.me, church.uid).set_role("laptop", Role::Editor, founded.admin);
+        const auto last = later.sequences(Numbered::Members, "church").back();
+        const auto promotion = later.read(Numbered::Members, "church", last);
+        laptop.store.write(Numbered::Members, "church", last, promotion);
+        laptop.engine.join(church.uid);
+        REQUIRE(laptop.sync().files_applied > 0);
+        laptop.db.exec("UPDATE songs SET key = 'D'");
+        REQUIRE(laptop.sync().changes_sent > 0);
+        REQUIRE(laptop.engine.snapshot());
+        const auto name = laptop.store.snapshots().back();
+        REQUIRE(name.machine == "laptop");
+        // Its snapshot first, as through another connection.
+        for (const auto& part : seventhslide::test::read_index(laptop.store, name).parts) {
+            if (!church.store.keep_part(part.sha256)) {
+                church.store.write_part(part.sha256, laptop.store.read_part(part.sha256));
+            }
+        }
+        church.store.write_snapshot(name, laptop.store.read_snapshot(name));
+        church.link.library_changed(church.uid);
+        REQUIRE(settle({&church, &pew}));
+        const auto held = [&] {
+            const auto names = pew.store.snapshots();
+            return std::ranges::find(names, name) != names.end();
+        };
+        CHECK_FALSE(held());
+        const auto refused = pew.refused.size();
+        CHECK(refused > 0);
+        // What lets nobody write has nothing asked for again.
+        MemberLog(church.store, laptop.me, church.uid).rename("Balcony laptop");
+        church.link.library_changed(church.uid);
+        REQUIRE(settle({&church, &pew}));
+        CHECK(pew.list().find("laptop")->name == "Balcony laptop");
+        CHECK(pew.refused.size() == refused);
+        church.store.write(Numbered::Members, "church", last, promotion);
+        church.link.library_changed(church.uid);
+        REQUIRE(settle({&church, &pew}));
+        CHECK(held());
+    }
+    SECTION("an admin key")
+    {
+        // The new key first, as through another connection.
+        seventhslide::test::TempDir dir;
+        std::filesystem::copy(church.root.path / "sync", dir.path / "sync", std::filesystem::copy_options::recursive);
+        FolderStore later(dir.path / "sync");
+        const auto changed = MemberLog(later, church.me, church.uid).replace_admin("roses of sharon", founded.admin, k_quick);
+        const auto fingerprint = changed.admin.public_key().fingerprint();
+        church.store.write_admin_key(fingerprint, later.read_admin_key(fingerprint));
+        church.link.library_changed(church.uid);
+        REQUIRE(settle({&church, &pew}));
+        const auto held = [&] {
+            const auto keys = pew.store.admin_keys();
+            return std::ranges::find(keys, fingerprint) != keys.end();
+        };
+        CHECK_FALSE(held());
+        const auto last = later.sequences(Numbered::Members, "church").back();
+        church.store.write(Numbered::Members, "church", last, later.read(Numbered::Members, "church", last));
+        church.link.library_changed(church.uid);
+        REQUIRE(settle({&church, &pew}));
+        REQUIRE(*pew.list().admin == changed.admin.public_key());
+        CHECK(held());
+    }
 }

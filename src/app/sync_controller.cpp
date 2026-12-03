@@ -1082,6 +1082,12 @@ QVariantMap SyncController::state_of(const Held& held) const
         state = QStringLiteral("problem");
         text = tr("The invite ran out before the library could be reached. Remove this library "
                   "here, and ask for a new invite.");
+    } else if (held.arriving && !invite && !list.founded()) {
+        // Its join entry, written before this, is gone or cannot be read: no
+        // founding is let in without the invite it holds.
+        state = QStringLiteral("problem");
+        text = tr("What this computer joins the library by can’t be read. If it stays so, remove this library here "
+                  "and ask for a new invite.");
     } else if (!report.arrived && node_->waiting_for_sync_now()) {
         state = QStringLiteral("paused");
         text = tr("Waiting for Sync Now");
