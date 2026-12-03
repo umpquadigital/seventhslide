@@ -366,6 +366,33 @@ inline constexpr std::array k_sync_latest_wins = {
     return points_at(table, table);
 }
 
+/// Whether ``table``'s records are a folder's entries: each named by its
+/// folder and a file's name, and gone with its folder (``is_sync_key``).
+[[nodiscard]] constexpr bool is_folder_entry(std::string_view table)
+{
+    const auto* t = sync_table(table);
+    return t != nullptr && t->as == SyncAs::Key && t->key.find(',') != std::string_view::npos;
+}
+
+/// The table of the folders ``entries``'s records are in.
+[[nodiscard]] constexpr std::string_view folders_of(std::string_view entries)
+{
+    const auto* folder = is_folder_entry(entries) ? column_reference(entries, "folder_id") : nullptr;
+    return folder != nullptr ? folder->target : std::string_view{};
+}
+
+/// The table of the entries ``folders``'s records hold; empty for a table
+/// that is no folder of files.
+[[nodiscard]] constexpr std::string_view entries_of(std::string_view folders)
+{
+    for (const auto& t : k_sync_tables) {
+        if (!folders.empty() && folders_of(t.table) == folders) {
+            return t.table;
+        }
+    }
+    return {};
+}
+
 /// A part table (``SyncAs::Part``) with its owner and the column naming it.
 struct SyncPart {
     std::string_view table;

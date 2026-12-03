@@ -5689,14 +5689,39 @@ void check_took(Shared& s, Computer& c, SyncEngine& engine, Computer& other)
     seventhslide::test::check_same_records(other.db, c.db);
 }
 
+/// ``c``'s shared copies of the entries of ``named``, if it is a folder of
+/// files, and those put back after its delete, as a SeventhSlide that sends
+/// none of their deletes leaves them.
+using Entries = std::map<std::string, seventhslide::db::SharedCopy>;
+Entries entries_of(Computer& c, const NamedRecord& named)
+{
+    Entries out;
+    if (seventhslide::db::is_folder_entry(named.named_in)) {
+        seventhslide::db::SyncBookkeeping book(c.db);
+        for (const auto& key : book.shared_keys(named.named_in)) {
+            out.emplace(key, *book.shared(named.named_in, key));
+        }
+    }
+    return out;
+}
+void leave_shared(Computer& c, const NamedRecord& named, const Entries& entries)
+{
+    for (const auto& [key, copy] : entries) {
+        seventhslide::db::SyncBookkeeping(c.db).set_shared(named.named_in, key, copy);
+    }
+}
+
 /// The church deletes ``named`` once the laptop has it, and both have the
 /// delete.
 void delete_everywhere(Shared& s, const NamedRecord& named)
 {
     named.add(s.church);
     s.settle();
+    const auto entries = entries_of(s.church, named);
     named.remove(s.church);
     s.settle();
+    leave_shared(s.church, named, entries);
+    leave_shared(s.laptop, named, entries);
     seventhslide::test::check_same_records(s.church.db, s.laptop.db);
     REQUIRE(naming_deleted(s.church, named) > 0);
     REQUIRE(naming_deleted(s.laptop, named) > 0);
@@ -5767,7 +5792,10 @@ TEST_CASE("A computer away while a record was added, named and deleted catches u
         [&] {
             named.add(s.church);
             s.sync(s.church);
+            const auto entries = entries_of(s.church, named);
             named.remove(s.church);
+            s.sync(s.church);
+            leave_shared(s.church, named, entries);
         },
         GENERATE(seventhslide::sync::k_snapshot_part_bytes, std::int64_t{64}));
     REQUIRE(naming_deleted(s.church, named) > 0);
@@ -6611,7 +6639,8 @@ json without_deleted(Computer& c, const std::string& table, json document)
     };
     for (const auto& r : seventhslide::db::k_sync_references) {
         const std::string field(r.field);
-        if (r.table != table || !field.starts_with("data.") || !document.contains("data")) {
+        if (r.table != table || !field.starts_with("data.") || !document.contains("data")
+            || !document["data"].is_string()) {
             continue;
         }
         auto data = json::parse(document["data"].get<std::string>());
@@ -6766,8 +6795,8 @@ std::string run_in_turn(unsigned seed)
 
 /// Four computers, one holding the library only, edit, sync and pass on what
 /// they have by ``seed``, all at once; then everything reaches everyone.
-/// What went wrong; empty when nothing did. What they end with is not
-/// compared: it differs where a media folder is deleted against an edit.
+/// What went wrong; empty when nothing did. What the one holding it only has
+/// is not compared.
 std::string run_at_once(unsigned seed)
 {
     RandomEdits edits(seed);
@@ -6815,17 +6844,949 @@ std::string run_at_once(unsigned seed)
         if (!result.not_applied.empty() || result.files_waiting > 0) {
             return c->machine + " did not apply all it was sent";
         }
+        if (c != &server) {
+            if (const auto why = unlike_shared(*c) + differing(s.church, *c); !why.empty()) {
+                return c->machine + ": " + why;
+            }
+        }
     }
     snapshot_and_let_go(s, s.church);
     s.link.computers = {&s.church};
     Computer joining{"joining", "Joining"};
     s.add(joining);
     joining.engine.join(s.library);
-    s.sync(joining);
-    return {};
+    if (s.sync(joining).changes_sent > 0) {
+        return "the one joining sent something";
+    }
+    return differing(s.church, joining);
 }
 
 }  // namespace
+
+// What comes back after a delete comes back whole.
+
+namespace {
+
+/// An album at the church with pictures, a folder in it with another, and a
+/// picture in both it and a folder that is not in it: everyone has them, and
+/// their files.
+void add_album(Shared& s)
+{
+    using seventhslide::db::MediaKind;
+    seventhslide::db::MediaRepository media(s.church.db);
+    auto tree = media.folders(MediaKind::Image);
+    const auto album = tree.create("Album");
+    const auto inner = tree.create("Inner", album);
+    for (const std::string name : {"one", "two", "inner"}) {
+        media.upsert_file(MediaKind::Image, name + ".png", name);
+        s.church.put_file("images/" + name + ".png", name);
+        (void)media.add_folder_item(MediaKind::Image, name == "inner" ? inner : album, name + ".png");
+    }
+    (void)media.add_folder_item(MediaKind::Image, album, "ab12.png");
+    (void)media.add_folder_item(MediaKind::Image, tree.create("Elsewhere"), "ab12.png");
+}
+
+/// Delete the album at ``c``, its files off the disk with it, as the app does.
+void delete_album(Computer& c)
+{
+    delete_media_folder(c, seventhslide::db::MediaKind::Image, id_of(c, "image_folders", "Album"));
+    REQUIRE_FALSE(c.has_file("images/one.png"));
+}
+
+/// ``c`` has the album, whatever it is called, with all it held, and the files.
+void check_album(Computer& c)
+{
+    CAPTURE(c.machine);
+    CHECK(c.count("SELECT COUNT(*) FROM image_folders WHERE name LIKE 'Album%'") == 1);
+    CHECK(c.count("SELECT COUNT(*) FROM image_folders f JOIN image_folders p ON p.id = f.parent_id "
+                  "WHERE p.name LIKE 'Album%' AND f.name LIKE 'Inner%'")
+          == 1);
+    CHECK(c.text("SELECT group_concat(filename, ' ') FROM (SELECT i.filename FROM image_folder_items i "
+                 "JOIN image_folders f ON f.id = i.folder_id WHERE f.name LIKE 'Album%' OR f.name LIKE 'Inner%' "
+                 "ORDER BY i.filename)")
+          .starts_with("ab12.png inner.png one.png two.png"));
+    for (const std::string name : {"one", "two", "inner", "ab12"}) {
+        CAPTURE(name);
+        CHECK(c.count("SELECT COUNT(*) FROM image_files WHERE filename = '" + name + ".png'") == 1);
+        CHECK(c.has_file("images/" + name + ".png"));
+    }
+}
+
+/// Every computer linked syncs, in order, ``rounds`` times, passing on what it
+/// has; then they have the same, and nothing more to send.
+void sync_round(Shared& s, int rounds = 4)
+{
+    for (int i = 0; i < rounds; ++i) {
+        for (auto* c : s.link.computers) {
+            s.sync(*c);
+        }
+    }
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        const auto result = s.sync(*c);
+        CHECK(result.changes_sent == 0);
+        CHECK(result.held.empty());
+        CHECK(result.media_missing.empty());
+        seventhslide::test::check_same_records(s.church.db, c->db);
+    }
+}
+
+/// ``machine`` joins, and the laptop has its first file, of ``changes``, made
+/// knowing all the church sent.
+void send_to_laptop(Shared& s, const std::string& machine, std::vector<seventhslide::sync::Change> changes)
+{
+    const auto who = identity(machine);
+    s.admit(who, s.church.store);
+    seventhslide::sync::ChangeFile file;
+    file.library = s.library;
+    file.machine = machine;
+    file.sequence = 1;
+    file.counter = 100;
+    file.seen = {{"church", s.laptop.store.sequences(Numbered::Changes, "church").back()}};
+    file.changes = std::move(changes);
+    s.laptop.store.write(Numbered::Changes, machine, 1, written(who, file));
+}
+
+/// An edit that uses the album, or something in it.
+struct AlbumEdit {
+    std::string what;
+    std::function<void(Computer& c)> make;
+};
+std::vector<AlbumEdit> album_edits()
+{
+    using seventhslide::db::MediaKind;
+    using seventhslide::db::MediaRepository;
+    return {
+        {"the album renamed",
+         [](Computer& c) {
+             auto tree = MediaRepository(c.db).folders(MediaKind::Image);
+             REQUIRE(tree.rename(id_of(c, "image_folders", "Album"), "Album 2"));
+         }},
+        {"the folder in it renamed",
+         [](Computer& c) {
+             auto tree = MediaRepository(c.db).folders(MediaKind::Image);
+             REQUIRE(tree.rename(id_of(c, "image_folders", "Inner"), "Inner 2"));
+         }},
+        {"its pictures put in another order",
+         [](Computer& c) {
+             c.db.exec("UPDATE image_folder_items SET sort_order = 9 WHERE filename = 'one.png'");
+         }},
+        {"a picture added to it",
+         [](Computer& c) {
+             MediaRepository media(c.db);
+             media.upsert_file(MediaKind::Image, "zz.png", "zz");
+             c.put_file("images/zz.png", "zz");
+             (void)media.add_folder_item(MediaKind::Image, id_of(c, "image_folders", "Album"), "zz.png");
+         }},
+        {"a folder added in it",
+         [](Computer& c) {
+             (void)MediaRepository(c.db).folders(MediaKind::Image).create("New", id_of(c, "image_folders", "Album"));
+         }},
+        {"a service shows it",
+         [](Computer& c) {
+             add_naming_item(c, "image_folder",
+                             R"({"folder_id":)" + std::to_string(id_of(c, "image_folders", "Album")) + "}");
+         }},
+    };
+}
+
+}  // namespace
+
+TEST_CASE("An album deleted on one computer and used on another comes back whole, with its files", "[sync][whole]")
+{
+    const auto edit = GENERATE(from_range(album_edits()));
+    const bool delete_first = GENERATE(true, false);
+    CAPTURE(edit.what, delete_first);
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    add_album(s);
+    sync_round(s, 2);
+
+    delete_album(s.church);
+    edit.make(s.laptop);
+    if (delete_first) {
+        s.sync(s.church);
+        s.sync(office);  // it has only the delete
+        s.sync(s.laptop);
+    } else {
+        s.sync(s.laptop);
+        // It comes back at once, and the delete is never sent.
+        CHECK(s.sync(s.church).changes_sent == 0);
+        s.sync(office);
+    }
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        check_album(*c);
+    }
+}
+
+TEST_CASE("An album deleted on two computers and used on a third comes back whole, with its files", "[sync][whole]")
+{
+    const auto edit = GENERATE(from_range(album_edits()));
+    // Who syncs first.
+    const int first = GENERATE(0, 1, 2);
+    CAPTURE(edit.what, first);
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    add_album(s);
+    sync_round(s, 2);
+
+    delete_album(s.church);
+    delete_album(office);
+    edit.make(s.laptop);
+    const std::vector<Computer*> all{&s.church, &s.laptop, &office};
+    for (int i = 0; i < 3; ++i) {
+        s.sync(*all[static_cast<std::size_t>((first + i) % 3)]);
+    }
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        check_album(*c);
+    }
+}
+
+TEST_CASE("An album deleted by a SeventhSlide that leaves its pictures' entries out comes back whole too",
+          "[sync][whole]")
+{
+    const auto edit = GENERATE(from_range(album_edits()));
+    CAPTURE(edit.what);
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    add_album(s);
+    sync_round(s, 2);
+    const NamedRecord entries{"", {}, {}, {}, "image_folders", "image_folder_items"};
+    const auto had = entries_of(s.church, entries);
+
+    // The church's file without the entries' deletes, and their shared copies
+    // as they were at the church and at the office, which has the delete.
+    delete_album(s.church);
+    edit.make(s.laptop);
+    REQUIRE(s.church.engine.sync().changes_sent > 0);
+    const auto n = s.church.store.sequences(Numbered::Changes, "church").back();
+    auto file = s.church.change_file("church", n);
+    CHECK(std::erase_if(file.changes, [](const auto& c) { return c.table == "image_folder_items"; }) == 4);
+    const auto text = written(s.church.me, std::move(file));
+    for (auto* c : {&s.laptop, &office}) {
+        c->store.write(Numbered::Changes, "church", n, text);
+    }
+    const auto gone = [&](Computer& c) {
+        auto left = had;
+        std::erase_if(left, [&](const auto& entry) {
+            return seventhslide::db::record_exists(c.db, "image_folder_items", entry.first);
+        });
+        leave_shared(c, entries, left);
+    };
+    gone(s.church);
+    office.engine.sync();
+    gone(office);
+    s.link.all();
+    s.sync(s.laptop);
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        check_album(*c);
+    }
+}
+
+TEST_CASE("An album deleted and gone everywhere takes the pictures' entries with it, whoever left them shared",
+          "[sync][whole]")
+{
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    add_album(s);
+    sync_round(s, 2);
+    const auto folder = s.church.text("SELECT uid FROM image_folders WHERE name = 'Album'");
+    delete_album(s.church);
+    // The folders, their entries and the files no other folder holds.
+    CHECK(s.church.engine.sync().changes_sent == 2 + 4 + 3);
+    if (GENERATE(false, true)) {
+        // As a SeventhSlide that leaves the entries out sends it.
+        const auto n = s.church.store.sequences(Numbered::Changes, "church").back();
+        auto file = s.church.change_file("church", n);
+        std::erase_if(file.changes, [](const auto& c) { return c.table == "image_folder_items"; });
+        const auto text = written(s.church.me, std::move(file));
+        s.laptop.store.write(Numbered::Changes, "church", n, text);
+        office.store.write(Numbered::Changes, "church", n, text);
+    }
+    s.link.all();
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        CHECK(seventhslide::db::SyncBookkeeping(c->db).shared_entries("image_folders", folder).empty());
+        CHECK_FALSE(c->has_file("images/one.png"));
+        CHECK(c->has_file("images/ab12.png"));
+        CHECK(c->count("SELECT COUNT(*) FROM image_folder_items WHERE filename = 'ab12.png'") == 2);
+    }
+}
+
+TEST_CASE("A folder that returns without its entries has none anywhere, whoever left them shared", "[sync][whole]")
+{
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    add_album(s);
+    sync_round(s, 2);
+    const NamedRecord entries{"", {}, {}, {}, "image_folders", "image_folder_items"};
+    auto had = entries_of(office, entries);
+
+    // The laptop is away, renames the album, and catches up past the delete;
+    // the office keeps the entries shared, as an earlier SeventhSlide did.
+    s.link.computers = {&s.church, &office};
+    delete_album(s.church);
+    s.sync(s.church);
+    s.sync(office);
+    std::erase_if(had, [&](const auto& entry) {
+        return seventhslide::db::record_exists(office.db, "image_folder_items", entry.first);
+    });
+    REQUIRE(had.size() == 4);
+    leave_shared(office, entries, had);
+    auto tree = seventhslide::db::MediaRepository(s.laptop.db).folders(seventhslide::db::MediaKind::Image);
+    REQUIRE(tree.rename(id_of(s.laptop, "image_folders", "Album"), "Album 2"));
+    snapshot_and_let_go(s, s.church);
+    office.store.drop_changes_through("church", s.church.store.dropped_through("church"));
+    s.link.computers = {&s.church, &s.laptop, &office};
+    s.link.all();
+    REQUIRE(s.sync(s.laptop).caught_up);
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        CHECK(c->count("SELECT COUNT(*) FROM image_folders WHERE name = 'Album 2'") == 1);
+        CHECK(c->count("SELECT COUNT(*) FROM image_folder_items i JOIN image_folders f ON f.id = i.folder_id "
+                       "WHERE f.name = 'Album 2'")
+              == 0);
+    }
+}
+
+TEST_CASE("A folder deleted here and not sent, deleted by another that did not know all in it, comes back whole",
+          "[sync][whole]")
+{
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    add_album(s);
+    sync_round(s, 2);
+    const auto hand = [&](Computer& from, Computer& to) {
+        const auto n = from.store.sequences(Numbered::Changes, from.machine).back();
+        to.store.write(Numbered::Changes, from.machine, n, from.store.read(Numbered::Changes, from.machine, n));
+    };
+    // The laptop adds a folder to the album, which the church hears of and the
+    // office does not; both delete the album, and the laptop, hearing of the
+    // office's delete alone, keeps it.
+    (void)seventhslide::db::MediaRepository(s.laptop.db)
+        .folders(seventhslide::db::MediaKind::Image)
+        .create("New", id_of(s.laptop, "image_folders", "Album"));
+    s.laptop.engine.sync();
+    hand(s.laptop, s.church);
+    s.church.engine.sync();
+    delete_album(office);
+    office.engine.sync();
+    hand(office, s.laptop);
+    s.laptop.engine.sync();
+    delete_album(s.church);
+    s.link.all();
+    CHECK(s.sync(s.church).changes_sent == 0);
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        check_album(*c);
+        CHECK(c->count("SELECT COUNT(*) FROM image_folders f JOIN image_folders p ON p.id = f.parent_id "
+                       "WHERE p.name = 'Album' AND f.name = 'New'")
+              == 1);
+    }
+}
+
+TEST_CASE("A service, a Freeform folder or a song deleted and not sent comes back whole when another changes it",
+          "[sync][whole]")
+{
+    Shared s;
+    seventhslide::db::ServiceRepository services(s.church.db);
+    seventhslide::db::FreeformRepository freeform(s.church.db);
+    (void)freeform.folders().create("Inner", id_of(s.church, "freeform_folders", "Sermons"));
+    s.church.put_file("freeform_media/own/a1.png", "own");
+    const auto service = id_of(s.church, "services", "Sabbath");
+    (void)services.add_item(service, "freeform", {{"src", "/static/freeform_media/own/a1.png"}});
+    s.settle();
+    REQUIRE(s.laptop.has_file("freeform_media/own/a1.png"));
+    const auto items = s.church.count("SELECT COUNT(*) FROM service_items");
+
+    SECTION("a service")
+    {
+        REQUIRE(services.delete_service(service));
+        std::filesystem::remove(s.church.media / "freeform_media/own/a1.png");  // as the app prunes it
+        seventhslide::db::ServiceRepository(s.laptop.db).rename_service(id_of(s.laptop, "services", "Sabbath"), "Vespers");
+    }
+    SECTION("a Freeform folder")
+    {
+        REQUIRE(freeform.delete_folder_tree(id_of(s.church, "freeform_folders", "Sermons")).size() == 1);
+        REQUIRE(seventhslide::db::FreeformRepository(s.laptop.db)
+                    .folders()
+                    .rename(id_of(s.laptop, "freeform_folders", "Sermons"), "Talks"));
+    }
+    SECTION("a song")
+    {
+        REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(2));
+        s.laptop.db.exec("UPDATE songs SET key = 'F' WHERE title = 'It Is Well'");
+    }
+    s.sync(s.laptop);
+    CHECK(s.sync(s.church).changes_sent == 0);
+    sync_round(s);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CAPTURE(c->machine);
+        CHECK(c->count("SELECT COUNT(*) FROM service_items") == items);
+        CHECK(c->has_file("freeform_media/own/a1.png"));
+        CHECK(c->count("SELECT COUNT(*) FROM freeform_folders") == 2);
+        CHECK(c->count("SELECT COUNT(*) FROM freeform_items i JOIN freeform_folders f ON f.id = i.folder_id") == 1);
+        CHECK(c->count("SELECT COUNT(*) FROM songs") == 2);
+    }
+}
+
+TEST_CASE("A song deleted and not sent, changed elsewhere, comes back as changed, with no copy", "[sync][whole]")
+{
+    Shared s;
+    s.link.hidden = "church";
+    s.church.db.exec("UPDATE songs SET lyrics = '[V1]\nchurch words' WHERE id = 2");
+    s.sync(s.church);
+    REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(2));
+    s.laptop.db.exec("UPDATE songs SET lyrics = '[V1]\nlaptop words' WHERE title = 'It Is Well'");
+    s.sync(s.laptop);
+    s.sync(s.church);
+    s.link.hidden.clear();
+    s.link.all();
+    sync_round(s);
+    CHECK(s.church.count("SELECT COUNT(*) FROM songs") == 2);
+}
+
+TEST_CASE("What named a record deleted names it again once it returns, also where it joined or caught up meanwhile",
+          "[sync][whole]")
+{
+    const auto named = GENERATE(from_range(named_records()));
+    // How the office comes to the delete: it joins after, or it catches up
+    // past it, what names the record as it was or written anew.
+    const int how = GENERATE(0, 1, 2);
+    CAPTURE(named.what, how);
+    if (named.table == "service_items") {
+        return;  // an item cannot return without its service
+    }
+    Shared s;
+    named.add(s.church);
+    s.settle();
+    Computer office{"office", "Office"};
+    if (how != 0) {
+        s.add(office);
+        office.engine.join(s.library);
+        s.sync(office);
+        s.sync(s.church);
+        s.link.computers = {&s.church};
+        s.church.db.exec("UPDATE services SET name = 'Morning' WHERE name = 'Sabbath'");
+        s.sync(s.church);
+    } else {
+        s.link.computers = {&s.church};
+    }
+    named.remove(s.church);
+    s.sync(s.church);
+    if (how == 2) {
+        // Its naming record changed since: caught up, it is written anew.
+        named.change_namer(s.church.db);
+        s.sync(s.church);
+    }
+    snapshot_and_let_go(s, s.church);
+    s.link.computers = {&s.church, &office};
+    if (how == 0) {
+        s.add(office);
+        s.link.computers = {&s.church, &office};
+        office.engine.join(s.library);
+    } else {
+        s.link.all();
+    }
+    s.sync(office);
+    seventhslide::test::check_same_records(s.church.db, office.db);
+
+    // The laptop, which has not heard of the delete, changes it.
+    const std::string table = named.table;
+    const auto column = std::string(table == "songs" ? "title" : "name");
+    const auto key = [&] {
+        seventhslide::db::SyncBookkeeping book(office.db);
+        QSqlQuery q(office.db.handle());
+        REQUIRE(q.exec(QString::fromStdString("SELECT record_key FROM sync_shared WHERE record_table = '" + table
+                                              + "' AND document IS NULL AND versions != '{}'")));
+        REQUIRE(q.next());
+        return q.value(0).toString().toStdString();
+    }();
+    s.laptop.db.exec("UPDATE " + table + " SET " + column + " = " + column + " || 'x' WHERE uid = '" + key + "'");
+    s.link.computers = {&s.church, &s.laptop, &office};
+    s.link.all();
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        CHECK(c->count("SELECT COUNT(*) FROM " + table + " WHERE uid = '" + key + "'") == 1);
+        CHECK(unlike_shared(*c) == "");
+    }
+    // A change the office makes since takes nothing from the others.
+    const auto before = s.church.text("SELECT group_concat(data) FROM (SELECT data FROM service_items UNION ALL "
+                                      "SELECT data FROM style_profiles)");
+    named.change_namer(office.db);
+    sync_round(s);
+    CHECK(s.church.text("SELECT group_concat(data) FROM (SELECT data FROM service_items UNION ALL "
+                        "SELECT data FROM style_profiles)")
+          == before);
+}
+
+TEST_CASE("Of two records deleted that one names, the one that returns is named again, and what was changed stays",
+          "[sync][whole]")
+{
+    Shared s;
+    const auto bible = named_records()[2];
+    const auto page = named_records()[3];
+    REQUIRE(bible.table == "bibles");
+    REQUIRE(page.table == "web_pages");
+    bible.add(s.church);
+    page.add(s.church);
+    const auto page_id = id_of(s.church, "web_pages", "Giving");
+    s.church.db.exec("UPDATE service_items SET data = json_set(data, '$.page_id', " + std::to_string(page_id)
+                     + ") WHERE item_type = 'bible' AND order_num = 7");
+    s.settle();
+    s.link.computers = {&s.church};
+    const auto geneva = s.church.text("SELECT uid FROM bibles WHERE name = 'Geneva'");
+    bible.remove(s.church);
+    page.remove(s.church);
+    s.sync(s.church);
+    snapshot_and_let_go(s, s.church);
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    const auto data = [](Computer& c) {
+        return json::parse(c.text("SELECT data FROM service_items WHERE item_type = 'bible' AND data LIKE '%Ruth%'"));
+    };
+    REQUIRE(data(office)["bible_id"].is_null());
+    REQUIRE(data(office)["page_id"].is_null());
+
+    s.laptop.db.exec("UPDATE bibles SET name = 'Geneva 1599' WHERE uid = '" + geneva + "'");
+    const bool changed = GENERATE(false, true);
+    CAPTURE(changed);
+    s.link.computers = {&s.church, &s.laptop, &office};
+    if (changed) {
+        // Changed at the office, and not sent: it goes as the office read it,
+        // naming neither.
+        s.laptop.engine.sync();
+        s.link.all();
+        s.church.engine.sync();
+        auto mine = data(office);
+        mine["chapter"] = 4;
+        seventhslide::db::ServiceRepository(office.db).replace_item_data(
+            office.count("SELECT id FROM service_items WHERE item_type = 'bible' AND data LIKE '%Ruth%'"), mine);
+        s.link.all();
+        s.sync(office);
+        sync_round(s);
+        for (auto* c : s.link.computers) {
+            CAPTURE(c->machine);
+            CHECK(data(*c)["chapter"] == 4);
+            CHECK(data(*c)["bible_id"].is_null());
+        }
+        return;
+    }
+    s.link.all();
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        CHECK(data(*c)["bible_id"] == json(c->count("SELECT id FROM bibles WHERE uid = '" + geneva + "'")));
+        // The page is named still, as it was shared: nothing said it is not.
+        seventhslide::db::SyncBookkeeping book(c->db);
+        const auto uid = c->text("SELECT uid FROM service_items WHERE item_type = 'bible' AND data LIKE '%Ruth%'");
+        CHECK_FALSE(json::parse(book.shared("service_items", uid)->document->at("data").get<std::string>())["page_id"]
+                        .is_null());
+    }
+    CHECK(office.store.sequences(Numbered::Changes, "office").empty());
+}
+
+TEST_CASE("What names a record that returned while this computer was away names it again once caught up",
+          "[sync][whole]")
+{
+    const auto named = GENERATE(from_range(named_records()));
+    CAPTURE(named.what);
+    if (named.table == "service_items" || named.table == "audio_folders") {
+        return;  // an item cannot return without its service; a folder's entries went
+    }
+    Shared s;
+    Computer office{"office", "Office"};
+    named.add(s.church);
+    s.settle();
+    s.link.computers = {&s.church};
+    named.remove(s.church);
+    s.sync(s.church);
+    snapshot_and_let_go(s, s.church);
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+
+    // The laptop, that had not heard of the delete, changes it; the office is
+    // away meanwhile, and takes it from a snapshot.
+    const auto column = std::string(named.table == "songs" ? "title" : "name");
+    s.laptop.db.exec("UPDATE " + named.table + " SET " + column + " = " + column + " || 'x' WHERE " + column
+                     + " IN ('Announcements', 'Geneva', 'Giving', 'Nearer My God')");
+    s.link.computers = {&s.church, &s.laptop};
+    s.link.all();
+    sync_round(s);
+    s.church.db.exec("UPDATE services SET name = 'Vespers' WHERE name = 'Sabbath'");
+    s.sync(s.church);
+    snapshot_and_let_go(s, s.church);
+    s.laptop.store.drop_changes_through("church", s.church.store.dropped_through("church"));
+    s.laptop.store.drop_changes_through("laptop", s.church.store.dropped_through("laptop"));
+    s.link.computers = {&s.church, &s.laptop, &office};
+    s.link.all();
+    REQUIRE(s.sync(office).caught_up);
+    CHECK(unlike_shared(office) == "");
+    sync_round(s);
+}
+
+TEST_CASE("What may name the records a file brings back is looked for once, however many it brings back",
+          "[sync][whole]")
+{
+    Shared s;
+    s.church.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300) "
+                     "INSERT INTO web_pages (name, url) SELECT 'Page ' || i, 'https://example.com' FROM n");
+    s.church.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300) "
+                     "INSERT INTO service_items (service_id, order_num, item_type, data) SELECT 1, 10 + i, 'header', "
+                     "'{\"text\":\"words\"}' FROM n");
+    s.settle();
+    // Statements the church prepares applying ``n`` pages the office, which
+    // joined before, changed or added: changed, they were deleted at the church.
+    const auto prepared = [&](int n, bool returning, std::int64_t sequence) {
+        std::vector<seventhslide::sync::Change> changes;
+        seventhslide::db::SyncBookkeeping book(s.church.db);
+        auto keys = book.shared_keys("web_pages");
+        for (int i = 0; i < n; ++i) {
+            const auto& key = keys.at(static_cast<std::size_t>(i));
+            const auto document = *book.shared("web_pages", key)->document;
+            const auto uid = returning ? key : seventhslide::crypto::sha256_hex(key + "new").substr(0, 32);
+            seventhslide::sync::Change change{"web_pages", uid, false, {}, document, {}};
+            for (const auto& [field, value] : document.items()) {
+                change.base.emplace(field, std::nullopt);
+            }
+            changes.push_back(std::move(change));
+        }
+        if (returning) {
+            for (const auto& change : changes) {
+                s.church.db.exec("DELETE FROM web_pages WHERE uid = '" + change.key + "'");
+            }
+            s.sync(s.church);
+        }
+        send_from_office(s, sequence, std::move(changes));
+        const auto before = s.church.db.statements_prepared();
+        REQUIRE(s.church.engine.sync().files_applied == 1);
+        return s.church.db.statements_prepared() - before;
+    };
+    const auto few = prepared(10, true, 1) - prepared(10, false, 2);
+    const auto many = prepared(250, true, 3) - prepared(250, false, 4);
+    CAPTURE(few, many);
+    // One or two more for each, taking the id it had; none looking.
+    CHECK(many - few <= 2 * 240);
+}
+
+TEST_CASE("A record deleted on two computers is not brought back by what it belongs to returning", "[sync][whole]")
+{
+    Shared s(true);
+    const std::string target = "99999999999999999999999999999999";
+    seventhslide::db::FreeformRepository freeform(s.church.db);
+    const auto folder = freeform.folders().create("Talks");
+    (void)freeform.folders().create("Inner", folder);
+    s.settle();
+    const auto uid = [&](const std::string& name) {
+        return s.church.text("SELECT uid FROM freeform_folders WHERE name = '" + name + "'");
+    };
+    const auto talks = uid("Talks");
+    const auto inner = uid("Inner");
+    const auto shared = [&](const std::string& key) {
+        return *seventhslide::db::SyncBookkeeping(s.laptop.db).shared("freeform_folders", key);
+    };
+    const auto deleted = [&](const std::string& key) {
+        seventhslide::sync::Change change{"freeform_folders", key, true, {}, json(), {}};
+        for (const auto& [field, version] : shared(key).versions) {
+            change.base.emplace(field, version);
+        }
+        return change;
+    };
+    // The office moves the folder into one the laptop has not: held.
+    auto moved = *shared(talks).document;
+    moved["parent_id"] = target;
+    send_to_laptop(s, "office", {{"freeform_folders", talks, false, {{"parent_id", shared(talks).versions.at("parent_id")}}, moved, {}}});
+    REQUIRE(s.laptop.engine.sync().held.size() == 1);
+    // The annex deletes the folder with the one in it, and brings the one the
+    // office moved it into; the laptop deletes both in the window as that comes.
+    auto changes = std::vector{deleted(inner), deleted(talks)};
+    changes.back().referrers = {{"freeform_folders", inner, shared(inner).versions}};
+    auto brought = moved;
+    brought["parent_id"] = nullptr;
+    brought["name"] = "Brought";
+    seventhslide::sync::Change added{"freeform_folders", target, false, {}, brought, {}};
+    for (const auto& [field, value] : brought.items()) {
+        added.base.emplace(field, std::nullopt);
+    }
+    changes.push_back(added);
+    send_to_laptop(s, "annex", std::move(changes));
+    auto window = Database::open_file(s.laptop.db.path());
+    s.laptop.store.on_read = [&](Numbered kind, std::string_view machine, std::int64_t) {
+        if (kind == Numbered::Changes && machine == "annex") {
+            (void)seventhslide::db::FreeformRepository(window).delete_folder_tree(
+                window.query_int64("SELECT id FROM freeform_folders WHERE name = 'Talks'", -1));
+        }
+    };
+    const auto result = s.laptop.engine.sync();
+    s.laptop.store.on_read = nullptr;
+    CHECK(result.held.empty());
+    CHECK(result.changes_sent == 0);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM freeform_folders WHERE uid = '" + talks + "'") == 1);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM freeform_folders WHERE uid = '" + inner + "'") == 0);
+}
+
+TEST_CASE("A folder deleted on two computers, back alone, brings none of its entries back", "[sync][whole]")
+{
+    Shared s(true);
+    const std::string target = "99999999999999999999999999999999";
+    add_album(s);
+    sync_round(s, 2);
+    const auto album = s.laptop.text("SELECT uid FROM image_folders WHERE name = 'Album'");
+    const auto shared = *seventhslide::db::SyncBookkeeping(s.laptop.db).shared("image_folders", album);
+    // The office moves the album into a folder the laptop has not: held.
+    auto moved = *shared.document;
+    moved["parent_id"] = target;
+    send_to_laptop(s, "office", {{"image_folders", album, false, {{"parent_id", shared.versions.at("parent_id")}}, moved, {}}});
+    REQUIRE(s.laptop.engine.sync().held.size() == 1);
+    // The annex deletes the album, its file leaving the entries out, and
+    // brings the folder the office moved it into; the laptop deletes the album
+    // in the window as that comes.
+    seventhslide::sync::Change gone{"image_folders", album, true, {}, json(), {}};
+    for (const auto& [field, version] : shared.versions) {
+        gone.base.emplace(field, version);
+    }
+    auto brought = moved;
+    brought["parent_id"] = nullptr;
+    brought["name"] = "Brought";
+    seventhslide::sync::Change added{"image_folders", target, false, {}, brought, {}};
+    for (const auto& [field, value] : brought.items()) {
+        added.base.emplace(field, std::nullopt);
+    }
+    send_to_laptop(s, "annex", {gone, added});
+    auto window = Database::open_file(s.laptop.db.path());
+    s.laptop.store.on_read = [&](Numbered kind, std::string_view machine, std::int64_t) {
+        if (kind == Numbered::Changes && machine == "annex") {
+            (void)seventhslide::db::MediaRepository(window).delete_folder_tree(
+                seventhslide::db::MediaKind::Image,
+                window.query_int64("SELECT id FROM image_folders WHERE name = 'Album'", -1));
+        }
+    };
+    const auto result = s.laptop.engine.sync();
+    s.laptop.store.on_read = nullptr;
+    CHECK(result.held.empty());
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM image_folders WHERE uid = '" + album + "'") == 1);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM image_folder_items i JOIN image_folders f ON f.id = i.folder_id "
+                         "WHERE f.uid = '" + album + "'")
+          == 0);
+}
+
+TEST_CASE("A picture deleted and used on another computer comes back where it was filed", "[sync][whole]")
+{
+    const bool delete_first = GENERATE(true, false);
+    CAPTURE(delete_first);
+    Shared s;
+    add_album(s);
+    s.settle();
+    seventhslide::db::MediaRepository media(s.church.db);
+    media.unlink_filename_from_folders(seventhslide::db::MediaKind::Image, "one.png");
+    media.remove_file(seventhslide::db::MediaKind::Image, "one.png");
+    std::filesystem::remove(s.church.media / "images/one.png");
+    (void)seventhslide::db::ServiceRepository(s.laptop.db)
+        .add_item(id_of(s.laptop, "services", "Sabbath"), "image", {{"filename", "one.png"}});
+    if (delete_first) {
+        s.sync(s.church);
+        s.sync(s.laptop);
+    } else {
+        s.sync(s.laptop);
+        s.sync(s.church);
+    }
+    sync_round(s);
+    check_album(s.church);
+    check_album(s.laptop);
+}
+
+TEST_CASE("A picture of an album used while another deletes the album stays, unfiled, and the album goes",
+          "[sync][whole]")
+{
+    const bool delete_first = GENERATE(true, false);
+    CAPTURE(delete_first);
+    Shared s;
+    add_album(s);
+    s.settle();
+    delete_album(s.church);
+    seventhslide::db::ServiceRepository laptop(s.laptop.db);
+    (void)laptop.add_item(id_of(s.laptop, "services", "Sabbath"), "image", {{"filename", "one.png"}});
+    if (delete_first) {
+        s.sync(s.church);
+        s.sync(s.laptop);
+    } else {
+        s.sync(s.laptop);
+        s.sync(s.church);
+    }
+    sync_round(s);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CAPTURE(c->machine);
+        CHECK(c->count("SELECT COUNT(*) FROM image_folders WHERE name IN ('Album', 'Inner')") == 0);
+        CHECK(c->count("SELECT COUNT(*) FROM image_files WHERE filename = 'one.png'") == 1);
+        CHECK(c->has_file("images/one.png"));
+        CHECK(c->count("SELECT COUNT(*) FROM image_files WHERE filename = 'two.png'") == 0);
+        CHECK_FALSE(c->has_file("images/two.png"));
+        CHECK(c->count("SELECT COUNT(*) FROM image_folder_items WHERE filename = 'one.png'") == 0);
+    }
+}
+
+TEST_CASE("An album deleted while another takes a picture out of it, unsent, stays without the picture", "[sync][whole]")
+{
+    Shared s;
+    add_album(s);
+    s.settle();
+    s.church.db.exec("DELETE FROM image_folder_items WHERE filename = 'one.png'");
+    delete_album(s.laptop);
+    s.sync(s.laptop);
+    s.sync(s.church);
+    sync_round(s);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CAPTURE(c->machine);
+        CHECK(c->count("SELECT COUNT(*) FROM image_folders WHERE name = 'Album'") == 1);
+        CHECK(c->text("SELECT group_concat(filename, ' ') FROM (SELECT i.filename FROM image_folder_items i "
+                      "JOIN image_folders f ON f.id = i.folder_id WHERE f.name = 'Album' ORDER BY i.filename)")
+              == "ab12.png two.png");
+    }
+}
+
+TEST_CASE("A computer that holds the library has what the editors resend after it kept some of it", "[sync][whole]")
+{
+    const auto edit = GENERATE(from_range(album_edits()));
+    CAPTURE(edit.what);
+    Shared s;
+    Computer server{"server", "Church server"};
+    server.engine.set_holds_only(true);
+    s.add(server, Role::Viewer);
+    server.engine.join(s.library);
+    s.sync(server);
+    add_album(s);
+    s.settle();
+    s.sync(server);
+    // It hears of the edit, then of the delete, which it keeps the album from;
+    // then of the laptop's, which kept it too.
+    edit.make(s.laptop);
+    delete_album(s.church);
+    s.sync(s.laptop);
+    s.sync(server);
+    s.link.hidden = "laptop";
+    s.church.store.set_aside(Numbered::Changes, "laptop", s.laptop.store.sequences(Numbered::Changes, "laptop").back());
+    s.church.engine.sync();
+    s.link.all();
+    s.sync(server);
+    s.link.hidden.clear();
+    s.link.all();
+    sync_round(s);
+    check_album(server);
+}
+
+TEST_CASE("What names a record a held change brings back names it again on a computer that joined with both",
+          "[sync][whole]")
+{
+    const auto named = named_records()[3];
+    REQUIRE(named.table == "web_pages");
+    Shared s;
+    named.add(s.church);
+    s.settle();
+    const auto page = s.church.text("SELECT uid FROM web_pages WHERE name = 'Giving'");
+    const auto document = *seventhslide::db::read_record(s.church.db, "web_pages", page);
+    named.remove(s.church);
+    s.settle();
+    REQUIRE(s.snapshot(s.church));
+    const auto name = s.church.store.snapshots().back();
+    auto snapshot = s.church.snapshot(name);
+    // Held by the snapshot's writer, and not by the one joining.
+    seventhslide::sync::Change change{"web_pages", page, false, {}, document, {}};
+    for (const auto& [field, value] : document.items()) {
+        change.base.emplace(field, std::nullopt);
+    }
+    auto waiting = seventhslide::sync::change_to_json(change);
+    waiting["counter"] = snapshot.counter;
+    waiting["computer"] = "Office";
+    snapshot.held.push_back({"web_pages", page, "office", 1, waiting});
+    Computer pew{"pew"};
+    seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
+    pew.engine.join(snapshot.library);
+    const auto item = [&] { return json::parse(pew.text("SELECT data FROM service_items WHERE order_num = 7")); };
+    REQUIRE(item()["page_id"].is_null());
+    CHECK(pew.engine.sync().held.empty());
+    CHECK(item()["page_id"] == json(pew.count("SELECT id FROM web_pages WHERE uid = '" + page + "'")));
+    CHECK(seventhslide::db::marked_records(pew.db).empty());
+}
+
+TEST_CASE("A record deleted here that comes back is named by what the others have naming it, and no more",
+          "[sync][whole]")
+{
+    Shared s;
+    const auto named = named_records().back();
+    REQUIRE(named.table == "songs");
+    named.add(s.church);
+    s.settle();
+    // Deleted at the church, unsent; the laptop's style profile lets go of the
+    // song, and then, sent after, the song is changed.
+    named.remove(s.church);
+    // (As the church reads it already: its row keeps the song's id.)
+    s.laptop.db.exec(R"(UPDATE style_profiles SET data = '{"song_verse_orders":{},"songs":{}}' WHERE name = 'Evening')");
+    s.sync(s.laptop);
+    s.laptop.db.exec("UPDATE songs SET key = 'F' WHERE title = 'Nearer My God'");
+    s.sync(s.laptop);
+    const auto result = s.sync(s.church);
+    CHECK(result.files_applied == 2);
+    CHECK(result.changes_sent == 0);
+    CHECK(s.church.count("SELECT COUNT(*) FROM songs WHERE title = 'Nearer My God'") == 1);
+    CHECK(json::parse(s.church.text("SELECT data FROM style_profiles WHERE name = 'Evening'"))["songs"].empty());
+    CHECK(unlike_shared(s.church) == "");
+    sync_round(s);
+}
+
+TEST_CASE("An album deleted in the window while catching up is worked out goes with its entries", "[sync][whole]")
+{
+    Shared s(true);
+    add_album(s);
+    s.settle();
+    away_while(s, [&] { s.church.db.exec("UPDATE services SET name = 'Evening worship'"); },
+               seventhslide::sync::k_snapshot_part_bytes);
+    auto window = Database::open_file(s.laptop.db.path());
+    bool deleted = false;
+    s.laptop.store.on_read_part = [&](std::string_view, std::string&) {
+        if (!std::exchange(deleted, true)) {
+            REQUIRE(seventhslide::db::MediaRepository(window)
+                        .delete_folder_tree(seventhslide::db::MediaKind::Image,
+                                            window.query_int64("SELECT id FROM image_folders WHERE name = 'Album'", -1))
+                        .size()
+                    == 4);
+        }
+    };
+    REQUIRE(s.laptop.engine.sync(true, s.heard_by(s.laptop)).caught_up);
+    s.laptop.store.on_read_part = nullptr;
+    REQUIRE(deleted);
+    s.link.all();
+    sync_round(s);
+    CHECK(s.church.count("SELECT COUNT(*) FROM image_folder_items WHERE filename IN ('one.png', 'two.png', 'inner.png')")
+          == 0);
+    CHECK(s.church.count("SELECT COUNT(*) FROM image_folder_items WHERE filename = 'ab12.png'") == 2);
+}
 
 TEST_CASE("Two editors who take turns, one computer away meanwhile and one joining, all have the same", "[sync][moves]")
 {
@@ -6834,9 +7795,26 @@ TEST_CASE("Two editors who take turns, one computer away meanwhile and one joini
     CHECK(run_in_turn(seed) == "");
 }
 
+TEST_CASE("Editors at once, one computer that holds the library and one joining, all the editors have the same",
+          "[sync][whole]")
+{
+    const auto seed = GENERATE(range(1U, 3U));
+    CAPTURE(seed);
+    CHECK(run_at_once(seed) == "");
+}
+
 // SEVENTHSLIDE_SEEDS seeds (default 200) from SEVENTHSLIDE_SEED (default 1):
-// editors in turn, who all have the same in the end, and at once, when what
-// is sent is applied and comes to an end, and a computer can join.
+// editors in turn and at once, who all have the same in the end, as has a
+// computer joining. At once, of the seeds 1000 to 1299 and 2000 to 2299 they
+// do not with
+//   - 1002, 1029, 1045, 1174, 2145, 2202, 2232 and 2254: a record changed and
+//     sent, then deleted and not sent, by one that then takes another's delete
+//     for its own;
+//   - 1294, 2058, 2117 and 2170: a change naming a record gone for good, held
+//     where it came after the delete and applied where it came before;
+//   - 2100: a record changed and then deleted by one, whose change had taken
+//     the place of another's, which brings the record back on each computer
+//     where it arrives after the delete.
 TEST_CASE("Many random edits", "[.fuzz]")
 {
     const auto number = [](const char* name, int otherwise) {

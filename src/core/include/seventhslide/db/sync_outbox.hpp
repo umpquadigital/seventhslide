@@ -19,7 +19,8 @@
 //   - an output marks the whole of ``outputs`` (key ""): every save rewrites
 //     all of them, and the outputs are told apart by the ids in their JSON.
 // A record deleted along with the one it belongs to (a folder's items, a
-// Bible's verses) is covered by that record's mark.
+// Bible's verses) is covered by that record's mark: a folder marked, not here
+// and last shared as here marks each item last shared as in it.
 //
 // Seam: Qt SQL via Database.
 
@@ -44,5 +45,7 @@ struct MarkedRecord {
 [[nodiscard]] std::vector<MarkedRecord> marked_records(Database& db);
 /// Every marked record of ``table``, by key.
 [[nodiscard]] std::vector<MarkedRecord> marked_records(Database& db, std::string_view table);
+/// Whether ``table``'s record ``key`` is marked.
+[[nodiscard]] bool is_marked(Database& db, std::string_view table, std::string_view key);
 
 }  // namespace seventhslide::db

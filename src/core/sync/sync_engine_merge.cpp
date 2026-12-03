@@ -17,9 +17,12 @@
 #include "seventhslide/json/parse.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <functional>
 #include <iterator>
 #include <map>
+#include <set>
+#include <string_view>
 #include <utility>
 
 namespace seventhslide::sync {
@@ -115,7 +118,8 @@ struct Going {
 /// ``staying[i]`` for each of ``going`` tied to one staying, and so on: what
 /// one staying belongs to, and what belongs to it or points at it, stays with
 /// it (a service with every item, a folder with its folders and files). Two
-/// are tied when one names the other.
+/// are tied when one names the other, but that a file staying keeps none of
+/// its entries whose folder goes: one picture used is not its album used.
 void keep_tied(const std::vector<Going>& going, std::vector<bool>& staying)
 {
     std::map<std::string_view, std::vector<std::size_t>> by_key;
@@ -124,6 +128,13 @@ void keep_tied(const std::vector<Going>& going, std::vector<bool>& staying)
             by_key[going[i].key].push_back(i);
         }
     }
+    // A folder's entry whose folder is going too.
+    const auto folder_goes = [&](const Going& g) {
+        const auto folders = db::folders_of(g.table);
+        const auto it = folders.empty() ? by_key.end() : by_key.find(std::string_view(g.key).substr(0, g.key.find('/')));
+        return it != by_key.end()
+               && std::ranges::any_of(it->second, [&](std::size_t k) { return going[k].table == folders; });
+    };
     std::vector<std::vector<std::size_t>> tied(going.size());
     for (std::size_t g = 0; g < going.size(); ++g) {
         for (const auto& name : going[g].names) {
@@ -132,8 +143,11 @@ void keep_tied(const std::vector<Going>& going, std::vector<bool>& staying)
                 continue;
             }
             for (const auto k : it->second) {
-                if (k != g) {
-                    tied[g].push_back(k);
+                if (k == g) {
+                    continue;
+                }
+                tied[g].push_back(k);
+                if (!db::is_file_table(going[k].table) || !folder_goes(going[g])) {
                     tied[k].push_back(g);
                 }
             }
@@ -155,6 +169,53 @@ void keep_tied(const std::vector<Going>& going, std::vector<bool>& staying)
             }
         }
     }
+}
+
+/// Whether ``text`` holds one of ``ids`` as a number, or part of one.
+bool holds_id(std::string_view text, const std::set<std::int64_t>& ids)
+{
+    for (std::size_t at = text.find_first_of("0123456789"); at != std::string_view::npos;
+         at = text.find_first_of("0123456789", at)) {
+        std::int64_t id = 0;
+        const auto [end, ec] = std::from_chars(text.data() + at, text.data() + text.size(), id);
+        if (ec == std::errc{} && ids.contains(id)) {
+            return true;
+        }
+        at = static_cast<std::size_t>(end - text.data());
+    }
+    return false;
+}
+
+/// The records that may hold in their JSON, where no foreign key reaches, the
+/// local id of one of those ``ids`` gives by table: each table is read once.
+std::set<std::pair<std::string, std::string>>
+records_naming(db::Database& db, const std::map<std::string, std::set<std::int64_t>>& ids)
+{
+    std::set<std::pair<std::string, std::string>> out;
+    std::map<std::pair<std::string_view, std::string_view>, std::set<std::int64_t>> read;  // by table and column
+    for (const auto& r : db::k_sync_references) {
+        const auto of = ids.find(std::string(r.target));
+        if (of == ids.end() || r.in == db::RefIn::Column) {
+            continue;
+        }
+        if (r.in == db::RefIn::Setting) {
+            out.emplace(r.table, r.field);
+        } else {
+            read[{r.table, r.field.substr(0, r.field.find('.'))}].insert(of->second.begin(), of->second.end());
+        }
+    }
+    for (const auto& [column, named] : read) {
+        auto q = db::prepare_forward_only(
+            db, QStringLiteral("SELECT uid, %1 FROM %2").arg(db::sql_text(column.second), db::sql_text(column.first)),
+            "find what may name a record");
+        db::exec(q, {}, "find what may name a record");
+        while (q.next()) {
+            if (holds_id(q.value(1).toString().toStdString(), named)) {
+                out.emplace(column.first, q.value(0).toString().toStdString());
+            }
+        }
+    }
+    return out;
 }
 
 /// Whether the computer that deleted a record had seen every field of it as
@@ -231,9 +292,23 @@ std::set<SyncEngine::RecordName> SyncEngine::deletes_kept(const ChangeFile& file
 
     std::vector<Going> gone;
     std::vector<bool> keeps;
+    std::set<RecordName> said;  // those the file itself deletes
+    for (const auto& change : file.changes) {
+        if (change.deleted) {
+            said.emplace(change.table, change.key);
+        }
+    }
     for (const auto& change : file.changes) {
         if (!change.deleted) {
             continue;
+        }
+        // Its entries go with a folder, also those the file leaves out.
+        for (const auto& key : book_.shared_entries(change.table, change.key)) {
+            const RecordName entry{std::string(db::entries_of(change.table)), key};
+            if (!said.contains(entry)) {
+                gone.push_back({entry.first, key, db::names_in(entry.first, key, json())});
+                keeps.push_back(changed_here(entry.first, key));
+            }
         }
         const auto shared = book_.shared(change.table, change.key);
         const bool live = shared && shared->document;
@@ -274,7 +349,7 @@ void SyncEngine::find_deleted_here()
         const auto& [table, key] = record;
         // Not here, and shared as a record. One whose parts the shared copy
         // keeps only a fingerprint of (a Bible) cannot be rebuilt from it.
-        if (!named_by_others(table) || db::has_parts(table) || marked_.here(record)
+        if (!(named_by_others(table) || db::is_folder_entry(table)) || db::has_parts(table) || marked_.here(record)
             || !marked_.shared_live(record)) {
             continue;
         }
@@ -286,7 +361,7 @@ void SyncEngine::find_deleted_here()
     std::ranges::stable_sort(deleted_here_, {}, [](const DeletedHere& d) { return table_rank(d.table); });
 }
 
-void SyncEngine::bring_back_used(const Change& change)
+void SyncEngine::bring_back_used(const Change& change, bool returned)
 {
     if (deleted_here_.empty()) {
         return;
@@ -296,14 +371,15 @@ void SyncEngine::bring_back_used(const Change& change)
     std::vector<bool> back;
     for (const auto& d : deleted_here_) {
         going.push_back({d.table, d.key, db::names_in(d.table, d.key, d.document)});
-        back.push_back(names.contains(d.key));
+        back.push_back(names.contains(d.key) || (d.table == change.table && d.key == change.key)
+                       || (returned && going.back().names.contains(change.key)));
     }
     if (std::ranges::none_of(back, std::identity{})) {
         return;
     }
     keep_tied(going, back);
     // Written as the others last had it, under the id it had, parents first:
-    // nothing here differs from the shared copy, so nothing about it is sent.
+    // where nothing here differs from the shared copy, nothing of it is sent.
     std::vector<std::size_t> order;
     for (std::size_t i = 0; i < back.size(); ++i) {
         if (back[i]) {
@@ -318,7 +394,15 @@ void SyncEngine::bring_back_used(const Change& change)
         arrived_.insert(d.key);
         records.write(d.table, d.key, std::move(d.document), d.id_here, std::nullopt);
     }
-    (void)records.write_waiting();  // one that cannot be whole stays deleted
+    // One that must name (a column that is not null) what is not here stays
+    // deleted; any other is written, and sent, without it.
+    (void)records.write_waiting();
+    for (const auto i : order) {
+        const auto& d = deleted_here_[i];
+        if (named_by_others(d.table)) {
+            returned_.insert_or_assign({d.table, d.key}, db::record_id(db_, d.table, d.key));
+        }
+    }
     std::vector<DeletedHere> still;
     for (std::size_t i = 0; i < back.size(); ++i) {
         if (!back[i]) {
@@ -328,6 +412,11 @@ void SyncEngine::bring_back_used(const Change& change)
     deleted_here_ = std::move(still);
 }
 
+void SyncEngine::shared_as_deleted(std::string_view table, std::string_view key)
+{
+    std::erase_if(deleted_here_, [&](const DeletedHere& d) { return d.table == table && d.key == key; });
+}
+
 void SyncEngine::keep(const Change& change, const Origin& origin)
 {
     const auto shared = book_.shared(change.table, change.key);
@@ -335,9 +424,71 @@ void SyncEngine::keep(const Change& change, const Origin& origin)
                                                    : db::record_id(db_, change.table, change.key);
     book_.set_shared(change.table, change.key,
                      db::SharedCopy{std::nullopt, {{"", origin.version}}, id_here});
+    shared_as_deleted(change.table, change.key);
     if (db::read_record(db_, change.table, change.key)) {
         book_.mark({change.table, change.key});
         marked_.changed(change.table, change.key);
+    }
+    // Its entries stay with a folder, also those the file leaves out.
+    const std::string entries(db::entries_of(change.table));
+    for (const auto& key : delete_entries(change.table, change.key, origin.version)) {
+        if (db::record_exists(db_, entries, key)) {
+            book_.mark({entries, key});
+            marked_.changed(entries, key);
+        }
+    }
+}
+
+std::vector<std::string> SyncEngine::delete_entries(const std::string& folders, const std::string& folder,
+                                                    const db::SyncVersion& version)
+{
+    auto keys = book_.shared_entries(folders, folder);
+    for (const auto& key : keys) {
+        book_.set_shared(db::entries_of(folders), key, {std::nullopt, {{"", version}}, std::nullopt});
+        shared_as_deleted(db::entries_of(folders), key);
+        marked_.changed(db::entries_of(folders), key);
+    }
+    return keys;
+}
+
+void SyncEngine::restore_naming()
+{
+    if (returned_.empty()) {
+        return;
+    }
+    std::set<std::string> keys;
+    std::map<std::string, std::set<std::int64_t>> ids;
+    for (const auto& [record, id] : std::exchange(returned_, {})) {
+        keys.insert(record.second);
+        if (id) {
+            ids[record.first].insert(*id);
+        }
+    }
+    auto naming = records_naming(db_, ids);
+    for (const auto& [name, pointing] : book_.mentioning(keys)) {
+        naming.insert(pointing.begin(), pointing.end());
+    }
+    for (const auto& [table, key] : naming) {
+        const auto shared = book_.shared(table, key);
+        if (!shared || !shared->document || db::marked_whole(table) || db::has_parts(table)
+            || book_.is_marked(table, key)) {
+            continue;
+        }
+        const auto current = db::read_record(db_, table, key);
+        json write = json::object();
+        for (const auto& [field, value] : shared->document->items()) {
+            if (!current || field_of(*current, field) != value) {
+                write[field] = value;
+            }
+        }
+        if (current && write.empty()) {
+            continue;
+        }
+        if (db::write_record(db_, table, key, write, shared->id_here).written) {
+            book_.unmark({table, key});  // as it was shared: nothing to send
+            marked_.changed(table, key);
+            changed_.add(table, key);
+        }
     }
 }
 
@@ -361,13 +512,15 @@ void SyncEngine::add_copy(const std::string& table, const std::string& key, Copy
 
 bool SyncEngine::apply_change(const Change& change, const Origin& origin)
 {
-    if (!change.deleted) {
-        // Using what was deleted here, and not yet sent, brings it back.
-        bring_back_used(change);
-    }
     const auto& version = origin.version;
     const auto& table = change.table;
     const auto& key = change.key;
+    const bool was_here = db::record_exists(db_, table, key);
+    if (!change.deleted) {
+        // Using or changing what was deleted here, and not yet sent, brings
+        // it back.
+        bring_back_used(change);
+    }
     const auto shared = book_.shared(table, key);
     const auto current = db::read_record(db_, table, key);
     if (change.deleted) {
@@ -409,6 +562,7 @@ bool SyncEngine::apply_change(const Change& change, const Origin& origin)
         }
         book_.set_shared(table, key, db::SharedCopy{std::nullopt, {{"", version}},
                                                     shared ? shared->id_here : std::nullopt});
+        (void)delete_entries(table, key, version);  // a folder's went with it
         return true;
     }
 
@@ -481,7 +635,7 @@ bool SyncEngine::apply_change(const Change& change, const Origin& origin)
                 } else if (!mine && set_by != shared->versions.end()
                            && set_by->second.machine == machine_
                            && before != std::optional(set_by->second)
-                           && field_of(shared_doc, field) != incoming && current) {
+                           && field_of(shared_doc, field) != incoming && was_here) {
                     // This computer's change, sent, loses to one made without
                     // seeing it: this computer's version becomes the copy.
                     copy = Copy{*current, set_by->second, computer_};
@@ -532,6 +686,10 @@ bool SyncEngine::apply_change(const Change& change, const Origin& origin)
     }
     // Written whole or not at all: a record that needs one not here waits.
     db::Transaction attempt(db_);
+    if (shared && is_tombstone(*shared)) {
+        // Its entries went with the delete, whatever their copies here say.
+        (void)delete_entries(table, key, shared->versions.begin()->second);
+    }
     // Back after a delete, it takes the id it had, which JSON may still name.
     const auto written = db::write_record(db_, table, key, write, next.id_here);
     if (!written.written || !written.unresolved.empty()) {
@@ -551,6 +709,12 @@ bool SyncEngine::apply_change(const Change& change, const Origin& origin)
                           std::back_inserter(unowned_));
     } else {
         arrived_.insert(key);
+        if (named_by_others(table)) {
+            if (shared && is_tombstone(*shared)) {
+                returned_.insert_or_assign({table, key}, next.id_here);
+            }
+            bring_back_used(change, true);
+        }
     }
     return true;
 }

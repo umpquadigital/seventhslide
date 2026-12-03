@@ -89,7 +89,11 @@
 // anything pointing at it or belonging to it, since the deleting one last saw
 // them (a delete carries what it saw). Otherwise the edit, or the use, wins:
 // the record stays with everything that belongs to it, and is sent whole, so
-// it comes back on every computer.
+// it comes back on every computer. One deleted here comes back here so, whole,
+// when the change arrives before the delete is sent, which then is not. A
+// folder's entries are deleted, and come back, with it. What named a record
+// deleted reads without it, and names it again once it is back, as it was
+// shared (``restore_naming``).
 //
 // A change that needs a record not here yet (a service item before its
 // service, or the song it names) is held, never written in part, and tried
@@ -507,6 +511,19 @@ private:
     /// Keep a record another computer deleted: the shared copy takes the
     /// delete, and the record is sent whole, to come back everywhere.
     void keep(const Change& change, const Origin& origin);
+    /// The entries of ``folders``'s record ``folder`` deleted with it, as it
+    /// was: their shared copies take the delete ``version``. Their keys.
+    std::vector<std::string> delete_entries(const std::string& folders, const std::string& folder,
+                                            const db::SyncVersion& version);
+    /// ``table``'s record ``key`` is shared as deleted now: not one only
+    /// deleted here, which a change may bring back.
+    void shared_as_deleted(std::string_view table, std::string_view key);
+    /// Write each record not marked here that names one of ``returned_``, here
+    /// or as it was shared, and is not as it was shared, as it was: it took
+    /// the record without the reference (``RecordWriter``) while that was
+    /// deleted, or the others do, and here its JSON names it again by the id
+    /// it came back under.
+    void restore_naming();
     /// A version of a record that another replaced, kept as a copy beside it.
     struct Copy {
         nlohmann::json document;
@@ -585,7 +602,10 @@ private:
     /// tied to it: using counts as editing, which wins over a delete. A Bible
     /// cannot be rebuilt here (its shared copy keeps only a fingerprint of its
     /// verses): the computer that used it keeps it and sends it whole.
-    void bring_back_used(const Change& change);
+    /// Changing one is using it too. Its entries come back with a folder. With
+    /// ``returned``, ``change`` was just written as a record not here: what
+    /// was deleted here and names it, or belongs to it, comes back with it.
+    void bring_back_used(const Change& change, bool returned = false);
     /// Write snapshot ``name``'s records, versions, held changes and media
     /// into this library, new and empty, a part at a time. Throws
     /// ``UnusableSnapshot`` for a record this library cannot take, and,
@@ -700,6 +720,9 @@ private:
     /// The keys of the records added here since the file being applied began
     /// (``retry_held``).
     std::set<std::string> arrived_;
+    /// The records deleted, here or everywhere, and back since, in the
+    /// transaction under way (``restore_naming``), with the id each has here.
+    std::map<RecordName, std::optional<std::int64_t>> returned_;
     /// Files records let go of in the transaction under way (``remove_unowned``).
     std::vector<std::string> unowned_;
     /// Records changes from others went into that the files applied do not

@@ -170,6 +170,23 @@ std::vector<std::string> SyncBookkeeping::shared_keys(std::string_view table)
     return out;
 }
 
+std::vector<std::string> SyncBookkeeping::shared_entries(std::string_view folders, std::string_view folder)
+{
+    const auto entries = entries_of(folders);
+    if (entries.empty()) {
+        return {};
+    }
+    auto q = exec(db_,
+                  QStringLiteral("SELECT record_key FROM sync_shared WHERE record_table = ? AND record_key > ? || '/' "
+                                 "AND record_key < ? || '0' AND document IS NOT NULL ORDER BY record_key"),
+                  {sql_text(entries), sql_text(folder), sql_text(folder)}, "list a folder's shared entries");
+    std::vector<std::string> out;
+    while (q.next()) {
+        out.push_back(q.value(0).toString().toStdString());
+    }
+    return out;
+}
+
 void SyncBookkeeping::for_each_shared(const std::function<void(SharedRecord)>& take)
 {
     auto q = prepare_forward_only(db_,
@@ -455,13 +472,7 @@ void SyncBookkeeping::for_each_media(const std::function<void(MediaDigest)>& tak
 
 bool SyncBookkeeping::is_marked(std::string_view table, std::string_view key)
 {
-    // A table marked as a whole is marked under "" too.
-    auto q = exec(db_,
-                  QStringLiteral("SELECT 1 FROM sync_outbox WHERE record_table = ? "
-                                 "AND (record_key = ? OR record_key = ?)"),
-                  {sql_text(table), sql_text(key), sql_text(marked_whole(table) ? "" : key)},
-                  "read the sync outbox");
-    return q.next();
+    return db::is_marked(db_, table, key);
 }
 
 void SyncBookkeeping::mark(const MarkedRecord& mark)

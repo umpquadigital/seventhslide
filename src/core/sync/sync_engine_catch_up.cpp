@@ -364,6 +364,8 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
         std::map<RecordName, json> merged;
         std::vector<std::pair<RecordName, std::vector<std::string>>> deletes;  // with their files
         std::vector<RecordName> revive;  // kept here, and sent whole
+        /// Those deleted here that the snapshot has back (``restore_naming``).
+        std::set<RecordName> returned;
         /// Here and not in the snapshot: its shared copy keeps only its id.
         std::vector<std::pair<RecordName, std::optional<std::int64_t>>> blank;
     };
@@ -411,6 +413,9 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
             plan.never_shared.erase(record);
             const auto id = shared && shared->id_here ? shared->id_here : db::record_id(db_, r.table, r.key);
             Write write{entry, What::Nothing, false, id};
+            if (shared && is_tombstone(*shared) && r.document) {
+                plan.returned.insert(record);
+            }
             std::optional<json> shared_doc;
             if (const auto mine = plan.pending.find(record); mine != plan.pending.end()) {
                 const auto& current = mine->second;
@@ -640,6 +645,10 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
             book_.mark({table, key});
         }
     }
+    for (const auto& record : plan.returned) {
+        returned_.emplace(record, db::record_id(db_, record.first, record.second));
+    }
+    restore_naming();
     if (before_commit) {
         before_commit();
     }
