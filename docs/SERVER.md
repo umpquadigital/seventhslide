@@ -18,10 +18,15 @@ complete copy of each library it holds: the database and every media file.
 Setting up a server is a one-time job for someone who is comfortable with a
 terminal and with the organization's router. Everyone else only pastes codes.
 
-## Editors and viewers
+## Editors, viewers and signage machines
 
 Every computer in a library has a role. An editor can change anything in the
-library. A viewer only receives the library and never writes to it.
+library. A viewer only receives the library and never writes to it. A signage
+machine holds nothing of the library: it is sent the list of the library's
+computers, to know who may send it signage programs, and the programs it
+plays. It writes nothing, holds no admin key, and stays a signage machine for
+good; no other computer becomes one. Two signage machines never connect to
+each other.
 
 Make the server a viewer in every library it holds. Because a viewer writes
 nothing to a library, someone who breaks into the server cannot use it to
@@ -280,6 +285,7 @@ seventhslide --server admin LIB invite editor           make an invite (valid 7 
 seventhslide --server admin LIB invite viewer
 seventhslide --server admin LIB invite viewer --at far.example.org
                                                         ... and reach out to the joining computer there
+seventhslide --server admin LIB invite signage          an invite for a signage machine
 seventhslide --server admin LIB withdraw 3f9c           withdraw a waiting invite, so it lets no one in
 seventhslide --server admin LIB role "Laptop" viewer    change a computer's role
 seventhslide --server admin LIB key "Bridge" on         give a viewer the admin key (off takes it away)
@@ -551,6 +557,6 @@ start it again.
 
 If a release changes how computers talk to each other, every computer of a
 library must be updated. Until then, they refuse to sync with each other and
-say which one to update. If a library was changed by a newer SeventhSlide than
-the server's, the server still keeps the library and passes it on, and `status`
-says to update the server.
+say which one to update, and which SeventhSlide version the other one runs. If a
+library was changed by a newer SeventhSlide than the server's, the server still
+keeps the library and passes it on, and `status` says to update the server.

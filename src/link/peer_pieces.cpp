@@ -26,7 +26,11 @@ void Peer::take_piece_announced(const SyncedLibrary& lib, const json& m)
     in->file = *kind;
     in->offset = number_of(m, "offset");
     in->size = number_of(m, "size");
-    if (in->file == StoreFile::Part) {
+    if (in->file == StoreFile::EditionPart) {
+        in->name = part_name_of(m);
+        in->edition = text_of(m, "edition");
+        in->path = item(store_file_name(StoreFile::EditionPart), in->name);
+    } else if (in->file == StoreFile::Part) {
         in->name = part_name_of(m);
         in->path = part_item(in->name);
     } else {
@@ -45,10 +49,17 @@ void Peer::take_piece_announced(const SyncedLibrary& lib, const json& m)
     // index names.
     files_heard_.restart();
     auto& st = state_[lib.uid];
-    in->accept = st.requested.contains(in->path) && (in->file == StoreFile::Part || in->number >= 1)
+    in->accept = st.requested.contains(in->path)
+                 && (in->file == StoreFile::Part || in->file == StoreFile::EditionPart || in->number >= 1)
                  && in->offset >= 0 && in->size > 0;
     if (in->accept && in->file == StoreFile::Part && !size_as_named(lib.uid, in->name, in->size)) {
         in->accept = false;
+    }
+    if (in->accept && in->file == StoreFile::EditionPart) {
+        // Of the edition being fetched, and of the size its index names.
+        const auto* edition = edition_in(lib.uid);
+        in->accept = edition != nullptr && edition->hash == in->edition && edition->parts.contains(in->name)
+                     && edition->parts.at(in->name) == in->size;
     }
     if (!in->accept) {
         // Let go of meanwhile: what came of it is let go of too.
@@ -125,6 +136,9 @@ void Peer::handle_bytes(const QByteArray& bytes)
     if (!in->accept) {
         return;
     }
+    if (auto* edition = edition_in(in->library); edition != nullptr) {
+        edition->heard.restart();
+    }
     // A file let go of meanwhile (a read can end between a message and its
     // bytes) is let by there.
     switch (in->kind) {
@@ -152,6 +166,10 @@ void Peer::take_piece(const SyncedLibrary& lib, const Incoming& in, const QByteA
         // Not the next piece of a file of that size: dropped, and asked of
         // another computer.
         st.in_pieces.erase(in.path);
+        if (in.file == StoreFile::EditionPart) {
+            edition_failed(lib.uid, QStringLiteral("A part of the program arrived out of order."));
+            return;
+        }
         emit refused(QStringLiteral("A sync file arrived out of order and was dropped: %1")
                          .arg(QString::fromStdString(in.path)));
         if (in.file == StoreFile::Part) {
@@ -169,6 +187,10 @@ void Peer::take_piece(const SyncedLibrary& lib, const Incoming& in, const QByteA
     }
     auto whole = std::move(part);
     st.in_pieces.erase(in.path);
+    if (in.file == StoreFile::EditionPart) {
+        edition_part_came(lib, in.edition, in.name, std::move(whole));
+        return;
+    }
     if (in.file == StoreFile::Part) {
         part_came(lib, in.name, std::move(whole));
     } else {

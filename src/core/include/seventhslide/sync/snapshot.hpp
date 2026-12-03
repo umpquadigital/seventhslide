@@ -174,6 +174,14 @@ struct EntryPlace {
 
 }  // namespace detail
 
+/// Whether a part ends after an entry named ``name`` of ``bytes`` bytes,
+/// where parts are of ``target`` bytes on average: when the first 64 bits of
+/// its name's SHA-256 fall under its share of the target (one time in
+/// ``target / bytes``), so where a part ends depends on the entry alone, not
+/// on where the part began. Always, for an entry of ``target`` or more.
+/// ``target`` is 2 at least.
+[[nodiscard]] bool part_ends_after(std::string_view name, std::int64_t bytes, std::int64_t target);
+
 /// An entry too large for a part: a record larger than ``db::k_largest_record``
 /// with what comes with it. ``bytes`` is the entry's, as JSON.
 struct EntryTooLarge : std::runtime_error {

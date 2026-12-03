@@ -1,0 +1,15 @@
+# Installs the update a signage machine has staged, as root: only a release
+# signed with SeventhSlide's release key, and newer than the one installed.
+# The machine starts it (seventhslide-signage.rules); it is apart from the
+# machine's own service, so stopping that never stops an install.
+
+[Unit]
+Description=Install a SeventhSlide signage machine's update
+
+[Service]
+Type=oneshot
+# Nobody is there to answer, and no service is to be restarted over it: the
+# machine's own starts the new version once this has ended.
+Environment=DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
+ExecStart=/usr/bin/seventhslide --install-update
+TimeoutStartSec=1h

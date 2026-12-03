@@ -36,7 +36,7 @@ QImage finish_elsewhere(const PreviewJob& job)
 /// The id of the first text theme of the output ``output``, as a themepreview URL.
 QString text_theme_url(SessionFacade& facade, const QString& output)
 {
-    const auto themes = facade.themes()->list(output, QStringLiteral("song"));
+    const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     return QStringLiteral("theme/") + output + QStringLiteral("/song/")
            + themes.front().toMap().value(QStringLiteral("id")).toString()
@@ -50,15 +50,15 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    facade.live()->play_song(demo_song());
+    facade.library_show().live()->play_song(demo_song());
     const QSize size(320, 180);
 
     SECTION("an output preview")
     {
         const QString out = first_output_id(facade);
-        const QImage here = facade.outputPreviews()->render_output_preview(out, size);
+        const QImage here = facade.library_show().outputPreviews()->render_output_preview(out, size);
         REQUIRE_FALSE(here.isNull());
-        const auto job = facade.outputPreviews()->prepare_output_preview(out, size);
+        const auto job = facade.library_show().outputPreviews()->prepare_output_preview(out, size);
         REQUIRE(job.still.has_value());  // the paint is left to the worker
         CHECK(finish_elsewhere(job) == here);
     }
@@ -67,8 +67,8 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
     {
         const QString url = text_theme_url(facade, QStringLiteral("Main"));
         // Both prepared before either is painted, so neither is a cache hit.
-        const auto mine = facade.themes()->prepare_preview(url, size);
-        const auto theirs = facade.themes()->prepare_preview(url, size);
+        const auto mine = facade.library_show().themes()->prepare_preview(url, size);
+        const auto theirs = facade.library_show().themes()->prepare_preview(url, size);
         // The layout, too, is left to the worker.
         REQUIRE(mine.lay_out);
         REQUIRE_FALSE(mine.still.has_value());
@@ -77,7 +77,7 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
         REQUIRE_FALSE(here.isNull());
         CHECK(finish_elsewhere(theirs) == here);
         // Painted, it is kept: the next ask is a hit with nothing to paint.
-        const auto again = facade.themes()->prepare_preview(url, size);
+        const auto again = facade.library_show().themes()->prepare_preview(url, size);
         CHECK_FALSE(again.still.has_value());
         CHECK_FALSE(again.lay_out);
         CHECK(again.image == here);
@@ -116,16 +116,16 @@ TEST_CASE("A live library image paints off the GUI thread as it does on it", "[a
     QImage green(64, 64, QImage::Format_RGB32);
     green.fill(QColor(30, 200, 60));
     REQUIRE(green.save(QString::fromStdString((images / "green.png").string())));
-    REQUIRE(facade.live()->playImage(QStringLiteral("green.png")));
+    REQUIRE(facade.library_show().live()->playImage(QStringLiteral("green.png")));
 
     const QString out = first_output_id(facade);
     const QSize size(320, 180);
-    const auto job = facade.outputPreviews()->prepare_output_preview(out, size);
+    const auto job = facade.library_show().outputPreviews()->prepare_output_preview(out, size);
     REQUIRE(job.still.has_value());
     const QImage there = finish_elsewhere(job);
     REQUIRE_FALSE(there.isNull());
     CHECK(QColor(there.pixel(size.width() / 2, size.height() / 2)).green() > 150);
-    CHECK(there == facade.outputPreviews()->render_output_preview(out, size));
+    CHECK(there == facade.library_show().outputPreviews()->render_output_preview(out, size));
 }
 
 // A theme preview still painting when the theme library changes must not come
@@ -138,11 +138,11 @@ TEST_CASE("A theme preview painted after its cache was cleared is not kept", "[a
     const QString url = text_theme_url(facade, QStringLiteral("Main"));
     const QSize size(160, 90);
 
-    const auto job = facade.themes()->prepare_preview(url, size);
+    const auto job = facade.library_show().themes()->prepare_preview(url, size);
     REQUIRE(job.lay_out);
-    facade.themes()->clear_previews();
+    facade.library_show().themes()->clear_previews();
     REQUIRE_FALSE(finish_elsewhere(job).isNull());
-    CHECK(facade.themes()->prepare_preview(url, size).lay_out);  // still a miss
+    CHECK(facade.library_show().themes()->prepare_preview(url, size).lay_out);  // still a miss
 }
 
 // A stale Freeform tile paints on a worker from the document as it was when
@@ -158,7 +158,7 @@ TEST_CASE("A stale Freeform tile painted across a save does not replace the save
     const auto root = facade.media_root();
 
     auto doc = seventhslide::freeform::make_document(
-        "Tile", {facade.session().primary_output()->id});
+        "Tile", {facade.library_show().session().primary_output()->id});
     seventhslide::freeform::Object box;
     box.type = seventhslide::freeform::ObjectType::Text;
     box.w = 800;
@@ -199,7 +199,7 @@ TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
     const QSize size(320, 180);
 
     auto doc = seventhslide::freeform::make_document(
-        "Tile", {facade.session().primary_output()->id});
+        "Tile", {facade.library_show().session().primary_output()->id});
     seventhslide::freeform::Object box;
     box.type = seventhslide::freeform::ObjectType::Text;
     box.w = 1200;
@@ -217,7 +217,7 @@ TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
     std::vector<PreviewJob> themes;
     for (int i = 0; i < k_workers; ++i) {
         tiles.push_back(facade.freeformLibrary()->prepare_library_thumb(id, size));
-        themes.push_back(facade.themes()->prepare_preview(theme, size));
+        themes.push_back(facade.library_show().themes()->prepare_preview(theme, size));
         REQUIRE(tiles.back().lay_out);
         REQUIRE(themes.back().lay_out);
         // Each paints: none reads back the JPEG another stored.
@@ -239,8 +239,8 @@ TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
             w.join();
         }
     }
-    facade.themes()->clear_previews();
-    const QImage theme_here = facade.themes()->render_preview(theme, size);
+    facade.library_show().themes()->clear_previews();
+    const QImage theme_here = facade.library_show().themes()->render_preview(theme, size);
     const QImage tile_here = facade.freeformLibrary()->render_freeform_library_thumb(id, size);
     REQUIRE_FALSE(theme_here.isNull());
     REQUIRE_FALSE(tile_here.isNull());
@@ -279,15 +279,15 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     const QString url = text_theme_url(facade, QStringLiteral("Main"));
     const QSize size(200, 113);
 
-    const QImage painted = finish_elsewhere(facade.themes()->prepare_preview(url, size));
+    const QImage painted = finish_elsewhere(facade.library_show().themes()->prepare_preview(url, size));
     REQUIRE_FALSE(painted.isNull());
     CHECK(painted.size() == size);
     CHECK(stored_theme_thumbs(tmp.path) == 1);
 
     // Finishes the job for ``size``; says whether it had to paint.
     const auto painted_for = [&](const QSize& ask) {
-        facade.themes()->clear_previews();
-        auto job = facade.themes()->prepare_preview(url, ask);
+        facade.library_show().themes()->clear_previews();
+        auto job = facade.library_show().themes()->prepare_preview(url, ask);
         bool laid_out = false;
         const auto lay_out = job.lay_out;
         REQUIRE(lay_out);
@@ -308,12 +308,12 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     CHECK(stored_theme_thumbs(tmp.path) == 1);
 
     // An edit makes another thumb; the old one is not served.
-    const auto theme = facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
+    const auto theme = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
                            .front()
                            .toMap();
     QVariantMap style = theme.value(QStringLiteral("style")).toMap();
     style.insert(QStringLiteral("balance_wrapped_strength"), 12.0);
-    REQUIRE(facade.themes()
+    REQUIRE(facade.library_show().themes()
                 ->update_theme(QStringLiteral("Main"), QStringLiteral("song"),
                          theme.value(QStringLiteral("id")).toString(),
                          theme.value(QStringLiteral("name")).toString(), seventhslide::app::to_json(QVariant(style)), QString(), false)
@@ -343,18 +343,18 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
         img.fill(color);
         REQUIRE(img.save(QString::fromStdString(file.string())));
     };
-    const auto created = facade.themes()->create(QStringLiteral("Main"), QStringLiteral("bg"),
+    const auto created = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"),
                                                  QStringLiteral("Pictured"));
     const auto id = created.value(QStringLiteral("id")).toString();
     const auto set_picture = [&](const QString& url) {
         QVariantMap style = created.value(QStringLiteral("style")).toMap();
         style.insert(QStringLiteral("background_type"), QStringLiteral("image"));
         style.insert(QStringLiteral("background_image"), url);
-        REQUIRE(facade.themes()
+        REQUIRE(facade.library_show().themes()
                     ->update_theme(QStringLiteral("Main"), QStringLiteral("bg"), id,
                              QStringLiteral("Pictured"), seventhslide::app::to_json(QVariant(style)), QString(), false)
                     .isEmpty());
-        return facade.themes()
+        return facade.library_show().themes()
             ->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), id)
             .value(QStringLiteral("style"))
             .toMap()
@@ -364,8 +364,8 @@ TEST_CASE("A stored theme thumb shows the picture as it is now", "[app][previews
     const QString thumb = QStringLiteral("theme/Main/bg/") + id + QStringLiteral("?c=bg");
     const QSize size(320, 180);
     const auto centre = [&] {
-        facade.themes()->clear_previews();
-        const QImage img = finish_elsewhere(facade.themes()->prepare_preview(thumb, size));
+        facade.library_show().themes()->clear_previews();
+        const QImage img = finish_elsewhere(facade.library_show().themes()->prepare_preview(thumb, size));
         REQUIRE_FALSE(img.isNull());
         return QColor(img.pixel(size.width() / 2, size.height() / 2));
     };
@@ -405,7 +405,7 @@ TEST_CASE("A theme thumb's clock shows a set time", "[app][previews]")
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto job = facade.themes()->prepare_preview(
+    const auto job = facade.library_show().themes()->prepare_preview(
         text_theme_url(facade, QStringLiteral("Main")), QSize(160, 90));
     REQUIRE(job.lay_out);
     const auto still = job.lay_out();
@@ -420,6 +420,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     auto* library = facade.library();
+    auto* rundown = facade.library_show().rundown();
     auto* thumbs = facade.serviceThumbs();
     const QSize size(128, 72);
     const auto key_of = [](const QString& url) {
@@ -430,7 +431,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     const qint64 service = library->createService(QStringLiteral("Vespers"));
     REQUIRE(service > 0);
     CHECK(thumbs->thumbUrl(service).isEmpty());
-    REQUIRE(library->addDividerToService(QStringLiteral("Welcome")));
+    REQUIRE(rundown->addDivider(QStringLiteral("Welcome")));
     CHECK(thumbs->thumbUrl(service).isEmpty());
     CHECK_FALSE(thumbs->prepare(service, size).lay_out);
     CHECK(thumbs->thumbUrl(-1).isEmpty());
@@ -439,7 +440,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     // drawn away from the GUI thread and kept under the URL's key.
     auto song = demo_song();
     const auto song_id = library->song_repo()->insert(song);
-    REQUIRE(library->addSongToService(song_id));
+    REQUIRE(rundown->addSong(song_id));
     const QString url = thumbs->thumbUrl(service);
     REQUIRE(url.startsWith(QStringLiteral("image://servicethumb/")));
     const QString key = key_of(url);
@@ -463,7 +464,7 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     // A new name draws the same; a new row, or an edited theme, does not.
     REQUIRE(library->updateService(service, {{QStringLiteral("name"), QStringLiteral("Evening Vespers")}}).isEmpty());
     CHECK(thumbs->thumbUrl(service) == url);
-    REQUIRE(library->addSongToService(song_id, 0));
+    REQUIRE(rundown->addSong(song_id, 0));
     const QString moved = thumbs->thumbUrl(service);
     CHECK(key_of(moved) != key);
     facade.previews().bump_theme_revision();

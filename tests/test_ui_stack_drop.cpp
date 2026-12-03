@@ -52,8 +52,8 @@ const std::string k_main(seventhslide::model::k_default_stack_id);
 /// A second stack, "Lobby", with the main stack: its id.
 std::string add_lobby(SessionFacade& facade)
 {
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
-    for (const QVariant& s : facade.stacks()->stacks()) {
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
+    for (const QVariant& s : facade.library_show().stacks()->stacks()) {
         const auto m = s.toMap();
         if (m.value(QStringLiteral("name")).toString() == QStringLiteral("Lobby")) {
             return m.value(QStringLiteral("id")).toString().toStdString();
@@ -67,11 +67,11 @@ std::string add_lobby(SessionFacade& facade)
 std::string showing(SessionFacade& facade, const std::string& id,
                     StackSide side = StackSide::Program)
 {
-    const auto* runtime = facade.session().runtime({id, side});
+    const auto* runtime = facade.library_show().session().runtime({id, side});
     if (runtime == nullptr || !runtime->occupied()) {
         return {};
     }
-    return facade.live()->title_of_stack(*runtime).toStdString();
+    return facade.library_show().live()->title_of_stack(*runtime).toStdString();
 }
 
 /// Stack ``name``'s tab in the Controller, once the strip shows it.
@@ -103,8 +103,8 @@ bool tab_gone(const OperatorUi& ui, const QString& name)
 /// Whether rundown row ``row`` is marked as the focused stack's (blue).
 bool marked(SessionFacade& facade, int row)
 {
-    return facade.serviceItems()
-        ->data(facade.serviceItems()->index(row, 0),
+    return facade.library_show().rundown()->items()
+        ->data(facade.library_show().rundown()->items()->index(row, 0),
                seventhslide::app::ServiceItemModel::SelectedRole)
         .toBool();
 }
@@ -126,7 +126,7 @@ QQuickItem* rundown(const OperatorUi& ui, SessionFacade& facade)
 {
     QObject* panel = ui.find_component("ServicePanel");
     REQUIRE(panel != nullptr);
-    QQuickItem* list = list_view_of(panel, facade.serviceItems());
+    QQuickItem* list = list_view_of(panel, facade.library_show().rundown()->items());
     REQUIRE(list != nullptr);
     return list;
 }
@@ -135,8 +135,8 @@ QQuickItem* rundown(const OperatorUi& ui, SessionFacade& facade)
 /// Charlie in the Lobby.
 void fill_both(SessionFacade& facade, const Library& lib, const std::string& lobby)
 {
-    REQUIRE(facade.live()->playSong(lib.songs[1], true, QString::fromStdString(k_main)));
-    REQUIRE(facade.live()->playSong(lib.songs[2], true, QString::fromStdString(lobby)));
+    REQUIRE(facade.library_show().live()->playSong(lib.songs[1], true, QString::fromStdString(k_main)));
+    REQUIRE(facade.library_show().live()->playSong(lib.songs[2], true, QString::fromStdString(lobby)));
     REQUIRE(showing(facade, k_main) == "Bravo");
     REQUIRE(showing(facade, lobby) == "Charlie");
 }
@@ -160,8 +160,8 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
     drag(w, centre_of(row_of(list, 0)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
     CHECK(showing(facade, lobby) == "Alpha");
     CHECK(showing(facade, k_main) == "Bravo");
-    CHECK(facade.session().focused_stack_id() == lobby);
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.library_show().session().focused_stack_id() == lobby);
+    CHECK(facade.library_show().rundown()->items()->rowCount() == 4);
 
     // Let go on the Controller but off its tabs, it goes nowhere.
     auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
@@ -171,18 +171,18 @@ TEST_CASE("A song dropped on a stack's tab goes to that stack", "[ui][drag][stac
     drag(w, centre_of(row_of(list, 2)), centre_of(title));
     CHECK(showing(facade, lobby) == "Alpha");
     CHECK(showing(facade, k_main) == "Bravo");
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.library_show().rundown()->items()->rowCount() == 4);
 
     // Two songs are not one item: nothing goes, and nothing is added.
     click(w, centre_of(row_of(list, 1)));
     click(w, centre_of(row_of(list, 3)), k_ctrl);
     drag(w, centre_of(row_of(list, 3)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
     CHECK(showing(facade, lobby) == "Alpha");
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.library_show().rundown()->items()->rowCount() == 4);
 
     // With no service open, a song still goes to a tab. Closing the service
     // clears the stacks, so they are filled again for their tabs.
-    REQUIRE(facade.library()->closeService().isEmpty());
+    REQUIRE(facade.library_show().rundown()->closeService().isEmpty());
     fill_both(facade, lib, lobby);
     click(w, centre_of(row_of(list, 3)));
     drag(w, centre_of(row_of(list, 3)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
@@ -201,7 +201,7 @@ TEST_CASE("A row dropped on a tab is cued in that stack's Preview, or live with 
     const Library lib = build(facade, dir.path);
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
-    REQUIRE(facade.stacks()->setStackPreview(QString::fromStdString(lobby), true).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(QString::fromStdString(lobby), true).isEmpty());
     OperatorUi ui(facade);
     QQuickItem* list = song_list(ui, facade);
     auto* w = ui.window();
@@ -234,16 +234,16 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     auto* w = ui.window();
     const auto order = [&facade] {
         std::vector<qint64> out;
-        for (int r = 0; r < facade.serviceItems()->rowCount(); ++r) {
-            out.push_back(facade.serviceItems()
-                              ->data(facade.serviceItems()->index(r, 0),
+        for (int r = 0; r < facade.library_show().rundown()->items()->rowCount(); ++r) {
+            out.push_back(facade.library_show().rundown()->items()
+                              ->data(facade.library_show().rundown()->items()->index(r, 0),
                                      seventhslide::app::ServiceItemModel::ItemIdRole)
                               .toLongLong());
         }
         return out;
     };
     // The rundown on its first row, live on the main stack.
-    REQUIRE(facade.live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(showing(facade, k_main) == "Alpha");
 
     // Its last row (Delta), dropped on the Lobby's tab: there, the rundown
@@ -253,8 +253,8 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     CHECK(showing(facade, lobby) == "Delta");
     CHECK(showing(facade, k_main) == "Alpha");
     CHECK(order() == lib.items);
-    CHECK(facade.session().service_item_index() == 0);
-    CHECK(facade.session().focused_stack_id() == lobby);
+    CHECK(facade.library_show().session().service_item_index() == 0);
+    CHECK(facade.library_show().session().focused_stack_id() == lobby);
     CHECK_FALSE(marked(facade, 3));
 
     // Two rows are not one: they go nowhere, not even to the list's end.
@@ -272,7 +272,7 @@ TEST_CASE("A rundown row dropped on a tab goes there once, and is not moved",
     CHECK(order() == std::vector{lib.items[1], lib.items[2], lib.items[0], lib.items[3]});
 
     // Cued in a Preview, and with Shift held at the drop, live.
-    REQUIRE(facade.stacks()->setStackPreview(QString::fromStdString(lobby), true).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(QString::fromStdString(lobby), true).isEmpty());
     drag(w, centre_of(row_of(list, 1)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
     CHECK(showing(facade, lobby, StackSide::Preview) == "Charlie");
     drag_released_with(w, centre_of(row_of(list, 0)),
@@ -313,10 +313,10 @@ TEST_CASE("A picture dropped on a tab from the media browser goes to that stack"
     auto* w = ui.window();
 
     drag(w, centre_of(row_of(list, 1)), centre_of(tab_of(ui, QStringLiteral("Lobby"))));
-    CHECK(facade.session().runtime({lobby})->content_kind()
+    CHECK(facade.library_show().session().runtime({lobby})->content_kind()
           == seventhslide::model::ContentKind::Image);
     CHECK(showing(facade, k_main) == "Bravo");
-    CHECK(facade.serviceItems()->rowCount() == 4);
+    CHECK(facade.library_show().rundown()->items()->rowCount() == 4);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -331,8 +331,8 @@ TEST_CASE("Shift+click on a tab clears what is live, then what is cued",
     const auto lobby = add_lobby(facade);
     fill_both(facade, lib, lobby);
     const QString lobby_id = QString::fromStdString(lobby);
-    REQUIRE(facade.stacks()->setStackPreview(lobby_id, true).isEmpty());
-    REQUIRE(facade.live()->playSong(lib.songs[0], false, lobby_id));
+    REQUIRE(facade.library_show().stacks()->setStackPreview(lobby_id, true).isEmpty());
+    REQUIRE(facade.library_show().live()->playSong(lib.songs[0], false, lobby_id));
     REQUIRE(showing(facade, lobby, StackSide::Preview) == "Alpha");
     OperatorUi ui(facade);
     auto* w = ui.window();
@@ -350,7 +350,7 @@ TEST_CASE("Shift+click on a tab clears what is live, then what is cued",
     CHECK(showing(facade, k_main) == "Bravo");
 
     // Cued alone from the first, one middle-click closes it.
-    REQUIRE(facade.live()->playSong(lib.songs[2], false, lobby_id));
+    REQUIRE(facade.library_show().live()->playSong(lib.songs[2], false, lobby_id));
     REQUIRE(showing(facade, lobby, StackSide::Preview) == "Charlie");
     click(w, centre_of(tab_of(ui, QStringLiteral("Lobby"))), {}, Qt::MiddleButton);
     CHECK(showing(facade, lobby, StackSide::Preview).empty());

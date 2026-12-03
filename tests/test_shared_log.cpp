@@ -365,12 +365,16 @@ TEST_CASE("The gate lets in a log entry only from an editor that signed it", "[s
     Library lib;
     const auto laptop = who("laptop");
     const auto pew = who("pew");
+    const auto sign = who("sign");
     lib.admit(laptop);
     lib.admit(pew, Role::Viewer);
+    lib.admit(sign, Role::Signage);
     auto gate = lib.gate();
 
     CHECK_NOTHROW(gate.log_entry("laptop", 1, entry_text(laptop, 1)));
     CHECK_THROWS_WITH(gate.log_entry("pew", 1, entry_text(pew, 1)), ContainsSubstring("may not"));
+    // A signage machine says nothing there either.
+    CHECK_THROWS_WITH(gate.log_entry("sign", 1, entry_text(sign, 1)), ContainsSubstring("may not"));
     // Not the computer it says; not the entry its name says; another library.
     CHECK_THROWS_WITH(gate.log_entry("laptop", 1, entry_text(Identity{"laptop", "x", SigningKey::generate()}, 1)),
                       ContainsSubstring("not that computer's"));
@@ -447,6 +451,39 @@ TEST_CASE("A send notes the records people know, by what changed", "[sync][log]"
     const auto more = seventhslide::sync::change_notes(church.db, church.sync().sent);
     CHECK(std::ranges::any_of(more.items, [](const auto& i) { return i.title == "In Christ Alone" && i.action == "added"; }));
     CHECK(std::ranges::any_of(more.items, [](const auto& i) { return i.title == "It Is Well" && i.action == "removed"; }));
+}
+
+TEST_CASE("A send notes a signage program's outputs and schedule as the program's", "[sync][log][signage]")
+{
+    Computer church{"church", "Church PC"};
+    put_online(church);
+
+    // An entry moved and edited, an output edited, and the program's time zone.
+    church.db.exec("UPDATE signage_entries SET order_num = order_num + 10");
+    church.db.exec(R"(UPDATE signage_outputs SET data = '{"name":"Front window"}')");
+    church.db.exec("UPDATE signage_programs SET time_zone = 'Europe/London'");
+    const auto result = church.sync();
+    REQUIRE(result.changes_sent > 0);
+
+    const auto notes = seventhslide::sync::change_notes(church.db, result.sent);
+    REQUIRE(notes.items.size() == 1);
+    const auto& program = notes.items.front();
+    CHECK(program.kind == "program");
+    CHECK(program.title == "Lobby");
+    CHECK(program.action == "changed");
+    for (const char* field : {"schedule", "outputs", "time_zone"}) {
+        INFO(field);
+        CHECK(std::ranges::find(program.fields, field) != program.fields.end());
+    }
+    CHECK(notes.counts.at("program").at("changed") == 1);
+
+    // Only an entry added: the program's schedule changed.
+    church.db.exec(R"(INSERT INTO signage_entries (program_id, order_num, item_type, data)
+                      VALUES (1, 99, 'image', '{"filename":"ab12.png"}'))");
+    const auto added = seventhslide::sync::change_notes(church.db, church.sync().sent);
+    REQUIRE(added.items.size() == 1);
+    CHECK(added.items.front().title == "Lobby");
+    CHECK(added.items.front().fields == std::vector<std::string>{"schedule"});
 }
 
 TEST_CASE("The shared log moves while syncing is paused, and nothing else does", "[sync][log][link]")

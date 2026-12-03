@@ -36,33 +36,33 @@ TEST_CASE("SessionFacade image folder add + nav", "[app]")
     facade.refresh_library();
     REQUIRE(facade.media_repo()->folders(MediaKind::Image).list().size() == 1);
 
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
-    REQUIRE(facade.serviceItems()->rowCount() == 1);
-    REQUIRE(facade.live()->selectServiceItem(0));
-    REQUIRE(facade.program()->imageMode());
-    REQUIRE(facade.program()->totalLines() == 2);
-    REQUIRE(facade.program()->lineCursor() == 0);
-    REQUIRE(facade.program()->lines()->rowCount() == 2);
-    REQUIRE(facade.program()->nextSlide());
-    REQUIRE(facade.program()->lineCursor() == 1);
-    REQUIRE(facade.program()->jumpToLine(0));
-    REQUIRE(facade.program()->lineCursor() == 0);
+    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().program()->imageMode());
+    REQUIRE(facade.library_show().program()->totalLines() == 2);
+    REQUIRE(facade.library_show().program()->lineCursor() == 0);
+    REQUIRE(facade.library_show().program()->lines()->rowCount() == 2);
+    REQUIRE(facade.library_show().program()->nextSlide());
+    REQUIRE(facade.library_show().program()->lineCursor() == 1);
+    REQUIRE(facade.library_show().program()->jumpToLine(0));
+    REQUIRE(facade.library_show().program()->lineCursor() == 0);
 
-    const auto frames = facade.session().scene_frames();
+    const auto frames = facade.library_show().session().scene_frames();
     REQUIRE_FALSE(frames.empty());
     REQUIRE(frames[0].image.has_value());
     REQUIRE(frames[0].image->url == "/static/images/a.png");
 
     const auto folder_images =
-        facade.serviceItems()
-            ->data(facade.serviceItems()->index(0),
+        facade.library_show().rundown()->items()
+            ->data(facade.library_show().rundown()->items()->index(0),
                    seventhslide::app::ServiceItemModel::FolderImagesRole)
             .toStringList();
     REQUIRE(folder_images.size() == 2);
     REQUIRE(folder_images[0] == QStringLiteral("a.png"));
 
-    REQUIRE(facade.live()->selectServiceItemAtImage(0, 1));
-    REQUIRE(facade.program()->lineCursor() == 1);
+    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 1));
+    REQUIRE(facade.library_show().program()->lineCursor() == 1);
 }
 
 TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
@@ -79,11 +79,11 @@ TEST_CASE("SessionFacade playImageFolder standalone", "[app]")
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, "y.png");
     facade.refresh_library();
 
-    REQUIRE(facade.media()->playImageFolder(static_cast<qint64>(folder_id), 1));
-    REQUIRE(facade.program()->imageMode());
-    REQUIRE(facade.program()->totalLines() == 2);
-    REQUIRE(facade.program()->lineCursor() == 1);
-    REQUIRE(facade.live()->mode() == QStringLiteral("image"));
+    REQUIRE(facade.library_show().live()->playImageFolder(static_cast<qint64>(folder_id), 1));
+    REQUIRE(facade.library_show().program()->imageMode());
+    REQUIRE(facade.library_show().program()->totalLines() == 2);
+    REQUIRE(facade.library_show().program()->lineCursor() == 1);
+    REQUIRE(facade.library_show().live()->mode() == QStringLiteral("image"));
 }
 
 TEST_CASE("SessionFacade reorder media folder items and folders", "[app]")
@@ -302,8 +302,8 @@ TEST_CASE("SessionFacade video folder browser + addVideoFolderToService", "[app]
         REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, "gone.mp4"));
     }
 
-    REQUIRE(facade.media()->addVideoFolderToService(static_cast<qint64>(folder_id)));
-    REQUIRE(facade.serviceItems()->rowCount() == 2);
+    REQUIRE(facade.library_show().rundown()->addVideoFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 2);
 }
 
 TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[app][media-browser][audio]")
@@ -430,8 +430,8 @@ TEST_CASE("A video or an audio file a service plays is not deleted, and the refu
     facade.media_repo()->upsert_file(MediaKind::Video, "clip.mp4", "Clip");
     facade.media_repo()->upsert_file(MediaKind::Audio, "hymn.mp3", "Hymn");
     facade.refresh_library();
-    REQUIRE(facade.media()->addVideoToService(QStringLiteral("clip.mp4")));
-    REQUIRE(facade.media()->addAudioToService(QStringLiteral("hymn.mp3")));
+    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("hymn.mp3")));
 
     auto* videos = facade.media()->library(MediaKindQml::Video);
     auto* sounds = facade.media()->library(MediaKindQml::Audio);
@@ -740,14 +740,14 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Names")) > 0);
 
-    REQUIRE(facade.media()->addImageToService(QStringLiteral("../../slide.png")));
-    REQUIRE(facade.media()->addVideoToService(QStringLiteral("sub/clip.mp4")));
-    REQUIRE(facade.media()->addAudioToService(QStringLiteral("/tmp/bed.mp3")));
+    REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("../../slide.png")));
+    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("sub/clip.mp4")));
+    REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("/tmp/bed.mp3")));
     // A name that is no file name adds nothing.
-    REQUIRE_FALSE(facade.media()->addImageToService(QStringLiteral("..")));
-    REQUIRE_FALSE(facade.media()->addVideoToService(QStringLiteral(".")));
+    REQUIRE_FALSE(facade.library_show().rundown()->addImage(QStringLiteral("..")));
+    REQUIRE_FALSE(facade.library_show().rundown()->addVideo(QStringLiteral(".")));
 
-    const auto& items = facade.session().service_items();
+    const auto& items = facade.library_show().session().service_items();
     REQUIRE(items.size() == 3);
     CHECK(items[0].data.value("filename", "") == "slide.png");
     CHECK(items[1].data.value("filename", "") == "clip.mp4");
@@ -755,7 +755,7 @@ TEST_CASE("Media added to the service keeps only its file name", "[app][media]")
 
     // Each row names its file and kind, for what it shows of a file not here.
     using seventhslide::app::ServiceItemModel;
-    auto* rows = facade.serviceItems();
+    auto* rows = facade.library_show().rundown()->items();
     REQUIRE(rows->rowCount() == 3);
     const auto at = [rows](int row, int role) { return rows->data(rows->index(row, 0), role); };
     CHECK(at(0, ServiceItemModel::MediaFileRole).toString() == QStringLiteral("slide.png"));
@@ -879,29 +879,29 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     (void)facade.media_repo()->add_folder_item(MediaKind::Image, pack, "b.png");
     facade.refresh_library();
     REQUIRE(facade.library()->createService(QStringLiteral("Svc")) > 0);
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(pack)));
+    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(pack)));
 
     using seventhslide::app::FileArrival;
     auto* media = facade.media();
-    QSignalSpy told(&facade, &SessionFacade::liveArrivalsChanged);
+    QSignalSpy told(&facade.library_show(), &ShowConsole::liveArrivalsChanged);
     media->set_arrivals({
         {"images/b.png", {FileArrival::State::Downloading, 50, 100}},
         {"images/elsewhere.png", {FileArrival::State::Queued, 0, 0}},
     });
     // Nothing live: nothing to say.
-    CHECK(facade.liveArrivals().isEmpty());
+    CHECK(facade.library_show().liveArrivals().isEmpty());
 
     // Live, showing the first picture: the next is still coming.
-    REQUIRE(facade.live()->selectServiceItem(0));
-    REQUIRE(QTest::qWaitFor([&] { return !facade.liveArrivals().isEmpty(); }, 2000));
-    REQUIRE(facade.liveArrivals().size() == 1);
-    auto b = facade.liveArrivals().front().toMap();
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(QTest::qWaitFor([&] { return !facade.library_show().liveArrivals().isEmpty(); }, 2000));
+    REQUIRE(facade.library_show().liveArrivals().size() == 1);
+    auto b = facade.library_show().liveArrivals().front().toMap();
     CHECK(b.value(QStringLiteral("file")).toString() == QStringLiteral("b.png"));
     CHECK(b.value(QStringLiteral("text")).toString() == QStringLiteral("Downloading 50%"));
 
     // Paused for what is live: so is the file.
     media->set_sync_paused(true);
-    b = facade.liveArrivals().front().toMap();
+    b = facade.library_show().liveArrivals().front().toMap();
     CHECK(b.value(QStringLiteral("text")).toString() == QStringLiteral("Paused at 50%"));
     CHECK(media->arrival(MediaKindQml::Image, QStringLiteral("b.png"))
               .value(QStringLiteral("text")).toString() == QStringLiteral("Paused at 50%"));
@@ -910,7 +910,7 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     // Come: nothing more to say, and told once.
     const auto before = told.size();
     media->set_arrivals({{"images/elsewhere.png", {FileArrival::State::Queued, 0, 0}}});
-    CHECK(facade.liveArrivals().isEmpty());
+    CHECK(facade.library_show().liveArrivals().isEmpty());
     CHECK(told.size() == before + 1);
     media->set_arrivals({});
     CHECK(told.size() == before + 1);
@@ -929,30 +929,30 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
     media->set_arrivals({{"images/late.png", {FileArrival::State::Waiting, 0, 0}},
                          {"videos/clip.mp4", {FileArrival::State::Nowhere, 0, 0}}});
-    REQUIRE(facade.live()->playFreeform(id));
-    REQUIRE(QTest::qWaitFor([&] { return facade.liveArrivals().size() == 1; }, 2000));
-    CHECK(facade.liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
+    REQUIRE(facade.library_show().live()->playFreeform(id));
+    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 1; }, 2000));
+    CHECK(facade.library_show().liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
           == QStringLiteral("late.png"));
-    REQUIRE(facade.live()->playVideo(QStringLiteral("clip.mp4")));
+    REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4")));
     REQUIRE(QTest::qWaitFor([&] {
-        const auto list = facade.liveArrivals();
+        const auto list = facade.library_show().liveArrivals();
         return !list.isEmpty()
                && list.back().toMap().value(QStringLiteral("file")).toString() == QStringLiteral("clip.mp4");
     }, 2000));
-    CHECK(facade.liveArrivals().back().toMap().value(QStringLiteral("state")).toString()
+    CHECK(facade.library_show().liveArrivals().back().toMap().value(QStringLiteral("state")).toString()
           == QStringLiteral("missing"));
 
     // A sound, which nothing shows.
-    facade.stacks()->clearAllStacks();
+    facade.library_show().stacks()->clearAllStacks();
     media->set_arrivals({{"audio/hymn.mp3", {FileArrival::State::Queued, 0, 0}}});
-    REQUIRE(facade.live()->playAudio(QStringLiteral("hymn.mp3")));
-    REQUIRE(QTest::qWaitFor([&] { return facade.liveArrivals().size() == 1; }, 2000));
-    CHECK(facade.liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
+    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("hymn.mp3")));
+    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 1; }, 2000));
+    CHECK(facade.library_show().liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
           == QStringLiteral("hymn.mp3"));
 
     // A song's theme picture, which only what the outputs show names.
-    facade.stacks()->clearAllStacks();
-    auto* themes = facade.themes();
+    facade.library_show().stacks()->clearAllStacks();
+    auto* themes = facade.library_show().themes();
     const auto bg = themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Bg"))
                         .value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(bg.isEmpty());
@@ -966,11 +966,11 @@ TEST_CASE("What is live says what of it is still on its way", "[app][media][sync
     REQUIRE(themes->setDefault(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("bg"), bg).isEmpty());
     media->set_arrivals({{"theme_backgrounds/" + picture, {FileArrival::State::Queued, 0, 0}}});
     auto song = demo_song();
-    REQUIRE(facade.live()->playSong(static_cast<qint64>(facade.song_repo()->insert(song))));
-    REQUIRE(QTest::qWaitFor([&] { return facade.liveArrivals().size() == 1; }, 2000));
-    CHECK(facade.liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
+    REQUIRE(facade.library_show().live()->playSong(static_cast<qint64>(facade.song_repo()->insert(song))));
+    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().size() == 1; }, 2000));
+    CHECK(facade.library_show().liveArrivals().front().toMap().value(QStringLiteral("file")).toString()
           == QString::fromStdString(picture));
 
-    facade.stacks()->clearAllStacks();
-    REQUIRE(QTest::qWaitFor([&] { return facade.liveArrivals().isEmpty(); }, 2000));
+    facade.library_show().stacks()->clearAllStacks();
+    REQUIRE(QTest::qWaitFor([&] { return facade.library_show().liveArrivals().isEmpty(); }, 2000));
 }

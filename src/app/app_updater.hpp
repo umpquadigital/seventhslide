@@ -43,6 +43,7 @@
 // Seam: Qt Core + Qt Network + Qt Gui (QDesktopServices). Call on the GUI
 // thread.
 
+#include "signed_release_fetch.hpp"
 #include "verified_download.hpp"
 
 #include <seventhslide/crypto/minisign.hpp>
@@ -243,8 +244,6 @@ private:
         std::vector<update::Release> listed;
         std::vector<update::Release> to_verify;
         std::vector<Signed> verified;
-        /// The signature of ``to_verify.front()``, once fetched.
-        std::string signature;
     };
 
     void on_timer();
@@ -253,11 +252,9 @@ private:
     /// Read the signature and checksums of the next release to verify, or
     /// finish the check.
     void verify_next();
-    void on_signature(QNetworkReply* reply);
-    void on_checksums(QNetworkReply* reply);
-    /// Fetch ``name`` from ``release``; ``then`` gets the finished reply.
-    void fetch_release_file(const update::Release& release, std::string_view name,
-                            void (AppUpdater::*then)(QNetworkReply*));
+    void on_verified(SignedReleaseFetch::Outcome outcome, const QString& detail);
+    /// Where ``release``'s file ``name`` is; empty when it has none.
+    [[nodiscard]] QUrl release_file(const update::Release& release, std::string_view name) const;
     /// The check is over: what it found signed is what is offered.
     void finish_check();
     /// The check failed: what was known stays.
@@ -297,8 +294,9 @@ private:
     QNetworkAccessManager* network_ = nullptr;
     QTimer timer_;
     std::optional<Check> check_;
-    /// The check's request under way.
+    /// The check's request under way, and the release it is verifying.
     QPointer<QNetworkReply> reply_;
+    QPointer<SignedReleaseFetch> verifying_;
     /// The download under way.
     QPointer<VerifiedDownload> download_;
     QPointer<QProcess> installer_;

@@ -51,9 +51,9 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     facade.set_web_renderer_factory(renderers.factory());
     const auto id = save_page(facade, QStringLiteral("example.com/clock"), 1280, 720, 1.25);
 
-    REQUIRE(facade.webLibrary()->playPage(id));
-    CHECK(facade.program()->webMode());
-    CHECK(facade.live()->mode() == QStringLiteral("web"));
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    CHECK(facade.library_show().program()->webMode());
+    CHECK(facade.library_show().live()->mode() == QStringLiteral("web"));
     REQUIRE(renderers.running() == 1);
     const auto* page = renderers.last();
     CHECK(page->url_ == QUrl(QStringLiteral("https://example.com/clock")));
@@ -61,36 +61,36 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     CHECK(page->zoom_ == 1.25);
 
     // The frame owns the canvas, black behind the page, which fills it.
-    const auto frames = facade.session().scene_frames();
+    const auto frames = facade.library_show().session().scene_frames();
     REQUIRE_FALSE(frames.empty());
     REQUIRE(frames[0].mode == seventhslide::scene::SceneMode::Web);
     REQUIRE(frames[0].web.has_value());
-    CHECK(frames[0].web->source == facade.program()->webSource().toStdString());
+    CHECK(frames[0].web->source == facade.library_show().program()->webSource().toStdString());
     CHECK(frames[0].background.color == "#000000");
 
     // The output's preview and the controller show the page's picture.
-    const auto out_id = QString::fromStdString(facade.session().primary_output()->id);
-    CHECK(centre(facade.outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
+    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
+    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
           == QColor(Qt::red));
-    CHECK(facade.outputPreviews()->live_web_frame(facade.program()->webSource()).size()
+    CHECK(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().program()->webSource()).size()
           == QSize(1280, 720));
 
     // Reload asks the page's renderer, and its new picture shows.
-    QSignalSpy pictures(&facade, &SessionFacade::webFrameChanged);
-    REQUIRE(facade.program()->reloadWeb());
+    QSignalSpy pictures(&facade.library_show(), &ShowConsole::webFrameChanged);
+    REQUIRE(facade.library_show().program()->reloadWeb());
     CHECK(renderers.last()->reloads_ == 1);
     CHECK(pictures.count() == 1);
-    CHECK(centre(facade.outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
+    CHECK(centre(facade.library_show().outputPreviews()->render_output_preview(out_id, QSize(160, 90)))
           == QColor(Qt::green));
 
     // Something else live on that stack stops the page.
     REQUIRE(facade.webLibrary()->savePage(id, {{QStringLiteral("url"), QStringLiteral("example.com")}})
                 .contains(QStringLiteral("id")));
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
-    REQUIRE(facade.live()->playImage(QStringLiteral("a.png")));
-    CHECK_FALSE(facade.program()->webMode());
+    REQUIRE(facade.library_show().live()->playImage(QStringLiteral("a.png")));
+    CHECK_FALSE(facade.library_show().program()->webMode());
     CHECK(renderers.running() == 0);
-    CHECK(facade.web_sources()->frames().empty());
+    CHECK(facade.library_show().web_sources()->frames().empty());
 }
 
 TEST_CASE("A web page in a service plays as it was added", "[app][web]")
@@ -107,20 +107,20 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
                                                {QStringLiteral("name"), QStringLiteral("Welcome")}})
                 .contains(QStringLiteral("id")));
 
-    REQUIRE(facade.webLibrary()->addPageToService(id));
-    REQUIRE(facade.serviceItems()->rowCount() == 1);
-    const auto row = facade.serviceItems()->index(0);
-    CHECK(facade.serviceItems()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
+    REQUIRE(facade.library_show().rundown()->addWebPage(id));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
+    const auto row = facade.library_show().rundown()->items()->index(0);
+    CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::TitleRole).toString()
           == QStringLiteral("Welcome"));
-    CHECK(facade.serviceItems()->data(row, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
+    CHECK(facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemTypeRole).toString()
           == QStringLiteral("web"));
 
     // The library's page changes; the service keeps what it added.
     REQUIRE(facade.webLibrary()->savePage(id, {{QStringLiteral("url"),
                                                 QStringLiteral("https://example.com/other")}})
                 .contains(QStringLiteral("id")));
-    REQUIRE(facade.live()->selectServiceItem(0));
-    REQUIRE(facade.program()->webMode());
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().program()->webMode());
     REQUIRE(renderers.running() == 1);
     CHECK(renderers.last()->url_ == QUrl(QStringLiteral("https://example.com/welcome")));
 
@@ -129,9 +129,9 @@ TEST_CASE("A web page in a service plays as it was added", "[app][web]")
     const auto a = save_page(facade, QStringLiteral("a.example.com"));
     const auto b = save_page(facade, QStringLiteral("b.example.com"));
     REQUIRE(facade.webLibrary()->moveItems({QVariant(a), QVariant(b)}, folder).isEmpty());
-    REQUIRE(facade.webLibrary()->addFolderToService(folder));
-    REQUIRE(facade.serviceItems()->rowCount() == 3);
-    CHECK(facade.serviceItems()->data(facade.serviceItems()->index(2),
+    REQUIRE(facade.library_show().rundown()->addWebFolder(folder));
+    REQUIRE(facade.library_show().rundown()->items()->rowCount() == 3);
+    CHECK(facade.library_show().rundown()->items()->data(facade.library_show().rundown()->items()->index(2),
                                       seventhslide::app::ServiceItemModel::TitleRole)
               .toString()
           == QStringLiteral("b.example.com"));
@@ -145,26 +145,26 @@ TEST_CASE("The controller says why a live page is not showing", "[app][web]")
     const auto id = save_page(facade, QStringLiteral("example.com"));
 
     // No renderer in this build: the plate stays black, and the controller says why.
-    REQUIRE(facade.webLibrary()->playPage(id));
-    CHECK(facade.program()->webProblem().contains(QStringLiteral("cannot be shown")));
-    CHECK_FALSE(facade.program()->reloadWeb());
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    CHECK(facade.library_show().program()->webProblem().contains(QStringLiteral("cannot be shown")));
+    CHECK_FALSE(facade.library_show().program()->reloadWeb());
 
     // With one, the page is loading until it draws.
     FakeWebRenderers renderers;
     renderers.draw_on_load = false;
     facade.set_web_renderer_factory(renderers.factory());
     REQUIRE(renderers.running() == 1);
-    CHECK(facade.program()->webProblem().isEmpty());
-    CHECK(facade.program()->webLoading());
-    QSignalSpy state(facade.program(), &seventhslide::app::SideView::webStateChanged);
+    CHECK(facade.library_show().program()->webProblem().isEmpty());
+    CHECK(facade.library_show().program()->webLoading());
+    QSignalSpy state(facade.library_show().program(), &seventhslide::app::SideView::webStateChanged);
     renderers.last()->draw(QColor(Qt::red));
     CHECK(state.count() == 1);
-    CHECK_FALSE(facade.program()->webLoading());
+    CHECK_FALSE(facade.library_show().program()->webLoading());
 
     // A page that fails to load says so.
     renderers.last()->fail(QStringLiteral("The page could not be loaded: no such host"));
     CHECK(state.count() == 2);
-    CHECK(facade.program()->webProblem() == QStringLiteral("The page could not be loaded: no such host"));
+    CHECK(facade.library_show().program()->webProblem() == QStringLiteral("The page could not be loaded: no such host"));
 }
 
 TEST_CASE("The controller sends the live page to an address typed", "[app][web]")
@@ -175,11 +175,11 @@ TEST_CASE("The controller sends the live page to an address typed", "[app][web]"
     const auto id = save_page(facade, QStringLiteral("example.com/welcome"));
 
     // No page live: there is nothing to send.
-    CHECK_FALSE(facade.program()->webGoTo(QStringLiteral("example.org")).isEmpty());
+    CHECK_FALSE(facade.library_show().program()->webGoTo(QStringLiteral("example.org")).isEmpty());
 
     // No renderer in this build: it says why.
-    REQUIRE(facade.webLibrary()->playPage(id));
-    CHECK(facade.program()->webGoTo(QStringLiteral("example.org"))
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    CHECK(facade.library_show().program()->webGoTo(QStringLiteral("example.org"))
               .contains(QStringLiteral("cannot be shown")));
 
     FakeWebRenderers renderers;
@@ -189,41 +189,41 @@ TEST_CASE("The controller sends the live page to an address typed", "[app][web]"
 
     // Read as the Browser tab reads an address, and gone to as a link is:
     // the controller's address follows, and Previous comes back.
-    QSignalSpy state(facade.program(), &seventhslide::app::SideView::webStateChanged);
-    CHECK(facade.program()->webGoTo(QStringLiteral("  example.org/next ")).isEmpty());
+    QSignalSpy state(facade.library_show().program(), &seventhslide::app::SideView::webStateChanged);
+    CHECK(facade.library_show().program()->webGoTo(QStringLiteral("  example.org/next ")).isEmpty());
     REQUIRE(page->navigations_.size() == 1);
     CHECK(page->navigations_[0] == QUrl(QStringLiteral("https://example.org/next")));
     CHECK(state.count() == 1);
-    CHECK(facade.program()->webUrl() == QStringLiteral("https://example.org/next"));
-    REQUIRE(facade.program()->webCanGoBack());
-    REQUIRE(facade.program()->webGoBack());
-    CHECK(facade.program()->webUrl() == QStringLiteral("https://example.com/welcome"));
+    CHECK(facade.library_show().program()->webUrl() == QStringLiteral("https://example.org/next"));
+    REQUIRE(facade.library_show().program()->webCanGoBack());
+    REQUIRE(facade.library_show().program()->webGoBack());
+    CHECK(facade.library_show().program()->webUrl() == QStringLiteral("https://example.com/welcome"));
 
     // A file's path is that file, whatever its name holds; the address
     // shown has its spaces as %20, so it can be edited and gone to again.
     const QString file = QStringLiteral("/home/me/My Slides/wall #2.html");
-    CHECK(facade.program()->webGoTo(file).isEmpty());
+    CHECK(facade.library_show().program()->webGoTo(file).isEmpty());
     REQUIRE(page->navigations_.size() == 2);
     CHECK(page->navigations_.back().toLocalFile() == file);
-    const QString shown = facade.program()->webUrl();
+    const QString shown = facade.library_show().program()->webUrl();
     CHECK(shown == QStringLiteral("file:///home/me/My%20Slides/wall%20%232.html"));
-    CHECK(facade.program()->webGoTo(shown).isEmpty());
+    CHECK(facade.library_show().program()->webGoTo(shown).isEmpty());
     REQUIRE(page->navigations_.size() == 3);
     CHECK(page->navigations_.back().toLocalFile() == file);
     // A Windows path names the file there (the drive in the path, a share's
     // server as the host), and is shown so that it can be gone to again.
-    CHECK(facade.program()->webGoTo(QStringLiteral("C:\\Users\\me\\My Slides\\wall.html")).isEmpty());
+    CHECK(facade.library_show().program()->webGoTo(QStringLiteral("C:\\Users\\me\\My Slides\\wall.html")).isEmpty());
     REQUIRE(page->navigations_.size() == 4);
     CHECK(page->navigations_.back().scheme() == QStringLiteral("file"));
     CHECK(page->navigations_.back().path() == QStringLiteral("/C:/Users/me/My Slides/wall.html"));
-    CHECK(facade.program()->webUrl() == QStringLiteral("file:///C:/Users/me/My%20Slides/wall.html"));
-    CHECK(facade.program()->webGoTo(QStringLiteral("\\\\church-nas\\Media\\wall.html")).isEmpty());
+    CHECK(facade.library_show().program()->webUrl() == QStringLiteral("file:///C:/Users/me/My%20Slides/wall.html"));
+    CHECK(facade.library_show().program()->webGoTo(QStringLiteral("\\\\church-nas\\Media\\wall.html")).isEmpty());
     REQUIRE(page->navigations_.size() == 5);
     CHECK(page->navigations_.back().host() == QStringLiteral("church-nas"));
     CHECK(page->navigations_.back().path() == QStringLiteral("/Media/wall.html"));
-    const QString share = facade.program()->webUrl();
+    const QString share = facade.library_show().program()->webUrl();
     CHECK(share == QStringLiteral("file://church-nas/Media/wall.html"));
-    CHECK(facade.program()->webGoTo(share).isEmpty());
+    CHECK(facade.library_show().program()->webGoTo(share).isEmpty());
     REQUIRE(page->navigations_.size() == 6);
     CHECK(page->navigations_.back() == page->navigations_[4]);
 
@@ -231,15 +231,15 @@ TEST_CASE("The controller sends the live page to an address typed", "[app][web]"
     for (const char* text :
          {"", "   ", "javascript:alert(1)", "mailto:a@example.com", "two words"}) {
         CAPTURE(text);
-        CHECK_FALSE(facade.program()->webGoTo(QString::fromUtf8(text)).isEmpty());
+        CHECK_FALSE(facade.library_show().program()->webGoTo(QString::fromUtf8(text)).isEmpty());
     }
     CHECK(page->navigations_.size() == 6);
-    CHECK(facade.program()->webUrl() == share);
+    CHECK(facade.library_show().program()->webUrl() == share);
 
     // A renderer that could not start goes nowhere, and says why.
     page->started_ = false;
     page->fail(QStringLiteral("Web pages cannot be drawn on this computer's graphics."));
-    CHECK(facade.program()->webGoTo(QStringLiteral("example.org"))
+    CHECK(facade.library_show().program()->webGoTo(QStringLiteral("example.org"))
           == QStringLiteral("Web pages cannot be drawn on this computer's graphics."));
     CHECK(page->navigations_.size() == 6);
 }
@@ -252,23 +252,23 @@ TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[ap
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
     const auto id = save_page(facade, QStringLiteral("example.com"));
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Second")).isEmpty());
-    const auto first = facade.session().stack_defs().front().id;
-    const auto second = facade.session().stack_defs().back().id;
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Second")).isEmpty());
+    const auto first = facade.library_show().session().stack_defs().front().id;
+    const auto second = facade.library_show().session().stack_defs().back().id;
 
-    facade.stacks()->armSendTo(QString::fromStdString(first));
-    REQUIRE(facade.webLibrary()->playPage(id));
-    facade.stacks()->armSendTo(QString::fromStdString(second));
-    REQUIRE(facade.webLibrary()->playPage(id));
-    CHECK(facade.session().occupied_stacks().size() == 2);
+    facade.library_show().stacks()->armSendTo(QString::fromStdString(first));
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    facade.library_show().stacks()->armSendTo(QString::fromStdString(second));
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    CHECK(facade.library_show().session().occupied_stacks().size() == 2);
     REQUIRE(renderers.running() == 2);
 
     const auto source_of = [&](const std::string& stack) {
-        return facade.session().runtime({stack})->scene_extras().web->source;
+        return facade.library_show().session().runtime({stack})->scene_extras().web->source;
     };
     REQUIRE(source_of(first) != source_of(second));
-    auto* one = facade.web_sources()->renderer(source_of(first));
-    auto* two = facade.web_sources()->renderer(source_of(second));
+    auto* one = facade.library_show().web_sources()->renderer(source_of(first));
+    auto* two = facade.library_show().web_sources()->renderer(source_of(second));
     REQUIRE(one != nullptr);
     REQUIRE(two != nullptr);
     CHECK(one != two);
@@ -278,8 +278,8 @@ TEST_CASE("Two stacks showing one page each draw it in a tab of their own", "[ap
     CHECK(one->can_go_back());
     CHECK_FALSE(two->can_go_back());
     // Each page's sound is on its own stack's strip.
-    CHECK(facade.web_sources()->sound_strip(source_of(first)) == first);
-    CHECK(facade.web_sources()->sound_strip(source_of(second)) == second);
+    CHECK(facade.library_show().web_sources()->sound_strip(source_of(first)) == first);
+    CHECK(facade.library_show().web_sources()->sound_strip(source_of(second)) == second);
 }
 
 TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
@@ -292,24 +292,24 @@ TEST_CASE("A page sent again in place of itself stays in its tab", "[app][web]")
     const auto id = save_page(facade, QStringLiteral("example.com"));
     const auto other = save_page(facade, QStringLiteral("example.org"));
 
-    REQUIRE(facade.webLibrary()->playPage(id));
-    const auto source = facade.program()->webSource();
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    const auto source = facade.library_show().program()->webSource();
     auto* page = renderers.last();
     page->follow(QUrl(QStringLiteral("https://example.com/next")));
 
     // Again: the same tab, not loaded again, still where the link took it.
-    REQUIRE(facade.webLibrary()->playPage(id));
-    CHECK(facade.program()->webSource() == source);
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    CHECK(facade.library_show().program()->webSource() == source);
     CHECK(renderers.made.size() == 1);
     CHECK(renderers.last() == page);
     CHECK(page->can_go_back());
 
     // Another page in between: a tab of its own, and the first one again
     // later is a new one.
-    REQUIRE(facade.webLibrary()->playPage(other));
-    CHECK(facade.program()->webSource() != source);
-    REQUIRE(facade.webLibrary()->playPage(id));
-    CHECK(facade.program()->webSource() != source);
+    REQUIRE(facade.library_show().live()->playWebPage(other));
+    CHECK(facade.library_show().program()->webSource() != source);
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    CHECK(facade.library_show().program()->webSource() != source);
     CHECK(renderers.made.size() == 3);
     CHECK(renderers.running() == 1);
 }
@@ -322,27 +322,27 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     REQUIRE(facade.open_memory_database());
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
-    const auto main = facade.stacks()->focusedStackId();
-    REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
+    const auto main = facade.library_show().stacks()->focusedStackId();
+    REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     const auto live_id = save_page(facade, QStringLiteral("example.com/live"), 1280, 720);
     const auto cued_id = save_page(facade, QStringLiteral("example.com/cued"), 1280, 720);
-    auto* web = facade.web_sources();
+    auto* web = facade.library_show().web_sources();
     const auto main_stack = main.toStdString();
 
     // The same page live and cued beside it: two tabs.
-    REQUIRE(facade.webLibrary()->playPage(live_id, /*live=*/true));
-    const auto live = facade.program()->webSource().toStdString();
-    REQUIRE(facade.webLibrary()->playPage(live_id));
-    REQUIRE(facade.preview()->webMode());
-    CHECK(facade.preview()->webSource().toStdString() != live);
+    REQUIRE(facade.library_show().live()->playWebPage(live_id, /*live=*/true));
+    const auto live = facade.library_show().program()->webSource().toStdString();
+    REQUIRE(facade.library_show().live()->playWebPage(live_id));
+    REQUIRE(facade.library_show().preview()->webMode());
+    CHECK(facade.library_show().preview()->webSource().toStdString() != live);
     CHECK(renderers.running() == 2);
-    REQUIRE(facade.stacks()->clearPreview(main).isEmpty());
+    REQUIRE(facade.library_show().stacks()->clearPreview(main).isEmpty());
     CHECK(renderers.running() == 1);
 
     // Cued: drawn at the size it will show, for the previews alone, its sound
     // on the cue strip.
-    REQUIRE(facade.webLibrary()->playPage(cued_id));
-    const auto cued = facade.preview()->webSource().toStdString();
+    REQUIRE(facade.library_show().live()->playWebPage(cued_id));
+    const auto cued = facade.library_show().preview()->webSource().toStdString();
     auto* page = renderers.last();
     REQUIRE(page != nullptr);
     CHECK(page->size_ == QSize(1280, 720));
@@ -350,27 +350,27 @@ TEST_CASE("A page cued in Preview is on no output, and the same tab goes live at
     CHECK_FALSE(web->output_frames().contains(cued));
     CHECK(web->output_frames().contains(live));
     CHECK(web->sound_strip(cued) == seventhslide::audio::cue_strip_id(main_stack));
-    CHECK_FALSE(facade.outputPreviews()->live_web_frame(facade.preview()->webSource()).isNull());
+    CHECK_FALSE(facade.library_show().outputPreviews()->live_web_frame(facade.library_show().preview()->webSource()).isNull());
     // Worked in Preview: a link, typed there.
-    REQUIRE(facade.preview()->webGoTo(QStringLiteral("example.com/cued/2")).isEmpty());
-    CHECK(facade.preview()->webCanGoBack());
+    REQUIRE(facade.library_show().preview()->webGoTo(QStringLiteral("example.com/cued/2")).isEmpty());
+    CHECK(facade.library_show().preview()->webCanGoBack());
 
     // Taken with a fade: the same renderer, where it was left, on the
     // outputs and its stack's strip; nothing loads again.
-    REQUIRE(facade.stacks()
+    REQUIRE(facade.library_show().stacks()
                 ->transitionWith(main, QStringLiteral("fade"), 400, QString())
                 .isEmpty());
-    CHECK(facade.program()->webSource().toStdString() == cued);
+    CHECK(facade.library_show().program()->webSource().toStdString() == cued);
     CHECK(web->renderer(cued) == page);
     CHECK(renderers.made.size() == 3);
     CHECK(page->reloads_ == 0);
-    CHECK(facade.program()->webCanGoBack());
+    CHECK(facade.library_show().program()->webCanGoBack());
     CHECK(web->output_frames().contains(cued));
     CHECK(web->sound_strip(cued) == main_stack);
 
     // What was live is back in Preview, still loaded, its sound on the cue
     // strip; it stays on the outputs for the fade it goes out with.
-    CHECK(facade.preview()->webSource().toStdString() == live);
+    CHECK(facade.library_show().preview()->webSource().toStdString() == live);
     CHECK(web->renderer(live) != nullptr);
     CHECK(web->sound_strip(live) == seventhslide::audio::cue_strip_id(main_stack));
     CHECK(web->output_frames().contains(live));
@@ -386,22 +386,22 @@ TEST_CASE("A page replaced on the air keeps its last picture for the change", "[
     REQUIRE(facade.open_memory_database());
     FakeWebRenderers renderers;
     facade.set_web_renderer_factory(renderers.factory());
-    const auto main = facade.stacks()->focusedStackId();
-    REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
+    const auto main = facade.library_show().stacks()->focusedStackId();
+    REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     const auto id = save_page(facade, QStringLiteral("example.com"));
-    REQUIRE(facade.webLibrary()->playPage(id, /*live=*/true));
-    const auto source = facade.program()->webSource().toStdString();
-    auto* web = facade.web_sources();
+    REQUIRE(facade.library_show().live()->playWebPage(id, /*live=*/true));
+    const auto source = facade.library_show().program()->webSource().toStdString();
+    auto* web = facade.library_show().web_sources();
 
     // A song cued and taken with a fade over it, and the page cleared from
     // the Preview it went back to: its renderer stops at once, and its last
     // picture is on the outputs until the fade is over.
     auto song = demo_song();
-    REQUIRE(facade.live()->playSong(facade.song_repo()->insert(song)));
-    REQUIRE(facade.stacks()
+    REQUIRE(facade.library_show().live()->playSong(facade.song_repo()->insert(song)));
+    REQUIRE(facade.library_show().stacks()
                 ->transitionWith(main, QStringLiteral("fade"), 400, QString())
                 .isEmpty());
-    REQUIRE(facade.stacks()->clearPreview(main).isEmpty());
+    REQUIRE(facade.library_show().stacks()->clearPreview(main).isEmpty());
     CHECK(renderers.running() == 0);
     CHECK_FALSE(web->frames().contains(source));
     CHECK(web->output_frames().contains(source));
@@ -414,24 +414,24 @@ TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][we
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     const auto id = save_page(facade, QStringLiteral("example.com"));
-    REQUIRE(facade.webLibrary()->playPage(id));
-    const auto stack = facade.session().focused_stack().id();
+    REQUIRE(facade.library_show().live()->playWebPage(id));
+    const auto stack = facade.library_show().session().focused_stack().id();
 
     // Its own mixer, run by hand, and its own WebSources over the session.
     seventhslide::audio::Mixer mixer;
     seventhslide::audio::Routing routing;
-    for (const auto& def : facade.session().stack_defs()) {
+    for (const auto& def : facade.library_show().session().stack_defs()) {
         routing.stacks.push_back(def.id);
     }
     routing.outputs.push_back({"leaves-out", routing.stacks, {"web"}});
     routing.outputs.push_back({"carries", routing.stacks});
     mixer.set_routing(routing);
     FakeWebRenderers renderers;
-    seventhslide::app::WebSources sources(facade.session(), &mixer);
+    seventhslide::app::WebSources sources(facade.library_show().session(), &mixer);
     sources.set_factory(renderers.factory());
     sources.sync();
     REQUIRE(renderers.running() == 1);
-    const auto source = facade.program()->webSource().toStdString();
+    const auto source = facade.library_show().program()->webSource().toStdString();
     CHECK(sources.sound_strip(source) == stack);
 
     const auto level = [&] {
@@ -456,7 +456,7 @@ TEST_CASE("A page's sound plays on the strip of the stack showing it", "[app][we
 
     // Something else live on that stack: the page and its sound go.
     facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, "a.png", "A");
-    REQUIRE(facade.live()->playImage(QStringLiteral("a.png")));
+    REQUIRE(facade.library_show().live()->playImage(QStringLiteral("a.png")));
     sources.sync();
     CHECK(renderers.running() == 0);
     CHECK(sources.sound_strip(source).empty());

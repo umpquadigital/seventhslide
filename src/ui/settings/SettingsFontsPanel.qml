@@ -33,7 +33,8 @@ Item {
                                  : ""
 
     /// The glyph for what ``use`` (``FontController::uses``) is; a service
-    /// row's is its item's, as the service order shows it.
+    /// row's is its item's, as the service order shows it, and so is a
+    /// signage program's entry's.
     function useIcon(use) {
         switch (String(use.kind)) {
         case "theme": return "themes"
@@ -47,6 +48,15 @@ Item {
                 return "divider"
             const found = ContentTypes.of(type)
             return found ? found.icon : "list"
+        }
+        case "program": {
+            const type = String(use.type)
+            if (type === "theme")
+                return "themes"
+            if (type === "output")
+                return "display"
+            const found = ContentTypes.of(type)
+            return found ? found.icon : "tv"
         }
         }
         return "info"

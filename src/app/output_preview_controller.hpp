@@ -2,7 +2,7 @@
 
 // The operator's previews of the outputs: the live preview in each output
 // card, the controller gallery's slide thumbnails, and the live video picture.
-// QML: ``session.outputPreviews``.
+// QML: ``show.outputPreviews``.
 //
 // An output card's preview (OutputPreviewItem) draws from the presenter the
 // output's destinations share, held from the output host this hands out; it
@@ -42,13 +42,16 @@ class OutputPreviewController : public QObject {
     Q_PROPERTY(qreal slideAspect READ slideAspect NOTIFY slideAspectChanged)
 
 public:
+    /// The previews of show ``show_id``'s ``session``: its id names it in
+    /// every URL here, so the image provider asks that show.
     OutputPreviewController(const session::Session& session,
                             const PlaybackController& playback,
                             const OpenLibrary& library,
                             PreviewResources& previews,
+                            QString show_id,
                             QObject* parent = nullptr);
 
-    /// ``image://outputpreview/<primary output id>?slide=N&side=S&r=build&p=pictures``:
+    /// ``image://outputpreview/<primary output id>?slide=N&side=S&r=build&p=pictures&show=ID``:
     /// slide ``slide_index`` of the side ``view`` shows, for a well's gallery.
     /// ``revision`` (``MediaController::filesRevision``) is only there for a
     /// binding to follow.
@@ -83,12 +86,12 @@ public:
     /// The latest picture of the web page ``source``, for LiveWebItem; null
     /// while it has none.
     [[nodiscard]] QImage live_web_frame(const QString& source) const;
-    /// Where web pages' pictures come from; set once by the facade.
+    /// Where web pages' pictures come from; set once by the show.
     void set_web_sources(const WebSources* sources) noexcept { web_sources_ = sources; }
     /// The latest picture of the live source ``source``, for LiveSourceItem;
     /// null while it has none.
     [[nodiscard]] QImage live_source_frame(const QString& source) const;
-    /// Where live sources' pictures come from; set once by the facade.
+    /// Where live sources' pictures come from; set once by the show.
     void set_live_sources(const LiveSources* sources) noexcept { live_sources_ = sources; }
 
     /// The host whose presenters the output cards' previews draw; null where
@@ -106,6 +109,7 @@ private:
     const PlaybackController& playback_;
     const OpenLibrary& library_;
     PreviewResources& previews_;
+    const QString show_id_;
     render::OutputWindowHost* host_ = nullptr;
     const WebSources* web_sources_ = nullptr;
     const LiveSources* live_sources_ = nullptr;

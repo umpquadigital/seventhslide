@@ -69,13 +69,36 @@ class ScenePresenter;
  * The host holds the open library's destinations and never stores them: the
  * owner loads them with ``replace_destinations`` and saves on
  * ``destinationsEdited`` (see library::DestinationStore).
+ *
+ * A preview-only host (``Kind::PreviewOnly``) is for a show that must not
+ * take a screen or device from the one on this computer's outputs: it
+ * presents to the in-app previews only, takes no destination, and so opens
+ * none and sends no sound.
+ *
+ * An unattended host (``Kind::Unattended``, a signage machine's) has nobody
+ * at the computer to open a closed window again, so Esc and the system's
+ * close leave its windows open; and nobody to point at them, so no pointer
+ * shows over them.
  */
 class OutputWindowHost final : public QObject {
     Q_OBJECT
 
 public:
+    enum class Kind {
+        /// Destinations: screens, windows, devices and streams.
+        Audience,
+        /// The in-app previews only.
+        PreviewOnly,
+        /// As Audience, with its windows closed only by the host, and no
+        /// pointer over them.
+        Unattended,
+    };
+
     explicit OutputWindowHost(QObject* parent = nullptr);
+    explicit OutputWindowHost(Kind kind, QObject* parent = nullptr);
     ~OutputWindowHost() override;
+
+    [[nodiscard]] bool preview_only() const noexcept { return kind_ == Kind::PreviewOnly; }
 
     /// The destinations, for the destination list.
     [[nodiscard]] const DestinationRegistry& registry() const noexcept { return registry_; }
@@ -110,7 +133,8 @@ public:
 
     /// Add a destination to the output ``output_id``. ``type`` is a kind's
     /// name, and the kind must be available (``destination_kind_available``).
-    /// Returns the new id, or empty when it cannot be added.
+    /// Returns the new id, or empty when it cannot be added (always, on a
+    /// preview-only host).
     QString add_destination(const QString& output_id, const QString& type);
     bool remove_destination(const QString& dest_id);
     /// Move a destination up (``step`` < 0) or down its output's list.
@@ -191,7 +215,7 @@ public:
     [[nodiscard]] nlohmann::json destination_records() const { return registry_.records(); }
     /// Swap in another library's destinations. Tears down every window and sink
     /// first and opens nothing; ``restore`` does. A record of no known kind
-    /// is skipped.
+    /// is skipped, and a preview-only host keeps none.
     void replace_destinations(const nlohmann::json& records);
 
     /// Destroy open windows and sinks; keep the destinations.
@@ -349,6 +373,7 @@ private:
     };
     std::map<QString, DisplaySound> display_sounds_;
     QString last_error_;
+    const Kind kind_ = Kind::Audience;
 };
 
 }  // namespace seventhslide::render

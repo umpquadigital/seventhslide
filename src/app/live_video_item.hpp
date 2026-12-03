@@ -13,7 +13,7 @@
 namespace seventhslide::app {
 
 /**
- * QML: ``LiveVideoItem { session: root.session; view: well.view }``
+ * QML: ``LiveVideoItem { show: root.show; view: well.view }``
  *
  * Shows the current frame of the video its view's side shows, stretched to
  * the item. Its implicit size is the frame's, so a parent can fit it by
@@ -35,8 +35,8 @@ signals:
     void viewChanged();
 
 protected:
-    void connect_session(SessionFacade& session) override;
-    void session_changed() override { take_frame(); }
+    void connect_show(ShowConsole& show) override;
+    void show_changed() override { take_frame(); }
 
 private:
     /// Take the video's current frame if it is a new one.

@@ -43,7 +43,7 @@ public:
         // panel must not move it for the next (QSettings outlives a test).
         QSettings().remove(QString::fromLatin1(app::DockLayout::k_settings_key.data()));
         // And the Audio Mixer on its first tab, which is kept the same way.
-        facade.mixer()->setShownTab(QStringLiteral("stacks"));
+        facade.library_show().mixer()->setShownTab(QStringLiteral("stacks"));
         // And the Library on Songs, unless the test says otherwise.
         facade.library()->setShownTab(library_tab);
         app::add_image_providers(scene_.engine(), facade);
@@ -97,6 +97,18 @@ public:
             }
         }
         return nullptr;
+    }
+
+    // The output editor, opened on output ``name`` of the show shown, at
+    // ``tab``.
+    QObject* open_output(const QString& name, const QString& tab) const
+    {
+        QObject* dialog = find_component("OutputEditDialog");
+        if (dialog != nullptr) {
+            QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, window()->property("show")),
+                                      Q_ARG(QVariant, name), Q_ARG(QVariant, tab));
+        }
+        return dialog;
     }
 
     // The first instance of a QML-defined component made so far.

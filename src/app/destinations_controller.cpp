@@ -35,7 +35,7 @@ QString outputs_not_running()
 } // namespace
 
 DestinationsController::DestinationsController(const session::Session& session, QObject* parent)
-    : QObject(parent)
+    : DestinationEditor(parent)
     , session_(session)
     , displays_(this)
 {
@@ -64,6 +64,11 @@ void DestinationsController::set_output_host(render::OutputWindowHost* host)
 bool DestinationsController::liveOn() const
 {
     return host_ != nullptr && host_->live();
+}
+
+bool DestinationsController::previewOnly() const
+{
+    return host_ != nullptr && host_->preview_only();
 }
 
 void DestinationsController::setLiveOn(bool on)
@@ -122,6 +127,12 @@ QVariantMap DestinationsController::add(const QString& output_id, const QString&
     QVariantMap out;
     if (host_ == nullptr) {
         out.insert(QStringLiteral("error"), outputs_not_running());
+        return out;
+    }
+    if (host_->preview_only()) {
+        out.insert(QStringLiteral("error"),
+                   tr("This show's outputs are previewed here only: they paint to no screen "
+                      "or device."));
         return out;
     }
     const auto* oc = find_output(output_id);

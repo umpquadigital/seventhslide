@@ -2,6 +2,7 @@
 
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
+#include "seventhslide/db/sync_tables.hpp"
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/freeform/media_refs.hpp"
@@ -24,6 +25,13 @@ namespace {
 [[nodiscard]] QString in_files(MediaKind kind, const char* sql)
 {
     return QString::fromLatin1(sql).arg(QLatin1String(media_tables(kind).files));
+}
+
+/// ``sql`` with an item data table (``k_item_data_tables``) for ``%1``.
+[[nodiscard]] QString in_items(std::string_view table, const char* sql)
+{
+    return QString::fromLatin1(sql).arg(
+        QLatin1String(table.data(), static_cast<qsizetype>(table.size())));
 }
 
 [[nodiscard]] model::MediaFile file_from(const QSqlQuery& q)
@@ -223,17 +231,19 @@ namespace {
 template <typename Visit>
 void visit_image_ref_rows(Database& db, Visit&& visit)
 {
-    // Service snapshots keep their filenames in the data JSON.
-    const auto sql = QStringLiteral(
-        "SELECT item_type, data FROM service_items "
-        "WHERE item_type IN ('image', 'image_folder', 'freeform')");
-    auto items = exec(db, sql, {}, "count image refs in service items");
-    while (items.next()) {
-        const auto type = items.value(0).toString();
-        const auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
-        visit([&](std::string_view name) {
-            return shows_image(name, [&](auto&& fn) { visit_item_images(type, data, fn); });
-        });
+    // Service rows and program entries keep their filenames in the data JSON.
+    for (const auto table : k_item_data_tables) {
+        auto items = exec(db,
+                          in_items(table, "SELECT item_type, data FROM %1 "
+                                          "WHERE item_type IN ('image', 'image_folder', 'freeform')"),
+                          {}, "count image refs in items");
+        while (items.next()) {
+            const auto type = items.value(0).toString();
+            const auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
+            visit([&](std::string_view name) {
+                return shows_image(name, [&](auto&& fn) { visit_item_images(type, data, fn); });
+            });
+        }
     }
 
     auto docs = exec(db, QStringLiteral("SELECT document FROM freeform_items"),
@@ -281,26 +291,28 @@ namespace {
     throw std::invalid_argument("images are not played by filename alone");
 }
 
-/// Calls ``visit(name)`` with the filename each service item playing a
-/// ``kind`` file holds. Rows whose data carries no string ``filename`` are
-/// skipped.
+/// Calls ``visit(name)`` with the filename each service row or program
+/// entry playing a ``kind`` file holds. Rows whose data carries no string
+/// ``filename`` are skipped.
 template <typename Visit>
 void visit_playback_ref_rows(Database& db, MediaKind kind, Visit&& visit)
 {
-    auto q = exec(db, QStringLiteral("SELECT data FROM service_items WHERE item_type = ?"),
-                  {playback_item_type(kind)}, "read playback service refs");
-    while (q.next()) {
-        const auto data = parse_json_text(q.value(0).toString(), nlohmann::json::object());
-        const auto it = data.find("filename");
-        if (it != data.end() && it->is_string()) {
-            visit(it->get_ref<const std::string&>());
+    for (const auto table : k_item_data_tables) {
+        auto q = exec(db, in_items(table, "SELECT data FROM %1 WHERE item_type = ?"),
+                      {playback_item_type(kind)}, "read playback refs");
+        while (q.next()) {
+            const auto data = parse_json_text(q.value(0).toString(), nlohmann::json::object());
+            const auto it = data.find("filename");
+            if (it != data.end() && it->is_string()) {
+                visit(it->get_ref<const std::string&>());
+            }
         }
     }
     if (kind != MediaKind::Video) {
         return;
     }
     // A Freeform slide's video objects play their files too (4.7's 6): in the
-    // library's items and the services' copies of them.
+    // library's items and the services' and programs' copies of them.
     const auto each_video = [&](const nlohmann::json& doc) {
         visit_document_files(doc, canvas::MediaRefKind::Video, [&](const nlohmann::json& path) {
             visit(std::string(model::media_basename(path.get_ref<const std::string&>())));
@@ -311,12 +323,14 @@ void visit_playback_ref_rows(Database& db, MediaKind kind, Visit&& visit)
     while (docs.next()) {
         each_video(parse_json_text(docs.value(0).toString(), nlohmann::json::object()));
     }
-    auto items = exec(db, QStringLiteral("SELECT data FROM service_items WHERE item_type = 'freeform'"),
-                      {}, "read service freeform video refs");
-    while (items.next()) {
-        const auto data = parse_json_text(items.value(0).toString(), nlohmann::json::object());
-        if (const auto* doc = json::member(data, "document")) {
-            each_video(*doc);
+    for (const auto table : k_item_data_tables) {
+        auto items = exec(db, in_items(table, "SELECT data FROM %1 WHERE item_type = 'freeform'"),
+                          {}, "read freeform copies' video refs");
+        while (items.next()) {
+            const auto data = parse_json_text(items.value(0).toString(), nlohmann::json::object());
+            if (const auto* doc = json::member(data, "document")) {
+                each_video(*doc);
+            }
         }
     }
 }
@@ -487,6 +501,68 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
     tx.commit();
 }
 
+namespace {
+
+/// Point every row of ``table`` (``k_item_data_tables``) that names
+/// ``old_name``, a ``kind`` file, at ``new_name``; how many changed.
+std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind kind,
+                               std::string_view old_name, std::string_view new_name)
+{
+    std::vector<std::pair<qint64, nlohmann::json>> rewrites;
+    if (kind == MediaKind::Image) {
+        auto items = exec(db,
+                          in_items(table, "SELECT id, item_type, data FROM %1 "
+                                          "WHERE item_type IN ('image', 'image_folder', 'freeform')"),
+                          {}, "read image refs to retarget");
+        while (items.next()) {
+            const auto type = items.value(1).toString();
+            auto data = parse_json_text(items.value(2).toString(), nlohmann::json::object());
+            const bool hit = retarget_images(
+                [&](auto&& fn) { visit_item_images(type, data, fn); }, old_name, new_name);
+            if (hit) {
+                rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
+            }
+        }
+    } else {
+        auto items = exec(db, in_items(table, "SELECT id, data FROM %1 WHERE item_type = ?"),
+                          {playback_item_type(kind)}, "read playback refs to retarget");
+        while (items.next()) {
+            auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
+            auto* file = json::member(data, "filename");
+            if (file != nullptr && file->is_string()
+                && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name)) {
+                rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
+            }
+        }
+        if (kind == MediaKind::Video) {
+            // A copy of a Freeform item, its video objects.
+            auto freeform = exec(db, in_items(table, "SELECT id, data FROM %1 "
+                                                     "WHERE item_type = 'freeform'"),
+                                 {}, "read freeform copies' videos to retarget");
+            while (freeform.next()) {
+                auto data = parse_json_text(freeform.value(1).toString(), nlohmann::json::object());
+                auto* doc = json::member(data, "document");
+                if (doc != nullptr
+                    && retarget_images(
+                        [&](auto&& fn) { visit_document_files(*doc, canvas::MediaRefKind::Video, fn); },
+                        old_name, new_name)) {
+                    rewrites.emplace_back(freeform.value(0).toLongLong(), std::move(data));
+                }
+            }
+        }
+    }
+    if (!rewrites.empty()) {
+        auto update = prepare(db, in_items(table, "UPDATE %1 SET data = ? WHERE id = ?"),
+                              "retarget an item");
+        for (const auto& [id, data] : rewrites) {
+            exec(update, {json_to_qstring(data), QVariant::fromValue(id)}, "retarget an item");
+        }
+    }
+    return rewrites.size();
+}
+
+}  // namespace
+
 std::size_t MediaRepository::retarget_file(MediaKind kind,
                                            std::string_view old_name,
                                            std::string_view new_name)
@@ -510,59 +586,11 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
                       {sql_text(new_name), sql_text(old_name)}, "retarget folder links");
     changed += static_cast<std::size_t>(std::max(0, links.numRowsAffected()));
 
-    // Rows are read in full first, then written: no query is open over a
-    // table while it changes.
-    std::vector<std::pair<qint64, nlohmann::json>> rewrites;
-    if (kind == MediaKind::Image) {
-        auto items = exec(db_,
-                          QStringLiteral("SELECT id, item_type, data FROM service_items "
-                                         "WHERE item_type IN ('image', 'image_folder', 'freeform')"),
-                          {}, "read image refs to retarget");
-        while (items.next()) {
-            const auto type = items.value(1).toString();
-            auto data = parse_json_text(items.value(2).toString(), nlohmann::json::object());
-            const bool hit = retarget_images(
-                [&](auto&& fn) { visit_item_images(type, data, fn); }, old_name, new_name);
-            if (hit) {
-                rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
-            }
-        }
-    } else {
-        auto items = exec(db_, QStringLiteral("SELECT id, data FROM service_items WHERE item_type = ?"),
-                          {playback_item_type(kind)}, "read playback refs to retarget");
-        while (items.next()) {
-            auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
-            auto* file = json::member(data, "filename");
-            if (file != nullptr && file->is_string()
-                && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name)) {
-                rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
-            }
-        }
-        if (kind == MediaKind::Video) {
-            // A service's copy of a Freeform item, its video objects.
-            auto freeform = exec(db_, QStringLiteral("SELECT id, data FROM service_items "
-                                                     "WHERE item_type = 'freeform'"),
-                                 {}, "read service freeform videos to retarget");
-            while (freeform.next()) {
-                auto data = parse_json_text(freeform.value(1).toString(), nlohmann::json::object());
-                auto* doc = json::member(data, "document");
-                if (doc != nullptr
-                    && retarget_images(
-                        [&](auto&& fn) { visit_document_files(*doc, canvas::MediaRefKind::Video, fn); },
-                        old_name, new_name)) {
-                    rewrites.emplace_back(freeform.value(0).toLongLong(), std::move(data));
-                }
-            }
-        }
+    // Each table's rows are read in full first, then written: no query is
+    // open over a table while it changes.
+    for (const auto table : k_item_data_tables) {
+        changed += retarget_item_rows(db_, table, kind, old_name, new_name);
     }
-    if (!rewrites.empty()) {
-        auto update = prepare(db_, QStringLiteral("UPDATE service_items SET data = ? WHERE id = ?"),
-                              "retarget a service item");
-        for (const auto& [id, data] : rewrites) {
-            exec(update, {json_to_qstring(data), QVariant::fromValue(id)}, "retarget a service item");
-        }
-    }
-    changed += rewrites.size();
 
     if (kind != MediaKind::Audio) {
         // A Freeform item's pictures, or its video objects' files.

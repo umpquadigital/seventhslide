@@ -10,6 +10,8 @@ QtObject {
     id: state
 
     required property SessionFacade session
+    /// The library show: services open in it, and are themed for its outputs.
+    readonly property ShowConsole libraryShow: state.session ? state.session.libraryShow : null
     /// The service exported, and the per-output themes it is exported with.
     property var serviceId: -1
     property var themeMap: ({})

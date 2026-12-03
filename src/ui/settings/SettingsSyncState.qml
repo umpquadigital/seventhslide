@@ -53,10 +53,14 @@ QtObject {
     /// The action waiting for the admin password, and what it needs.
     property string pending: ""
     property var pendingArgs: ({})
+    /// The role of the invite made last, for what is said of its code.
+    property string invitedRole: ""
 
     signal reported(string error)
     /// Ask for the admin password: ``title`` says for what.
     signal passwordAsked(string title)
+    /// Add a Signage Machine… was picked.
+    signal addSignageAsked()
     /// Ask for a new password: ``mode`` is "online" (none before it),
     /// "change" (the current one first) or "recover" (the recovery code
     /// first).
@@ -196,7 +200,10 @@ QtObject {
         const a = state.pendingArgs
         let err = ""
         switch (state.pending) {
-        case "invite": err = state.sync.admin.invite(a.role, 7, password); break
+        case "invite":
+            state.invitedRole = a.role
+            err = state.sync.admin.invite(a.role, 7, password)
+            break
         case "withdraw": err = state.sync.admin.withdrawInvite(a.invite, password); break
         case "role": err = state.sync.admin.setRole(a.machine, a.role, a.holds, password); break
         case "remove": err = state.sync.admin.removeComputer(a.machine, password); break
@@ -230,7 +237,13 @@ QtObject {
     function newRecoveryCode() { state.withPassword("recovery", {}, qsTr("New recovery code")) }
     function invite(role) {
         state.withPassword("invite", { role: role },
-                           role === "viewer" ? qsTr("Invite a viewer") : qsTr("Invite an editor"))
+                           role === "viewer" ? qsTr("Invite a viewer")
+                           : role === "signage" ? qsTr("Invite a signage machine")
+                           : qsTr("Invite an editor"))
+    }
+    /// A computer's ``role`` as the page names it.
+    function roleText(role) {
+        return role === "viewer" ? qsTr("Viewer") : role === "signage" ? qsTr("Signage") : qsTr("Editor")
     }
     function removeSelected() {
         if (!state.canRemoveSelected)
@@ -306,10 +319,15 @@ QtObject {
             break
         case "invite":
             state.codeShown(qsTr("Invite"),
-                            qsTr("On the computer joining: Settings › Libraries & Profiles › New… › Join a "
-                                 + "Synced Library, and paste this code. It works once, for 7 days. Until "
-                                 + "then it waits among the computers, where Edit can say where its "
-                                 + "computer is, if that one can reach none of these."),
+                            state.invitedRole === "signage"
+                            ? qsTr("On the signage machine, in a terminal (over SSH), run seventhslide --signage "
+                                   + "join followed by this code. It works once, for 7 days. Until then it waits among the "
+                                   + "computers, where Edit can say where the machine is, if it can reach none "
+                                   + "of these.")
+                            : qsTr("On the computer joining: Settings › Libraries & Profiles › New… › Join a "
+                                   + "Synced Library, and paste this code. It works once, for 7 days. Until "
+                                   + "then it waits among the computers, where Edit can say where its "
+                                   + "computer is, if that one can reach none of these."),
                             result.code, true)
             break
         case "password":

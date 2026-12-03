@@ -9,17 +9,22 @@ import "../js/MultiSelect.js" as MultiSelect
 import "../js/Stacks.js" as Stacks
 import "../js/Reorder.js" as Reorder
 
-// The Service panel: the open service's toolbar and its rundown, which items
+// The Service panel: the open rundown's toolbar and its rows, which items
 // are selected, and the drop target the Library drags into (LibraryPanel's
 // ``serviceHost``). A Library row or a rundown row dragged onto one of the
 // Controller's stack tabs is sent to that stack instead, once, as a
-// double-click would send it (with Shift held at the drop: live). The panel's
-// frame and title are DockPanel's.
+// double-click would send it (with Shift held at the drop: live). The rundown
+// is the open service, or in a signage program's show its schedule, whose
+// rows are entries: each says how it plays, its settings are the toolbar's
+// (Run schedule is the Controller's), and its Freeform copy opens in the
+// Freeform editor. The panel's frame and title are DockPanel's.
 Rectangle {
     id: root
     color: Style.panelBg
 
     required property SessionFacade session
+    /// The show it works.
+    required property ShowConsole show
     /// Whose stack tabs a dragged row can be dropped on; null for none.
     property ControllerColumn controllerColumn: null
 
@@ -32,7 +37,7 @@ Rectangle {
     signal dropIncoming()
     /// The selected rundown items (by item id), and the one last picked.
     readonly property ListSelection itemSelection: ListSelection {
-        model: root.session ? root.session.serviceItems : null
+        model: root.show ? root.show.rundown.items : null
         keyRole: ServiceItemModel.ItemIdRole
         view: itemList
         onChanged: root.syncItemType()
@@ -54,26 +59,41 @@ Rectangle {
     readonly property int itemSelectionCount: root.selectedItemIds.length
     readonly property bool canEditItem: root.itemSelectionCount === 1
                                         && (root.selectedItemType === "song"
-                                            || root.selectedItemType === "divider")
-    readonly property bool stacksActive: !!(root.session && root.session.stacks.all
-                                            && root.session.stacks.all.length >= 2)
+                                            || root.selectedItemType === "divider"
+                                            || (root.scheduleShown
+                                                && root.selectedItemType === "freeform"))
+    readonly property bool stacksActive: !!(root.show && root.show.stacks.all
+                                            && root.show.stacks.all.length >= 2)
     readonly property int selectionLinkableCount: {
         const _ids = root.selectedItemIds
         const _focus = root.selectedItemId
         return root.selectionLinkableIds().length
     }
-    readonly property bool canSetItemStack: root.serviceOpen && root.stacksActive
+    /// A service item's stack is set from the toolbar; a program entry's is in
+    /// its Item Settings, with when it plays.
+    readonly property bool itemStacksShown: root.stacksActive && !root.scheduleShown
+    readonly property bool canSetItemStack: root.serviceOpen && root.itemStacksShown
                                             && root.selectionLinkableCount > 0
+    /// The rundown is a signage program's schedule.
+    readonly property bool scheduleShown: !!root.show && root.show.rundown.schedule
+    /// What the schedule says of each entry, by item id (ScheduleController).
+    readonly property var scheduleEntries: root.show && root.show.schedule
+                                           ? root.show.schedule.entries : ({})
+    readonly property bool canSetEntry: root.scheduleShown && root.itemSelectionCount === 1
     readonly property bool selectionIsLinked: {
-        const model = root.session ? root.session.serviceItems : null
+        const model = root.show ? root.show.rundown.items : null
         const ids = root.selectionLinkableIds()
         return !!model && ids.length === 1 && model.linkedIds.indexOf(Number(ids[0])) >= 0
     }
     readonly property bool canLinkItems: root.serviceOpen && root.stacksActive
+                                         && !root.scheduleShown
                                          && (root.selectionLinkableCount >= 2
                                              || (root.selectionLinkableCount === 1
                                                  && root.selectionIsLinked))
-    readonly property bool serviceOpen: root.session && root.session.openServiceId >= 0
+    readonly property bool serviceOpen: !!root.show && root.show.rundown.open
+    /// The library show is the one shown. Services open in it alone, so the
+    /// Services window and Service Settings are offered only then.
+    readonly property bool servicesHere: !!root.session && root.show === root.session.libraryShow
 
     /// ``error`` from a command: "" is done; anything else, the window shows.
     function report(error) {
@@ -84,8 +104,8 @@ Rectangle {
     /// No service open again: the rundown empties and every stack clears,
     /// as they do when another service is opened.
     function closeService() {
-        if (root.session)
-            root.report(root.session.library.closeService())
+        if (root.show)
+            root.report(root.show.rundown.closeService())
     }
 
     function toolEditItem() {
@@ -95,13 +115,24 @@ Rectangle {
             root.openDividerDialog("rename")
             return
         }
+        if (root.selectedItemType === "freeform") {
+            // An entry's copy, on its program's outputs.
+            root.session.slideEdit.openEntry(root.show.schedule, root.selectedItemId)
+            return
+        }
         root.songEditor().openItem(root.selectedItemId)
     }
 
+    /// The selected entry's settings.
+    function toolEntrySettings() {
+        if (root.canSetEntry)
+            root.entrySettings().openFor(root.selectedItemId)
+    }
+
     function toolDeleteItem() {
-        if (!root.hasItemSelection || !root.session)
+        if (!root.hasItemSelection || !root.show)
             return
-        const err = root.session.library.removeServiceItems(root.selectedItemIds.slice())
+        const err = root.show.rundown.removeItems(root.selectedItemIds.slice())
         if (!err.length)
             root.itemSelection.clear()
         root.report(err)
@@ -140,9 +171,9 @@ Rectangle {
     }
 
     function selectedItemTitle() {
-        if (!root.session || !root.session.serviceItems || root.selectedItemId < 0)
+        if (!root.show || root.selectedItemId < 0)
             return qsTr("Section")
-        const model = root.session.serviceItems
+        const model = root.show.rundown.items
         for (let i = 0; i < model.rowCount(); ++i) {
             if (root.serviceItemIdAtRow(i) === Number(root.selectedItemId))
                 return String(MultiSelect.modelValue(model, i, ServiceItemModel.TitleRole)
@@ -152,35 +183,35 @@ Rectangle {
     }
 
     function submitDividerDialog() {
-        if (!root.session)
+        if (!root.show)
             return
         const title = dividerDialog.trimmedValue || qsTr("Section")
         if (dividerDialogMode === "rename") {
             if (root.selectedItemId < 0)
                 return
-            root.report(root.session.library.renameServiceDivider(root.selectedItemId, title))
+            root.report(root.show.rundown.renameDivider(root.selectedItemId, title))
         } else {
             if (!root.serviceOpen)
                 return
-            root.session.library.addDividerToService(title)
+            root.show.rundown.addDivider(title)
         }
     }
 
     function stackName(id) {
-        if (!root.session)
+        if (!root.show)
             return ""
-        return Stacks.displayName(Stacks.findById(root.session.stacks.all, id)) || id || ""
+        return Stacks.displayName(Stacks.findById(root.show.stacks.all, id)) || id || ""
     }
 
     function typeDefaultLabel(itemType) {
-        if (!root.session)
+        if (!root.show)
             return qsTr("Type default")
         // resolvePlannedStack is a call, not a property: typeDefaults is read
         // as a value, so a binding on this label re-runs when the operator
         // repoints a type.
-        if (!root.session.stacks.typeDefaults)
+        if (!root.show.stacks.typeDefaults)
             return qsTr("Type default")
-        const id = root.session.live.resolvePlannedStack(itemType || "song", "")
+        const id = root.show.live.resolvePlannedStack(itemType || "song", "")
         const name = root.stackName(id)
         return name ? qsTr("Type default (%1)").arg(name) : qsTr("Type default")
     }
@@ -230,15 +261,15 @@ Rectangle {
     }
 
     function linkSelectedItems() {
-        if (!root.session)
+        if (!root.show)
             return
         const ids = root.selectionLinkableIds()
         if (ids.length >= 2) {
-            root.report(root.session.library.linkServiceItems(ids))
+            root.report(root.show.rundown.linkItems(ids))
             return
         }
         if (ids.length === 1)
-            root.report(root.session.library.unlinkServiceItem(ids[0]))
+            root.report(root.show.rundown.unlinkItem(ids[0]))
     }
 
     function selectionStackPin() {
@@ -272,9 +303,9 @@ Rectangle {
     }
 
     function applyStackToMenuIds(stackId) {
-        if (!root.session)
+        if (!root.show)
             return
-        root.report(root.session.library.setServiceItemsStack(root.stackMenuIds || [], stackId))
+        root.report(root.show.rundown.setItemsStack(root.stackMenuIds || [], stackId))
     }
 
     function openStackMenu(anchor) {
@@ -315,12 +346,12 @@ Rectangle {
     property bool libAddServiceAsked: false
     /// The stack whose tab a dragged row (Library or rundown) is over; "" for none.
     property string stackDropId: ""
-    readonly property string stackDropName: root.stackDropId.length && root.session
-            ? Stacks.displayName(Stacks.findById(root.session.stacks.occupied, root.stackDropId))
+    readonly property string stackDropName: root.stackDropId.length && root.show
+            ? Stacks.displayName(Stacks.findById(root.show.stacks.occupied, root.stackDropId))
             : ""
     /// Some stack has a tab a row could be dropped on.
-    readonly property bool stackTabsShown: !!(root.controllerColumn && root.session
-                                              && root.session.stacks.occupied.length > 0)
+    readonly property bool stackTabsShown: !!(root.controllerColumn && root.show
+                                              && root.show.stacks.occupied.length > 0)
 
     function isFolderExpanded(itemId) {
         return !!root.expandedFolders[String(itemId)]
@@ -337,9 +368,9 @@ Rectangle {
     }
 
     /// Whether a Library drag of ``payload`` can land somewhere: the open
-    /// service, or a stack's tab when it is one item a stack can take.
+    /// rundown, or a stack's tab when it is one item a stack can take.
     function libAddDroppable(payload) {
-        if (!root.session || !payload)
+        if (!root.show || !payload)
             return false
         return root.serviceOpen || (root.stackTabsShown && root.stackSendable(payload))
     }
@@ -356,7 +387,8 @@ Rectangle {
         root.stackDropId = ""
         root.libAddDragActive = true
         root.libAddPayload = payload
-        root.libAddLabel = label || qsTr("Add to service")
+        root.libAddLabel = label || (root.scheduleShown ? qsTr("Add to schedule")
+                                                        : qsTr("Add to service"))
         root.libAddGrabX = grabX !== undefined ? grabX : 16
         root.libAddGrabY = grabY !== undefined ? grabY : 16
         // Do not preview an insert line or ghost until the cursor is actually
@@ -487,9 +519,9 @@ Rectangle {
     /// double-click sends it: cued in its Preview where it has one, unless
     /// ``live``. False when it was not taken.
     function sendPayloadTo(payload, stackId, live) {
-        if (!root.session || !root.stackSendable(payload) || !stackId)
+        if (!root.show || !root.stackSendable(payload) || !stackId)
             return false
-        const s = root.session
+        const s = root.show
         switch (String(payload.kind)) {
         case "songs":
             return s.live.playSong(payload.songIds[0], live, stackId)
@@ -504,12 +536,12 @@ Rectangle {
         case "audio":
             return s.live.playAudio(payload.filenames[0], false, live, stackId)
         case "image_folder":
-            return s.media.playImageFolder(payload.folderIds[0], 0, live, stackId)
+            return s.live.playImageFolder(payload.folderIds[0], 0, live, stackId)
         case "web":
-            return s.webLibrary.playPage(payload.pageIds[0], live, stackId)
+            return s.live.playWebPage(payload.pageIds[0], live, stackId)
         case "live":
-            return s.liveLibrary.playSource(payload.sources[0].kind, payload.sources[0].name,
-                                            live, stackId)
+            return s.live.playLiveSource(payload.sources[0].kind, payload.sources[0].name,
+                                         live, stackId)
         }
         return false
     }
@@ -518,7 +550,7 @@ Rectangle {
     /// (-1: the end). One entry may add several rows (a folder, a batch), so
     /// the next lands after however many the last one added.
     function addEach(list, at, add) {
-        const rows = root.session.serviceItems
+        const rows = root.show.rundown.items
         let ok = false
         let insert = at
         for (let i = 0; i < list.length; ++i) {
@@ -533,13 +565,10 @@ Rectangle {
     }
 
     function applyLibAddPayload(payload, atIndex) {
-        if (!root.session || !payload || root.session.openServiceId < 0)
+        if (!root.serviceOpen || !payload)
             return false
         const at = (atIndex === undefined || atIndex === null) ? -1 : atIndex
-        const library = root.session.library
-        const freeform = root.session.freeformLibrary
-        const web = root.session.webLibrary
-        const media = root.session.media
+        const rundown = root.show.rundown
         const files = payload.filenames || []
         const folders = payload.folderIds || []
         switch (String(payload.kind || "")) {
@@ -550,38 +579,38 @@ Rectangle {
         case "songs":
             return root.addEach((payload.songIds && payload.songIds.length)
                                 ? payload.songIds : [payload.songId],
-                                at, (id, i) => library.addSongToService(id, i))
+                                at, (id, i) => rundown.addSong(id, i))
         case "freeform":
-            return freeform.addFreeformToService(payload.freeformId, at)
+            return rundown.addFreeform(payload.freeformId, at)
         case "freeform_items":
             return root.addEach(payload.freeformIds || [], at,
-                                (id, i) => freeform.addFreeformToService(id, i))
+                                (id, i) => rundown.addFreeform(id, i))
         case "freeform_folder":
-            return root.addEach(folders, at, (id, i) => freeform.addFreeformFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addFreeformFolder(id, i))
         case "bible":
             return root.addEach((payload.ranges && payload.ranges.length)
                                 ? payload.ranges
                                 : [{ verseStart: payload.verseStart, verseEnd: payload.verseEnd }],
-                                at, (r, i) => library.addBibleToService(r.verseStart, r.verseEnd, i))
+                                at, (r, i) => rundown.addBible(r.verseStart, r.verseEnd, i))
         case "image":
-            return root.addEach(files, at, (f, i) => media.addImageToService(f, i))
+            return root.addEach(files, at, (f, i) => rundown.addImage(f, i))
         case "image_folder":
-            return root.addEach(folders, at, (id, i) => media.addImageFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addImageFolder(id, i))
         case "video":
-            return root.addEach(files, at, (f, i) => media.addVideoToService(f, i))
+            return root.addEach(files, at, (f, i) => rundown.addVideo(f, i))
         case "video_folder":
-            return root.addEach(folders, at, (id, i) => media.addVideoFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addVideoFolder(id, i))
         case "audio":
-            return root.addEach(files, at, (f, i) => media.addAudioToService(f, i))
+            return root.addEach(files, at, (f, i) => rundown.addAudio(f, i))
         case "audio_folder":
-            return root.addEach(folders, at, (id, i) => media.addAudioFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addAudioFolder(id, i))
         case "web":
-            return root.addEach(payload.pageIds || [], at, (id, i) => web.addPageToService(id, i))
+            return root.addEach(payload.pageIds || [], at, (id, i) => rundown.addWebPage(id, i))
         case "web_folder":
-            return root.addEach(folders, at, (id, i) => web.addFolderToService(id, i))
+            return root.addEach(folders, at, (id, i) => rundown.addWebFolder(id, i))
         case "live":
             return root.addEach(payload.sources || [], at,
-                                (s, i) => root.session.liveLibrary.addSourceToService(s.kind, s.name, i))
+                                (s, i) => rundown.addLiveSource(s.kind, s.name, i))
         }
         return false
     }
@@ -632,12 +661,12 @@ Rectangle {
             // Over a tab that cannot take it: it drops nowhere.
             itemList.dropInsertIndex = -1
         }
-        if (stackId.length && root.session && itemList.dragFromIndex >= 0) {
+        if (stackId.length && root.show && itemList.dragFromIndex >= 0) {
             const row = itemList.dragFromIndex
             itemList.dragFromIndex = -1
             itemList.dropInsertIndex = -1
             itemList.hideDragGhost()
-            root.session.live.selectServiceItem(row, !!live, stackId)
+            root.show.live.selectServiceItem(row, !!live, stackId)
             return
         }
         const from = itemList.dragFromIndex
@@ -645,7 +674,7 @@ Rectangle {
         itemList.dragFromIndex = -1
         itemList.dropInsertIndex = -1
         itemList.hideDragGhost()
-        if (!root.session || insertBefore < 0)
+        if (!root.show || insertBefore < 0)
             return
         const n = itemList.count
         if (n <= 0)
@@ -668,7 +697,7 @@ Rectangle {
         if (movingIds.length === 1) {
             const to = Reorder.landing(from, insertBefore, n)
             if (to >= 0)
-                root.session.library.moveServiceItemTo(from, to)
+                root.show.rundown.moveItemTo(from, to)
             return
         }
         const movingSet = {}
@@ -698,7 +727,7 @@ Rectangle {
         }
         if (unchanged)
             return
-        root.session.library.reorderServiceItems(next)
+        root.show.rundown.reorderItems(next)
     }
 
     ColumnLayout {
@@ -866,6 +895,9 @@ Rectangle {
     function songEditor(): SongEditDialog {
         return songEditLoader.load() as SongEditDialog
     }
+    function entrySettings(): EntrySettingsDialog {
+        return entrySettingsLoader.load() as EntrySettingsDialog
+    }
     function serviceSettings(): ServiceSettingsDialog {
         return settingsLoader.load() as ServiceSettingsDialog
     }
@@ -879,6 +911,25 @@ Rectangle {
             onSettingsAsked: function (serviceId, isNew) {
                 root.serviceSettings().openFor(serviceId, isNew)
             }
+            onProgramSettingsAsked: function (programId, isNew) {
+                root.programSettings().openFor(programId, isNew)
+            }
+        }
+    }
+
+    function programSettings(): ProgramSettingsDialog {
+        return programSettingsLoader.load() as ProgramSettingsDialog
+    }
+
+    LazyLoader {
+        id: programSettingsLoader
+        objectName: "ProgramSettingsDialog"
+        sourceComponent: ProgramSettingsDialog {
+            session: root.session
+            onClosed: {
+                if (pickerLoader.item)
+                    (pickerLoader.item as ServicePickerDialog).settingsClosed()
+            }
         }
     }
 
@@ -887,6 +938,15 @@ Rectangle {
         objectName: "SongEditDialog"
         sourceComponent: SongEditDialog {
             session: root.session
+            show: root.show
+        }
+    }
+
+    LazyLoader {
+        id: entrySettingsLoader
+        objectName: "EntrySettingsDialog"
+        sourceComponent: EntrySettingsDialog {
+            show: root.show
         }
     }
 
@@ -912,7 +972,7 @@ Rectangle {
 
     StackSendMenu {
         id: stackMenu
-        session: root.session
+        show: root.show
         anchorItem: root.stackMenuAnchor
         alignRight: true
         mixed: root.selectionStackPin().mixed

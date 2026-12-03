@@ -2,6 +2,7 @@
 
 #include "slide_edit_session.hpp"
 #include "freeform_library_controller.hpp"
+#include "rundown_controller.hpp"
 #include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "web_library_controller.hpp"
@@ -160,13 +161,14 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     lib.service = library->createService(QStringLiteral("Sunday Service"));
     REQUIRE(library->updateService(lib.service, {{QStringLiteral("at"), QStringLiteral("2026-03-01T10:30:00")}})
                 .isEmpty());
-    REQUIRE(library->addSongToService(lib.first_song));
-    REQUIRE(library->addSongToService(lib.first_song + 1));
-    REQUIRE(library->addDividerToService(QStringLiteral("Scripture")));
-    REQUIRE(library->add_bible_ref_to_service(lib.bible, QStringLiteral("John"), 3, 16, 17));
-    REQUIRE(facade.media()->addImageToService(QStringLiteral("sunrise.png")));
-    REQUIRE(facade.media()->addImageFolderToService(lib.image_folder));
-    REQUIRE(freeform->addFreeformToService(lib.freeform));
+    auto* rundown = facade.library_show().rundown();
+    REQUIRE(rundown->addSong(lib.first_song));
+    REQUIRE(rundown->addSong(lib.first_song + 1));
+    REQUIRE(rundown->addDivider(QStringLiteral("Scripture")));
+    REQUIRE(rundown->add_bible_ref(lib.bible, QStringLiteral("John"), 3, 16, 17));
+    REQUIRE(rundown->addImage(QStringLiteral("sunrise.png")));
+    REQUIRE(rundown->addImageFolder(lib.image_folder));
+    REQUIRE(rundown->addFreeform(lib.freeform));
     return lib;
 }
 

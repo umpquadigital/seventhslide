@@ -73,13 +73,6 @@ public:
     {
         return console_store_.get();
     }
-    /// The library whose destinations the output host holds; saves go here
-    /// even while a switch is changing the active one.
-    [[nodiscard]] const std::string& destinations_library_id() const noexcept
-    {
-        return destinations_library_id_;
-    }
-    void set_destinations_library_id(std::string id) { destinations_library_id_ = std::move(id); }
 
     // --- the database ------------------------------------------------------
     [[nodiscard]] bool is_open() const noexcept { return db_.has_value(); }
@@ -176,7 +169,6 @@ private:
     std::unique_ptr<library::ConsoleStore> console_store_;
     std::unique_ptr<library::MachineStore> machine_store_;
     std::unique_ptr<library::LibraryRegistry> registry_;
-    std::string destinations_library_id_;
 
     std::optional<db::Database> db_;
     std::unique_ptr<db::ConfigRepository> config_;

@@ -7,7 +7,9 @@
 // another computer's file was made on top of (``Vouches``). That last makes
 // every computer agree: one that took a file before hearing its writer was
 // removed, and built on it, makes it count everywhere, so no computer waits
-// for a file the others refused. A snapshot only an editor writes. So a
+// for a file the others refused. A snapshot only an editor writes. A signage
+// machine writes nothing: its change files are refused before any vouching,
+// whoever built on them. So a
 // removed laptop or a viewer cannot slip changes in through a church computer
 // on the local network, and a viewer that holds the library for the others and
 // faces the internet cannot write its contents even with its key in the wrong

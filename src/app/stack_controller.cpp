@@ -1,5 +1,6 @@
 #include "stack_controller.hpp"
 
+#include "advance_timer.hpp"
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "qml_ids.hpp"
@@ -8,8 +9,6 @@
 #include <seventhslide/model/stack.hpp>
 
 #include <nlohmann/json.hpp>
-
-#include <QTimer>
 
 #include <algorithm>
 #include <optional>
@@ -58,44 +57,48 @@ namespace {
     return out;
 }
 
-QVariantMap stack_def_map(const model::StackDef& s, bool preview)
+QVariantMap stack_def_map(const model::StackDef& s, bool preview, bool loop)
 {
     QVariantMap m;
     m.insert(QStringLiteral("id"), QString::fromStdString(s.id));
     m.insert(QStringLiteral("name"), QString::fromStdString(s.name));
     m.insert(QStringLiteral("icon"), QString::fromStdString(s.icon));
     m.insert(QStringLiteral("preview"), preview);
+    m.insert(QStringLiteral("loop"), loop);
     return m;
 }
 
 } // namespace
 
-StackController::StackController(session::Session& session, OpenLibrary& library, QObject* parent)
+StackController::StackController(session::Session& session,
+                                 IShowSetup& setup,
+                                 AdvanceTimer& advance,
+                                 OpenLibrary& library,
+                                 QObject* parent)
     : QObject(parent)
     , session_(session)
+    , setup_(setup)
+    , advance_(advance)
     , library_(library)
 {
+    connect(&advance_, &AdvanceTimer::stepped, this, &StackController::on_stepped);
+    connect(&advance_, &AdvanceTimer::errorOccurred, this, &StackController::errorOccurred);
 }
 
-QString StackController::commit(const model::StackMutationResult& result)
+QString StackController::commit(const model::StackMutationResult& result, const ShowStacks& stacks)
 {
     if (!result.ok) {
         return QString::fromStdString(result.message);
     }
-    return persist();
+    return persist(stacks);
 }
 
-QString StackController::persist()
+QString StackController::persist(const ShowStacks& stacks)
 {
-    if (auto* repo = library_.config()) {
-        try {
-            repo->set_setting(std::string(model::k_setting_stacks),
-                              nlohmann::json(library_.settings().stacks));
-            repo->set_setting(std::string(model::k_setting_stack_type_defaults),
-                              library_.settings().stack_type_defaults.to_json());
-        } catch (const std::exception& ex) {
-            return report_entry_error(__func__, ex);
-        }
+    try {
+        setup_.save_stacks(stacks);
+    } catch (const std::exception& ex) {
+        return report_entry_error(__func__, ex);
     }
     apply_settings();
     emit appSettingsChanged();
@@ -133,22 +136,38 @@ void StackController::refresh_state()
     }
 }
 
+QString StackController::setStackLoop(const QString& stack_id, bool on)
+try {
+    if (!setup_.keeps_loops()) {
+        return tr("This show's stacks have no Loop.");
+    }
+    auto stacks = setup_.stacks();
+    const auto id = stack_id.trimmed().toStdString();
+    if (!model::find_stack(stacks.defs, id)) {
+        return refusal::stack_gone();
+    }
+    stacks.loops.insert_or_assign(id, on);
+    return persist(stacks);
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
+}
+
 void StackController::apply_settings()
 {
-    session_.set_stacks(library_.settings().stacks,
-                        library_.settings().stack_type_defaults);
+    applied_ = setup_.stacks();
+    session_.set_stacks(applied_.defs, applied_.type_defaults);
     apply_previews();
     // A removed stack must not leave a timer running against an id that is gone.
     if (session_.prune_auto_advance()) {
         emit autoAdvanceChanged();
     }
-    update_advance_timer();
+    advance_.follow();
 }
 
 void StackController::apply_previews()
 {
     auto* store = library_.console_store();
-    const auto library_id = console_library_id();
+    const auto library_id = console_key();
     if (store == nullptr || library_id.empty()) {
         return;
     }
@@ -162,11 +181,9 @@ void StackController::apply_previews()
     (void)session_.set_preview_stacks(store->preview_stacks(library_id));
 }
 
-std::string StackController::console_library_id() const
+std::string StackController::console_key() const
 {
-    const auto* registry = library_.registry();
-    return registry != nullptr && library_.console_store() != nullptr ? registry->active_id()
-                                                                      : std::string{};
+    return library_.console_store() != nullptr ? setup_.store_key() : std::string{};
 }
 
 QVariantList StackController::stacks() const
@@ -174,7 +191,9 @@ QVariantList StackController::stacks() const
     QVariantList out;
     for (const auto& s : session_.stack_defs()) {
         const auto* stack = session_.find_stack(s.id);
-        out.push_back(stack_def_map(s, stack != nullptr && stack->preview.has_value()));
+        const auto loop = applied_.loops.find(s.id);
+        out.push_back(stack_def_map(s, stack != nullptr && stack->preview.has_value(),
+                                    loop != applied_.loops.end() && loop->second));
     }
     return out;
 }
@@ -304,42 +323,56 @@ bool StackController::toggleStackFreeze(const QString& stack_id)
 
 QString StackController::addStack(const QString& name, const QString& icon)
 try {
-    return commit(model::add_stack(library_.settings().stacks,
-                                   name.isEmpty() ? "Stack" : name.toStdString(),
-                                   icon.toStdString()));
+    auto stacks = setup_.stacks();
+    const auto result = model::add_stack(stacks.defs, name.isEmpty() ? "Stack" : name.toStdString(),
+                                         icon.toStdString());
+    if (result.ok && setup_.keeps_loops()) {
+        // As a new program's first stack does: it plays on through its
+        // schedule.
+        stacks.loops.insert_or_assign(result.id, true);
+    }
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::removeStack(const QString& stack_id)
 try {
-    if (!model::find_stack(library_.settings().stacks, stack_id.toStdString())) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
-    return commit(model::remove_stack(library_.settings().stacks, stack_id.toStdString(),
-                                      library_.settings().stack_type_defaults));
+    const auto result =
+        model::remove_stack(stacks.defs, stack_id.toStdString(), stacks.type_defaults);
+    if (const auto it = stacks.loops.find(stack_id.toStdString()); it != stacks.loops.end()) {
+        stacks.loops.erase(it);
+    }
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::renameStack(const QString& stack_id, const QString& name)
 try {
-    if (!model::find_stack(library_.settings().stacks, stack_id.toStdString())) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
-    return commit(model::rename_stack(library_.settings().stacks, stack_id.toStdString(),
-                                      name.toStdString()));
+    const auto result = model::rename_stack(stacks.defs, stack_id.toStdString(), name.toStdString());
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::setStackIcon(const QString& stack_id, const QString& icon)
 try {
-    if (!model::find_stack(library_.settings().stacks, stack_id.toStdString())) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
-    return commit(model::set_stack_icon(library_.settings().stacks, stack_id.toStdString(),
-                                        icon.toStdString()));
+    const auto result =
+        model::set_stack_icon(stacks.defs, stack_id.toStdString(), icon.toStdString());
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -347,12 +380,14 @@ try {
 QString StackController::reorderStacks(const QVariantList& ordered_ids)
 try {
     const auto ids = ids_from_list(ordered_ids);
+    auto stacks = setup_.stacks();
     for (const auto& id : ids) {
-        if (!model::find_stack(library_.settings().stacks, id)) {
+        if (!model::find_stack(stacks.defs, id)) {
             return refusal::stack_gone();
         }
     }
-    return commit(model::reorder_stacks(library_.settings().stacks, ids));
+    const auto result = model::reorder_stacks(stacks.defs, ids);
+    return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -367,7 +402,7 @@ try {
     if (stack->preview.has_value() == on) {
         return {};
     }
-    if (const auto library_id = console_library_id(); !library_id.empty()) {
+    if (const auto library_id = console_key(); !library_id.empty()) {
         auto* store = library_.console_store();
         if (!store->set_stack_preview(library_id, id, on)) {
             if (!store->store_file().refusing()) {
@@ -407,7 +442,7 @@ QVariantMap StackController::stackTypeDefaults() const
     QVariantMap out;
     for (const auto key : model::k_stack_type_keys) {
         out.insert(QString::fromUtf8(key),
-                   QString::fromStdString(library_.settings().stack_type_defaults.for_type(key)));
+                   QString::fromStdString(applied_.type_defaults.for_type(key)));
     }
     return out;
 }
@@ -419,33 +454,34 @@ try {
         return tr("That is not a kind of content a stack receives.");
     }
     const auto id = stack_id.trimmed().toStdString();
-    if (!model::find_stack(library_.settings().stacks, id)) {
+    auto stacks = setup_.stacks();
+    if (!model::find_stack(stacks.defs, id)) {
         return refusal::stack_gone();
     }
-    if (library_.settings().stack_type_defaults.for_type(key) == id) {
+    if (stacks.type_defaults.for_type(key) == id) {
         return {};
     }
-    library_.settings().stack_type_defaults.for_type(key) = id;
-    return persist();
+    stacks.type_defaults.for_type(key) = id;
+    return persist(stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::fallbackStackId() const
 {
-    return QString::fromStdString(model::fallback_stack_id(library_.settings().stacks));
+    return QString::fromStdString(model::fallback_stack_id(applied_.defs));
 }
 
 QString StackController::releaseStackTypeDefault(const QString& type_key, const QString& stack_id)
 try {
-    auto& settings = library_.settings();
-    const auto r = model::release_type_default(settings.stack_type_defaults, settings.stacks,
+    auto stacks = setup_.stacks();
+    const auto r = model::release_type_default(stacks.type_defaults, stacks.defs,
                                                type_key.trimmed().toStdString(),
                                                stack_id.trimmed().toStdString());
     if (!r.ok) {
         return QString::fromStdString(r.message);
     }
-    return persist();
+    return persist(stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -479,11 +515,7 @@ try {
     }
     // An advancing stack gives what came in its whole time, from the end of
     // its transition.
-    if (advance_timer_ != nullptr && session_.auto_advance(id).enabled) {
-        advance_due_ms_.insert(stack_id.trimmed(), advance_clock_.elapsed()
-                                                       + session_.transition_ms_on(id)
-                                                       + session_.auto_advance(id).interval_ms);
-    }
+    advance_.came_in(id);
     emit sidesSwapped(QString::fromStdString(id));
     // The service's selected row and Also play followed what went live.
     emit liveChanged(true);
@@ -525,6 +557,7 @@ try {
         return why;
     }
     emit takeFadeMsChanged();
+    emit takeFadeEdited();
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -548,6 +581,10 @@ try {
     if (id.empty() || session_.find_stack(id) == nullptr) {
         return refusal::stack_gone();
     }
+    if (setup_.keeps_loops()) {
+        // Its entries' own speeds pace it, in this same state.
+        return tr("A program’s stacks go by its schedule.");
+    }
     session::AutoAdvanceState state;
     state.enabled = enabled;
     state.interval_ms = std::clamp(interval_sec, 1, 3600) * 1000;
@@ -555,10 +592,7 @@ try {
     state.through = through;
     state.stop_at_dividers = stop_at_dividers;
     session_.set_auto_advance(id, state);
-    // Any settings change restarts the cadence rather than firing early against
-    // a deadline computed from the old interval.
-    advance_due_ms_.remove(stack_id);
-    update_advance_timer();
+    advance_.settings_set(id);
     emit autoAdvanceChanged();
     return {};
 } catch (const std::exception& ex) {
@@ -586,65 +620,20 @@ QStringList StackController::advancingStackIds() const
     return out;
 }
 
-void StackController::update_advance_timer()
+void StackController::on_stepped(const std::vector<session::StackAdvance>& steps)
 {
-    const bool need = !session_.advancing_stack_ids().empty();
-    if (advance_timer_ == nullptr) {
-        if (!need) {
-            return;
-        }
-        advance_clock_.start();
-        advance_timer_ = new QTimer(this);
-        // Coarser than the shortest interval a user can set, so a one-second
-        // cadence still lands within a quarter second of its deadline.
-        advance_timer_->setInterval(250);
-        connect(advance_timer_, &QTimer::timeout, this, &StackController::on_advance_tick);
-    }
-    if (need && !advance_timer_->isActive()) {
-        advance_timer_->start();
-    } else if (!need && advance_timer_->isActive()) {
-        advance_timer_->stop();
-        advance_due_ms_.clear();
-    }
-}
-
-void StackController::on_advance_tick()
-{
-    const qint64 now = advance_clock_.elapsed();
     bool advanced = false;
     bool changed_item = false;
     bool exhausted = false;
-
-    for (const auto& raw_id : session_.advancing_stack_ids()) {
-        const QString id = QString::fromStdString(raw_id);
-        const auto state = session_.auto_advance(raw_id);
-        const auto due = advance_due_ms_.constFind(id);
-        if (due == advance_due_ms_.cend()) {
-            // First sight of this stack - start counting from now.
-            advance_due_ms_.insert(id, now + state.interval_ms);
-            continue;
-        }
-        if (now < *due) {
-            continue;
-        }
-        const auto tick = session_.tick_auto_advance(raw_id);
-        advanced = advanced || tick.did_advance;
-        changed_item = changed_item || tick.changed_item;
-        if (tick.exhausted) {
-            advance_due_ms_.remove(id);
-            exhausted = true;
-        } else {
-            // The slide's time runs from the end of its transition.
-            const int coming_in = tick.did_advance ? session_.transition_ms_on(raw_id) : 0;
-            advance_due_ms_.insert(id, now + coming_in + state.interval_ms);
-        }
+    for (const auto& step : steps) {
+        advanced = advanced || step.tick.did_advance;
+        changed_item = changed_item || step.tick.changed_item;
+        exhausted = exhausted || step.tick.exhausted;
     }
-
     if (advanced) {
         emit liveChanged(changed_item);
     }
     if (exhausted) {
-        update_advance_timer();
         emit autoAdvanceChanged();
     }
 }

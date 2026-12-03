@@ -138,9 +138,10 @@ function(seventhslide_add_tests name)
     endif()
 endfunction()
 
-# util, model, parse, layout, canvas, freeform, theme, db, build, scene and
-# session.
+# util, model, parse, layout, canvas, freeform, theme, db, build, scene, session
+# and signage.
 seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
+        test_advance_clock.cpp
         test_app_settings.cpp
         test_atomic_file.cpp
         test_audio_levels.cpp
@@ -206,6 +207,13 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_schema.cpp
         test_session.cpp
         test_session_preview.cpp
+        test_signage_copy.cpp
+        test_signage_plan.cpp
+        test_signage_program.cpp
+        test_signage_repository.cpp
+        test_signage_runner.cpp
+        test_signage_schedule.cpp
+        test_signage_sends.cpp
         test_slide_builder.cpp
         test_song_chord_rows.cpp
         test_song_import.cpp
@@ -230,6 +238,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_title_slides.cpp
         test_tools_locate.cpp
         test_transition.cpp
+        test_update_machine.cpp
         test_update_releases.cpp
         test_version.cpp
         test_word_wrap.cpp
@@ -290,6 +299,7 @@ seventhslide_add_tests(app APP
     SOURCES
         test_app_list_models.cpp
         test_app_updater.cpp
+        test_release_notes.cpp
         test_author_list_model.cpp
         test_convert_controller.cpp
         test_destination_format.cpp
@@ -326,6 +336,9 @@ seventhslide_add_tests(app APP
         test_platform_qml.cpp
         test_pointer_confinement.cpp
         test_preview_jobs.cpp
+        test_programs.cpp
+        test_signage_machines.cpp
+        test_schedule.cpp
         test_qr_code.cpp
         test_qt_listener.cpp
         test_qvariant_json.cpp
@@ -336,6 +349,7 @@ seventhslide_add_tests(app APP
         test_session_facade.cpp
         test_shape_path.cpp
         test_shipped_bibles.cpp
+        test_show_setup.cpp
         test_slide_edit_session.cpp
         test_song_list_model.cpp
         test_song_keys.cpp
@@ -348,6 +362,7 @@ seventhslide_add_tests(app APP
         test_throttle.cpp
         test_thumb_caches.cpp
         test_tool_jobs.cpp
+        test_two_shows.cpp
         test_verified_download.cpp
         test_verse_editor.cpp
         test_video_with_sound.cpp
@@ -411,14 +426,22 @@ if(TARGET seventhslide)
 endif()
 
 # The QML: views, dialogs and editors.
-seventhslide_add_tests(ui QML SOURCES
+seventhslide_add_tests(ui QML
+    LIBS SeventhSlide::signage seventhslide_signageplugin SeventhSlide::server Qt6::Network
+    SOURCES
         test_color_picker.cpp
         test_convert_dialog.cpp
         test_dialog_field.cpp
         test_icon_provider.cpp
         test_modal_scrim.cpp
         test_reorder_js.cpp
+        test_date_text_js.cpp
         test_rich_edit_bridge.cpp
+        test_signage_machine.cpp
+        test_signage_pairing.cpp
+        test_signage_send.cpp
+        test_signage_updates.cpp
+        test_signage_auto_send.cpp
         test_slide_editor_ui.cpp
         test_theme_gallery.cpp
         test_theme_gallery_view.cpp
@@ -429,11 +452,20 @@ seventhslide_add_tests(ui QML SOURCES
         test_ui_loads.cpp
         test_ui_mixer.cpp
         test_ui_output_general.cpp
+        test_ui_programs.cpp
         test_ui_selection.cpp
+        test_ui_shows.cpp
         test_ui_stack_drop.cpp
         test_ui_unified_controls.cpp
         test_ui_view_reads.cpp
 )
+
+# The signage machine's test runs the program itself as one, when it is built.
+if(TARGET seventhslide)
+    add_dependencies(seventhslide_tests_ui seventhslide)
+    target_compile_definitions(seventhslide_tests_ui
+        PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
+endif()
 
 # The window with sync on: a program of its own, which the sanitizers' build
 # runs too, as it does the sync tests.
@@ -471,6 +503,12 @@ if(UNIX AND NOT APPLE)
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_install_update.sh
                 ${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update)
     set_tests_properties(install_update_helper PROPERTIES LABELS packaging)
+    # Going back from a signage machine's update that does not run
+    # (packaging/linux/signage/signage-trial), likewise.
+    add_test(NAME signage_trial
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_signage_trial.sh
+                ${CMAKE_SOURCE_DIR}/packaging/linux/signage/signage-trial)
+    set_tests_properties(signage_trial PROPERTIES LABELS packaging)
 endif()
 
 # tools/sign_release.py, which the owner signs a release's checksums with:

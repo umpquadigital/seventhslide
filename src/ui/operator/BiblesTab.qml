@@ -133,7 +133,7 @@ LibraryTab {
                            ? payload.ranges
                            : [{ verseStart: payload.verseStart, verseEnd: payload.verseEnd }]
             for (let i = 0; i < ranges.length; ++i)
-                tab.session.library.addBibleToService(ranges[i].verseStart, ranges[i].verseEnd)
+                tab.show.rundown.addBible(ranges[i].verseStart, ranges[i].verseEnd)
         }
     }
 
@@ -165,7 +165,7 @@ LibraryTab {
         if (!tab.refResolved)
             tab.liveSearch()
         if (tab.session && tab.refResolved)
-            tab.session.live.playBible(tab.verseStart, tab.verseEnd)
+            tab.show.live.playBible(tab.verseStart, tab.verseEnd)
         return true
     }
 
@@ -379,7 +379,7 @@ LibraryTab {
                 }
                 onActivated: function (live) {
                     if (tab.session)
-                        tab.session.live.playBible(verseRow.verseNum, verseRow.verseNum, live)
+                        tab.show.live.playBible(verseRow.verseNum, verseRow.verseNum, live)
                 }
             }
         }

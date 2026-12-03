@@ -121,10 +121,10 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     OperatorUi ui(facade);
     QTest::qWait(50);
-    MixerController& mixer = *facade.mixer();
+    MixerController& mixer = *facade.library_show().mixer();
 
     // Bottom right: the right column, under the Outputs panel.
     QQuickItem* outputs = dock_panel(ui, QStringLiteral("outputs"));
@@ -181,11 +181,11 @@ TEST_CASE("A stack with Preview on shows its cue strip under its own", "[ui][aud
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    REQUIRE(facade.stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(QStringLiteral("main"), true).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     OperatorUi ui(facade);
     QTest::qWait(50);
-    MixerController& mixer = *facade.mixer();
+    MixerController& mixer = *facade.library_show().mixer();
 
     // Main, then Main's Preview, then Lobby.
     QQuickItem* cue = strip_of(ui, mixer.stacks(), 1);
@@ -209,8 +209,8 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    MixerController& mixer = *facade.mixer();
-    const auto main_output = facade.session().outputs().front().id;
+    MixerController& mixer = *facade.library_show().mixer();
+    const auto main_output = facade.library_show().session().outputs().front().id;
     {
         OperatorUi ui(facade);
         QTest::qWait(50);
@@ -228,7 +228,7 @@ TEST_CASE("The Audio Mixer's Outputs tab, and the tab kept for next time", "[ui]
         CHECK(ui.warnings().empty());
     }
     // The next window opens on the tab left showing.
-    MixerController again(facade.session(), facade.open_library());
+    MixerController again(facade.library_show().session(), facade.library_show().mixer()->mixer());
     CHECK(again.shownTab() == QStringLiteral("outputs"));
     forget_tab();
 }
@@ -245,7 +245,7 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     facade.refresh_library();
     OperatorUi ui(facade);
     QTest::qWait(50);
-    MixerController& mixer = *facade.mixer();
+    MixerController& mixer = *facade.library_show().mixer();
     CHECK(mixer.meters_running());
 
     QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
@@ -256,7 +256,7 @@ TEST_CASE("The Audio Mixer's meters read the engine while they show", "[ui][audi
     CHECK(std::isinf(meter->reading().level_db[0]));
 
     // Playing on Main, its meter rises.
-    REQUIRE(facade.live()->playAudio(QStringLiteral("bed.wav")));
+    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("bed.wav")));
     REQUIRE(QTest::qWaitFor([&] { return meter->reading().level_db[0] > -40.0f; }, 5000));
     // Muted, the meter still reads, drawn grey.
     REQUIRE(mixer.setMuted(QStringLiteral("stack"), QStringLiteral("main"), true).isEmpty());

@@ -188,7 +188,7 @@ int admin(const CommandLine& cl)
     json request{{"command", "admin"}, {"library", uid}, {"action", action[0]}};
     const auto& verb = action[0];
     if (verb == "invite") {
-        takes(2, "invite editor|viewer [--days N] [--at HOST[:PORT]]...");
+        takes(2, "invite editor|viewer|signage [--days N] [--at HOST[:PORT]]...");
         request["role"] = action[1];
         request["days"] = cl.days;
         if (!cl.at.empty()) {
@@ -240,11 +240,14 @@ int admin(const CommandLine& cl)
     std::cerr << "Working...\n";
     const auto reply = ask(cl, request);
     if (verb == "invite") {
-        std::cout << "Invite for " << (action[1] == "viewer" ? "a viewer" : "an editor")
+        const bool signage = action[1] == "signage";
+        std::cout << "Invite for "
+                  << (action[1] == "viewer" ? "a viewer" : signage ? "a signage machine" : "an editor")
                   << ", good once until " << describe_when(text(reply, "expires")) << ":\n\n"
                   << text(reply, "code")
-                  << "\n\nOn the computer joining: Settings > Libraries & Profiles > New... > Join a "
-                     "Synced Library, and paste it. Without a window: seventhslide --server join\n";
+                  << (signage ? "\n\nOn the signage machine, run: seventhslide --signage join CODE\n"
+                              : "\n\nOn the computer joining: Settings > Libraries & Profiles > New... > Join a "
+                                "Synced Library, and paste it. Without a window: seventhslide --server join\n");
     } else if (verb == "withdraw") {
         std::cout << "Invite " << text(reply, "invite") << " lets no computer in now.\n";
     } else if (verb == "role") {

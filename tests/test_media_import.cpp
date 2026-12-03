@@ -467,7 +467,7 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
     (void)wait_for_import(media, media.import_files(MediaKind::Audio,
                                                     {qpath(dir.path / "hymn.mp3")}, -1));
     // A theme's background.
-    auto& themes = *facade.themes();
+    auto& themes = *facade.library_show().themes();
     const auto bg_themes = themes.list(QStringLiteral("Main"), QStringLiteral("bg"));
     REQUIRE_FALSE(bg_themes.isEmpty());
     bool uploaded = false;

@@ -12,6 +12,8 @@ QtObject {
     id: state
 
     property SessionFacade session
+    /// The show whose output it edits, as it was opened.
+    property ShowConsole show: null
 
     /// Deleting the selected theme needs the operator's word. On yes, call
     /// confirmDeleteTheme.
@@ -42,6 +44,7 @@ QtObject {
     // --- General ---
     readonly property OutputDestinationsState destState: OutputDestinationsState {
         session: state.session
+        editor: state.show ? state.show.destinations : null
         outputId: state.outputId
         outputName: state.outputName
         canvasW: state.canvasSize.width
@@ -58,13 +61,13 @@ QtObject {
                                                parseInt(state.canvasH, 10) || 0)
     /// The sizes offered by name, by shape: [{heading, presets: [{name, title,
     /// width, height}]}].
-    readonly property var canvasPresetGroups: state.session
-                                              ? state.session.outputSettings.canvasPresetGroups()
+    readonly property var canvasPresetGroups: state.show
+                                              ? state.show.outputSettings.canvasPresetGroups()
                                               : []
     /// The canvas described: {preset (its preset's title, or empty), aspect,
     /// problem (why it cannot be saved, or empty)}.
-    readonly property var canvasInfo: state.session
-                                      ? state.session.outputSettings.describeCanvas(
+    readonly property var canvasInfo: state.show
+                                      ? state.show.outputSettings.describeCanvas(
                                             state.canvasSize.width, state.canvasSize.height)
                                       : ({ preset: "", aspect: "", problem: "" })
     property var enabledStackIds: []
@@ -83,7 +86,7 @@ QtObject {
     // --- Themes (the gallery) ---
     property string kind: "song" // one of themeKinds (follows the tab)
     /// The output's theme libraries, a tab each, in order: [{kind, label}].
-    readonly property var themeKinds: state.session ? state.session.themes.kinds : []
+    readonly property var themeKinds: state.show ? state.show.themes.kinds : []
     /// Whether the open tab is a theme library's gallery.
     readonly property bool onThemeTab: state.isThemeTab(state.tab)
     property string selectedId: ""
@@ -95,9 +98,10 @@ QtObject {
         font.pixelSize: Style.fontUi
     }
 
-    function openFor(name, startTab = "general") {
-        if (!state.session || !name)
+    function openFor(show, name, startTab = "general") {
+        if (!show || !name)
             return
+        state.show = show
         state.outputName = name
         state.outputId = ""
         state.errorText = ""
@@ -120,7 +124,7 @@ QtObject {
     }
 
     function loadGeneral() {
-        const d = state.session.outputSettings.getOutputSettings(state.outputName)
+        const d = state.show.outputSettings.getOutputSettings(state.outputName)
         if (!d || !d.name) {
             state.errorText = qsTr("Output not found")
             return
@@ -142,7 +146,7 @@ QtObject {
         state.editIcon = d.icon
         state.outputName = d.name
         state.outputId = d.id || ""
-        state.session.destinations.refreshDisplays()
+        state.show.destinations.refreshDisplays()
         state.destState.refreshRuntimes()
     }
 
@@ -166,7 +170,7 @@ QtObject {
     }
 
     function toggleOutputStack(id) {
-        const defs = state.session ? (state.session.stacks.all || []) : []
+        const defs = state.show ? (state.show.stacks.all || []) : []
         const ids = []
         for (let i = 0; i < defs.length; ++i)
             ids.push(defs[i].id)
@@ -202,9 +206,9 @@ QtObject {
     }
 
     function saveGeneral() {
-        if (!state.session)
+        if (!state.show)
             return
-        const result = state.session.outputSettings.updateOutputSettings(state.outputName, {
+        const result = state.show.outputSettings.updateOutputSettings(state.outputName, {
             name: state.editName,
             canvasWidth: state.canvasSize.width,
             canvasHeight: state.canvasSize.height,
@@ -249,10 +253,10 @@ QtObject {
     }
 
     function reloadThemes() {
-        if (!state.session || !state.outputName)
+        if (!state.show || !state.outputName)
             return
-        state.themes = state.session.themes.list(state.outputName, state.kind) || []
-        state.defaults = state.session.themes.categoryDefaults(state.outputName) || {}
+        state.themes = state.show.themes.list(state.outputName, state.kind) || []
+        state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
         if (state.selectedId) {
             let found = false
             for (let i = 0; i < state.themes.length; ++i) {
@@ -283,7 +287,7 @@ QtObject {
     }
 
     function createNew() {
-        const created = state.session.themes.create(state.outputName, state.kind, qsTr("Untitled"))
+        const created = state.show.themes.create(state.outputName, state.kind, qsTr("Untitled"))
         if (created && created.error) {
             state.errorText = created.error
             return
@@ -296,7 +300,7 @@ QtObject {
     function duplicateSelected() {
         if (!state.selectedId)
             return
-        const created = state.session.themes.create(
+        const created = state.show.themes.create(
                     state.outputName, state.kind, "", {}, "", state.selectedId)
         if (created && created.error) {
             state.errorText = created.error
@@ -315,7 +319,7 @@ QtObject {
     }
 
     function confirmDeleteTheme() {
-        const err = state.session.themes.remove(state.outputName, state.kind, state.selectedId)
+        const err = state.show.themes.remove(state.outputName, state.kind, state.selectedId)
         if (err.length) {
             state.errorText = err
             return
@@ -327,13 +331,13 @@ QtObject {
     function setDefault(cat, field) {
         if (!state.selectedId)
             return
-        const err = state.session.themes.setDefault(
+        const err = state.show.themes.setDefault(
                     state.outputName, cat, field, state.selectedId)
         if (err.length) {
             state.errorText = err
             return
         }
-        state.defaults = state.session.themes.categoryDefaults(state.outputName) || {}
+        state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
         state.closeGalleryMenus()
     }
 
@@ -344,7 +348,7 @@ QtObject {
         state.selectedId = tid
         state.closeGalleryMenus()
         state.errorText = ""
-        if (!state.session.slideEdit.openTheme(state.outputName, state.kind, tid))
+        if (!state.session.slideEdit.openTheme(state.show.themes, state.outputName, state.kind, tid))
             state.errorText = qsTr("Could not open the theme")
     }
 

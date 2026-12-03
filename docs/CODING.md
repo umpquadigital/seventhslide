@@ -18,6 +18,7 @@ src/
   stream/       # live streams sent over the network: SRT with FFmpeg (seventhslide_stream)
   link/         # sync connections between SeventhSlide computers, over TLS (seventhslide_link)
   server/       # `seventhslide --server`: holds synced libraries for computers that are not on at the same time (seventhslide_server)
+  signage/      # `seventhslide --signage`: a signage machine, its sync and its own screens (seventhslide_signage)
   app/          # Qt application, SessionFacade, list models (seventhslide)
   ui/           # QML operator UI
   tools/        # layout_dump, render_smoke, render_song CLIs
@@ -99,6 +100,16 @@ this in CI, so if you change the list, change it there and here together.
     theme designer's preview frame and the Freeform snapshot of a build.
 12. `session`: the live command API (stacks, the player, and frames per
     output).
+13. `signage`: signage programs, as a show of their own: a program made
+    new or duplicated, and the copy of a library item an entry plays
+    (`copy_for_program`). The program itself is a model value
+    (`model::SignageProgram`), so the repositories in `db` read and write it.
+    How an entry plays (`schedule.hpp`: its pace, speeds and times, and the
+    data its row plays with) and what it needs here (`needs.hpp`); the
+    playback rules (`plan.hpp`), pure, on instants; and the `Runner`
+    (`runner.hpp`), which carries the plan out on a show's session, its
+    steps timed by the show's advance clock (`IStepTimer`). Its clock is an
+    argument, so a test runs a week of schedule at once.
 
 Nothing in `src/core` may depend on `src/devsupport`; `tools/core_layers.py`
 checks this as well.
@@ -111,6 +122,8 @@ Only these parts of core use Qt:
 - `sync`, which is built on `db` and Qt Core
 - the two `layout/qt_*` adapters
 - `platform/computer_name`, which uses Qt Core's `QSysInfo`
+- `platform/quit_on_signals`, which ends Qt Core's event loop when the
+  system asks the program to stop
 
 Only `crypto` includes OpenSSL.
 
@@ -361,14 +374,21 @@ and PipeWire provides microphones in builds where CMake found it. `render`,
 - `AudioEngine` is the clock. It runs on the Listen device's callback, with a
   timer standing in when there is no device. Tests run it on miniaudio's null
   device or on the timer, and make no sound.
+- One mixer is one show's. The engine's own mixer is the show on this
+  computer's outputs; another show's (`Mixer::Feeds::ListenOnly`) keeps no
+  sink, and the engine runs it on the same clock while it is added
+  (`add_mixer`), summing every show's Listen before it clips.
 - Every sink runs on its own clock, so it takes the mix through a
   `DriftBuffer` and keeps its place in the mixer with a `MixerLink`. A sink
   must leave the mixer before it releases the memory that `push` writes to.
 - A video's picture follows its sound (`app/video_with_sound.hpp`).
 
-In the app, `MixerController` (`session.mixer`) owns the engine. After every
-change it passes the engine the current stacks and outputs (`sync`), and it
-stores each library's levels on this computer (`library::AudioMixStore`).
+In the app, `SessionFacade` owns the engine, and each show's `MixerController`
+(`show.mixer`) its strips. After every change it passes the show's mixer the
+current stacks and outputs (`sync`), and keeps the show's levels where its
+setup keeps them (`IShowSetup::mix`): the library's on this computer
+(`library::AudioMixStore`), a signage program's levels and mutes in the
+program, and its Listen on this computer.
 
 ## Stream (`src/stream`)
 
@@ -392,39 +412,128 @@ it can be tested headless. `render` links it.
 
 ### SessionFacade and the controllers
 
-`SessionFacade` is the composition root and the QML entry point. The area
-controllers (`session.library`, `session.themes`, ...) do not know about the
-facade. They know about each other only where `tools/controller_deps.py`
-(which CI runs) allows it.
+`SessionFacade` is the composition root and the QML entry point. It owns the
+library context and the shows that play from it:
 
-- Controllers borrow shared state by reference: `session::Session`,
-  `OpenLibrary` (the open library's database, settings, media folder and the
-  registry) and `PreviewResources` (fonts, measurer, image cache and theme
-  revision).
+- **The library context.** `OpenLibrary` (the open library's database,
+  settings, media folder, the registry and this computer's own stores), the
+  library tabs (`session.library`, `session.media`, ...), the slide editor,
+  the tools, the registry, profiles and sync.
+- **`PreviewResources`** (fonts, measurer, image cache and theme revision)
+  and **`LibraryResources`**, the library's `IShowResources`
+  (`show_resources.hpp`): what every show draws and plays with, which is no
+  show's own.
+- **The shows.** A show is one session with its own outputs, stacks, themes
+  and rundown. The library show plays the library's services on this
+  computer's outputs. While one is open, a second show runs beside it,
+  previewed only and heard on Listen only (`open_show`, `close_show`): a
+  signage program (`openProgram`, `closeProgram`). Either is shown
+  (`shownShow`); the library's plays on behind a program's.
+- **Signage programs** (`session.programs`, `ProgramsController`): the
+  library's programs as Configure Programs lists and edits them. A program
+  open as a show is set up by `SignageSetup` (`signage_setup.hpp`), over
+  `db::SignageRepository`. Its rundown is its schedule, whose rows are its
+  entries (`SignageEntryRows`), and its console makes and holds a
+  `ScheduleController` (`show.schedule`, `ShowConsole::open_schedule`),
+  telling it what happens in the show: each entry's stack, speed and times,
+  what the schedule says of each, Run schedule, and the Freeform editor over
+  an entry's copy. Times are read in the program's time zone
+  (`signage_time.hpp`).
+
+Each show is a `ShowEngine` worked through a `ShowConsole`:
+
+- `ShowEngine` (`show_engine.hpp`) owns the `session::Session` and what
+  follows what is live on it: `PlaybackController`, `WebSources`,
+  `LiveSources`, the show's Audio Mixer strips (`MixerController`), its
+  stacks' auto-advance (`AdvanceTimer`), and the present pass to its output
+  host. It needs no operator.
+- `ShowConsole` (`show_console.hpp`) is what QML binds a show's panels to:
+  `live`, `stacks`, `rundown`, `themes`, `outputs`, `outputSettings`,
+  `destinations`, `outputPreviews`, `mixer`, and the Controller's two
+  `SideView`s. `after_mutation` is what follows any change within the show,
+  and `run_in_view` runs the web remote's commands against its own stack
+  tab.
+
+The process has one `audio::AudioEngine`. The library show plays on its own
+mixer, whose outputs feed their destinations. Another show's mixer is
+`Mixer::Feeds::ListenOnly` and its output host `OutputWindowHost::Kind::
+PreviewOnly`, so nothing of it reaches a screen, a device or a sound output.
+
+The area controllers do not know about the facade or the console. They know
+about each other only where `tools/controller_deps.py` (which CI runs) allows
+it.
+
+- Controllers borrow shared state by reference: a show's `session::Session`,
+  `OpenLibrary` and `PreviewResources`. What a show's engine plays from (its
+  media folder, the web and live source factories) it reaches through
+  `IShowResources`, never through `OpenLibrary`. A console's controllers,
+  which only an operator's computer has, may reach `OpenLibrary` for this
+  computer's stores and the folder themes keep their pictures in.
+- A show's setup is reached through `IShowSetup` (`show_setup.hpp`): its
+  outputs and stacks are read and kept through it, its theme priority read,
+  its Audio Mixer kept, and its `store_key` names what this computer's
+  stores keep its destinations, outputs off and Preview stacks under. It
+  names a new output's id, and says whether its stacks each have a Loop and
+  whether its rows hear the library's audio files' fades. `LibrarySetup` is
+  the library's, `SignageSetup` a program's. The controllers that edit a
+  show's outputs, themes and stacks (`ThemeController`,
+  `OutputSettingsController`, `StackController`) go through it, never
+  through the library's tables or settings.
+- A rundown's rows are read and kept through `IRundownRows`
+  (`rundown_rows.hpp`), which also says what the rundown is called and what
+  it sets for every row (`header`). `ServiceRows` is a service's, which
+  `LibraryController::service_rows` makes for the rundown that opens it;
+  `SignageEntryRows` a program's schedule, whose rows are entries: no
+  dividers and no Also play.
 - Controllers announce changes with signals (`liveChanged`, `outputsEdited`,
-  ...). `SessionFacade::wire_controllers` is the one place that decides what
-  happens in response.
-- The library tabs add to the open service through `IRundown`
-  (`rundown.hpp`), which `LibraryController` implements. They know nothing
-  else about the service.
+  ...). A show's `ShowConsole` decides what follows within the show;
+  `SessionFacade::wire_controllers` is the one place that decides what
+  follows across the library and its shows.
+- The library tabs touch no show and hold no writable `session::Session`
+  (the Freeform library reads the library show's outputs). Each makes
+  what a row or a live item of its content carries; a show's
+  `RundownController` (`show.rundown`) adds the rows and its
+  `LiveController` (`show.live`) plays them (`LibraryTabs`). What changes in
+  the library that a show plays, or holds a copy of, the tab announces
+  (`serviceChanged`, `audioFileFadesChanged`, `documentSaved`, ...), and
+  `wire_controllers` passes it to every show that holds it.
+- "Something is live" means two things. Sync waits while the library show
+  has anything live (`SessionFacade::anything_live`), because that pause
+  protects a running service. Fonts reload only while no show has anything
+  live, because fonts are registered for the whole process.
 - Where a controller needs an answer from the application, an interface
-  stands in: `ILibrarySwitcher` (open another library) and
-  `IFreeformDocumentStore` (the Freeform editor's documents, faked in tests).
+  stands in: `ILibrarySwitcher` (open another library),
+  `IFreeformDocumentStore` (the Freeform editor's documents: the library's
+  items, or a schedule's entries; faked in tests),
+  `IShowSetup` (a show's setup; `MemoryShowSetup` in tests) and
+  `IShowResources` (what a show plays from).
 - A few controllers hold another controller because of what they are. The
   list of which ones, and why, is `ALLOWED` in `tools/controller_deps.py`.
-  Add any new one there, with the reason.
+  Add any new one there, with the reason. `SessionFacade`, `ShowEngine` and
+  `ShowConsole` make the controllers, and are not checked.
 
 ### Live output
 
-`LiveController` (`session.live`) owns what goes live: the play commands, the
-service selection, and the outputs' blank and freeze.
+A show's `LiveController` (`show.live`) owns what goes live: every play
+command, the service selection, and the outputs' blank and freeze. The
+rundown's rows, and every edit of them, are its `RundownController`'s
+(`show.rundown`).
 
 What one well of the Controller shows of one side of the focused stack is a
-`SideView`: `session.program`, and `session.preview` for a stack with Preview
-on. The facade wires both in the same way (`wire_side`), and the items that
+`SideView`: `show.program`, and `show.preview` for a stack with Preview on.
+The console wires both in the same way (`wire_side`), and the items that
 draw a side take the view they draw.
 
-The take belongs to `StackController` (`session.stacks`).
+The take belongs to `StackController` (`show.stacks`).
+
+Auto-advance has one timing path. Core's `session::AdvanceClock` keeps when
+each advancing stack next steps, a slide's time counted from the end of its
+transition, on a clock its driver reads: tests run hours of it at once. The
+engine's `AdvanceTimer` wakes it at the soonest deadline. `StackController`
+tells the timer of new settings and of takes, and follows its steps. Each
+stack keeps the row of the open service it shows
+(`Session::service_item_index_on`), so stacks running through one service
+go on from their own rows.
 
 ### Library tabs and search
 
@@ -488,6 +597,10 @@ release on each channel that is newer than the running version. When the
 newest on the chosen channel is not signed, the check says so and offers
 nothing from it.
 
+`SignedReleaseFetch` fetches a release's checksums and their signature and
+checks them, for the app and for a signage machine, which also uses
+`VerifiedDownload` (below).
+
 A packaged build knows which file of each release is its own
 (`package_file()`, from `SEVENTHSLIDE_PACKAGE_FILE`). The updater downloads
 that file (`VerifiedDownload`) and keeps it only if its SHA-256 is the one the
@@ -517,6 +630,42 @@ What the signature does not cover:
   signed one or none.
 
 The packages themselves are not code-signed for Windows or macOS.
+
+A signage machine updates itself, with nobody there (`machine::MachineUpdater`,
+`src/signage`):
+
+- It updates to the newest version an editor of its library runs that it hears
+  on its own network (`update/update_target.hpp`), as each connection opens,
+  whatever protocol that editor speaks. It never goes past it and never back.
+  An editor's Install names a version, taken only from its own network and
+  only up to the newest its editors run.
+- A check fetches the target's signed checksums. One is made as an editor is
+  heard to run another version, once a day, and when an editor asks. What it
+  found is fetched and installed by itself, or, where `UpdateSettings` turn
+  that off, waits for Install.
+  Its status says the version and how that stands; the app reads the notes of
+  that release from GitHub itself (`ReleaseNotes`, `session.releaseNotes`).
+- It fetches that release by its version, from GitHub and no other computer,
+  with the one it runs beside it. A version that is not a published release,
+  signed, is left alone for the next newest.
+- It installs at once, or within its update hours (`update/update_settings.hpp`),
+  and never while a program is arriving.
+- How it installs is behind `IUpdateInstaller`. Linux has one
+  (`unattended_install.hpp`): it stages both packages with their signed
+  checksums (`update/staged_update.hpp`) and starts a system service, which
+  runs `seventhslide --install-update` as root. That takes nothing staged at
+  its word: it checks the signature for that version, that it is newer than
+  itself, and the package against its digest on a copy (the app's own helper).
+  A polkit rule lets the machine's user start that service, and none other but
+  the one that says an update has run long enough. macOS and Windows have
+  none, so a machine there says it must be updated by hand.
+- The version replaced is kept until the new one has run ten minutes.
+  `signage-trial`, run as root before each start, puts it back after three
+  starts that did not. Going back is the script's alone, as it is what is
+  there when the program is not.
+- Installed, the program ends and its service starts the new one. A copy the
+  program started itself would lose the service's compositor with it
+  (`kept_running`).
 
 ### Export and import
 
@@ -563,12 +712,37 @@ QML receives the session and the web remote as required properties of
 loads. Sync arrives as the `sync` property, which is null when sync is off and
 in most UI tests. Do not add context properties.
 
-A C++ item that draws from the session derives from `SessionBoundItem`, or
-from `SessionBoundPaintedItem` if it paints with QPainter
-(`session_bound_item.hpp`). Its `session` property is a typed
-`SessionFacade`, so qmllint checks what is bound to it. The item connects to
-whatever it follows in the session in `connect_session`, and the base class
-drops those connections when the session changes.
+A show reaches QML as a `ShowConsole`: `session.libraryShow`, and
+`session.shownShow`, the show the operator works. `Main.qml` passes the
+shown show to the panels that work a show (the Controller, the Service and
+Library panels, Outputs, the Audio Mixer), each as a
+`required property ShowConsole show`, and to the dialogs that edit outputs
+and stacks (Settings' Outputs and Stacks pages, the Output window, which
+closes when another show is shown). It passes the library show to the app
+bar's Live switch and to global Blank and Freeze, so they always act on this
+computer's screens. The theme designer takes the show whose theme is open
+(`session.designedShow`): `slideEdit.openTheme` names its show's themes, and
+a Freeform item is the library show's. The song editor takes the show whose
+rundown row it edits, kept from when it opened, or the library show for a
+song in the library. A dialog about services (Service Settings, Configure
+Programs' Services page) takes the library show itself, since services open
+only there; while a program is shown, the Service panel's picker opens
+Configure Programs on its Signage page.
+
+A C++ item that draws a show (the live pictures in the Controller's wells,
+the output cards' previews) derives from `ShowBoundItem`
+(`show_bound_item.hpp`). Its `show` property is a typed `ShowConsole`. An
+item that draws from the library context (the editor stage's painted shapes,
+pictures and text, the Live tab's thumbnails) derives from
+`SessionBoundItem`, or from `SessionBoundPaintedItem` if it paints with
+QPainter (`session_bound_item.hpp`), and takes a typed `session`. Either way
+qmllint checks what is bound to it. The item connects to whatever it follows
+in `connect_show` or `connect_session`, and the base class drops those
+connections when what it holds changes.
+
+An image provider URL that draws from a show names it with `show=` and the
+show's `id` (`library` for the library show). The provider asks that show,
+and draws nothing for one that has closed.
 
 ### Sync in the app
 
@@ -585,6 +759,18 @@ library, each on its own thread with its own database connection.
   a library opens, before anything is written to it.
 - When the controller refuses a write, `report_entry_error` words the
   refusal.
+- The Signage page's machines (`SignageMachinesController`) read the member
+  list and the machines found on this network from the controller
+  (`SignageMachinesController::set_network`), which refreshes them on
+  `SyncNode::machines_changed`. A machine's destinations and sources are kept
+  in the library, never in this computer's destinations. Whether each machine
+  is up to date is worked out again when the open library changes: an edit
+  here, a sync turn, a media file come (`library_changed`).
+- A program goes to a signage machine as an edition
+  (`signage/edition.hpp`) made from this computer's library as it stands,
+  its files' digests worked out off the window's thread from the hashes the
+  sync keeps (`sync::PieceHashes`); `SyncNode::send` sends it. Run
+  schedule and a signage machine play a schedule with one `SchedulePlayer`.
 
 ## UI (`src/ui`)
 
@@ -924,7 +1110,9 @@ Network. It never uses Qt Quick and never links `src/app`.
   `sync_settings.json`), and each adds only what is its own. Every sync
   setting or action exists in both, or the code says why it does not.
 - Whether syncing may happen now is decided in one place,
-  `SyncNode::follow_pause`.
+  `SyncNode::follow_pause`. What a pause holds over a connection is decided
+  in one place too, `Peer::halt`: the shared log, and a signage machine's
+  editions, move whatever it says.
 - A computer writes in each library under a machine id of its own there,
   made new each time it founds or joins the library, or moves to a new one
   there (`SyncNode::refresh`), so nothing it writes can take a number it
@@ -942,6 +1130,49 @@ Network. It never uses Qt Quick and never links `src/app`.
   to keep a copy of the library first (never by itself while something is
   live); the server always keeps one. Edits made between the copy and taking
   the library are in neither.
+- **The opening of a connection never changes.** From link protocol 13, the
+  `hello` says `app` (the SeventhSlide version) and one `update_now` may
+  follow it. Both keep their fields and meaning in every later protocol
+  version, and each end reads them before it compares protocol versions, so
+  a computer left behind still learns what the other runs, and may be told
+  to update. A new protocol adds to what comes after them.
+- What a computer may do in a library is asked of its role by name
+  (`sync::holds_library`, `edits`, `writes_snapshots`, `may_hold_admin_key`,
+  `may_send_to_signage`, `role_may_change`), never by comparing roles, so a
+  role added later is weighed everywhere one is. Over a connection where
+  either end is a signage machine, only the member list moves
+  (`Peer::list_only`), and the newest Send for the machine, which any
+  computer that holds the library hands on (`Peer::offer_send`).
+- A signage machine says what it has and plays (`signage_status`) to every
+  computer of its library it is connected to, sealed with its key and
+  numbered, so each passes the newest on to the others that hold the library.
+  An editor that hears one writes the hardware it names to the library's
+  `signage_machines` (`LibrarySync::record_machine`). The machine's `SyncNode`
+  runs in signage mode: it keeps its library's member list alone and writes
+  nothing else.
+- An editor sends a signage machine a program as an edition by writing a Send
+  to the library (`SyncNode::send`). Any computer that holds the library
+  hands the machine its newest Send, and the machine fetches the parts and
+  files it lacks from them, parts as a snapshot's are and files as media is,
+  keeps them by digest (`EditionsIn`), and says in its status what it plays. A
+  transfer cut off goes on from where it stopped on the next connection.
+- How a machine's updates are set (`update_settings`), and to check for one
+  (`check_updates`), come from an editor connected to it; what a machine of
+  another protocol runs comes from the opening of its connection alone
+  (`SyncNode::hear_other_protocol`).
+- Automatic sending (`AutoSender`) is every editor's node's, for the programs
+  it is on for (`signage_programs.auto_send`) and the machines that play them,
+  whether the library is open or not: it makes an edition on the library's
+  own thread (`LibrarySync::make_edition`) a moment after an edit made here
+  settles, and longer after a change from elsewhere, so the computer a change
+  is made on sends it and the others stand in for it (`AutoSender::Waits`). It
+  sends it only when the machine plays another, and nothing before this
+  computer has caught up with the computers that hold the library
+  (`Link::caught_up`). It has caught up no longer once none of them is
+  connected (`AutoSender::connections_changed`). It sends each version once
+  (`last_`), and not again one it found sent already.
+- A process's commands reach it over a local socket in its data folder
+  (`LocalControl`, `ask_local`): the server's and a signage machine's.
 - Each library's shared log (`sync/shared_log.hpp`) holds the Collaboration
   window's messages and a note of each change file sent
   (`sync/change_notes.hpp`). The log changes nothing in the library, so it
@@ -989,6 +1220,35 @@ logging categories are available:
   by key.
 - Settings go through `ask_settings` (`settings_edit.hpp`), and
   `data_folder.hpp` decides which folder is the server's.
+
+## Signage machine (`src/signage`)
+
+`seventhslide --signage` runs SeventhSlide as a signage
+machine. `main` hands control to `machine::run` before any of the interface
+exists, as it does to the server.
+
+- `machine::Machine` is the machine without its screens: its data folder, its
+  `link::SyncNode` in signage mode, the library it is linked to, its name, its
+  PIN and its status. It is tested over real connections.
+- `HardwareWatch` gathers what the machine has: its screens, sound outputs,
+  capture and DeckLink devices, and the NDI sources it sees.
+- Its screens are the `SeventhSlide.Signage` QML module (`src/signage/qml`):
+  joining, black, and the status screen behind its PIN.
+  `MachineController` is all the QML touches.
+- `MachineUpdater` keeps it at the version its editors run, and
+  `unattended_install.hpp` installs that on Linux (see "Updates").
+  `docs/SIGNAGE_MACHINE.md` is how a computer is set up as one; what the
+  packages install for it is in `packaging/linux/signage`.
+- The commands (`join`, `status`, `leave`, `quit`) are clients of the running
+  machine over its control socket, as the server's are.
+- What it plays (`Player`, behind `IPlayer`) is one `app::ShowEngine` set up
+  from the edition alone (read-only), its schedule played by
+  `app::SchedulePlayer` as Run schedule plays it, its files laid out under
+  the edition's own folder by their names in the library (hard links to the
+  folder by digest).
+- It uses the app's library (`seventhslide_applib`) only for what it plays and
+  draws with: the show engine, the schedule player, its live inputs and its
+  icons. It never uses `SessionFacade`, `ShowConsole` or a controller.
 
 ## Dev support (`src/devsupport`)
 

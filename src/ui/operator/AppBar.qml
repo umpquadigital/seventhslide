@@ -9,15 +9,17 @@ import SeventhSlide
 // Sync), Live (on, the enabled destinations send; off, only those that
 // ignore it), how many fonts the library is missing (opens Settings › Fonts),
 // a ring while media imports, exports, converts or downloads (opens the list
-// of them), then Layout ▾ (Edit Mode, which panels show, Reset
-// Layout), Collaboration (while the open library syncs, a dot on its icon for
-// a message not read yet), Update available (while a newer SeventhSlide is
-// out; opens Settings › Updates & Tools) and Settings.
+// of them); then Layout ▾ (Edit Mode, which panels show, Reset Layout),
+// Collaboration (while the open library syncs, a dot on its icon for a
+// message not read yet), Update available (while a newer SeventhSlide is out;
+// opens Settings › Updates & Tools) and Settings.
 // An output's state is its card's coloured border, not here.
 Rectangle {
     id: bar
 
     required property SessionFacade session
+    /// The library show: the Live switch is its outputs'.
+    required property ShowConsole libraryShow
     required property DockLayout layout
     /// This computer's sync; null when it is off.
     property SyncController sync: null
@@ -222,14 +224,14 @@ Rectangle {
     BarButton {
         id: liveButton
         objectName: "liveButton"
-        readonly property bool liveOn: !!bar.session && bar.session.destinations.liveOn
+        readonly property bool liveOn: !!bar.libraryShow && bar.libraryShow.destinations.liveOn
         anchors.left: syncButton.visible ? syncButton.right : libraryButton.right
         anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 1
         enabled: !!bar.session && bar.session.ready
         onClicked: {
-            const destinations = bar.session.destinations
+            const destinations = bar.libraryShow.destinations
             if (!liveButton.liveOn)
                 destinations.setLiveOn(true)
             else if (destinations.liveOffStops())
@@ -260,7 +262,7 @@ Rectangle {
         objectName: "liveOffConfirm"
         title: qsTr("Turn Live off?")
         acceptLabel: qsTr("Turn Off")
-        onAccepted: bar.session.destinations.setLiveOn(false)
+        onAccepted: bar.libraryShow.destinations.setLiveOn(false)
     }
 
     // Text showing in something other than its font. Opens Settings › Fonts,

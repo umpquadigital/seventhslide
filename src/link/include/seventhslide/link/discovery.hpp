@@ -39,12 +39,17 @@ namespace seventhslide::link {
 
 inline constexpr quint16 k_discovery_port = 8766;
 inline constexpr int k_announce_interval_ms = 30000;
+/// How many signage machines waiting to be paired are kept track of.
+inline constexpr std::size_t k_most_pairable = 32;
 
 struct Announcement {
     /// The key's fingerprint: 64 lower-case hex digits.
     std::string fingerprint;
     /// Where it takes connections.
     quint16 port = 0;
+    /// It is a signage machine linked to no library, waiting to be paired
+    /// (``signage/pairing.hpp``). Said only when true.
+    bool pairs = false;
 
     friend bool operator==(const Announcement&, const Announcement&) = default;
 };
@@ -90,15 +95,30 @@ public:
     /// (``k_most_heard`` at most).
     [[nodiscard]] std::size_t heard_count() const { return last_heard_.size(); }
 
+    /// Say ``pairs`` from now on: this computer, a signage machine, waits to
+    /// be paired. Said at once.
+    void set_pairs(bool pairs);
+    /// A signage machine heard waiting to be paired.
+    struct Pairable {
+        std::string fingerprint;
+        QHostAddress address;
+        quint16 port = 0;
+    };
+    /// Those heard saying ``pairs`` lately (``k_most_pairable`` at most).
+    [[nodiscard]] std::vector<Pairable> pairable() const;
+
 signals:
     /// A SeventhSlide with the key ``fingerprint`` takes connections at
     /// ``address:port``.
     void heard(const std::string& fingerprint, const QHostAddress& address, quint16 port);
+    /// A signage machine began or ceased to wait to be paired (``pairable``).
+    void pairable_changed();
 
 private:
     void read();
-    /// Forget the computers not heard lately; and, for room for one more,
-    /// those heard longest ago.
+    /// Forget the computers not heard lately, and the machines not heard
+    /// waiting to be paired; and, for room for one more, those heard longest
+    /// ago.
     void forget_unheard(std::size_t room = 0);
     [[nodiscard]] std::vector<std::pair<QHostAddress, quint16>> targets() const;
 
@@ -112,6 +132,12 @@ private:
     /// only those heard lately.
     std::map<std::string, QElapsedTimer> last_heard_;
     QElapsedTimer last_answer_;
+    bool pairs_ = false;
+    struct HeardPairing {
+        Pairable machine;
+        QElapsedTimer heard;
+    };
+    std::map<std::string, HeardPairing> pairable_;
 };
 
 }  // namespace seventhslide::link

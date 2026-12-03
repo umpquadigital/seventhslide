@@ -2,8 +2,6 @@
 
 #include "entry_error.hpp"
 #include "refusals.hpp"
-#include "rundown.hpp"
-#include "send_target.hpp"
 #include "media_thumb_cache.hpp"
 #include "open_library.hpp"
 #include "qvariant_json.hpp"
@@ -40,11 +38,8 @@ QVariantMap refused(const QString& why)
 
 } // namespace
 
-WebLibraryController::WebLibraryController(session::Session& session, IRundown& rundown,
-                                           const OpenLibrary& library, QObject* parent)
+WebLibraryController::WebLibraryController(const OpenLibrary& library, QObject* parent)
     : FolderLibrary(parent)
-    , session_(session)
-    , rundown_(rundown)
     , library_(library)
     , thumbs_([this]() -> std::filesystem::path {
         const auto& root = library_.media_root();
@@ -190,60 +185,28 @@ try {
     return refused(app::report_entry_error(__func__, ex));
 }
 
-bool WebLibraryController::playPage(qint64 page_id, bool live, const QString& stack_id)
-try {
-    const auto stack = send_target(session_, stack_id);
-    if (!stack || !repo_ || page_id < 0) {
-        return false;
-    }
-    const auto page = repo_->get_item(page_id);
-    if (!page) {
-        return false;
-    }
-    session::LiveMediaContent media;
-    media.kind = model::ContentKind::Web;
-    media.data = model::web_item_data(*page);
-    session_.play_media(std::move(media), *stack,
-                        live ? session::Land::Live : session::Land::Cue);
-    emit liveChanged(true);
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool WebLibraryController::addPageToService(qint64 page_id, int at_index)
-try {
+std::optional<nlohmann::json> WebLibraryController::item_data(qint64 page_id) const
+{
     if (!repo_ || page_id < 0) {
-        return false;
+        return std::nullopt;
     }
     const auto page = repo_->get_item(page_id);
     if (!page) {
-        return false;
+        return std::nullopt;
     }
-    return rundown_.append_service_item(model::k_item_type_web, model::web_item_data(*page),
-                                        std::nullopt, optional_index(at_index));
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
+    return model::web_item_data(*page);
 }
 
-bool WebLibraryController::addFolderToService(qint64 folder_id, int at_index)
-try {
-    if (!repo_ || folder_id < 0) {
-        return false;
-    }
+std::vector<nlohmann::json> WebLibraryController::folder_items_data(qint64 folder_id) const
+{
     std::vector<nlohmann::json> items;
+    if (!repo_ || folder_id < 0) {
+        return items;
+    }
     for (const auto& page : repo_->list_items_in_folder(folder_id)) {
         items.push_back(model::web_item_data(page));
     }
-    if (items.empty()) {
-        return false;
-    }
-    return rundown_.append_service_items(model::k_item_type_web, items, optional_index(at_index));
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
+    return items;
 }
 
 qint64 WebLibraryController::duplicateItem(qint64 page_id)

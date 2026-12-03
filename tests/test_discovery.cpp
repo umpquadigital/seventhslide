@@ -117,12 +117,17 @@ void drop_all(std::initializer_list<Computer*> computers)
 
 }  // namespace
 
-TEST_CASE("An announcement says only a key's fingerprint and a port", "[discovery]")
+TEST_CASE("An announcement says only a key's fingerprint and a port, and whether it waits to be paired",
+          "[discovery]")
 {
     const Announcement a{std::string(64, 'a'), 8766};
     CHECK(seventhslide::link::read_announcement(seventhslide::link::encode_announcement(a)) == a);
     const auto bytes = seventhslide::link::encode_announcement(a).toStdString();
     CHECK(bytes.find("library") == std::string::npos);
+    CHECK(bytes.find("pairs") == std::string::npos);
+    // A signage machine linked to no library: that, and nothing more.
+    const Announcement waiting{std::string(64, 'a'), 8766, true};
+    CHECK(seventhslide::link::read_announcement(seventhslide::link::encode_announcement(waiting)) == waiting);
 
     using seventhslide::link::read_announcement;
     CHECK_FALSE(read_announcement("hello"));

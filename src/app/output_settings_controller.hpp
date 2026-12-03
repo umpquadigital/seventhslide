@@ -2,15 +2,16 @@
 
 // Create, rename, resize, reorder, switch on and off, and delete outputs.
 //
-// The outputs are the session's; each command edits them in place, saves them
-// through the hook the application gives (set_save_outputs) and emits
-// outputsEdited, on which the application rebuilds. A deleted output's windows,
-// stored destinations and theme files go with it, once the outputs without it
-// are saved. Whether an output is
-// on is this computer's alone (library::DestinationStore). SessionFacade owns one
-// and exposes it as `session.outputSettings`.
+// The outputs are the session's; each command edits them in place, keeps them
+// as the show's through its setup (IShowSetup) and emits outputsEdited, on
+// which the application rebuilds. A deleted output's windows, stored
+// destinations and theme files go with it, once the outputs without it are
+// saved. Whether an output is on is this computer's alone
+// (library::DestinationStore, under the setup's key). A show's ShowConsole
+// owns one and exposes it as `show.outputSettings`.
 
 #include "open_library.hpp"
+#include "show_setup.hpp"
 
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/session/session.hpp>
@@ -38,16 +39,15 @@ class OutputSettingsController : public QObject {
     QML_ANONYMOUS
 
 public:
+    /// The outputs of ``session``, kept through ``setup``. ``library`` holds
+    /// this computer's stores and the media folder.
     OutputSettingsController(session::Session& session,
+                             IShowSetup& setup,
                              OpenLibrary& library,
                              QObject* parent = nullptr);
 
     /// The windows and sinks outputs paint to; null detaches (tests, headless).
     void set_output_host(render::OutputWindowHost* host) { windows_ = host; }
-    /// Saves the session's outputs, as they are now, to the open library;
-    /// throws when it cannot. Every edit saves through it before
-    /// ``outputsEdited``.
-    void set_save_outputs(std::function<void()> save) { save_outputs_ = std::move(save); }
 
     /// The General page's fields: {id, name, canvasWidth, canvasHeight,
     /// enabledStackIds, disabledContentTypes, exemptFromGlobalBlank, exemptFromGlobalFreeze, icon,
@@ -95,19 +95,20 @@ signals:
     void canvasFitted(const QString& message);
 
 private:
-    /// Carry what is laid out on ``outputs[index]`` onto its new canvas: its
-    /// themes, in ``outputs``, and the Freeform decks keyed to it, written in
-    /// the caller's transaction. The message for the operator, or empty when
-    /// nothing moved.
+    /// Carry what is laid out on ``outputs[index]`` onto its new canvas and
+    /// keep it with the outputs. The message for the operator, or empty when
+    /// nothing moved. Throws when they cannot be kept.
     [[nodiscard]] QString fit_to_canvas(std::vector<model::OutputConfig>& outputs,
                                         std::size_t index);
-    /// Save the outputs through ``save_outputs_``; throws when that fails.
+    /// Keep the session's outputs, as they are now, as the show's; throws
+    /// when they cannot be kept. Every edit saves through it before
+    /// ``outputsEdited``.
     void save_outputs() const;
 
     session::Session& session_;
+    IShowSetup& setup_;
     OpenLibrary& library_;
     render::OutputWindowHost* windows_ = nullptr;
-    std::function<void()> save_outputs_;
 };
 
 } // namespace seventhslide::app

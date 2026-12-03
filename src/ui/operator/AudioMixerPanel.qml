@@ -13,11 +13,11 @@ import SeventhSlide
 // frame and title are DockPanel's.
 Item {
     id: root
-    required property SessionFacade session
+    required property ShowConsole show
     /// A change the mixer refused.
     signal failed(string message)
 
-    readonly property MixerController mixer: root.session ? root.session.mixer : null
+    readonly property MixerController mixer: root.show ? root.show.mixer : null
     readonly property bool outputsTab: !!root.mixer && root.mixer.shownTab === "outputs"
 
     ColumnLayout {

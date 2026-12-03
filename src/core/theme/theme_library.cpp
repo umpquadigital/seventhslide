@@ -349,8 +349,15 @@ bool seed_default_themes(model::OutputConfig& oc)
 
 model::OutputConfig new_output(std::string_view name, const std::vector<model::OutputConfig>& existing)
 {
+    return new_output(name, existing, model::new_output_id());
+}
+
+model::OutputConfig new_output(std::string_view name,
+                               const std::vector<model::OutputConfig>& existing,
+                               std::string id)
+{
     model::OutputConfig oc;
-    oc.id = model::new_output_id();
+    oc.id = std::move(id);
     oc.name = model::unique_output_name(name, existing);
     oc.canvas_width = geom::k_reference_canvas.width;
     oc.canvas_height = geom::k_reference_canvas.height;

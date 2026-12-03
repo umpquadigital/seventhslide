@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
+#include <map>
 #include <utility>
 
 namespace seventhslide::db {
@@ -86,10 +88,32 @@ void note_font_names(const nlohmann::json& document, std::set<std::string>& out)
     }
 }
 
+/// What output ``document`` names: each of its themes apart
+/// (``theme(theme, list)``), then what it names outside them
+/// (``output(families)``).
+template <typename Theme, typename Output>
+void read_output_fonts(nlohmann::json document, const Theme& theme, const Output& output)
+{
+    for (const auto& list : model::k_output_theme_lists) {
+        const auto key = std::string(list.key);
+        const auto themes = document.find(key);
+        if (themes == document.end() || !themes->is_array()) {
+            continue;
+        }
+        for (const auto& each : *themes) {
+            if (each.is_object()) {
+                theme(each, list);
+            }
+        }
+        document.erase(key);
+    }
+    output(font_families_named_in(document));
+}
+
 /// Each thing in the library that can name a family, with the families it
 /// names: the outputs' themes, the outputs, profiles, songs, Freeform items,
-/// then service rows, each in the order the library lists it. What names none
-/// is passed over.
+/// service rows, then each signage program's, each in the order the library
+/// lists it. What names none is passed over.
 void for_each_naming(Database& db,
                      const std::function<void(const FontUse&, const std::set<std::string>&)>& take)
 {
@@ -115,24 +139,18 @@ void for_each_naming(Database& db,
             continue;
         }
         const auto output = json::str_or(document, "name");
-        for (const auto& list : model::k_output_theme_lists) {
-            const auto key = std::string(list.key);
-            const auto themes = document.find(key);
-            if (themes == document.end() || !themes->is_array()) {
-                continue;
-            }
-            for (const auto& theme : *themes) {
-                if (theme.is_object()) {
-                    give(FontUse{FontUse::Kind::Theme, json::str_or(theme, "name"), output,
-                                 json::str_or(theme, "id"), std::string(list.kind)},
-                         font_families_named_in(theme));
-                }
-            }
-            document.erase(key);
-        }
-        outputs_named.emplace_back(
-            FontUse{FontUse::Kind::Output, output, {}, json::str_or(document, "id"), {}},
-            font_families_named_in(document));
+        const auto id = json::str_or(document, "id");
+        read_output_fonts(
+            std::move(document),
+            [&](const nlohmann::json& theme, const model::OutputThemeList& list) {
+                give(FontUse{FontUse::Kind::Theme, json::str_or(theme, "name"), output,
+                             json::str_or(theme, "id"), std::string(list.kind)},
+                     font_families_named_in(theme));
+            },
+            [&](std::set<std::string> families) {
+                outputs_named.emplace_back(FontUse{FontUse::Kind::Output, output, {}, id, {}},
+                                           std::move(families));
+            });
     }
     for (const auto& [use, families] : outputs_named) {
         give(use, families);
@@ -198,6 +216,79 @@ void for_each_naming(Database& db,
         give(FontUse{FontUse::Kind::ServiceItem, item.title(), items.value(2).toString().toStdString(),
                      items.value(3).toString().toStdString(), item.item_type},
              families);
+    }
+
+    // A signage program's: its outputs' themes and outputs, then its entries,
+    // program by program.
+    struct Named {
+        FontUse use;
+        std::set<std::string> families;
+    };
+    std::map<std::int64_t, std::vector<Named>> by_program;
+    auto program_outputs = exec(db,
+                                QStringLiteral("SELECT o.data, p.name, p.id FROM signage_outputs o "
+                                               "JOIN signage_programs p ON p.id = o.program_id "
+                                               "WHERE o.data LIKE '%font%' "
+                                               "ORDER BY o.order_num, o.id"),
+                                {}, "read which fonts the programs' outputs name");
+    std::map<std::int64_t, std::vector<Named>> program_output_uses;
+    while (program_outputs.next()) {
+        auto document = parsed(program_outputs.value(0));
+        if (!document.is_object()) {
+            continue;
+        }
+        const auto program = program_outputs.value(1).toString().toStdString();
+        const auto program_id = program_outputs.value(2).toLongLong();
+        const auto id = std::to_string(program_id);
+        const auto output = json::str_or(document, "name");
+        read_output_fonts(
+            std::move(document),
+            [&](const nlohmann::json& theme, const model::OutputThemeList& /*list*/) {
+                by_program[program_id].push_back(
+                    {FontUse{FontUse::Kind::Program, json::str_or(theme, "name"), program, id, "theme"},
+                     font_families_named_in(theme)});
+            },
+            [&](std::set<std::string> families) {
+                program_output_uses[program_id].push_back(
+                    {FontUse{FontUse::Kind::Program, output, program, id, "output"},
+                     std::move(families)});
+            });
+    }
+    for (auto& [program_id, uses] : program_output_uses) {
+        auto& all = by_program[program_id];
+        std::ranges::move(uses, std::back_inserter(all));
+    }
+    auto entries = exec(db,
+                        QStringLiteral("SELECT e.data, e.item_type, p.name, p.id FROM signage_entries e "
+                                       "JOIN signage_programs p ON p.id = e.program_id "
+                                       "WHERE e.data LIKE '%font%' "
+                                       "ORDER BY e.order_num, e.uid"),
+                        {}, "read which fonts the programs' entries name");
+    while (entries.next()) {
+        auto document = parsed(entries.value(0));
+        if (document.is_discarded()) {
+            continue;
+        }
+        auto families = font_families_named_in(document);
+        model::ServiceItem item;
+        item.item_type = entries.value(1).toString().toStdString();
+        item.data = std::move(document);
+        const auto program_id = entries.value(3).toLongLong();
+        by_program[program_id].push_back(
+            {FontUse{FontUse::Kind::Program, item.title(), entries.value(2).toString().toStdString(),
+                     std::to_string(program_id), item.item_type},
+             std::move(families)});
+    }
+    auto programs = exec(db,
+                         QStringLiteral("SELECT id FROM signage_programs "
+                                        "ORDER BY sort_order, uid"),
+                         {}, "read the programs' order");
+    while (programs.next()) {
+        if (const auto it = by_program.find(programs.value(0).toLongLong()); it != by_program.end()) {
+            for (const auto& named : it->second) {
+                give(named.use, named.families);
+            }
+        }
     }
 }
 

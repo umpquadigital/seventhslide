@@ -24,7 +24,7 @@ ColumnLayout {
     /// The page the bar is for: another stack's, or another page live,
     /// drops what was typed for this one.
     readonly property string page: addressRow.well.ready
-                                   ? addressRow.well.session.stacks.focusedId + "\n"
+                                   ? addressRow.well.show.stacks.focusedId + "\n"
                                      + addressRow.well.view.webSource
                                    : ""
     /// Why the address typed was not gone to; empty once it is typed again.

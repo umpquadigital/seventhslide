@@ -3,13 +3,17 @@
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/schema.hpp"
+#include "seventhslide/db/signage_repository.hpp"
+#include "seventhslide/db/sync_bookkeeping.hpp"
 #include "seventhslide/db/sync_outbox.hpp"
 #include "seventhslide/db/sync_records.hpp"
+#include "seventhslide/json/parse.hpp"
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/error_text.hpp"
 #include "seventhslide/util/read_file.hpp"
 #include "seventhslide/link/admin.hpp"
+#include "seventhslide/signage/send.hpp"
 #include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/gate.hpp"
 #include "seventhslide/sync/housekeeping.hpp"
@@ -19,6 +23,7 @@
 #include "seventhslide/sync/snapshot.hpp"
 #include "seventhslide/sync/sync_engine.hpp"
 
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QLoggingCategory>
 
@@ -158,11 +163,11 @@ struct LibrarySync::Work {
             const auto list = sync::read_members(store, uid);
             eng.set_size_limit(list.size_limit);
             const auto* self = list.find(me.machine);
-            const bool viewer = self != nullptr && self->role != sync::Role::Editor;
-            eng.set_writes_snapshots(!viewer);
-            eng.set_holds_only(viewer && !self->has_edited);
+            const bool writes = self == nullptr || sync::writes_snapshots(self->role);
+            eng.set_writes_snapshots(writes);
+            eng.set_holds_only(self != nullptr && !sync::edits(self->role) && !self->has_edited);
             // Only an editor writes the snapshot that carries them.
-            eng.set_refused_by_others(viewer ? std::map<std::string, std::int64_t>{} : refused_by_others(list));
+            eng.set_refused_by_others(writes ? refused_by_others(list) : std::map<std::string, std::int64_t>{});
             eng.set_counts(counts(list));
         } catch (const std::exception&) {
             // The list says nothing yet: no limit, nothing to hold back, and no
@@ -299,6 +304,9 @@ struct LibrarySync::Work {
     {
         // What a crash left of a write here.
         store.remove_old_temps();
+        if (options.list_only) {
+            return {};  // the member list alone: no library to open
+        }
         try {
             auto opened = db::Database::open_file(library::database_file(root));
             db::ensure_schema(opened);
@@ -401,6 +409,9 @@ struct LibrarySync::Work {
     Outcome sync(bool may_join, bool may_catch_up, const std::map<std::string, sync::Progress>& heard)
     {
         Outcome out;
+        if (options.list_only) {
+            return out;  // nothing to apply or send: the list is the store's
+        }
         if (!engine) {
             out.problem = "The library's database is not open.";
             return out;
@@ -487,7 +498,9 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
       work_(std::make_unique<Work>(root_, uid_, std::move(me), options))
 {
     std::error_code ec;
-    std::filesystem::create_directories(media(), ec);
+    if (!options_.list_only) {
+        std::filesystem::create_directories(media(), ec);
+    }
     std::filesystem::create_directories(library::sync_root(root_), ec);
     load_progress();
 
@@ -532,7 +545,12 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
             auto* edits = new QTimer(context_);
             edits->setInterval(k_edit_check_ms);
             connect(edits, &QTimer::timeout, context_, [this, work] {
-                if (work->edit_settled()) {
+                const int before = work->data_version;
+                const bool settled = work->edit_settled();
+                if (work->data_version != before) {
+                    QMetaObject::invokeMethod(this, [this] { emit edited(); }, Qt::QueuedConnection);
+                }
+                if (settled) {
                     QMetaObject::invokeMethod(this, [this] { schedule_sync(); }, Qt::QueuedConnection);
                 }
             });
@@ -828,6 +846,7 @@ void LibrarySync::finish_sync(bool wrote, int files_applied, bool snapshot,
     if (!changed.empty()) {
         emit applied(changed);
     }
+    emit turn_ended(problem.empty());
     if (files_applied > 0 || snapshot || !problem.empty()) {
         emit synced(files_applied, snapshot, QString::fromStdString(problem));
     }
@@ -987,6 +1006,268 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
             done(out);
         }, Qt::QueuedConnection);
     }, Qt::QueuedConnection);
+}
+
+void LibrarySync::record_machine(model::SignageMachine machine)
+{
+    QMetaObject::invokeMethod(context_, [this, work = work_.get(), machine = std::move(machine)] {
+        if (!work->db) {
+            return;
+        }
+        try {
+            if (db::SignageRepository(*work->db).record_machine(machine)) {
+                QMetaObject::invokeMethod(this, [this] { schedule_sync(); }, Qt::QueuedConnection);
+            }
+        } catch (const std::exception& ex) {
+            qCWarning(lc_library_sync).noquote() << "What a signage machine has was not kept:" << ex.what();
+        }
+    }, Qt::QueuedConnection);
+}
+
+void LibrarySync::read_auto_send(std::function<void(std::set<std::string>)> done)
+{
+    QMetaObject::invokeMethod(context_, [this, work = work_.get(), done = std::move(done)] {
+        std::set<std::string> programs;
+        if (work->db) {
+            try {
+                programs = db::SignageRepository(*work->db).auto_send_programs();
+            } catch (const std::exception& ex) {
+                qCWarning(lc_library_sync).noquote() << "The programs sent by themselves could not be read:" << ex.what();
+            }
+        }
+        QMetaObject::invokeMethod(this, [done, programs = std::move(programs)] { done(programs); },
+                                  Qt::QueuedConnection);
+    }, Qt::QueuedConnection);
+}
+
+std::optional<sync::Members> LibrarySync::members() const
+{
+    try {
+        return sync::read_members(*store_, uid_);
+    } catch (const std::exception& ex) {
+        qCWarning(lc_library_sync).noquote() << "The library's member list could not be read:" << ex.what();
+        return std::nullopt;
+    }
+}
+
+void LibrarySync::make_edition(std::string program, std::string machine, std::function<void(MadeEdition)> done)
+{
+    QMetaObject::invokeMethod(
+        context_,
+        [this, work = work_.get(), program = std::move(program), machine = std::move(machine), done = std::move(done),
+         media = media(), pieces = pieces()]() mutable {
+            MadeEdition out;
+            if (!work->db) {
+                out.problem = "The library is not open on this computer.";
+            } else {
+                try {
+                    db::SignageRepository repo(*work->db);
+                    std::optional<std::int64_t> id;
+                    for (const auto& row : repo.list_programs()) {
+                        if (row.uid == program) {
+                            id = row.id;
+                        }
+                    }
+                    const auto content = id ? signage::read_edition_content(*work->db, *id, machine) : std::nullopt;
+                    if (content) {
+                        out.edition = std::make_shared<const signage::Edition>(
+                            signage::make_edition(*content, uid_, machine, signage::digests_in(media, pieces)));
+                    }
+                } catch (const std::exception& ex) {
+                    out.problem = ex.what();
+                }
+            }
+            QMetaObject::invokeMethod(
+                this, [done = std::move(done), out = std::move(out)] { done(out); }, Qt::QueuedConnection);
+        },
+        Qt::QueuedConnection);
+}
+
+namespace {
+
+/// ``what`` written to ``db``, library ``uid``'s, as ``me`` sends it
+/// (``LibrarySync::write_send``).
+void add_send(db::Database& db, const sync::Identity& me, const std::string& uid, const LibrarySync::NewSend& what)
+{
+    db::Transaction tx(db);
+    db::SignageRepository repo(db);
+    auto newest = repo.newest_send(what.machine, false);
+    if (!what.replaces.empty() && (!newest || newest->uid != what.replaces)) {
+        throw std::runtime_error("Another was sent in place of what the signage machine plays.");
+    }
+    // Dated by a clock that is wrong: it would be the newest until then.
+    const auto now = std::max<std::int64_t>(QDateTime::currentMSecsSinceEpoch(), what.machine_clock);
+    while (newest && (!signage::is_send_time(newest->sent_at) || signage::is_ahead(newest->sent_at, now))) {
+        repo.remove_send(newest->uid);
+        newest = repo.newest_send(what.machine, false);
+    }
+    signage::Send send;
+    send.uid = signage::new_send_uid();
+    send.library = uid;
+    send.machine = what.machine;
+    if (what.edition) {
+        send.program = what.program;
+        send.edition = what.edition->hash;
+    }
+    send.sender = me.machine;
+    send.sent_at = signage::send_time_now();
+    // Newer than any other, whatever this computer's clock says.
+    if (newest && newest->sent_at >= send.sent_at) {
+        send.sent_at = signage::send_time_after(newest->sent_at);
+    }
+    repo.add_send(signage::send_row(send, me.key, what.edition.get()));
+    const auto record = db::read_record(db, "signage_sends", send.uid);
+    if (record && record->dump().size() > db::k_largest_record) {
+        throw std::runtime_error("The program is too large to send to a signage machine.");
+    }
+    tx.commit();
+}
+
+}  // namespace
+
+void LibrarySync::write_send(NewSend what, std::function<void(std::string)> done)
+{
+    QMetaObject::invokeMethod(
+        context_,
+        [this, work = work_.get(), what = std::move(what), done = std::move(done)]() mutable {
+            std::string problem;
+            if (!work->db) {
+                problem = "The library is not open on this computer.";
+            } else {
+                try {
+                    add_send(*work->db, work->me, uid_, what);
+                } catch (const std::exception& ex) {
+                    qCWarning(lc_library_sync).noquote() << "A Send could not be kept:" << ex.what();
+                    problem = util::message_for_people(ex);
+                }
+            }
+            QMetaObject::invokeMethod(
+                this,
+                [this, problem = std::move(problem), done = std::move(done)] {
+                    if (problem.empty()) {
+                        schedule_sync();
+                        read_sends();
+                    }
+                    done(problem);
+                },
+                Qt::QueuedConnection);
+        },
+        Qt::QueuedConnection);
+}
+
+namespace {
+
+/// The edition ``row`` sends, of hash ``hash``; none where this version
+/// cannot read it.
+[[nodiscard]] std::shared_ptr<const signage::Edition> edition_of(const db::SignageSendRow& row, const std::string& hash)
+{
+    try {
+        auto edition = signage::edition_from_json(
+            json::parse_limited(row.edition, json::k_max_depth).value_or(nlohmann::json()));
+        if (edition.hash != hash) {
+            throw std::runtime_error("it is not the one its Send names");
+        }
+        return std::make_shared<const signage::Edition>(std::move(edition));
+    } catch (const std::exception& ex) {
+        qCWarning(lc_library_sync).noquote() << "A program sent to a signage machine could not be read:" << ex.what();
+        return nullptr;
+    }
+}
+
+}  // namespace
+
+void LibrarySync::read_sends()
+{
+    if (reading_sends_) {
+        read_sends_again_ = true;
+        return;
+    }
+    reading_sends_ = true;
+    QMetaObject::invokeMethod(
+        context_,
+        [this, work = work_.get(), known = sends_, media = media(), pieces = pieces()] {
+            // Each machine's newest Send as read now; none where it has none.
+            std::map<std::string, std::shared_ptr<const SentSend>> now;
+            bool read = false;
+            if (work->db) {
+                try {
+                    db::SignageRepository repo(*work->db);
+                    std::optional<signage::DigestOf> digests;
+                    for (const auto& [machine, row] : repo.newest_sends()) {
+                        try {
+                            auto sent = std::make_shared<SentSend>();
+                            if (const auto was = known.find(machine);
+                                was != known.end() && was->second->send.send.uid == row.uid) {
+                                // Read already: only the files this computer
+                                // has of it may differ.
+                                sent->send = was->second->send;
+                                sent->edition = was->second->edition;
+                            } else {
+                                const auto full = repo.newest_send(machine, true);
+                                if (!full || full->uid != row.uid) {
+                                    continue;  // another meanwhile: read next time
+                                }
+                                sent->send = signage::unseal_send(full->send);
+                                const auto& send = sent->send.send;
+                                if (send.uid != full->uid || send.machine != machine || send.library != uid_
+                                    || send.sent_at != full->sent_at || send.sender != full->sender) {
+                                    throw std::runtime_error("its row holds another Send");
+                                }
+                                if (!send.stop()) {
+                                    sent->edition = edition_of(*full, send.edition);
+                                }
+                            }
+                            if (sent->edition) {
+                                if (!digests) {
+                                    digests = signage::digests_in(media, pieces);
+                                }
+                                for (const auto& file : sent->edition->index.files) {
+                                    if (const auto here = (*digests)(file.path);
+                                        here && here->root == file.root && here->size == file.size) {
+                                        sent->files.insert(file.path);
+                                    }
+                                }
+                            }
+                            now.emplace(machine, std::move(sent));
+                        } catch (const std::exception& ex) {
+                            qCWarning(lc_library_sync).noquote() << "A Send in the library could not be read:" << ex.what();
+                        }
+                    }
+                    read = true;
+                } catch (const std::exception& ex) {
+                    qCWarning(lc_library_sync).noquote() << "The Sends could not be read:" << ex.what();
+                }
+            }
+            QMetaObject::invokeMethod(
+                this,
+                [this, now = std::move(now), read] {
+                    reading_sends_ = false;
+                    if (read) {
+                        std::set<std::string> machines;
+                        for (const auto& [machine, sent] : sends_) {
+                            const auto it = now.find(machine);
+                            if (it == now.end() || it->second->send.send.uid != sent->send.send.uid
+                                || it->second->files != sent->files) {
+                                machines.insert(machine);
+                            }
+                        }
+                        for (const auto& [machine, sent] : now) {
+                            if (!sends_.contains(machine)) {
+                                machines.insert(machine);
+                            }
+                        }
+                        sends_ = now;
+                        if (!machines.empty()) {
+                            emit sends_changed(machines);
+                        }
+                    }
+                    if (std::exchange(read_sends_again_, false)) {
+                        read_sends();
+                    }
+                },
+                Qt::QueuedConnection);
+        },
+        Qt::QueuedConnection);
 }
 
 void LibrarySync::admin(nlohmann::json request, std::function<void(nlohmann::json)> done)

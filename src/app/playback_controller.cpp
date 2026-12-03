@@ -65,12 +65,12 @@ const media::IMediaPlayer& PlaybackController::MediaDeck::player() const noexcep
 }
 
 PlaybackController::PlaybackController(session::Session& session,
-                                       OpenLibrary& library,
+                                       const IShowResources& resources,
                                        audio::Mixer& mixer,
                                        QObject* parent)
     : QObject(parent)
     , session_(session)
-    , library_(library)
+    , resources_(resources)
     , mixer_(mixer)
 {
     tick_ = new QTimer(this);
@@ -696,7 +696,7 @@ void PlaybackController::sync_object_videos()
             it = object_players_.end();
         }
         if (it == object_players_.end()) {
-            const auto path = library_.resolve_media_path(model::k_videos_subdir, video.filename);
+            const auto path = resources_.resolve_media_path(model::k_videos_subdir, video.filename);
             if (path.empty()) {
                 qWarning("SeventhSlide: video file not found in the media folder: %s",
                          video.filename.c_str());
@@ -802,7 +802,7 @@ void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime
     // Its sound on the strip of the stack playing it, or its cue strip.
     place(deck, cued ? audio::cue_strip_id(st.id) : st.id);
     const auto& playback = st.playback();
-    const auto path = library_.resolve_media_path(model::k_audio_subdir, playback.filename);
+    const auto path = resources_.resolve_media_path(model::k_audio_subdir, playback.filename);
     if (path.empty()) {
         qWarning("SeventhSlide: audio file not found in the media folder: %s",
                  playback.filename.c_str());
@@ -854,6 +854,13 @@ void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime
             }
         }
         fade_sound(deck, 1.0f, in_ms, true);
+    } else if (deck.sound->loop() != playback.loop) {
+        // Whether it loops changed: the same file, from where it stands.
+        if (!deck.sound->load(load_path, playback.loop, deck.sound->position_sec())) {
+            qWarning("SeventhSlide: failed to load audio: %s", load_path.c_str());
+            deck.loaded_path.clear();
+            return;
+        }
     }
     if (playback.is_playing) {
         deck.sound->play();
@@ -923,7 +930,7 @@ void PlaybackController::sync_video(MediaDeck& deck, const session::StackRuntime
     // Its sound on the strip of the stack showing it, or its cue strip.
     place(deck, cued ? audio::cue_strip_id(st.id) : st.id);
     const auto& v = st.playback();
-    const std::filesystem::path path = library_.resolve_media_path(model::k_videos_subdir, v.filename);
+    const std::filesystem::path path = resources_.resolve_media_path(model::k_videos_subdir, v.filename);
     if (path.empty()) {
         qWarning("SeventhSlide: video file not found in the media folder: %s", v.filename.c_str());
         if (deck.picture->has_media() || deck.sound->has_media()) {
@@ -952,6 +959,13 @@ void PlaybackController::sync_video(MediaDeck& deck, const session::StackRuntime
             mixer_.set_source_level(deck.sound.get(), 1.0f);
         } else {
             fade_sound(deck, 1.0f, session_.content_change_ms_by_output(st.id), true);
+        }
+    } else if (deck.av->loop() != v.loop) {
+        // Whether it loops changed: the same file, from where it stands.
+        if (!deck.av->load(load_path, v.loop, deck.av->position_sec())) {
+            qWarning("SeventhSlide: mpv failed to load video: %s", load_path.c_str());
+            deck.loaded_path.clear();
+            return;
         }
     }
     if (v.is_playing) {
@@ -1047,7 +1061,7 @@ void PlaybackController::sync_background_video(const std::vector<scene::SharedSc
     }
 
     std::filesystem::path path;
-    const auto root = library_.media_root();
+    const auto root = resources_.media_root();
     if (!root.empty()) {
         if (const auto resolved = render::resolve_static_asset(url, root)) {
             path = *resolved;
@@ -1083,9 +1097,32 @@ void PlaybackController::stop_tick()
     }
 }
 
+bool PlaybackController::program_media_open(std::string_view stack_id) const
+{
+    return std::ranges::any_of(decks_, [&](const auto& kept) {
+        const auto& deck = kept.second;
+        return deck.state == MediaDeck::State::Live && deck.stack_id == stack_id
+               && (deck.video ? deck.picture->has_media() : deck.sound->has_media());
+    });
+}
+
+void PlaybackController::announce_ends()
+{
+    bool ended = false;
+    for (auto& [instance, deck] : decks_) {
+        const bool at_end = deck.state == MediaDeck::State::Live && deck.player().ended();
+        ended = ended || (at_end && !deck.end_announced);
+        deck.end_announced = at_end;
+    }
+    if (ended) {
+        emit programMediaEnded();
+    }
+}
+
 void PlaybackController::on_tick()
 {
     finish_pauses();
+    announce_ends();
     const bool videos = any_video_shown();
     const bool audio = any_audio_playing();
     const bool opening = any_audio_opening();
@@ -1128,6 +1165,9 @@ void PlaybackController::on_tick()
         // What last ran (audio reaching its end) shows where it stopped.
         session_.sync_playback();
         announce_clock();
+        // A file may have reached its end since it was asked above: it is
+        // told before the ticks stop, or never.
+        announce_ends();
         stop_tick();
         return;
     }
@@ -1153,6 +1193,7 @@ void PlaybackController::on_tick()
     // background video always.
     if (videos && shown_videos_settled() && !audio && !opening && !background && !objects
         && !leaving) {
+        announce_ends();
         stop_tick();
     }
 }

@@ -13,7 +13,9 @@ import "../js/Reorder.js" as Reorder
 // A double-click sends a row to its stack (cued, where the stack has a
 // Preview); Shift+double-click sends it straight live. A row dragged onto one
 // of the Controller's stack tabs is sent there instead, once (the panel's
-// trackRowStackDrop and finishItemDrag), with Shift held at the drop: live.
+// trackRowStackDrop and finishItemDrag), with Shift held at the drop: live. A
+// schedule's entry says beneath its title how long it plays and when, or what
+// keeps it from playing.
 ListView {
         id: itemList
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
@@ -24,7 +26,7 @@ ListView {
         anchors.fill: parent
         anchors.margins: 6
         clip: true
-        model: itemList.panel.session ? itemList.panel.session.serviceItems : null
+        model: itemList.panel.show ? itemList.panel.show.rundown.items : null
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
         interactive: !itemList.panel.itemSelection.marqueeActive && !itemList.dragActive
@@ -67,7 +69,7 @@ ListView {
             itemList.dragDisplayNumber = n > 1 ? 0 : rowItem.displayNumber
             itemList.dragIsDivider = n > 1 ? false : rowItem.isDivider
             itemList.dragIsLive = rowItem.selected
-            itemList.dragHasOverrides = n > 1 ? false : rowItem.hasOverrides
+            itemList.dragHasOverrides = n > 1 ? false : rowItem.hasOverrides && !rowItem.entry
             itemList.dragGrabX = grabX
             itemList.dragGrabY = grabY
         }
@@ -120,8 +122,24 @@ ListView {
             readonly property bool isLinked: !!(row.alsoPlayIds && row.alsoPlayIds.length)
                     || !!(row.alsoPlayWith && row.alsoPlayWith.length)
             readonly property bool hasStackPin: !!(row.stackId && row.stackId.length)
+            /// Where the lines end: short of the stack pin, when there is one.
+            readonly property int endInset: row.hasStackPin ? 10 + 14 + 6 : 10
             readonly property string iconKind: itemList.panel.typeIconKind(row.itemType)
-            readonly property int headerH: row.isDivider ? 26 : Style.listRowH
+            /// What the schedule says of the row, when it is an entry's.
+            readonly property var entry: itemList.panel.scheduleEntries[String(row.itemId)] || null
+            readonly property string entryNote: {
+                if (!row.entry)
+                    return ""
+                if (row.entry.problem.length)
+                    return row.entry.problem
+                if (row.entry.neverReached)
+                    return qsTr("Never reached: another entry holds its stack for good by then.")
+                if (row.entry.stackGone)
+                    return qsTr("Its stack is gone: it plays on its content’s stack.")
+                return ""
+            }
+            readonly property int lineH: row.isDivider ? 26 : Style.listRowH
+            readonly property int headerH: row.lineH + (row.entry ? 14 : 0)
             readonly property int nestedH: row.folderOpen
                     ? Math.max(0, row.images.length) * 28 : 0
             height: row.headerH + row.nestedH
@@ -200,10 +218,14 @@ ListView {
                 height: row.headerH
 
                 RowLayout {
-                    anchors.fill: parent
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: row.lineH
                     anchors.leftMargin: row.isDivider ? 8 : 10
-                    anchors.rightMargin: 10
+                    anchors.rightMargin: row.endInset
                     spacing: 6
+                    opacity: row.entry && row.entry.neverReached ? 0.55 : 1
 
                     Image {
                         visible: row.isImageFolder
@@ -266,8 +288,10 @@ ListView {
                         font.pixelSize: Style.fontSmall
                     }
 
+                    // Edited apart from its library song. An entry's copy is
+                    // its program's own, with no library song to differ from.
                     Text {
-                        visible: row.hasOverrides && !row.isDivider
+                        visible: row.hasOverrides && !row.isDivider && !row.entry
                         text: "●"
                         color: Style.overrideDot
                         font.pixelSize: Style.fontMicro
@@ -286,18 +310,44 @@ ListView {
                         cache: true
                     }
 
-                    Image {
-                        visible: row.hasStackPin
-                        Layout.preferredWidth: 14
-                        Layout.preferredHeight: 14
-                        source: Icons.url(
-                                      row.stackIcon,
-                                      row.selected ? Style.textStrong : Style.textHover, 2)
-                        sourceSize: Qt.size(14, 14)
-                        smooth: true
-                        asynchronous: false
-                        cache: true
-                    }
+                }
+
+                // The stack it is pinned to, at the end of the row: in the
+                // middle of it, beside an entry's two lines as beside one.
+                Image {
+                    objectName: "stackPin"
+                    visible: row.hasStackPin
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 14
+                    height: 14
+                    opacity: row.entry && row.entry.neverReached ? 0.55 : 1
+                    source: Icons.url(row.stackIcon, row.selected ? Style.textStrong : Style.textHover, 2)
+                    sourceSize: Qt.size(14, 14)
+                    smooth: true
+                    asynchronous: false
+                    cache: true
+                }
+
+                // An entry's speed and times, or what keeps it from playing.
+                Text {
+                    objectName: "entryLine"
+                    visible: !!row.entry
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: row.endInset
+                    anchors.bottomMargin: 6
+                    text: !row.entry ? ""
+                                     : row.entryNote.length ? row.entryNote
+                                                            : qsTr("%1 · %2").arg(row.entry.speedText)
+                                                                       .arg(row.entry.timesText)
+                    color: row.entryNote.length ? Style.textWarning
+                                                : (row.selected ? Style.textStrong : Style.textCaption)
+                    font.pixelSize: Style.fontSmall
+                    elide: Text.ElideRight
                 }
 
                 MouseArea {
@@ -391,7 +441,7 @@ ListView {
                     }
                     onDoubleClicked: function (mouse) {
                         itemList.panel.itemSelection.selectOnly(row.itemId)
-                        itemList.panel.session.live.selectServiceItem(
+                        itemList.panel.show.live.selectServiceItem(
                             row.itemIndex, !!(mouse.modifiers & Qt.ShiftModifier))
                     }
                 }
@@ -416,9 +466,9 @@ ListView {
                         height: 28
                         color: {
                             const live = row.selected
-                                    && itemList.panel.session
-                                    && itemList.panel.session.program.imageMode
-                                    && itemList.panel.session.program.lineCursor === nested.index
+                                    && itemList.panel.show
+                                    && itemList.panel.show.program.imageMode
+                                    && itemList.panel.show.program.lineCursor === nested.index
                             if (live)
                                 return nestedHover.containsMouse ? Style.lineLiveHover : Style.lineLive
                             return nestedHover.containsMouse ? Style.chipBg : Style.thumbWell
@@ -481,7 +531,7 @@ ListView {
                             }
                             onDoubleClicked: function (mouse) {
                                 itemList.panel.itemSelection.selectOnly(row.itemId)
-                                itemList.panel.session.live.selectServiceItemAtImage(
+                                itemList.panel.show.live.selectServiceItemAtImage(
                                     row.itemIndex, nested.index,
                                     !!(mouse.modifiers & Qt.ShiftModifier))
                             }

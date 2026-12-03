@@ -491,6 +491,7 @@ QVariantList FontController::uses(const QString& family, int /*revision*/)
         case db::FontUse::Kind::Song: return QStringLiteral("song");
         case db::FontUse::Kind::Freeform: return QStringLiteral("freeform");
         case db::FontUse::Kind::ServiceItem: return QStringLiteral("service");
+        case db::FontUse::Kind::Program: return QStringLiteral("program");
         }
         return QString();
     };

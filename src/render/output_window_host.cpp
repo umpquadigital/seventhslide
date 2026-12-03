@@ -18,9 +18,17 @@
 namespace seventhslide::render {
 
 OutputWindowHost::OutputWindowHost(QObject* parent)
-    : QObject(parent)
+    : OutputWindowHost(Kind::Audience, parent)
 {
-    if (auto* app = qobject_cast<QGuiApplication*>(QGuiApplication::instance())) {
+}
+
+OutputWindowHost::OutputWindowHost(Kind kind, QObject* parent)
+    : QObject(parent)
+    , kind_(kind)
+{
+    // One with no windows has no screens to follow and none to close.
+    auto* app = qobject_cast<QGuiApplication*>(QGuiApplication::instance());
+    if (app != nullptr && !preview_only()) {
         connect(app, &QGuiApplication::screenAdded, this, &OutputWindowHost::on_screen_added);
         connect(app, &QGuiApplication::screenRemoved, this, &OutputWindowHost::on_screen_removed);
         for (QScreen* screen : QGuiApplication::screens()) {
@@ -30,6 +38,9 @@ OutputWindowHost::OutputWindowHost(QObject* parent)
         // window to close, and gives up quitting if one will not: an audience
         // window refuses a close not its host's. They go first.
         app->installEventFilter(this);
+    }
+    if (kind_ == Kind::Unattended) {
+        surfaces_.hide_pointer();
     }
     connect(&surfaces_, &OutputSurfaces::closeRequested, this,
             &OutputWindowHost::on_window_close_requested);
@@ -83,6 +94,10 @@ void OutputWindowHost::disable_others_on_target(DestinationKind kind,
 
 QString OutputWindowHost::add_destination(const QString& output_id, const QString& type)
 {
+    if (preview_only()) {
+        last_error_ = QStringLiteral("This show's outputs are previewed only");
+        return {};
+    }
     const auto kind = destination_kind_from_name(type);
     if (output_id.isEmpty() || !kind || !destination_kind_available(*kind)) {
         return {};
@@ -799,7 +814,7 @@ void OutputWindowHost::replace_destinations(const nlohmann::json& records)
     // Too late to save: the owner has another library open by now (it calls
     // flush_edits before closing the last).
     place_save_.stop();
-    registry_.replace(records);
+    registry_.replace(preview_only() ? nlohmann::json::array() : records);
     closed_.clear();
     sync_display_sounds();
     emit changed();
@@ -817,7 +832,8 @@ void OutputWindowHost::on_window_close_requested(const QString& destination_id)
 {
     // Closed, not switched off: it stays enabled, and comes back with a
     // switch, Live or its output turned on again.
-    if (registry_.find(destination_id) == nullptr || !surfaces_.has_window(destination_id)) {
+    if (kind_ == Kind::Unattended || registry_.find(destination_id) == nullptr
+        || !surfaces_.has_window(destination_id)) {
         return;
     }
     closed_.insert(destination_id);

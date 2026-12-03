@@ -4,9 +4,13 @@
 //
 // Owns the stored Freeform items, the folder tree they live in, the browser
 // model QML binds to, and their thumbnails, and is the editor's document store.
-// It borrows the outputs a thumbnail is rendered for (the session), where the
-// files live (the open library), what previews render with, and the rundown
-// that "add to service" appends to.
+// It borrows the outputs a thumbnail is rendered for (the library show's,
+// read only), where the files live (the open library) and what previews
+// render with. It makes what a rundown row or a live item showing an item
+// carries (``item_data``, ``folder_items_data``, ``live_content``); the
+// rundown controller adds the rows and LiveController plays them. It touches
+// no show: a saved item reaches the shows through the application
+// (``documentSaved``).
 //
 // SessionFacade owns one and exposes it as `session.freeformLibrary`.
 
@@ -30,6 +34,7 @@
 #include <QVariantMap>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -38,18 +43,20 @@
 
 namespace seventhslide::app {
 
-class IRundown;
-
 class FreeformLibraryController : public FolderLibrary, public IFreeformDocumentStore {
     Q_OBJECT
     QML_ANONYMOUS
 
 public:
-    /// ``rundown`` adds the rows "add to service" creates.
+    /// The Freeform documents live or cued anywhere: the files of their own
+    /// they name stay when the rest are pruned.
+    using LiveDocuments = std::function<std::vector<nlohmann::json>()>;
+
+    /// Tiles are drawn for ``show``'s outputs, in its theme priority.
     FreeformLibraryController(OpenLibrary& library,
-                              session::Session& session,
+                              const session::Session& show,
                               PreviewResources& previews,
-                              IRundown& rundown,
+                              LiveDocuments live_documents,
                               QObject* parent = nullptr);
 
     void attach(db::Database& db);
@@ -63,10 +70,11 @@ public:
 
     Q_INVOKABLE QString deleteItem(qint64 freeform_id);
 
-    /// Add one Freeform document to the open service. ``at_index`` < 0 appends.
-    Q_INVOKABLE bool addFreeformToService(qint64 freeform_id, int at_index = -1);
-    /// Expand a Freeform folder into one service item per direct-child document.
-    Q_INVOKABLE bool addFreeformFolderToService(qint64 folder_id, int at_index = -1);
+    /// The data a rundown row of item ``freeform_id`` carries; nullopt when
+    /// there is no such item.
+    [[nodiscard]] std::optional<nlohmann::json> item_data(qint64 freeform_id) const;
+    /// ``item_data`` for each item directly in folder ``folder_id``, in order.
+    [[nodiscard]] std::vector<nlohmann::json> folder_items_data(qint64 folder_id) const;
 
     /// First-slide library thumb for ``image://freeformthumb/<freeformId>``.
     [[nodiscard]] QImage render_freeform_library_thumb(qint64 freeform_id, const QSize& size);
@@ -104,15 +112,22 @@ public:
     /// empty, it takes a new one. Returns its id, or -1 without a library.
     [[nodiscard]] qint64 add_document(freeform::Document doc, std::string owner = {});
 
+    /// ``doc`` naming only ``owner``'s own files (freeform::take_own_media),
+    /// a library file taken in under the title the library gives it: an
+    /// item's, or a schedule entry's copy saved from the Freeform editor.
+    /// Says on ``errorOccurred`` when a file could not be taken.
+    void own_files(freeform::Document& doc, const std::string& owner);
+
     /// The files of each owner's folder that no document names any more go
     /// (freeform::remove_unnamed_own_media): those of ``owners``, or with
     /// none given, of every owner. Nothing goes from a library only viewed.
     void prune_own_media(const std::vector<std::string>& owners = {});
 
 signals:
-    /// A saved document replaced one already live: the application reloads
-    /// what follows live content and repaints.
-    void liveChanged(bool rebuildModels);
+    /// Item ``freeformId`` was saved as ``stored`` (naming its own files):
+    /// whatever shows it live shows that in place (``live_content``). Rundown
+    /// rows keep their own copy.
+    void documentSaved(qint64 freeformId, const seventhslide::freeform::Document& stored);
 
 protected:
     // --- FolderLibrary: items keyed by id ---
@@ -125,17 +140,13 @@ protected:
 
 private:
     void remove_freeform_library_thumbs(std::int64_t freeform_id);
-    /// ``doc`` naming only ``owner``'s own files (freeform::take_own_media),
-    /// a library file taken in under the title the library gives it. Says
-    /// on ``errorOccurred`` when a file could not be taken.
-    void own_files(freeform::Document& doc, const std::string& owner);
     /// The uids of every item.
     [[nodiscard]] std::set<std::string> item_uids();
 
     OpenLibrary& library_;
-    session::Session& session_;
+    const session::Session& show_;
     PreviewResources& previews_;
-    IRundown& rundown_;
+    LiveDocuments live_documents_;
     std::uint64_t browser_builds_ = 0;
     std::unique_ptr<db::FreeformRepository> repo_;
 };

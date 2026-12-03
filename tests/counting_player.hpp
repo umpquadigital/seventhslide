@@ -48,7 +48,7 @@ public:
     void end() { ended_ = true; }
     [[nodiscard]] double position_sec() const override { return position; }
     [[nodiscard]] double duration_sec() const override { return 0.0; }
-    [[nodiscard]] bool loop() const override { return false; }
+    [[nodiscard]] bool loop() const override { return loop_; }
 
     int loads = 0;
     int plays = 0;
@@ -58,15 +58,18 @@ public:
     double position = 0.0;
 
 private:
-    bool do_load(std::string_view, bool, double start_sec) override
+    bool do_load(std::string_view, bool loop, double start_sec) override
     {
         has_media_ = true;
+        loop_ = loop;
+        ended_ = false;
         position = start_sec;
         ++loads;
         return true;
     }
 
     bool has_media_ = false;
+    bool loop_ = false;
     bool playing_ = false;
     bool ended_ = false;
 };

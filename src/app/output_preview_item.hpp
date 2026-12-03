@@ -3,7 +3,7 @@
 // An output card's live preview: the output's own presentation, drawn the way
 // its audience window draws it.
 
-#include "session_bound_item.hpp"
+#include "show_bound_item.hpp"
 
 #include <QtQml/qqmlregistration.h>
 #include <QPointer>
@@ -17,15 +17,15 @@ class PresenterView;
 namespace seventhslide::app {
 
 /**
- * QML: ``OutputPreviewItem { outputId: "..."; session: root.session }``
+ * QML: ``OutputPreviewItem { outputId: "..."; show: root.show }``
  *
- * Holds the output's ScenePresenter from the session's output host and shows
+ * Holds the output's ScenePresenter from the show's output host and shows
  * it through a PresenterView, like every destination of the output: the
  * preview cannot disagree with the audience about the picture or about
  * whether a transition runs, and composes nothing of its own. Without a host
  * (a test that sets none) it shows the card's background.
  */
-class OutputPreviewItem : public SessionBoundItem {
+class OutputPreviewItem : public ShowBoundItem {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QString outputId READ outputId WRITE setOutputId NOTIFY outputIdChanged)
@@ -41,12 +41,12 @@ signals:
     void outputIdChanged();
 
 protected:
-    void connect_session(SessionFacade& session) override;
-    void session_changed() override { attach(); }
+    void connect_show(ShowConsole& show) override;
+    void show_changed() override { attach(); }
     void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
 
 private:
-    /// Hold the presenter of ``output_id_`` from the session's host, letting
+    /// Hold the presenter of ``output_id_`` from the show's host, letting
     /// go of the one held before.
     void attach();
     void detach();

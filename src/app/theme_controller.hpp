@@ -7,9 +7,9 @@
 // showing them - the designer's draft frame, the gallery thumbnail cache, and
 // the revisions QML binds to so thumbs refresh.
 //
-// Themes live on the session's outputs. Edits change them in place, save them
-// through the hook the application gives (set_save_outputs), and then emit
-// outputsEdited, on which the application rebuilds what is live. A file a theme
+// Themes live on the session's outputs. Edits change them in place, keep them
+// as the show's through its setup (IShowSetup), and then emit outputsEdited,
+// on which the application rebuilds what is live. A file a theme
 // no longer names is deleted only once the outputs without it are saved. Owned
 // theme assets go under the open library's media folder; previews render with
 // the shared PreviewResources.
@@ -19,6 +19,7 @@
 #include "preview_job.hpp"
 #include "open_library.hpp"
 #include "preview_resources.hpp"
+#include "show_setup.hpp"
 
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -38,6 +39,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -67,10 +69,18 @@ class ThemeController : public QObject {
     Q_PROPERTY(double assetCopyProgress READ assetCopyProgress NOTIFY assetCopyChanged)
 
 public:
+    /// The themes of ``session``'s outputs, kept through ``setup``. Their
+    /// files are under ``library``'s media folder. The show's id,
+    /// ``show_id``, names it in the pictures' URLs it makes.
     ThemeController(session::Session& session,
+                    IShowSetup& setup,
                     OpenLibrary& library,
                     PreviewResources& previews,
+                    QString show_id,
                     QObject* parent = nullptr);
+
+    /// The show's session, whose outputs' themes these are.
+    [[nodiscard]] const session::Session& session() const noexcept { return session_; }
 
     /// A designer whose draft elements are folded into a theme before it is
     /// painted or saved. Each is asked; the one with the theme open answers.
@@ -194,9 +204,10 @@ public:
     /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>[&c=<ctx>]``: text
     /// theme ``theme`` of ``kind`` on background theme ``bg``, as the output
     /// shows the pair (either "" for none: the stock design, the default
-    /// fill). Gallery thumbs and looks are LRU-cached; ``draft`` / ``grid``
-    /// are never cached. Text-theme thumbs isolate typography on a
-    /// checkerboard; a look has none.
+    /// fill); each for an output of this controller's show (the provider
+    /// finds the show by the URL's ``show``). Gallery thumbs and looks are
+    /// LRU-cached; ``draft`` / ``grid`` are never cached. Text-theme thumbs
+    /// isolate typography on a checkerboard; a look has none.
     [[nodiscard]] QImage render_preview(const QString& id, const QSize& size) const;
     /// ``render_preview``, prepared here and painted by whoever finishes it
     /// (see preview_job.hpp). GUI thread.
@@ -209,16 +220,11 @@ public:
         on_its_way_ = std::move(on_its_way);
     }
 
-    /// Saves the session's outputs, as they are now, to the open library;
-    /// throws when it cannot. Every edit saves through it before
-    /// ``outputsEdited``.
-    void set_save_outputs(std::function<void()> save) { save_outputs_ = std::move(save); }
-
     /// A theme library changed underneath - here, or by a profile switch.
     /// Drops the cached thumbs and bumps ``libraryRevision``.
     void library_changed();
     /// Forget cached thumbs without announcing a change (the library closed).
-    void clear_previews() { preview_cache_.clear(); }
+    void clear_previews() { preview_cache_->clear(); }
     /// Stop every background copy: the library they were for is closing.
     /// Each upload still reports, as stopped.
     void cancel_asset_copies() { asset_copier_.cancel_all(); }
@@ -248,7 +254,9 @@ private:
     [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size) const;
     [[nodiscard]] const model::OutputConfig* find_output(const QString& name) const;
     [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& name);
-    /// Save the outputs through ``save_outputs_``; throws when that fails.
+    /// Keep the session's outputs, as they are now, as the show's; throws
+    /// when they cannot be kept. Every edit saves through it before
+    /// ``outputsEdited``.
     void save_outputs() const;
     /// ``save_outputs`` after an edit of ``oc``. Empty when saved; otherwise
     /// why not, with ``oc`` put back as ``before``.
@@ -279,10 +287,11 @@ private:
                                            const std::vector<std::string>& held) const;
 
     session::Session& session_;
+    IShowSetup& setup_;
     OpenLibrary& library_;
     PreviewResources& previews_;
+    const QString show_id_;
     std::function<bool(const std::string& path)> on_its_way_;
-    std::function<void()> save_outputs_;
     void apply_designer_elements(nlohmann::json& style) const;
 
     std::vector<const ElementDraftSource*> designers_;
@@ -294,7 +303,9 @@ private:
     /// own refresh and the editor's after it) builds nothing.
     nlohmann::json draft_inputs_;
     /// Rendered gallery thumbs by key; cleared whenever a theme changes.
-    mutable ImageLruCache preview_cache_{128};
+    /// Shared with the preview jobs in flight, which finish on Qt's image
+    /// thread and may outlive the controller (a show closed meanwhile).
+    std::shared_ptr<ImageLruCache> preview_cache_ = std::make_shared<ImageLruCache>(128);
     qint64 last_upload_id_ = 0;
     /// Draft uploads still copying whose file is not to be kept.
     std::set<qint64> dropped_drafts_;

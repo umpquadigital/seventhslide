@@ -277,6 +277,16 @@ Peer* Link::open_to(const QString& host, quint16 port, std::optional<crypto::Pub
     return peer;
 }
 
+Peer* Link::connect_to_pair(const QString& host, quint16 port)
+{
+    auto* socket = new QSslSocket;
+    socket->setSslConfiguration(tls_);
+    Peer* peer = adopt(socket, std::nullopt, {}, true);
+    peer->set_pairing();
+    socket->connectToHostEncrypted(host, port);
+    return peer;
+}
+
 Peer* Link::connect_instead(const QString& host, quint16 port, const crypto::PublicKey& key)
 {
     return open_to(host, port, key, {}, true);
@@ -372,6 +382,18 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
                 }
             });
     connect(peer, &Peer::refused, this, &Link::refused);
+    connect(peer, &Peer::opening_read, this, [this, peer] { emit opening_read(peer); });
+    connect(peer, &Peer::update_asked, this,
+            [this, peer](const std::string& version) { emit update_asked(peer, version); });
+    connect(peer, &Peer::update_settings_set, this, &Link::update_settings_set);
+    connect(peer, &Peer::update_check_asked, this, &Link::update_check_asked);
+    connect(peer, &Peer::pairing_ready, this, [this, peer] { emit pairing_ready(peer); });
+    connect(peer, &Peer::pairing_message, this,
+            [this, peer](const nlohmann::json& message) { emit pairing_message(peer, message); });
+    connect(peer, &Peer::signage_status, this,
+            [this, peer](const std::string& uid, const SignageStatus& status, bool direct) {
+                emit signage_status(peer, uid, status, direct);
+            });
     connect(peer, &Peer::progress, this, &Link::progress);
     connect(peer, &Peer::files_coming, this, &Link::files_coming);
     connect(peer, &Peer::closed, this, [this, peer](const QString& why) {
@@ -539,6 +561,13 @@ void Link::set_share_address(bool share)
     }
 }
 
+void Link::share_signage_status()
+{
+    for (auto* peer : peers_) {
+        peer->share_signage_status();
+    }
+}
+
 void Link::introduce(const std::string& library)
 {
     const auto lib = std::ranges::find(libraries_, library, &SyncedLibrary::uid);
@@ -555,6 +584,8 @@ void Link::introduce(const std::string& library)
         Peer* peer = nullptr;
         crypto::PublicKey key;
         std::string address;
+        /// It holds the library: not a signage machine.
+        bool holds = true;
     };
     std::vector<Asking> asking;
     for (auto* peer : peers_) {
@@ -562,18 +593,21 @@ void Link::introduce(const std::string& library)
             continue;
         }
         const auto port = peer->asks_introductions(library);
-        if (!port || list.on_list(*peer->key()).empty()) {
+        const auto on = list.on_list(*peer->key());
+        if (!port || on.empty()) {
             continue;
         }
         // Never an address of this place's own networks to another network.
         if (is_local(plain_address(peer->address()))) {
             continue;
         }
-        asking.push_back({peer, *peer->key(), address_and_port(peer->address(), *port)});
+        asking.push_back({peer, *peer->key(), address_and_port(peer->address(), *port),
+                          std::ranges::any_of(on, [](const sync::Member* m) { return sync::holds_library(m->role); })});
     }
+    // Two signage machines are never introduced: they never connect.
     for (const auto& a : asking) {
         for (const auto& b : asking) {
-            if (a.peer != b.peer) {
+            if (a.peer != b.peer && (a.holds || b.holds)) {
                 a.peer->introduce(library, b.key, b.address);
             }
         }
@@ -726,6 +760,21 @@ bool Link::others_lack_own()
                    return peer->lacks_own(lib.uid);
                });
     });
+}
+
+bool Link::caught_up(const std::string& library)
+{
+    bool told = false;
+    for (auto* peer : peers_) {
+        if (!peer->ready() || peer->is_closed()) {
+            continue;
+        }
+        if (peer->coming(library)) {
+            return false;
+        }
+        told = told || (peer->holds_both(library) && peer->told(library));
+    }
+    return told;
 }
 
 bool Link::has_all_of(const std::string& library)

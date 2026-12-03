@@ -698,6 +698,18 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
     CHECK(host.admin(uid, {{"action", "role"}, {"computer", "laptop"}, {"role", "viewer"}, {"holds", true},
                            {"password", k_passphrase}})["ok"]
           == true);
+    // A signage machine's invite; its role, once joined, is its for good,
+    // and no other computer becomes one.
+    const auto for_sign = host.admin(uid, {{"action", "invite"}, {"role", "signage"}, {"password", k_passphrase}});
+    REQUIRE(for_sign["ok"] == true);
+    CHECK(seventhslide::sync::read_invite(for_sign["code"].get<std::string>()).invite.role == Role::Signage);
+    CHECK(host.admin(uid, {{"action", "role"}, {"computer", "stage"}, {"role", "signage"}, {"password", k_passphrase}})
+              ["error"]
+              .get<std::string>()
+              .starts_with("A computer that holds the library does not become a signage machine"));
+    CHECK(host.admin(uid, {{"action", "role"}, {"computer", "stage"}, {"role", "projectionist"},
+                           {"password", k_passphrase}})["error"]
+          == "A computer is an editor, a viewer or a signage machine.");
     // An invite waiting, withdrawn by the start of its id.
     const auto unused = host.admin(uid, {{"action", "invite"}, {"role", "editor"}, {"password", k_passphrase}});
     const auto unused_id = seventhslide::sync::read_invite(unused["code"].get<std::string>()).invite.id;
@@ -1125,6 +1137,12 @@ TEST_CASE("A server takes no library without a good invite", "[server]")
     CHECK_THAT(expired["error"].get<std::string>(), ContainsSubstring("expired"));
     CHECK(host->library_uids().empty());
     CHECK_FALSE(std::filesystem::exists(host.root(church.uid)));
+
+    // Nor one for a signage machine: a server is none.
+    const auto for_sign = host.join(church.members().invite(Role::Signage, k_expires, founded.admin));
+    CHECK(for_sign["ok"] == false);
+    CHECK_THAT(for_sign["error"].get<std::string>(), ContainsSubstring("for a signage machine"));
+    CHECK(host->library_uids().empty());
 
     // Nor one whose uid could name somewhere else on the disk.
     seventhslide::sync::Invite sly;

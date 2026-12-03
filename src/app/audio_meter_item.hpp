@@ -19,7 +19,7 @@ namespace seventhslide::app {
 class MixerController;
 
 /**
- * QML: ``AudioMeterItem { mixer: session.mixer; kind: "stack"; channelId: id }``
+ * QML: ``AudioMeterItem { mixer: show.mixer; kind: "stack"; channelId: id }``
  *
  * Reads the strip's meter from the engine on the mixer's meter tick (never
  * through model roles), and repaints only when the reading moved. It counts

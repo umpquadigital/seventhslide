@@ -3,13 +3,15 @@ import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
 // Settings > Outputs: the output picked, and adding, ordering, switching and
-// deleting outputs. The rows are session.outputs; changing one output is the
+// deleting outputs. The rows are show.outputs; changing one output is the
 // Output window's.
 QtObject {
     id: state
 
     property SessionFacade session
-    readonly property OutputListModel outputs: state.session ? state.session.outputs : null
+    /// The show whose outputs these pages edit.
+    property ShowConsole show
+    readonly property OutputListModel outputs: state.show ? state.show.outputs : null
 
     /// The id of the output picked, which a rename leaves alone; ``shownId``,
     /// ``shownIndex`` and ``shownName`` are that output's, or the first's
@@ -28,10 +30,15 @@ QtObject {
     /// performDeleteOutput(name).
     signal deleteAsked(string name, string message)
 
+    /// No output picked: the rows are another show's.
+    function reset() {
+        state.selectedId = ""
+    }
+
     function addOutput() {
-        if (!state.session)
+        if (!state.show)
             return
-        const created = state.session.outputSettings.createOutput(qsTr("Output"))
+        const created = state.show.outputSettings.createOutput(qsTr("Output"))
         if (created.error) {
             state.reported(created.error)
             return
@@ -63,8 +70,8 @@ QtObject {
     }
 
     function performDeleteOutput(name) {
-        if (state.session)
-            state.reported(state.session.outputSettings.deleteOutput(name))
+        if (state.show)
+            state.reported(state.show.outputSettings.deleteOutput(name))
     }
 
     /// Whether the output picked can move ``step`` rows (-1 up, 1 down).
@@ -75,12 +82,12 @@ QtObject {
 
     /// Move the output picked ``step`` rows (-1 up, 1 down).
     function moveShown(step) {
-        if (!state.session || !state.canMoveShown(step))
+        if (!state.show || !state.canMoveShown(step))
             return
         const names = state.outputs.names
         const from = state.shownIndex
         state.selectedId = state.shownId
-        state.reported(state.session.outputSettings.reorderOutputs(
+        state.reported(state.show.outputSettings.reorderOutputs(
                            Reorder.moved(names, from, from + step)))
     }
 
@@ -88,7 +95,7 @@ QtObject {
     function setOutputOn(id, on) {
         state.selectedId = id
         const at = state.ids.indexOf(id)
-        if (state.session && at >= 0)
-            state.reported(state.session.outputSettings.setOutputOn(state.outputs.names[at], on))
+        if (state.show && at >= 0)
+            state.reported(state.show.outputSettings.setOutputOn(state.outputs.names[at], on))
     }
 }

@@ -11,7 +11,8 @@ import "../js/Reorder.js" as Reorder
 QtObject {
     id: state
 
-    property SessionFacade session
+    /// The show whose stacks these pages edit.
+    property ShowConsole show
 
     /// The stack picked in the list, or "". What Delete and the arrows act
     /// on is ``shownStackId``: this one while it is listed, else the front one.
@@ -33,16 +34,16 @@ QtObject {
     // Core stores stacks back-to-front; the list reads front-to-back (top draws
     // on top), so every display index is the mirror of a core index.
     readonly property var stackRows: {
-        const list = state.session ? (state.session.stacks.all || []) : []
+        const list = state.show ? (state.show.stacks.all || []) : []
         const out = []
         for (let i = list.length - 1; i >= 0; --i)
             out.push(list[i])
         return out
     }
 
-    readonly property var typeDefaults: state.session ? state.session.stacks.typeDefaults : ({})
+    readonly property var typeDefaults: state.show ? state.show.stacks.typeDefaults : ({})
     /// Where a type goes when no other stack takes it.
-    readonly property string fallbackId: state.session ? state.session.stacks.fallbackId : ""
+    readonly property string fallbackId: state.show ? state.show.stacks.fallbackId : ""
 
     readonly property string shownStackId: {
         const rows = state.stackRows
@@ -97,12 +98,12 @@ QtObject {
     /// Tick or untick type ``key`` on ``stackId``: ticking moves it here,
     /// unticking sends it back to the fallback stack.
     function toggleReceives(stackId, key) {
-        if (!state.session)
+        if (!state.show)
             return
         const td = state.typeDefaults || {}
         state.reported(td[key] === stackId
-                       ? state.session.stacks.releaseStackTypeDefault(key, stackId)
-                       : state.session.stacks.setStackTypeDefault(key, stackId))
+                       ? state.show.stacks.releaseStackTypeDefault(key, stackId)
+                       : state.show.stacks.setStackTypeDefault(key, stackId))
     }
 
     /// The page opens fresh: no row picked.
@@ -115,9 +116,9 @@ QtObject {
     }
 
     function addNewStack() {
-        if (!state.session)
+        if (!state.show)
             return
-        const err = state.session.stacks.addStack(qsTr("Stack"), "layers")
+        const err = state.show.stacks.addStack(qsTr("Stack"), "layers")
         state.reported(err)
         if (err.length)
             return
@@ -131,34 +132,43 @@ QtObject {
     /// Name stack ``id`` ``value``, when it is a change.
     function renameStack(id, value) {
         const name = String(value || "").trim()
-        if (!state.session || !name.length || name === state.stackName(id))
+        if (!state.show || !name.length || name === state.stackName(id))
             return
-        state.reported(state.session.stacks.renameStack(id, name))
+        state.reported(state.show.stacks.renameStack(id, name))
     }
 
     function setStackIcon(id, icon) {
-        if (state.session)
-            state.reported(state.session.stacks.setStackIcon(id, icon))
+        if (state.show)
+            state.reported(state.show.stacks.setStackIcon(id, icon))
     }
 
     /// Give stack ``id`` a Preview, or take it away: asked first when
     /// something is cued in it.
     function setPreview(id, on) {
-        if (!state.session)
+        if (!state.show)
             return
         state.selectedStackId = id
-        if (!on && state.session.stacks.previewCued(id)) {
+        if (!on && state.show.stacks.previewCued(id)) {
             state.reported("")
             state.previewOffAsked(qsTr("Turn Preview off for “%1”? What is cued in it clears; "
                                        + "what is live stays.").arg(state.stackName(id)))
             return
         }
-        state.reported(state.session.stacks.setStackPreview(id, on))
+        state.reported(state.show.stacks.setStackPreview(id, on))
+    }
+
+    /// Stack ``id`` goes on from the top of its schedule after its last
+    /// entry, or not (a signage program's).
+    function setLoop(id, on) {
+        if (!state.show || !id.length)
+            return
+        state.selectedStackId = id
+        state.reported(state.show.stacks.setStackLoop(id, on))
     }
 
     function performPreviewOff(id) {
-        if (state.session && id.length)
-            state.reported(state.session.stacks.setStackPreview(id, false))
+        if (state.show && id.length)
+            state.reported(state.show.stacks.setStackPreview(id, false))
     }
 
     function beginDeleteStack(id) {
@@ -171,9 +181,9 @@ QtObject {
     }
 
     function performDeleteStack(id) {
-        if (!state.session || !id.length)
+        if (!state.show || !id.length)
             return
-        const err = state.session.stacks.removeStack(id)
+        const err = state.show.stacks.removeStack(id)
         state.reported(err)
         if (!err.length && state.selectedStackId === id)
             state.selectedStackId = ""
@@ -190,13 +200,13 @@ QtObject {
     /// Move stack ``id`` ``step`` rows (-1 up, 1 down). Core wants the
     /// reversed (back-to-front) id list.
     function moveStack(id, step) {
-        if (!state.session || !state.canMoveStack(id, step))
+        if (!state.show || !state.canMoveStack(id, step))
             return
         const from = state.stackDisplayIndex(id)
         const rows = Reorder.moved(state.stackRows, from, from + step)
         const ids = []
         for (let i = rows.length - 1; i >= 0; --i)
             ids.push(rows[i].id)
-        state.reported(state.session.stacks.reorderStacks(ids))
+        state.reported(state.show.stacks.reorderStacks(ids))
     }
 }

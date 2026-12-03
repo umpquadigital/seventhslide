@@ -63,10 +63,11 @@ Mixer::Strip::Strip()
     hold_db.fill(k_silence_db);
 }
 
-Mixer::Mixer()
+Mixer::Mixer(Feeds feeds)
     : plan_(std::make_unique<Plan>())
     , scratch_(k_block_samples)
     , output_block_(k_block_samples)
+    , feeds_(feeds)
 {
 }
 
@@ -327,14 +328,15 @@ std::optional<float> Mixer::source_level(const AudioSource* source,
     return loudest;
 }
 
-void Mixer::add_sink(std::string_view output_id, OutputAudioSink* sink)
+bool Mixer::add_sink(std::string_view output_id, OutputAudioSink* sink)
 {
-    if (sink == nullptr) {
-        return;
+    if (sink == nullptr || listen_only()) {
+        return false;
     }
     std::lock_guard changes(change_mu_);
     sinks_.emplace_back(std::string(output_id), sink);
     replan_locked(Swap{});
+    return true;
 }
 
 void Mixer::remove_sink(OutputAudioSink* sink)
@@ -543,8 +545,17 @@ void Mixer::replan_locked(Swap swap) noexcept
 void Mixer::process(float* listen, std::size_t frames)
 {
     frames = std::min(frames, k_block_frames);
+    std::fill_n(listen, frames * k_channels, 0.0f);
+    process_adding(listen, frames);
+    for (std::size_t i = 0; i < frames * k_channels; ++i) {
+        listen[i] = std::clamp(listen[i], -1.0f, 1.0f);
+    }
+}
+
+void Mixer::process_adding(float* listen, std::size_t frames)
+{
+    frames = std::min(frames, k_block_frames);
     const std::size_t samples = frames * k_channels;
-    std::fill_n(listen, samples, 0.0f);
 
     std::lock_guard lock(block_mu_);
     auto& plan = *plan_;
@@ -617,10 +628,6 @@ void Mixer::process(float* listen, std::size_t frames)
         }
         add_scaled(listen, block, frames, strip.listen.current, strip.listen.target);
         strip.listen.current = strip.listen.target;
-    }
-
-    for (std::size_t i = 0; i < samples; ++i) {
-        listen[i] = std::clamp(listen[i], -1.0f, 1.0f);
     }
 }
 

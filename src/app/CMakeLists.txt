@@ -5,6 +5,7 @@
 set(SEVENTHSLIDE_APP_SOURCES
     session_facade.cpp
     stack_controller.cpp
+    advance_timer.cpp
     profile_controller.cpp
     library_registry_controller.cpp
     output_settings_controller.cpp
@@ -13,15 +14,33 @@ set(SEVENTHSLIDE_APP_SOURCES
     mixer_channel_model.cpp
     audio_meter_item.cpp
     video_with_sound.cpp
-    session_facade_present.cpp
+    show_engine.cpp
+    show_console.cpp
+    show_console_outputs.cpp
     library_controller.cpp
+    library_resources.cpp
+    library_setup.cpp
+    signage_setup.cpp
+    programs_controller.cpp
+    signage_machines_controller.cpp
+    signage_machine_rows.cpp
+    edition_maker.cpp
+    edition_comparer.cpp
+    machine_destinations.cpp
+    schedule_controller.cpp
+    schedule_player.cpp
+    signage_entry_rows.cpp
+    signage_time.cpp
+    rundown_controller.cpp
+    service_rows.cpp
+    song_editor_fields.cpp
     shipped_bibles.cpp
     live_controller.cpp
     side_view.cpp
-    session_facade_outputs.cpp
     theme_controller.cpp
     destination_rows.cpp
     lan_addresses.cpp
+    destination_editor.hpp
     destinations_controller.cpp
     slide_edit_session.cpp
     slide_objects_canvas.cpp
@@ -33,6 +52,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     font_store.cpp
     font_controller.cpp
     ui_font.cpp
+    interface_setup.cpp
     qml_memory.cpp
     media_kind_qml.hpp
     folder_browser.cpp
@@ -48,6 +68,8 @@ set(SEVENTHSLIDE_APP_SOURCES
     freeform_import_controller.cpp
     ytdlp_updater.cpp
     app_updater.cpp
+    release_notes.cpp
+    signed_release_fetch.cpp
     verified_download.cpp
     download_controller.cpp
     service_item_model.cpp
@@ -66,6 +88,8 @@ set(SEVENTHSLIDE_APP_SOURCES
     build_preview_item.cpp
     output_preview_provider.cpp
     session_bound_item.cpp
+    show_bound_item.cpp
+    frame_picture.cpp
     live_frame_item.cpp
     live_video_item.cpp
     web_page_item.cpp
@@ -121,6 +145,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     sync_controller.cpp
     collaboration_log.cpp
     sync_admin.cpp
+    signage_pairing.cpp
     start_failure.cpp
     startup_check.cpp
 )
@@ -299,12 +324,14 @@ target_link_libraries(seventhslide
     PRIVATE
         SeventhSlide::applib
         SeventhSlide::server
+        SeventhSlide::signage
         SeventhSlide::core
         SeventhSlide::render
         SeventhSlide::remote
         SeventhSlide::ui
         seventhslide_uiplugin
         seventhslide_applibplugin
+        seventhslide_signageplugin
         Qt6::Core
         Qt6::Gui
         Qt6::Qml

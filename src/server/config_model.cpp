@@ -35,6 +35,19 @@ const json* library_in(const Snapshot& now, const std::string& uid)
     return nullptr;
 }
 
+/// A computer's role, as the status names it ("editor", "viewer",
+/// "signage"), as a column shows it.
+std::string role_title(const std::string& role)
+{
+    return role == "viewer" ? "Viewer" : role == "signage" ? "Signage machine" : "Editor";
+}
+
+/// The same, in a sentence: "editor", "viewer", "signage machine".
+std::string role_word(const std::string& role)
+{
+    return role == "viewer" ? "viewer" : role == "signage" ? "signage machine" : "editor";
+}
+
 const json* computer_in(const json& lib, const std::string& machine)
 {
     for (const auto& c : field(lib, "computers")) {
@@ -180,16 +193,16 @@ std::vector<ComputerRow> computer_rows(const Snapshot& now, const std::string& u
         return out;
     }
     for (const auto& c : field(*lib, "computers")) {
-        const bool viewer = c.value("role", std::string()) == "viewer";
+        const auto role = c.value("role", std::string());
         out.push_back({c.value("machine", std::string()), {}, c.value("name", std::string()),
-                       !viewer ? "Editor" : c.value("holds_admin_key", false) ? "Viewer with the admin key" : "Viewer",
+                       role == "viewer" && c.value("holds_admin_key", false) ? "Viewer with the admin key"
+                                                                              : role_title(role),
                        describe_computer_state(c), strings_in(c.value("typed_addresses", json::array()))});
     }
     for (const auto& i : lib->value("invites", json::array())) {
-        const bool viewer = i.value("role", std::string()) == "viewer";
+        const auto role = i.value("role", std::string());
         const auto id = i.value("id", std::string());
-        out.push_back({{}, id, std::string(viewer ? "Invited viewer " : "Invited editor ") + id.substr(0, 6),
-                       viewer ? "Viewer" : "Editor",
+        out.push_back({{}, id, "Invited " + role_word(role) + " " + id.substr(0, 6), role_title(role),
                        "Waiting to join, until " + describe_when(i.value("expires", std::string())) + ". Made by "
                            + i.value("made_by", std::string()),
                        strings_in(i.value("addresses", json::array()))});
@@ -429,6 +442,8 @@ std::vector<Action> ConfigModel::library_actions(const Snapshot& now, const std:
         };
         invite("Invite an Editor…", "Changes anything in the library", "Invite an editor", "editor");
         invite("Invite a Viewer…", "Only receives and presents: a stage display", "Invite a viewer", "viewer");
+        invite("Invite a Signage Machine…", "Plays the signage programs sent to it, and holds nothing else",
+               "Invite a signage machine", "signage");
 
         const auto limit = lib->value("size_limit", std::int64_t{0});
         auto size = admin_form(
@@ -545,7 +560,9 @@ std::vector<Action> ConfigModel::computer_actions(const Snapshot& now, const std
         });
     out.push_back({"Addresses…", "Where this server reaches it", std::move(address)});
 
-    if (!holds_admin_key(*lib)) {
+    // A signage machine is one for good, holds no admin key, and no other
+    // computer becomes one.
+    if (!holds_admin_key(*lib) || computer->value("role", std::string()) == "signage") {
         return out;
     }
     const bool viewer = computer->value("role", std::string()) == "viewer";

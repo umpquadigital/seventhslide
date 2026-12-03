@@ -132,13 +132,17 @@ QVariantMap theme_entry_to_map(const model::ThemeEntry& t)
 }  // namespace
 
 ThemeController::ThemeController(session::Session& session,
+                                 IShowSetup& setup,
                                  OpenLibrary& library,
                                  PreviewResources& previews,
+                                 QString show_id,
                                  QObject* parent)
     : QObject(parent)
     , session_(session)
+    , setup_(setup)
     , library_(library)
     , previews_(previews)
+    , show_id_(std::move(show_id))
     , asset_copier_([this] { emit assetCopyChanged(); })
 {
 }
@@ -153,7 +157,7 @@ void ThemeController::add_designer(const ElementDraftSource* designer)
 void ThemeController::apply_designer_elements(nlohmann::json& style) const
 {
     for (const auto* designer : designers_) {
-        designer->apply_elements(style);
+        designer->apply_elements(session_, style);
     }
 }
 
@@ -169,9 +173,7 @@ model::OutputConfig* ThemeController::find_output_mutable(const QString& name)
 
 void ThemeController::save_outputs() const
 {
-    if (save_outputs_) {
-        save_outputs_();
-    }
+    setup_.save_outputs(session_.outputs());
 }
 
 QString ThemeController::save_or_put_back(model::OutputConfig& oc, model::OutputConfig before)
@@ -188,7 +190,7 @@ QString ThemeController::save_or_put_back(model::OutputConfig& oc, model::Output
 void ThemeController::library_changed()
 {
     previews_.bump_theme_revision();
-    preview_cache_.clear();
+    preview_cache_->clear();
     emit libraryChanged();
 }
 
@@ -801,6 +803,7 @@ QVariantList ThemeController::songChangeLooks(const QString& outputName,
         query.addQueryItem(QStringLiteral("theme"), theme_id);
         query.addQueryItem(QStringLiteral("bg"), bg_id);
         query.addQueryItem(QStringLiteral("r"), revision);
+        query.addQueryItem(QStringLiteral("show"), show_id_);
         const QString url = QStringLiteral("image://themepreview/look/")
                             + QString::fromUtf8(QUrl::toPercentEncoding(outputName))
                             + QLatin1Char('/') + text_kind + QLatin1Char('?')
@@ -995,7 +998,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
         + QLatin1Char('x')
         + QString::number(ch) + QLatin1Char('@') + QString::number(want.width())
         + QLatin1Char('x') + QString::number(want.height());
-    if (QImage hit = preview_cache_.get(cache_key); !hit.isNull()) {
+    if (QImage hit = preview_cache_->get(cache_key); !hit.isNull()) {
         return {.image = std::move(hit)};
     }
 
@@ -1008,7 +1011,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     const auto pictures =
         stored_size ? theme_thumb_pictures(root, paint_size) : nullptr;
     const auto draft_shared = std::make_shared<const nlohmann::json>(std::move(draft));
-    const int generation = preview_cache_.generation();
+    const int generation = preview_cache_->generation();
 
     // Laid out and painted by whoever finishes the job, from copies.
     PreviewJob job{
@@ -1031,7 +1034,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
             }
             return still;
         },
-        .then = [cache = &preview_cache_, cache_key, want, generation](QImage img) {
+        .then = [cache = preview_cache_, cache_key, want, generation](QImage img) {
             img = fit_theme_thumb(img, want);
             cache->put_if_current(cache_key, img, generation);
             return img;
@@ -1041,7 +1044,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
         // On the finishing thread, since it reads files. A clear means another
         // library or a changed theme: what was painted is not stored.
         job.store = [draft = draft_shared, context, width = cw, height = ch, name = oc->name, root,
-                     want, paint_size, checkerboard, cache = &preview_cache_,
+                     want, paint_size, checkerboard, cache = preview_cache_,
                      generation](const std::function<QImage()>& paint) {
             const auto thumb_path = theme_thumb_path(
                 root,

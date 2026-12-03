@@ -146,7 +146,7 @@ LibraryTab {
         if (!tab.applyLibraryPayload(payload)) {
             const ids = payload.songIds || []
             for (let i = 0; i < ids.length; ++i)
-                tab.session.library.addSongToService(ids[i])
+                tab.show.rundown.addSong(ids[i])
         }
     }
 
@@ -241,7 +241,7 @@ LibraryTab {
                 onDragStarted: function (x, y) {
                     tab.beginLibAdd(tab.dragPayload(), tab.dragLabel(), songHover, x, y)
                 }
-                onActivated: function (live) { tab.session.live.playSong(songDelegate.songId, live) }
+                onActivated: function (live) { tab.show.live.playSong(songDelegate.songId, live) }
             }
         }
 
@@ -283,6 +283,8 @@ LibraryTab {
         objectName: "SongEditDialog"
         sourceComponent: SongEditDialog {
             session: tab.session
+            // A song in the library is themed for the library's outputs.
+            show: tab.session.libraryShow
         }
     }
 

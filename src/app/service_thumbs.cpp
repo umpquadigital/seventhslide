@@ -2,10 +2,15 @@
 
 #include "entry_error.hpp"
 #include "library_controller.hpp"
+#include "open_library.hpp"
 #include "preview_resources.hpp"
 #include "requested_size.hpp"
+#include "signage_entry_rows.hpp"
 
+#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/session/session.hpp>
@@ -55,11 +60,13 @@ namespace {
 
 ServiceThumbs::ServiceThumbs(const session::Session& session,
                              LibraryController& library,
+                             OpenLibrary& open,
                              PreviewResources& previews,
                              QObject* parent)
     : QObject(parent)
     , session_(session)
     , library_(library)
+    , open_(open)
     , previews_(previews)
 {
 }
@@ -98,7 +105,45 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::source_of(qint64 id) const
     src.theme_priority = session_.theme_priority();
     src.ccli_licence_number = session_.ccli_licence_number();
     src.service_themes = theme::service_themes_from_json(service->theme_map);
+    key_source(src, service->theme_map);
+    return src;
+}
 
+std::optional<ServiceThumbs::Source> ServiceThumbs::program_source_of(qint64 id) const
+{
+    auto* db = open_.database();
+    if (db == nullptr || id < 0) {
+        return std::nullopt;
+    }
+    const auto program = db::SignageRepository(*db).get_program(id);
+    if (!program || program->outputs.empty()) {
+        return std::nullopt;
+    }
+    Source src;
+    for (const auto& entry : program->entries) {
+        auto row = entry_row(entry);
+        if (shows_still(row.kind())) {
+            src.rows.push_back(std::move(row));
+            if (static_cast<int>(src.rows.size()) == k_rows_tried) {
+                break;
+            }
+        }
+    }
+    if (src.rows.empty()) {
+        return std::nullopt;
+    }
+    src.output = program->outputs.front();
+    src.theme_priority = program->theme_priority;
+    if (const auto ccli = db::ConfigRepository(*db).get_setting(model::k_setting_ccli_licence);
+        ccli && ccli->is_string()) {
+        src.ccli_licence_number = ccli->get<std::string>();
+    }
+    key_source(src, nlohmann::json::object());
+    return src;
+}
+
+void ServiceThumbs::key_source(Source& src, const nlohmann::json& theme_map) const
+{
     // The key covers what the picture is drawn from: the output's whole
     // saved config, the theme priority, the licence line, the service's
     // themes and its rows; and the themes themselves, by their revision.
@@ -112,28 +157,38 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::source_of(qint64 id) const
         add(name);
     }
     add(src.ccli_licence_number);
-    add(service->theme_map.dump());
+    add(theme_map.dump());
     for (const auto& row : src.rows) {
         add(row.item_type);
         add(row.data.dump());
     }
     add(std::to_string(previews_.theme_revision()));
     src.key = QString::fromLatin1(hash.result().toHex().left(20));
-    return src;
+}
+
+QString ServiceThumbs::url_of(const QString& provider, qint64 id, const Source& src) const
+{
+    // ``p`` asks again once a picture the slide shows arrives.
+    return QStringLiteral("image://%1/%2?k=%3&p=%4")
+        .arg(provider, QString::number(id), src.key, QString::number(previews_.pictures_revision()));
 }
 
 QString ServiceThumbs::thumbUrl(qint64 serviceId, int /*showing*/) const
 try {
     const auto src = source_of(serviceId);
-    if (!src) {
-        return {};
-    }
-    // ``p`` asks again once a picture the slide shows arrives.
-    return QStringLiteral("image://servicethumb/%1?k=%2&p=%3")
-        .arg(QString::number(serviceId), src->key, QString::number(previews_.pictures_revision()));
+    return src ? url_of(QStringLiteral("servicethumb"), serviceId, *src) : QString();
 } catch (const std::exception& ex) {
     // A thumbnail: one that cannot be had is left blank and logged, as the
     // image providers leave theirs.
+    (void)report_entry_error(__func__, ex);
+    return {};
+}
+
+QString ServiceThumbs::programThumbUrl(qint64 programId, int /*showing*/) const
+try {
+    const auto src = program_source_of(programId);
+    return src ? url_of(QStringLiteral("programthumb"), programId, *src) : QString();
+} catch (const std::exception& ex) {
     (void)report_entry_error(__func__, ex);
     return {};
 }
@@ -145,7 +200,16 @@ QImage ServiceThumbs::cached(const QString& key, const QSize& size)
 
 PreviewJob ServiceThumbs::prepare(qint64 id, const QSize& size)
 {
-    auto src = source_of(id);
+    return prepare_from(source_of(id), size);
+}
+
+PreviewJob ServiceThumbs::prepare_program(qint64 id, const QSize& size)
+{
+    return prepare_from(program_source_of(id), size);
+}
+
+PreviewJob ServiceThumbs::prepare_from(std::optional<Source> src, const QSize& size)
+{
     if (!src) {
         return {};
     }

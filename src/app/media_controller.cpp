@@ -6,8 +6,6 @@
 #include "media_controller.hpp"
 #include "media_library.hpp"
 
-#include "rundown.hpp"
-#include "send_target.hpp"
 
 #include "entry_error.hpp"
 #include "refusals.hpp"
@@ -125,7 +123,7 @@ void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
 
 void MediaController::refresh()
 {
-    push_audio_fades();
+    emit audioFileFadesChanged();
     if (media_repo_) {
         image_model_.set_images(media_repo_->list_files(db::MediaKind::Image, true));
         rebuild_media_browsers();
@@ -169,19 +167,16 @@ void MediaController::files_arrived(db::MediaKind kind, const std::vector<std::s
     emit filesArrived();
 }
 
-void MediaController::push_audio_fades()
+std::map<std::string, nlohmann::json, std::less<>> MediaController::audio_file_fades() const
 {
-    if (media_repo_) {
-        session_.set_audio_file_fades(media_repo_->audio_fades_by_file());
-    } else {
-        session_.set_audio_file_fades({});
-    }
+    return media_repo_ ? media_repo_->audio_fades_by_file()
+                       : std::map<std::string, nlohmann::json, std::less<>>{};
 }
 
 void MediaController::refresh_listing(db::MediaKind kind, Reread what)
 {
     if (kind == db::MediaKind::Audio && what == Reread::Files) {
-        push_audio_fades();
+        emit audioFileFadesChanged();
     }
     if (what == Reread::Files && media_repo_ && kind == db::MediaKind::Image) {
         image_model_.set_images(media_repo_->list_files(db::MediaKind::Image, true));
@@ -214,7 +209,7 @@ void MediaController::detach()
     // Their files are meant for this library and its database.
     importer_.cancel_all();
     media_repo_.reset();
-    push_audio_fades();
+    emit audioFileFadesChanged();
     image_model_.set_images({});
     for (auto* lib : libraries_) {
         lib->folder_browser().detach();
@@ -223,14 +218,9 @@ void MediaController::detach()
     emit changed();
 }
 
-MediaController::MediaController(OpenLibrary& library,
-                                 session::Session& session,
-                                 IRundown& rundown,
-                                 QObject* parent)
+MediaController::MediaController(OpenLibrary& library, QObject* parent)
     : QObject(parent)
     , library_(library)
-    , session_(session)
-    , rundown_(rundown)
     , image_model_(this)
     , media_view_mode_(normalized_view_mode(QSettings().value(k_view_mode_setting).toString()))
     , importer_([this] { emit importProgressChanged(); })
@@ -269,34 +259,6 @@ MediaController::~MediaController()
 {
     cancel_thumb_warmers();
     warm_thumbs_pool_.waitForDone();
-}
-
-bool MediaController::playImageFolder(qint64 folder_id,
-                                      int start_index,
-                                      bool live,
-                                      const QString& stack_id)
-try {
-    const auto stack = send_target(session_, stack_id);
-    if (!stack || !media_repo_ || folder_id < 0) {
-        return false;
-    }
-    auto data = image_folder_data(folder_id);
-    if (!data) {
-        return false;
-    }
-    session::LiveMediaContent media;
-    media.kind = model::ContentKind::ImageFolder;
-    media.data = std::move(*data);
-    const auto landed = session_.play_media(std::move(media), *stack,
-                                            live ? session::Land::Live : session::Land::Cue);
-    if (start_index > 0) {
-        (void)session_.runtime(landed)->set_image_index(start_index);
-    }
-    emit liveChanged(true);
-    return true;
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
 }
 
 void MediaController::remove_library_files(db::MediaKind kind,
@@ -367,6 +329,7 @@ void MediaController::delete_unlisted_files(db::MediaKind kind,
         }
         remove_thumbs(media_dir, kind, fn);
     }
+    emit filesRemoved();
 }
 
 QString MediaController::delete_media_file(db::MediaKind kind, const QString& filename)
@@ -468,82 +431,26 @@ std::string MediaController::title_of(db::MediaKind kind, const std::string& fil
     return file ? file->title() : filename;
 }
 
-bool MediaController::addImageToService(const QString& filename, int at_index)
-try {
-    const auto fn = util::leaf_filename(filename.toStdString());
-    if (fn.empty()) {
-        return false;
-    }
-    const auto idx = optional_index(at_index);
-    return rundown_.append_service_item(model::k_item_type_image,
-                                        item_data(db::MediaKind::Image, fn), std::nullopt, idx);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool MediaController::addImageFolderToService(qint64 folder_id, int at_index)
-try {
-    if (!media_repo_ || folder_id < 0) {
-        return false;
-    }
-    auto data = image_folder_data(folder_id);
-    if (!data) {
-        return false;
-    }
-    const auto idx = optional_index(at_index);
-    return rundown_.append_service_item(model::k_item_type_image_folder, std::move(*data),
-                                        std::nullopt, idx);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool MediaController::addVideoFolderToService(qint64 folder_id, int at_index)
-try {
-    return add_playback_folder(db::MediaKind::Video, folder_id, at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool MediaController::addAudioFolderToService(qint64 folder_id, int at_index)
-try {
-    return add_playback_folder(db::MediaKind::Audio, folder_id, at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool MediaController::add_playback_folder(db::MediaKind kind, qint64 folder_id, int at_index)
-{
-    if (!media_repo_ || folder_id < 0) {
-        return false;
-    }
-    std::vector<std::string> files;
-    for (const auto& item : media_repo_->list_folder_items(kind, folder_id)) {
-        files.push_back(item.filename);
-    }
-    return add_playback_items(kind, std::move(files), at_index);
-}
-
-bool MediaController::add_playback_items(db::MediaKind kind,
-                                         std::vector<std::string> filenames,
-                                         int at_index)
+std::vector<nlohmann::json> MediaController::folder_items_data(db::MediaKind kind,
+                                                               std::int64_t folder_id) const
 {
     std::vector<nlohmann::json> items;
-    for (const auto& fn : filenames) {
-        if (!fn.empty()) {
-            items.push_back(item_data(kind, fn));
+    if (!media_repo_ || folder_id < 0) {
+        return items;
+    }
+    for (const auto& item : media_repo_->list_folder_items(kind, folder_id)) {
+        if (!item.filename.empty()) {
+            items.push_back(item_data(kind, item.filename));
         }
     }
-    const auto type = kind == db::MediaKind::Audio ? model::k_item_type_audio
-                                                   : model::k_item_type_video;
-    return rundown_.append_service_items(type, items, optional_index(at_index));
+    return items;
 }
 
 std::optional<nlohmann::json> MediaController::image_folder_data(std::int64_t folder_id) const
 {
+    if (!media_repo_ || folder_id < 0) {
+        return std::nullopt;
+    }
     const auto folder = media_repo_->folders(db::MediaKind::Image).get(folder_id);
     if (!folder) {
         return std::nullopt;
@@ -836,7 +743,7 @@ try {
     }
     const nlohmann::json given = to_json(QVariant(fades));
     media_repo_->set_audio_fades(fn, given);
-    push_audio_fades();
+    emit audioFileFadesChanged();
     return {};
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
@@ -1047,24 +954,6 @@ try {
     return filename;
 }
 
-bool MediaController::addVideoToService(const QString& filename, int at_index)
-try {
-    return add_playback_items(db::MediaKind::Video, {util::leaf_filename(filename.toStdString())},
-                              at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
-bool MediaController::addAudioToService(const QString& filename, int at_index)
-try {
-    return add_playback_items(db::MediaKind::Audio, {util::leaf_filename(filename.toStdString())},
-                              at_index);
-} catch (const std::exception& ex) {
-    emit errorOccurred(app::report_entry_error(__func__, ex));
-    return false;
-}
-
 qint64 MediaController::importMedia(MediaKindQml::Kind kind,
                                     const QStringList& local_paths,
                                     qint64 folder_id)
@@ -1155,7 +1044,7 @@ std::optional<std::string> MediaController::adopt_staged(
     }
     refresh_listing(kind, Reread::Files);
     if (replacing) {
-        (void)rundown_.sync_open_service_items();
+        emit filesReplaced();
     }
     return filename;
 }

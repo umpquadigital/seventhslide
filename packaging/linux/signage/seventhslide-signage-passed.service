@@ -1,0 +1,9 @@
+# The update a signage machine runs has run long enough: the version it
+# replaced is kept no more. The machine starts it (seventhslide-signage.rules).
+
+[Unit]
+Description=Keep a SeventhSlide signage machine's update
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/seventhslide/signage-trial passed

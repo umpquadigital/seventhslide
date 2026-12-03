@@ -638,3 +638,39 @@ TEST_CASE("A take leaves a member of its Also play set that is already showing a
     REQUIRE(session.select_service_item(1, true, Land::Live));
     CHECK(lobby.build_id() != shown);
 }
+
+TEST_CASE("A stack's Program says when its video has played to its end",
+          "[session][preview][video]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    Players players;
+    session.set_players(players.source());
+    CHECK_FALSE(session.program_media_ended(t.main_id));
+    CHECK_FALSE(session.program_media_ended("no-such-stack"));
+
+    session.play_media(video("intro.mp4"), t.main_id, Land::Live);
+    session.attach_players();
+    // The app loads what the session hands out.
+    auto& live = players.video_of(t.program());
+    REQUIRE(live.load("intro.mp4", false));
+    CHECK_FALSE(session.program_media_ended(t.main_id));
+    live.end();
+    CHECK(session.program_media_ended(t.main_id));
+    // Played again, it is not at its end.
+    REQUIRE(t.program().media_play());
+    CHECK_FALSE(session.program_media_ended(t.main_id));
+
+    // What is cued is not what the stack plays.
+    session.play_media(video("next.mp4"), t.main_id);
+    session.attach_players();
+    auto& cued = players.video_of(t.preview());
+    REQUIRE(cued.load("next.mp4", false));
+    cued.end();
+    CHECK_FALSE(session.program_media_ended(t.main_id));
+
+    // Nor is another stack's.
+    live.end();
+    CHECK(session.program_media_ended(t.main_id));
+    CHECK_FALSE(session.program_media_ended(t.lobby_id));
+}

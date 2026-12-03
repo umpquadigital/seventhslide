@@ -12,7 +12,7 @@
 
 namespace seventhslide::app {
 
-/// QML: ``LiveWebItem { session: root.session; view: well.view }``
+/// QML: ``LiveWebItem { show: root.show; view: well.view }``
 class LiveWebItem : public WebPageItem {
     Q_OBJECT
     QML_ELEMENT
@@ -29,11 +29,11 @@ signals:
     void viewChanged();
 
 protected:
-    void connect_session(SessionFacade& session) override;
-    void session_changed() override { take_frame(); }
+    void connect_show(ShowConsole& show) override;
+    void show_changed() override { take_frame(); }
     /// The side's page's renderer; null when it shows none.
     [[nodiscard]] WebRenderer* renderer() const override;
-    /// The session's.
+    /// The show console's (the operator window's).
     [[nodiscard]] PointerConfinement* pointer_confinement() const override;
 
 private:

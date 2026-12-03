@@ -111,6 +111,10 @@ public:
     /// loop, and peer_closed has been and gone, so it must not be kept.
     Peer* connect_to(const QString& host, quint16 port, std::optional<crypto::PublicKey> expected,
                      std::vector<Joining> joining = {});
+    /// Connect to the signage machine at ``host:port`` to pair it
+    /// (``Peer::set_pairing``): a connection of its own, whatever else
+    /// reaches it.
+    Peer* connect_to_pair(const QString& host, quint16 port);
 
     /// The engine wrote to the store of ``library``: tell every peer.
     void library_changed(const std::string& uid);
@@ -136,6 +140,9 @@ public:
     /// still to come from any (``Peer::coming``). A library joined here may
     /// be opened only then.
     [[nodiscard]] bool has_all_of(const std::string& library);
+    /// ``has_all_of``, as told by a computer that holds the library: a
+    /// signage machine, which holds its member list alone, does not count.
+    [[nodiscard]] bool caught_up(const std::string& library);
     /// Whether anything of ``library`` is going over any connection now,
     /// either way (``Peer::moving``).
     [[nodiscard]] bool moving(const std::string& library) const;
@@ -201,6 +208,10 @@ public:
     /// (``remove_library``) gets no more, and its folder may go once this
     /// returns.
     void wait_for_writes();
+    /// This computer's status as a signage machine changed, or a computer was
+    /// heard on this network: each connection tells what it has not told yet,
+    /// and passes on what it was told meanwhile (``Peer::share_signage_status``).
+    void share_signage_status();
 
 signals:
     /// A peer put something new in the store of ``library``: the engine has
@@ -224,6 +235,27 @@ signals:
     void progress(const std::string& library, const std::string& machine,
                   const std::map<std::string, std::int64_t>& applied);
     void peer_ready(Peer* peer);
+    /// ``peer``'s opening was read: what the other end runs (``Peer::app``),
+    /// whatever protocol it speaks, before a connection of another protocol
+    /// closes.
+    void opening_read(seventhslide::link::Peer* peer);
+    /// The other end of ``peer`` said to update to ``version``
+    /// (``Peer::update_now``).
+    void update_asked(seventhslide::link::Peer* peer, const std::string& version);
+    /// An editor of ``library`` said how the updates of this computer, a
+    /// signage machine, are set (``Peer::update_settings_set``), or to check
+    /// for one (``Peer::update_check_asked``).
+    void update_settings_set(const std::string& library, const seventhslide::update::UpdateSettings& settings);
+    void update_check_asked(const std::string& library);
+    /// A pairing connection is ready (``Peer::pairing_ready``).
+    void pairing_ready(seventhslide::link::Peer* peer);
+    /// A ``pair_*`` message came over ``peer`` (``Peer::pairing_message``).
+    void pairing_message(seventhslide::link::Peer* peer, const nlohmann::json& message);
+    /// The status of a signage machine of ``library`` came over ``peer``,
+    /// checked: from the machine itself (``direct``), or passed on
+    /// (``Peer::signage_status``).
+    void signage_status(seventhslide::link::Peer* peer, const std::string& library,
+                        const seventhslide::link::SignageStatus& status, bool direct);
     /// ``peer`` closed (it is deleted later): why, in words.
     void peer_closed(seventhslide::link::Peer* peer, const QString& why);
     void refused(const QString& why);

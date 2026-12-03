@@ -10,6 +10,7 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/style_profile_repository.hpp>
 #include <seventhslide/db/style_profiles.hpp>
@@ -18,6 +19,10 @@
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/signage_program.hpp>
+#include <seventhslide/signage/edition.hpp>
+#include <seventhslide/signage/program.hpp>
+#include <seventhslide/theme/theme_library.hpp>
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
@@ -777,6 +782,115 @@ TEST_CASE("Records added, changed and deleted arrive, outputs among them", "[syn
     CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == 1);
     CHECK(seventhslide::db::record_keys(s.laptop.db, "outputs")
           == std::vector<std::string>{"main", "lobby"});
+}
+
+TEST_CASE("Signage programs arrive with their outputs and schedules, and settings changed on two "
+          "computers at once both stand",
+          "[sync][signage]")
+{
+    using seventhslide::db::SignageRepository;
+    Shared s;
+    SignageRepository church(s.church.db);
+    SignageRepository laptop(s.laptop.db);
+    const auto entry = [](const std::string& title) {
+        seventhslide::model::SignageEntry e;
+        e.item_type = "image";
+        e.data = {{"filename", "ab12.png"}, {"title", title}};
+        e.speed_ms = 10000;
+        return e;
+    };
+    // The row of the program whose uid is ``uid`` in ``repo``'s library; 0
+    // for none.
+    const auto row_in = [](SignageRepository& repo, const std::string& uid) -> std::int64_t {
+        for (const auto& row : repo.list_programs()) {
+            if (row.uid == uid) {
+                return row.id;
+            }
+        }
+        return 0;
+    };
+    auto made = seventhslide::signage::new_program("Front lobby", "UTC");
+    made.entries = {entry("Welcome"), entry("Notices")};
+    made.entries[1].starts_at = "2026-12-01T09:00:00";
+    const auto program = church.create_program(made);
+    s.settle();
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+
+    const auto there = row_in(laptop, program.uid);
+    REQUIRE(there != 0);
+    auto arrived = laptop.get_program(there);
+    REQUIRE(arrived);
+    CHECK(arrived->name == "Front lobby");
+    REQUIRE(arrived->outputs.size() == 1);
+    CHECK(arrived->outputs.front().id == program.outputs.front().id);
+    CHECK(arrived->outputs.front().to_persist_dict() == program.outputs.front().to_persist_dict());
+    REQUIRE(arrived->entries.size() == 2);
+    CHECK(arrived->entries[1].uid == program.entries[1].uid);
+    CHECK(arrived->entries[1].starts_at == "2026-12-01T09:00:00");
+
+    // At once: the church moves the program to London and adds an entry; the
+    // laptop stops its stack looping, and adds an output and an entry.
+    const auto stack = arrived->stacks.front().id;
+    church.set_time_zone(program.id, "Europe/London");
+    (void)church.add_entry(program.id, entry("From the church"));
+    laptop.set_stack_loops(arrived->id, {{stack, false}});
+    auto outputs = arrived->outputs;
+    auto side = seventhslide::theme::new_output("Side", outputs);
+    side.id = seventhslide::model::new_program_output_id();
+    outputs.push_back(side);
+    laptop.save_outputs(arrived->id, outputs);
+    (void)laptop.add_entry(arrived->id, entry("From the laptop"));
+    s.settle();
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    for (auto* repo : {&church, &laptop}) {
+        const auto now = repo->get_program(row_in(*repo, program.uid));
+        REQUIRE(now);
+        CHECK(now->time_zone == "Europe/London");
+        CHECK_FALSE(seventhslide::model::stack_loops(*now, stack));
+        CHECK(now->outputs.size() == 2);
+        CHECK(now->entries.size() == 4);
+    }
+
+    // A signage machine's hardware, its screen, which output of the program
+    // drives it, and a source of the program's there: kept by the machine's
+    // id and the program's rows.
+    seventhslide::model::SignageMachine hall;
+    hall.machine_id = "hall";
+    hall.name = "Hall screen";
+    hall.hardware.displays = {{"serial:A1", "Screen 1", 1920, 1080}};
+    hall.reported_at = "2026-11-30T09:00:00Z";
+    REQUIRE(church.record_machine(hall));
+    church.save_machine_destination(
+        "hall", {{"id", "d1"}, {"type", "display"}, {"enabled", true}, {"key", "serial:A1"}, {"label", "Screen 1"}});
+    church.set_routes(program.id, "hall", {{"d1", program.outputs.front().id}});
+    church.set_source(program.id, "hall", "ndi:CAM (1)", {{"kind", "device"}, {"name", "USB Camera"}});
+    s.settle();
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    CHECK(laptop.machine("hall") == hall);
+    CHECK(laptop.load_machine_destinations("hall").size() == 1);
+    CHECK(laptop.load_destinations(there, "hall").size() == 1);
+    CHECK(laptop.load_sources(there, "hall").at("ndi:CAM (1)").value("name", "") == "USB Camera");
+
+    // Deleted, it goes everywhere, with everything of its.
+    REQUIRE(church.delete_program(program.id));
+    s.settle();
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    CHECK(row_in(laptop, program.uid) == 0);
+    // Its routes and sources on the machine with it; the machine stays, and
+    // its destinations, which are the machine's.
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM signage_routes WHERE machine_id = 'hall'") == 0);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM signage_sources WHERE machine_id = 'hall'") == 0);
+    CHECK(laptop.machine("hall").has_value());
+    CHECK(laptop.load_machine_destinations("hall").size() == 1);
+    // A machine forgotten goes everywhere too.
+    church.forget_machine("hall");
+    s.settle();
+    CHECK_FALSE(laptop.machine("hall").has_value());
+    CHECK(laptop.load_machine_destinations("hall").empty());
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM signage_outputs WHERE program_id NOT IN "
+                         "(SELECT id FROM signage_programs)")
+          == 0);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM signage_entries") == 1);  // fill_library's
 }
 
 TEST_CASE("An edit made meanwhile wins over a delete", "[sync]")
@@ -3367,6 +3481,10 @@ TEST_CASE("Old files go once a snapshot holds them and every member has applied 
     // One behind holds up what it has not applied.
     CHECK(old({{"laptop", {{{"church", 2}}, k_now}}}).changes_through
           == std::map<std::string, std::int64_t>{{"church", 2}});
+    // A signage machine, never heard from, holds nothing up: it applies
+    // nothing.
+    s.admit({"sign", "Lobby screen", SigningKey::generate()}, s.church.store, Role::Signage);
+    REQUIRE(s.members().find("sign") != nullptr);
     // Every member has them: they go, and are not taken back.
     const auto all = old({{"laptop", laptop_now}});
     CHECK(all.changes_through == std::map<std::string, std::int64_t>{{"church", 4}});
@@ -4502,6 +4620,36 @@ std::unique_ptr<SyncEngine> refreshed(Shared& s, Computer& c, const std::string&
     return engine;
 }
 
+/// The digest of each media file of ``c``, read from the disk.
+seventhslide::signage::DigestOf digests_of(const Computer& c)
+{
+    return [&c](const std::string& path) -> std::optional<seventhslide::db::MediaDigest> {
+        const auto hashes = seventhslide::sync::hash_media_file(c.media / path);
+        if (!hashes) {
+            return std::nullopt;
+        }
+        return seventhslide::db::MediaDigest{
+            path, static_cast<std::int64_t>(std::filesystem::file_size(c.media / path)),
+            seventhslide::sync::media_root(*hashes), std::nullopt};
+    };
+}
+
+/// The edition of ``c``'s program ``uid`` for ``machine``.
+seventhslide::signage::Edition edition_of(Computer& c, const std::string& library, const std::string& uid,
+                                          const std::string& machine, std::int64_t part_bytes = 64)
+{
+    seventhslide::db::SignageRepository repo(c.db);
+    for (const auto& row : repo.list_programs()) {
+        if (row.uid == uid) {
+            const auto content = seventhslide::signage::read_edition_content(c.db, row.id, machine);
+            REQUIRE(content.has_value());
+            return seventhslide::signage::make_edition(*content, library, machine, digests_of(c), part_bytes);
+        }
+    }
+    FAIL("no such program");
+    return {};
+}
+
 }  // namespace
 
 TEST_CASE("Snapshots are newer by the change files they hold, then by the machine id that wrote them", "[sync]")
@@ -4982,6 +5130,106 @@ TEST_CASE("A snapshot counting change files their computers did not stamp is ref
     s.sync(s.laptop);
     CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Office 0'") == 1);
     CHECK(seventhslide::db::SyncBookkeeping(s.laptop.db).applied().at("office") == 1);
+}
+
+TEST_CASE("Two computers make one edition of a program from the same records, each for one machine",
+          "[sync][signage][edition]")
+{
+    using seventhslide::signage::read_edition;
+    Shared s;
+    s.settle();
+    seventhslide::db::SignageRepository church(s.church.db);
+    const auto program = church.list_programs().front();
+    // The laptop's own entry first: the same entries have other row ids there.
+    {
+        seventhslide::db::SignageRepository laptop(s.laptop.db);
+        auto own = laptop.create_program(seventhslide::signage::new_program("Laptop's own", "UTC"));
+        seventhslide::model::SignageEntry e;
+        e.item_type = "image";
+        e.data = {{"filename", "ab12.png"}, {"title", "Its own"}};
+        (void)laptop.add_entry(own.id, e);
+    }
+    // A schedule long enough to be in several parts.
+    for (int i = 0; i < 12; ++i) {
+        seventhslide::model::SignageEntry e;
+        e.item_type = "image";
+        e.data = {{"filename", "ab12.png"}, {"title", "Lilies " + std::to_string(i)}};
+        e.speed_ms = 8000;
+        (void)church.add_entry(program.id, e);
+    }
+    s.settle();
+    {
+        seventhslide::db::SignageRepository laptop(s.laptop.db);
+        const auto rows = laptop.list_programs();
+        const auto at_laptop = std::ranges::find(rows, program.uid, &seventhslide::db::SignageProgramRow::uid);
+        REQUIRE(at_laptop != rows.end());
+        const auto there = laptop.list_entries(at_laptop->id);
+        const auto here = church.list_entries(program.id);
+        REQUIRE(there.size() == here.size());
+        CHECK_FALSE(std::ranges::equal(there, here, {}, &seventhslide::model::SignageEntry::id,
+                                       &seventhslide::model::SignageEntry::id));
+    }
+
+    const auto here = edition_of(s.church, s.library, program.uid, "lobby");
+    const auto there = edition_of(s.laptop, s.library, program.uid, "lobby");
+    CHECK(here.hash == there.hash);
+    CHECK(here.parts == there.parts);
+    CHECK(here.index.parts.size() > 3);
+    // What it uses, by digest; nothing of the computer that made it.
+    REQUIRE(here.index.files.size() == 1);
+    CHECK(here.index.files.front().path == "images/ab12.png");
+    CHECK_FALSE(here.index.files.front().version.has_value());
+    const auto text = seventhslide::signage::edition_index_to_json(here.index).dump();
+    CHECK(text.find("church") == std::string::npos);
+
+    // Read back as it was made, its entries known by their uids.
+    const auto read = read_edition(here.index, [&](const std::string& sha) { return here.parts.at(sha); });
+    const auto made = *seventhslide::signage::read_edition_content(s.church.db, program.id, "lobby");
+    CHECK(read.program.name == made.program.name);
+    REQUIRE(read.program.entries.size() == made.program.entries.size());
+    for (std::size_t i = 0; i < made.program.entries.size(); ++i) {
+        CHECK(read.program.entries[i].uid == made.program.entries[i].uid);
+        CHECK(read.program.entries[i].data == made.program.entries[i].data);
+        CHECK(read.program.entries[i].id == seventhslide::signage::entry_id_of(made.program.entries[i].uid));
+    }
+    REQUIRE(read.program.outputs.size() == 1);
+    CHECK(read.program.outputs.front().to_persist_dict() == made.program.outputs.front().to_persist_dict());
+    CHECK(read.destinations == made.destinations);
+    CHECK(read.sources == made.sources);
+    CHECK(read.destinations.size() == 1);
+
+    // Each machine its own destinations: another machine is sent none of
+    // the lobby's.
+    const auto hall = edition_of(s.church, s.library, program.uid, "hall");
+    CHECK(hall.hash != here.hash);
+    const auto hall_read = read_edition(hall.index, [&](const std::string& sha) { return hall.parts.at(sha); });
+    CHECK(hall_read.destinations.empty());
+    CHECK(hall_read.sources.empty());
+
+    // An edit not sent yet is in what this computer would send, and changes
+    // only the part it is in.
+    auto entries = church.list_entries(program.id);
+    church.set_entry_speed(entries.at(6).id, 9000);
+    const auto edited = edition_of(s.church, s.library, program.uid, "lobby");
+    CHECK(edited.hash != there.hash);
+    std::size_t shared = 0;
+    for (const auto& ref : edited.index.parts) {
+        shared += here.parts.contains(ref.sha256) ? 1 : 0;
+    }
+    CHECK(shared + 2 >= edited.index.parts.size());
+    const auto edited_read =
+        read_edition(edited.index, [&](const std::string& sha) { return edited.parts.at(sha); });
+    CHECK(edited_read.program.entries.at(6).speed_ms == 9000);
+
+    // A part that is not what the index names is no edition.
+    CHECK_THROWS_AS(read_edition(here.index, [&](const std::string&) { return std::string("{}"); }),
+                    std::runtime_error);
+    // Nor one of another schema.
+    auto newer = seventhslide::signage::edition_index_to_json(here.index);
+    newer["schema"] = seventhslide::db::k_schema_version + 1;
+    CHECK_THROWS_AS(seventhslide::signage::edition_index_from_json(newer), seventhslide::signage::EditionUnreadable);
+    CHECK(seventhslide::signage::edition_index_from_json(seventhslide::signage::edition_index_to_json(here.index))
+          == here.index);
 }
 
 TEST_CASE("A change naming no record of a table that syncs is refused at the gate; a field is the engine's to find",

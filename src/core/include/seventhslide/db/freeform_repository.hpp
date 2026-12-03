@@ -27,8 +27,8 @@ struct FreeformBrowserRow {
 };
 
 /// The places ("<owner>/<name>") of every Freeform document's own file that a
-/// document still names: a library item, or a service's copy of one
-/// (freeform/own_media.hpp). Whatever else is in those folders is no one's.
+/// document still names: a library item, or a service's or a program's copy
+/// of one (freeform/own_media.hpp). Whatever else is in those folders is no one's.
 [[nodiscard]] std::set<std::string, std::less<>> own_media_named(Database& db);
 
 class FreeformRepository {

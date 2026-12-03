@@ -9,8 +9,10 @@
 #include "media_thumb_provider.hpp"
 #include "output_preview_provider.hpp"
 #include "service_thumb_provider.hpp"
+#include "output_preview_controller.hpp"
 #include "service_thumbs.hpp"
 #include "session_facade.hpp"
+#include "show_console.hpp"
 #include "slide_edit_session.hpp"
 #include "theme_controller.hpp"
 #include "theme_preview_provider.hpp"
@@ -28,6 +30,8 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
     // paint here, on the worker (see preview_job.hpp); file decoding stays on
     // the worker too. mediathumb needs only the media folder, which
     // OpenLibrary keeps readable from any thread.
+    // The show a URL draws from is its ``show`` (ShowConsole::id), looked
+    // up on the GUI thread: one closed since draws nothing.
     engine.addImageProvider(
         QStringLiteral("outputpreview"),
         new OutputPreviewProvider(
@@ -38,16 +42,30 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
                                           == QLatin1String("preview")
                                       ? session::StackSide::Preview
                                       : session::StackSide::Program;
-                return finish_preview(call_on_gui_thread(&session, [=, &session] {
-                    return session.outputPreviews()->prepare_output_preview(output_id, size,
-                                                                            slide_index, side);
+                const auto show_id = query.queryItemValue(QStringLiteral("show"), QUrl::FullyDecoded);
+                return finish_preview(call_on_gui_thread(&session, [=, &session]() -> PreviewJob {
+                    auto* show = session.find_show(show_id);
+                    if (show == nullptr) {
+                        return {};
+                    }
+                    return show->outputPreviews()->prepare_output_preview(output_id, size,
+                                                                          slide_index, side);
                 }));
             }));
     engine.addImageProvider(
         QStringLiteral("themepreview"),
         new ThemePreviewProvider([&session](const QString& id, const QSize& size) {
-            return finish_preview(call_on_gui_thread(
-                &session, [=, &session] { return session.themes()->prepare_preview(id, size); }));
+            // A theme of a gallery, a change's look and the designer's draft
+            // name their show; the grid is the same for every show.
+            const auto query_at = id.indexOf(QLatin1Char('?'));
+            const QUrlQuery query(query_at >= 0 ? id.mid(query_at + 1) : QString());
+            const auto show_id = id.startsWith(QLatin1String("grid"))
+                                     ? QString::fromLatin1(ShowConsole::k_library_id)
+                                     : query.queryItemValue(QStringLiteral("show"), QUrl::FullyDecoded);
+            return finish_preview(call_on_gui_thread(&session, [=, &session]() -> PreviewJob {
+                auto* show = session.find_show(show_id);
+                return show != nullptr ? show->themes()->prepare_preview(id, size) : PreviewJob{};
+            }));
         }));
     engine.addImageProvider(
         QStringLiteral("freeformpreview"),
@@ -101,6 +119,16 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
             }
             return finish_preview(call_on_gui_thread(
                 &session, [=] { return thumbs->prepare(service_id, size); }));
+        }));
+    engine.addImageProvider(
+        QStringLiteral("programthumb"),
+        new ServiceThumbProvider([&session](qint64 program_id, const QString& key, const QSize& size) {
+            auto* thumbs = session.serviceThumbs();
+            if (QImage hit = thumbs->cached(key, size); !hit.isNull()) {
+                return hit;
+            }
+            return finish_preview(call_on_gui_thread(
+                &session, [=] { return thumbs->prepare_program(program_id, size); }));
         }));
 }
 

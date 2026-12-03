@@ -1,22 +1,22 @@
 #pragma once
 
-// The items that draw from the session: the live pictures in the Controller,
-// the output cards' previews and the editor stage's painted shapes, pictures
-// and text. Each takes the session as a typed ``session`` property, follows
-// what it needs of it while it holds it, and draws again when it changes.
+// The items that draw from the library context: the editor stage's painted
+// shapes, pictures and text (its fonts and image cache) and the Live tab's
+// thumbnails. Each takes the session as a typed ``session`` property,
+// follows what it needs of it while it holds it, and draws again when it
+// changes. What draws a show is ShowBoundItem's (show_bound_item.hpp).
 //
 // An item painted with QPainter is a QQuickPaintedItem and the rest are
 // QQuickItems, and moc takes no template, so there are two bases. What they
-// do is SessionLink's.
+// do is BoundLink's.
+
+#include "bound_link.hpp"
 
 #include <QtQml/qqmlregistration.h>
-#include <QMetaObject>
-#include <QPointer>
 #include <QQuickItem>
 #include <QQuickPaintedItem>
 
 #include <utility>
-#include <vector>
 
 // The property's type is only named here; moc needs it whole to register it.
 Q_MOC_INCLUDE("session_facade.hpp")
@@ -24,25 +24,6 @@ Q_MOC_INCLUDE("session_facade.hpp")
 namespace seventhslide::app {
 
 class SessionFacade;
-
-/// The session an item holds, and the connections it made to follow it.
-class SessionLink {
-public:
-    [[nodiscard]] SessionFacade* get() const;
-    /// Hold ``next`` (null: none), letting go of every connection kept for
-    /// the one before. False, and nothing changes, when it is the one held.
-    /// A session destroyed while held is still the one held until it is let
-    /// go, so the item can let go of it as it goes.
-    bool reset(SessionFacade* next);
-    /// Keep ``connection`` while this session is held.
-    void keep(QMetaObject::Connection connection);
-
-private:
-    /// Which session is held; session_ says whether it is still there.
-    const SessionFacade* held_ = nullptr;
-    QPointer<SessionFacade> session_;
-    std::vector<QMetaObject::Connection> connections_;
-};
 
 /// QML: ``session: root.session`` on an item drawn as a scene graph node.
 class SessionBoundItem : public QQuickItem {
@@ -54,7 +35,7 @@ class SessionBoundItem : public QQuickItem {
 public:
     explicit SessionBoundItem(QQuickItem* parent = nullptr);
 
-    [[nodiscard]] SessionFacade* session() const { return link_.get(); }
+    [[nodiscard]] SessionFacade* session() const;
     void setSession(SessionFacade* session);
 
 signals:
@@ -69,7 +50,7 @@ protected:
     void keep(QMetaObject::Connection connection) { link_.keep(std::move(connection)); }
 
 private:
-    SessionLink link_;
+    BoundLink<SessionFacade> link_;
 };
 
 /// QML: ``session: root.session`` on an item painted with QPainter.
@@ -83,7 +64,7 @@ class SessionBoundPaintedItem : public QQuickPaintedItem {
 public:
     explicit SessionBoundPaintedItem(QQuickItem* parent = nullptr);
 
-    [[nodiscard]] SessionFacade* session() const { return link_.get(); }
+    [[nodiscard]] SessionFacade* session() const;
     void setSession(SessionFacade* session);
 
 signals:
@@ -96,7 +77,7 @@ protected:
     void keep(QMetaObject::Connection connection) { link_.keep(std::move(connection)); }
 
 private:
-    SessionLink link_;
+    BoundLink<SessionFacade> link_;
 };
 
 } // namespace seventhslide::app

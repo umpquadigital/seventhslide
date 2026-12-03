@@ -8,15 +8,15 @@ import SeventhSlide
 Item {
     id: frame
     property url source: ""
-    /// Set for a live picture, which is drawn from the session's frames
-    /// rather than loaded from ``source``.
-    property SessionFacade liveSession: null
+    /// Set for a live picture, which is drawn from the show's frames rather
+    /// than loaded from ``source``.
+    property ShowConsole liveShow: null
     /// The side of the stack whose picture it is.
     property SideView liveView: null
-    /// With ``liveSession``, what is drawn: the side's ``video``, web page
+    /// With ``liveShow``, what is drawn: the side's ``video``, web page
     /// (``web``) or live source (``source``).
     property string liveKind: "video"
-    readonly property bool live: liveSession !== null
+    readonly property bool live: liveShow !== null
     readonly property var liveItem: liveKind === "web" ? liveWeb
                                   : liveKind === "source" ? liveSource : liveVideo
     /// Accent rim thickness; the ring is drawn just *outside* the pixels so
@@ -66,14 +66,14 @@ Item {
             id: liveVideo
             anchors.fill: parent
             visible: frame.live && frame.liveKind === "video"
-            session: frame.liveKind === "video" ? frame.liveSession : null
+            show: frame.liveKind === "video" ? frame.liveShow : null
             view: frame.liveKind === "video" ? frame.liveView : null
         }
         LiveWebItem {
             id: liveWeb
             anchors.fill: parent
             visible: frame.live && frame.liveKind === "web"
-            session: frame.liveKind === "web" ? frame.liveSession : null
+            show: frame.liveKind === "web" ? frame.liveShow : null
             view: frame.liveKind === "web" ? frame.liveView : null
         }
         HoverHandler {
@@ -84,7 +84,7 @@ Item {
             id: liveSource
             anchors.fill: parent
             visible: frame.live && frame.liveKind === "source"
-            session: frame.liveKind === "source" ? frame.liveSession : null
+            show: frame.liveKind === "source" ? frame.liveShow : null
             view: frame.liveKind === "source" ? frame.liveView : null
         }
     }

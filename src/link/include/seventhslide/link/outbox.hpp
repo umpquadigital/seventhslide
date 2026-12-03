@@ -53,12 +53,14 @@ namespace seventhslide::link {
 
 struct PeerShared;
 
-/// What a store file sent whole, or in pieces, is.
-enum class StoreFile { Change, Snapshot, Part };
+/// What a file sent whole, or in pieces, is: a store file, or a part of a
+/// signage program's edition (``signage/edition.hpp``), which no store
+/// holds.
+enum class StoreFile { Change, Snapshot, Part, EditionPart };
 
 /// What a store file of ``kind`` is called in messages (``type``, and
 /// ``kind`` in a ``missing`` or a ``piece``) and in a fetch's item:
-/// "change", "snapshot" (an index) or "part".
+/// "change", "snapshot" (an index), "part" or "edition_part".
 [[nodiscard]] constexpr const char* store_file_name(StoreFile kind)
 {
     switch (kind) {
@@ -68,6 +70,8 @@ enum class StoreFile { Change, Snapshot, Part };
         return "snapshot";
     case StoreFile::Part:
         return "part";
+    case StoreFile::EditionPart:
+        return "edition_part";
     }
     return "change";
 }
@@ -89,7 +93,7 @@ inline constexpr std::int64_t k_queued_job = 256;
 /// The kind of store file called ``name``; none for another name.
 [[nodiscard]] constexpr std::optional<StoreFile> store_file_kind(std::string_view name)
 {
-    for (const auto kind : {StoreFile::Change, StoreFile::Snapshot, StoreFile::Part}) {
+    for (const auto kind : {StoreFile::Change, StoreFile::Snapshot, StoreFile::Part, StoreFile::EditionPart}) {
         if (name == store_file_name(kind)) {
             return kind;
         }
@@ -122,17 +126,24 @@ public:
     /// files and indexes. One here that is not what its name says is set
     /// aside, and ``missing``: the other end would blame this computer.
     void part(std::string library, std::string sha256);
+    /// Part ``sha256`` of edition ``edition`` of ``library``, its bytes
+    /// ``text``: with the snapshots' parts, whole or in pieces.
+    void edition_part(std::string library, std::string edition, std::string sha256,
+                      std::shared_ptr<const std::string> text);
     /// Media file ``path`` of ``lib``, from ``offset`` (a piece's start):
     /// its hashes, then its bytes; ``missing`` when it is not here, cannot
     /// be read, or is too large for its hashes to go in one frame.
     void media(const SyncedLibrary& lib, const std::string& path, std::int64_t offset);
+    /// The edition parts of ``library`` still to go do not: another edition
+    /// was sent in its place, or none.
+    void drop_edition_parts(const std::string& library);
     /// The other end has enough of ``path``: no more of it goes.
     void cancel_media(const std::string& library, const std::string& path);
     /// Nothing more of ``library`` goes, nor is read.
     void drop_library(const std::string& library);
-    /// The files asked for are dropped (the connection paused); messages
-    /// and shared log entries still go.
-    void drop_files();
+    /// The files asked for are dropped (the connection paused), but those of
+    /// the libraries ``keep`` names; messages and shared log entries still go.
+    void drop_files(const std::function<bool(const std::string& library)>& keep = {});
     /// The connection is closed: nothing more is written.
     void close() { closed_ = true; }
     /// Whether what goes over this connection is held to the upload speed cap,
@@ -177,6 +188,8 @@ private:
         std::int64_t number = 0;
         std::shared_ptr<const std::string> text;
         std::int64_t offset = 0;
+        /// Of an edition's part, the edition's hash.
+        std::string edition;
 
         [[nodiscard]] bool same(const FileJob& other) const
         {

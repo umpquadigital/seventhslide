@@ -15,12 +15,15 @@
 namespace seventhslide::model {
 
 /// The kinds of live source: NDI on the network, capture devices (a webcam,
-/// a capture card) and DeckLink inputs on this computer, and streams added
-/// by hand (SRT, RTMP, RTSP, HLS, ...).
+/// a capture card) and DeckLink inputs on this computer, streams added by
+/// hand (SRT, RTMP, RTSP, HLS, ...), and a signage program's device specific
+/// live sources: named by hand, each shown by whichever device of its own a
+/// signage machine is sent it with, and by nothing here.
 inline constexpr std::string_view k_live_kind_ndi = "ndi";
 inline constexpr std::string_view k_live_kind_device = "device";
 inline constexpr std::string_view k_live_kind_decklink = "decklink";
 inline constexpr std::string_view k_live_kind_stream = "stream";
+inline constexpr std::string_view k_live_kind_device_specific = "device_specific";
 
 struct LiveSource {
     /// ``k_live_kind_ndi``, ...

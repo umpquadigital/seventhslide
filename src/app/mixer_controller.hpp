@@ -1,26 +1,28 @@
 #pragma once
 
-// The Audio Mixer: every stack's and output's level, mute and Listen, kept
-// for the open library on this computer. Listen plays on the computer's
-// default sound device.
+// The Audio Mixer of one show: every stack's and output's level, mute and
+// Listen, kept where the show's setup keeps it.
 //
-// Owns the engine (src/audio) that plays and mixes all the app's sound, and
-// gives it the stacks and outputs there are (sync, after every change).
-// Settings are the open library's, read from the AudioMixStore beside the
-// destinations when the library opens:
+// Gives the show's mixer (src/audio) the stacks and outputs there are (sync,
+// after every change). The library show's mixer is the AudioEngine's own,
+// whose outputs feed their destinations; any other show's is Listen only.
+// Settings are kept by the show's setup (IShowSetup::mix): the library's on
+// this computer, a signage program's in the program. They are read when the
+// show opens (``open``):
 //
-// - a library opened on this computer for the first time starts with its
-//   first output on Listen (LibraryMix::first_use), saved at once so the rule
+// - a show opened on this computer for the first time starts with its first
+//   output on Listen (LibraryMix::first_use), saved at once so the rule
 //   never applies to it again;
 // - every change is saved half a second after the last one, and at once when
-//   the library closes or the app quits;
-// - a stack or output deleted from the library loses its strip, so one made
+//   the show closes or the app quits;
+// - a stack or output deleted from the show loses its strip, so one made
 //   later with the same id starts at the defaults.
 //
-// SessionFacade owns one and exposes it as `session.mixer`.
+// Each show's ShowEngine owns one, and its ShowConsole exposes it as
+// `show.mixer`.
 
 #include "mixer_channel_model.hpp"
-#include "open_library.hpp"
+#include "show_setup.hpp"
 
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
@@ -36,16 +38,12 @@
 
 class QTimer;
 
-namespace seventhslide::audio {
-class AudioEngine;
-}
-
 namespace seventhslide::app {
 
 class MixerController : public QObject {
     Q_OBJECT
     QML_ELEMENT
-    QML_UNCREATABLE("The session owns the one Audio Mixer: session.mixer")
+    QML_UNCREATABLE("Each show has its Audio Mixer: show.mixer")
 
     /// The Stacks tab: a strip per stack, in the stacks' order.
     Q_PROPERTY(seventhslide::app::MixerChannelModel* stacks READ stacks CONSTANT)
@@ -57,34 +55,37 @@ class MixerController : public QObject {
 public:
     /// How long after the last change the settings are written.
     static constexpr int k_save_delay_ms = 500;
-    /// How often the meters read the engine while one shows.
+    /// How often the meters read the mixer while one shows.
     static constexpr int k_meter_interval_ms = 33;
 
-    MixerController(session::Session& session, OpenLibrary& library, QObject* parent = nullptr);
-    /// Writes what is not saved yet and stops the engine.
+    /// The strips of ``session``'s stacks and outputs, on ``mixer``, which
+    /// must outlive this.
+    MixerController(const session::Session& session, audio::Mixer& mixer, QObject* parent = nullptr);
+    /// Writes what is not saved yet.
     ~MixerController() override;
 
-    [[nodiscard]] audio::AudioEngine& engine() noexcept { return *engine_; }
+    [[nodiscard]] audio::Mixer& mixer() noexcept { return mixer_; }
     [[nodiscard]] MixerChannelModel* stacks() noexcept { return stacks_; }
     [[nodiscard]] MixerChannelModel* outputs() noexcept { return outputs_; }
 
-    /// The library ``library_id`` has opened (its stacks and outputs are the
-    /// session's): load its mixer, or start it as new, and set every strip.
-    /// An empty id (an in-memory database) keeps the settings unsaved.
-    void open_library(std::string library_id);
-    /// Save what is pending and let the library's settings go.
-    void close_library();
-    /// Give the engine the stacks and outputs there are now and what each
+    /// The show has opened (its stacks and outputs are the session's): load
+    /// the mixer ``setup`` keeps, or start it as new, and set every strip.
+    /// Listen starts as new where this computer has kept none for the show.
+    /// With no setup, or one that keeps no mixer, the settings are not kept.
+    /// ``setup`` must outlive the show's being open.
+    void open(IShowSetup* setup);
+    /// The show's setup changed elsewhere (by sync): what is pending here is
+    /// kept, then its levels and mutes are read again. Listen is this
+    /// computer's, and stays.
+    void reload();
+    /// Save what is pending and let the show's settings go.
+    void close();
+    /// Give the mixer the stacks and outputs there are now and what each
     /// output carries, refresh the tabs, and forget the strips of stacks and
     /// outputs that were deleted. Call after any change.
     void sync();
     /// Write a pending change now.
     void flush();
-
-    /// Play Listen on this computer's default sound device. Until this is
-    /// called the engine runs on its timer, so tests and headless runs make
-    /// no sound.
-    void start_listen_device();
 
     /// ``kind`` is "stack" or "output". Each returns why it refused, or "".
     /// A level above 0 dB is 0 dB; below the fader's floor it is silence;
@@ -109,28 +110,27 @@ public:
     [[nodiscard]] QString shownTab() const { return shown_tab_; }
     void setShownTab(const QString& tab);
 
-    /// What the open library's mixer holds (tests).
+    /// What the show's mixer holds (tests).
     [[nodiscard]] const library::LibraryMix& library_mix() const noexcept { return mix_; }
 
 signals:
     void errorOccurred(const QString& message);
     void shownTabChanged();
-    /// Time for the meters showing to read the engine again.
+    /// Time for the meters showing to read the mixer again.
     void metersTick();
 
 private:
     /// Change one strip's settings with ``edit``; "" or why not.
     template <typename Edit>
     QString change_strip(const QString& kind, const QString& id, Edit edit);
-    /// The store, when settings are kept for the open library.
-    [[nodiscard]] library::AudioMixStore* store_for_library() noexcept;
+    /// The setup, when it keeps the show's mixer.
+    [[nodiscard]] IShowSetup* kept_in() const;
     void schedule_save();
-    /// Write the open library's mixer; false (reported) on failure.
+    /// Write the show's mixer; false (reported) on failure.
     bool save_now();
 
-    session::Session& session_;
-    OpenLibrary& library_;
-    std::unique_ptr<audio::AudioEngine> engine_;
+    const session::Session& session_;
+    audio::Mixer& mixer_;
     MixerChannelModel* stacks_ = nullptr;
     MixerChannelModel* outputs_ = nullptr;
     QTimer* save_timer_ = nullptr;
@@ -138,12 +138,12 @@ private:
     int meter_views_ = 0;
     QString shown_tab_;
 
-    /// The library whose settings ``mix_`` holds; empty for none kept.
-    std::string library_id_;
+    /// What keeps ``mix_``; null for nothing.
+    IShowSetup* setup_ = nullptr;
     library::LibraryMix mix_;
-    /// What the engine was last given.
+    /// What the mixer was last given.
     audio::Routing routing_;
-    /// The next sync sets every strip, not only new ones: a library opened.
+    /// The next sync sets every strip, not only new ones: the show opened.
     bool set_every_strip_ = true;
 };
 

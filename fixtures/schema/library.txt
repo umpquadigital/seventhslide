@@ -1,4 +1,4 @@
-user_version 18
+user_version 19
 
 table app_settings
   key TEXT pk1
@@ -114,6 +114,79 @@ table services autoincrement
   tags TEXT not-null default '[]'
   uid TEXT
   audio_fades TEXT not-null default '{}'
+
+table signage_destinations autoincrement
+  id INTEGER pk1
+  machine_id TEXT not-null
+  destination TEXT not-null
+  data TEXT not-null default '{}'
+
+table signage_entries autoincrement
+  id INTEGER pk1
+  program_id INTEGER not-null
+  order_num INTEGER not-null
+  item_type TEXT not-null
+  data TEXT not-null default '{}'
+  starts_at TEXT not-null default ''
+  ends_at TEXT not-null default ''
+  speed_ms INTEGER not-null default 0
+  uid TEXT
+  foreign key program_id -> signage_programs(id) on update NO ACTION on delete CASCADE
+
+table signage_machines autoincrement
+  id INTEGER pk1
+  machine_id TEXT not-null
+  name TEXT not-null default ''
+  hardware TEXT not-null default '{}'
+  reported_at TEXT not-null default ''
+
+table signage_outputs autoincrement
+  id INTEGER pk1
+  program_id INTEGER not-null
+  order_num INTEGER not-null default 0
+  data TEXT not-null default '{}'
+  uid TEXT
+  foreign key program_id -> signage_programs(id) on update NO ACTION on delete CASCADE
+
+table signage_programs autoincrement
+  id INTEGER pk1
+  name TEXT not-null
+  sort_order INTEGER default 0
+  created_at TEXT default strftime('%Y-%m-%dT%H:%M:%S','now','localtime')
+  time_zone TEXT not-null default ''
+  stacks TEXT not-null default '[]'
+  stack_type_defaults TEXT not-null default '{}'
+  stack_loops TEXT not-null default '{}'
+  theme_priority TEXT not-null default '[]'
+  mix TEXT not-null default '{}'
+  uid TEXT
+  auto_send INTEGER not-null default 0
+
+table signage_routes autoincrement
+  id INTEGER pk1
+  program_id INTEGER not-null
+  machine_id TEXT not-null
+  destination TEXT not-null
+  output_id INTEGER not-null
+  foreign key output_id -> signage_outputs(id) on update NO ACTION on delete CASCADE
+  foreign key program_id -> signage_programs(id) on update NO ACTION on delete CASCADE
+
+table signage_sends autoincrement
+  id INTEGER pk1
+  machine_id TEXT not-null
+  sent_at TEXT not-null
+  sender TEXT not-null
+  send TEXT not-null
+  edition TEXT not-null default ''
+  uid TEXT
+
+table signage_sources autoincrement
+  id INTEGER pk1
+  program_id INTEGER not-null
+  machine_id TEXT not-null
+  source TEXT not-null
+  data TEXT not-null default '{}'
+  foreign key program_id -> signage_programs(id) on update NO ACTION on delete CASCADE
 
 table songs autoincrement
   id INTEGER pk1
@@ -284,6 +357,42 @@ index idx_service_items_uid on service_items
 
 index idx_services_uid on services
   CREATE UNIQUE INDEX idx_services_uid ON services(uid)
+
+index idx_signage_destinations_key on signage_destinations
+  CREATE UNIQUE INDEX idx_signage_destinations_key ON signage_destinations(machine_id, destination)
+
+index idx_signage_entries_program on signage_entries
+  CREATE INDEX idx_signage_entries_program ON signage_entries(program_id)
+
+index idx_signage_entries_uid on signage_entries
+  CREATE UNIQUE INDEX idx_signage_entries_uid ON signage_entries(uid)
+
+index idx_signage_machines_machine on signage_machines
+  CREATE UNIQUE INDEX idx_signage_machines_machine ON signage_machines(machine_id)
+
+index idx_signage_outputs_program on signage_outputs
+  CREATE INDEX idx_signage_outputs_program ON signage_outputs(program_id)
+
+index idx_signage_outputs_uid on signage_outputs
+  CREATE UNIQUE INDEX idx_signage_outputs_uid ON signage_outputs(uid)
+
+index idx_signage_programs_uid on signage_programs
+  CREATE UNIQUE INDEX idx_signage_programs_uid ON signage_programs(uid)
+
+index idx_signage_routes_key on signage_routes
+  CREATE UNIQUE INDEX idx_signage_routes_key ON signage_routes(program_id, machine_id, destination)
+
+index idx_signage_routes_output on signage_routes
+  CREATE INDEX idx_signage_routes_output ON signage_routes(output_id)
+
+index idx_signage_sends_machine on signage_sends
+  CREATE INDEX idx_signage_sends_machine ON signage_sends(machine_id)
+
+index idx_signage_sends_uid on signage_sends
+  CREATE UNIQUE INDEX idx_signage_sends_uid ON signage_sends(uid)
+
+index idx_signage_sources_key on signage_sources
+  CREATE UNIQUE INDEX idx_signage_sources_key ON signage_sources(program_id, machine_id, source)
 
 index idx_songs_title on songs
   CREATE INDEX idx_songs_title ON songs(title COLLATE NOCASE)
@@ -479,6 +588,90 @@ trigger trg_services_sync_update on services
 
 trigger trg_services_uid on services
   CREATE TRIGGER trg_services_uid AFTER INSERT ON services FOR EACH ROW WHEN NEW.uid IS NULL BEGIN UPDATE services SET uid = lower(hex(randomblob(16))) WHERE rowid = NEW.rowid; END
+
+trigger trg_signage_destinations_sync_delete on signage_destinations
+  CREATE TRIGGER trg_signage_destinations_sync_delete AFTER DELETE ON signage_destinations FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_destinations', k FROM (SELECT OLD.machine_id || '/' || OLD.destination AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_destinations' AND record_key = k); END
+
+trigger trg_signage_destinations_sync_insert on signage_destinations
+  CREATE TRIGGER trg_signage_destinations_sync_insert AFTER INSERT ON signage_destinations FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_destinations', k FROM (SELECT NEW.machine_id || '/' || NEW.destination AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_destinations' AND record_key = k); END
+
+trigger trg_signage_destinations_sync_update on signage_destinations
+  CREATE TRIGGER trg_signage_destinations_sync_update AFTER UPDATE ON signage_destinations FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_destinations', k FROM (SELECT OLD.machine_id || '/' || OLD.destination AS k UNION SELECT NEW.machine_id || '/' || NEW.destination) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_destinations' AND record_key = k); END
+
+trigger trg_signage_entries_sync_delete on signage_entries
+  CREATE TRIGGER trg_signage_entries_sync_delete AFTER DELETE ON signage_entries FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_entries', k FROM (SELECT OLD.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_entries' AND record_key = k); END
+
+trigger trg_signage_entries_sync_insert on signage_entries
+  CREATE TRIGGER trg_signage_entries_sync_insert AFTER INSERT ON signage_entries FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_entries', k FROM (SELECT NEW.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_entries' AND record_key = k); END
+
+trigger trg_signage_entries_sync_update on signage_entries
+  CREATE TRIGGER trg_signage_entries_sync_update AFTER UPDATE ON signage_entries FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_entries', k FROM (SELECT OLD.uid AS k UNION SELECT NEW.uid) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_entries' AND record_key = k); END
+
+trigger trg_signage_entries_uid on signage_entries
+  CREATE TRIGGER trg_signage_entries_uid AFTER INSERT ON signage_entries FOR EACH ROW WHEN NEW.uid IS NULL BEGIN UPDATE signage_entries SET uid = lower(hex(randomblob(16))) WHERE rowid = NEW.rowid; END
+
+trigger trg_signage_machines_sync_delete on signage_machines
+  CREATE TRIGGER trg_signage_machines_sync_delete AFTER DELETE ON signage_machines FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_machines', k FROM (SELECT OLD.machine_id AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_machines' AND record_key = k); END
+
+trigger trg_signage_machines_sync_insert on signage_machines
+  CREATE TRIGGER trg_signage_machines_sync_insert AFTER INSERT ON signage_machines FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_machines', k FROM (SELECT NEW.machine_id AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_machines' AND record_key = k); END
+
+trigger trg_signage_machines_sync_update on signage_machines
+  CREATE TRIGGER trg_signage_machines_sync_update AFTER UPDATE ON signage_machines FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_machines', k FROM (SELECT OLD.machine_id AS k UNION SELECT NEW.machine_id) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_machines' AND record_key = k); END
+
+trigger trg_signage_outputs_sync_delete on signage_outputs
+  CREATE TRIGGER trg_signage_outputs_sync_delete AFTER DELETE ON signage_outputs FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_outputs', k FROM (SELECT OLD.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_outputs' AND record_key = k); END
+
+trigger trg_signage_outputs_sync_insert on signage_outputs
+  CREATE TRIGGER trg_signage_outputs_sync_insert AFTER INSERT ON signage_outputs FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_outputs', k FROM (SELECT NEW.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_outputs' AND record_key = k); END
+
+trigger trg_signage_outputs_sync_update on signage_outputs
+  CREATE TRIGGER trg_signage_outputs_sync_update AFTER UPDATE ON signage_outputs FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_outputs', k FROM (SELECT OLD.uid AS k UNION SELECT NEW.uid) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_outputs' AND record_key = k); END
+
+trigger trg_signage_outputs_uid on signage_outputs
+  CREATE TRIGGER trg_signage_outputs_uid AFTER INSERT ON signage_outputs FOR EACH ROW WHEN NEW.uid IS NULL BEGIN UPDATE signage_outputs SET uid = lower(hex(randomblob(16))) WHERE rowid = NEW.rowid; END
+
+trigger trg_signage_programs_sync_delete on signage_programs
+  CREATE TRIGGER trg_signage_programs_sync_delete AFTER DELETE ON signage_programs FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_programs', k FROM (SELECT OLD.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_programs' AND record_key = k); END
+
+trigger trg_signage_programs_sync_insert on signage_programs
+  CREATE TRIGGER trg_signage_programs_sync_insert AFTER INSERT ON signage_programs FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_programs', k FROM (SELECT NEW.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_programs' AND record_key = k); END
+
+trigger trg_signage_programs_sync_update on signage_programs
+  CREATE TRIGGER trg_signage_programs_sync_update AFTER UPDATE ON signage_programs FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_programs', k FROM (SELECT OLD.uid AS k UNION SELECT NEW.uid) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_programs' AND record_key = k); END
+
+trigger trg_signage_programs_uid on signage_programs
+  CREATE TRIGGER trg_signage_programs_uid AFTER INSERT ON signage_programs FOR EACH ROW WHEN NEW.uid IS NULL BEGIN UPDATE signage_programs SET uid = lower(hex(randomblob(16))) WHERE rowid = NEW.rowid; END
+
+trigger trg_signage_routes_sync_delete on signage_routes
+  CREATE TRIGGER trg_signage_routes_sync_delete AFTER DELETE ON signage_routes FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_routes', k FROM (SELECT (SELECT uid FROM signage_programs WHERE id = OLD.program_id) || '/' || OLD.machine_id || '/' || OLD.destination AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_routes' AND record_key = k); END
+
+trigger trg_signage_routes_sync_insert on signage_routes
+  CREATE TRIGGER trg_signage_routes_sync_insert AFTER INSERT ON signage_routes FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_routes', k FROM (SELECT (SELECT uid FROM signage_programs WHERE id = NEW.program_id) || '/' || NEW.machine_id || '/' || NEW.destination AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_routes' AND record_key = k); END
+
+trigger trg_signage_routes_sync_update on signage_routes
+  CREATE TRIGGER trg_signage_routes_sync_update AFTER UPDATE ON signage_routes FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_routes', k FROM (SELECT (SELECT uid FROM signage_programs WHERE id = OLD.program_id) || '/' || OLD.machine_id || '/' || OLD.destination AS k UNION SELECT (SELECT uid FROM signage_programs WHERE id = NEW.program_id) || '/' || NEW.machine_id || '/' || NEW.destination) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_routes' AND record_key = k); END
+
+trigger trg_signage_sends_sync_delete on signage_sends
+  CREATE TRIGGER trg_signage_sends_sync_delete AFTER DELETE ON signage_sends FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_sends', k FROM (SELECT OLD.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_sends' AND record_key = k); END
+
+trigger trg_signage_sends_sync_insert on signage_sends
+  CREATE TRIGGER trg_signage_sends_sync_insert AFTER INSERT ON signage_sends FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_sends', k FROM (SELECT NEW.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_sends' AND record_key = k); END
+
+trigger trg_signage_sends_sync_update on signage_sends
+  CREATE TRIGGER trg_signage_sends_sync_update AFTER UPDATE ON signage_sends FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_sends', k FROM (SELECT OLD.uid AS k UNION SELECT NEW.uid) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_sends' AND record_key = k); END
+
+trigger trg_signage_sends_uid on signage_sends
+  CREATE TRIGGER trg_signage_sends_uid AFTER INSERT ON signage_sends FOR EACH ROW WHEN NEW.uid IS NULL BEGIN UPDATE signage_sends SET uid = lower(hex(randomblob(16))) WHERE rowid = NEW.rowid; END
+
+trigger trg_signage_sources_sync_delete on signage_sources
+  CREATE TRIGGER trg_signage_sources_sync_delete AFTER DELETE ON signage_sources FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_sources', k FROM (SELECT (SELECT uid FROM signage_programs WHERE id = OLD.program_id) || '/' || OLD.machine_id || '/' || OLD.source AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_sources' AND record_key = k); END
+
+trigger trg_signage_sources_sync_insert on signage_sources
+  CREATE TRIGGER trg_signage_sources_sync_insert AFTER INSERT ON signage_sources FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_sources', k FROM (SELECT (SELECT uid FROM signage_programs WHERE id = NEW.program_id) || '/' || NEW.machine_id || '/' || NEW.source AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_sources' AND record_key = k); END
+
+trigger trg_signage_sources_sync_update on signage_sources
+  CREATE TRIGGER trg_signage_sources_sync_update AFTER UPDATE ON signage_sources FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'signage_sources', k FROM (SELECT (SELECT uid FROM signage_programs WHERE id = OLD.program_id) || '/' || OLD.machine_id || '/' || OLD.source AS k UNION SELECT (SELECT uid FROM signage_programs WHERE id = NEW.program_id) || '/' || NEW.machine_id || '/' || NEW.source) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'signage_sources' AND record_key = k); END
 
 trigger trg_songs_sync_delete on songs
   CREATE TRIGGER trg_songs_sync_delete AFTER DELETE ON songs FOR EACH ROW BEGIN INSERT INTO sync_outbox (record_table, record_key) SELECT 'songs', k FROM (SELECT OLD.uid AS k) WHERE k IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record_table = 'songs' AND record_key = k); END

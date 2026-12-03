@@ -55,15 +55,8 @@ QString ident(std::string_view name)
 std::vector<std::string> key_columns(const SyncTable& t)
 {
     std::vector<std::string> out;
-    std::string_view rest = t.key;
-    while (!rest.empty()) {
-        const auto comma = rest.find(',');
-        auto column = rest.substr(0, comma);
-        while (column.starts_with(' ')) {
-            column.remove_prefix(1);
-        }
-        out.emplace_back(column);
-        rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+    for (auto rest = t.key; !rest.empty();) {
+        out.emplace_back(take_key_column(rest));
     }
     return out;
 }
@@ -844,6 +837,9 @@ void add_names(const json& value, bool files, std::set<std::string>& out, int de
 std::set<std::string> names_in(std::string_view table, std::string_view key, const json& document)
 {
     std::set<std::string> out;
+    if (!names_records(table)) {
+        return out;
+    }
     if (document.is_object()) {
         for (const auto& [column, value] : document.items()) {
             add_names(value, names_files(table, column), out, seventhslide::json::k_max_depth);
@@ -871,6 +867,56 @@ bool delete_record(Database& db, std::string_view table, std::string_view key)
     exec(db, QStringLiteral("DELETE FROM %1 WHERE rowid = ?").arg(ident(table)),
          {static_cast<qint64>(*rowid)}, "delete a record");
     return true;
+}
+
+std::vector<std::string> files_owned(std::string_view table, std::string_view key,
+                                     const nlohmann::json& document)
+{
+    std::vector<std::string> out;
+    for (const auto& f : k_sync_files) {
+        if (f.table != table) {
+            continue;
+        }
+        const std::string folder(f.folder);
+        if (f.in == FileIn::Key) {
+            if (is_media_file_name(key)) {
+                out.push_back(folder + "/" + std::string(key));
+            }
+            continue;
+        }
+        // Each URL "/static/<folder>/<name>" in it (".../<owner>/<name>" for
+        // a folder of owners), each part running to the first character no
+        // file name here has (a quote, a backslash).
+        const auto text = document.dump();
+        const auto prefix = "/static/" + folder + "/";
+        const auto part_end = [&text](std::size_t from) {
+            while (from < text.size()
+                   && ((text[from] >= 'a' && text[from] <= 'z') || (text[from] >= 'A' && text[from] <= 'Z')
+                       || (text[from] >= '0' && text[from] <= '9') || text[from] == '.'
+                       || text[from] == '_' || text[from] == '-')) {
+                ++from;
+            }
+            return from;
+        };
+        for (auto at = text.find(prefix); at != std::string::npos; at = text.find(prefix, at)) {
+            at += prefix.size();
+            auto end = part_end(at);
+            if (f.per_owner) {
+                if (end >= text.size() || text[end] != '/'
+                    || !is_media_file_name(text.substr(at, end - at))) {
+                    continue;
+                }
+                end = part_end(end + 1);
+            }
+            if (const auto name = text.substr(at, end - at); is_sync_media_path(folder + "/" + name)) {
+                out.push_back(folder + "/" + name);
+            }
+        }
+    }
+    std::ranges::sort(out);
+    const auto [first, last] = std::ranges::unique(out);
+    out.erase(first, last);
+    return out;
 }
 
 }  // namespace seventhslide::db

@@ -4,7 +4,10 @@
 // in, and the browser model QML binds to.
 //
 // SessionFacade owns one and exposes it as `session.webLibrary`. Its folder
-// calls are every library's (FolderLibrary); its pages are keyed by id.
+// calls are every library's (FolderLibrary); its pages are keyed by id. It
+// makes what a rundown row or a live item showing a page carries
+// (``item_data``, ``folder_items_data``); the rundown controller adds the
+// rows and LiveController plays them.
 
 #include "folder_library.hpp"
 #include "library_models.hpp"
@@ -14,7 +17,6 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
-#include <seventhslide/session/session.hpp>
 #include <seventhslide/model/web_page.hpp>
 
 #include <QtQml/qqmlregistration.h>
@@ -23,11 +25,14 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <nlohmann/json.hpp>
+
 #include <memory>
+#include <optional>
+#include <vector>
 
 namespace seventhslide::app {
 
-class IRundown;
 class OpenLibrary;
 
 class WebLibraryController : public FolderLibrary {
@@ -41,10 +46,8 @@ class WebLibraryController : public FolderLibrary {
     Q_PROPERTY(int heavyPixels READ heavyPixels CONSTANT)
 
 public:
-    /// Pages go live on ``session`` and into ``rundown``'s open service;
-    /// their thumbnails are kept in ``library``'s thumbs folder.
-    WebLibraryController(session::Session& session, IRundown& rundown,
-                         const OpenLibrary& library, QObject* parent = nullptr);
+    /// The pages' thumbnails are kept in ``library``'s thumbs folder.
+    explicit WebLibraryController(const OpenLibrary& library, QObject* parent = nullptr);
     ~WebLibraryController() override;
 
     /// How pages are drawn for their thumbnails.
@@ -69,22 +72,15 @@ public:
     /// The URL ``text`` stands for, as it would be saved; empty when it is not
     /// one a page can show.
     Q_INVOKABLE QString urlFromText(const QString& text) const;
-    /// Show page ``page_id`` on its stack (``stack_id``, else the one web
-    /// pages play on): cued in its Preview when it has one, unless ``live``.
-    /// A stack the session does not have refuses.
-    Q_INVOKABLE bool playPage(qint64 page_id, bool live = false, const QString& stack_id = QString());
-    /// Add page ``page_id`` to the open service, at ``at_index`` (< 0: the end).
-    Q_INVOKABLE bool addPageToService(qint64 page_id, int at_index = -1);
-    /// Add each page of folder ``folder_id`` to the open service, in order.
-    Q_INVOKABLE bool addFolderToService(qint64 folder_id, int at_index = -1);
+    /// The data a rundown row or a live item showing page ``page_id``
+    /// carries; nullopt when there is no such page.
+    [[nodiscard]] std::optional<nlohmann::json> item_data(qint64 page_id) const;
+    /// ``item_data`` for each page of folder ``folder_id``, in order.
+    [[nodiscard]] std::vector<nlohmann::json> folder_items_data(qint64 folder_id) const;
     Q_INVOKABLE qint64 duplicateItem(qint64 page_id);
     Q_INVOKABLE QString deleteItem(qint64 page_id);
 
     void rebuild_browser();
-
-signals:
-    /// A page went live (see LibraryController::liveChanged).
-    void liveChanged(bool rebuildModels);
 
 protected:
     // --- FolderLibrary: pages keyed by id ---
@@ -96,8 +92,6 @@ protected:
                        const std::vector<std::int64_t>& ids) override;
 
 private:
-    session::Session& session_;
-    IRundown& rundown_;
     const OpenLibrary& library_;
     std::unique_ptr<db::WebPageRepository> repo_;
     WebThumbs thumbs_;

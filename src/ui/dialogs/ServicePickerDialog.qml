@@ -6,7 +6,10 @@ import QtQuick.Controls
 import QtQuick.Window
 import SeventhSlide
 
-// The Services window: a table of the services in a dark well, as Settings'
+// Configure Programs: the library's services (Services) and its signage
+// programs (Signage, SignageProgramsPage), each a page of the rail.
+//
+// Services: a table of the services in a dark well, as Settings'
 // Bibles are, each with a thumbnail of its first slide, by date (newest
 // first) or by name: click a column's name to sort by it, again to turn it
 // round. Over the well the search, its tag button opening the tags in use
@@ -22,13 +25,23 @@ Item {
     focus: open
 
     required property SessionFacade session
+    /// The library show: services open in it, and are themed for its outputs.
+    readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
     property bool open: false
     property string errorText: ""
+    /// The page shown: "services" or "signage".
+    property string page: "services"
 
     /// Service Settings is asked for, over this window, on ``serviceId``; for
     /// a new service, with the cursor in its title. The owner opens it, and
     /// calls settingsClosed() when it closes.
     signal settingsAsked(var serviceId, bool isNew)
+    /// Program Settings is asked for, over this window, on ``programId``, as
+    /// Service Settings is; the owner calls settingsClosed() when it closes.
+    signal programSettingsAsked(var programId, bool isNew)
+
+    /// The Signage page, once it has been shown.
+    readonly property SignageProgramsPage signagePage: signageLoader.item as SignageProgramsPage
 
     readonly property bool searching: services.search.trim().length > 0
     readonly property bool filtering: services.filterTags.length > 0
@@ -39,7 +52,7 @@ Item {
     /// Time columns.
     readonly property int thumbH: 36
     readonly property int thumbW: {
-        const aspect = root.session ? root.session.outputPreviews.slideAspect : 16 / 9
+        const aspect = root.libraryShow ? root.libraryShow.outputPreviews.slideAspect : 16 / 9
         return Math.round(root.thumbH * Math.max(1, Math.min(aspect, 2.4)))
     }
     readonly property int dateW: 132
@@ -75,8 +88,17 @@ Item {
         return root.session ? root.session.library.serviceItemCount(id) : -1
     }
 
+    /// Open on the Services page.
     function show() {
+        root.showPage("services")
+    }
+
+    /// Open on ``page``: "services" or "signage".
+    function showPage(page) {
+        root.page = page === "signage" ? "signage" : "services"
         services.reset()
+        if (root.signagePage)
+            root.signagePage.reset()
         tagMenu.close()
         root.errorText = ""
         root.showing += 1
@@ -112,15 +134,57 @@ Item {
         anchors.centerIn: parent
         width: Math.min(Style.servicesWindowW, parent.width - 40)
         height: Math.min(Style.settingsWindowH, parent.height - 40)
-        title: qsTr("Configure Services")
+        title: qsTr("Configure Programs")
+        pages: [
+            { id: "services", label: qsTr("Services"), icon: "list" },
+            { id: "signage", label: qsTr("Signage"), icon: "tv" }
+        ]
+        page: root.page
+        onPageActivated: function (id) {
+            // Off what held the keys on the page left: Enter opens what is
+            // picked on this one.
+            root.forceActiveFocus()
+            root.page = id
+            root.errorText = ""
+        }
         errorText: root.errorText
         acceptLabel: qsTr("Open")
-        acceptEnabled: services.canOpen
+        acceptEnabled: root.page === "signage" ? !!root.signagePage && root.signagePage.canOpen
+                                              : services.canOpen
         onCanceled: root.close()
-        onAccepted: services.openSelected()
+        onAccepted: root.openSelected()
+
+        LazyLoader {
+            id: signageLoader
+            objectName: "SignageProgramsPage"
+            anchors.fill: parent
+            readonly property bool shown: root.open && root.page === "signage"
+            visible: root.page === "signage"
+            onShownChanged: {
+                if (signageLoader.shown)
+                    signageLoader.load()
+            }
+            sourceComponent: SignageProgramsPage {
+                session: root.session
+                thumbW: root.thumbW
+                thumbH: root.thumbH
+                showing: root.showing
+                onReported: function (error) { root.errorText = error }
+                onOpened: root.close()
+                onSettingsAsked: function (id, isNew) { root.programSettingsAsked(id, isNew) }
+                onSendAsked: function (id, name, machine) {
+                    (sendLoader.load() as SendProgramDialog).openFor(id, name, machine)
+                }
+                onDeleteAsked: function (id, message) {
+                    programDeleteConfirm.programId = id
+                    programDeleteConfirm.ask(message)
+                }
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
+            visible: root.page === "services"
             spacing: 14
 
             PageHeader {
@@ -319,17 +383,43 @@ Item {
         onAccepted: services.performDelete(deleteConfirm.serviceId)
     }
 
+    LazyLoader {
+        id: sendLoader
+        objectName: "SendProgramDialog"
+        sourceComponent: SendProgramDialog {
+            machines: root.session ? root.session.signageMachines : null
+            onReported: function (error) { root.errorText = error }
+        }
+    }
+
+    AppDialog {
+        id: programDeleteConfirm
+        objectName: "programDeleteConfirm"
+        property var programId: -1
+        title: qsTr("Delete program")
+        acceptLabel: qsTr("Delete")
+        onAccepted: root.signagePage.performDelete(programDeleteConfirm.programId)
+    }
+
+    /// Open what is picked on the page shown, as Open does.
+    function openSelected() {
+        if (root.page !== "signage")
+            services.openSelected()
+        else if (root.signagePage)
+            root.signagePage.openSelected()
+    }
+
     Keys.onEscapePressed: function (event) {
         root.close()
         event.accepted = true
     }
-    // Enter loads the selected service, as Open does (a field takes its own).
+    // Enter opens what is picked, as Open does (a field takes its own).
     Keys.onReturnPressed: function (event) {
-        services.openSelected()
+        root.openSelected()
         event.accepted = true
     }
     Keys.onEnterPressed: function (event) {
-        services.openSelected()
+        root.openSelected()
         event.accepted = true
     }
 }

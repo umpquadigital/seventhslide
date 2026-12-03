@@ -4,39 +4,46 @@
 // Preview's take (Transition), by the theme's way or by a Cut or this
 // computer's Fade.
 //
-// The stacks live in the session; their definitions are part of the open
-// library's settings and saved with them. liveChanged tells the application
-// when live content moved. SessionFacade owns one and exposes
-// it as `session.stacks`.
+// The stacks live in the session; their definitions are the show's setup
+// (IShowSetup), read and kept through it. Which stacks have a Preview is
+// this computer's alone, kept in the console store under the setup's key;
+// how long the Fade takes is this computer's too. Auto-advance steps on the
+// show's AdvanceTimer, which this tells of new settings and takes.
+// liveChanged tells the application when live content moved. A show's
+// ShowConsole owns one and exposes it as `show.stacks`.
 
 #include "open_library.hpp"
+#include "show_setup.hpp"
 
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/session/advance_clock.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>
-#include <QElapsedTimer>
-#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <functional>
+#include <map>
 #include <optional>
+#include <string>
 #include <vector>
 
-class QTimer;
-
 namespace seventhslide::app {
+
+class AdvanceTimer;
 
 class StackController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    /// Every defined stack: ``[{id, name, icon, preview}]`` in paint order,
-    /// ``preview`` when it has one on this computer.
+    /// Every defined stack: ``[{id, name, icon, preview, loop}]`` in paint
+    /// order, ``preview`` when it has one on this computer, ``loop`` when it
+    /// loops (``loopsKept``).
     Q_PROPERTY(QVariantList all READ stacks NOTIFY stacksChanged)
     /// Stacks with something live or cued, in paint order: ``[{id, name,
     /// icon, blank, frozen, live, cued, preview}]``. ``live``: on the
@@ -59,9 +66,17 @@ class StackController : public QObject {
     /// How long this computer's Fade takes, in ms (Transition's menu, which
     /// takes by a Cut or by it in place of the theme's transition).
     Q_PROPERTY(int takeFadeMs READ takeFadeMs NOTIFY takeFadeMsChanged)
+    /// The show's stacks each have a Loop (a signage program's).
+    Q_PROPERTY(bool loopsKept READ loopsKept CONSTANT)
 
 public:
-    StackController(session::Session& session, OpenLibrary& library, QObject* parent = nullptr);
+    /// The stacks of ``session`` are ``setup``'s, and advance on
+    /// ``advance``; ``library`` holds this computer's stores and settings.
+    StackController(session::Session& session,
+                    IShowSetup& setup,
+                    AdvanceTimer& advance,
+                    OpenLibrary& library,
+                    QObject* parent = nullptr);
 
     [[nodiscard]] QVariantList stacks() const;
     [[nodiscard]] QVariantList occupiedStacks() const;
@@ -97,6 +112,11 @@ public:
     /// Whether stack ``stack_id`` has something cued in its Preview, which
     /// taking the Preview away would drop.
     Q_INVOKABLE [[nodiscard]] bool previewCued(const QString& stack_id) const;
+    [[nodiscard]] bool loopsKept() const { return setup_.keeps_loops(); }
+    /// Make stack ``stack_id`` loop, or not, through its schedule: after its
+    /// last entry it goes on from the first. Refused for a show whose
+    /// stacks have no Loop. Kept at once.
+    Q_INVOKABLE [[nodiscard]] QString setStackLoop(const QString& stack_id, bool on);
     [[nodiscard]] QVariantMap stackTypeDefaults() const;
     /// Point one content type at ``stack_id``. Persists immediately, like the
     /// other stack mutators.
@@ -128,13 +148,16 @@ public:
 
     [[nodiscard]] int takeFadeMs() const;
     /// Set how long the Fade takes, brought into its range
-    /// (``model::normalize_take_fade_ms``). Kept on this computer at once.
+    /// (``model::normalize_take_fade_ms``). Kept on this computer at once,
+    /// for every show: ``takeFadeEdited`` says so to the others'.
     Q_INVOKABLE [[nodiscard]] QString setTakeFadeMs(int duration_ms);
+    /// Another show's controller set the Fade: this one's takes it too.
+    void take_fade_edited_elsewhere() { emit takeFadeMsChanged(); }
 
     // --- per-stack auto-advance ---
     // Owned by Session rather than ControllerColumn.qml so the web remote can
     // both see and drive it, and so a stack keeps its timer across a focus
-    // change. Empty return = ok.
+    // change. New settings count the interval from now. Empty return = ok.
     Q_INVOKABLE [[nodiscard]] QString setAutoAdvance(const QString& stack_id,
                                                      bool enabled,
                                                      int interval_sec,
@@ -147,12 +170,15 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap autoAdvanceFor(const QString& stack_id) const;
     [[nodiscard]] QStringList advancingStackIds() const;
 
-    /// Push app_settings stacks into the session, with this computer's
-    /// Previews for them, and drop timers of removed stacks.
+    /// Push the setup's stacks into the session, with this computer's
+    /// Previews for them, and drop the auto-advance of removed stacks.
     void apply_settings();
     /// The session changed underneath (anything that may add, clear, focus or
     /// arm a stack): notify the properties whose values moved.
     void refresh_state();
+    /// A stack's auto-advance was set by other than this controller (a
+    /// schedule playing the show): what shows it follows.
+    void auto_advance_changed_elsewhere() { emit autoAdvanceChanged(); }
 
 signals:
     void stacksChanged();
@@ -165,12 +191,15 @@ signals:
     void appSettingsChanged();
     void autoAdvanceChanged();
     void takeFadeMsChanged();
+    /// This controller set the Fade (``setTakeFadeMs``), which is every
+    /// show's on this computer.
+    void takeFadeEdited();
     /// Focus moved: everything the controller column shows changed with it.
     /// Nothing went live, so the application only follows the new focus.
     void focusedStackChanged();
     void mediaStateChanged();
     void errorOccurred(const QString& message);
-    /// Live content changed (see LibraryController::liveChanged); the
+    /// Live content changed (see RundownController::liveChanged); the
     /// application's reaction refreshes this controller's state too.
     void liveChanged(bool rebuildModels);
     /// A take traded stack ``stackId``'s Program and Preview. Comes just
@@ -179,30 +208,32 @@ signals:
     void sidesSwapped(const QString& stackId);
 
 private:
-    [[nodiscard]] QString persist();
+    /// Keep ``stacks`` as the show's and push them into the session. Empty
+    /// when kept; otherwise why not.
+    [[nodiscard]] QString persist(const ShowStacks& stacks);
     /// A stack edit's result for QML: the model's reason when it refused,
-    /// else the settings saved (and why not, if saving failed).
-    [[nodiscard]] QString commit(const model::StackMutationResult& result);
+    /// else ``stacks``, as it edited them, kept (and why not, if that failed).
+    [[nodiscard]] QString commit(const model::StackMutationResult& result,
+                                 const ShowStacks& stacks);
     /// Give the session's stacks the Previews this computer keeps for the
-    /// open library, forgetting those kept for stacks it no longer has.
-    /// Without a console store (an in-memory library in tests) the session's
-    /// own last the run.
+    /// show, forgetting those kept for stacks it no longer has. Without a
+    /// console store (an in-memory library in tests) the session's own last
+    /// the run.
     void apply_previews();
-    /// The open library's id in the console store; empty without one.
-    [[nodiscard]] std::string console_library_id() const;
-    void update_advance_timer();
-    void on_advance_tick();
+    /// The show's key in the console store; empty without one.
+    [[nodiscard]] std::string console_key() const;
+    /// The advance timer stepped stacks: say what moved, and which ran out.
+    void on_stepped(const std::vector<session::StackAdvance>& steps);
     /// The take on ``stack_id``, by ``how`` or the theme's way.
     [[nodiscard]] QString take(const QString& stack_id, std::optional<model::Transition> how);
 
     session::Session& session_;
+    IShowSetup& setup_;
+    AdvanceTimer& advance_;
     OpenLibrary& library_;
-    QTimer* advance_timer_ = nullptr;
-    /// Monotonic, so a change to the system clock (NTP, a manual set) cannot
-    /// advance slides early or hold them.
-    QElapsedTimer advance_clock_;
-    /// When each advancing stack next moves, on ``advance_clock_``.
-    QHash<QString, qint64> advance_due_ms_;
+    /// The show's stacks as last applied. What shows them reads these and
+    /// never the library, which may no longer have the show.
+    ShowStacks applied_;
     // What the properties last notified, so refresh_state only signals change.
     QVariantList notified_stacks_;
     QVariantList notified_occupied_;

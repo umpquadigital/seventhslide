@@ -366,6 +366,17 @@ SnapshotPart read_checked_snapshot_part(std::string_view text)
     return k_read_part.whole(*j, read_part);
 }
 
+bool part_ends_after(std::string_view name, std::int64_t bytes, std::int64_t target)
+{
+    if (target < 2) {
+        throw std::invalid_argument("A part's size is 2 bytes at least");
+    }
+    if (bytes >= target) {
+        return true;
+    }
+    return name_hash(name) < static_cast<std::uint64_t>(bytes) * per_byte(static_cast<std::uint64_t>(target));
+}
+
 PartWriter::PartWriter(Emit on_part, std::int64_t target)
     : emit_(std::move(on_part)), target_(target), most_(target * (k_snapshot_part_most / k_snapshot_part_bytes)),
       per_byte_(target >= 2 ? per_byte(static_cast<std::uint64_t>(target)) : 0)

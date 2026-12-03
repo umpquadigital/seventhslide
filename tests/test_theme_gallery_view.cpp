@@ -40,7 +40,7 @@ Window {
     Ui.ThemeGalleryView {
         id: view
         anchors.fill: parent
-        session: win.facade
+        show: win.facade.libraryShow
         themes: [
             { id: "a", name: "Beta", tags: ["live", "stage"] },
             { id: "b", name: "alpha", tags: ["live"] },

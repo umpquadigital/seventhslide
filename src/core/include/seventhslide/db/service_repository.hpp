@@ -48,14 +48,9 @@ public:
     [[nodiscard]] std::vector<model::Service> list_services();
 
     // --- Items ---
-    /// Snapshot library song into the service. ``at_index`` nullopt appends.
-    /// Returns new item id, or nullopt if the song does not exist.
-    [[nodiscard]] std::optional<std::int64_t> add_song_to_service(
-        std::int64_t service_id,
-        std::int64_t song_id,
-        std::optional<int> at_index = std::nullopt);
-
-    /// Generic item insert (bible, divider, freeform, ...). ``data`` stored as-is.
+    /// Add an item of ``item_type`` (a song's copy, a Bible passage, a
+    /// divider, ...), ``data`` stored as given; a song row names its library
+    /// song by ``song_id``. ``at_index`` nullopt appends.
     [[nodiscard]] std::int64_t add_item(std::int64_t service_id,
                                         std::string_view item_type,
                                         const nlohmann::json& data,
@@ -84,15 +79,6 @@ public:
 
 private:
     Database& db_;
-
-    /// Order numbers for ``count`` new items at ``at_index`` (nullopt: the
-    /// end), between their neighbours' (``list_order.hpp``); the service is
-    /// spaced out first when there is no room.
-    [[nodiscard]] std::vector<std::int64_t> open_insert_orders(std::int64_t service_id,
-                                                               std::optional<int> at_index,
-                                                               int count);
-    /// Renumber the service's items a gap apart, in their order.
-    void space_out(std::int64_t service_id);
 };
 
 }  // namespace seventhslide::db

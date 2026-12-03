@@ -111,12 +111,12 @@ TEST_CASE("The window works with a library that has no outputs", "[ui][smoke][ou
 
     OperatorUi ui(facade);
     REQUIRE(ui.window() != nullptr);
-    REQUIRE(facade.outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
-    REQUIRE(facade.session().outputs().empty());
+    REQUIRE(facade.library_show().outputSettings()->deleteOutput(QStringLiteral("Main")).isEmpty());
+    REQUIRE(facade.library_show().session().outputs().empty());
     QTest::qWait(50);
 
     // Live, with nowhere to show it.
-    facade.live()->play_song(song);
+    facade.library_show().live()->play_song(song);
     QTest::qWait(50);
 
     QObject* settings = ui.find_component("AppSettingsDialog");
@@ -156,9 +156,9 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
-    REQUIRE(facade.live()->selectServiceItem(0));
-    REQUIRE(facade.program()->totalLines() == 3);
+    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().program()->totalLines() == 3);
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
@@ -167,13 +167,13 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
     REQUIRE(QTest::qWaitForWindowActive(window));
 
     // No modal: the shortcuts drive the live output.
-    REQUIRE(facade.program()->lineCursor() == 0);
+    REQUIRE(facade.library_show().program()->lineCursor() == 0);
     QTest::keyClick(window, Qt::Key_Right);
-    REQUIRE(facade.program()->lineCursor() == 1);
+    REQUIRE(facade.library_show().program()->lineCursor() == 1);
     QTest::keyClick(window, Qt::Key_B);
-    REQUIRE(facade.live()->global_blank());
+    REQUIRE(facade.library_show().live()->global_blank());
     QTest::keyClick(window, Qt::Key_B);
-    REQUIRE_FALSE(facade.live()->global_blank());
+    REQUIRE_FALSE(facade.library_show().live()->global_blank());
 
     QObject* dialog = ui.find_component("AppDialog");
     REQUIRE(dialog != nullptr);
@@ -184,18 +184,18 @@ TEST_CASE("Operator shortcuts stand down while a modal is open", "[ui][shortcuts
                            Qt::Key_Up, Qt::Key_PageUp, Qt::Key_B, Qt::Key_F}) {
         INFO("key " << key);
         QTest::keyClick(window, key);
-        REQUIRE(facade.program()->lineCursor() == 1);
-        REQUIRE_FALSE(facade.live()->global_blank());
-        REQUIRE_FALSE(facade.live()->global_freeze());
+        REQUIRE(facade.library_show().program()->lineCursor() == 1);
+        REQUIRE_FALSE(facade.library_show().live()->global_blank());
+        REQUIRE_FALSE(facade.library_show().live()->global_freeze());
     }
     QTest::keyClick(window, Qt::Key_B, Qt::ShiftModifier);
-    REQUIRE_FALSE(facade.session().stack_is_blank(facade.stacks()->focusedStackId().toStdString()));
+    REQUIRE_FALSE(facade.library_show().session().stack_is_blank(facade.library_show().stacks()->focusedStackId().toStdString()));
 
     // Closing the modal hands the keys back.
     REQUIRE(dialog->setProperty("open", false));
     QCoreApplication::processEvents();
     QTest::keyClick(window, Qt::Key_Right);
-    REQUIRE(facade.program()->lineCursor() == 2);
+    REQUIRE(facade.library_show().program()->lineCursor() == 2);
 }
 
 // B and F blank and freeze every output; an output's number first, that
@@ -206,18 +206,18 @@ TEST_CASE("Blank and Freeze keys reach every output, one output, or the stack", 
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    REQUIRE(facade.outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
     seventhslide::model::Song song;
     song.lyrics = "---[Verse:1]---\nOne\n[---][---]\nTwo\n";
     song.verse_order = "v1";
-    facade.live()->play_song(song);
+    facade.library_show().live()->play_song(song);
 
-    const auto& outputs = facade.session().outputs_on();
+    const auto& outputs = facade.library_show().session().outputs_on();
     REQUIRE(outputs.size() == 2);
     const std::string first = outputs[0].id;
     const std::string second = outputs[1].id;
-    const std::string stack = facade.stacks()->focusedStackId().toStdString();
-    const auto& session = facade.session();
+    const std::string stack = facade.library_show().stacks()->focusedStackId().toStdString();
+    const auto& session = facade.library_show().session();
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
@@ -359,7 +359,7 @@ TEST_CASE("The slide editor's output picker lists the item's outputs that are on
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.init_libraries(dir.path));
-    REQUIRE(facade.outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
     const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
     REQUIRE(freeform > 0);
     REQUIRE(facade.slideEdit()->openFreeform(freeform));
@@ -387,7 +387,7 @@ TEST_CASE("The slide editor's output picker lists the item's outputs that are on
     facade.slideEdit()->setOutput(QStringLiteral("Main"));
     QTest::qWait(0);
 
-    REQUIRE(facade.outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+    REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
 }
 
 TEST_CASE("Reopening the slide editor lays out its slide list without a binding loop", "[ui][scrollbar]")
@@ -459,7 +459,7 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
         return slides->background().value(QString::fromLatin1(key)).toString();
     };
 
-    auto* themes = facade.themes();
+    auto* themes = facade.library_show().themes();
     const auto dusk = themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dusk"),
                                      {{QStringLiteral("background_type"), QStringLiteral("color")},
                                       {QStringLiteral("background_color"), QStringLiteral("#123456")},
@@ -593,15 +593,14 @@ namespace {
 /// theme: the slide editor opens over it.
 SlideEditor open_theme_design(SessionFacade& facade, OperatorUi& ui, const char* kind)
 {
-    const auto themes = facade.themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
+    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
     REQUIRE_FALSE(themes.isEmpty());
     const auto theme_id = themes.front().toMap().value(QStringLiteral("id")).toString();
     QObject* dialog = ui.find_component("OutputEditDialog");
     REQUIRE(dialog != nullptr);
     QObject* state = qml_object(dialog, "OutputEditState");
     REQUIRE(state != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                      Q_ARG(QVariant, QString::fromLatin1(kind))));
+    ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
     REQUIRE(QMetaObject::invokeMethod(state, "enterDesign", Q_ARG(QVariant, theme_id)));
     REQUIRE(facade.slideEdit()->active());
     // What is open: a text theme of whichever kind, or a background.
@@ -625,7 +624,7 @@ TEST_CASE("A media theme's Live design chooses what a lost live source shows",
     REQUIRE(facade.open_database(dir.path / "library.db"));
     OperatorUi ui(facade);
     const auto editor = open_theme_design(facade, ui, "media");
-    const auto theme_id = facade.themes()
+    const auto theme_id = facade.library_show().themes()
                               ->list(QStringLiteral("Main"), QStringLiteral("media"))
                               .front()
                               .toMap()
@@ -668,7 +667,7 @@ TEST_CASE("A media theme's Live design chooses what a lost live source shows",
     REQUIRE(facade.slideEdit()->redo().isEmpty());
     CHECK(setting().toString() == QStringLiteral("clear"));
     REQUIRE(facade.slideEdit()->save().isEmpty());
-    CHECK(facade.themes()
+    CHECK(facade.library_show().themes()
               ->theme_map(QStringLiteral("Main"), QStringLiteral("media"), theme_id)
               .value(QStringLiteral("style"))
               .toMap()
@@ -749,7 +748,7 @@ TEST_CASE("The theme designer's image picker sets the element's image", "[ui][de
     // image" box, painted in the draft at its own place, tinted when selected.
     const QString picked_id = objects->selection().value(QStringLiteral("id")).toString();
     const auto stand_in_text = [&] {
-        for (const auto& so : facade.themes()->draft_frame().objects) {
+        for (const auto& so : facade.library_show().themes()->draft_frame().objects) {
             if (QString::fromStdString(so.id) == picked_id && so.text && !so.text->lines.empty()) {
                 return QString::fromStdString(seventhslide::model::plain_text(so.text->lines[0]));
             }
@@ -956,10 +955,10 @@ TEST_CASE("The slide editor follows the session's selection and edits", "[ui][de
     objects->selectObject(id);
     CHECK(shown() == id);
 
-    const int before = facade.themes()->draftRevision();
+    const int before = facade.library_show().themes()->draftRevision();
     REQUIRE(QMetaObject::invokeMethod(editor.state, "setProp", Q_ARG(QVariant, QStringLiteral("opacity")),
                                       Q_ARG(QVariant, 0.5)));
-    CHECK(facade.themes()->draftRevision() > before);
+    CHECK(facade.library_show().themes()->draftRevision() > before);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -1112,7 +1111,7 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
     const auto before = draft_image();
 
     theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
-    REQUIRE(facade.themes()->copyingAsset());
+    REQUIRE(facade.library_show().themes()->copyingAsset());
     REQUIRE(draft_image() == before);
 
     REQUIRE(QTest::qWaitFor([&] { return draft_image() != before; }, 10000));
@@ -1126,7 +1125,7 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
     // draft let go takes its copy with it.
     const auto theme_id = theme->themeId();
     const auto saved_image = [&] {
-        return facade.themes()->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), theme_id)
+        return facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), theme_id)
             .value(QStringLiteral("style")).toMap().value(QStringLiteral("background_image")).toString();
     };
     CHECK(saved_image() == before);
@@ -1138,7 +1137,7 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
     CHECK_FALSE(std::filesystem::exists(copy));
 
     // Saved, it is the theme's.
-    REQUIRE(facade.slideEdit()->openTheme(QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
     theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
     REQUIRE(QTest::qWaitFor([&] { return draft_image() != before; }, 10000));
     const auto kept = draft_image();
@@ -1153,8 +1152,8 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
                              std::filesystem::directory_iterator());
     };
     const auto files_before = files_here();
-    REQUIRE(facade.slideEdit()->openTheme(QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
-    QSignalSpy finished(facade.themes(), &seventhslide::app::ThemeController::assetUploadFinished);
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
+    QSignalSpy finished(facade.library_show().themes(), &seventhslide::app::ThemeController::assetUploadFinished);
     theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
     facade.slideEdit()->cancel();
     REQUIRE(finished.wait(10000));
@@ -1220,13 +1219,13 @@ TEST_CASE("Settings: the arrows move the picked stack up and down", "[ui][settin
     REQUIRE(facade.open_database(dir.path / "library.db"));
     const auto names = [&facade] {
         QStringList out;
-        for (const QVariant& s : facade.stacks()->stacks()) {
+        for (const QVariant& s : facade.library_show().stacks()->stacks()) {
             out.push_back(s.toMap().value(QStringLiteral("name")).toString());
         }
         return out;
     };
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Logos")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lower thirds")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Logos")).isEmpty());
     // Core lists stacks back to front; the panel lists them front to back.
     const QStringList before = names();
     REQUIRE(before.size() == 3);
@@ -1276,7 +1275,7 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto main = facade.stacks()->stacks().front().toMap().value(QStringLiteral("id"))
+    const auto main = facade.library_show().stacks()->stacks().front().toMap().value(QStringLiteral("id"))
                           .toString().toStdString();
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("AppSettingsDialog");
@@ -1297,15 +1296,15 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     REQUIRE(toggle() != nullptr);
     CHECK_FALSE(toggle()->property("checked").toBool());
     click(ui.window(), centre_of(toggle()));
-    CHECK(facade.session().preview_stack_ids().contains(main));
+    CHECK(facade.library_show().session().preview_stack_ids().contains(main));
     REQUIRE(toggle() != nullptr);
     CHECK(toggle()->property("checked").toBool());
 
     // Nothing cued: off at once.
     click(ui.window(), centre_of(toggle()));
-    CHECK(facade.session().preview_stack_ids().empty());
+    CHECK(facade.library_show().session().preview_stack_ids().empty());
     click(ui.window(), centre_of(toggle()));
-    REQUIRE(facade.session().preview_stack_ids().contains(main));
+    REQUIRE(facade.library_show().session().preview_stack_ids().contains(main));
 
     // Something cued: asked first, and nothing goes until the operator says
     // so.
@@ -1313,8 +1312,8 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     song.title = "Be Thou My Vision";
     song.lyrics = "[V1]\nBe thou my vision";
     song.verse_order = "v1";
-    facade.session().play_song(song, main);
-    REQUIRE(facade.stacks()->previewCued(QString::fromStdString(main)));
+    facade.library_show().session().play_song(song, main);
+    REQUIRE(facade.library_show().stacks()->previewCued(QString::fromStdString(main)));
     QObject* confirm = nullptr;
     for (QObject* child : dialog->findChildren<QObject*>()) {
         if (seventhslide::test::is_qml_type(child, "AppDialog")
@@ -1325,9 +1324,9 @@ TEST_CASE("Settings: a stack's Preview is switched in its row, and asks before d
     REQUIRE(confirm != nullptr);
     click(ui.window(), centre_of(toggle()));
     CHECK(confirm->property("open").toBool());
-    CHECK(facade.session().preview_stack_ids().contains(main));
+    CHECK(facade.library_show().session().preview_stack_ids().contains(main));
     REQUIRE(QMetaObject::invokeMethod(confirm, "submit"));
-    CHECK(facade.session().preview_stack_ids().empty());
+    CHECK(facade.library_show().session().preview_stack_ids().empty());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -2877,10 +2876,10 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song_id)));
-    const auto row = facade.serviceItems()->index(0);
+    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    const auto row = facade.library_show().rundown()->items()->index(0);
     const auto item_id =
-        facade.serviceItems()->data(row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
+        facade.library_show().rundown()->items()->data(row, seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
 
     OperatorUi ui(facade);
     QObject* dialog = ui.find_component("SongEditDialog");
@@ -2926,8 +2925,8 @@ TEST_CASE("The song editor plays a service's song in its own key", "[ui][song-ed
     CHECK(item->song().transpose == 3);
     CHECK(item->song().capo == 3);
     CHECK(item->song().lyrics == song.lyrics);
-    CHECK(facade.serviceItems()
-              ->data(facade.serviceItems()->index(0),
+    CHECK(facade.library_show().rundown()->items()
+              ->data(facade.library_show().rundown()->items()->index(0),
                      seventhslide::app::ServiceItemModel::HasOverridesRole)
               .toBool());
     const auto library = facade.song_repo()->get(song_id);
@@ -3240,8 +3239,8 @@ TEST_CASE("The song editor saves authors and theme chips", "[ui][song-edit]")
     song.lyrics = "[V1]\nAmazing grace\nHow sweet the sound";
     song.verse_order = "v1";
     const auto id = facade.song_repo()->insert(song);
-    const QString output = QString::fromStdString(facade.session().outputs().front().id);
-    const auto themes = facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const QString output = QString::fromStdString(facade.library_show().session().outputs().front().id);
+    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const QString theme = themes.front().toMap().value(QStringLiteral("id")).toString();
 
@@ -3410,7 +3409,7 @@ TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]"
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto themes = facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
+    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const QString theme = themes.front().toMap().value(QStringLiteral("id")).toString();
 
@@ -3430,8 +3429,7 @@ TEST_CASE("The output editor shows what its state asks for", "[ui][output-edit]"
     QObject* theme_confirm = titled(QStringLiteral("Delete theme"));
     REQUIRE(theme_confirm != nullptr);
 
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                      Q_ARG(QVariant, QStringLiteral("song"))));
+    ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE(state->setProperty("selectedId", theme));
     REQUIRE(QMetaObject::invokeMethod(state, "deleteSelected"));
     CHECK(theme_confirm->property("open").toBool());
@@ -3449,11 +3447,11 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     const auto count = [&facade] {
-        return facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song")).size();
+        return facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song")).size();
     };
     const auto before = count();
     REQUIRE(before > 0);
-    const QString theme = facade.themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
+    const QString theme = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
                               .front().toMap().value(QStringLiteral("id")).toString();
 
     OperatorUi ui(facade);
@@ -3461,8 +3459,7 @@ TEST_CASE("The output editor's theme bar acts on the selected theme", "[ui][outp
     REQUIRE(dialog != nullptr);
     QObject* state = qml_object(dialog, "OutputEditState");
     REQUIRE(state != nullptr);
-    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                      Q_ARG(QVariant, QStringLiteral("song"))));
+    ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
     QTest::qWait(50);
     QObject* gallery = qml_object(dialog, "OutputThemeGallery");
     REQUIRE(gallery != nullptr);
@@ -3551,11 +3548,11 @@ TEST_CASE("Dragging an output card reorders the outputs", "[ui][drag]")
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto created = facade.outputSettings()->createOutput(QStringLiteral("Stage"));
+    const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage"));
     REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
     const auto names = [&facade] {
         QStringList out;
-        for (const auto& o : facade.session().outputs()) {
+        for (const auto& o : facade.library_show().session().outputs()) {
             out.push_back(QString::fromStdString(o.name));
         }
         return out;
@@ -3586,9 +3583,9 @@ TEST_CASE("Previews take their output's shape", "[ui][outputs]")
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    const auto created = facade.outputSettings()->createOutput(QStringLiteral("Stage"));
+    const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage"));
     REQUIRE(created.value(QStringLiteral("error")).toString().isEmpty());
-    auto outputs = facade.session().outputs();
+    auto outputs = facade.library_show().session().outputs();
     REQUIRE(outputs.size() == 2);
     // The first is the primary: the one the slide thumbnails are drawn for.
     outputs[0].canvas_width = 1080;
@@ -3597,7 +3594,7 @@ TEST_CASE("Previews take their output's shape", "[ui][outputs]")
     outputs[1].canvas_height = 1080;
     facade.set_outputs(outputs);
     const auto aspect_of = [&facade](const QString& id) {
-        for (const auto& oc : facade.session().outputs()) {
+        for (const auto& oc : facade.library_show().session().outputs()) {
             if (QString::fromStdString(oc.id) == id) {
                 return static_cast<double>(oc.canvas_width) / oc.canvas_height;
             }
@@ -3645,9 +3642,9 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
     QString lobby_id;
-    for (const auto& stack : facade.session().stack_defs()) {
+    for (const auto& stack : facade.library_show().session().stack_defs()) {
         if (stack.name == "Lobby") {
             lobby_id = QString::fromStdString(stack.id);
         }
@@ -3677,7 +3674,7 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
     REQUIRE(lobby != nullptr);
     click(w, centre_of(lobby));
     QTest::qWait(20);
-    CHECK(facade.stacks()->armedSendToId() == lobby_id);
+    CHECK(facade.library_show().stacks()->armedSendToId() == lobby_id);
     CHECK(menu_row(QStringLiteral("Send to")) == nullptr);  // it closed
 
     click(w, centre_of(target));
@@ -3686,7 +3683,7 @@ TEST_CASE("The Send to menu lists every stack and arms the one picked", "[ui][st
     REQUIRE(lobby != nullptr);
     click(w, centre_of(lobby));
     QTest::qWait(20);
-    CHECK(facade.stacks()->armedSendToId().isEmpty());
+    CHECK(facade.library_show().stacks()->armedSendToId().isEmpty());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -3699,9 +3696,9 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby")).isEmpty());
     QString lobby_id;
-    for (const auto& stack : facade.session().stack_defs()) {
+    for (const auto& stack : facade.library_show().session().stack_defs()) {
         if (stack.name == "Lobby") {
             lobby_id = QString::fromStdString(stack.id);
         }
@@ -3713,9 +3710,9 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
     const auto song_id = facade.song_repo()->insert(song);
     facade.library()->refresh_songs();
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
-    REQUIRE(facade.library()->addSongToService(static_cast<qint64>(song_id)));
-    const auto item_id = facade.serviceItems()
-                             ->data(facade.serviceItems()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole)
+    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    const auto item_id = facade.library_show().rundown()->items()
+                             ->data(facade.library_show().rundown()->items()->index(0), seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
 
     OperatorUi ui(facade);
@@ -3727,7 +3724,7 @@ TEST_CASE("The rundown's type default names the stack the type plays on now", "[
     const QString first = menu->property("defaultLabel").toString();
     CHECK(first.startsWith(QStringLiteral("Type default (")));
     CHECK_FALSE(first.contains(QStringLiteral("Lobby")));
-    REQUIRE(facade.stacks()->setStackTypeDefault(QStringLiteral("song"), lobby_id).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackTypeDefault(QStringLiteral("song"), lobby_id).isEmpty());
     CHECK(menu->property("defaultLabel").toString() == QStringLiteral("Type default (Lobby)"));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
@@ -3748,9 +3745,9 @@ TEST_CASE("The controller's options menu opens and its toggles apply", "[ui][con
     REQUIRE(menu != nullptr);
     auto* button = menu->property("button").value<QQuickItem*>();
     REQUIRE(button != nullptr);
-    const auto stack = facade.stacks()->focusedStackId();
+    const auto stack = facade.library_show().stacks()->focusedStackId();
     const auto loop = [&] {
-        return facade.stacks()->autoAdvanceFor(stack).value(QStringLiteral("loop")).toBool();
+        return facade.library_show().stacks()->autoAdvanceFor(stack).value(QStringLiteral("loop")).toBool();
     };
     REQUIRE_FALSE(loop());
 
@@ -3823,7 +3820,7 @@ TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    auto doc = seventhslide::freeform::make_document("Gaps", {facade.session().primary_output()->id});
+    auto doc = seventhslide::freeform::make_document("Gaps", {facade.library_show().session().primary_output()->id});
     doc.line_control = true;
     doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "Verse one"},
                 seventhslide::freeform::Cue{.id = "c2", .text = "Verse two"}};
@@ -3923,7 +3920,7 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
     song.lyrics = "[V1]\nBe thou my vision\nO Lord of my heart";
     song.verse_order = "v1";
     const auto song_id = static_cast<qint64>(facade.song_repo()->insert(song));
-    auto* themes = facade.themes();
+    auto* themes = facade.library_show().themes();
     const auto main = QStringLiteral("Main");
     const auto bg = QStringLiteral("bg");
     const auto use = [&](const QString& theme_id) {
@@ -4015,8 +4012,8 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
         (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
     }
     facade.refresh_library();
-    REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
-    const auto main = facade.stacks()->focusedStackId();
+    REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
+    const auto main = facade.library_show().stacks()->focusedStackId();
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
@@ -4081,7 +4078,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK(shown(QStringLiteral("takeTransition")) == nullptr);
     const int narrow = controller->property("minimumWidth").toInt();
 
-    REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     QTest::qWait(20);
     CHECK(preview_well->isVisible());
     CHECK(program_well->isVisible());
@@ -4092,10 +4089,10 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(take->isEnabled());
 
     // Cued: the Preview has it, the outputs not.
-    REQUIRE(facade.live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
     QTest::qWait(20);
-    CHECK(facade.preview()->totalLines() == 3);
-    CHECK_FALSE(facade.program()->occupied());
+    CHECK(facade.library_show().preview()->totalLines() == 3);
+    CHECK_FALSE(facade.library_show().program()->occupied());
     CHECK(take->isEnabled());
 
     // The keys drive the Program's well until the Preview's is worked: it
@@ -4104,7 +4101,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(preview_well->property("keyed").toBool());
     CHECK(next_thumbs(preview_well) == 0);
     QTest::keyClick(window, Qt::Key_Right);
-    CHECK(facade.preview()->lineCursor() == 0);
+    CHECK(facade.library_show().preview()->lineCursor() == 0);
     // Its face's corner, clear of the thumbnails.
     auto* face = preview_well->findChild<QQuickItem*>(QStringLiteral("wellFace"));
     REQUIRE(face != nullptr);
@@ -4113,26 +4110,26 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK_FALSE(program_well->property("keyed").toBool());
     CHECK(next_thumbs(preview_well) == 1);
     QTest::keyClick(window, Qt::Key_Right);
-    CHECK(facade.preview()->lineCursor() == 1);
+    CHECK(facade.library_show().preview()->lineCursor() == 1);
 
     // T takes it where it was cued; the keys go back to the Program's well.
     QTest::keyClick(window, Qt::Key_T);
     QTest::qWait(20);
-    CHECK(facade.program()->lineCursor() == 1);
-    CHECK_FALSE(facade.preview()->occupied());
+    CHECK(facade.library_show().program()->lineCursor() == 1);
+    CHECK_FALSE(facade.library_show().preview()->occupied());
     // Nothing cued, but what is live can go back.
     CHECK(take->isEnabled());
     CHECK(program_well->property("keyed").toBool());
     CHECK(next_thumbs(program_well) == 1);
     QTest::keyClick(window, Qt::Key_Right);
-    CHECK(facade.program()->lineCursor() == 2);
+    CHECK(facade.library_show().program()->lineCursor() == 2);
 
     // Transition's ▾ (its right edge): a Fade's length, kept on this
     // computer, and a take by the Fade, what was live going back to the
     // Preview where it was.
-    REQUIRE(facade.live()->selectServiceItem(0));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
     QTest::qWait(20);
-    const int was_live = facade.program()->lineCursor();
+    const int was_live = facade.library_show().program()->lineCursor();
     REQUIRE(was_live > 0);
     REQUIRE(take->isEnabled());
     const auto open_take_menu = [&] {
@@ -4140,7 +4137,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
         QTest::qWait(20);
     };
     const auto content_transition = [&facade] {
-        return facade.session().scene_frames().front().content_transition;
+        return facade.library_show().session().scene_frames().front().content_transition;
     };
     open_take_menu();
     // Its + (the top of the field's right edge) adds a tenth of a second.
@@ -4148,13 +4145,13 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     REQUIRE(length != nullptr);
     click(window, point_in(length, [](QSizeF s) { return QPointF(s.width() - 6, s.height() / 4); }));
     QTest::qWait(20);
-    CHECK(facade.stacks()->takeFadeMs() == 600);
+    CHECK(facade.library_show().stacks()->takeFadeMs() == 600);
     auto* fade = shown(QStringLiteral("takeFade"));
     REQUIRE(fade != nullptr);
     click(window, centre_of(fade));
     QTest::qWait(20);
-    CHECK(facade.program()->lineCursor() == 0);
-    CHECK(facade.preview()->lineCursor() == was_live);
+    CHECK(facade.library_show().program()->lineCursor() == 0);
+    CHECK(facade.library_show().preview()->lineCursor() == was_live);
     CHECK(content_transition().type == seventhslide::model::TransitionType::Fade);
     CHECK(content_transition().duration_ms == 600);
     // The take closed it.
@@ -4166,12 +4163,12 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     REQUIRE(cut != nullptr);
     click(window, centre_of(cut));
     QTest::qWait(20);
-    CHECK(facade.program()->lineCursor() == was_live);
+    CHECK(facade.library_show().program()->lineCursor() == was_live);
     CHECK(content_transition().type == seventhslide::model::TransitionType::Cut);
     click(window, centre_of(take));
     QTest::qWait(20);
-    CHECK(facade.program()->lineCursor() == 0);
-    CHECK(facade.preview()->lineCursor() == was_live);
+    CHECK(facade.library_show().program()->lineCursor() == 0);
+    CHECK(facade.library_show().preview()->lineCursor() == was_live);
 
     // Blanked in its own well, what is cued goes live blanked, and what was
     // live comes back as it was; taken back, each blank goes with its side.
@@ -4183,24 +4180,24 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     REQUIRE(cued_blank->isEnabled());
     click(window, centre_of(cued_blank));
     QTest::qWait(20);
-    CHECK(facade.session().preview_is_blank(stack));
+    CHECK(facade.library_show().session().preview_is_blank(stack));
     CHECK(cued_blank->property("toggled").toBool());
     CHECK_FALSE(live_blank->property("toggled").toBool());
     CHECK(shown(QStringLiteral("takeHeld")) == nullptr);
     QTest::keyClick(window, Qt::Key_T);
     QTest::qWait(20);
-    CHECK(facade.program()->lineCursor() == was_live);
-    CHECK(facade.session().stack_is_blank(stack));
-    CHECK_FALSE(facade.session().preview_is_blank(stack));
+    CHECK(facade.library_show().program()->lineCursor() == was_live);
+    CHECK(facade.library_show().session().stack_is_blank(stack));
+    CHECK_FALSE(facade.library_show().session().preview_is_blank(stack));
     CHECK(live_blank->property("toggled").toBool());
     CHECK_FALSE(cued_blank->property("toggled").toBool());
     // Blanked, the take still shows: what is cued is not.
     CHECK(shown(QStringLiteral("takeHeld")) == nullptr);
     QTest::keyClick(window, Qt::Key_T);
     QTest::qWait(20);
-    CHECK(facade.program()->lineCursor() == 0);
-    CHECK_FALSE(facade.session().stack_is_blank(stack));
-    CHECK(facade.session().preview_is_blank(stack));
+    CHECK(facade.library_show().program()->lineCursor() == 0);
+    CHECK_FALSE(facade.library_show().session().stack_is_blank(stack));
+    CHECK(facade.library_show().session().preview_is_blank(stack));
     CHECK(cued_blank->property("toggled").toBool());
 
     // Cleared in its own well: what is live stays and the keys go back to
@@ -4210,30 +4207,30 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     REQUIRE(clear != nullptr);
     click(window, centre_of(clear));
     QTest::qWait(20);
-    CHECK_FALSE(facade.preview()->occupied());
-    CHECK_FALSE(facade.session().preview_is_blank(stack));
+    CHECK_FALSE(facade.library_show().preview()->occupied());
+    CHECK_FALSE(facade.library_show().session().preview_is_blank(stack));
     CHECK_FALSE(cued_blank->isEnabled());
     QTest::keyClick(window, Qt::Key_Right);
-    CHECK(facade.program()->lineCursor() == 1);
+    CHECK(facade.library_show().program()->lineCursor() == 1);
     QTest::keyClick(window, Qt::Key_T);
     QTest::qWait(20);
-    CHECK_FALSE(facade.program()->occupied());
-    CHECK(facade.preview()->occupied());
-    CHECK(facade.preview()->lineCursor() == 1);
+    CHECK_FALSE(facade.library_show().program()->occupied());
+    CHECK(facade.library_show().preview()->occupied());
+    CHECK(facade.library_show().preview()->lineCursor() == 1);
     CHECK(take->isEnabled());
     QTest::keyClick(window, Qt::Key_T);
     QTest::qWait(20);
-    CHECK(facade.program()->occupied());
-    CHECK(facade.program()->lineCursor() == 1);
-    CHECK_FALSE(facade.preview()->occupied());
+    CHECK(facade.library_show().program()->occupied());
+    CHECK(facade.library_show().program()->lineCursor() == 1);
+    CHECK_FALSE(facade.library_show().preview()->occupied());
 
     // Frozen and taken off the air, the outputs hold: the take says so, and
     // the Program's Freeze, lit, lets go.
-    REQUIRE(facade.stacks()->toggleStackFreeze(main));
+    REQUIRE(facade.library_show().stacks()->toggleStackFreeze(main));
     QTest::keyClick(window, Qt::Key_T);
     QTest::qWait(20);
-    CHECK_FALSE(facade.program()->occupied());
-    CHECK(facade.session().stack_is_frozen(stack));
+    CHECK_FALSE(facade.library_show().program()->occupied());
+    CHECK(facade.library_show().session().stack_is_frozen(stack));
     CHECK(shown(QStringLiteral("takeHeld")) != nullptr);
     auto* live_freeze = shown_in(program_well, QStringLiteral("transport_freeze"));
     REQUIRE(live_freeze != nullptr);
@@ -4241,12 +4238,12 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
     CHECK(live_freeze->property("toggled").toBool());
     click(window, centre_of(live_freeze));
     QTest::qWait(20);
-    CHECK_FALSE(facade.session().stack_is_frozen(stack));
+    CHECK_FALSE(facade.library_show().session().stack_is_frozen(stack));
     CHECK(shown(QStringLiteral("takeHeld")) == nullptr);
     CHECK_FALSE(live_freeze->isEnabled());
 
     // Preview off: one well again.
-    REQUIRE(facade.stacks()->setStackPreview(main, false).isEmpty());
+    REQUIRE(facade.library_show().stacks()->setStackPreview(main, false).isEmpty());
     QTest::qWait(20);
     CHECK_FALSE(preview_well->isVisible());
     CHECK(controller->property("minimumWidth").toInt() == narrow);
@@ -4325,14 +4322,14 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    const auto main = facade.stacks()->focusedStackId();
-    REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
+    const auto main = facade.library_show().stacks()->focusedStackId();
+    REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
     // Library songs, not service rows: neither side has a rundown item to
     // tell them apart by.
-    facade.live()->play_song(long_song("Live", "Shine"), seventhslide::session::Land::Live);
-    facade.live()->play_song(long_song("Cued", "Rise"));
-    REQUIRE(facade.program()->totalLines() == 40);
-    REQUIRE(facade.preview()->totalLines() == 40);
+    facade.library_show().live()->play_song(long_song("Live", "Shine"), seventhslide::session::Land::Live);
+    facade.library_show().live()->play_song(long_song("Cued", "Rise"));
+    REQUIRE(facade.library_show().program()->totalLines() == 40);
+    REQUIRE(facade.library_show().preview()->totalLines() == 40);
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
@@ -4354,8 +4351,8 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
 
     // Each followed to a line of its own, and the cued one scrolled on by
     // hand past where it followed to.
-    REQUIRE(facade.program()->jumpToLine(30));
-    REQUIRE(facade.preview()->jumpToLine(12));
+    REQUIRE(facade.library_show().program()->jumpToLine(30));
+    REQUIRE(facade.library_show().preview()->jumpToLine(12));
     (void)settled_y(live_lines);
     REQUIRE(cued_lines->setProperty("contentY", settled_y(cued_lines) + 50));
     const qreal live_y = content_y(live_lines);
@@ -4367,8 +4364,8 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
     // Taken: each well shows what the other did, where the other had it, at
     // once and from then on; neither scrolls down to it from the top.
     REQUIRE(take_by_controller(controller));
-    CHECK(facade.program()->lineCursor() == 12);
-    CHECK(facade.preview()->lineCursor() == 30);
+    CHECK(facade.library_show().program()->lineCursor() == 12);
+    CHECK(facade.library_show().preview()->lineCursor() == 30);
     CHECK(content_y(live_lines) == Catch::Approx(cued_y).margin(0.5));
     CHECK(content_y(cued_lines) == Catch::Approx(live_y).margin(0.5));
     stays_at(live_lines, cued_y);
@@ -4385,29 +4382,29 @@ TEST_CASE("A take puts each well's lines where the other well's stood, not scrol
 
     // A step within what is live still scrolls to it, as it did. From mid
     // song, so neither line is past where the list stops, however tall.
-    REQUIRE(facade.program()->jumpToLine(20));
+    REQUIRE(facade.library_show().program()->jumpToLine(20));
     const qreal mid_y = settled_y(live_lines);
     REQUIRE(QMetaObject::invokeMethod(controller, "navigateNext"));
-    CHECK(facade.program()->lineCursor() > 20);
+    CHECK(facade.library_show().program()->lineCursor() > 20);
     CHECK(content_y(live_lines) == Catch::Approx(mid_y).margin(0.5));
     const qreal stepped_y = settled_y(live_lines);
     CHECK(stepped_y > mid_y);
 
     // Another stack's tab, far into a song of its own: shown on its line at
     // once, not scrolled down to it from the top, each time it is shown.
-    REQUIRE(facade.stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
-    const auto lobby = facade.stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
-    facade.stacks()->armSendTo(lobby);
-    facade.live()->play_song(long_song("Lobby", "Sing"), seventhslide::session::Land::Live);
-    facade.stacks()->setFocusedStackId(lobby);
-    REQUIRE(facade.stacks()->focusedStackId() == lobby);
-    REQUIRE(facade.program()->jumpToLine(25));
+    REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
+    const auto lobby = facade.library_show().stacks()->stacks().back().toMap().value(QStringLiteral("id")).toString();
+    facade.library_show().stacks()->armSendTo(lobby);
+    facade.library_show().live()->play_song(long_song("Lobby", "Sing"), seventhslide::session::Land::Live);
+    facade.library_show().stacks()->setFocusedStackId(lobby);
+    REQUIRE(facade.library_show().stacks()->focusedStackId() == lobby);
+    REQUIRE(facade.library_show().program()->jumpToLine(25));
     const qreal lobby_y = settled_y(live_lines);
     REQUIRE(lobby_y > 0);
-    facade.stacks()->setFocusedStackId(main);
+    facade.library_show().stacks()->setFocusedStackId(main);
     CHECK(content_y(live_lines) == Catch::Approx(stepped_y).margin(0.5));
     stays_at(live_lines, stepped_y);
-    facade.stacks()->setFocusedStackId(lobby);
+    facade.library_show().stacks()->setFocusedStackId(lobby);
     CHECK(content_y(live_lines) == Catch::Approx(lobby_y).margin(0.5));
     stays_at(live_lines, lobby_y);
 
@@ -4432,10 +4429,10 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
             (void)facade.media_repo()->add_folder_item(MediaKind::Image, folder_id, file);
         }
         facade.refresh_library();
-        REQUIRE(facade.media()->addImageFolderToService(static_cast<qint64>(folder_id)));
+        REQUIRE(facade.library_show().rundown()->addImageFolder(static_cast<qint64>(folder_id)));
     }
-    const auto main = facade.stacks()->focusedStackId();
-    REQUIRE(facade.stacks()->setStackPreview(main, true).isEmpty());
+    const auto main = facade.library_show().stacks()->focusedStackId();
+    REQUIRE(facade.library_show().stacks()->setStackPreview(main, true).isEmpty());
 
     OperatorUi ui(facade);
     QQuickWindow* window = ui.window();
@@ -4454,8 +4451,8 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(QTest::qWaitFor([&] { return program_well->height() > 100; }));
 
     // The first folder live far into it, the second cued not so far.
-    REQUIRE(facade.live()->selectServiceItemAtImage(0, 34, /*live=*/true));
-    REQUIRE(facade.live()->selectServiceItemAtImage(1, 9));
+    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(0, 34, /*live=*/true));
+    REQUIRE(facade.library_show().live()->selectServiceItemAtImage(1, 9));
     QTest::qWait(50);
     REQUIRE(live_thumbs->isVisible());
     REQUIRE(cued_thumbs->isVisible());
@@ -4469,8 +4466,8 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     REQUIRE(std::abs(live_y - cued_y) > 1);
 
     REQUIRE(take_by_controller(controller));
-    CHECK(facade.program()->lineCursor() == 9);
-    CHECK(facade.preview()->lineCursor() == 34);
+    CHECK(facade.library_show().program()->lineCursor() == 9);
+    CHECK(facade.library_show().preview()->lineCursor() == 34);
     CHECK(content_y(live_thumbs) == Catch::Approx(cued_y).margin(0.5));
     CHECK(content_y(cued_thumbs) == Catch::Approx(live_y).margin(0.5));
     stays_at(live_thumbs, cued_y);
@@ -4482,8 +4479,8 @@ TEST_CASE("A take puts each well's thumbnails where the other well's stood",
     auto* cued_lines = preview_well->findChild<QQuickItem*>(QStringLiteral("wellLines"));
     REQUIRE(live_lines != nullptr);
     REQUIRE(cued_lines != nullptr);
-    facade.live()->play_song(long_song("Cued", "Rise"));
-    REQUIRE(facade.preview()->jumpToLine(20));
+    facade.library_show().live()->play_song(long_song("Cued", "Rise"));
+    REQUIRE(facade.library_show().preview()->jumpToLine(20));
     const qreal song_y = settled_y(cued_lines);
     REQUIRE(cued_lines->isVisible());
     REQUIRE(song_y > 0);

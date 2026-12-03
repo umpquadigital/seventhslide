@@ -15,6 +15,9 @@ QtObject {
     id: state
 
     property SessionFacade session
+    /// The show whose outputs the song's themes are picked for, and whose
+    /// rundown holds a service item's copy.
+    property ShowConsole show
     /// The theme map editor the Lyrics page edits a chip's map in: the
     /// selected theme chip's per-output overrides, { outputId: { text?, bg? } }.
     property ThemeMapEditor themeMapEditor
@@ -80,6 +83,10 @@ QtObject {
     property bool open: false
     property bool libraryMode: false
     property var itemId: -1
+    /// The show whose rundown holds ``itemId``, as it was when the item
+    /// opened: the save goes back there whatever is shown since. Null once
+    /// that show closes.
+    property ShowConsole itemShow: null
     property var songId: -1
     property string errorText: ""
     /// What Save would have written when the song was opened (``savedForm``).
@@ -243,12 +250,13 @@ QtObject {
 
     /// Open on the song of rundown item ``id``; it saves to that service only.
     function openItem(id) {
-        if (!state.session || id < 0)
+        if (!state.show || id < 0)
             return
-        const data = state.session.library.getServiceSongItem(id)
+        const data = state.show.rundown.songItem(id)
         if (!data || data.itemId === undefined)
             return
         state.libraryMode = false
+        state.itemShow = state.show
         state.itemId = data.itemId
         state.songId = -1
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
@@ -273,6 +281,7 @@ QtObject {
         if (!data || data.songId === undefined)
             return
         state.libraryMode = true
+        state.itemShow = null
         state.itemId = -1
         state.songId = data.songId
         state.libraryPlay = ({})
@@ -290,6 +299,7 @@ QtObject {
         if (!state.session)
             return
         state.libraryMode = true
+        state.itemShow = null
         state.itemId = -1
         state.songId = -1
         state.libraryPlay = ({})
@@ -1434,7 +1444,11 @@ QtObject {
             }
             return true
         }
-        const err = state.session.library.updateServiceSongItem(
+        if (!state.itemShow) {
+            state.errorText = qsTr("The rundown this song came from has closed.")
+            return false
+        }
+        const err = state.itemShow.rundown.updateSongItem(
                     state.itemId, state.titleText, state.rawLyrics, state.rawOrder,
                     state.packedThemeMap(), state.playFields())
         if (err.length) {
