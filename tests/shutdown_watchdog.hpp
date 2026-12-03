@@ -16,9 +16,11 @@
 //
 // On Windows, what runs after ExitProcess (each DLL's teardown) is out of its
 // reach: ExitProcess ends every other thread first, the watchdog's included.
-// A hang there still runs into ctest's timeout, with no message; so does a
-// program that ended but left one it started holding its output, which
-// ctest reads to its end.
+// A test program has been stuck there, so it does not go there: once its own
+// static objects are destroyed and its exit handlers have run,
+// ``end_before_dll_teardown`` ends it. A program that ended but left one it
+// started holding its output, which ctest reads to its end, still runs into
+// ctest's timeout, with no message.
 
 namespace seventhslide::test {
 
@@ -37,5 +39,9 @@ void arm_shutdown_watchdog(int argc, const char* const* argv, int tests_result);
 
 /// The program has reached ``step``.
 void enter_shutdown_step(ShutdownStep step);
+
+/// On Windows, ends the program with ``result`` as the last of its exit
+/// handlers, so no DLL's teardown runs. Elsewhere, nothing.
+void end_before_dll_teardown(int result);
 
 }  // namespace seventhslide::test

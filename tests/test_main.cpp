@@ -8,7 +8,8 @@
 // it uses still exists.
 //
 // Once the tests are done, a watchdog (shutdown_watchdog.hpp) fails a
-// program that then does not end.
+// program that then does not end. On Windows the program ends before its
+// DLLs' teardown, which the watchdog cannot see.
 //
 // The tests read in one locale, US English, whatever the computer's: dates,
 // times and the order of names are the locale's, and CI's runners have none
@@ -38,5 +39,6 @@ int main(int argc, char* argv[])
     seventhslide::test::arm_shutdown_watchdog(argc, argv, result);
     delete QCoreApplication::instance();
     seventhslide::test::enter_shutdown_step(seventhslide::test::ShutdownStep::Exiting);
+    seventhslide::test::end_before_dll_teardown(result);
     return result;
 }

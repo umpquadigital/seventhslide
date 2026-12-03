@@ -15,6 +15,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 
 #ifdef _WIN32
@@ -565,6 +566,28 @@ DWORD WINAPI watch_thread(LPVOID started)
     Sleep(static_cast<DWORD>(g_watch->seconds) * 1000);
     fire();
 }
+
+/// What the program ends with, once main() is returning it.
+std::atomic<bool> g_ending{false};
+std::atomic<int> g_result{0};
+
+void end_program()
+{
+    if (!g_ending.load()) {
+        return;  // exit() was called from elsewhere: it goes on as it would.
+    }
+    // What the C runtime would write out after this. The C++ streams hold
+    // nothing back from it.
+    (void)std::fflush(nullptr);
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(g_result.load()));
+}
+
+/// Registered before any static object of the program is made, so it runs
+/// after the last of them is destroyed.
+[[gnu::constructor(101)]] void end_program_last()
+{
+    (void)std::atexit(end_program);
+}
 #endif
 
 }  // namespace
@@ -627,6 +650,14 @@ void arm_shutdown_watchdog(int argc, const char* const* argv, int tests_result)
 void enter_shutdown_step(ShutdownStep step)
 {
     g_step.store(static_cast<int>(step));
+}
+
+void end_before_dll_teardown([[maybe_unused]] int result)
+{
+#ifdef _WIN32
+    g_result.store(result);
+    g_ending.store(true);
+#endif
 }
 
 }  // namespace seventhslide::test
