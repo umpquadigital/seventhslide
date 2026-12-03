@@ -5,8 +5,9 @@
 // A show is one session with its own outputs, stacks, themes and rundown.
 // The engine owns the session and everything that follows what is live on
 // it: the video and audio players (PlaybackController), the web pages
-// (WebSources), the live sources (LiveSources), and the strips of its Audio
-// Mixer (MixerController). It composes every output and presents the frames
+// (WebSources), the live sources (LiveSources), the strips of its Audio
+// Mixer (MixerController), and its stacks' auto-advance (AdvanceTimer). It
+// composes every output and presents the frames
 // to its output host: the present pass, queued once however many changes ask
 // for it, and the clock that recomposes the outputs showing a clock.
 //
@@ -54,6 +55,7 @@ class OutputWindowHost;
 
 namespace seventhslide::app {
 
+class AdvanceTimer;
 class LiveSources;
 class MixerController;
 class PlaybackController;
@@ -98,6 +100,8 @@ public:
     [[nodiscard]] const PlaybackController& playback() const noexcept { return *playback_; }
     [[nodiscard]] WebSources& web_sources() noexcept { return *web_sources_; }
     [[nodiscard]] LiveSources& live_sources() noexcept { return *live_sources_; }
+    /// When its advancing stacks step; whatever works the show drives it.
+    [[nodiscard]] AdvanceTimer& advance() noexcept { return *advance_; }
     [[nodiscard]] audio::Mixer& audio_mixer() noexcept;
 
     /// Where the frames go; null for nowhere. The players, pages and
@@ -179,6 +183,7 @@ private:
     std::unique_ptr<PlaybackController> playback_;
     std::unique_ptr<WebSources> web_sources_;
     std::unique_ptr<LiveSources> live_sources_;
+    std::unique_ptr<AdvanceTimer> advance_;
 
     QPointer<render::OutputWindowHost> host_;
     bool audience_outputs_enabled_ = false;

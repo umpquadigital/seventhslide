@@ -1,5 +1,6 @@
 #include "show_engine.hpp"
 
+#include "advance_timer.hpp"
 #include "live_sources.hpp"
 #include "mixer_controller.hpp"
 #include "playback_controller.hpp"
@@ -43,6 +44,7 @@ ShowEngine::ShowEngine(IShowResources& resources,
     , playback_(std::make_unique<PlaybackController>(session_, resources_, audio_mixer(), this))
     , web_sources_(std::make_unique<WebSources>(session_, &audio_mixer(), this))
     , live_sources_(std::make_unique<LiveSources>(session_, &audio_mixer(), this))
+    , advance_(std::make_unique<AdvanceTimer>(session_, this))
     , clock_tick_(new QTimer(this))
 {
     if (own_mixer_) {

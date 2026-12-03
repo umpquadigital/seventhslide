@@ -5,6 +5,7 @@
 set(SEVENTHSLIDE_APP_SOURCES
     session_facade.cpp
     stack_controller.cpp
+    advance_timer.cpp
     profile_controller.cpp
     library_registry_controller.cpp
     output_settings_controller.cpp

@@ -167,10 +167,10 @@ public:
                       std::vector<model::ServiceItem> items);
     /// Select a rundown item onto its resolved stack.
     /// When ``focus_target`` is false, live content still updates but the
-    /// operator focus tab is left alone (background auto-advance). Landed in
-    /// a Preview, it is cued: the selected row and its Also play set wait for
-    /// the take. Returns the side it landed on; none when ``index`` names no
-    /// row.
+    /// operator focus tab is left alone (background auto-advance). Live, it
+    /// is the stack's row and the selected row. Landed in a Preview, it is
+    /// cued: both, and its Also play set, wait for the take. Returns the side
+    /// it landed on; none when ``index`` names no row.
     std::optional<Slot> select_service_item(int index,
                                             bool focus_target = true,
                                             Land land = Land::Cue);
@@ -185,8 +185,9 @@ public:
     /// Patch a rundown row's snapshot blob without clearing live stacks.
     bool patch_service_item_data(std::int64_t item_id, nlohmann::json data);
     /// Swap in the open service's rows after an add / remove / reorder / edit.
-    /// Live stacks, focus and the armed target are untouched; the selected row
-    /// follows its item id (-1 if that item is gone).
+    /// Live stacks, focus and the armed target are untouched; each stack's
+    /// row, the selected one among them, follows its item id (none if that
+    /// item is gone).
     void replace_service_items(std::vector<model::ServiceItem> items);
     /// Re-show the edited content of rundown item ``item_id`` on every stack
     /// currently showing it, keeping each stack's place. A row made another
@@ -227,13 +228,12 @@ public:
     /// What went back is paused (the app lets it play on over the change
     /// first). A blank goes with its side: what was cued blanked goes live
     /// blanked, and what was live blanked comes back blanked; a freeze stays
-    /// on the stack's outputs. The service's selected row follows what is
-    /// live, and the rest
-    /// of its Also play set goes live with it, but for a member already
-    /// showing, which carries on. An empty Preview takes the stack off the
-    /// air, what was live going back to it, and the service's selected row
-    /// is dropped. Refused (false) unless the stack has a Preview and one of
-    /// its sides holds something.
+    /// on the stack's outputs. The stack's row and the selected row follow
+    /// what is live, and the rest of its Also play set goes live with it,
+    /// but for a member already showing, which carries on. An empty Preview
+    /// takes the stack off the air, what was live going back to it, and its
+    /// row is dropped. Refused (false) unless the stack has a Preview and
+    /// one of its sides holds something.
     bool transition(std::string_view stack_id, std::optional<model::Transition> how = std::nullopt);
 
     /// Re-show live content after outputs, themes or settings changed: each
@@ -250,6 +250,11 @@ public:
     [[nodiscard]] bool jump_to_step_on(const Slot& slot, int line_index, int step);
     /// Auto-advance: next on the stack that last received a service item.
     [[nodiscard]] bool next_service_slide();
+    /// Stack ``stack_id``'s Program plays video or audio that has played to
+    /// its end and stopped there (never while it loops): whoever drives the
+    /// stack learns so that its item is done. False for no such stack, or
+    /// nothing of the kind on its Program.
+    [[nodiscard]] bool program_media_ended(std::string_view stack_id) const;
 
     // --- per-stack auto-advance ---
     /// Configuration for one stack; a stack with no entry reports the defaults.
@@ -258,7 +263,10 @@ public:
     /// Ids of every stack whose timer should currently be running.
     [[nodiscard]] std::vector<std::string> advancing_stack_ids() const;
     /// Run one step for ``stack_id``. Switches the stack off when exhausted.
-    /// Nothing live and something cued, it waits for the take.
+    /// Nothing live and something cued, it waits for the take. Running
+    /// ``through``, it goes on from the stack's own row
+    /// (``service_item_index_on``), so stacks running through one service
+    /// each keep their place.
     [[nodiscard]] AdvanceTick tick_auto_advance(std::string_view stack_id);
     /// How long what ``stack_id`` shows now takes to come in, on the output
     /// it takes longest on: its content or background transition, whichever
@@ -380,13 +388,20 @@ public:
 
     // --- accessors ---
     [[nodiscard]] SessionMode mode() const noexcept;
-    [[nodiscard]] int service_item_index() const noexcept { return service_item_index_; }
+    /// The selected row: the one the stack the service last played a row on
+    /// shows; -1 for none.
+    [[nodiscard]] int service_item_index() const;
+    /// The row of the open service stack ``stack_id``'s Program shows, as
+    /// selected or taken there, or sent there by Also play; -1 for none.
+    /// Each stack has its own: content sent from the library, a clear or a
+    /// take of something else drops it.
+    [[nodiscard]] int service_item_index_on(std::string_view stack_id) const;
     [[nodiscard]] const std::vector<model::ServiceItem>& service_items() const noexcept
     {
         return service_items_;
     }
     [[nodiscard]] std::optional<std::int64_t> service_id() const noexcept { return service_id_; }
-    [[nodiscard]] const model::ServiceItem* current_service_item() const noexcept;
+    [[nodiscard]] const model::ServiceItem* current_service_item() const;
 
     [[nodiscard]] bool has_build() const noexcept;
 
@@ -489,7 +504,7 @@ private:
     [[nodiscard]] static StackSide landing_side(const Stack& stack, Land land) noexcept;
     /// After content landed on ``side`` of ``stack``: the stack has the
     /// focus, and its video or audio waits in a Preview. Library content
-    /// live on the stack the service last played on drops the selected row.
+    /// live on a stack drops its row.
     void after_send_to(Stack& stack, StackSide side, bool from_library);
     /// Content has just loaded in ``preview``: cued, nothing starts by
     /// landing there. Every way into a Preview comes through here.
@@ -497,9 +512,13 @@ private:
     /// Something new was cued on stack ``stack_id``: it is not blanked, as
     /// what it replaced may have been.
     void lift_preview_blank(std::string_view stack_id);
-    /// The selected row was what stack ``stack_id`` showed, and is no longer:
-    /// nothing is selected. Another stack's row is left alone.
-    void drop_selected_row(std::string_view stack_id);
+    /// Stack ``stack_id`` shows row ``index`` live; ``selected``: as the
+    /// service's own play, so it is the selected row too.
+    void show_service_row(const std::string& stack_id, int index, bool selected);
+    /// Stack ``stack_id`` no longer shows its row: it has none, and when that
+    /// was the selected row, nothing is selected. Another stack's row is
+    /// left alone.
+    void drop_service_row(std::string_view stack_id);
     /// ``stack`` was just cleared on a side: focused and left with nothing
     /// on either, the focus goes to ``frontmost_holding`` (the last stack
     /// with none).
@@ -541,6 +560,8 @@ private:
     model::StackTypeDefaults type_defaults_;
     std::vector<Stack> stacks_;
     std::string focused_stack_id_;
+    /// The stack the service last played a row on: its row is the selected
+    /// one, and the web remote's "next" moves it.
     std::string service_stack_id_;
     std::string armed_send_to_;
     PlayerFor player_for_;
@@ -561,7 +582,9 @@ private:
     nlohmann::json service_audio_fades_ = nlohmann::json::object();
     std::map<std::string, nlohmann::json, std::less<>> audio_file_fades_;
     std::vector<model::ServiceItem> service_items_;
-    int service_item_index_ = -1;
+    /// The row each stack's Program shows, by stack id; a stack showing
+    /// none has no entry.
+    std::map<std::string, int, std::less<>> service_rows_;
     /// stack id -> auto-advance config. Absent means "off, defaults".
     std::map<std::string, AutoAdvanceState, std::less<>> auto_advance_;
 };

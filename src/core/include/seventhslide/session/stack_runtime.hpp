@@ -241,6 +241,9 @@ public:
     [[nodiscard]] bool media_pause();
     [[nodiscard]] bool media_seek(double position_sec);
     [[nodiscard]] bool media_restart();
+    /// Its video or audio played to its end and stopped there (never while
+    /// it loops). False with none, or before it has a player.
+    [[nodiscard]] bool media_ended() const;
     /// Read the player's position and state back into ``playback()``, and a
     /// video's into the scene extras the outputs paint from.
     void sync_playback();

@@ -1,5 +1,6 @@
 #include "stack_controller.hpp"
 
+#include "advance_timer.hpp"
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "qml_ids.hpp"
@@ -8,8 +9,6 @@
 #include <seventhslide/model/stack.hpp>
 
 #include <nlohmann/json.hpp>
-
-#include <QTimer>
 
 #include <algorithm>
 #include <optional>
@@ -72,13 +71,16 @@ QVariantMap stack_def_map(const model::StackDef& s, bool preview)
 
 StackController::StackController(session::Session& session,
                                  IShowSetup& setup,
+                                 AdvanceTimer& advance,
                                  OpenLibrary& library,
                                  QObject* parent)
     : QObject(parent)
     , session_(session)
     , setup_(setup)
+    , advance_(advance)
     , library_(library)
 {
+    connect(&advance_, &AdvanceTimer::stepped, this, &StackController::on_stepped);
 }
 
 QString StackController::commit(const model::StackMutationResult& result, const ShowStacks& stacks)
@@ -141,7 +143,7 @@ void StackController::apply_settings()
     if (session_.prune_auto_advance()) {
         emit autoAdvanceChanged();
     }
-    update_advance_timer();
+    advance_.follow();
 }
 
 void StackController::apply_previews()
@@ -486,11 +488,7 @@ try {
     }
     // An advancing stack gives what came in its whole time, from the end of
     // its transition.
-    if (advance_timer_ != nullptr && session_.auto_advance(id).enabled) {
-        advance_due_ms_.insert(stack_id.trimmed(), advance_clock_.elapsed()
-                                                       + session_.transition_ms_on(id)
-                                                       + session_.auto_advance(id).interval_ms);
-    }
+    advance_.came_in(id);
     emit sidesSwapped(QString::fromStdString(id));
     // The service's selected row and Also play followed what went live.
     emit liveChanged(true);
@@ -563,10 +561,7 @@ try {
     state.through = through;
     state.stop_at_dividers = stop_at_dividers;
     session_.set_auto_advance(id, state);
-    // Any settings change restarts the cadence rather than firing early against
-    // a deadline computed from the old interval.
-    advance_due_ms_.remove(stack_id);
-    update_advance_timer();
+    advance_.settings_set(id);
     emit autoAdvanceChanged();
     return {};
 } catch (const std::exception& ex) {
@@ -594,65 +589,20 @@ QStringList StackController::advancingStackIds() const
     return out;
 }
 
-void StackController::update_advance_timer()
+void StackController::on_stepped(const std::vector<session::StackAdvance>& steps)
 {
-    const bool need = !session_.advancing_stack_ids().empty();
-    if (advance_timer_ == nullptr) {
-        if (!need) {
-            return;
-        }
-        advance_clock_.start();
-        advance_timer_ = new QTimer(this);
-        // Coarser than the shortest interval a user can set, so a one-second
-        // cadence still lands within a quarter second of its deadline.
-        advance_timer_->setInterval(250);
-        connect(advance_timer_, &QTimer::timeout, this, &StackController::on_advance_tick);
-    }
-    if (need && !advance_timer_->isActive()) {
-        advance_timer_->start();
-    } else if (!need && advance_timer_->isActive()) {
-        advance_timer_->stop();
-        advance_due_ms_.clear();
-    }
-}
-
-void StackController::on_advance_tick()
-{
-    const qint64 now = advance_clock_.elapsed();
     bool advanced = false;
     bool changed_item = false;
     bool exhausted = false;
-
-    for (const auto& raw_id : session_.advancing_stack_ids()) {
-        const QString id = QString::fromStdString(raw_id);
-        const auto state = session_.auto_advance(raw_id);
-        const auto due = advance_due_ms_.constFind(id);
-        if (due == advance_due_ms_.cend()) {
-            // First sight of this stack - start counting from now.
-            advance_due_ms_.insert(id, now + state.interval_ms);
-            continue;
-        }
-        if (now < *due) {
-            continue;
-        }
-        const auto tick = session_.tick_auto_advance(raw_id);
-        advanced = advanced || tick.did_advance;
-        changed_item = changed_item || tick.changed_item;
-        if (tick.exhausted) {
-            advance_due_ms_.remove(id);
-            exhausted = true;
-        } else {
-            // The slide's time runs from the end of its transition.
-            const int coming_in = tick.did_advance ? session_.transition_ms_on(raw_id) : 0;
-            advance_due_ms_.insert(id, now + coming_in + state.interval_ms);
-        }
+    for (const auto& step : steps) {
+        advanced = advanced || step.tick.did_advance;
+        changed_item = changed_item || step.tick.changed_item;
+        exhausted = exhausted || step.tick.exhausted;
     }
-
     if (advanced) {
         emit liveChanged(changed_item);
     }
     if (exhausted) {
-        update_advance_timer();
         emit autoAdvanceChanged();
     }
 }

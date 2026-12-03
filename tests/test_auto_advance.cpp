@@ -63,6 +63,57 @@ Session make_session(ApproxTextMeasurer& measurer)
 
 std::string focused(const Session& session) { return session.focused_stack_id(); }
 
+ServiceItem image_item(std::int64_t id, const std::string& filename)
+{
+    ServiceItem item;
+    item.item_id = id;
+    item.item_type = "image";
+    item.data = json{{"filename", filename}};
+    return item;
+}
+
+/// A session with Main, where songs go, and Lobby in front of it, where
+/// images go.
+struct TwoStacks {
+    ApproxTextMeasurer measurer;
+    Session session{measurer};
+    std::string main;
+    std::string lobby;
+
+    TwoStacks()
+    {
+        session.set_outputs({main_output()});
+        main = focused(session);
+        auto stacks = session.stack_defs();
+        const auto added = seventhslide::model::add_stack(stacks, "Lobby", "info");
+        REQUIRE(added.ok);
+        lobby = added.id;
+        auto defaults = session.type_defaults();
+        defaults.for_type("image") = lobby;
+        session.set_stacks(stacks, defaults);
+    }
+
+    /// Run ``stack`` through the service until it moves to another row;
+    /// false when it runs out first.
+    bool run_through(const std::string& stack)
+    {
+        AutoAdvanceState state;
+        state.enabled = true;
+        state.through = true;
+        session.set_auto_advance(stack, state);
+        for (int i = 0; i < 24; ++i) {
+            const auto tick = session.tick_auto_advance(stack);
+            if (tick.changed_item) {
+                return true;
+            }
+            if (tick.exhausted) {
+                return false;
+            }
+        }
+        return false;
+    }
+};
+
 } // namespace
 
 TEST_CASE("AutoAdvance: an unconfigured stack reports the defaults", "[session][R2.5]")
@@ -410,4 +461,105 @@ TEST_CASE("A slide's time counts from the end of its transition", "[session][aut
     session.play_song(song);
     CHECK(session.transition_ms_on(stack) == 0);
     CHECK(session.transition_ms_on("no-such-stack") == 0);
+}
+
+TEST_CASE("Two stacks running through one service each go on from their own row",
+          "[session][auto-advance][service]")
+{
+    TwoStacks t;
+    auto& session = t.session;
+    session.open_service(1, {},
+                         {song_item(10, "First"), image_item(11, "one.jpg"), song_item(12, "Second"),
+                          image_item(13, "two.jpg"), song_item(14, "Third")});
+    REQUIRE(session.select_service_item(0));
+    REQUIRE(session.select_service_item(1, false));
+    CHECK(session.service_item_index_on(t.main) == 0);
+    CHECK(session.service_item_index_on(t.lobby) == 1);
+
+    // Each runs on past the other's rows from its own, and neither moving
+    // takes the other back to the top.
+    REQUIRE(t.run_through(t.main));
+    CHECK(session.service_item_index_on(t.main) == 2);
+    CHECK(session.service_item_index_on(t.lobby) == 1);
+    REQUIRE(t.run_through(t.lobby));
+    CHECK(session.service_item_index_on(t.lobby) == 3);
+    CHECK(session.service_item_index_on(t.main) == 2);
+    REQUIRE(t.run_through(t.main));
+    CHECK(session.service_item_index_on(t.main) == 4);
+    CHECK(session.service_item_index_on(t.lobby) == 3);
+
+    // The selected row is the one the service last played.
+    CHECK(session.service_item_index() == 4);
+    REQUIRE(session.current_service_item() != nullptr);
+    CHECK(session.current_service_item()->item_id == 14);
+}
+
+TEST_CASE("A stack an Also play sent a row to runs through from that row",
+          "[session][auto-advance][service]")
+{
+    TwoStacks t;
+    auto& session = t.session;
+    auto first = song_item(10, "First");
+    seventhslide::model::set_service_item_also_play(first, {11});
+    session.open_service(1, {},
+                         {first, image_item(11, "one.jpg"), image_item(12, "two.jpg"),
+                          song_item(13, "Second")});
+    REQUIRE(session.select_service_item(0));
+    CHECK(session.service_item_index_on(t.lobby) == 1);
+    // The companion is its stack's row, not the selected one.
+    CHECK(session.service_item_index() == 0);
+
+    REQUIRE(t.run_through(t.lobby));
+    CHECK(session.service_item_index_on(t.lobby) == 2);
+}
+
+TEST_CASE("A stack's row follows its item through edits, and goes with what it showed",
+          "[session][service]")
+{
+    TwoStacks t;
+    auto& session = t.session;
+    const auto first = song_item(10, "First");
+    const auto one = image_item(11, "one.jpg");
+    const auto second = song_item(12, "Second");
+    session.open_service(1, {}, {first, one, second});
+    REQUIRE(session.select_service_item(2));
+    REQUIRE(session.select_service_item(1, false));
+    CHECK(session.service_item_index() == 1);
+
+    // Reordered, each row is found where its item now stands.
+    session.replace_service_items({second, first, one});
+    CHECK(session.service_item_index_on(t.main) == 0);
+    CHECK(session.service_item_index_on(t.lobby) == 2);
+    CHECK(session.service_item_index() == 2);
+
+    // An item taken out takes its stack's row with it.
+    session.replace_service_items({second, first});
+    CHECK(session.service_item_index_on(t.lobby) == -1);
+    CHECK(session.service_item_index() == -1);
+    CHECK(session.service_item_index_on(t.main) == 0);
+
+    // Library content in its place, or a clear, leaves a stack none.
+    Song song;
+    song.title = "From the library";
+    song.lyrics = "---[Verse:1]---\nA\n";
+    song.verse_order = "v1";
+    session.play_song(song, t.main);
+    CHECK(session.service_item_index_on(t.main) == -1);
+    REQUIRE(session.select_service_item(1));
+    CHECK(session.service_item_index_on(t.main) == 1);
+    REQUIRE(session.clear_stack(t.main));
+    CHECK(session.service_item_index_on(t.main) == -1);
+    CHECK(session.service_item_index() == -1);
+
+    // A stack removed takes its row with it.
+    session.replace_service_items({second, first, one});
+    REQUIRE(session.select_service_item(2));
+    CHECK(session.service_item_index_on(t.lobby) == 2);
+    auto stacks = session.stack_defs();
+    std::erase_if(stacks, [&](const auto& def) { return def.id == t.lobby; });
+    auto defaults = session.type_defaults();
+    defaults.for_type("image") = t.main;
+    session.set_stacks(stacks, defaults);
+    CHECK(session.service_item_index_on(t.lobby) == -1);
+    CHECK(session.service_item_index() == -1);
 }

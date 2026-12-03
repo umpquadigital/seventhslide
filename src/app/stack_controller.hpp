@@ -7,20 +7,20 @@
 // The stacks live in the session; their definitions are the show's setup
 // (IShowSetup), read and kept through it. Which stacks have a Preview is
 // this computer's alone, kept in the console store under the setup's key;
-// how long the Fade takes is this computer's too. liveChanged tells the
-// application when live content moved. SessionFacade owns one and exposes
-// it as `session.stacks`.
+// how long the Fade takes is this computer's too. Auto-advance steps on the
+// show's AdvanceTimer, which this tells of new settings and takes.
+// liveChanged tells the application when live content moved. A show's
+// ShowConsole owns one and exposes it as `show.stacks`.
 
 #include "open_library.hpp"
 #include "show_setup.hpp"
 
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/session/advance_clock.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>
-#include <QElapsedTimer>
-#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -30,9 +30,9 @@
 #include <optional>
 #include <vector>
 
-class QTimer;
-
 namespace seventhslide::app {
+
+class AdvanceTimer;
 
 class StackController : public QObject {
     Q_OBJECT
@@ -64,10 +64,11 @@ class StackController : public QObject {
     Q_PROPERTY(int takeFadeMs READ takeFadeMs NOTIFY takeFadeMsChanged)
 
 public:
-    /// The stacks of ``session`` are ``setup``'s; ``library`` holds this
-    /// computer's stores and settings.
+    /// The stacks of ``session`` are ``setup``'s, and advance on
+    /// ``advance``; ``library`` holds this computer's stores and settings.
     StackController(session::Session& session,
                     IShowSetup& setup,
+                    AdvanceTimer& advance,
                     OpenLibrary& library,
                     QObject* parent = nullptr);
 
@@ -145,7 +146,7 @@ public:
     // --- per-stack auto-advance ---
     // Owned by Session rather than ControllerColumn.qml so the web remote can
     // both see and drive it, and so a stack keeps its timer across a focus
-    // change. Empty return = ok.
+    // change. New settings count the interval from now. Empty return = ok.
     Q_INVOKABLE [[nodiscard]] QString setAutoAdvance(const QString& stack_id,
                                                      bool enabled,
                                                      int interval_sec,
@@ -159,7 +160,7 @@ public:
     [[nodiscard]] QStringList advancingStackIds() const;
 
     /// Push the setup's stacks into the session, with this computer's
-    /// Previews for them, and drop timers of removed stacks.
+    /// Previews for them, and drop the auto-advance of removed stacks.
     void apply_settings();
     /// The session changed underneath (anything that may add, clear, focus or
     /// arm a stack): notify the properties whose values moved.
@@ -207,20 +208,15 @@ private:
     void apply_previews();
     /// The show's key in the console store; empty without one.
     [[nodiscard]] std::string console_key() const;
-    void update_advance_timer();
-    void on_advance_tick();
+    /// The advance timer stepped stacks: say what moved, and which ran out.
+    void on_stepped(const std::vector<session::StackAdvance>& steps);
     /// The take on ``stack_id``, by ``how`` or the theme's way.
     [[nodiscard]] QString take(const QString& stack_id, std::optional<model::Transition> how);
 
     session::Session& session_;
     IShowSetup& setup_;
+    AdvanceTimer& advance_;
     OpenLibrary& library_;
-    QTimer* advance_timer_ = nullptr;
-    /// Monotonic, so a change to the system clock (NTP, a manual set) cannot
-    /// advance slides early or hold them.
-    QElapsedTimer advance_clock_;
-    /// When each advancing stack next moves, on ``advance_clock_``.
-    QHash<QString, qint64> advance_due_ms_;
     // What the properties last notified, so refresh_state only signals change.
     QVariantList notified_stacks_;
     QVariantList notified_occupied_;
