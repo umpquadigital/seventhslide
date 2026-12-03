@@ -23,6 +23,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <thread>
 
@@ -1642,13 +1643,23 @@ public:
         float peak = peak_.load();
         while (loudest > peak && !peak_.compare_exchange_weak(peak, loudest)) {
         }
+        ++blocks_;
     }
     [[nodiscard]] bool heard() const { return peak_.load() > 0.0f; }
     void reset() { peak_.store(0.0f); }
+    /// Wait until the output has been mixed ``blocks`` (10 ms) more times.
+    /// On a busy computer that can take longer than their own time, and
+    /// blocks that were late come all at once: 5 s is for one that is stuck.
+    [[nodiscard]] bool wait_for_blocks(std::uint64_t blocks) const
+    {
+        const auto until = blocks_.load() + blocks;
+        return QTest::qWaitFor([&] { return blocks_.load() >= until; }, 5000);
+    }
 
 private:
     seventhslide::audio::Mixer& mixer_;
     std::atomic<float> peak_{0.0f};
+    std::atomic<std::uint64_t> blocks_{0};
 };
 
 }  // namespace
@@ -1678,8 +1689,10 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
                     .value(QStringLiteral("error"))
                     .toString()
                     .isEmpty());
-        // What was already in the block being mixed is past.
-        QTest::qWait(50);
+        // The sources are routed anew from the next block; what was cleared
+        // just before fades out in that one. Both are past once the second
+        // is mixed.
+        REQUIRE(listener.wait_for_blocks(2));
         listener.reset();
     };
     const auto stack_loud = [&](const QString& stack) {
@@ -1700,6 +1713,7 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
     REQUIRE(facade.live()->playAudio(QStringLiteral("long.wav")));
     REQUIRE(stack_loud(t.audio_stack));
     QTest::qWait(150);
+    REQUIRE(listener.wait_for_blocks(15));
     CHECK_FALSE(listener.heard());
     leave_out({});
     CHECK(now_heard());
@@ -1710,6 +1724,7 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
     REQUIRE(facade.live()->playVideo(QStringLiteral("clip.mp4")));
     REQUIRE(stack_loud(QStringLiteral("main")));
     QTest::qWait(150);
+    REQUIRE(listener.wait_for_blocks(15));
     CHECK_FALSE(listener.heard());
     leave_out(QStringLiteral("audio"));
     CHECK(now_heard());
