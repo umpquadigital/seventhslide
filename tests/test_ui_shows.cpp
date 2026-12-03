@@ -1,5 +1,5 @@
 // The operator window over two shows: its panels work the show shown, and the
-// app bar and the dialogs that edit outputs stay the library show's.
+// app bar's global controls stay the library show's.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -54,7 +54,6 @@ TEST_CASE("The operator window's panels work the show shown, and come back to th
     REQUIRE(bar != nullptr);
     CHECK(show_of(outputs) == library);
     CHECK(service->property("servicesHere").toBool());
-    CHECK(outputs->property("outputSettingsOffered").toBool());
 
     auto setup = std::make_unique<seventhslide::test::MemoryShowSetup>();
     setup->outputs = {seventhslide::theme::new_output("Lobby", {})};
@@ -69,10 +68,8 @@ TEST_CASE("The operator window's panels work the show shown, and come back to th
     auto* outputs_item = qobject_cast<QQuickItem*>(outputs);
     REQUIRE(outputs_item != nullptr);
     CHECK(visible_text_under(outputs_item, QStringLiteral("Lobby")) != nullptr);
-    // Services open in the library show alone; its outputs are the ones the
-    // Output window edits.
+    // Services open in the library show alone.
     CHECK_FALSE(service->property("servicesHere").toBool());
-    CHECK_FALSE(outputs->property("outputSettingsOffered").toBool());
 
     facade.close_show();
     QTest::qWait(50);

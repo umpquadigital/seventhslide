@@ -4,6 +4,15 @@
 
 namespace seventhslide::app {
 
+std::optional<RundownHeader> ServiceRows::header()
+{
+    const auto svc = repo_.get_service(service_id_);
+    if (!svc) {
+        return std::nullopt;
+    }
+    return RundownHeader{svc->name, svc->theme_map, svc->audio_fades, false};
+}
+
 std::vector<model::ServiceItem> ServiceRows::list()
 {
     return repo_.list_items(service_id_);
@@ -14,7 +23,7 @@ std::optional<model::ServiceItem> ServiceRows::get(std::int64_t item_id)
     return repo_.get_item(item_id);
 }
 
-void ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
+std::string ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<int> at_index)
 {
     db::Transaction tx(db_);
     auto insert_at = at_index;
@@ -25,6 +34,7 @@ void ServiceRows::add(const std::vector<RundownRow>& rows, std::optional<int> at
         }
     }
     tx.commit();
+    return {};
 }
 
 bool ServiceRows::remove(const std::vector<std::int64_t>& item_ids)

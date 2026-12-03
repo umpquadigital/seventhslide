@@ -39,6 +39,7 @@ qt_add_qml_module(seventhslide_ui
         dialogs/FreeformImportDialog.qml
         dialogs/WebPageDialog.qml
         dialogs/AudioFileDialog.qml
+        dialogs/DeviceSpecificDialog.qml
         dialogs/StreamDialog.qml
         controls/ModalScrim.qml
         controls/ModalShadow.qml
@@ -94,9 +95,15 @@ qt_add_qml_module(seventhslide_ui
         dialogs/ServiceAudioDialog.qml
         dialogs/ServiceExportPage.qml
         dialogs/ServiceExportState.qml
+        dialogs/SignageProgramsPage.qml
+        dialogs/EntrySettingsDialog.qml
+        dialogs/ProgramSettingsDialog.qml
+        dialogs/SendProgramDialog.qml
+        dialogs/TableThumbCell.qml
         editors/output/OutputEditDialog.qml
         editors/output/OutputEditState.qml
         editors/output/OutputDestinationsState.qml
+        editors/output/DestinationsTable.qml
         editors/output/OutputGeneralPanel.qml
         editors/output/OutputDestinationMenu.qml
         editors/output/DestinationPicker.qml
@@ -110,6 +117,9 @@ qt_add_qml_module(seventhslide_ui
         controls/TableColumnHead.qml
         controls/TableRow.qml
         controls/TableTextCell.qml
+        controls/TableNameCell.qml
+        controls/TableCheckCell.qml
+        controls/DateParts.qml
         controls/DialogField.qml
         controls/DropdownField.qml
         controls/SettingRow.qml
@@ -180,6 +190,7 @@ qt_add_qml_module(seventhslide_ui
         controls/Avatar.qml
         controls/BadgeText.qml
         controls/ListWell.qml
+        controls/ReleaseNotesWell.qml
         controls/MenuHeading.qml
         controls/MenuItemRow.qml
         controls/MenuRule.qml
@@ -192,6 +203,7 @@ qt_add_qml_module(seventhslide_ui
         dialogs/CollaborationPanel.qml
         operator/MixerStrip.qml
         controls/OptionField.qml
+        controls/TimeZoneField.qml
         controls/PickRow.qml
         controls/ArrivalMark.qml
         controls/PicturePlaceholder.qml
@@ -209,6 +221,7 @@ qt_add_qml_module(seventhslide_ui
         editors/output/OutputThemeGallery.qml
         editors/output/OutputDestinationsPanel.qml
         editors/output/OutputStreamSettings.qml
+        settings/AddMachineDialog.qml
         settings/ComputerEditDialog.qml
         settings/SettingsGeneralPanel.qml
         settings/SettingsGeneralState.qml
@@ -221,6 +234,11 @@ qt_add_qml_module(seventhslide_ui
         settings/SettingsRemoteState.qml
         settings/SettingsSyncPanel.qml
         settings/SettingsSyncState.qml
+        settings/SettingsSignagePanel.qml
+        settings/SettingsSignageState.qml
+        settings/MachineEditDialog.qml
+        settings/MachineUpdatesPage.qml
+        settings/MachineUpdatesState.qml
         settings/SettingsBiblesPanel.qml
         settings/SettingsBiblesState.qml
         settings/SettingsFontsPanel.qml
@@ -243,6 +261,7 @@ qt_add_qml_module(seventhslide_ui
         js/ThemeMap.js
         js/MultiSelect.js
         js/Stacks.js
+        js/DateText.js
 )
 
 target_link_libraries(seventhslide_ui

@@ -2,6 +2,8 @@
 
 #include "app_updater.hpp"
 
+#include "release_notes.hpp"
+
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/update/signed_release.hpp>
@@ -15,7 +17,6 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStringList>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <system_error>
@@ -48,32 +49,6 @@ QString from_std(const std::string& s)
 QString path_text(const std::filesystem::path& path)
 {
     return QString::fromStdU16String(path.u16string());
-}
-
-QVariantList notes_list(const update::Release& release)
-{
-    QVariantList out;
-    for (const auto& block : update::notes_blocks(release.notes, AppUpdater::repository())) {
-        const char* kind = "paragraph";
-        switch (block.kind) {
-        case update::NotesBlock::Kind::heading:
-            kind = "heading";
-            break;
-        case update::NotesBlock::Kind::item:
-            kind = "item";
-            break;
-        case update::NotesBlock::Kind::code:
-            kind = "code";
-            break;
-        case update::NotesBlock::Kind::paragraph:
-            break;
-        }
-        out.append(QVariantMap{{QStringLiteral("kind"), QString::fromLatin1(kind)},
-                               {QStringLiteral("text"), from_std(block.text)},
-                               {QStringLiteral("marker"), from_std(block.marker)},
-                               {QStringLiteral("depth"), block.depth}});
-    }
-    return out;
 }
 
 } // namespace
@@ -271,7 +246,7 @@ void AppUpdater::reconsider()
         offer_ = *offer;
         offer_checksums_ = releases_[static_cast<std::size_t>(offer - releases.data())].checksums;
     }
-    notes_ = offer_ ? notes_list(*offer_) : QVariantList{};
+    notes_ = offer_ ? notes_list(offer_->notes) : QVariantList{};
 }
 
 QString AppUpdater::latestVersion() const
@@ -361,12 +336,7 @@ void AppUpdater::on_timer()
 
 void AppUpdater::fetch_releases()
 {
-    QNetworkRequest request = github_request(releases_url_);
-    request.setRawHeader("Accept", "application/vnd.github+json");
-    request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
-    // The API answers from where it was asked.
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                         QNetworkRequest::SameOriginRedirectPolicy);
+    const QNetworkRequest request = github_api_request(releases_url_);
     // Thirty releases with their notes; far less than this.
     constexpr qint64 k_max_list_bytes = 8LL * 1024 * 1024;
     QNetworkReply* reply = get_small(network(), request, k_max_list_bytes, list_timeout_);

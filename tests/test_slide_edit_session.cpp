@@ -147,7 +147,7 @@ SavedTheme save_edited_theme(const QString& kind, Edits&& edits)
     const QString id = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(QStringLiteral("Main"), kind, id));
+    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), kind, id));
     edits(edit);
     REQUIRE(edit->save().isEmpty());
     const auto* oc = seventhslide::model::find_output_by_name(facade.library_show().session().outputs(), "Main");
@@ -346,7 +346,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     REQUIRE_FALSE(theme_id.isEmpty());
     auto* edit = facade.slideEdit();
 
-    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("song"), theme_id));
+    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), theme_id));
     CHECK(edit->property("mode").toString() == QStringLiteral("text"));
     CHECK(edit->property("name").toString() == QStringLiteral("Base"));
     CHECK(edit->property("context").toString() == QStringLiteral("song"));
@@ -391,7 +391,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
         CHECK(saved.value(QStringLiteral("style")).toMap().value(QStringLiteral("verse_gap")).toInt() == 30);
         CHECK(saved.value(QStringLiteral("tags")).toStringList().size() == 2);
         // The element went in with the rest of the design.
-        REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("song"), theme_id));
+        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), theme_id));
         edit->setContext(QStringLiteral("titles"));
         CHECK(edit->objects()->canvasObjects().size() == titles.size() + 1);
     }
@@ -400,7 +400,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
         const auto bible = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bible"),
                                                    QStringLiteral("Scripture"));
         const auto bible_id = bible.value(QStringLiteral("id")).toString();
-        REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("bible"), bible_id));
+        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bible"), bible_id));
         CHECK(edit->property("context").toString() == QStringLiteral("bible"));
         CHECK(edit->property("contexts").toStringList() == QStringList{QStringLiteral("bible")});
         CHECK(edit->theme()->property("kind").toString() == QStringLiteral("bible"));
@@ -420,7 +420,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     {
         const auto media = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("media"),
                                                    QStringLiteral("Screens"));
-        REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("media"),
+        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("media"),
                                 media.value(QStringLiteral("id")).toString()));
         CHECK(edit->property("context").toString() == QStringLiteral("image"));
         CHECK(edit->property("contexts").toStringList()
@@ -430,7 +430,7 @@ TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings
     SECTION("a background theme has one context and no elements")
     {
         const auto bg = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dark"));
-        REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("bg"),
+        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"),
                                 bg.value(QStringLiteral("id")).toString()));
         CHECK(edit->property("mode").toString() == QStringLiteral("bg"));
         CHECK(edit->property("contexts").toStringList() == QStringList{QStringLiteral("bg")});
@@ -492,7 +492,7 @@ TEST_CASE("A theme's text box takes text without the Qt CSS a draft leaked",
     const auto created =
         facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("song"),
+    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
                             created.value(QStringLiteral("id")).toString()));
     REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
     const QString id = edit->objects()->selection().value(QStringLiteral("id")).toString();
@@ -517,7 +517,7 @@ TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with
     const auto created =
         facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("song"),
+    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
                             created.value(QStringLiteral("id")).toString()));
     CHECK_FALSE(edit->canUndo());
 
@@ -581,7 +581,7 @@ TEST_CASE("A background theme's settings undo and redo", "[app][slide-edit][them
     const auto bg =
         facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dark"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("bg"),
+    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"),
                             bg.value(QStringLiteral("id")).toString()));
     CHECK_FALSE(edit->canUndo());
     const QString colour = setting(edit, "background_color");
@@ -617,7 +617,7 @@ TEST_CASE("A theme's edits undo in the order they were made across its contexts"
     const auto created =
         facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
     auto* edit = facade.slideEdit();
-    REQUIRE(edit->openTheme(QStringLiteral("Main"), QStringLiteral("song"),
+    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
                             created.value(QStringLiteral("id")).toString()));
     const QString colour = setting(edit, "background_color");
     REQUIRE(colour != QStringLiteral("#123456"));

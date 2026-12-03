@@ -11,6 +11,7 @@
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/canvas/object.hpp>
 #include <seventhslide/freeform/document.hpp>
+#include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/text_painter.hpp>
@@ -244,6 +245,30 @@ void ShowEngine::present()
     publish_frames(true);
     prefetch_neighbour_images();
     emit composed();
+}
+
+bool ShowEngine::program_in_trouble(std::string_view stack_id) const
+{
+    const auto* stack = session_.find_stack(stack_id);
+    if (stack == nullptr) {
+        return false;
+    }
+    const auto& st = stack->program;
+    if (st.web_mode_active()) {
+        const auto& web = st.scene_extras().web;
+        const auto* page = web ? web_sources_->renderer(web->source) : nullptr;
+        return page == nullptr || !page->problem().isEmpty() || page->frame().isNull();
+    }
+    if (st.live_source_active()) {
+        const auto key = model::live_source_key(model::live_source_from_item_data(st.media().data));
+        const auto* source = live_sources_->receiver(key);
+        return source == nullptr || !source->problem().isEmpty() || source->lost()
+               || source->frame().isNull();
+    }
+    if (!st.playback().empty() && !st.playback().filename.empty()) {
+        return !playback_->program_media_open(stack_id);
+    }
+    return false;
 }
 
 std::set<std::string> ShowEngine::live_media() const

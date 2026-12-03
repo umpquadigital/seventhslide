@@ -9,7 +9,8 @@ import "../js/Stacks.js" as Stacks
 // with Preview on shows two wells side by side, its Preview (what is cued)
 // and its Program (what is live), with Transition between them (its menu
 // takes by a Cut or a Fade instead). The arrow keys drive the Program's well until the Preview's
-// is worked; a take, or working the Program's, gives them back.
+// is worked; a take, or working the Program's, gives them back. In a signage
+// program, Run schedule stands in Auto's place, its refusal said under it.
 Rectangle {
     id: root
     color: Style.panelBg
@@ -44,6 +45,19 @@ Rectangle {
     readonly property bool autoAdvanceStopAtDividers: !!(focusedAdvance && focusedAdvance.stopAtDividers)
 
     readonly property var advancingStackIds: show ? show.stacks.advancingIds : []
+
+    /// The show is a signage program's: Run schedule is in Auto's place.
+    readonly property bool scheduled: !!(root.show && root.show.schedule)
+    /// Why Run schedule was refused last; empty once it ran or stopped.
+    property string runRefusal: ""
+    function runSchedule(on) {
+        root.runRefusal = root.show.schedule.setRunning(on)
+    }
+    onShowChanged: {
+        root.runRefusal = ""
+        // The keys go back to what is live, as another stack shown has them.
+        root.keyedSide = "program"
+    }
 
     /// The stack strip only exists once a second stack is occupied; the title
     /// column grows a subtitle at the same moment, so both read one flag.
@@ -206,8 +220,11 @@ Rectangle {
                 column: root
             }
 
+            // Auto-advance; in a signage program, Run schedule in its place:
+            // its schedule says what advances.
             AppButton {
                 id: advanceChip
+                visible: !root.scheduled
                 size: "compact"
                 label: qsTr("Auto")
                 iconSource: Icons.url("advance", ink)
@@ -217,9 +234,26 @@ Rectangle {
                 onPressed: root.interacted()
                 onClicked: root.patchFocusedAdvance({ enabled: !root.autoAdvance })
             }
+            AppButton {
+                objectName: "runScheduleButton"
+                visible: root.scheduled
+                size: "compact"
+                label: qsTr("Run")
+                Accessible.name: qsTr("Run schedule")
+                iconSource: Icons.url("play", ink, 2)
+                toggled: root.scheduled && root.show.schedule.running
+                toggledKind: "on"
+                Layout.alignment: Qt.AlignVCenter
+                onPressed: root.interacted()
+                onClicked: root.runSchedule(!root.show.schedule.running)
+            }
 
+            // A program's entries each play on their own stack: nothing is
+            // sent to an armed one.
             StackTargetButton {
+                objectName: "stackTargetButton"
                 show: root.show
+                visible: active && !root.scheduled
                 Layout.alignment: Qt.AlignVCenter
             }
 
@@ -246,6 +280,15 @@ Rectangle {
                     button: optsBtn
                 }
             }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: root.scheduled && root.runRefusal.length > 0
+            wrapMode: Text.WordWrap
+            text: root.runRefusal
+            color: Style.textWarning
+            font.pixelSize: Style.fontSmall
         }
 
         // What is live needs files still on their way here.

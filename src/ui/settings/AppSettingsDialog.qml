@@ -7,7 +7,7 @@ import QtQuick.Window
 import SeventhSlide
 
 // App-wide settings: CCLI, theme priority, Library tabs, libraries and
-// profiles, sync, stacks, the web remote, Bibles, fonts and the media tools, as
+// profiles, sync, signage machines, stacks, the web remote, Bibles, fonts and the media tools, as
 // pages in a WindowShell.
 //
 // Each tab's state and actions are its view-model (Settings*State); this file
@@ -33,18 +33,25 @@ FocusScope {
 
     property bool open: false
     property string errorText: ""
-    /// Output ``name``'s settings were asked for from the Outputs page; the
-    /// Output window opens over this one.
-    signal outputSettingsRequested(string name)
+    /// The settings of ``show``'s output ``name`` were asked for, from the
+    /// Outputs or the Fonts page; the Output window opens over this one.
+    signal outputSettingsRequested(ShowConsole show, string name)
     /// A song was asked for from the Fonts page: library song ``id``, or with
     /// ``item`` the song of service row ``id``. The song editor opens over this
     /// one.
     signal songEditRequested(int id, bool item)
-    property string tab: "general" // general | library | sync | outputs | stacks | remote | bibles | fonts | tools
+    property string tab: "general" // general | library | sync | signage | outputs | stacks | remote | bibles | fonts | tools
 
     SettingsGeneralState {
         id: generalState
         session: root.session
+    }
+
+    SettingsSignageState {
+        id: signageState
+        session: root.session
+        onReported: function (error) { root.errorText = error }
+        onEditAsked: function (machine) { (machineEditLoader.load() as MachineEditDialog).edit(machine) }
     }
 
     SettingsLibraryState {
@@ -82,6 +89,7 @@ FocusScope {
         onNewPasswordAsked: function (mode) { newPasswordDialog.askFor(mode) }
         onPictureFileAsked: pictureFileDialog.open()
         onEditAsked: function (row) { computerEdit.edit(row, syncState.canAdmin) }
+        onAddSignageAsked: (addMachineLoader.load() as AddMachineDialog).open = true
         onCodeShown: function (title, blurb, code, qr) { codeDialog.show(title, blurb, code, qr) }
         onNoticeShown: function (title, text) {
             syncNotice.title = title
@@ -100,7 +108,7 @@ FocusScope {
         session: root.session
         show: root.show
         onReported: function (error) { root.errorText = error }
-        onOutputSettingsRequested: function (name) { root.outputSettingsRequested(name) }
+        onOutputSettingsRequested: function (name) { root.outputSettingsRequested(root.show, name) }
         onDeleteAsked: function (name, message) {
             deleteOutputConfirm.outputName = name
             deleteOutputConfirm.ask(message)
@@ -137,12 +145,22 @@ FocusScope {
         onRemoveAsked: function (message) { removeFontConfirm.ask(message) }
         onAddAsked: fontFilesDialog.open()
         onResultsShown: function (results, note) { fontResults.show(results, note) }
-        onOutputAsked: function (name) { root.outputSettingsRequested(name) }
+        onOutputAsked: function (name) { root.outputSettingsRequested(root.session.libraryShow, name) }
         onSongAsked: function (id, item) { root.songEditRequested(id, item) }
         onProfileAsked: function (id) {
             root.tab = "library"
             libraryState.chooseProfile(id)
         }
+    }
+
+    // Another show is shown: nothing of the last one's is picked, or asked
+    // about.
+    onShowChanged: {
+        outputsState.reset()
+        stackState.reset()
+        deleteOutputConfirm.close()
+        deleteStackConfirm.close()
+        previewOffConfirm.close()
     }
 
     onTabChanged: {
@@ -175,6 +193,11 @@ FocusScope {
     }
 
     function close() {
+        // What is open over it goes with it.
+        computerEdit.close()
+        const machineEdit = machineEditLoader.item as MachineEditDialog
+        if (machineEdit)
+            machineEdit.close()
         root.open = false
         root.errorText = ""
         fontState.reset()
@@ -283,6 +306,7 @@ FocusScope {
             { id: "general", label: qsTr("General"), icon: "settings" },
             { id: "library", label: qsTr("Libraries & Profiles"), icon: "database" },
             { id: "sync", label: qsTr("Sync"), icon: "sync" },
+            { id: "signage", label: qsTr("Signage"), icon: "tv" },
             { id: "outputs", label: qsTr("Outputs"), icon: "display" },
             { id: "stacks", label: qsTr("Stacks"), icon: "layers" },
             { id: "remote", label: qsTr("Web Remote"), icon: "phone" },
@@ -319,6 +343,14 @@ FocusScope {
             sourceComponent: SettingsSyncPanel {
                 anchors.fill: parent
                 dialog: syncState
+            }
+        }
+        SettingsPage {
+            shown: root.open && root.tab === "signage"
+            objectName: "SettingsSignagePanel"
+            sourceComponent: SettingsSignagePanel {
+                anchors.fill: parent
+                dialog: signageState
             }
         }
         SettingsPage {
@@ -572,6 +604,16 @@ FocusScope {
         returnFocusTo: root
     }
 
+    LazyLoader {
+        id: machineEditLoader
+        objectName: "MachineEditDialog"
+        sourceComponent: MachineEditDialog {
+            objectName: "machineEditDialog"
+            session: root.session
+            returnFocusTo: root
+        }
+    }
+
     AppDialog {
         id: syncConfirm
         property string action: ""
@@ -742,6 +784,20 @@ FocusScope {
         id: libraryNamePrompt
         label: qsTr("Name")
         onAccepted: libraryState.submitName(libraryNamePrompt.value)
+    }
+
+    LazyLoader {
+        id: addMachineLoader
+        objectName: "AddMachineDialog"
+        sourceComponent: AddMachineDialog {
+            objectName: "addMachineDialog"
+            sync: root.sync
+            onAdded: name => syncState.noticeShown(qsTr("Signage machine added"),
+                                                   qsTr("%1 belongs to the library now, and plays what it is sent.")
+                                                   .arg(name))
+            onFailed: error => { root.errorText = error }
+            onInviteAsked: syncState.invite("signage")
+        }
     }
 
     // An invite pasted to join a synced library, and what it is for.

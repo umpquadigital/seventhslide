@@ -52,8 +52,7 @@ struct GeneralTab {
 
     void open() const
     {
-        REQUIRE(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
-                                          Q_ARG(QVariant, QStringLiteral("general"))));
+        ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
         QTest::qWait(20);
     }
 

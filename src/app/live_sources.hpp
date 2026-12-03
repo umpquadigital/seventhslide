@@ -4,7 +4,7 @@
 // own receiver, and their latest pictures for the outputs and the operator's
 // previews.
 //
-// SessionFacade owns one. After content changes (``sync``) a receiver is
+// A ShowEngine owns one. After content changes (``sync``) a receiver is
 // started for each source newly shown and the receivers of sources no side
 // shows any more are stopped. A source is filed by its device
 // (``model::live_source_key``), which has one reader: the same source on two

@@ -7,8 +7,8 @@
 // which the application rebuilds. A deleted output's windows, stored
 // destinations and theme files go with it, once the outputs without it are
 // saved. Whether an output is on is this computer's alone
-// (library::DestinationStore, under the setup's key). SessionFacade owns one
-// and exposes it as `session.outputSettings`.
+// (library::DestinationStore, under the setup's key). A show's ShowConsole
+// owns one and exposes it as `show.outputSettings`.
 
 #include "open_library.hpp"
 #include "show_setup.hpp"

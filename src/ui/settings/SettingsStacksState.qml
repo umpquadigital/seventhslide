@@ -157,6 +157,15 @@ QtObject {
         state.reported(state.show.stacks.setStackPreview(id, on))
     }
 
+    /// Stack ``id`` goes on from the top of its schedule after its last
+    /// entry, or not (a signage program's).
+    function setLoop(id, on) {
+        if (!state.show || !id.length)
+            return
+        state.selectedStackId = id
+        state.reported(state.show.stacks.setStackLoop(id, on))
+    }
+
     function performPreviewOff(id) {
         if (state.show && id.length)
             state.reported(state.show.stacks.setStackPreview(id, false))

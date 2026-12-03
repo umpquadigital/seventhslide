@@ -62,6 +62,7 @@ namespace seventhslide::app {
 
 class BackgroundThemeCopier;
 class MediaController;
+class ScheduleController;
 
 class SlideEditSession;
 class ThemeController;
@@ -505,7 +506,7 @@ public:
     /// its own. Titles is the Song's.
     Q_INVOKABLE void setContextTransition(const QString& type, int duration_ms,
                                           const QString& direction = {});
-    /// Paint the draft again (session.themes.draftRevision follows).
+    /// Paint the draft again (its show's ``themes.draftRevision`` follows).
     /// ``suppress_id`` is the box being typed into, left out of the raster
     /// until a call names another or none; the session's own repaints (an
     /// edit, a setting) keep leaving it out.
@@ -527,6 +528,8 @@ signals:
 
 private:
     friend class SlideEditSession;
+    /// Hear uploads from ``themes``, the show's whose theme is edited now.
+    void follow(ThemeController& themes);
     void on_asset_upload_finished(qint64 request_id, const QString& error);
     /// ``url`` (empty: none) into the draft's ``slot``.
     void put_asset_slot(const QString& slot, const QString& url);
@@ -536,6 +539,7 @@ private:
     void repaint_draft();
 
     SlideEditSession& owner_;
+    ThemeController* followed_ = nullptr;
     /// The box being typed into (``refreshDraft``), which QML draws.
     QString suppress_id_;
     qint64 pending_upload_ = -1;
@@ -571,8 +575,13 @@ class SlideEditSession : public QObject, public ElementDraftSource {
     Q_PROPERTY(seventhslide::app::SlideFieldsSession* fields READ fields CONSTANT)
     Q_PROPERTY(seventhslide::app::SlideAnimationsSession* animations READ animations CONSTANT)
     Q_PROPERTY(seventhslide::app::SlideThemeSession* theme READ theme CONSTANT)
+    /// The themes of the show whose outputs it edits for now: the show a
+    /// theme is opened in, the library show for a Freeform item.
+    Q_PROPERTY(seventhslide::app::ThemeController* themes READ themes NOTIFY documentChanged)
 
 public:
+    /// ``session`` and ``themes`` are the library show's: a Freeform item
+    /// is edited on its outputs.
     SlideEditSession(const session::Session& session,
                      PreviewResources& previews,
                      IFreeformDocumentStore& documents,
@@ -580,11 +589,22 @@ public:
                      QObject* parent = nullptr);
     ~SlideEditSession() override;
 
+    /// Library Freeform item ``freeform_id``, on the library show's outputs.
     Q_INVOKABLE bool openFreeform(qint64 freeform_id);
-    /// ``kind``: one of ``ThemeController.kinds`` (``song``, ``bible``,
-    /// ``media``, ``bg``). False when the output has no such theme.
-    Q_INVOKABLE bool openTheme(const QString& output_name, const QString& kind,
+    /// The Freeform copy of entry ``entry_id`` of ``schedule``, on the
+    /// outputs of the program show it plays in; saved, it is the entry's.
+    Q_INVOKABLE bool openEntry(seventhslide::app::ScheduleController* schedule, qint64 entry_id);
+    /// Theme ``theme_id`` of output ``output_name`` of the show whose themes
+    /// ``themes`` are (null: the library show's). ``kind``: one of
+    /// ``ThemeController.kinds`` (``song``, ``bible``, ``media``, ``bg``).
+    /// False when the output has no such theme.
+    Q_INVOKABLE bool openTheme(seventhslide::app::ThemeController* themes,
+                               const QString& output_name, const QString& kind,
                                const QString& theme_id);
+    [[nodiscard]] ThemeController* themes() const noexcept { return themes_; }
+    /// The show whose themes ``themes`` are is closing: whatever is open in
+    /// it goes unsaved, and the editor is the library show's again.
+    void let_go_of(const ThemeController& themes);
     Q_INVOKABLE QString setName(const QString& name);
     /// A Freeform deck by its output's name.
     Q_INVOKABLE void setOutput(const QString& name);
@@ -624,7 +644,7 @@ public:
     [[nodiscard]] geom::CanvasSize canvas() const;
 
     // ElementDraftSource: the open text theme's elements, into ``style``.
-    void apply_elements(nlohmann::json& style) const override;
+    void apply_elements(const session::Session& show, nlohmann::json& style) const override;
 
     /// A theme changed under the open document: thumbnails and the preview
     /// were built with the old themes.
@@ -681,10 +701,21 @@ private:
     QString copy_background_into(std::string output_id, std::string theme_id,
                                  std::string slide_id);
 
-    const session::Session& session_;
+    /// Edit in ``themes`` and its show's session from here on.
+    void edit_in(ThemeController& themes);
+    /// Open Freeform document ``id`` of ``documents``, on the outputs of the
+    /// show whose themes ``themes`` are.
+    bool open_freeform(IFreeformDocumentStore& documents, ThemeController& themes, qint64 id);
+
+    ThemeController& library_themes_;
+    /// The show edited in now (``edit_in``).
+    const session::Session* session_;
     PreviewResources& previews_;
-    IFreeformDocumentStore& documents_;
-    ThemeController& themes_;
+    IFreeformDocumentStore& library_documents_;
+    /// Where the open Freeform document is kept: the library's items, or a
+    /// schedule's entries.
+    IFreeformDocumentStore* documents_;
+    ThemeController* themes_;
 
     SlideEditMode mode_ = SlideEditMode::None;
     freeform::Editor freeform_;

@@ -5,6 +5,7 @@
 #include "library_registry_controller.hpp"
 #include "media_controller.hpp"
 #include "session_facade.hpp"
+#include "signage_machines_controller.hpp"
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
@@ -202,6 +203,7 @@ struct SyncController::Held {
 
 SyncController::SyncController(SessionFacade& facade, Options options, QObject* parent)
     : QObject(parent), facade_(facade), options_(std::move(options)), admin_(new SyncAdmin(*this)),
+      pairing_(new SignagePairing(*this)),
       log_(new CollaborationLog(
           [this](std::string uid, std::string text, std::function<void(std::string)> done) {
               node_->post_message(uid, std::move(text), std::move(done));
@@ -223,6 +225,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     node.any_port_when_taken = true;
     node.addresses = settings_.addresses;
     node.discovery = options_.announce && settings_.discovery;
+    node.discovery_options = options_.discovery;
     node.sync_automatically = settings_.sync_automatically;
     node.upload_cap_kbit = settings_.upload_cap_kbit;
     node.share_address = settings_.share_address;
@@ -240,6 +243,41 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     // Apart, what this computer holds that the others never had would be
     // left behind: the window asks (``state_of``).
     connect(node_.get(), &link::SyncNode::apart, this, [this](const std::string&) { changed(); });
+    // The Signage page's machines: the list each library has, those connected
+    // here, and the Sends the library has for them.
+    facade_.signageMachines()->set_network(
+        {[this](const std::string& uid) -> std::optional<sync::Members> {
+             auto* lib = node_->library(uid);
+             return lib != nullptr ? lib->members() : std::nullopt;
+         },
+         [this](const std::string& uid) {
+             std::map<std::string, SignageMachinesController::Heard> out;
+             for (const auto& [id, found] : node_->found_machines(uid)) {
+                 out.emplace(id, SignageMachinesController::Heard{found.status, found.connected, found.through,
+                                                                  found.heard, found.other_protocol});
+             }
+             return out;
+         },
+         [this](const std::string& uid) { return node_->identity(uid).machine; },
+         [this](const std::string& uid) {
+             auto* lib = node_->library(uid);
+             return lib != nullptr ? lib->pieces() : std::filesystem::path();
+         },
+         [this](const std::string& uid, const std::string& to, const std::string& program,
+                std::shared_ptr<const signage::Edition> edition, std::function<void(std::string)> done) {
+             node_->send(uid, to, program, std::move(edition), std::move(done));
+         },
+         [this](const std::string& uid, const std::string& to, const std::string& version) {
+             return node_->update_machine(uid, to, version);
+         },
+         [this](const std::string& uid, const std::string& to) { return node_->check_machine_updates(uid, to); },
+         [this](const std::string& uid, const std::string& to, const update::UpdateSettings& settings) {
+             return node_->set_update_settings(uid, to, settings);
+         }});
+    connect(node_.get(), &link::SyncNode::machines_changed, facade_.signageMachines(),
+            [this](const std::string&) { facade_.signageMachines()->refresh(); });
+    connect(node_.get(), &link::SyncNode::sends_changed, facade_.signageMachines(),
+            [this](const std::string&) { facade_.signageMachines()->refresh(); });
     connect(node_.get(), &link::SyncNode::log_changed, this, [this](const std::string& uid) {
         if (const auto* held = open_held(); held != nullptr && held->sync->uid() == uid) {
             log_->refresh();
@@ -283,6 +321,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
                 if (!arrived_soon_.isActive()) {
                     arrived_soon_.start();
                 }
+                facade_.signageMachines()->library_changed();
             });
     connect(&arrived_soon_, &QTimer::timeout, this,
             [this] {
@@ -352,6 +391,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
 SyncController::~SyncController()
 {
     facade_.set_read_only_check({});
+    facade_.signageMachines()->set_network({});
     facade_.libraries()->set_open_check({});
     facade_.libraries()->set_delete_wait({});
     facade_.media()->set_import_note({});
@@ -681,9 +721,15 @@ QVariantMap SyncController::readInvite(const QString& code) const
     try {
         const auto invite = sync::read_invite(code.trimmed().toStdString()).invite;
         const auto name = invite.name.empty() ? tr("a library") : tr("“%1”").arg(q(invite.name));
-        return {{QStringLiteral("text"), invite.role == sync::Role::Viewer
-                                             ? tr("Join %1 as a viewer").arg(name)
-                                             : tr("Join %1 as an editor").arg(name)}};
+        switch (invite.role) {
+        case sync::Role::Editor:
+            return {{QStringLiteral("text"), tr("Join %1 as an editor").arg(name)}};
+        case sync::Role::Viewer:
+            return {{QStringLiteral("text"), tr("Join %1 as a viewer").arg(name)}};
+        case sync::Role::Signage:
+            return {{QStringLiteral("error"), signage_invite_here()}};
+        }
+        return {};
     } catch (const std::exception& ex) {
         // Read again at each keystroke of the code: said in place, and not
         // logged, as a code half pasted is not a failure.
@@ -818,6 +864,12 @@ SyncController::Held& SyncController::hold(const std::string& id, link::LibraryS
             facade_.fonts()->files_may_have_arrived();
         }
     });
+    // An edit here: what a machine would be sent may be another.
+    connect(sync, &link::LibrarySync::edited, this, [this, id] {
+        if (id == open_id()) {
+            facade_.signageMachines()->library_changed();
+        }
+    });
     auto& out = *held;
     held_[id] = std::move(held);
     return out;
@@ -866,7 +918,13 @@ bool SyncController::views_only(const std::string& id) const
     }
     const auto list = held->members();
     const auto* me = list.find(held->sync->machine());
-    return me != nullptr && !me->removed && me->role == sync::Role::Viewer;
+    return me != nullptr && !me->removed && !sync::edits(me->role);
+}
+
+QString SyncController::signage_invite_here()
+{
+    return tr("This invite is for a signage machine. Enter it on that machine, which joins the "
+              "library to play its programs.");
 }
 
 void SyncController::follow_open_library()
@@ -875,6 +933,8 @@ void SyncController::follow_open_library()
     // Joined here now, perhaps: the shipped Bibles are not this computer's to
     // copy in.
     facade_.library()->recheck_taking_bibles();
+    // A machine may have joined, or been removed.
+    facade_.signageMachines()->refresh();
     follow_live();
     follow_arrivals();
     changed();
@@ -1170,7 +1230,7 @@ QVariantMap SyncController::state_of(const Held& held) const
             {QStringLiteral("trouble"), trouble},
             {QStringLiteral("tooLarge"), too_large},
             {QStringLiteral("snapshotProblem"), no_snapshot},
-            {QStringLiteral("viewOnly"), me != nullptr && me->role == sync::Role::Viewer},
+            {QStringLiteral("viewOnly"), me != nullptr && !sync::edits(me->role)},
             {QStringLiteral("askApart"), ask_apart},
             {QStringLiteral("askNow"), ask_apart && !live_now_ && !ask_grace_.isActive()},
             {QStringLiteral("active"), active(held)},
@@ -1248,7 +1308,7 @@ QVariantMap SyncController::openLibrary() const
             {QStringLiteral("machine"), q(machine)},
             {QStringLiteral("name"), q(m.name)},
             {QStringLiteral("role"), q(std::string(sync::role_name(m.role)))},
-            {QStringLiteral("holdsAdminKey"), m.role == sync::Role::Editor || m.holds_admin_key},
+            {QStringLiteral("holdsAdminKey"), m.has_admin_key()},
             {QStringLiteral("connected"), on},
             {QStringLiteral("thisComputer"), machine == me},
             {QStringLiteral("lastHeard"), q(heard)},
@@ -1441,6 +1501,9 @@ QString SyncController::joinLibrary(const QString& code)
     }
     if (sync::invite_expired(invite.invite)) {
         return tr("This invite has expired. Ask for a new one.");
+    }
+    if (!sync::holds_library(invite.invite.role)) {
+        return signage_invite_here();
     }
     const auto uid = invite.invite.library;
     if (std::ranges::any_of(held_, [&](const auto& h) { return h.second->sync->uid() == uid; })

@@ -5,7 +5,9 @@ what a client may send and what it receives in return. It applies to the
 bundled browser client (`src/remote/web`) and to any third-party client, such
 as a Stream Deck or Companion module or a script. Every command is listed
 here, including those the bundled client never sends. Nothing on the console
-can be reached through the remote except what this document describes.
+can be reached through the remote except what this document describes. It works
+the library's own show: a signage program open on the console, and the signage
+machines, are never reached through it.
 
 ## Overview
 

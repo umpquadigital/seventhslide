@@ -137,6 +137,9 @@ public:
     }
     /// Whether the video object with source ``key`` is playing (tests).
     [[nodiscard]] bool object_playing(std::string_view key) const;
+    /// The video or audio stack ``stack_id``'s Program plays has its file
+    /// open: false while it opens, and for a file that will not.
+    [[nodiscard]] bool program_media_open(std::string_view stack_id) const;
     /// Audio items live with a player right now (tests).
     [[nodiscard]] std::size_t audio_player_count() const noexcept
     {
@@ -173,6 +176,9 @@ signals:
     /// The focused stack's clock moved: every tick while media plays, and a
     /// seek.
     void mediaPositionChanged();
+    /// A video or audio item on a Program played to its end
+    /// (``Session::program_media_ended``), on any stack.
+    void programMediaEnded();
     void videoFrameChanged();
     /// A new video frame was published: previews reload.
     void previewChanged();
@@ -230,6 +236,8 @@ private:
         bool then_cued = false;
         /// Leaving audio: the fades it went with, on each output.
         session::ByOutput<model::AudioFades> fades;
+        /// Live: its end has been announced (``programMediaEnded``).
+        bool end_announced = false;
 
         /// What the session drives: the joined pair, or the audio transport.
         [[nodiscard]] media::IMediaPlayer& player() noexcept;
@@ -358,6 +366,9 @@ private:
     /// pictures whose moment has passed, and hand the outputs theirs. True
     /// when a picture moved.
     bool publish_content_frames();
+    /// Tell (``programMediaEnded``) of each Live video or sound that has
+    /// reached its end since it was last told of.
+    void announce_ends();
     void start_tick();
     void stop_tick();
     void on_tick();

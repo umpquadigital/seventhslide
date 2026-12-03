@@ -373,6 +373,15 @@ ScrollPage {
                             panel.dialog.invite("viewer")
                         }
                     }
+                    MenuItemRow {
+                        icon: "display"
+                        label: qsTr("Add a Signage Machine…")
+                        detail: qsTr("One on this network: it shows a code to type here")
+                        onTriggered: {
+                            addMenu.close()
+                            panel.dialog.addSignageAsked()
+                        }
+                    }
                 }
             }
         ]
@@ -457,7 +466,7 @@ ScrollPage {
                         TableGroove {}
                         TableTextCell {
                             Layout.preferredWidth: panel.roleW
-                            text: computerRow.modelData.role === "viewer" ? qsTr("Viewer") : qsTr("Editor")
+                            text: panel.dialog.roleText(computerRow.modelData.role)
                             ink: Style.textSoft
                         }
                         TableGroove {}

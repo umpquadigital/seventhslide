@@ -29,77 +29,19 @@ TableRow {
     live: row.isOpen
     implicitHeight: row.thumbH + 8
 
-    // The thumbnail, a column of its own, inset as a cell's words are.
-    Item {
-        Layout.preferredWidth: row.thumbW + 16
-        Layout.fillHeight: true
-
-        Rectangle {
-            id: thumbBox
-            x: 8
-            anchors.verticalCenter: parent.verticalCenter
-            width: row.thumbW
-            height: row.thumbH
-            radius: 2
-            color: Style.thumbWell
-            clip: true
-
-            Image {
-                id: thumb
-                objectName: "serviceThumb"
-                anchors.fill: parent
-                visible: status === Image.Ready
-                source: row.thumbUrl
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                cache: true
-                sourceSize: Qt.size(row.thumbW * 2, row.thumbH * 2)
-            }
-            // Until the slide is in, and in its place when there is none:
-            // as the Library's rows show a file without a picture.
-            Image {
-                anchors.centerIn: parent
-                visible: thumb.status !== Image.Ready
-                width: Math.min(18, parent.height - 4)
-                height: width
-                source: Icons.url("list", Style.textCaption, 2)
-                sourceSize: Qt.size(18, 18)
-            }
-        }
+    TableThumbCell {
+        url: row.thumbUrl
+        thumbW: row.thumbW
+        thumbH: row.thumbH
+        imageName: "serviceThumb"
     }
     TableGroove {}
     // The name, and under it how many items the service holds.
-    Item {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-
-        Column {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-
-            Text {
-                width: parent.width
-                text: row.name
-                color: Style.text
-                font.pixelSize: Style.fontBody
-                font.weight: row.selected ? Font.DemiBold : Font.Normal
-                elide: Text.ElideRight
-            }
-            Text {
-                visible: row.itemCount >= 0
-                width: parent.width
-                text: row.itemCount === 0 ? qsTr("No items")
-                    : row.itemCount === 1 ? qsTr("1 item")
-                    : qsTr("%1 items").arg(row.itemCount)
-                color: row.live ? Style.textSoft : Style.textCaption
-                font.pixelSize: Style.fontSmall
-                elide: Text.ElideRight
-            }
-        }
+    TableNameCell {
+        text: row.name
+        itemCount: row.itemCount
+        selected: row.selected
+        live: row.live
     }
     TableGroove {}
     TableTextCell {

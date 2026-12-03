@@ -331,9 +331,12 @@ Item {
                         visible: !toolbarExtra.active
                     }
 
+                    // Adds to the rundown shown: the service, or a program's
+                    // schedule.
                     LibToolBtn {
                         icon: "listPlus"
-                        label: qsTr("Service")
+                        label: root.show && root.show.rundown.schedule ? qsTr("Schedule")
+                                                                        : qsTr("Service")
                         primary: true
                         enabled: root.canAdd
                         onClicked: root.toolAdd()

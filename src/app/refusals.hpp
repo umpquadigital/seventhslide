@@ -63,6 +63,18 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "That item is no longer in the service.");
 }
 
+/// A signage program.
+[[nodiscard]] inline QString program_gone()
+{
+    return QCoreApplication::translate("Refusal", "That program is no longer in the library.");
+}
+
+/// An entry of the open program's schedule.
+[[nodiscard]] inline QString entry_gone()
+{
+    return QCoreApplication::translate("Refusal", "That entry is no longer in the schedule.");
+}
+
 [[nodiscard]] inline QString freeform_gone()
 {
     return QCoreApplication::translate("Refusal",

@@ -9,12 +9,15 @@ import "../js/MultiSelect.js" as MultiSelect
 import "../js/Stacks.js" as Stacks
 import "../js/Reorder.js" as Reorder
 
-// The Service panel: the open service's toolbar and its rundown, which items
+// The Service panel: the open rundown's toolbar and its rows, which items
 // are selected, and the drop target the Library drags into (LibraryPanel's
 // ``serviceHost``). A Library row or a rundown row dragged onto one of the
 // Controller's stack tabs is sent to that stack instead, once, as a
-// double-click would send it (with Shift held at the drop: live). The panel's
-// frame and title are DockPanel's.
+// double-click would send it (with Shift held at the drop: live). The rundown
+// is the open service, or in a signage program's show its schedule, whose
+// rows are entries: each says how it plays, its settings are the toolbar's
+// (Run schedule is the Controller's), and its Freeform copy opens in the
+// Freeform editor. The panel's frame and title are DockPanel's.
 Rectangle {
     id: root
     color: Style.panelBg
@@ -56,7 +59,9 @@ Rectangle {
     readonly property int itemSelectionCount: root.selectedItemIds.length
     readonly property bool canEditItem: root.itemSelectionCount === 1
                                         && (root.selectedItemType === "song"
-                                            || root.selectedItemType === "divider")
+                                            || root.selectedItemType === "divider"
+                                            || (root.scheduleShown
+                                                && root.selectedItemType === "freeform"))
     readonly property bool stacksActive: !!(root.show && root.show.stacks.all
                                             && root.show.stacks.all.length >= 2)
     readonly property int selectionLinkableCount: {
@@ -64,18 +69,28 @@ Rectangle {
         const _focus = root.selectedItemId
         return root.selectionLinkableIds().length
     }
-    readonly property bool canSetItemStack: root.serviceOpen && root.stacksActive
+    /// A service item's stack is set from the toolbar; a program entry's is in
+    /// its Item Settings, with when it plays.
+    readonly property bool itemStacksShown: root.stacksActive && !root.scheduleShown
+    readonly property bool canSetItemStack: root.serviceOpen && root.itemStacksShown
                                             && root.selectionLinkableCount > 0
+    /// The rundown is a signage program's schedule.
+    readonly property bool scheduleShown: !!root.show && root.show.rundown.schedule
+    /// What the schedule says of each entry, by item id (ScheduleController).
+    readonly property var scheduleEntries: root.show && root.show.schedule
+                                           ? root.show.schedule.entries : ({})
+    readonly property bool canSetEntry: root.scheduleShown && root.itemSelectionCount === 1
     readonly property bool selectionIsLinked: {
         const model = root.show ? root.show.rundown.items : null
         const ids = root.selectionLinkableIds()
         return !!model && ids.length === 1 && model.linkedIds.indexOf(Number(ids[0])) >= 0
     }
     readonly property bool canLinkItems: root.serviceOpen && root.stacksActive
+                                         && !root.scheduleShown
                                          && (root.selectionLinkableCount >= 2
                                              || (root.selectionLinkableCount === 1
                                                  && root.selectionIsLinked))
-    readonly property bool serviceOpen: root.show && root.show.rundown.serviceId >= 0
+    readonly property bool serviceOpen: !!root.show && root.show.rundown.open
     /// The library show is the one shown. Services open in it alone, so the
     /// Services window and Service Settings are offered only then.
     readonly property bool servicesHere: !!root.session && root.show === root.session.libraryShow
@@ -100,7 +115,18 @@ Rectangle {
             root.openDividerDialog("rename")
             return
         }
+        if (root.selectedItemType === "freeform") {
+            // An entry's copy, on its program's outputs.
+            root.session.slideEdit.openEntry(root.show.schedule, root.selectedItemId)
+            return
+        }
         root.songEditor().openItem(root.selectedItemId)
+    }
+
+    /// The selected entry's settings.
+    function toolEntrySettings() {
+        if (root.canSetEntry)
+            root.entrySettings().openFor(root.selectedItemId)
     }
 
     function toolDeleteItem() {
@@ -342,7 +368,7 @@ Rectangle {
     }
 
     /// Whether a Library drag of ``payload`` can land somewhere: the open
-    /// service, or a stack's tab when it is one item a stack can take.
+    /// rundown, or a stack's tab when it is one item a stack can take.
     function libAddDroppable(payload) {
         if (!root.show || !payload)
             return false
@@ -361,7 +387,8 @@ Rectangle {
         root.stackDropId = ""
         root.libAddDragActive = true
         root.libAddPayload = payload
-        root.libAddLabel = label || qsTr("Add to service")
+        root.libAddLabel = label || (root.scheduleShown ? qsTr("Add to schedule")
+                                                        : qsTr("Add to service"))
         root.libAddGrabX = grabX !== undefined ? grabX : 16
         root.libAddGrabY = grabY !== undefined ? grabY : 16
         // Do not preview an insert line or ghost until the cursor is actually
@@ -538,7 +565,7 @@ Rectangle {
     }
 
     function applyLibAddPayload(payload, atIndex) {
-        if (!root.show || !payload || root.show.rundown.serviceId < 0)
+        if (!root.serviceOpen || !payload)
             return false
         const at = (atIndex === undefined || atIndex === null) ? -1 : atIndex
         const rundown = root.show.rundown
@@ -868,6 +895,9 @@ Rectangle {
     function songEditor(): SongEditDialog {
         return songEditLoader.load() as SongEditDialog
     }
+    function entrySettings(): EntrySettingsDialog {
+        return entrySettingsLoader.load() as EntrySettingsDialog
+    }
     function serviceSettings(): ServiceSettingsDialog {
         return settingsLoader.load() as ServiceSettingsDialog
     }
@@ -881,6 +911,25 @@ Rectangle {
             onSettingsAsked: function (serviceId, isNew) {
                 root.serviceSettings().openFor(serviceId, isNew)
             }
+            onProgramSettingsAsked: function (programId, isNew) {
+                root.programSettings().openFor(programId, isNew)
+            }
+        }
+    }
+
+    function programSettings(): ProgramSettingsDialog {
+        return programSettingsLoader.load() as ProgramSettingsDialog
+    }
+
+    LazyLoader {
+        id: programSettingsLoader
+        objectName: "ProgramSettingsDialog"
+        sourceComponent: ProgramSettingsDialog {
+            session: root.session
+            onClosed: {
+                if (pickerLoader.item)
+                    (pickerLoader.item as ServicePickerDialog).settingsClosed()
+            }
         }
     }
 
@@ -889,6 +938,14 @@ Rectangle {
         objectName: "SongEditDialog"
         sourceComponent: SongEditDialog {
             session: root.session
+            show: root.show
+        }
+    }
+
+    LazyLoader {
+        id: entrySettingsLoader
+        objectName: "EntrySettingsDialog"
+        sourceComponent: EntrySettingsDialog {
             show: root.show
         }
     }

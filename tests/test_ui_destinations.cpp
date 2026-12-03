@@ -87,9 +87,8 @@ struct DestinationsTab {
 
     explicit DestinationsTab(OperatorUi& ui)
     {
-        dialog = ui.find_component("OutputEditDialog");
+        dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
         REQUIRE(dialog != nullptr);
-        call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
         QObject* state = qml_object(dialog, "OutputEditState");
         REQUIRE(state != nullptr);
         dests = state->property("destState").value<QObject*>();
@@ -1205,7 +1204,9 @@ TEST_CASE("The New menu says why an installed Desktop Video cannot be used",
     if (call(tab.dests, "destTypeAvailable", QStringLiteral("bmd")).toBool()) {
         SKIP("this machine has a usable Desktop Video");
     }
-    const auto reason = [&] { return call(tab.panel, "unavailableReason", QStringLiteral("bmd")).toString(); };
+    QObject* table = qml_object(tab.panel, "DestinationsTable");
+    REQUIRE(table != nullptr);
+    const auto reason = [&] { return call(table, "unavailableReason", QStringLiteral("bmd")).toString(); };
 
     REQUIRE(tab.dests->setProperty(
         "bmdRuntime", QVariantMap{{QStringLiteral("installed"), false},

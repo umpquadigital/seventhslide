@@ -27,7 +27,10 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <functional>
+#include <map>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace seventhslide::app {
@@ -38,8 +41,9 @@ class StackController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    /// Every defined stack: ``[{id, name, icon, preview}]`` in paint order,
-    /// ``preview`` when it has one on this computer.
+    /// Every defined stack: ``[{id, name, icon, preview, loop}]`` in paint
+    /// order, ``preview`` when it has one on this computer, ``loop`` when it
+    /// loops (``loopsKept``).
     Q_PROPERTY(QVariantList all READ stacks NOTIFY stacksChanged)
     /// Stacks with something live or cued, in paint order: ``[{id, name,
     /// icon, blank, frozen, live, cued, preview}]``. ``live``: on the
@@ -62,6 +66,8 @@ class StackController : public QObject {
     /// How long this computer's Fade takes, in ms (Transition's menu, which
     /// takes by a Cut or by it in place of the theme's transition).
     Q_PROPERTY(int takeFadeMs READ takeFadeMs NOTIFY takeFadeMsChanged)
+    /// The show's stacks each have a Loop (a signage program's).
+    Q_PROPERTY(bool loopsKept READ loopsKept CONSTANT)
 
 public:
     /// The stacks of ``session`` are ``setup``'s, and advance on
@@ -106,6 +112,11 @@ public:
     /// Whether stack ``stack_id`` has something cued in its Preview, which
     /// taking the Preview away would drop.
     Q_INVOKABLE [[nodiscard]] bool previewCued(const QString& stack_id) const;
+    [[nodiscard]] bool loopsKept() const { return setup_.keeps_loops(); }
+    /// Make stack ``stack_id`` loop, or not, through its schedule: after its
+    /// last entry it goes on from the first. Refused for a show whose
+    /// stacks have no Loop. Kept at once.
+    Q_INVOKABLE [[nodiscard]] QString setStackLoop(const QString& stack_id, bool on);
     [[nodiscard]] QVariantMap stackTypeDefaults() const;
     /// Point one content type at ``stack_id``. Persists immediately, like the
     /// other stack mutators.
@@ -165,6 +176,9 @@ public:
     /// The session changed underneath (anything that may add, clear, focus or
     /// arm a stack): notify the properties whose values moved.
     void refresh_state();
+    /// A stack's auto-advance was set by other than this controller (a
+    /// schedule playing the show): what shows it follows.
+    void auto_advance_changed_elsewhere() { emit autoAdvanceChanged(); }
 
 signals:
     void stacksChanged();
@@ -217,6 +231,9 @@ private:
     IShowSetup& setup_;
     AdvanceTimer& advance_;
     OpenLibrary& library_;
+    /// The show's stacks as last applied. What shows them reads these and
+    /// never the library, which may no longer have the show.
+    ShowStacks applied_;
     // What the properties last notified, so refresh_state only signals change.
     QVariantList notified_stacks_;
     QVariantList notified_occupied_;

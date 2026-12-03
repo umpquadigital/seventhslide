@@ -10,23 +10,33 @@ import SeventhSlide
 // green while its picture comes, orange when it does not. Found sources are
 // not saved; a service remembers one by its name, and shows it whenever it is
 // on. Double-click shows a source live; Service adds the selected sources to
-// the open service, as dragging them onto the service does.
+// the open service, as dragging them onto the service does. While a signage
+// program is open the list is a signage machine's: no capture devices or
+// DeckLink inputs of this computer, and the program's device specific live
+// sources, named here and shown by each machine with a device of its own.
 LibraryTab {
     id: root
 
     searchPlaceholder: qsTr("Search Live…")
     addableSelectionCount: root.selectedKeys.length
-    // Streams are added by hand, and edited and forgotten here; found
-    // sources come and go by themselves.
+    // Streams and device specific sources are added by hand, and forgotten
+    // here (a stream edited too); found sources come and go by themselves.
     offersCreate: true
     createIcon: "plus"
-    createChoices: [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" }]
+    readonly property bool signage: !!root.session && root.session.liveLibrary.signage
+    createChoices: root.signage
+                   ? [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" },
+                      { id: "deviceSpecific", label: qsTr("Device Specific Live…"), icon: "tv" }]
+                   : [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" }]
     offersEdit: true
     offersDelete: true
     /// One stream alone is selected: it can be edited or forgotten.
     readonly property bool streamSelected: root.selectedKeys.length === 1 && root.selectedKind === "stream"
+    /// One device specific source alone is selected: it can be forgotten.
+    readonly property bool deviceSpecificSelected: root.selectedKeys.length === 1
+                                                   && root.selectedKind === "device_specific"
     canEdit: root.streamSelected
-    canDelete: root.streamSelected
+    canDelete: root.streamSelected || root.deviceSpecificSelected
 
     readonly property var found: root.session ? root.session.liveLibrary.sources : []
     readonly property string unavailable: root.session ? root.session.liveLibrary.unavailable : ""
@@ -121,6 +131,8 @@ LibraryTab {
     function createChosen(id) {
         if (id === "stream")
             root.createItem()
+        else if (id === "deviceSpecific")
+            root.deviceSpecificDialog().openNew()
     }
 
     function editSelected() {
@@ -129,13 +141,17 @@ LibraryTab {
     }
 
     function deleteText() {
-        return qsTr("Forget the stream \u201c%1\u201d?").arg(root.selectedName)
+        return root.deviceSpecificSelected
+                ? qsTr("Forget the device specific live source \u201c%1\u201d?").arg(root.selectedName)
+                : qsTr("Forget the stream \u201c%1\u201d?").arg(root.selectedName)
     }
 
     function deleteSelected() {
-        if (!root.streamSelected || !root.session)
+        if (!(root.streamSelected || root.deviceSpecificSelected) || !root.session)
             return ""
-        const err = root.session.liveLibrary.deleteStream(root.selectedUrl)
+        const err = root.deviceSpecificSelected
+                ? root.session.liveLibrary.deleteDeviceSpecific(root.selectedName)
+                : root.session.liveLibrary.deleteStream(root.selectedUrl)
         if (!err.length)
             root.selection.clear()
         return err
@@ -144,6 +160,23 @@ LibraryTab {
     /// The stream dialog, made the first time it is asked for.
     function streamDialog(): StreamDialog {
         return streamLoader.load() as StreamDialog
+    }
+
+    /// The device specific source dialog, made the first time it is asked for.
+    function deviceSpecificDialog(): DeviceSpecificDialog {
+        return deviceSpecificLoader.load() as DeviceSpecificDialog
+    }
+
+    LazyLoader {
+        id: deviceSpecificLoader
+        objectName: "DeviceSpecificDialog"
+        sourceComponent: DeviceSpecificDialog {
+            session: root.session
+            onSaved: function (result) {
+                if (!result.error && root.sourceOf(result.key))
+                    root.selection.selectOnly(result.key)
+            }
+        }
     }
 
     LazyLoader {
@@ -216,7 +249,8 @@ LibraryTab {
                     height: 18
                     source: Icons.url(row.kind === "device" ? "video"
                                       : row.kind === "decklink" ? "bmd"
-                                      : row.kind === "stream" ? "cast" : "ndi",
+                                      : row.kind === "stream" ? "cast"
+                                      : row.kind === "device_specific" ? "tv" : "ndi",
                                       Style.textCaption)
                     sourceSize: Qt.size(18, 18)
                 }

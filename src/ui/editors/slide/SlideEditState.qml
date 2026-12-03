@@ -1002,7 +1002,7 @@ QtObject {
         return true
     }
     function openTheme(output, kind, themeId) {
-        if (!state.edit || !state.edit.openTheme(output, kind, themeId))
+        if (!state.edit || !state.edit.openTheme(state.edit.themes, output, kind, themeId))
             return false
         state.begin()
         return true

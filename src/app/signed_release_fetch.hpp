@@ -30,6 +30,10 @@ namespace seventhslide::app {
 /// User-Agent.
 [[nodiscard]] QNetworkRequest github_request(const QUrl& url);
 
+/// The request a call to GitHub's API makes: answered from where it was
+/// asked, never sent on.
+[[nodiscard]] QNetworkRequest github_api_request(const QUrl& url);
+
 class SignedReleaseFetch : public QObject {
     Q_OBJECT
 

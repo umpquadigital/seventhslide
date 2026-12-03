@@ -10,6 +10,7 @@
 #include "output_preview_controller.hpp"
 #include "output_settings_controller.hpp"
 #include "store_problems.hpp"
+#include "theme_controller.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
 
@@ -92,6 +93,14 @@ void ShowConsole::load_outputs_off()
         return;
     }
     session.set_outputs_off(store->outputs_off(key));
+}
+
+void ShowConsole::reload_outputs()
+{
+    engine_.session().set_outputs(engine_.setup().load_outputs());
+    load_outputs_off();
+    themes()->library_changed();
+    sync_output_host_state();
 }
 
 void ShowConsole::apply_outputs_on()

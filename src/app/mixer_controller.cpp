@@ -1,7 +1,5 @@
 #include "mixer_controller.hpp"
 
-#include "store_problems.hpp"
-
 #include <seventhslide/media/audio_levels.hpp>
 #include <seventhslide/model/output_config.hpp>
 
@@ -75,40 +73,42 @@ MixerController::~MixerController()
 {
     if (save_timer_->isActive()) {
         save_timer_->stop();
-        auto* store = kept_in();
-        if (store != nullptr && !store->save(key_, mix_)) {
-            qWarning("SeventhSlide: could not save the Audio Mixer's levels to %s",
-                     store->file().string().c_str());
+        auto* setup = kept_in();
+        if (setup != nullptr) {
+            if (const auto why = setup->save_mix(mix_)) {
+                qWarning("SeventhSlide: %s", qPrintable(*why));
+            }
         }
     }
 }
 
-library::AudioMixStore* MixerController::kept_in() const noexcept
+IShowSetup* MixerController::kept_in() const
 {
-    return key_.empty() ? nullptr : store_;
+    return setup_ != nullptr && setup_->keeps_mix() ? setup_ : nullptr;
 }
 
-void MixerController::open(library::AudioMixStore* store, std::string key)
+void MixerController::open(IShowSetup* setup)
 {
     flush();
-    store_ = store;
-    key_ = std::move(key);
-    store = kept_in();
+    setup_ = setup;
+    auto* kept_by = kept_in();
     std::optional<library::LibraryMix> kept;
-    if (store != nullptr) {
-        kept = store->load(key_);
+    if (kept_by != nullptr) {
+        kept = kept_by->mix();
     }
-    if (kept) {
-        mix_ = std::move(*kept);
-    } else {
+    mix_ = kept.value_or(library::LibraryMix{});
+    if (kept_by == nullptr || !kept_by->listen_kept()) {
+        // Listening as new, whatever levels the show has.
         std::vector<std::string> ids;
         for (const auto& output : session_.outputs()) {
             ids.push_back(output.id);
         }
-        mix_ = library::LibraryMix::first_use(ids);
+        for (const auto& [id, strip] : library::LibraryMix::first_use(ids).outputs) {
+            mix_.outputs[id].listen = strip.listen;
+        }
         // Kept at once: closing the library before any change must not
         // bring the first-use rule back next time.
-        if (store != nullptr) {
+        if (kept_by != nullptr) {
             (void)save_now();
         }
     }
@@ -116,11 +116,37 @@ void MixerController::open(library::AudioMixStore* store, std::string key)
     sync();
 }
 
+void MixerController::reload()
+{
+    auto* kept_by = kept_in();
+    if (kept_by == nullptr) {
+        return;
+    }
+    // What changed here goes first, over what changed elsewhere.
+    flush();
+    // With nothing of it kept (any more), its levels are the defaults.
+    auto kept = kept_by->mix().value_or(library::LibraryMix{});
+    // Listen is this computer's, and stays as it is.
+    for (auto [next, now] : {std::pair{&kept.stacks, &mix_.stacks},
+                             std::pair{&kept.outputs, &mix_.outputs}}) {
+        for (auto& [id, strip] : *next) {
+            strip.listen = false;
+        }
+        for (const auto& [id, strip] : *now) {
+            if (strip.listen) {
+                (*next)[id].listen = true;
+            }
+        }
+    }
+    mix_ = std::move(kept);
+    set_every_strip_ = true;
+    sync();
+}
+
 void MixerController::close()
 {
     flush();
-    store_ = nullptr;
-    key_.clear();
+    setup_ = nullptr;
     mix_ = {};
     set_every_strip_ = true;
 }
@@ -226,14 +252,12 @@ void MixerController::flush()
 
 bool MixerController::save_now()
 {
-    auto* store = kept_in();
-    if (store == nullptr) {
+    auto* setup = kept_in();
+    if (setup == nullptr) {
         return true;
     }
-    if (!store->save(key_, mix_)) {
-        if (const auto why = store_write_failure(
-                *store, tr("Could not save the Audio Mixer's levels to %1")
-                            .arg(QString::fromStdString(store->file().string())))) {
+    if (const auto why = setup->save_mix(mix_)) {
+        if (!why->isEmpty()) {
             emit errorOccurred(*why);
         }
         return false;

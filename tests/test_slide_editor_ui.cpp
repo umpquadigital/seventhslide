@@ -138,7 +138,7 @@ struct EditorWindow {
     {
         const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
         REQUIRE(!themes.isEmpty());
-        REQUIRE(edit()->openTheme(QStringLiteral("Main"), QString::fromLatin1(kind),
+        REQUIRE(edit()->openTheme(nullptr, QStringLiteral("Main"), QString::fromLatin1(kind),
                                   themes.front().toMap().value(QStringLiteral("id")).toString()));
         REQUIRE(dialog->property("visible").toBool());
     }

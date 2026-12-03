@@ -1,24 +1,30 @@
 import QtQuick
 import SeventhSlide
 
-// The Output editor's Destinations tab: where this output is sent (screens,
-// desktop windows, NDI, SRT streams, Blackmagic, virtual cameras), adding and removing them, and the
-// targets a destination's menu picks from. Every change persists at once;
-// errors go out through ``reported``.
+// The destinations table (DestinationsTable): where an output is sent
+// (screens, desktop windows, NDI, SRT streams, Blackmagic, virtual cameras),
+// adding and removing them, and the targets a destination's menu picks from,
+// for the Output window's Destinations page (a show's, ``show.destinations``)
+// and a signage machine's (MachineDestinations). Every change persists at
+// once; errors go out through ``reported``.
 QtObject {
     id: state
 
     property SessionFacade session
-    /// The show whose outputs' destinations it edits.
-    property ShowConsole show
-    /// The output whose destinations these are.
+    /// What it edits: a show's destinations, or a machine's.
+    property DestinationEditor editor
+    /// The output whose destinations these are (for a machine, the machine).
     property string outputId: ""
     /// Its display name: what "used by" labels say for it.
     property string outputName: ""
-    /// The tab is on screen: the list follows the show while it is.
+    /// The destinations run here: Live, the NDI transport and a closed
+    /// window are theirs (DestinationEditor.local).
+    readonly property bool local: !!state.editor && state.editor.local
+    /// The table is on screen: the list follows its editor while it is.
     property bool shown: false
     /// The output's canvas in pixels (as General has it, saved or not): the
-    /// size a destination matches, or scales down from.
+    /// size a destination matches, or scales down from. A machine's, driven by
+    /// whichever output a program sends it, take a usual one's.
     property int canvasW: 1920
     property int canvasH: 1080
 
@@ -31,8 +37,8 @@ QtObject {
     property var ndiRuntime: ({ available: false, version: "", path: "", message: "" })
     property var bmdRuntime: ({ available: false, installed: false, version: "", path: "", message: "",
                                  deviceCount: 0 })
-    /// What each kind of destination is on this computer now
-    /// (show.destinations.types()), read again with the runtimes as the
+    /// What each kind of destination is on the editor's computer now
+    /// (``editor.types()``), read again with the runtimes as the
     /// editor opens and as the New menu does (``refreshRuntimes``): a runtime
     /// installed meanwhile shows.
     property var destTypes: []
@@ -43,32 +49,37 @@ QtObject {
     /// label, suggested}), none first. Asked for when one is selected or its
     /// menu opens: listing the devices asks the sound system.
     property var soundDevices: []
-    onSelectedDestIdChanged: state.loadStreamCodecs()
+    onOutputIdChanged: state.soundDevices = []
+    onSelectedDestIdChanged: {
+        state.soundDevices = []
+        state.loadStreamCodecs()
+    }
     /// The video codecs an SRT stream can use here ({key, available, encoder,
     /// hardware}). Asked for once an SRT destination shows: the first ask
     /// tries this computer's encoders.
     property var streamCodecs: []
 
     function loadDestinations() {
-        if (!state.show || !state.outputId) {
+        if (!state.editor || !state.outputId) {
             state.destinations = []
             state.selectedDestId = ""
             return
         }
-        state.show.destinations.refreshDisplays()
-        state.cameras = state.show.destinations.virtualCameras() || []
-        state.bmdDevices = state.show.destinations.blackmagicDevices() || []
-        state.ndiRuntime = state.show.destinations.ndiRuntimeInfo() || state.ndiRuntime
-        const list = state.show.destinations.list(state.outputId) || []
+        state.editor.refreshDisplays()
+        state.cameras = state.editor.virtualCameras() || []
+        state.bmdDevices = state.editor.blackmagicDevices() || []
+        state.ndiRuntime = state.editor.ndiRuntimeInfo() || state.ndiRuntime
+        const list = state.editor.list(state.outputId) || []
         state.destinations = list
         // The selection stays while it exists; otherwise the first shows, so
         // the settings beside the list are never empty while there is one.
         if (!list.some(function (d) { return d.id === state.selectedDestId }))
             state.selectedDestId = list.length ? list[0].id : ""
-        // A display's sound devices, once: listing them asks the sound
-        // system, and this runs after every change.
+        // A display's sound devices: this computer's once, as listing them
+        // asks the sound system, and this runs after every change; a
+        // machine's as it says it has them now.
         const shown = state.selectedDestination()
-        if (state.destHasSoundDevice(shown) && state.soundDevices.length === 0)
+        if (state.destHasSoundDevice(shown) && (!state.local || state.soundDevices.length === 0))
             state.loadSoundDevices()
         state.loadStreamCodecs()
     }
@@ -76,16 +87,16 @@ QtObject {
     /// The list again, for what running destinations report (receivers, a
     /// stream's connection): nothing else is asked for.
     function reloadStatus() {
-        if (state.show && state.outputId)
-            state.destinations = state.show.destinations.list(state.outputId) || []
+        if (state.editor && state.outputId)
+            state.destinations = state.editor.list(state.outputId) || []
     }
 
     /// The codecs an SRT stream can use, once one shows. Empty while this
     /// computer's encoders are being tried; asked again when they are known.
     function loadStreamCodecs() {
         const shown = state.selectedDestination()
-        if (state.show && shown && shown.type === "srt" && state.streamCodecs.length === 0)
-            state.streamCodecs = state.show.destinations.streamCodecs() || []
+        if (state.editor && shown && shown.type === "srt" && state.streamCodecs.length === 0)
+            state.streamCodecs = state.editor.streamCodecs() || []
     }
 
     /// Show destination ``id``'s settings.
@@ -101,8 +112,8 @@ QtObject {
     /// window.
     function loadSoundDevices() {
         const dest = state.selectedDestination()
-        state.soundDevices = state.show && state.destHasSoundDevice(dest)
-                             ? (state.show.destinations.soundDevices(dest.id) || []) : []
+        state.soundDevices = state.editor && state.destHasSoundDevice(dest)
+                             ? (state.editor.soundDevices(dest.id) || []) : []
     }
 
     /// ``dest`` has a window whose sound plays on a device of its own (a
@@ -123,9 +134,9 @@ QtObject {
     }
 
     function setDestinationAudioDevice(id, key) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.show.destinations.setAudioDevice(id, key))
+        return state.applyDestPick(state.editor.setAudioDevice(id, key))
     }
 
     function selectedDestination() {
@@ -176,7 +187,7 @@ QtObject {
         return info ? !!info.available : type === "display"
     }
 
-    /// The C++ row for ``type`` from destinations.types(), or null.
+    /// The C++ row for ``type`` from editor.types(), or null.
     function destTypeInfo(type) {
         const raw = state.destTypes
         for (let i = 0; i < raw.length; ++i) {
@@ -186,9 +197,9 @@ QtObject {
         return null
     }
 
-    /// Read what each kind of destination is on this computer again.
+    /// Read what each kind of destination is on the editor's computer again.
     function loadDestTypes() {
-        const next = state.show ? (state.show.destinations.types() || []) : []
+        const next = state.editor ? (state.editor.types() || []) : []
         // Unchanged, the New menu keeps its rows.
         if (JSON.stringify(next) !== JSON.stringify(state.destTypes))
             state.destTypes = next
@@ -215,9 +226,9 @@ QtObject {
     }
 
     function addDestination(type) {
-        if (!state.show || !state.destTypeAvailable(type))
+        if (!state.editor || !state.destTypeAvailable(type))
             return
-        const result = state.show.destinations.add(state.outputId, type)
+        const result = state.editor.add(state.outputId, type)
         if (result && result.error) {
             state.reported(result.error)
             return
@@ -252,9 +263,9 @@ QtObject {
     }
 
     function removeDestination(id) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.remove(id)
+        const err = state.editor.remove(id)
         state.reported(err)
         if (err.length)
             return
@@ -275,9 +286,9 @@ QtObject {
     }
 
     function moveDestination(id, step) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.move(id, step)
+        const err = state.editor.move(id, step)
         state.reported(err)
         if (err.length)
             return
@@ -285,9 +296,9 @@ QtObject {
     }
 
     function setDestinationName(id, name) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setName(id, name)
+        const err = state.editor.setName(id, name)
         state.reported(err)
         if (err.length)
             return
@@ -295,33 +306,33 @@ QtObject {
     }
 
     function setDestinationEnabled(id, enabled) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setEnabled(id, enabled)
+        const err = state.editor.setEnabled(id, enabled)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationIgnoreLive(id, ignore) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setIgnoreLive(id, ignore)
+        const err = state.editor.setIgnoreLive(id, ignore)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationNdiName(id, name) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setNdiName(id, name)
+        const err = state.editor.setNdiName(id, name)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationAlpha(id, on) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setAlpha(id, on)
+        const err = state.editor.setAlpha(id, on)
         state.reported(err)
         state.loadDestinations()
     }
@@ -334,35 +345,35 @@ QtObject {
     }
 
     function setDestinationAudio(id, on) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setAudio(id, on)
+        const err = state.editor.setAudio(id, on)
         state.reported(err)
         state.loadDestinations()
     }
 
     function setDestinationScreen(id, key) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.show.destinations.setScreen(id, key))
+        return state.applyDestPick(state.editor.setScreen(id, key))
     }
 
     function setDestinationBmdDevice(id, key) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.show.destinations.setBmdDevice(id, key))
+        return state.applyDestPick(state.editor.setBmdDevice(id, key))
     }
 
     function setDestinationBmdMode(id, key) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.show.destinations.setBmdMode(id, key))
+        return state.applyDestPick(state.editor.setBmdMode(id, key))
     }
 
     function setDestinationCamera(id, key) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.show.destinations.setCamera(id, key))
+        return state.applyDestPick(state.editor.setCamera(id, key))
     }
 
     // --- A destination's format ---
@@ -380,8 +391,8 @@ QtObject {
     /// The sizes a destination can be drawn at, largest first ({w, h, label}):
     /// the output's, then the usual heights under it in its shape.
     function destSizeOptions() {
-        const rows = state.show
-                ? (state.show.destinations.sizeOptions(state.canvasW, state.canvasH) || [])
+        const rows = state.editor
+                ? (state.editor.sizeOptions(state.canvasW, state.canvasH) || [])
                 : []
         return rows.map(function (r) {
             return { w: r.w, h: r.h, label: qsTr("%1p").arg(r.h) }
@@ -411,14 +422,20 @@ QtObject {
         if (state.destAudioOnly(dest))
             return qsTr("No video")
         const size = state.destSize(dest)
-        return size ? qsTr("%1 × %2").arg(size.w).arg(size.h) : ""
+        if (!size)
+            return ""
+        // No width of its own: it takes its output's shape, whatever output
+        // drives it.
+        if (!(size.w > 0))
+            return state.destMatchesOutput(dest) ? qsTr("As its output") : size.label
+        return qsTr("%1 × %2").arg(size.w).arg(size.h)
     }
 
     /// Send ``dest``'s format to the host and show the result.
     function setDestinationFormat(id, maxHeight, video) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setFormat(id, maxHeight, video)
+        const err = state.editor.setFormat(id, maxHeight, video)
         state.reported(err)
         state.loadDestinations()
     }
@@ -458,9 +475,9 @@ QtObject {
     /// Change how SRT destination ``id`` streams: ``changes`` by its row's
     /// ``stream`` names, and "passphrase".
     function setDestinationStream(id, changes) {
-        if (!state.show || !id)
+        if (!state.editor || !id)
             return
-        const err = state.show.destinations.setStream(id, changes)
+        const err = state.editor.setStream(id, changes)
         state.reported(err)
         state.loadDestinations()
     }
@@ -483,8 +500,8 @@ QtObject {
     /// then fixed rates.
     function streamBitrateOptions(dest) {
         const size = state.destSize(dest)
-        const rates = state.show && dest && size
-                ? (state.show.destinations.streamRates(dest.id, size.w, size.h) || {}) : {}
+        const rates = state.editor && dest && size
+                ? (state.editor.streamRates(dest.id, size.w, size.h) || {}) : {}
         const mbps = function (kbps) { return (kbps / 1000).toLocaleString(Qt.locale(), "f", 1) }
         const out = [{ value: 0, label: qsTr("Automatic"),
                        note: rates.auto ? qsTr("%1 Mb/s").arg(mbps(rates.auto)) : "" }]
@@ -626,16 +643,16 @@ QtObject {
     /// The targets a ``kind`` menu lists (see OutputDestinationMenu), asked
     /// for again as it opens.
     function loadTargets(kind) {
-        if (state.show)
-            state.show.destinations.refreshDisplays()
-        state.cameras = state.show ? (state.show.destinations.virtualCameras() || []) : []
+        if (state.editor)
+            state.editor.refreshDisplays()
+        state.cameras = state.editor ? (state.editor.virtualCameras() || []) : []
         if (kind === "sound")
             state.loadSoundDevices()
-        if (state.show && (kind === "bmd" || kind === "bmdmode")) {
-            state.bmdDevices = state.show.destinations.blackmagicDevices() || []
+        if (state.editor && (kind === "bmd" || kind === "bmdmode")) {
+            state.bmdDevices = state.editor.blackmagicDevices() || []
             const d = state.selectedDestination()
             state.bmdModes = (d && d.targetKey)
-                    ? (state.show.destinations.blackmagicModes(d.targetKey) || []) : []
+                    ? (state.editor.blackmagicModes(d.targetKey) || []) : []
         }
     }
 
@@ -643,15 +660,15 @@ QtObject {
     /// installed since the app started (Desktop Video is found only once it
     /// restarts). Cheap when one is already loaded.
     function refreshRuntimes() {
-        if (!state.show)
+        if (!state.editor)
             return
-        state.ndiRuntime = state.show.destinations.refreshNdiRuntime() || state.ndiRuntime
-        state.bmdRuntime = state.show.destinations.refreshBmdRuntime() || state.bmdRuntime
+        state.ndiRuntime = state.editor.refreshNdiRuntime() || state.ndiRuntime
+        state.bmdRuntime = state.editor.refreshBmdRuntime() || state.bmdRuntime
         state.loadDestTypes()
     }
 
     readonly property Connections destinationsWatch: Connections {
-        target: state.show ? state.show.destinations : null
+        target: state.editor
         function onChanged() {
             if (state.shown)
                 state.loadDestinations()

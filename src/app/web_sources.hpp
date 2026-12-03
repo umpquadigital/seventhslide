@@ -3,7 +3,7 @@
 // The web pages on any side of any stack, each drawn by its own renderer, and
 // their latest pictures for the outputs and the operator's previews.
 //
-// SessionFacade owns one. After content changes (``sync``) a renderer is
+// A ShowEngine owns one. After content changes (``sync``) a renderer is
 // started for each tab newly shown (``StackRuntime::web_tab``, the page's
 // ``SceneWebMedia::source``) and the renderers of tabs no side shows any more
 // are stopped. A tab is one runtime's: two stacks showing one page, or a page

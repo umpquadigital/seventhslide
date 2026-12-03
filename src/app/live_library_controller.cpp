@@ -205,7 +205,9 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows() const
                        .kind_label = s.kind == model::k_live_kind_ndi        ? tr("NDI")
                                      : s.kind == model::k_live_kind_device   ? tr("Capture")
                                      : s.kind == model::k_live_kind_decklink ? tr("DeckLink")
-                                                                             : tr("Stream"),
+                                     : s.kind == model::k_live_kind_device_specific
+                                         ? tr("Device Specific")
+                                         : tr("Stream"),
                        .name = QString::fromStdString(s.name),
                        .url = QString::fromStdString(s.url),
                        .detail = detail_of(s),
@@ -284,8 +286,10 @@ void LiveLibraryController::take_stills()
             continue;
         }
         // A stream has no small preview, and may take one reader only (a
-        // listener): its still is of its picture while it is live.
-        if (s.kind == model::k_live_kind_stream || given_up_.contains(key) || !factory_) {
+        // listener): its still is of its picture while it is live. A device
+        // specific source has no picture here at all.
+        if (s.kind == model::k_live_kind_stream || s.kind == model::k_live_kind_device_specific
+            || given_up_.contains(key) || !factory_) {
             continue;
         }
         if (const auto it = previews_.find(key); it != previews_.end()) {
@@ -531,17 +535,31 @@ void LiveLibraryController::refresh()
 
 void LiveLibraryController::take_found()
 try {
-    auto found = scanned_;
+    // A signage machine shows what is on the network and the streams, and
+    // its own devices for those named for it: not this computer's.
+    std::vector<model::LiveSource> found;
+    for (const auto& s : scanned_) {
+        if (!signage_
+            || (s.kind != model::k_live_kind_device && s.kind != model::k_live_kind_decklink)) {
+            found.push_back(s);
+        }
+    }
+    if (signage_) {
+        for (auto& source : saved_device_specific()) {
+            found.push_back(std::move(source));
+        }
+    }
     for (auto& stream : saved_streams()) {
         found.push_back(std::move(stream));
     }
-    // Grouped by kind (NDI, devices, DeckLink inputs, streams), by name
-    // within each.
+    // Grouped by kind (NDI, devices, DeckLink inputs, device specific,
+    // streams), by name within each.
     const auto rank = [](const model::LiveSource& s) {
-        return s.kind == model::k_live_kind_ndi        ? 0
-               : s.kind == model::k_live_kind_device   ? 1
-               : s.kind == model::k_live_kind_decklink ? 2
-                                                       : 3;
+        return s.kind == model::k_live_kind_ndi               ? 0
+               : s.kind == model::k_live_kind_device          ? 1
+               : s.kind == model::k_live_kind_decklink        ? 2
+               : s.kind == model::k_live_kind_device_specific ? 3
+                                                              : 4;
     };
     std::ranges::sort(found, [&](const auto& a, const auto& b) {
         return rank(a) != rank(b) ? rank(a) < rank(b) : a.name < b.name;
@@ -675,6 +693,86 @@ try {
     }
     save_streams(streams);
     refresh();
+    return {};
+} catch (const std::exception& ex) {
+    return app::report_entry_error(__func__, ex);
+}
+
+void LiveLibraryController::set_signage(bool signage)
+{
+    if (signage_ == signage) {
+        return;
+    }
+    signage_ = signage;
+    emit signageChanged();
+    take_found();
+}
+
+std::vector<model::LiveSource> LiveLibraryController::saved_device_specific() const
+{
+    std::vector<model::LiveSource> out;
+    auto* config = library_.config();
+    if (config == nullptr) {
+        return out;
+    }
+    const auto stored = config->get_setting(k_device_specific_setting);
+    if (!stored || !stored->is_array()) {
+        return out;
+    }
+    for (const auto& entry : *stored) {
+        const auto name = entry.is_object() ? entry.find("name") : entry.end();
+        if (name == entry.end() || !name->is_string() || name->get_ref<const std::string&>().empty()) {
+            continue;
+        }
+        out.push_back({std::string(model::k_live_kind_device_specific), name->get<std::string>()});
+    }
+    return out;
+}
+
+void LiveLibraryController::save_device_specific(const std::vector<model::LiveSource>& sources)
+{
+    auto* config = library_.config();
+    if (config == nullptr) {
+        return;
+    }
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& s : sources) {
+        list.push_back({{"name", s.name}});
+    }
+    config->set_setting(k_device_specific_setting, list);
+}
+
+QVariantMap LiveLibraryController::addDeviceSpecific(const QString& name)
+try {
+    if (library_.config() == nullptr) {
+        return {{QStringLiteral("error"), refusal::no_library()}};
+    }
+    const auto named = name.trimmed().toStdString();
+    if (named.empty()) {
+        return {{QStringLiteral("error"), tr("Give it a name")}};
+    }
+    auto sources = saved_device_specific();
+    if (std::ranges::any_of(sources, [&](const auto& s) { return s.name == named; })) {
+        return {{QStringLiteral("error"), tr("One by that name is saved already")}};
+    }
+    const model::LiveSource source{std::string(model::k_live_kind_device_specific), named};
+    sources.push_back(source);
+    save_device_specific(sources);
+    take_found();
+    return {{QStringLiteral("key"), QString::fromStdString(model::live_source_key(source))}};
+} catch (const std::exception& ex) {
+    return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
+}
+
+QString LiveLibraryController::deleteDeviceSpecific(const QString& name)
+try {
+    auto sources = saved_device_specific();
+    const auto named = name.toStdString();
+    if (std::erase_if(sources, [&](const auto& s) { return s.name == named; }) == 0) {
+        return tr("That source is no longer saved.");
+    }
+    save_device_specific(sources);
+    take_found();
     return {};
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);

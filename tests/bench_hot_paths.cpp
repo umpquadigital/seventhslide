@@ -1303,7 +1303,7 @@ TEST_CASE("bench: theme designer drag", "[.bench]")
     const auto theme = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
                            .front().toMap();
     const auto style = seventhslide::app::to_json(theme.value(QStringLiteral("style")));
-    REQUIRE(facade.slideEdit()->openTheme(QStringLiteral("Main"), QStringLiteral("song"),
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
                                           theme.value(QStringLiteral("id")).toString()));
     auto* edit = facade.slideEdit()->objects();
     const auto baseline = edit->canvasObjects().size();

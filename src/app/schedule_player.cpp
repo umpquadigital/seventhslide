@@ -1,0 +1,134 @@
+// A show playing a signage program's schedule (see the header).
+
+#include "schedule_player.hpp"
+
+#include "entry_error.hpp"
+#include "signage_time.hpp"
+
+#include <QDateTime>
+#include <QTimer>
+
+#include <algorithm>
+#include <exception>
+#include <utility>
+
+namespace seventhslide::app {
+namespace {
+
+/// The longest it goes without looking at the clock while it plays: the
+/// wall clock may be set, or the computer wake from sleep.
+constexpr qint64 k_look_ms = 60'000;
+
+}  // namespace
+
+SchedulePlayer::SchedulePlayer(Show show, QObject* parent)
+    : QObject(parent), show_(std::move(show)), runner_(show_.session, show_.timer), wake_(new QTimer(this))
+{
+    wake_->setSingleShot(true);
+    wake_->setTimerType(Qt::PreciseTimer);
+    connect(wake_, &QTimer::timeout, this, &SchedulePlayer::run);
+}
+
+SchedulePlayer::~SchedulePlayer() = default;
+
+void SchedulePlayer::set_schedule(const QTimeZone& zone,
+                                  const std::vector<model::SignageEntry>& entries,
+                                  std::set<std::string, std::less<>> looping,
+                                  std::set<std::int64_t> ready)
+{
+    std::vector<signage::EntryTiming> timings;
+    timings.reserve(entries.size());
+    for (const auto& e : entries) {
+        timings.push_back({e.id, instant_in(zone, e.starts_at), instant_in(zone, e.ends_at), e.speed_ms});
+    }
+    runner_.set_schedule(std::move(timings), std::move(looping));
+    ready_ = std::move(ready);
+    if (playing_) {
+        run();
+    }
+}
+
+void SchedulePlayer::set_ready(std::set<std::int64_t> ready)
+{
+    ready_ = std::move(ready);
+    if (playing_) {
+        run_soon();
+    }
+}
+
+void SchedulePlayer::start()
+{
+    if (playing_) {
+        return;
+    }
+    playing_ = true;
+    run();
+}
+
+void SchedulePlayer::stop()
+{
+    if (!playing_) {
+        return;
+    }
+    playing_ = false;
+    wake_->stop();
+    (void)runner_.stop();
+    emit liveChanged();
+    emit ran();
+}
+
+void SchedulePlayer::stepped(const std::vector<session::StackAdvance>& steps)
+{
+    // A step is noted at once, and the plan carried out once it is done.
+    if (playing_) {
+        runner_.stepped(steps);
+        run_soon();
+    }
+}
+
+void SchedulePlayer::playing_changed()
+{
+    if (playing_) {
+        run_soon();
+    }
+}
+
+void SchedulePlayer::run_soon()
+{
+    if (std::exchange(run_queued_, true)) {
+        return;
+    }
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            run_queued_ = false;
+            run();
+        },
+        Qt::QueuedConnection);
+}
+
+void SchedulePlayer::run()
+try {
+    if (!playing_) {
+        return;
+    }
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    signage::Runner::Probe probe;
+    probe.ready = ready_;
+    probe.in_trouble = show_.in_trouble;
+    const auto out = runner_.run(now, probe);
+    if (out.changed) {
+        emit liveChanged();
+    }
+    auto delay = k_look_ms;
+    if (out.wake) {
+        delay = std::clamp<qint64>(*out.wake - now, 0, k_look_ms);
+    }
+    wake_->start(static_cast<int>(delay));
+    emit ran();
+} catch (const std::exception& ex) {
+    wake_->start(static_cast<int>(k_look_ms));
+    emit errorOccurred(report_entry_error(__func__, ex));
+}
+
+}  // namespace seventhslide::app

@@ -13,6 +13,7 @@
 #include "qvariant_json.hpp"
 #include "requested_size.hpp"
 #include "rich_line_variant.hpp"
+#include "schedule_controller.hpp"
 #include "text_offsets.hpp"
 #include "theme_controller.hpp"
 
@@ -664,8 +665,8 @@ QStringList SlideSlidesSession::deckOutputs() const
         return out;
     }
     const auto& current = owner_.freeform_.output_id();
-    const auto& on = owner_.session_.outputs_on();
-    for (const auto& oc : owner_.session_.outputs()) {
+    const auto& on = owner_.session_->outputs_on();
+    for (const auto& oc : owner_.session_->outputs()) {
         const bool is_on = std::ranges::any_of(on, [&](const auto& o) { return o.id == oc.id; });
         if (oc.id == current
             || (is_on && freeform::find_deck(owner_.freeform_.document(), oc.id))) {
@@ -735,8 +736,8 @@ void SlideSlidesSession::ensure_preview_build() const
     if (!preview_build_dirty_ && !preview_build_.outputs.empty()) {
         return;
     }
-    preview_build_ = build_freeform_slides(owner_.freeform_.document(), owner_.session_.outputs(),
-                                           owner_.session_.theme_priority(), owner_.previews_);
+    preview_build_ = build_freeform_slides(owner_.freeform_.document(), owner_.session_->outputs(),
+                                           owner_.session_->theme_priority(), owner_.previews_);
     preview_build_dirty_ = false;
 }
 
@@ -783,7 +784,7 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, int slide_
     if (rt == nullptr) {
         return {};
     }
-    const auto canvas = model::output_canvas(owner_.session_.outputs(), output_id);
+    const auto canvas = model::output_canvas(owner_.session_->outputs(), output_id);
     QSize want = size_or(
         size, QSize(320, std::max(1, 320 * canvas.height / std::max(1, canvas.width))));
     const int max_edge = std::max(want.width(), want.height());
@@ -1363,9 +1364,19 @@ SlideThemeSession::SlideThemeSession(SlideEditSession& owner)
     : QObject(&owner)
     , owner_(owner)
 {
-    connect(&owner_.themes_, &ThemeController::assetUploadFinished, this,
+    follow(*owner_.themes_);
+}
+
+void SlideThemeSession::follow(ThemeController& themes)
+{
+    // An upload under way was for the show it left.
+    if (followed_ != nullptr) {
+        QObject::disconnect(followed_, nullptr, this, nullptr);
+    }
+    followed_ = &themes;
+    connect(followed_, &ThemeController::assetUploadFinished, this,
             &SlideThemeSession::on_asset_upload_finished);
-    connect(&owner_.themes_, &ThemeController::assetDrafted, this,
+    connect(followed_, &ThemeController::assetDrafted, this,
             [this](qint64 request_id, const QString& url) {
                 if (request_id == pending_upload_) {
                     pending_url_ = url;
@@ -1429,7 +1440,7 @@ void SlideThemeSession::repaint_draft()
     if (!owner_.theme_mode()) {
         return;
     }
-    owner_.themes_.update_draft_preview(owner_.theme_output_, owner_.theme_kind_,
+    owner_.themes_->update_draft_preview(owner_.theme_output_, owner_.theme_kind_,
                                         owner_.context(), owner_.theme_editor_.design().style,
                                         suppress_id_);
 }
@@ -1440,14 +1451,14 @@ void SlideThemeSession::uploadAsset(const QString& slot, const QString& local_pa
         return;
     }
     if (pending_upload_ >= 0) {
-        owner_.themes_.drop_draft_upload(pending_upload_);
+        owner_.themes_->drop_draft_upload(pending_upload_);
     }
     pending_slot_ = slot;
     pending_url_.clear();
     // Into the draft only: the saved theme changes when it is saved, and a
     // copy not kept goes when the editor closes.
     pending_upload_ =
-        owner_.themes_.upload_asset(owner_.theme_output_, owner_.theme_id_, slot, local_path, true);
+        owner_.themes_->upload_asset(owner_.theme_output_, owner_.theme_id_, slot, local_path, true);
 }
 
 QString SlideThemeSession::clearAsset(const QString& slot)
@@ -1517,7 +1528,7 @@ QVariantMap SlideThemeSession::settings() const
     if (!owner_.theme_mode()) {
         return {};
     }
-    return owner_.themes_.style_settings(owner_.theme_editor_.design().style);
+    return owner_.themes_->style_settings(owner_.theme_editor_.design().style);
 }
 
 QVariantMap SlideThemeSession::settingRanges() const
@@ -1574,10 +1585,12 @@ SlideEditSession::SlideEditSession(const session::Session& session,
                                    ThemeController& themes,
                                    QObject* parent)
     : QObject(parent)
-    , session_(session)
+    , library_themes_(themes)
+    , session_(&session)
     , previews_(previews)
-    , documents_(documents)
-    , themes_(themes)
+    , library_documents_(documents)
+    , documents_(&documents)
+    , themes_(&themes)
     , objects_(std::make_unique<SlideObjectsSession>(*this))
     , slides_(std::make_unique<SlideSlidesSession>(*this))
     , cues_(std::make_unique<SlideCuesSession>(*this))
@@ -1603,6 +1616,23 @@ SlideEditSession::SlideEditSession(const session::Session& session,
     connect(this, &SlideEditSession::documentChanged, animations_.get(),
             &SlideAnimationsSession::stop);
     connect(this, &SlideEditSession::documentChanged, theme_.get(), &SlideThemeSession::changed);
+}
+
+void SlideEditSession::edit_in(ThemeController& themes)
+{
+    themes_ = &themes;
+    session_ = &themes.session();
+    theme_->follow(themes);
+}
+
+void SlideEditSession::let_go_of(const ThemeController& themes)
+{
+    if (themes_ != &themes) {
+        return;
+    }
+    cancel();
+    documents_ = &library_documents_;
+    edit_in(library_themes_);
 }
 
 SlideEditSession::~SlideEditSession() = default;
@@ -1671,7 +1701,7 @@ QString SlideEditSession::copy_background_into(std::string output_id,
         bool returned = false;
     };
     auto outcome = std::make_shared<Outcome>();
-    bg_copier_->copy(output_id, theme_id, documents_.freeform_media_owner(item_id_),
+    bg_copier_->copy(output_id, theme_id, documents_->freeform_media_owner(item_id_),
                      [this, opened, slide = std::move(slide_id),
                       outcome](std::optional<freeform::BackgroundCopy> copied, QString error) {
                          if (opened != opened_ || !freeform_mode()) {
@@ -1702,15 +1732,15 @@ void SlideEditSession::close_document()
     ++opened_;
     // Saved or not, the files brought into the item that it does not name go.
     if (mode_ == SlideEditMode::Freeform && item_id_ >= 0) {
-        documents_.freeform_document_closed(item_id_);
+        documents_->freeform_document_closed(item_id_);
     }
     // Saved or not, the background files the theme does not name go: a
     // picture picked and not saved, or the one a saved pick replaced.
     if (mode_ == SlideEditMode::BackgroundTheme) {
-        themes_.prune_assets(theme_output_, theme_id_);
+        themes_->prune_assets(theme_output_, theme_id_);
     }
     if (theme_ && theme_->pending_upload_ >= 0) {
-        themes_.drop_draft_upload(std::exchange(theme_->pending_upload_, -1));
+        themes_->drop_draft_upload(std::exchange(theme_->pending_upload_, -1));
     }
     if (animations_) {
         animations_->stop();
@@ -1730,16 +1760,35 @@ void SlideEditSession::close_document()
 }
 
 bool SlideEditSession::openFreeform(qint64 freeform_id)
+{
+    // A library item's decks are the library's outputs'.
+    return open_freeform(library_documents_, library_themes_, freeform_id);
+}
+
+bool SlideEditSession::openEntry(ScheduleController* schedule, qint64 entry_id)
+{
+    if (schedule == nullptr || schedule->themes() == nullptr) {
+        return false;
+    }
+    // An entry's decks are its program's outputs'.
+    return open_freeform(*schedule, *schedule->themes(), entry_id);
+}
+
+bool SlideEditSession::open_freeform(IFreeformDocumentStore& documents,
+                                     ThemeController& themes,
+                                     qint64 freeform_id)
 try {
     if (freeform_id < 0) {
         return false;
     }
-    auto doc = documents_.load_freeform_document(freeform_id);
+    auto doc = documents.load_freeform_document(freeform_id);
     if (!doc) {
         return false;
     }
     close_document();
-    const auto* primary = session_.primary_output();
+    documents_ = &documents;
+    edit_in(themes);
+    const auto* primary = session_->primary_output();
     std::string output = primary != nullptr ? primary->id : std::string{};
     if (doc->decks.empty() && !output.empty()) {
         // A new item with no document yet: give it a deck to edit.
@@ -1747,7 +1796,7 @@ try {
     } else if (!freeform::find_deck(*doc, output) && !doc->decks.empty()) {
         // The first output that is on and has a deck; the picker lists no other.
         output = doc->decks.front().output_id;
-        for (const auto& oc : session_.outputs_on()) {
+        for (const auto& oc : session_->outputs_on()) {
             if (freeform::find_deck(*doc, oc.id)) {
                 output = oc.id;
                 break;
@@ -1756,7 +1805,7 @@ try {
     }
     // The editor works in each output's own pixels: lay every deck out on the
     // canvas its output paints before the operator sees it.
-    freeform::fit_decks_to_canvases(*doc, build::output_deck_canvases(session_.outputs()));
+    freeform::fit_decks_to_canvases(*doc, build::output_deck_canvases(session_->outputs()));
     freeform_.load(std::move(*doc), output);
     mode_ = SlideEditMode::Freeform;
     item_id_ = freeform_id;
@@ -1772,10 +1821,11 @@ try {
     return false;
 }
 
-bool SlideEditSession::openTheme(const QString& output_name, const QString& kind,
-                                 const QString& theme_id)
+bool SlideEditSession::openTheme(ThemeController* themes, const QString& output_name,
+                                 const QString& kind, const QString& theme_id)
 try {
-    const QVariantMap t = themes_.theme_map(output_name, kind, theme_id);
+    auto* in = themes != nullptr ? themes : &library_themes_;
+    const QVariantMap t = in->theme_map(output_name, kind, theme_id);
     if (t.value(QStringLiteral("id")).toString().isEmpty()) {
         if (const QString error = t.value(QStringLiteral("error")).toString(); !error.isEmpty()) {
             emit errorOccurred(error);
@@ -1783,6 +1833,7 @@ try {
         return false;
     }
     close_document();
+    edit_in(*in);
     mode_ = kind == QLatin1String("bg") ? SlideEditMode::BackgroundTheme
                                         : SlideEditMode::TextTheme;
     theme_output_ = output_name;
@@ -1864,7 +1915,7 @@ try {
         // The document store owns what saving entails beyond the document
         // itself: the library row and its thumbnails, the listing, and
         // re-sending the item to the outputs when it is the one live.
-        const QString error = documents_.commit_freeform_document(item_id_, freeform_.document());
+        const QString error = documents_->commit_freeform_document(item_id_, freeform_.document());
         if (!error.isEmpty()) {
             return error;
         }
@@ -1874,7 +1925,7 @@ try {
     if (theme_mode()) {
         // The controller folds the elements in (apply_elements) before it
         // saves, as it does for the draft.
-        const QString error = themes_.update_theme(
+        const QString error = themes_->update_theme(
             theme_output_, theme_kind_, theme_id_, name(), theme_editor_.design().style,
             theme_->tags().join(QStringLiteral(", ")), true);
         if (!error.isEmpty()) {
@@ -1908,7 +1959,7 @@ qint64 SlideEditSession::importMedia(bool video, const QString& url)
     // An empty owner (no item open) has the import refused, reported as any
     // other import's end.
     const auto owner =
-        freeform_mode() && item_id_ >= 0 ? documents_.freeform_media_owner(item_id_) : std::string();
+        freeform_mode() && item_id_ >= 0 ? documents_->freeform_media_owner(item_id_) : std::string();
     return media_->import_freeform_media(kind, {url}, owner);
 }
 
@@ -1966,10 +2017,10 @@ QString SlideEditSession::name() const
 geom::CanvasSize SlideEditSession::canvas() const
 {
     if (freeform_mode()) {
-        return model::output_canvas(session_.outputs(), freeform_.output_id());
+        return model::output_canvas(session_->outputs(), freeform_.output_id());
     }
     const auto* oc =
-        theme_mode() ? model::find_output_by_name(session_.outputs(), theme_output_.toStdString())
+        theme_mode() ? model::find_output_by_name(session_->outputs(), theme_output_.toStdString())
                      : nullptr;
     return oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
 }
@@ -2019,9 +2070,9 @@ QStringList SlideEditSession::contexts() const
     return {};
 }
 
-void SlideEditSession::apply_elements(nlohmann::json& style) const
+void SlideEditSession::apply_elements(const session::Session& show, nlohmann::json& style) const
 {
-    if (!text_theme_mode() || !theme_editor_.active()) {
+    if (&show != session_ || !text_theme_mode() || !theme_editor_.active()) {
         return;
     }
     if (!style.is_object()) {
@@ -2041,13 +2092,13 @@ void SlideEditSession::on_theme_library_changed()
 
 std::string SlideEditSession::output_id_for(const QString& name) const
 {
-    const auto* oc = model::find_output_by_name(session_.outputs(), name.toStdString());
+    const auto* oc = model::find_output_by_name(session_->outputs(), name.toStdString());
     return oc != nullptr ? oc->id : std::string{};
 }
 
 QString SlideEditSession::output_name_for(std::string_view output_id) const
 {
-    const auto* oc = model::find_output_by_id(session_.outputs(), output_id);
+    const auto* oc = model::find_output_by_id(session_->outputs(), output_id);
     return oc != nullptr ? QString::fromStdString(oc->name) : QString();
 }
 

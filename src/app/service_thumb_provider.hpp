@@ -1,7 +1,8 @@
 #pragma once
 
-// Serves ``image://servicethumb/<serviceId>?k=<key>&p=<pictures>``: the
-// Services window's thumbnails (see service_thumbs.hpp). ``k`` is the key
+// Serves ``image://servicethumb/<serviceId>?k=<key>&p=<pictures>``, and
+// ``image://programthumb/<programId>?...`` likewise: the Configure Programs
+// window's thumbnails (see service_thumbs.hpp). ``k`` is the key
 // over all the thumbnail is made from; one drawn under it is served again.
 
 #include <QImage>
