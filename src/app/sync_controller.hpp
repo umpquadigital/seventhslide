@@ -315,6 +315,9 @@ private:
     /// Stop syncing library ``id`` here; ``for_good`` (stopped, deleted, or
     /// never joined), forgetting this computer's machine id in it.
     void let_go(const std::string& id, bool for_good = false);
+    /// Take the library ``id``, made here for a join that failed and not
+    /// held, off the list, and delete its folder.
+    void discard(const std::string& id);
     /// Whether a library held here is library ``uid``.
     [[nodiscard]] bool held_uid(const std::string& uid) const;
     /// A library not held (``unheld_``) is let go of for good: this

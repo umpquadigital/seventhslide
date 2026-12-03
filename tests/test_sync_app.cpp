@@ -54,6 +54,7 @@
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -2311,6 +2312,52 @@ TEST_CASE("A library synced by an earlier build is put online afresh, and every 
     const auto* laptop_entry = laptop.facade.open_library().registry()->active();
     REQUIRE(wait_until([&] { return std::filesystem::exists(laptop_entry->media_root() / "images/ab12.png"); }));
     CHECK(refused.isEmpty());
+}
+
+TEST_CASE("A join that fails leaves no library behind, nor its folder", "[syncapp]")
+{
+    AppComputer laptop(QStringLiteral("Laptop"));
+    const auto libraries = laptop.dir.path / std::string(seventhslide::library::k_libraries_dirname);
+    const auto folders = [&] {
+        std::set<std::string> out;
+        for (const auto& entry : std::filesystem::directory_iterator(libraries)) {
+            out.insert(entry.path().filename().string());
+        }
+        return out;
+    };
+    const auto before = folders();
+    const auto listed = laptop.facade.libraries()->libraries();
+    seventhslide::sync::Invite invite;
+    invite.library = "0123456789abcdef0123456789abcdef";
+    invite.expires = "2999-01-01T00:00:00Z";
+    invite.id = "0000000000000000";
+    invite.founding = std::string(64, '0');
+    invite.name = "Kids";
+    const auto admin = seventhslide::crypto::SigningKey::generate();
+
+    SECTION("this computer's id in it could not be kept")
+    {
+        // Nothing can be written in place of a folder that holds something.
+        const auto file = laptop.facade.open_library().machine_store()->file();
+        std::filesystem::remove(file);
+        std::filesystem::create_directories(file / "kept");
+        const auto why = laptop.sync->joinLibrary(QString::fromStdString(seventhslide::sync::invite_code(invite, admin)));
+        CHECK_THAT(why.toStdString(), ContainsSubstring("could not be saved"));
+    }
+    SECTION("its join entry could not be written")
+    {
+        // One that has seen this many computers is larger than any entry may be.
+        for (int n = 0; n < 8000; ++n) {
+            invite.seen[QStringLiteral("%1").arg(n, 32, 16, QLatin1Char('0')).toStdString()] = 1;
+        }
+        REQUIRE(laptop.sync->joinLibrary(QString::fromStdString(seventhslide::sync::invite_code(invite, admin))).isEmpty());
+        const auto joined = laptop.await(QStringLiteral("join"));
+        CHECK_FALSE(joined.value(QStringLiteral("ok")).toBool());
+        CHECK_THAT(joined.value(QStringLiteral("error")).toString().toStdString(),
+                   ContainsSubstring("larger than any computer takes"));
+    }
+    CHECK(folders() == before);
+    CHECK(laptop.facade.libraries()->libraries() == listed);
 }
 
 TEST_CASE("A join goes on until the computer the invite came from is reached, through a restart",

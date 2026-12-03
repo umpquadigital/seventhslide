@@ -64,6 +64,11 @@ public:
     /// the library's name and the folder is the library's alone
     /// (``LibraryRegistry::owns_folder``). Sync lets go of it first.
     Q_INVOKABLE [[nodiscard]] QString deleteLibrary(const QString& id, const QString& typedName);
+    /// ``removeLibrary`` for a library just made here that came to nothing (a
+    /// join that failed), and its folder deleted when it is the library's
+    /// alone. Nothing but the caller ever wrote there, so nothing is waited
+    /// for.
+    [[nodiscard]] QString discard_library(const QString& id);
     /// Open library ``id``'s folder in the system's file manager.
     Q_INVOKABLE [[nodiscard]] QString showFolder(const QString& id) const;
 
