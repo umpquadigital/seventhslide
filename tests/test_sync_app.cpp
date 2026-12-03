@@ -8,6 +8,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "already_running.hpp"
 #include "facade_all.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
@@ -2286,7 +2287,7 @@ TEST_CASE("Sync off, a synced library opens as it may without it: view only for 
             REQUIRE(wait_until([&] {
                 return seventhslide::test::visible_text_under(
                            ui.window()->contentItem(),
-                           QStringLiteral("Sync is off on this computer. ") + QString::fromStdString(why))
+                           QStringLiteral("Sync is off. ") + QString::fromStdString(why))
                        != nullptr;
             }));
             INFO(ui.warnings());
@@ -2309,6 +2310,75 @@ TEST_CASE("Sync off, a synced library opens as it may without it: view only for 
         CHECK(again.readOnly() == viewer);
         CHECK(again.syncOff().isEmpty());
     }
+}
+
+TEST_CASE("A copy opened beside another does not sync, and what is edited in it goes out at the next start",
+          "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("editor"));
+    settle(church, laptop);
+    const auto data = laptop.dir.path;
+    // The copy on the laptop stops responding: it has its library open, and
+    // syncs nothing.
+    laptop.sync.reset();
+    std::map<std::string, std::string> before;
+    for (const auto* name : {"machine.json", "libraries.json", "computer_key.pem", "sync_settings.json"}) {
+        before[name] = file_bytes(data / name);
+    }
+    {
+        // Another is opened anyway, as main() does.
+        SessionFacade beside;
+        QSignalSpy errors(&beside, &SessionFacade::errorOccurred);
+        const auto why = seventhslide::app::opened_beside_another();
+        beside.load_libraries(data, why);
+        QString off;
+        try {
+            SyncController sync(beside, laptop.options());
+        } catch (const std::exception& ex) {
+            off = seventhslide::app::sync_is_off(beside, ex);
+        }
+        CHECK(off == why);
+        REQUIRE(beside.open_active_library());
+        CHECK_FALSE(beside.readOnly());
+        QCoreApplication::sendPostedEvents();
+        REQUIRE(errors.size() == 1);
+        CHECK(errors.front().front().toString() == QStringLiteral("Sync is off. ") + why);
+        {
+            seventhslide::test::OperatorUi ui(beside);
+            REQUIRE(ui.window() != nullptr);
+            QObject* dialog = ui.find_component("AppSettingsDialog");
+            REQUIRE(dialog != nullptr);
+            REQUIRE(QMetaObject::invokeMethod(dialog, "openPage", Q_ARG(QVariant, QStringLiteral("sync"))));
+            REQUIRE(wait_until([&] {
+                return seventhslide::test::visible_text_under(ui.window()->contentItem(),
+                                                              QStringLiteral("Sync is off. ") + why)
+                       != nullptr;
+            }));
+            INFO(ui.warnings());
+            CHECK(ui.warnings().empty());
+        }
+        auto& db = *beside.open_library().database();
+        REQUIRE(db.query_int("SELECT count(*) FROM sync_outbox") == 0);
+        db.exec("UPDATE services SET name = 'Divine Service'");
+        CHECK(db.query_int("SELECT count(*) FROM sync_outbox") == 1);
+    }
+    for (const auto& [name, bytes] : before) {
+        CAPTURE(name);
+        CHECK(file_bytes(data / name) == bytes);
+    }
+    CHECK(church.text("SELECT name FROM services") == "Sabbath");
+
+    // Started again as always, it sends the edit.
+    static_cast<seventhslide::app::ILibrarySwitcher&>(laptop.facade).close_library();
+    SessionFacade again;
+    again.load_libraries(data);
+    SyncController sync(again, laptop.options());
+    REQUIRE(again.open_active_library());
+    CHECK(again.syncOff().isEmpty());
+    REQUIRE(wait_until([&] { return church.text("SELECT name FROM services") == "Divine Service"; }));
 }
 
 TEST_CASE("A library this computer joined with another key says so, and syncs again with the key or by a new invite",

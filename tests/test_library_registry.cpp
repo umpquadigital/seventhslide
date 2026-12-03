@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "test_temp_dir.hpp"
 
@@ -445,6 +446,50 @@ TEST_CASE("A failed registry write leaves libraries as they were", "[library]")
     REQUIRE(registry.entries().size() == before.size());
     REQUIRE(fs::is_directory(other.path));
     REQUIRE_FALSE(fs::exists(media_root(other.path)));
+}
+
+TEST_CASE("A library list held by another running copy is read and never written", "[library]")
+{
+    TempDir tmp;
+    {
+        LibraryRegistry registry(tmp.path);
+        registry.load();
+        registry.ensure_default();
+        REQUIRE(registry.create("Second").ok());
+    }
+    const auto file = LibraryRegistry(tmp.path).registry_file();
+    auto bytes = read_bytes(file);
+    const bool active_gone = GENERATE(false, true);
+    if (active_gone) {
+        // What ensure_default would put right.
+        bytes = R"({"version": 1, "active": "gone", "libraries": [{"id": "default", "name": "Main Library", "path": "a"},
+                    {"id": "second", "name": "Second", "path": "b"}]})";
+        write_bytes(file, bytes);
+    }
+    CAPTURE(active_gone);
+
+    LibraryRegistry registry(tmp.path);
+    registry.load();
+    registry.hold("Another copy is running.");
+    registry.ensure_default();
+    REQUIRE(registry.active_id() == k_default_library_id);
+
+    const auto refused = [](const auto& result) { return !result.ok() && result.error == "Another copy is running."; };
+    TempDir other;
+    CHECK(refused(registry.create("Third")));
+    CHECK(refused(registry.attach(other.path, "Archive")));
+    CHECK(refused(registry.rename("second", "Kids")));
+    CHECK(refused(registry.remove("second")));
+    REQUIRE(registry.entries().size() == 2);
+    CHECK(registry.find("second")->name == "Second");
+    CHECK_FALSE(fs::exists(tmp.path / "libraries" / "third"));
+    CHECK_FALSE(fs::exists(media_root(other.path)));
+
+    // Switched for this run, and not kept.
+    CHECK(registry.set_active("second").ok());
+    CHECK(registry.active_id() == "second");
+    CHECK_FALSE(registry.save());
+    CHECK(read_bytes(file) == bytes);
 }
 
 TEST_CASE("is_local_only names what stays on this computer", "[library][sync]")

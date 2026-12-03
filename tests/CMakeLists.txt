@@ -169,6 +169,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_element_projection.cpp
         test_even_wrap.cpp
         test_file_copy.cpp
+        test_file_lock.cpp
         test_folder_tree.cpp
         test_font_file.cpp
         test_font_registry.cpp
@@ -359,6 +360,13 @@ seventhslide_add_tests(app APP
         test_ytdlp_updater.cpp
 )
 
+# test_startup_check.cpp starts the program, when it is built.
+if(TARGET seventhslide)
+    add_dependencies(seventhslide_tests_app seventhslide)
+    target_compile_definitions(seventhslide_tests_app
+        PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
+endif()
+
 # The web remote's server, without the app, so the sanitizers run it. The link
 # is here for its rule of what counts as one source, which the remote shares.
 seventhslide_add_tests(remote LIBS SeventhSlide::remote SeventhSlide::link SOURCES
@@ -412,6 +420,7 @@ endif()
 
 # The QML: views, dialogs and editors.
 seventhslide_add_tests(ui QML SOURCES
+        test_already_running.cpp
         test_color_picker.cpp
         test_convert_dialog.cpp
         test_dialog_field.cpp

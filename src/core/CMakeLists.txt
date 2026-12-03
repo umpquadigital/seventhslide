@@ -28,6 +28,7 @@ add_library(seventhslide_core STATIC
     util/crc32.cpp
     util/error_text.cpp
     util/file_copy.cpp
+    util/file_lock.cpp
     util/file_name.cpp
     util/hash.cpp
     util/open_files.cpp

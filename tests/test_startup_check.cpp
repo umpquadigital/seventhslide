@@ -5,15 +5,23 @@
 
 #include "startup_check.hpp"
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
+
+#include <seventhslide/util/file_lock.hpp>
 
 #include <QEventLoop>
+#include <QProcess>
+#include <QProcessEnvironment>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickWindow>
 #include <QTimer>
 
 #include <chrono>
+#include <filesystem>
+#include <iterator>
 #include <memory>
+#include <string>
 
 using seventhslide::app::StartupCheck;
 
@@ -141,4 +149,35 @@ TEST_CASE("A window that draws nothing by the deadline fails the startup check",
     CHECK(code_of(check) == 1);
     REQUIRE(check.problems().size() == 1);
     CHECK(check.problems().front().startsWith(QStringLiteral("The window drew nothing")));
+}
+
+TEST_CASE("The program does not start beside the copy that has its data folder", "[startup_check]")
+{
+#ifndef SEVENTHSLIDE_APP_PROGRAM
+    SKIP("The program is not built here");
+#else
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    const auto folder = [&](const char* name) { return QString::fromStdString((tmp.path / name).string()); };
+    std::filesystem::create_directories(tmp.path / "data");
+    // The running copy's.
+    seventhslide::util::FileLock lock;
+    REQUIRE(lock.take(tmp.path / "data" / "app.lock") == seventhslide::util::FileLock::Got::Taken);
+
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+    env.insert(QStringLiteral("SEVENTHSLIDE_DATA_DIR"), folder("data"));
+    env.insert(QStringLiteral("SEVENTHSLIDE_SETTINGS_DIR"), folder("settings"));
+    QProcess program;
+    program.setProcessEnvironment(env);
+    program.start(QStringLiteral(SEVENTHSLIDE_APP_PROGRAM), {QStringLiteral("--startup-check")});
+    REQUIRE(program.waitForFinished(120000));
+    const auto said = program.readAllStandardError().toStdString();
+    INFO(said);
+    CHECK(program.exitStatus() == QProcess::NormalExit);
+    CHECK(program.exitCode() == 1);
+    CHECK(said.find("SeventhSlide is already running with this data folder") != std::string::npos);
+    // It left the folder as it was.
+    CHECK(std::distance(std::filesystem::directory_iterator(tmp.path / "data"), {}) == 1);
+#endif
 }

@@ -309,7 +309,7 @@ void FreeformLibraryController::prune_own_media(const std::vector<std::string>& 
 {
     const auto root = library_.media_root();
     auto* db = library_.database();
-    if (root.empty() || db == nullptr || library_.read_only()) {
+    if (root.empty() || db == nullptr || library_.read_only() || library_.beside_another()) {
         return;
     }
     std::vector<std::string> which = owners;

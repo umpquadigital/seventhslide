@@ -1,3 +1,4 @@
+#include "already_running.hpp"
 #include "app_updater.hpp"
 #include "gui_thread.hpp"
 #include "image_providers.hpp"
@@ -30,6 +31,7 @@
 #include <seventhslide/server/command_line.hpp>
 #include <seventhslide/server/run.hpp>
 #include <seventhslide/util/atomic_file.hpp>
+#include <seventhslide/util/file_lock.hpp>
 #include <seventhslide/util/open_files.hpp>
 #include <seventhslide/version.hpp>
 
@@ -76,6 +78,11 @@ int main(int argc, char* argv[])
         return seventhslide::server::run(argc, argv);
     }
 
+    // The data folder's, taken below. Here, so it is held until all that
+    // writes there has ended, what the application object still waits for as
+    // it goes included.
+    seventhslide::util::FileLock data_lock;
+
     // libmpv requires the C numeric locale (decimal point = '.'). Fedora/GNOME
     // defaults (en_US.UTF-8) make mpv refuse to initialize and video load fails.
     std::setlocale(LC_NUMERIC, "C");
@@ -104,9 +111,6 @@ int main(int argc, char* argv[])
     QGuiApplication app(argc, argv);
     // Qt may reset locales during construction - force C numeric again for mpv.
     std::setlocale(LC_NUMERIC, "C");
-    // mpv readies its libraries on the thread that makes its cores, so the
-    // first video starts as soon as later ones do.
-    seventhslide::render::MpvMediaPlayer::warm_up();
     std::unique_ptr<seventhslide::app::StartupCheck> check;
     if (checking) {
         check = std::make_unique<seventhslide::app::StartupCheck>(std::chrono::seconds(60));
@@ -139,6 +143,51 @@ int main(int argc, char* argv[])
               << " (ui font=" << QFontInfo(ui_font).family().toStdString() << ")\n"
               << std::flush;
 
+    const seventhslide::platform::Paths paths;
+    if (!paths.ensure_data_dir()) {
+        std::cerr << "Warning: could not create data directory\n";
+    }
+    // One running copy has the data folder: two would write over each other's
+    // library list and ids, and sync as one computer twice.
+    using seventhslide::app::OtherCopy;
+    using seventhslide::util::FileLock;
+    const auto take_lock = [&data_lock, file = paths.data_dir() / "app.lock"] { return data_lock.take(file); };
+    auto other_copy = OtherCopy::Gone;
+    switch (take_lock()) {
+    case FileLock::Got::Taken:
+        break;
+    case FileLock::Got::Failed:
+        // No reason to keep the app from starting.
+        std::cerr << "Warning: whether another SeventhSlide uses this data folder cannot be told: "
+                  << data_lock.error() << '\n';
+        break;
+    case FileLock::Got::Held:
+        if (check) {
+            check->add_problem(QStringLiteral("SeventhSlide is already running with this data folder"));
+            check->finish();
+            return 1;
+        }
+#if defined(__APPLE__)
+        // A log out while this one waits, too.
+        QTimer::singleShot(0, &app, [] { seventhslide::app::handle_mac_quit_events(); });
+#endif
+        other_copy = seventhslide::app::wait_for_other_copy(take_lock);
+        if (other_copy == OtherCopy::Leave) {
+            return 0;
+        }
+        break;
+    }
+    const bool beside_another = other_copy == OtherCopy::OpenAnyway;
+    if (beside_another) {
+        seventhslide::app::keep_taking(take_lock, &app);
+    }
+
+    // mpv readies its libraries on the thread that makes its cores, so the
+    // first video starts as soon as later ones do. Not before this copy is to
+    // run: nothing waits for that thread, and one that quits at once would end
+    // in the middle of it.
+    seventhslide::render::MpvMediaPlayer::warm_up();
+
     // The app's long-lived objects live on this stack, after ``app`` and before
     // ``engine``, so they are destroyed in reverse: the engine (and the QML
     // holding them) first, then the remote, the session and the output host,
@@ -151,10 +200,6 @@ int main(int argc, char* argv[])
     // The destinations wait for the operator to turn Live on, all but those
     // that ignore it.
     output_host.set_live(false);
-    const seventhslide::platform::Paths paths;
-    if (!paths.ensure_data_dir()) {
-        std::cerr << "Warning: could not create data directory\n";
-    }
     // The files this computer keeps (the library list, destinations, keys)
     // are at the top of the data folder: the temps a crash left there go.
     // The folders under it, which hold the libraries and their media, are
@@ -171,14 +216,16 @@ int main(int argc, char* argv[])
     seventhslide::app::SessionFacade session;
     session.set_output_host(&output_host);
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
-    // What pages store (sign-ins, cookies) is kept with the app's data.
+    // What pages store (sign-ins, cookies) is kept with the app's data; not
+    // beside another copy, which has it.
     session.set_web_renderer_factory(seventhslide::app::webengine_renderer_factory(
-        QString::fromStdString((paths.data_dir() / "web").string())));
+        beside_another ? QString() : QString::fromStdString((paths.data_dir() / "web").string())));
 #endif
     // A web page worked from the Controller keeps the pointer as the
     // windowing system holds it.
     session.set_pointer_confinement(seventhslide::app::make_native_pointer_confinement());
-    session.load_libraries(paths.data_dir());
+    session.load_libraries(paths.data_dir(),
+                           beside_another ? seventhslide::app::opened_beside_another() : QString());
 
     // Sync: every synced library kept in step with the other computers,
     // open or not. A computer whose key, ids or sync settings cannot be read
@@ -296,10 +343,14 @@ int main(int argc, char* argv[])
     // run the mixer silently on its timer. A minute after starting, then once
     // a day: a newer SeventhSlide on GitHub. Tests never make this call, so
     // they never go online. Nor does the startup check make either: it is
-    // about the window, on a computer that may have no sound device.
+    // about the window, on a computer that may have no sound device. Beside
+    // another copy, the updates are left to it: starting them clears the
+    // folder its downloads go to.
     if (!check) {
         session.start_listen_device();
-        session.updates()->start();
+        if (!beside_another) {
+            session.updates()->start();
+        }
     }
 
     // Audience windows are independent QQuickWindows. Closing the operator UI

@@ -423,8 +423,9 @@ public:
     /// Load the registry rooted at ``data_dir`` and this computer's
     /// settings, opening no library yet. A file of this computer's own that
     /// is there but cannot be read, or is damaged, is told through
-    /// ``errorOccurred`` once the event loop runs.
-    void load_libraries(const std::filesystem::path& data_dir);
+    /// ``errorOccurred`` once the event loop runs. ``beside_another``: as
+    /// ``OpenLibrary::load_registry``.
+    void load_libraries(const std::filesystem::path& data_dir, const QString& beside_another = {});
     /// Open the registry's active library. False when it will not open
     /// (``databaseError`` says why).
     bool open_active_library();

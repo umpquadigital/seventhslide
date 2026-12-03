@@ -170,6 +170,14 @@ levels (`audio_mixer.json`), this computer's settings and sync ids
   neither its list nor who this computer is on it may be known. A server does not start with one
   of these files, or `held.json`, refused. Sync runs without a refused
   `sync_addresses.json`, and leaves it be.
+- One running copy has the data folder: `main` takes its lock (`app.lock`,
+  `util::FileLock`) before anything there is read, and holds it until
+  everything that writes there has ended. A second copy waits
+  (`app/already_running.hpp`), and may be opened anyway, with sync off. That
+  one writes neither `libraries.json` nor `machine.json` (`hold`), and sweeps
+  nothing from a library's media folder, except a theme's own files when it is
+  saved, as a file no row names there may be the other copy's
+  (`OpenLibrary::beside_another`). It stays so to its end.
 - `tools/store_files.py`, which CI runs, fails when another file in
   `src/core/library` writes a file with one of the calls it lists
   (`util::write_file_atomically` and the like, `std::ofstream`).

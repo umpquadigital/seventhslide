@@ -208,3 +208,34 @@ TEST_CASE("MachineStore leaves its settings alone when it cannot write", "[libra
     CHECK_FALSE(store.set_machine_id_in(library, seventhslide::library::new_machine_id()));
     CHECK_FALSE(store.machine_id_in(library).has_value());
 }
+
+TEST_CASE("A machine file held by another running copy gives its settings, no id, and is never written",
+          "[library][machine]")
+{
+    const seventhslide::test::TempDir tmp;
+    const std::string library(32, 'a');
+    MachineSettings settings;
+    settings.remote_pin = "2468";
+    {
+        MachineStore store(tmp.path);
+        store.load();
+        REQUIRE(store.save_settings(settings.to_json()));
+        REQUIRE(store.set_machine_id_in(library, seventhslide::library::new_machine_id()));
+        REQUIRE(store.start_move_in(library, *store.machine_id_in(library), seventhslide::library::new_machine_id()));
+    }
+    MachineStore store(tmp.path);
+    const auto bytes = file_bytes(store.file());
+    store.load();
+    store.hold("Another copy is running.");
+    CHECK(store.load_error() == "Another copy is running.");
+    CHECK(store.machine_id().empty());
+    CHECK_FALSE(store.machine_id_in(library).has_value());
+    CHECK_FALSE(store.moving_from(library).has_value());
+    REQUIRE(store.settings().has_value());
+    CHECK(MachineSettings::from_json(*store.settings()) == settings);
+
+    CHECK_FALSE(store.save_settings(MachineSettings{}.to_json()));
+    CHECK_FALSE(store.set_machine_id_in(library, seventhslide::library::new_machine_id()));
+    CHECK_FALSE(store.start_move_in(library, std::string(32, 'b'), std::string(32, 'c')));
+    CHECK(file_bytes(store.file()) == bytes);
+}

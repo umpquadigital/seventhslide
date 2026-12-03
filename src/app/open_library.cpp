@@ -15,17 +15,24 @@ OpenLibrary::~OpenLibrary()
     close();
 }
 
-void OpenLibrary::load_registry(const std::filesystem::path& data_dir)
+void OpenLibrary::load_registry(const std::filesystem::path& data_dir, const std::string& beside_another)
 {
+    beside_another_ = !beside_another.empty();
     destination_store_ = std::make_unique<library::DestinationStore>(data_dir);
     audio_mix_store_ = std::make_unique<library::AudioMixStore>(data_dir);
     console_store_ = std::make_unique<library::ConsoleStore>(data_dir);
     machine_store_ = std::make_unique<library::MachineStore>(data_dir);
     machine_store_->load();
+    if (beside_another_) {
+        machine_store_->hold(beside_another);
+    }
     machine_settings_ = model::MachineSettings::from_json(
         machine_store_->settings().value_or(nlohmann::json::object()));
     registry_ = std::make_unique<library::LibraryRegistry>(data_dir);
     registry_->load();
+    if (beside_another_) {
+        registry_->hold(beside_another);
+    }
     registry_->ensure_default();
 }
 

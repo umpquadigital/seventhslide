@@ -45,8 +45,8 @@ ScrollPage {
         visible: !panel.dialog.available
         width: panel.columnWidth
         wrapMode: Text.WordWrap
-        text: panel.dialog.offReason.length ? qsTr("Sync is off on this computer. %1").arg(panel.dialog.offReason)
-                                            : qsTr("Sync is off on this computer.")
+        text: panel.dialog.offReason.length ? qsTr("Sync is off. %1").arg(panel.dialog.offReason)
+                                            : qsTr("Sync is off.")
         color: Style.textWarning
         font.pixelSize: Style.fontBody
     }
