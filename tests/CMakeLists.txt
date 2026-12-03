@@ -141,6 +141,7 @@ endfunction()
 # util, model, parse, layout, canvas, freeform, theme, db, build, scene and
 # session.
 seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
+        test_advance_clock.cpp
         test_app_settings.cpp
         test_atomic_file.cpp
         test_audio_levels.cpp

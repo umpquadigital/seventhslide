@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "advance_timer.hpp"
 #include "memory_show_setup.hpp"
 #include "open_library.hpp"
 #include "output_settings_controller.hpp"
@@ -47,7 +48,8 @@ TEST_CASE("Stacks are kept by the show's setup, and the session plays them",
     seventhslide::session::Session session(measurer);
     MemoryShowSetup setup;
     OpenLibrary library;
-    StackController stacks(session, setup, library);
+    seventhslide::app::AdvanceTimer advance(session);
+    StackController stacks(session, setup, advance, library);
     stacks.apply_settings();
 
     REQUIRE(stacks.addStack(QStringLiteral("Lobby")).isEmpty());

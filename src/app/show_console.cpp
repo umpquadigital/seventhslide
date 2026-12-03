@@ -48,7 +48,8 @@ ShowConsole::ShowConsole(QString id,
                                                 engine.resources().previews(),
                                                 id_, this))
     , destinations_(std::make_unique<DestinationsController>(engine.session(), this))
-    , stack_ctl_(std::make_unique<StackController>(engine.session(), engine.setup(), library, this))
+    , stack_ctl_(std::make_unique<StackController>(engine.session(), engine.setup(),
+                                                    engine.advance(), library, this))
     , output_settings_(std::make_unique<OutputSettingsController>(engine.session(), engine.setup(),
                                                                   library, this))
     , live_(std::make_unique<LiveController>(engine.session(), tabs.library, tabs.freeform,

@@ -221,6 +221,7 @@ add_library(seventhslide_core STATIC
     scene/text_metrics.cpp
     scene/theme_draft_preview.cpp
 
+    session/advance_clock.cpp
     session/player_controller.cpp
     session/session.cpp
     session/stack_runtime.cpp

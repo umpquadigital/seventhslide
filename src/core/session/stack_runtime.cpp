@@ -310,17 +310,21 @@ bool StackRuntime::media_play()
         return false;
     }
     playback_.is_playing = true;
-    if (media_player_ && media_player_->has_media()) {
+    if (media_ended()) {
         // Played to its end, it starts over, as a player's Play does.
-        if (media_player_->ended()) {
-            playback_.position_sec = 0.0;
-            media_player_->restart();
-        } else {
-            media_player_->play();
-        }
+        playback_.position_sec = 0.0;
+        media_player_->restart();
+    } else if (media_player_ && media_player_->has_media()) {
+        media_player_->play();
     }
     sync_playback();
     return true;
+}
+
+bool StackRuntime::media_ended() const
+{
+    return has_transport() && !playback_.empty() && media_player_ != nullptr
+        && media_player_->has_media() && media_player_->ended();
 }
 
 bool StackRuntime::media_pause()

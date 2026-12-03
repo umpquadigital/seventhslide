@@ -442,8 +442,9 @@ Each show is a `ShowEngine` worked through a `ShowConsole`:
 
 - `ShowEngine` (`show_engine.hpp`) owns the `session::Session` and what
   follows what is live on it: `PlaybackController`, `WebSources`,
-  `LiveSources`, the show's Audio Mixer strips (`MixerController`), and the
-  present pass to its output host. It needs no operator.
+  `LiveSources`, the show's Audio Mixer strips (`MixerController`), its
+  stacks' auto-advance (`AdvanceTimer`), and the present pass to its output
+  host. It needs no operator.
 - `ShowConsole` (`show_console.hpp`) is what QML binds a show's panels to:
   `live`, `stacks`, `rundown`, `themes`, `outputs`, `outputSettings`,
   `destinations`, `outputPreviews`, `mixer`, and the Controller's two
@@ -515,6 +516,15 @@ The console wires both in the same way (`wire_side`), and the items that
 draw a side take the view they draw.
 
 The take belongs to `StackController` (`show.stacks`).
+
+Auto-advance has one timing path. Core's `session::AdvanceClock` keeps when
+each advancing stack next steps, a slide's time counted from the end of its
+transition, on a clock its driver reads: tests run hours of it at once. The
+engine's `AdvanceTimer` wakes it at the soonest deadline. `StackController`
+tells the timer of new settings and of takes, and follows its steps. Each
+stack keeps the row of the open service it shows
+(`Session::service_item_index_on`), so stacks running through one service
+go on from their own rows.
 
 ### Library tabs and search
 
