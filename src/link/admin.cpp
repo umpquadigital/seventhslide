@@ -44,9 +44,23 @@ sync::Role role_of(const json& request)
 {
     const auto role = sync::role_from_name(lower(text(request, "role")));
     if (!role) {
-        throw Refused("A computer is an editor or a viewer.");
+        throw Refused("A computer is an editor, a viewer or a signage machine.");
     }
     return *role;
+}
+
+/// ``role`` in words: "an editor", "a viewer", "a signage machine".
+std::string a_role(sync::Role role)
+{
+    switch (role) {
+    case sync::Role::Editor:
+        return "an editor";
+    case sync::Role::Viewer:
+        return "a viewer";
+    case sync::Role::Signage:
+        return "a signage machine";
+    }
+    return "an editor";
 }
 
 crypto::SigningKey unlock(const sync::MemberLog& log, const json& request)
@@ -182,9 +196,18 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
         if (action == "role") {
             const auto& target = computer(list, request);
             const auto role = role_of(request);
+            if (!sync::role_may_change(target.role, role)) {
+                throw Refused(target.role == role
+                                  ? target.name + " is " + a_role(role) + " already."
+                                  : sync::holds_library(target.role)
+                                        ? "A computer that holds the library does not become a signage "
+                                          "machine. Invite the machine as one."
+                                        : target.name + " is a signage machine, which it stays.");
+            }
             // An editor always holds the admin key: only a viewer's is asked.
             std::optional<bool> holds;
-            if (const auto it = request.find("holds"); it != request.end() && role == sync::Role::Viewer) {
+            if (const auto it = request.find("holds");
+                it != request.end() && sync::may_hold_admin_key(role) && !sync::edits(role)) {
                 if (!it->is_boolean()) {
                     throw Refused("Say whether the computer is to hold the admin key.");
                 }
@@ -195,7 +218,7 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
             const bool new_role = target.role != role;
             const bool new_holds = holds && *holds != holds_after_role;
             if (!new_role && !new_holds) {
-                auto already = target.name + " is " + (role == sync::Role::Viewer ? "a viewer" : "an editor");
+                auto already = target.name + " is " + a_role(role);
                 if (holds) {
                     already += *holds ? " holding the admin key" : " without the admin key";
                 }
@@ -216,7 +239,10 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
             if (holds == request.end() || !holds->is_boolean()) {
                 throw Refused("Say whether the computer is to hold the admin key.");
             }
-            if (target.role != sync::Role::Viewer) {
+            if (!sync::may_hold_admin_key(target.role)) {
+                throw Refused(target.name + " is a signage machine, which holds no admin key.");
+            }
+            if (sync::edits(target.role)) {
                 throw Refused(target.name + " is an editor, which always holds the admin key.");
             }
             log.set_key_holder(target.machine, holds->get<bool>(), unlock(log, request));

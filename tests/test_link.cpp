@@ -16,6 +16,9 @@
 #include <seventhslide/link/outbox.hpp>
 #include <seventhslide/link/peer_shared.hpp>
 #include <seventhslide/link/tls.hpp>
+#include <seventhslide/signage/edition.hpp>
+#include <seventhslide/signage/send.hpp>
+#include <seventhslide/signage/program.hpp>
 #include <seventhslide/sync/housekeeping.hpp>
 #include <seventhslide/sync/identity.hpp>
 #include <seventhslide/sync/media_pieces.hpp>
@@ -24,6 +27,7 @@
 #include <seventhslide/sync/sync_engine.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 #include <seventhslide/util/read_file.hpp>
+#include <seventhslide/version.hpp>
 
 #include "link_test_helpers.hpp"
 #include "sync_test_helpers.hpp"
@@ -37,6 +41,7 @@
 #include <QHostAddress>
 #include <QLoggingCategory>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QSqlQuery>
 #include <QSslConfiguration>
 #include <QSslSocket>
@@ -150,18 +155,24 @@ struct RawPeer {
         return seventhslide::sync::seal(body, {{seventhslide::sync::k_signed_as_computer, &me.key},
                                                {seventhslide::sync::k_signed_as_invite, &*invite.secret}});
     }
+    /// ``app``: the SeventhSlide version it says it runs; none for one that
+    /// says none, as before protocol 13.
     void hello(const std::string& library, const std::string& invite = {}, nlohmann::json name = "Raw",
-               int version = seventhslide::link::k_protocol_version)
+               int version = seventhslide::link::k_protocol_version, const std::string& app = {})
     {
         nlohmann::json offered{{"library", library}};
         if (!invite.empty()) {
             offered["join"] = join_entry(library, invite);
         }
-        send({{"type", "hello"},
-              {"version", version},
-              {"machine", me.machine},
-              {"name", std::move(name)},
-              {"libraries", nlohmann::json::array({offered})}});
+        nlohmann::json hello{{"type", "hello"},
+                             {"version", version},
+                             {"machine", me.machine},
+                             {"name", std::move(name)},
+                             {"libraries", nlohmann::json::array({offered})}};
+        if (!app.empty()) {
+            hello["app"] = app;
+        }
+        send(hello);
     }
     /// Run everything for ``ms``, reading what arrives.
     void run(std::initializer_list<Computer*> computers, int ms = 400)
@@ -1649,6 +1660,190 @@ TEST_CASE("A viewer given the admin key gets it, and one told to stop is sent no
     CHECK(church.store.admin_keys().size() == 2);
 }
 
+TEST_CASE("A signage machine gets every member list entry, from any member, and nothing else",
+          "[link][signage]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    Computer sign{"sign", "Lobby screen"};
+    const auto founded = put_online(church);
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                 church.key(), church.port());
+    REQUIRE(settle({&church, &laptop}));
+    // What the others hold beside the list: a message, a snapshot.
+    (void)seventhslide::sync::LogBook(church.store, church.me, church.uid).post_message("Welcome");
+    REQUIRE(church.engine.snapshot());
+    church.link.library_changed(church.uid);
+    REQUIRE(settle({&church, &laptop}));
+
+    join_through(sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin),
+                 church.key(), church.port());
+    REQUIRE(settle({&church, &laptop, &sign}));
+    INFO(why(sign) << " / " << why(church));
+    REQUIRE(church.list().find("sign") != nullptr);
+    CHECK(church.list().find("sign")->role == Role::Signage);
+
+    // Every entry of the list, its own and the others'.
+    for (const auto& machine : church.store.machines(Numbered::Members)) {
+        INFO(machine);
+        CHECK(sign.store.sequences(Numbered::Members, machine)
+              == church.store.sequences(Numbered::Members, machine));
+    }
+    // Nothing else.
+    CHECK(sign.store.machines(Numbered::Changes).empty());
+    CHECK(sign.store.machines(Numbered::Log).empty());
+    CHECK(sign.store.snapshots().empty());
+    CHECK(sign.store.admin_keys().empty());
+    CHECK_FALSE(sign.has_file("images/ab12.png"));
+    CHECK(church.store.machines(Numbered::Log) == std::vector<std::string>{"church"});
+
+    // Kept current from then on: a member's new entry reaches it.
+    laptop.members().rename("Office laptop");
+    laptop.link.library_changed(church.uid);
+    REQUIRE(settle({&church, &laptop, &sign}));
+    CHECK(sign.list().find("laptop")->name == "Office laptop");
+    // An editor waits on nothing of it to call its own edits sent.
+    for (auto* peer : church.link.peers()) {
+        CHECK_FALSE(peer->lacks_own(church.uid));
+    }
+}
+
+TEST_CASE("A signage machine is told of its updates by an editor of its library alone", "[link][signage]")
+{
+    using seventhslide::update::UpdateHours;
+    using seventhslide::update::UpdateSettings;
+    Computer church{"church", "Church PC"};
+    Computer lounge{"lounge", "Lounge"};
+    Computer sign{"sign", "Lobby screen"};
+    const auto founded = put_online(church);
+    join_through(lounge, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(),
+                 church.port());
+    join_through(sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(settle({&church, &lounge, &sign}));
+    lounge.link.connect_to("127.0.0.1", sign.port(), sign.key());
+    REQUIRE(settle({&church, &lounge, &sign}));
+    std::vector<UpdateSettings> taken;
+    int checks = 0;
+    QObject::connect(&sign.link, &Link::update_settings_set, &sign.link,
+                     [&](const std::string& library, const UpdateSettings& settings) {
+                         CHECK(library == church.uid);
+                         taken.push_back(settings);
+                     });
+    QObject::connect(&sign.link, &Link::update_check_asked, &sign.link, [&](const std::string& library) {
+        CHECK(library == church.uid);
+        ++checks;
+    });
+    int elsewhere = 0;
+    QObject::connect(&church.link, &Link::update_settings_set, &church.link, [&] { ++elsewhere; });
+    QObject::connect(&church.link, &Link::update_check_asked, &church.link, [&] { ++elsewhere; });
+    const auto say = [&](Computer& from, const Computer& to, const UpdateSettings& settings) {
+        for (auto* peer : from.link.peers()) {
+            if (peer->ready() && peer->machine_in(church.uid) == to.me.machine) {
+                peer->send_update_settings(church.uid, settings);
+                peer->send_check_updates(church.uid);
+                return true;
+            }
+        }
+        return false;
+    };
+    // A viewer's, and what is said to a computer that is no machine: dropped.
+    REQUIRE(say(lounge, sign, {false, UpdateHours{60, 120}}));
+    REQUIRE(say(sign, church, {false, UpdateHours{60, 120}}));
+    REQUIRE(settle({&church, &lounge, &sign}));
+    REQUIRE(say(church, sign, {true, UpdateHours{120, 180}}));
+    REQUIRE(say(church, sign, {false, std::nullopt}));
+    REQUIRE(seventhslide::test::wait_until([&] { return checks == 2; }, 5000));
+    REQUIRE(taken.size() == 2);
+    CHECK(taken[0] == UpdateSettings{true, UpdateHours{120, 180}});
+    CHECK(taken[1] == UpdateSettings{false, std::nullopt});
+    CHECK(elsewhere == 0);
+}
+
+TEST_CASE("A signage machine is not sent the library, even when it asks, nor asked for its files",
+          "[link][signage]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    (void)seventhslide::sync::LogBook(church.store, church.me, church.uid).post_message("Welcome");
+    REQUIRE(church.engine.snapshot());
+    church.link.library_changed(church.uid);
+    const auto snapshot = church.store.snapshots().back();
+    const auto fingerprint = founded.admin.public_key().fingerprint();
+
+    RawPeer raw("sign");
+    REQUIRE(raw.connect_to(church.port()));
+    raw.hello(church.uid, church.members().invite(Role::Signage, k_expires, founded.admin));
+    REQUIRE(raw.run_until("have"));
+    // What the church says it has: its list alone.
+    const auto* have = raw.first("have");
+    CHECK_FALSE(have->at("members").empty());
+    CHECK(have->at("changes").empty());
+    CHECK(have->at("log").empty());
+    CHECK(have->at("snapshots").empty());
+    CHECK(have->at("admin_keys").empty());
+
+    // It says it has files of its own; the church asks for none of them.
+    raw.send({{"type", "have"},
+              {"library", church.uid},
+              {"members", {{"sign", 1}}},
+              {"log", {{"sign", 1}}},
+              {"admin_keys", nlohmann::json::array()},
+              {"changes", {{"sign", 3}}},
+              {"snapshots", nlohmann::json::array({nlohmann::json::array({"sign", 9})})}});
+    // And asks for the rest all the same.
+    const auto one = [](const std::string& machine, std::int64_t n) {
+        return nlohmann::json::array({nlohmann::json::array({machine, n})});
+    };
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"members", one("church", 1)},
+              {"log", one("church", 1)},
+              {"admin_keys", nlohmann::json::array({fingerprint})},
+              {"changes", one("church", 1)},
+              {"snapshots", one(snapshot.machine, snapshot.files)},
+              {"media", nlohmann::json::array({{{"path", "images/ab12.png"}, {"offset", 0}}})}});
+    REQUIRE(raw.run_until("member"));
+    raw.run({&church}, 600);
+    for (const auto* type : {"log", "admin_key", "change", "snapshot", "media", "piece"}) {
+        INFO(type);
+        CHECK(raw.first(type) == nullptr);
+    }
+    for (const auto& m : raw.got) {
+        if (m.value("type", "") != "want") {
+            continue;
+        }
+        INFO(m.dump());
+        for (const auto* field : {"log", "admin_keys", "changes", "snapshots", "parts", "media"}) {
+            CHECK((!m.contains(field) || m.at(field).empty()));
+        }
+    }
+    CHECK(church.store.machines(Numbered::Changes) == std::vector<std::string>{"church"});
+}
+
+TEST_CASE("Two signage machines never connect", "[link][signage]")
+{
+    Computer church{"church", "Church PC"};
+    Computer lobby{"lobby", "Lobby screen"};
+    Computer hall{"hall", "Hall screen"};
+    const auto founded = put_online(church);
+    for (auto* sign : {&lobby, &hall}) {
+        join_through(*sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin),
+                     church.key(), church.port());
+        REQUIRE(settle({&church, &lobby, &hall}));
+    }
+    REQUIRE(lobby.list().find("hall") != nullptr);
+    lobby.closed.clear();
+    hall.closed.clear();
+
+    lobby.link.connect_to("127.0.0.1", hall.port(), hall.key());
+    REQUIRE(settle({&church, &lobby, &hall}));
+    CHECK(std::ranges::none_of(lobby.link.peers(), [&](const auto* p) { return p->key() == hall.key(); }));
+    CHECK(std::ranges::none_of(hall.link.peers(), [&](const auto* p) { return p->key() == lobby.key(); }));
+    REQUIRE_FALSE(hall.closed.empty());
+    CHECK_THAT(hall.closed.back().toStdString(), ContainsSubstring("shares no library"));
+}
+
 TEST_CASE("A join entry gets in only the computer it adds, and a stranger hears no name", "[link]")
 {
     Computer church{"church", "Church PC"};
@@ -2897,24 +3092,81 @@ TEST_CASE("A computer that sends a file too large is said once, whatever size it
     CHECK(logged.count({"Raw sent", "snapshot/raw/1000"}) == 1);
 }
 
-TEST_CASE("A computer that speaks another protocol is refused, saying which to update",
+TEST_CASE("A computer that speaks another protocol is refused, saying which to update, once each "
+          "knows what the other runs",
           "[link][hardening]")
 {
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
+    std::vector<std::string> heard;
+    std::vector<std::string> asked;
+    QObject::connect(&church.link, &Link::opening_read,
+                     [&](seventhslide::link::Peer* peer) { heard.push_back(peer->app()); });
+    QObject::connect(&church.link, &Link::update_asked,
+                     [&](seventhslide::link::Peer*, const std::string& version) { asked.push_back(version); });
     constexpr int here = seventhslide::link::k_protocol_version;
-    for (const int version : {here - 1, here + 1}) {
-        INFO("protocol " << version);
+
+    SECTION("a later one, which says what it runs and to update")
+    {
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
-        raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), "Raw",
-                  version);
-        raw.run({&church});
+        raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), "Raw", here + 1,
+                  "9.0.0");
+        raw.send({{"type", "update_now"}, {"version", "9.0.0"}});
+        REQUIRE(seventhslide::test::wait_until([&] { return !church.closed.empty(); }, 5000));
+        // What it sent before the close may still be on its way.
+        REQUIRE(seventhslide::test::wait_until(
+            [&] {
+                raw.read();
+                return raw.first("hello") != nullptr;
+            },
+            5000));
         CHECK(raw.first("have") == nullptr);
-        REQUIRE_FALSE(church.closed.empty());
-        CHECK_THAT(church.closed.back().toStdString(),
-                   ContainsSubstring(version < here ? "an earlier SeventhSlide" : "a newer SeventhSlide"));
+        CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("a newer SeventhSlide (9.0.0)"));
+        CHECK(heard == std::vector<std::string>{"9.0.0"});
+        CHECK(asked == std::vector<std::string>{"9.0.0"});
+        // It heard what this one runs, before the close.
+        const auto* hello = raw.first("hello");
+        REQUIRE(hello != nullptr);
+        CHECK(hello->value("app", "") == seventhslide::version_string());
     }
+    SECTION("an earlier one, which says nothing more: closed in a moment")
+    {
+        RawPeer raw("raw");
+        REQUIRE(raw.connect_to(church.port()));
+        raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), "Raw", here - 1);
+        REQUIRE(seventhslide::test::wait_until([&] { return !church.closed.empty(); },
+                                               seventhslide::link::k_opening_grace_ms + 3000));
+        raw.read();
+        CHECK(raw.first("have") == nullptr);
+        CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("an earlier SeventhSlide"));
+        CHECK(heard == std::vector<std::string>{""});
+        CHECK(asked.empty());
+    }
+}
+
+TEST_CASE("Each computer says what it runs, and may be told to update", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    church.link.shared().update_now = [](const seventhslide::link::Peer&) {
+        return std::optional<std::string>("9.1.0");
+    };
+    std::vector<std::string> asked;
+    QObject::connect(&laptop.link, &Link::update_asked,
+                     [&](seventhslide::link::Peer*, const std::string& version) { asked.push_back(version); });
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(laptop.link.peers().size() == 1);
+    REQUIRE(church.link.peers().size() == 1);
+    CHECK(laptop.link.peers().front()->app() == seventhslide::version_string());
+    CHECK(church.link.peers().front()->app() == seventhslide::version_string());
+    CHECK(asked == std::vector<std::string>{"9.1.0"});
+    CHECK(laptop.link.peers().front()->update_now() == "9.1.0");
+    // The same protocol: it syncs all the same.
+    CHECK(laptop.store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1});
 }
 
 TEST_CASE("A computer not yet let in holds little open, and learns nothing", "[link][hardening]")
@@ -5216,6 +5468,101 @@ TEST_CASE("Of two snapshots holding as many change files, each computer fetches 
     const auto at_laptop = laptop.store.snapshots();
     CHECK(std::ranges::find(at_church, seventhslide::sync::SnapshotName{"laptop", 5}) != at_church.end());
     CHECK(at_laptop == std::vector<seventhslide::sync::SnapshotName>{{"laptop", 5}});
+}
+
+TEST_CASE("A computer serves a signage machine what it offers it alone, and only while it is what it offers",
+          "[link][signage]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    church.put_file("images/ab12.png", "lilies");
+    church.put_file("images/other.png", "not the program's");
+
+    // A signage machine, joining by its invite.
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    raw.hello(church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), "Lobby screen");
+    seventhslide::link::Peer* peer = nullptr;
+    REQUIRE(seventhslide::test::wait_until(
+        [&] {
+            for (auto* each : church.link.peers()) {
+                if (each->ready() && each->machine() == "raw") {
+                    peer = each;
+                }
+            }
+            return peer != nullptr;
+        },
+        5000));
+
+    // A program of one picture, sent it.
+    seventhslide::signage::EditionContent content;
+    content.program = seventhslide::signage::new_program("Lobby", "UTC");
+    content.program.uid = "0123456789abcdef0123456789abcdef";
+    seventhslide::model::SignageEntry picture;
+    picture.uid = "fedcba9876543210fedcba9876543210";
+    picture.item_type = "image";
+    picture.data = {{"filename", "ab12.png"}};
+    content.program.entries = {picture};
+    const auto edition = std::make_shared<const seventhslide::signage::Edition>(seventhslide::signage::make_edition(
+        content, church.uid, "raw", seventhslide::signage::digests_in(church.media, {})));
+    REQUIRE(edition->index.files.size() == 1);
+    // As the library keeps it: a Send sealed by the church, with the files
+    // the church has of it as it names them.
+    const auto sent = [&](const std::shared_ptr<const seventhslide::signage::Edition>& e,
+                          std::set<std::string> files) {
+        auto out = std::make_shared<seventhslide::link::SentSend>();
+        const seventhslide::signage::Send send{seventhslide::signage::new_send_uid(),
+                                               church.uid,
+                                               "raw",
+                                               e->index.program,
+                                               e->hash,
+                                               seventhslide::signage::send_time_now(),
+                                               church.me.machine};
+        out->send = seventhslide::signage::unseal_send(seventhslide::signage::seal_send(send, church.me.key));
+        out->edition = e;
+        out->files = std::move(files);
+        return out;
+    };
+    peer->offer_send(church.uid, sent(edition, {"images/ab12.png"}));
+    REQUIRE(raw.run_until("signage_send"));
+    const auto offered = raw.first("signage_send");
+    CHECK(seventhslide::signage::unseal_send(offered->value("send", std::string())).send.edition == edition->hash);
+    CHECK(offered->contains("index"));
+
+    // Its parts and files are served; another file of the library is not.
+    const auto& part = edition->index.parts.front().sha256;
+    raw.send({{"type", "signage_want"},
+              {"library", church.uid},
+              {"edition", edition->hash},
+              {"parts", {part, part}},
+              {"media", {{{"path", "images/other.png"}, {"offset", 0}}}}});
+    REQUIRE(raw.run_until("edition_part"));
+    REQUIRE(raw.run_until("missing"));
+    CHECK(raw.first("missing")->value("path", std::string()) == "images/other.png");
+    const auto parts =
+        std::ranges::count_if(raw.got, [](const auto& m) { return m.value("type", "") == "edition_part"; });
+    CHECK(parts == 1);  // asked twice, sent once
+
+    // Another offered in its place: the first is gone.
+    auto next_content = content;
+    next_content.program.name = "Front lobby";
+    const auto next = std::make_shared<const seventhslide::signage::Edition>(seventhslide::signage::make_edition(
+        next_content, church.uid, "raw", seventhslide::signage::digests_in(church.media, {})));
+    // The church has the picture no more as the edition names it.
+    peer->offer_send(church.uid, sent(next, {}));
+    raw.send({{"type", "signage_want"}, {"library", church.uid}, {"edition", edition->hash}, {"parts", {part}}});
+    REQUIRE(raw.run_until("signage_gone"));
+    CHECK(raw.first("signage_gone")->value("edition", std::string()) == edition->hash);
+    // A file of it the church has not got as it names it: another computer
+    // may have.
+    raw.got.clear();
+    raw.send({{"type", "signage_want"},
+              {"library", church.uid},
+              {"edition", next->hash},
+              {"parts", nlohmann::json::array()},
+              {"media", {{{"path", "images/ab12.png"}, {"offset", 0}}}}});
+    REQUIRE(raw.run_until("missing"));
+    CHECK(raw.first("missing")->value("path", std::string()) == "images/ab12.png");
 }
 
 TEST_CASE("A founding that comes before this computer's own join entry waits for it", "[link][hardening]")

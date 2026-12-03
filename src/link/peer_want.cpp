@@ -147,6 +147,18 @@ bool Peer::told(const std::string& library) const
     return st != state_.end() && allowed_.contains(library) && st->second.their_have.has_value();
 }
 
+bool Peer::holds_both(const std::string& library) const
+{
+    const auto* lib = this->library(library);
+    if (lib == nullptr || !allowed_.contains(library)) {
+        return false;
+    }
+    // Known to hold it, both: a role not known yet is not taken for one.
+    const auto there = role_there(*lib);
+    const auto here = role_here(*lib);
+    return there && here && sync::holds_library(*there) && sync::holds_library(*here);
+}
+
 bool Peer::coming(const std::string& uid)
 {
     const auto it = state_.find(uid);
@@ -157,6 +169,10 @@ bool Peer::coming(const std::string& uid)
     const auto& st = it->second;
     if (!st.requested.empty() || !st.pending.empty() || !st.waiting.empty() || !st.storing.empty()) {
         return true;
+    }
+    // The member list alone moves: asked for as soon as it is said to be had.
+    if (list_only(*lib)) {
+        return false;
     }
     // Owed by a file stored without it, unless they have said they have not got it.
     if (const auto owed = shared_.owed_media.find(uid); owed != shared_.owed_media.end()) {
@@ -263,7 +279,8 @@ bool Peer::lacks_own(const std::string& uid)
             changes_there = std::max(changes_there, n->second);
         }
     }
-    const bool changes_behind = !own_changes.empty() && own_changes.back() > changes_there;
+    // A signage machine is sent the member list alone, and sends nothing else.
+    const bool changes_behind = !list_only(*lib) && !own_changes.empty() && own_changes.back() > changes_there;
     if (!members_behind && !changes_behind) {
         return false;
     }
@@ -291,6 +308,8 @@ void Peer::fetch_more(const std::string& uid)
     contained([&] {
         if (ready_ && !closed_ && !failing_ && allowed_.contains(uid)) {
             want_more(uid);
+            // A file of an edition may be free to begin on now.
+            ask_edition_files(uid);
         }
     });
 }
@@ -336,6 +355,17 @@ json Peer::have(const SyncedLibrary& lib) const
     for (const auto& name : lib.store->snapshots()) {
         snapshots.push_back({name.machine, name.files});
     }
+    // Where either end is a signage machine, the member list alone.
+    if (list_only(lib)) {
+        return {{"type", "have"},
+                {"library", lib.uid},
+                {"members", last_of(sync::Numbered::Members)},
+                {"log", json::object()},
+                {"changes", json::object()},
+                {"dropped", json::object()},
+                {"snapshots", json::array()},
+                {"admin_keys", json::array()}};
+    }
     json dropped = json::object();
     for (const auto& machine : lib.store->machines(sync::Numbered::Changes)) {
         if (const auto through = lib.store->dropped_through(machine); through > 0) {
@@ -361,12 +391,13 @@ bool Peer::wants_admin_keys(const SyncedLibrary& lib)
     // On the list, the list says, as it may say so after this computer joined.
     const auto list = members(lib);
     if (const auto* me = list.find(lib.machine)) {
-        return me->role != sync::Role::Viewer || me->holds_admin_key;
+        return me->has_admin_key();
     }
+    // Joining as an editor, which holds one from the start.
     for (const auto& j : joining_) {
         if (j.library == lib.uid) {
             try {
-                return sync::join_entry_invite(j.entry).invite.role != sync::Role::Viewer;
+                return sync::edits(sync::join_entry_invite(j.entry).invite.role);
             } catch (const std::exception&) {
                 return false;
             }
@@ -462,7 +493,11 @@ void Peer::want_more(const std::string& uid)
             }
         }
     };
-    numbered(sync::Numbered::Log, "log", "log");
+    // Where either end is a signage machine, the member list alone.
+    const bool members_only = list_only(*lib);
+    if (!members_only) {
+        numbered(sync::Numbered::Log, "log", "log");
+    }
     // Only what is new: what is on its way is not asked for again.
     const auto asked_more = [&] { return st.requested.size() > asked_before; };
     if (log_only) {
@@ -472,6 +507,12 @@ void Peer::want_more(const std::string& uid)
         return;
     }
     numbered(sync::Numbered::Members, "members", "member");
+    if (members_only) {
+        if (asked_more()) {
+            send(want);
+        }
+        return;
+    }
     if (wants_admin_keys(*lib)) {
         const auto mine = lib->store->admin_keys();
         int keys = 0;
@@ -547,8 +588,9 @@ std::optional<sync::SnapshotName> Peer::newest_snapshot(const SyncedLibrary& lib
 void Peer::want_media(const std::string& uid)
 {
     const auto st = state_.find(uid);
-    if (!ready_ || closed_ || halted() || !allowed_.contains(uid) || library(uid) == nullptr || st == state_.end()
-        || !st->second.their_have) {
+    const auto* lib = library(uid);
+    if (!ready_ || closed_ || halted() || !allowed_.contains(uid) || lib == nullptr || st == state_.end()
+        || !st->second.their_have || list_only(*lib)) {
         return;
     }
     json want{{"type", "want"}, {"library", uid}, {"parts", json::array()}, {"media", json::array()}};
@@ -675,9 +717,11 @@ void Peer::serve(const SyncedLibrary& lib, const json& want)
             take(entry[0].get<std::string>(), entry[1].get<std::int64_t>());
         }
     };
-    numbered("log", [&](std::string machine, std::int64_t n) {
-        outbox_.entry(lib.uid, Entry::Log, std::move(machine), n);
-    });
+    if (!list_only(lib)) {
+        numbered("log", [&](std::string machine, std::int64_t n) {
+            outbox_.entry(lib.uid, Entry::Log, std::move(machine), n);
+        });
+    }
     if (halted()) {
         // The rest was asked before the pause was heard: let go of there,
         // once it is.
@@ -687,6 +731,12 @@ void Peer::serve(const SyncedLibrary& lib, const json& want)
     numbered("members", [&](std::string machine, std::int64_t n) {
         outbox_.entry(lib.uid, Entry::Member, std::move(machine), n);
     });
+    if (list_only(lib)) {
+        // Where either end is a signage machine, the member list alone: no
+        // more was said to be had, nor is asked for by one that keeps to it.
+        outbox_.pump();
+        return;
+    }
     const bool admin_keys = may_hold_admin_key(lib);
     for (const auto& fp : list_of(want, "admin_keys")) {
         if (!fp.is_string()) {
@@ -764,6 +814,10 @@ void Peer::take_missing(const SyncedLibrary& lib, const json& m)
     }
     auto& st = state_[lib.uid];
     std::string name;
+    if (kind == "media" && edition_file_asked(lib.uid, media_path_of(m))) {
+        edition_file_missing(lib.uid, media_path_of(m));
+        return;
+    }
     if (kind == "media") {
         const auto path = media_path_of(m);
         name = item("media", path);

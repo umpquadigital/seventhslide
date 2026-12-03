@@ -483,7 +483,7 @@ TEST_CASE("A library's work, from the forms, reaches the computers", "[server][c
     // Holding the key: everything the Sync page offers.
     auto of_library = model.library_actions(now, uid);
     CHECK(labels_of(of_library)
-          == std::vector<std::string>{"Invite an Editor…", "Invite a Viewer…", "Size Limit…",
+          == std::vector<std::string>{"Invite an Editor…", "Invite a Viewer…", "Invite a Signage Machine…", "Size Limit…",
                                       "Change Password…", "Forgotten Password…", "New Recovery Code…", "Stop Syncing…"});
 
     // An invite: refused without the password, and a code with it.

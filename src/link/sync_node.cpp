@@ -3,13 +3,18 @@
 #include "seventhslide/link/off_thread.hpp"
 #include "seventhslide/link/peer.hpp"
 #include "seventhslide/library/library.hpp"
+#include "seventhslide/model/signage_machine.hpp"
+#include "seventhslide/sync/envelope.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
 #include "seventhslide/sync/shared_log.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 #include "seventhslide/util/atomic_file.hpp"
+#include "seventhslide/util/error_text.hpp"
 #include "seventhslide/util/read_file.hpp"
+#include "seventhslide/version.hpp"
 
+#include <QDateTime>
 #include <QLoggingCategory>
 #include <QNetworkInterface>
 #include <QRegularExpression>
@@ -33,6 +38,10 @@ using nlohmann::json;
 
 constexpr std::string_view k_addresses_filename = "sync_addresses.json";
 constexpr std::string_view k_heard_filename = "sync_heard.json";
+constexpr std::string_view k_status_filename = "signage_status.json";
+/// How far ahead of the last one used the numbers of statuses are kept as
+/// used, so the file is written at most so often.
+constexpr std::int64_t k_status_numbers_kept = 60'000;
 
 QString q(const std::string& s)
 {
@@ -146,6 +155,16 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
       turns_(std::make_shared<SyncTurns>(options_.syncs_at_once))
 {
     log_pool_.setMaxThreadCount(1);
+    if (!options_.signage) {
+        auto_sender_ = std::make_unique<AutoSender>(*this, options_.auto_send);
+        connect(this, &SyncNode::sends_changed, auto_sender_.get(), &AutoSender::changed);
+    }
+    if (options_.signage && !options_.editions.empty()) {
+        editions_in_ = std::make_unique<EditionsIn>(options_.editions);
+        connect(editions_in_.get(), &EditionsIn::arrived, this, &SyncNode::edition_arrived);
+        connect(editions_in_.get(), &EditionsIn::stopped, this, &SyncNode::stop_asked);
+        connect(editions_in_.get(), &EditionsIn::progressed, this, &SyncNode::changed);
+    }
     link_->set_upload_cap(upload_cap_bytes(options_.upload_cap_kbit));
     link_->set_share_address(options_.share_address);
     // Without a port it may use, a host that cannot go on says so itself
@@ -172,6 +191,10 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
         if (auto* lib = library(uid)) {
             lib->media_arrived(path);
         }
+        // A program may have waited for it to be sent.
+        if (auto_sender_) {
+            auto_sender_->changed(uid);
+        }
         emit changed();
     });
     connect(link_.get(), &Link::progress, this,
@@ -185,9 +208,58 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
         qCInfo(lc_node).noquote()
             << QStringLiteral("%1 connected, for %2 library(ies)").arg(q(peer->name())).arg(peer->libraries().size());
         heard(*peer);
+        follow_editions(*peer);
+        // What is heard of each machine of a library both hold, passed on.
+        for (const auto& [uid, machines] : found_) {
+            pass_on_statuses(*peer, uid);
+        }
+        connect(peer, &Peer::library_shared, this, [this, peer](const std::string& uid) {
+            if (const auto* lib = library(uid)) {
+                std::set<std::string> machines;
+                for (const auto& [machine, sent] : lib->sends()) {
+                    machines.insert(machine);
+                }
+                offer_sends(*peer, uid, machines);
+                pass_on_statuses(*peer, uid);
+            }
+        });
         emit changed();
     });
+    connect(link_.get(), &Link::signage_status, this,
+            [this](Peer* peer, const std::string& uid, const SignageStatus& status, bool direct) {
+                machine_heard(*peer, uid, status, direct);
+            });
+    connect(link_.get(), &Link::opening_read, this, [this](Peer* peer) {
+        if (peer->other_protocol()) {
+            hear_other_protocol(*peer);
+        }
+    });
+    link_->shared().update_now = [this](const Peer& peer) -> std::optional<std::string> {
+        const auto to = peer.key() ? tell_to_update_.find(peer.key()->fingerprint()) : tell_to_update_.end();
+        if (to == tell_to_update_.end()) {
+            return std::nullopt;
+        }
+        to->second = &peer;
+        return std::string(version_string());
+    };
     connect(link_.get(), &Link::peer_closed, this, [this](Peer* peer, const QString& why) {
+        if (auto_sender_) {
+            auto_sender_->connections_changed();
+        }
+        // Connected here no more: what was heard of it stays.
+        for (auto& [uid, machines] : found_) {
+            bool gone = false;
+            for (auto& [machine, found] : machines) {
+                if (found.over == peer) {
+                    found.over = nullptr;
+                    found.machine.connected = false;
+                    gone = true;
+                }
+            }
+            if (gone) {
+                emit machines_changed(uid);
+            }
+        }
         if (peer->ready()) {
             heard(*peer);
             qCInfo(lc_node).noquote() << QStringLiteral("%1 disconnected: %2").arg(q(peer->name()), why);
@@ -390,11 +462,385 @@ void SyncNode::set_computer_picture(sync::Picture picture)
     }
 }
 
+void SyncNode::set_signage_status(std::function<std::optional<nlohmann::json>(const std::string& library)> status)
+{
+    // Sealed once each time it changes, numbered after the one before (and
+    // after any said before this computer started, by its clock), so every
+    // computer passing it on knows the newest.
+    link_->shared().signage_status = [this, status = std::move(status)](const std::string& uid)
+        -> std::optional<std::string> {
+        auto now = status(uid);
+        const auto* lib = library(uid);
+        if (!now || lib == nullptr) {
+            return std::nullopt;
+        }
+        auto& told = told_status_[uid];
+        if (told.sealed.empty() || told.status != *now || told.machine != lib->machine()) {
+            told.status = std::move(*now);
+            told.n = next_status_number();
+            told.at = QDateTime::currentMSecsSinceEpoch();
+            told.machine = lib->machine();
+            told.sealed = sync::seal({{"library", uid},
+                                      {"machine", told.machine},
+                                      {"n", told.n},
+                                      {"at", told.at},
+                                      {"status", told.status}},
+                                     {{sync::k_signed_as_computer, &identity().key}});
+        }
+        return told.sealed;
+    };
+    link_->share_signage_status();
+}
+
+std::int64_t SyncNode::next_status_number()
+{
+    const auto file = options_.data / k_status_filename;
+    if (status_from_ == 0) {
+        const auto text = util::read_file(file);
+        const auto j = text ? json::parse(*text, nullptr, /*allow_exceptions=*/false) : json();
+        const auto n = j.is_object() ? j.find("n") : j.end();
+        status_from_ = n != j.end() && n->is_number_integer() ? n->get<std::int64_t>() : 1;
+        status_kept_ = status_from_ - 1;
+    }
+    const auto n = std::max<std::int64_t>(QDateTime::currentMSecsSinceEpoch(), status_from_);
+    status_from_ = n + 1;
+    if (n > status_kept_) {
+        status_kept_ = n + k_status_numbers_kept;
+        if (!util::write_file_atomically(file, json{{"n", status_kept_ + 1}}.dump())) {
+            qCWarning(lc_node).noquote() << "The number of its status could not be kept in" << q(file.string());
+        }
+    }
+    return n;
+}
+
+void SyncNode::pass_on_statuses(Peer& peer, const std::string& uid)
+{
+    if (const auto it = found_.find(uid); it != found_.end()) {
+        for (const auto& [machine, found] : it->second) {
+            if (!found.status.sealed.empty()) {
+                peer.pass_on_status(uid, found.status);
+            }
+        }
+    }
+}
+
+void SyncNode::signage_status_changed()
+{
+    link_->share_signage_status();
+}
+
+std::map<std::string, SyncNode::FoundMachine> SyncNode::found_machines(const std::string& uid) const
+{
+    std::map<std::string, FoundMachine> out;
+    if (const auto it = found_.find(uid); it != found_.end()) {
+        for (const auto& [machine, found] : it->second) {
+            out.emplace(machine, found.machine);
+        }
+    }
+    return out;
+}
+
+void SyncNode::machine_heard(Peer& peer, const std::string& uid, const SignageStatus& status, bool direct)
+{
+    auto* lib = library(uid);
+    if (lib == nullptr) {
+        return;
+    }
+    const auto now = sync::now_utc();
+    auto& found = found_[uid][status.machine];
+    if (found.status.n > status.n || (found.status.n == status.n && (!direct || found.over == &peer))) {
+        return;  // an older one, or this one again
+    }
+    const bool news = found.status.n != status.n;
+    found.status = status;
+    if (direct) {
+        found.over = &peer;
+        if (peer.key()) {
+            tell_to_update_.erase(peer.key()->fingerprint());
+        }
+    }
+    found.machine = {status.machine, status.status, now, direct ? std::string() : peer.name(), found.over != nullptr,
+                     false};
+    // What it has, written by a computer that edits the library: one whose
+    // writes count.
+    if (news) {
+        try {
+            const auto list = sync::read_members(lib->store(), uid);
+            if (const auto* me = list.find(lib->machine()); me != nullptr && !me->removed && sync::edits(me->role)) {
+                lib->record_machine(model::SignageMachine::from_status(status.machine, status.status, now));
+            }
+        } catch (const std::exception& ex) {
+            qCWarning(lc_node).noquote() << "What a signage machine has was not kept:" << ex.what();
+        }
+        // Passed on to the others connected that hold the library.
+        for (auto* other : link_->peers()) {
+            if (other != &peer) {
+                other->pass_on_status(uid, status);
+            }
+        }
+    }
+    emit machines_changed(uid);
+    // Its newest Send, should the library have one now it had not then.
+    if (direct) {
+        offer_sends(peer, uid, {status.machine});
+    }
+    emit changed();
+}
+
+void SyncNode::hear_other_protocol(const Peer& peer)
+{
+    if (!peer.key() || peer.app().empty()) {
+        return;
+    }
+    // Told in this opening: it is the one telling.
+    if (const auto told = tell_to_update_.find(peer.key()->fingerprint());
+        told != tell_to_update_.end() && told->second == &peer && reach_->close_by(peer)) {
+        tell_to_update_.erase(told);
+    }
+    for (const auto& [uid, held] : held_) {
+        bool news = false;
+        try {
+            const auto list = sync::read_members(held.sync->store(), uid);
+            for (const auto* m : list.on_list(*peer.key())) {
+                if (sync::holds_library(m->role)) {
+                    continue;
+                }
+                auto& found = found_[uid][m->machine];
+                found.over = nullptr;
+                found.machine = {m->machine, {{"app", peer.app()}}, sync::now_utc(), {}, false, true};
+                news = true;
+            }
+        } catch (const std::exception& ex) {
+            qCDebug(lc_node).noquote() << "The library's member list could not be read:" << ex.what();
+        }
+        if (news) {
+            emit machines_changed(uid);
+        }
+    }
+}
+
+std::string SyncNode::why_not_machine(const std::string& uid, const std::string& machine) const
+{
+    auto* lib = library(uid);
+    if (lib == nullptr) {
+        return "This library is not synced on this computer.";
+    }
+    try {
+        const auto list = sync::read_members(lib->store(), uid);
+        const auto* me = list.find(lib->machine());
+        if (me == nullptr || me->removed || !sync::edits(me->role)) {
+            return "Only an editor of the library may set up its signage machines.";
+        }
+        const auto* to = list.find(machine);
+        if (to == nullptr || to->removed || sync::holds_library(to->role)) {
+            return "That is not a signage machine of the library.";
+        }
+    } catch (const std::exception& ex) {
+        return "The library's member list could not be read: " + util::message_for_people(ex);
+    }
+    return {};
+}
+
+Peer* SyncNode::machine_peer(const std::string& uid, const std::string& machine) const
+{
+    for (auto* peer : link_->peers()) {
+        if (peer->ready() && !peer->is_closed() && peer->libraries().contains(uid)
+            && peer->machine_in(uid) == machine) {
+            return peer;
+        }
+    }
+    return nullptr;
+}
+
+std::string SyncNode::update_machine(const std::string& uid, const std::string& machine, const std::string& version)
+{
+    if (auto why = why_not_machine(uid, machine); !why.empty()) {
+        return why;
+    }
+    if (auto* peer = machine_peer(uid, machine)) {
+        if (!reach_->close_by(*peer)) {
+            return "A signage machine takes Update Now only from a computer on its own network.";
+        }
+        peer->send_update_now(version.empty() ? std::string(version_string()) : version);
+        return {};
+    }
+    const auto found = found_.find(uid);
+    if (found == found_.end() || !found->second.contains(machine)
+        || !found->second.at(machine).machine.other_protocol) {
+        return "That machine is not connected to this computer.";
+    }
+    try {
+        const auto list = sync::read_members(library(uid)->store(), uid);
+        if (const auto* to = list.find(machine)) {
+            tell_to_update_.insert_or_assign(to->key.fingerprint(), nullptr);
+        }
+    } catch (const std::exception& ex) {
+        return "The library's member list could not be read: " + util::message_for_people(ex);
+    }
+    reach_->check();
+    return {};
+}
+
+std::string SyncNode::set_update_settings(const std::string& uid, const std::string& machine,
+                                          const update::UpdateSettings& settings)
+{
+    if (auto why = why_not_machine(uid, machine); !why.empty()) {
+        return why;
+    }
+    auto* peer = machine_peer(uid, machine);
+    if (peer == nullptr) {
+        return "That machine is not connected to this computer.";
+    }
+    peer->send_update_settings(uid, settings);
+    return {};
+}
+
+std::string SyncNode::check_machine_updates(const std::string& uid, const std::string& machine)
+{
+    if (auto why = why_not_machine(uid, machine); !why.empty()) {
+        return why;
+    }
+    auto* peer = machine_peer(uid, machine);
+    if (peer == nullptr) {
+        return "That machine is not connected to this computer.";
+    }
+    peer->send_check_updates(uid);
+    return {};
+}
+
+void SyncNode::send(const std::string& uid, const std::string& machine, const std::string& program,
+                    std::shared_ptr<const signage::Edition> edition, std::function<void(std::string)> done,
+                    const std::string& replaces)
+{
+    auto* lib = library(uid);
+    if (lib == nullptr) {
+        done("This library is not synced on this computer.");
+        return;
+    }
+    if (edition && (edition->index.library != uid || edition->index.machine != machine
+                    || edition->index.program != program)) {
+        done("That program was not made for this signage machine.");
+        return;
+    }
+    try {
+        const auto list = sync::read_members(lib->store(), uid);
+        const auto* me = list.find(lib->machine());
+        if (me == nullptr || me->removed || !sync::may_send_to_signage(me->role)) {
+            done("Only an editor of the library may send a signage machine a program.");
+            return;
+        }
+        const auto* to = list.find(machine);
+        if (to == nullptr || to->removed || sync::holds_library(to->role)) {
+            done("That is not a signage machine of the library.");
+            return;
+        }
+    } catch (const std::exception& ex) {
+        done("The library's member list could not be read: " + util::message_for_people(ex));
+        return;
+    }
+    std::int64_t clock = 0;
+    if (const auto found = found_.find(uid); found != found_.end() && found->second.contains(machine)) {
+        clock = found->second.at(machine).status.at;
+    }
+    lib->write_send({machine, program, std::move(edition), replaces, clock}, std::move(done));
+}
+
+void SyncNode::stop_signage(const std::string& uid, const std::string& machine, std::function<void(std::string)> done)
+{
+    send(uid, machine, {}, nullptr, std::move(done));
+}
+
+std::shared_ptr<const SentSend> SyncNode::newest_send(const std::string& uid, const std::string& machine) const
+{
+    const auto* lib = library(uid);
+    if (lib == nullptr) {
+        return nullptr;
+    }
+    const auto it = lib->sends().find(machine);
+    return it != lib->sends().end() ? it->second : nullptr;
+}
+
+void SyncNode::offer_sends(Peer& peer, const std::string& uid, const std::set<std::string>& machines)
+{
+    if (!peer.ready() || peer.is_closed() || !peer.libraries().contains(uid)) {
+        return;
+    }
+    const auto machine = peer.machine_in(uid);
+    if (machine.empty() || !machines.contains(machine)) {
+        return;
+    }
+    if (auto sent = newest_send(uid, machine)) {
+        peer.offer_send(uid, std::move(sent));
+    }
+}
+
+void SyncNode::offer_sends(Peer& peer)
+{
+    for (const auto& uid : peer.libraries()) {
+        const auto* lib = library(uid);
+        if (lib == nullptr) {
+            continue;
+        }
+        std::set<std::string> machines;
+        for (const auto& [machine, sent] : lib->sends()) {
+            machines.insert(machine);
+        }
+        offer_sends(peer, uid, machines);
+    }
+}
+
+void SyncNode::follow_editions(Peer& peer)
+{
+    // Handed on from here: the newest Send for the machine at the other end.
+    offer_sends(peer);
+    if (!editions_in_) {
+        return;
+    }
+    // Offered here.
+    connect(&peer, &Peer::send_offered, this,
+            [this, peer = &peer](const std::string& uid, const signage::SealedSend& send,
+                                 const std::optional<signage::EditionIndex>& index) {
+                if (const auto* lib = library(uid)) {
+                    editions_in_->offered(*peer, send, index, lib->media());
+                }
+            });
+    connect(&peer, &Peer::send_unreadable, this,
+            [this](const std::string& uid, const signage::Send& send) {
+                if (const auto taken = editions_in_->taken(uid); !taken || signage::newer(send, *taken)) {
+                    emit send_unreadable(uid, send);
+                }
+            });
+    connect(&peer, &Peer::edition_part, this,
+            [this, peer = &peer](const std::string& uid, const std::string& hash, const std::string& sha256,
+                                 std::shared_ptr<const std::string> text) {
+                editions_in_->part_came(*peer, uid, hash, sha256, std::move(text));
+            });
+    connect(&peer, &Peer::edition_file, this,
+            [this](const std::string& uid, const std::string& hash, const std::string& path) {
+                if (const auto* lib = library(uid)) {
+                    editions_in_->file_came(uid, hash, path, lib->media());
+                }
+            });
+    connect(&peer, &Peer::edition_ended, this,
+            [this, peer = &peer](const std::string& uid, const std::string& hash,
+                                 const std::set<std::string>& lacking) {
+                editions_in_->ended(*peer, uid, hash, lacking);
+            });
+    connect(&peer, &Peer::edition_lost, this,
+            [this, peer = &peer](const std::string& uid, const std::string& hash, const QString& why) {
+                editions_in_->lost(*peer, uid, hash, why);
+            });
+}
+
 void SyncNode::post_message(const std::string& uid, std::string text, std::function<void(std::string)> done)
 {
     const auto* lib = library(uid);
     if (lib == nullptr) {
         done("This library is not synced on this computer.");
+        return;
+    }
+    if (options_.signage) {
+        done("A signage machine says nothing in a library's shared log.");
         return;
     }
     run_off_thread(
@@ -517,6 +963,7 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     options.box_params = options_.box_params;
     options.watch_edits = options_.watch_edits;
     options.join_wait_ms = options_.join_wait_ms;
+    options.list_only = options_.signage;
     options.turns = turns_;
     options.after_move = options_.after_move;
     auto me = identity();
@@ -553,10 +1000,24 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
                        .arg(snapshot ? QStringLiteral(" and wrote a snapshot") : QString());
         }
     });
+    // The newest Sends, read after each turn, are handed to their machines.
+    connect(lib, &LibrarySync::turn_ended, lib, &LibrarySync::read_sends);
+    connect(lib, &LibrarySync::sends_changed, this, [this, uid](const std::set<std::string>& machines) {
+        for (auto* peer : link_->peers()) {
+            offer_sends(*peer, uid, machines);
+        }
+        emit sends_changed(uid);
+    });
     auto& held = held_[uid];
     held.sync = std::move(sync);
     share(uid);
     follow_self(uid);
+    if (auto_sender_) {
+        auto_sender_->follow(*lib);
+    }
+    if (!options_.signage) {
+        lib->read_sends();
+    }
     return *lib;
 }
 
@@ -662,6 +1123,11 @@ void SyncNode::let_go(const std::string& uid)
         return;
     }
     link_->remove_library(uid);
+    found_.erase(uid);
+    told_status_.erase(uid);
+    if (auto_sender_) {
+        auto_sender_->forget(uid);
+    }
     held_.erase(it);  // waits for its thread
     // Its reply will not come.
     if (auto said = end_refresh(uid)) {
@@ -950,7 +1416,7 @@ json SyncNode::status() const
             computers.push_back({{"machine", machine},
                                  {"name", m.name},
                                  {"role", std::string(sync::role_name(m.role))},
-                                 {"holds_admin_key", m.role == sync::Role::Editor || m.holds_admin_key},
+                                 {"holds_admin_key", m.has_admin_key()},
                                  {"this_computer", machine == lib->machine()},
                                  {"addresses", m.addresses},
                                  {"typed_addresses", typed_addresses(m)},
