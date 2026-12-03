@@ -300,4 +300,25 @@ try {
     return report_entry_error(__func__, ex);
 }
 
+QString LibraryRegistryController::discard_library(const QString& id)
+try {
+    const auto* registry = library_.registry();
+    const auto* entry = registry != nullptr ? registry->find(id.toStdString()) : nullptr;
+    if (entry == nullptr) {
+        return refusal::library_gone();
+    }
+    const bool owned = registry->owns_folder(entry->id);
+    const auto folder = entry->root;
+    if (auto why = removeLibrary(id); !why.isEmpty()) {
+        return why;
+    }
+    std::error_code ec;
+    if (owned) {
+        std::filesystem::remove_all(folder, ec);
+    }
+    return ec ? QString::fromStdString(folder.string() + ": " + ec.message()) : QString();
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
+}
+
 } // namespace seventhslide::app

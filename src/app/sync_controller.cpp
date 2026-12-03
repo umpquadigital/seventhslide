@@ -851,6 +851,13 @@ void SyncController::let_go(const std::string& id, bool for_good)
     to_open_.erase(id);
 }
 
+void SyncController::discard(const std::string& id)
+{
+    if (const auto why = facade_.libraries()->discard_library(q(id)); !why.isEmpty()) {
+        qCWarning(lc_sync).noquote() << "A library not joined is left behind:" << why;
+    }
+}
+
 bool SyncController::views_only(const std::string& id) const
 {
     const auto* held = held_for_id(id);
@@ -1446,7 +1453,7 @@ QString SyncController::joinLibrary(const QString& code)
     const auto id = created.id;
     auto* sync = node_->hold_new(uid, entry->root);
     if (sync == nullptr) {
-        (void)facade_.libraries()->removeLibrary(q(id));
+        discard(id);
         return tr("This computer’s settings could not be saved.");
     }
     auto& held = hold(id, *sync);
@@ -1457,7 +1464,7 @@ QString SyncController::joinLibrary(const QString& code)
             sync::MemberLog(store, me, uid).join(sync::read_invite(text));
             return json{{"ok", true}, {"wrote", true}};
         },
-        [this, id](json reply) {
+        [this, id, uid](json reply) {
             if (reply.value("ok", false)) {
                 // Reach goes through the members the invite names (a
                 // server), or the computer that made it (on the church
@@ -1474,10 +1481,11 @@ QString SyncController::joinLibrary(const QString& code)
                 if (options_.network) {
                     node_->reach().check();
                 }
-            } else {
-                // Not joined: no library made for it is left behind.
+            } else if (const auto* joined = held_for_id(id); joined != nullptr && joined->sync->uid() == uid) {
+                // Not joined: no library made for it is left behind, nor its
+                // folder, which no library made later would take.
                 let_go(id, true);
-                (void)facade_.libraries()->removeLibrary(q(id));
+                discard(id);
             }
             done(QStringLiteral("join"), reply);
         });
