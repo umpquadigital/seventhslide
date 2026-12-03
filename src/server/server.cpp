@@ -334,7 +334,7 @@ void Server::admin(const std::string& uid, json request, std::function<void(json
 {
     auto* lib = library(uid);
     if (lib == nullptr) {
-        done({{"ok", false}, {"error", "This server holds no library " + uid + "."}});
+        done({{"ok", false}, {"error", not_synced(uid)}});
         return;
     }
     const auto action = request.value("action", std::string());
@@ -378,7 +378,7 @@ json Server::reach_at(const std::string& uid, const std::string& who,
 {
     auto* lib = library(uid);
     if (lib == nullptr) {
-        return {{"ok", false}, {"error", "This server holds no library " + uid + "."}};
+        return {{"ok", false}, {"error", not_synced(uid)}};
     }
     const auto list = sync::read_members(lib->store(), uid);
     const auto found = link::find_computer(list, who);
@@ -537,6 +537,26 @@ bool Server::busy() const
     return node_->busy();
 }
 
+std::string Server::unheld_problem(const std::string& uid) const
+{
+    const auto reason = node_->not_held(uid);
+    const std::string why =
+        reason == link::SyncNode::NotHeld::AnotherKey
+            ? "this server's sync key is not the one it joined this library with, so it does not sync it. Put the "
+              "key back and start the server again, or let it go"
+        : reason == link::SyncNode::NotHeld::Unreadable
+            ? "this library's folder cannot all be read here, so it is not synced until it can be. Put it "
+              "right, or let it go"
+            : "this server has no place of its own in this library, so it does not sync it. Let it go";
+    return why + " (seventhslide --server leave " + uid.substr(0, 8) + "), then join it again by a new invite.";
+}
+
+std::string Server::not_synced(const std::string& uid) const
+{
+    return unheld_.contains(uid) ? "Library " + uid.substr(0, 8) + ": " + unheld_problem(uid)
+                                 : "This server holds no library " + uid + ".";
+}
+
 json Server::status() const
 {
     std::error_code ec;
@@ -548,22 +568,12 @@ json Server::status() const
     }
     auto out = node_->status();
     for (const auto& uid : unheld_) {
-        const auto reason = node_->not_held(uid);
-        const std::string why =
-            reason == link::SyncNode::NotHeld::AnotherKey
-                ? "this server's sync key is not the one it joined this library with, so it does not sync it. Put the "
-                  "key back and start the server again, or let it go"
-            : reason == link::SyncNode::NotHeld::Unreadable
-                ? "this library's folder cannot all be read here, so it is not synced until it can be. Put it "
-                  "right, or let it go"
-                : "this server has no place of its own in this library, so it does not sync it. Let it go";
         out["libraries"].push_back(
             {{"uid", uid},
              {"founded", false},
              {"standing", "not_synced"},
              {"joined", false},
-             {"problem", why + " (seventhslide --server leave " + uid.substr(0, 8)
-                             + "), then join it again by a new invite."},
+             {"problem", unheld_problem(uid)},
              {"computers", json::array()},
              {"invites", json::array()},
              {"change_files", 0},

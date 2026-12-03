@@ -15,7 +15,6 @@
 #include <malloc.h>
 #endif
 
-#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -113,20 +112,6 @@ void quit_on_signals()
 }
 
 #endif
-
-/// ``args`` as typed again, with the data folder said, for a person to run as is.
-std::string command_again(const std::vector<std::string>& args, const std::filesystem::path& data)
-{
-    std::string out;
-    for (const auto& arg : args) {
-        const bool plain = !arg.empty() && arg.find_first_of(" \t\"'\\$") == std::string::npos;
-        out += (out.empty() ? "" : " ") + (plain ? arg : "\"" + arg + "\"");
-    }
-    if (std::ranges::find(args, "--data") == args.end()) {
-        out += " --data \"" + data.string() + "\"";
-    }
-    return out;
-}
 
 int serve(const CommandLine& cl)
 {

@@ -83,6 +83,12 @@ struct CommandLine {
 /// What the commands are, for ``help`` and after a mistake.
 [[nodiscard]] std::string usage();
 
+/// ``arg`` as a POSIX shell takes it, quoted where it must be.
+[[nodiscard]] std::string shell_quoted(const std::string& arg);
+/// ``args`` as typed again, with the data folder said, for a person to run as is
+/// in a POSIX shell.
+[[nodiscard]] std::string command_again(const std::vector<std::string>& args, const std::filesystem::path& data);
+
 /// ``<data dir>/server`` (``platform::Paths``): a folder of its own, so the
 /// server never mixes with an operator's libraries on the same computer.
 [[nodiscard]] std::filesystem::path default_data_dir();

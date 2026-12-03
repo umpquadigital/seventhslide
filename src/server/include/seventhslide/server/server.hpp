@@ -201,6 +201,10 @@ private:
     /// the newest few stay, older ones go, and ``status`` lists those left
     /// (``apart_copies_``).
     void look_at_copies(const std::string& uid);
+    /// Why ``uid``, one of those not synced (``unheld_``), is not, and what to do.
+    [[nodiscard]] std::string unheld_problem(const std::string& uid) const;
+    /// Why nothing can be done in library ``uid``, which is not synced here.
+    [[nodiscard]] std::string not_synced(const std::string& uid) const;
 
     ServerOptions options_;
     QLockFile lock_;

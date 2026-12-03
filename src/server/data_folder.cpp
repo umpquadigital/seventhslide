@@ -1,6 +1,7 @@
 #include "seventhslide/server/data_folder.hpp"
 
 #include "seventhslide/library/library.hpp"
+#include "seventhslide/server/command_line.hpp"
 #include "seventhslide/util/read_file.hpp"
 
 #include <QString>
@@ -93,7 +94,7 @@ std::optional<std::string> user_refused(const fs::path& data, bool writes, const
     const auto* owner = ::getpwuid(about.st_uid);
     const std::string name = owner != nullptr ? owner->pw_name : "#" + std::to_string(about.st_uid);
     return wrong_user(static_cast<unsigned>(::geteuid()), static_cast<unsigned>(about.st_uid), name, writes,
-                      "sudo -u " + name + " seventhslide --server " + command_after_server);
+                      "sudo -u " + shell_quoted(name) + " seventhslide --server " + command_after_server);
 #endif
 }
 

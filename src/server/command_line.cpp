@@ -41,6 +41,7 @@ CommandLine parse_command_line(const std::vector<std::string>& args)
 {
     CommandLine out;
     bool run_options = false;
+    bool days = false;
     std::vector<std::string> positional;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto& arg = args[i];
@@ -70,6 +71,7 @@ CommandLine parse_command_line(const std::vector<std::string>& args)
             out.yes = true;
         } else if (arg == "--days") {
             out.days = whole_number(value(), arg, 1, 30);
+            days = true;
         } else if (arg == "--at") {
             out.at.push_back(value());
         } else if (arg == "--recovery") {
@@ -132,7 +134,7 @@ CommandLine parse_command_line(const std::vector<std::string>& args)
         break;
     case Command::Settings:
         if (positional.size() == 2) {
-            wrong("Give it as: settings [name|addresses|port|discovery|sync VALUE...]");
+            wrong("Give it as: settings [name|addresses|port|discovery|sync|upload-cap|sharing VALUE...]");
         }
         out.action.assign(positional.begin() + 1, positional.end());
         break;
@@ -164,6 +166,12 @@ CommandLine parse_command_line(const std::vector<std::string>& args)
     }
     if (!out.at.empty() && out.command != Command::Admin) {
         wrong("--at goes with admin LIB invite.");
+    }
+    if (days && out.command != Command::Admin) {
+        wrong("--days goes with admin LIB invite.");
+    }
+    if (out.recovery && out.command != Command::Admin) {
+        wrong("--recovery goes with admin LIB password.");
     }
     if (out.yes && out.command != Command::Leave && out.command != Command::Admin) {
         wrong("--yes goes with leave and admin.");
@@ -237,10 +245,37 @@ between the computers that sync them.
                                      in the data folder's "left" folder)
 
 Add --data DIR to any of them when the server's data folder is not the usual
-one (/etc/seventhslide/server.json says where, once set up). LIB is a library's id as status shows it, or enough of its start to tell
-it from the others; COMPUTER is a computer's name or id; INVITE an invite's id,
-or its start, as status shows it.
+one (/etc/seventhslide/server.json says where, once set up). LIB is a library's
+id as status shows it, or enough of its start to tell it from the others;
+COMPUTER is a computer's name or id; INVITE an invite's id, or its start, as
+status shows it.
 )";
+}
+
+std::string shell_quoted(const std::string& arg)
+{
+    // Only what means itself to a shell is left bare.
+    constexpr std::string_view bare = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:,=@%+";
+    if (!arg.empty() && arg.find_first_not_of(bare) == std::string::npos) {
+        return arg;
+    }
+    std::string out = "'";
+    for (const char c : arg) {
+        out += c == '\'' ? std::string("'\\''") : std::string(1, c);
+    }
+    return out + "'";
+}
+
+std::string command_again(const std::vector<std::string>& args, const std::filesystem::path& data)
+{
+    std::string out;
+    for (const auto& arg : args) {
+        out += (out.empty() ? "" : " ") + shell_quoted(arg);
+    }
+    if (std::ranges::find(args, "--data") == args.end()) {
+        out += " --data " + shell_quoted(data.string());
+    }
+    return out;
 }
 
 std::filesystem::path default_data_dir()
