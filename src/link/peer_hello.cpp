@@ -100,7 +100,9 @@ sync::Gate Peer::gate(const SyncedLibrary& lib)
 {
     auto list = members(lib);
     // Until the list here is founded, the only founding let in is the one
-    // this computer's own invite names: none, without one.
+    // this computer's own invite names. A library just held is offered, and
+    // the others' entries come, before its thread has written the join entry
+    // that holds the invite: until then a founding waits.
     std::optional<std::string> founding;
     if (!list.founded()) {
         const auto invite = sync::own_invite(*lib.store, lib.uid, lib.machine);

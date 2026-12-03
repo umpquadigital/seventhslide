@@ -379,6 +379,9 @@ void Gate::member_entry(std::string_view machine, std::int64_t sequence,
             refuse(what, "it is not signed by the computer it adds");
         }
         if (kind == "found") {
+            if (founding_ && founding_->empty()) {
+                not_yet(what, "this computer's own invite, which names the founding, is not here yet");
+            }
             if (founding_ && crypto::sha256_hex(text) != *founding_) {
                 refuse(what, "it is not the founding this computer's invite names");
             }

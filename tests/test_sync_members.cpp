@@ -1170,9 +1170,9 @@ TEST_CASE("A computer joining lets in no founding but the one its invite names",
     const auto gate = [&] { return Gate(read_members(laptop, k_library), nullptr, invite.invite.founding); };
     CHECK_THROWS_WITH(gate().member_entry("-", 1, forged.read(Numbered::Members, "-", 1)),
                       ContainsSubstring("not the founding this computer's invite names"));
-    // Nor is any let in without an invite to name one.
-    CHECK_THROWS_WITH(Gate(read_members(laptop, k_library), nullptr, std::string()).member_entry("church", 1, founding),
-                      ContainsSubstring("not the founding"));
+    // Nor is any let in without an invite to name one: it waits for that.
+    CHECK_THROWS_AS(Gate(read_members(laptop, k_library), nullptr, std::string()).member_entry("church", 1, founding),
+                    seventhslide::sync::NotYet);
     // The church's entries come, each through the gate as the list stands.
     for (const auto& machine : f.store.machines(Numbered::Members)) {
         for (const auto n : f.store.sequences(Numbered::Members, machine)) {
