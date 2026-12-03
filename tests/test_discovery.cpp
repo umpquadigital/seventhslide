@@ -746,7 +746,9 @@ TEST_CASE("A computer reaching out for an invite stops only for the library that
     // It goes on trying for the other, without pulling down the one there is.
     run_events_for(1000);
     CHECK(here.invite_addresses(other, invite_id) == std::vector<std::string>{far_address});
-    CHECK(ready_peers(church) == 1);
+    // Each try to a computer connected already ends in one connection, the
+    // newer: between them, for a moment, this end may have neither ready.
+    CHECK(wait_until([&] { return ready_peers(church) == 1; }));
 }
 
 TEST_CASE("Connected some other way, a computer heard on the network moves there, both ends alike",
