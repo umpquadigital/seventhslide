@@ -37,6 +37,7 @@
 #include "sync_admin.hpp"
 
 #include <seventhslide/crypto/password_box.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/link/library_sync.hpp>
 #include <seventhslide/link/link.hpp>
 #include <seventhslide/link/sync_node.hpp>
@@ -292,6 +293,24 @@ signals:
 
 private:
     struct Held;
+    using NotHeld = link::SyncNode::NotHeld;
+    /// A synced library not held.
+    struct Unheld {
+        /// Empty when nothing of it could be read to say.
+        std::string uid;
+        /// Why; none for a copy: another library listed here is this one, and
+        /// is held or has a place in it. Which of the two is the older cannot
+        /// be told, and an older copy would write numbers written before.
+        std::optional<NotHeld> reason;
+
+        [[nodiscard]] bool has_place() const noexcept { return reason && *reason != NotHeld::NoPlace; }
+        /// Whether a later look may find it otherwise.
+        [[nodiscard]] bool tried_again() const noexcept { return !reason || *reason == NotHeld::Unreadable; }
+    };
+
+    /// The window lets go of this, and every library is off the link, its
+    /// thread waited for.
+    void end();
 
     [[nodiscard]] Held* held_for_id(const std::string& id) const;
     [[nodiscard]] Held* open_held() const;
@@ -304,12 +323,21 @@ private:
     [[nodiscard]] bool all_here(const Held& held) const;
     /// Mark ``held`` as joined here and not all arrived, or no longer.
     void mark_arriving(Held& held, bool arriving);
+    /// Mark ``held`` as its member list has this computer: only viewing it
+    /// (``viewing_mark``), or not.
+    void mark_viewing(Held& held);
     /// Something of ``held``'s library is under way: a sync running or due,
     /// or a file going either way over a connection.
     [[nodiscard]] bool active(const Held& held) const;
     [[nodiscard]] std::string open_id() const;
-    /// Bring the libraries synced here in line with the registry.
+    /// Bring the libraries synced here in line with the registry, trying again
+    /// those that could not be read.
     void follow_registry();
+    /// Hold library ``entry``, where it is one that syncs, or keep why not.
+    void hold_entry(const library::LibraryEntry& entry);
+    /// Whether another library here than ``id`` is library ``uid`` and is held,
+    /// or would be but for what keeps it from being (``Unheld::has_place``).
+    [[nodiscard]] bool has_place_elsewhere(const std::string& uid, const std::string& id) const;
     /// Follow ``sync``, which the node holds, as registry library ``id``.
     Held& hold(const std::string& id, link::LibrarySync& sync);
     /// Stop syncing library ``id`` here; ``for_good`` (stopped, deleted, or
@@ -320,12 +348,13 @@ private:
     void discard(const std::string& id);
     /// Whether a library held here is library ``uid``.
     [[nodiscard]] bool held_uid(const std::string& uid) const;
-    /// A library not held (``unheld_``) is let go of for good: this
-    /// computer's machine id in it is forgotten, unless another library here
-    /// is that library, held.
-    void forget_unheld(const std::string& uid);
-    /// This computer is a viewer of library ``id`` on its member list, so the
-    /// library is read-only here (``SessionFacade::set_read_only_check``).
+    /// Let go of for good, ``unheld``'s place in its library is forgotten; a
+    /// copy has none of its own to forget.
+    void forget(const Unheld& unheld);
+    /// This computer is a viewer of library ``id``, so the library is
+    /// read-only here (``SessionFacade::set_read_only_check``): by its member
+    /// list, or by its mark (``viewing_mark``) when it is not held or its list
+    /// cannot be read.
     [[nodiscard]] bool views_only(const std::string& id) const;
     /// The open library changed, or its list did: read-only for a viewer,
     /// and the pause.
@@ -336,8 +365,9 @@ private:
     void let_live_go();
     /// ``stateChanged`` soon, once, however many things changed.
     void changed();
-    /// Keep ``settings`` and say so; why not, when they could not be saved.
-    [[nodiscard]] QString keep_settings(link::SyncSettings settings);
+    /// Keep ``settings``, have the node follow them (``apply``) and say so;
+    /// why not, when they could not be saved.
+    [[nodiscard]] QString keep_settings(link::SyncSettings settings, const std::function<void()>& apply);
     /// The log shows the open library's, with its member list as it stands.
     void follow_log();
     /// ``work`` on ``held``'s thread (``LibrarySync::run``), then ``then``
@@ -368,9 +398,8 @@ private:
     std::unique_ptr<link::SyncNode> node_;
     /// By registry id.
     std::map<std::string, std::unique_ptr<Held>> held_;
-    /// The synced libraries not held, as this computer has no machine id of
-    /// its own in them (``SyncNode::hold``), by registry id: their uids.
-    std::map<std::string, std::string> unheld_;
+    /// By registry id.
+    std::map<std::string, Unheld> unheld_;
     /// Joins started here, to open once they are all here.
     std::set<std::string> to_open_;
     /// Something was live at the last look: nothing opens by itself

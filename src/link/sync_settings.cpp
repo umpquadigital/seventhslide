@@ -1,11 +1,11 @@
 #include "seventhslide/link/sync_settings.hpp"
 
-#include "seventhslide/util/atomic_file.hpp"
-#include "seventhslide/util/read_file.hpp"
+#include "seventhslide/library/store_file.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <cctype>
+#include <stdexcept>
 
 namespace seventhslide::link {
 namespace {
@@ -14,6 +14,47 @@ using nlohmann::json;
 
 constexpr int k_file_format = 1;
 constexpr const char* k_filename = "sync_settings.json";
+constexpr std::string_view k_what = "The file that keeps this computer's sync settings";
+constexpr std::string_view k_moved_aside = "they start afresh";
+
+/// ``j`` as settings; none when one of them is of the wrong kind. A port out of
+/// range is none, and so is a cap that is not one: a cap of a few bits a second
+/// would stop syncing.
+std::optional<SyncSettings> settings_in(const json& j)
+{
+    SyncSettings out;
+    const auto number = [&](const char* name, std::int64_t least, std::int64_t most) -> std::optional<std::int64_t> {
+        const auto it = j.find(name);
+        if (it == j.end() || !it->is_number_integer() || it->get<std::int64_t>() < least
+            || it->get<std::int64_t>() > most) {
+            return std::nullopt;
+        }
+        return it->get<std::int64_t>();
+    };
+    try {
+        out.computer_name = j.value("computer_name", out.computer_name);
+        out.addresses = j.value("addresses", out.addresses);
+        out.discovery = j.value("discovery", out.discovery);
+        out.sync_automatically = j.value("sync_automatically", out.sync_automatically);
+        out.share_address = j.value("share_address", out.share_address);
+    } catch (const json::exception&) {
+        return std::nullopt;
+    }
+    if (const auto it = j.find("picture"); it != j.end()) {
+        out.picture = sync::picture_from_json(*it);
+        if (out.picture.empty()) {
+            return std::nullopt;
+        }
+    }
+    if (const auto it = j.find("port"); it != j.end() && !it->is_number_integer()) {
+        return std::nullopt;
+    }
+    if (const auto port = number("port", 0, 65535)) {
+        out.port = static_cast<std::uint16_t>(*port);
+    }
+    out.upload_cap_kbit = number("upload_cap_kbit", k_least_upload_cap_kbit, k_most_upload_cap_kbit).value_or(0);
+    return out;
+}
 
 }  // namespace
 
@@ -80,49 +121,20 @@ std::string upload_cap_text(std::int64_t kbit)
 
 SyncSettings SyncSettings::load(const std::filesystem::path& data)
 {
-    SyncSettings out;
-    const auto text = util::read_file(data / k_filename);
-    if (!text) {
-        return out;
+    const library::JsonStoreFile file(data / k_filename);
+    const auto got = file.read();
+    if (got.state == library::StoreFileRead::State::Missing) {
+        return {};
     }
-    const auto j = json::parse(*text, nullptr, /*allow_exceptions=*/false);
-    if (!j.is_object()) {
-        return out;
+    const auto format = got.doc.find("format");
+    if (format != got.doc.end() && format->is_number_integer() && *format > k_file_format) {
+        throw std::runtime_error(library::store_file_refusal(k_what, file.path(), *format));
     }
-    if (const auto it = j.find("computer_name"); it != j.end() && it->is_string()) {
-        out.computer_name = it->get<std::string>();
+    auto out = format != got.doc.end() && *format == k_file_format ? settings_in(got.doc) : std::nullopt;
+    if (!out) {
+        throw std::runtime_error(library::store_file_refusal(k_what, file.path(), got, k_moved_aside));
     }
-    if (const auto it = j.find("picture"); it != j.end()) {
-        out.picture = sync::picture_from_json(*it);
-    }
-    if (const auto it = j.find("addresses"); it != j.end() && it->is_array()) {
-        for (const auto& a : *it) {
-            if (a.is_string()) {
-                out.addresses.push_back(a.get<std::string>());
-            }
-        }
-    }
-    if (const auto it = j.find("port"); it != j.end() && it->is_number_integer()
-                                        && it->get<std::int64_t>() >= 0 && it->get<std::int64_t>() <= 65535) {
-        out.port = static_cast<std::uint16_t>(it->get<std::int64_t>());
-    }
-    if (const auto it = j.find("discovery"); it != j.end() && it->is_boolean()) {
-        out.discovery = it->get<bool>();
-    }
-    if (const auto it = j.find("sync_automatically"); it != j.end() && it->is_boolean()) {
-        out.sync_automatically = it->get<bool>();
-    }
-    if (const auto it = j.find("share_address"); it != j.end() && it->is_boolean()) {
-        out.share_address = it->get<bool>();
-    }
-    // One out of range, written by hand, is none: a cap of a few bits a second
-    // would stop syncing.
-    if (const auto it = j.find("upload_cap_kbit"); it != j.end() && it->is_number_integer()
-                                                   && it->get<std::int64_t>() >= k_least_upload_cap_kbit
-                                                   && it->get<std::int64_t>() <= k_most_upload_cap_kbit) {
-        out.upload_cap_kbit = it->get<std::int64_t>();
-    }
-    return out;
+    return *std::move(out);
 }
 
 bool SyncSettings::save(const std::filesystem::path& data) const
@@ -140,7 +152,14 @@ bool SyncSettings::save(const std::filesystem::path& data) const
     if (!picture.empty()) {
         j["picture"] = sync::picture_to_json(picture);
     }
-    return util::write_file_atomically(data / k_filename, j.dump(2));
+    try {
+        (void)load(data);
+    } catch (const std::runtime_error&) {
+        return false;
+    }
+    const library::JsonStoreFile file(data / k_filename);
+    (void)file.read();
+    return file.write(j);
 }
 
 }  // namespace seventhslide::link

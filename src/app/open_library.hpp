@@ -155,7 +155,8 @@ public:
     }
     /// Keep ``settings`` as this computer's. False when the machine store
     /// cannot be written, and then nothing changes. Without a store (an
-    /// in-memory library in tests) they last the run.
+    /// in-memory library in tests), or while its file is refused, they last
+    /// the run.
     [[nodiscard]] bool save_machine_settings(model::MachineSettings settings);
     /// Null until ``load_registry``.
     [[nodiscard]] const library::MachineStore* machine_store() const noexcept

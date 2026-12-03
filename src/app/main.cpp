@@ -8,6 +8,7 @@
 #include "qml_memory.hpp"
 #include "remote_controller.hpp"
 #include "sync_controller.hpp"
+#include "sync_off.hpp"
 #include "session_facade.hpp"
 #include "start_failure.hpp"
 #include "startup_check.hpp"
@@ -180,7 +181,8 @@ int main(int argc, char* argv[])
     session.load_libraries(paths.data_dir());
 
     // Sync: every synced library kept in step with the other computers,
-    // open or not. A computer whose key cannot be read still runs, unsynced.
+    // open or not. A computer whose key, ids or sync settings cannot be read
+    // still runs, unsynced.
     // It starts before the first library opens, so a library this computer
     // only views opens read-only, before anything is written to it.
     std::unique_ptr<seventhslide::app::SyncController> sync_controller;
@@ -188,9 +190,10 @@ int main(int argc, char* argv[])
         sync_controller = std::make_unique<seventhslide::app::SyncController>(
             session, seventhslide::app::SyncController::Options{paths.data_dir()});
     } catch (const std::exception& ex) {
+        const auto why = seventhslide::app::sync_is_off(session, ex);
         std::cerr << "Sync is off: " << ex.what() << '\n';
         if (check) {
-            check->add_problem(QStringLiteral("Sync is off (why is above)"));
+            check->add_problem(QStringLiteral("Sync is off: ") + why);
         }
     }
 

@@ -69,6 +69,15 @@ bool same_addresses(const std::vector<std::string>& a, const std::vector<std::st
     return std::set<std::string>(a.begin(), a.end()) == std::set<std::string>(b.begin(), b.end());
 }
 
+/// Whether ``list``, founded, has ``machine`` as a computer with another key
+/// than ``key``. One it does not have yet (a join or a move still on its way)
+/// is none.
+bool another_computers(const sync::Members& list, const std::string& machine, const crypto::PublicKey& key)
+{
+    const auto* member = list.founded() ? list.find(machine) : nullptr;
+    return member != nullptr && member->key != key;
+}
+
 /// ``me``, going by its name as a computer may (``sync::fit_computer_name``).
 sync::Identity named_fit(sync::Identity me)
 {
@@ -77,6 +86,26 @@ sync::Identity named_fit(sync::Identity me)
 }
 
 }  // namespace
+
+bool can_list_members(const std::filesystem::path& root)
+{
+    namespace fs = std::filesystem;
+    const auto members = library::sync_root(root) / "members";
+    std::error_code ec;
+    const auto status = fs::status(members, ec);
+    if (status.type() == fs::file_type::not_found) {
+        return true;
+    }
+    for (auto it = fs::directory_iterator(members, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
+        if (std::error_code not_one; it->is_directory(not_one)) {
+            (void)fs::directory_iterator(it->path(), ec);
+            if (ec) {
+                return false;
+            }
+        }
+    }
+    return !ec;
+}
 
 bool disk_nearly_full(std::int64_t free, std::int64_t total)
 {
@@ -402,37 +431,60 @@ sync::Identity SyncNode::identity(const std::string& uid) const
 
 LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path& root)
 {
-    // Its id there, and the copy of the library it joined or founded with
-    // it: an older copy would have it write numbers it wrote before.
-    auto machine = options_.machines.machine_id_in(uid);
-    sync::FolderStore store(library::sync_root(root));
-    if (const auto from = options_.machines.moving_from(uid); machine && from) {
-        if (sync::came_in_here(store, uid, *machine)) {
-            // The move was written, and only this was not noted.
-            (void)options_.machines.end_move_in(uid, true);
-        } else {
-            // A move cut short before it was written: given up, when the id
-            // it was from is this computer's on the list. Its library writes
-            // nothing unless it still sends as that id
-            // (``SyncEngine::taken_as_another``).
-            const auto list = sync::read_members(store, uid);
-            const auto* member = list.find(*from);
-            if (member != nullptr && !member->removed
-                && member->key == identity().key.public_key() && sync::came_in_here(store, uid, *from)
-                && options_.machines.end_move_in(uid, false)) {
-                machine = from;
+    const auto before = not_held(uid);
+    not_held_.erase(uid);
+    const auto refuse = [&](NotHeld reason, const QString& why) {
+        // Said once, however often it is tried again.
+        if (before != reason) {
+            qCWarning(lc_node).noquote() << QStringLiteral("Library %1 is not synced: %2").arg(q(uid.substr(0, 8)), why);
+        }
+        let_go(uid);
+        not_held_[uid] = reason;
+        return nullptr;
+    };
+    try {
+        // Its id there, and the copy of the library it joined or founded with
+        // it: an older copy would have it write numbers it wrote before.
+        auto machine = options_.machines.machine_id_in(uid);
+        const auto from = options_.machines.moving_from(uid);
+        sync::FolderStore store(library::sync_root(root));
+        // Read before anything of it is held: what reads it later, the link
+        // and the window among it, goes by one that can be.
+        if (!can_list_members(root)) {
+            return refuse(NotHeld::Unreadable, QStringLiteral("its list of computers cannot be looked into."));
+        }
+        const auto list = sync::read_members(store, uid);
+        const auto& key = identity().key.public_key();
+        if (machine && (another_computers(list, *machine, key) || (from && another_computers(list, *from, key)))) {
+            return refuse(NotHeld::AnotherKey,
+                          QStringLiteral("this computer's sync key is not the one it joined with. Put the key back, or "
+                                         "join it again by a new invite."));
+        }
+        if (machine && from) {
+            if (sync::came_in_here(store, uid, *machine)) {
+                // The move was written, and only this was not noted.
+                (void)options_.machines.end_move_in(uid, true);
+            } else {
+                // A move cut short before it was written: given up, when the id
+                // it was from is this computer's on the list. Its library writes
+                // nothing unless it still sends as that id
+                // (``SyncEngine::taken_as_another``).
+                const auto* member = list.find(*from);
+                if (member != nullptr && !member->removed && sync::came_in_here(store, uid, *from)
+                    && options_.machines.end_move_in(uid, false)) {
+                    machine = from;
+                }
             }
         }
+        if (!machine || !sync::came_in_here(store, uid, *machine)) {
+            return refuse(NotHeld::NoPlace, QStringLiteral("this computer has no place of its own in it here. Join it "
+                                                           "again by a new invite."));
+        }
+        return &hold_as(uid, root, std::move(*machine));
+    } catch (const std::exception& ex) {
+        // This library's problem alone: the others are held.
+        return refuse(NotHeld::Unreadable, q(ex.what()));
     }
-    if (!machine || !sync::came_in_here(store, uid, *machine)) {
-        qCWarning(lc_node).noquote()
-            << QStringLiteral("Library %1 is not synced: this computer has no place of its own in it here. Join "
-                              "it again by a new invite.")
-                   .arg(q(uid.substr(0, 8)));
-        let_go(uid);
-        return nullptr;
-    }
-    return &hold_as(uid, root, std::move(*machine));
 }
 
 LibrarySync* SyncNode::hold_new(const std::string& uid, const std::filesystem::path& root)
@@ -460,6 +512,7 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     // Held again: the one before goes first, so one library is never open on
     // two threads.
     let_go(uid);
+    not_held_.erase(uid);
     LibrarySync::Options options;
     options.box_params = options_.box_params;
     options.watch_edits = options_.watch_edits;
@@ -778,7 +831,7 @@ std::string SyncNode::last_heard(const crypto::PublicKey& key) const
 }
 
 void SyncNode::follow_self(const std::string& uid)
-{
+try {
     const auto it = held_.find(uid);
     if (it == held_.end()) {
         return;
@@ -831,6 +884,10 @@ void SyncNode::follow_self(const std::string& uid)
                 wrote(QStringLiteral("Where this computer takes connections is not on the list:")));
         }
     }
+} catch (const std::exception& ex) {
+    // Said of this computer at the next look that can read the list.
+    qCWarning(lc_node).noquote() << QStringLiteral("Library %1's list of computers could not be read: %2")
+                                        .arg(q(uid.substr(0, 8)), q(ex.what()));
 }
 
 void SyncNode::watch_disk()

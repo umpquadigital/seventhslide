@@ -420,9 +420,9 @@ bool remove_file(const std::filesystem::path& path)
     return remove_regular_file(path);
 }
 
-NewFile write_new_file_atomically(const std::filesystem::path& path, std::string_view contents)
+NewFile write_new_file_atomically(const std::filesystem::path& path, std::string_view contents, FileAccess access)
 {
-    const auto temp_path = write_own_temp(path, contents, true, FileAccess::Default);
+    const auto temp_path = write_own_temp(path, contents, true, access);
     if (!temp_path) {
         return NewFile::Failed;
     }

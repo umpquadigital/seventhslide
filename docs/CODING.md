@@ -140,9 +140,12 @@ The files the app keeps for this computer in its data folder, outside every
 library, are read and written through `library::JsonStoreFile`
 (`library/store_file.hpp`), or `library::StoreFile` for one that is not JSON:
 the library list (`libraries.json`), the output destinations
-(`destinations.json`), the Preview stacks (`console.json`) and the Audio
-Mixer's levels (`audio_mixer.json`). This computer's sync key
-(`computer_key.pem`) and `machine.json` are written on their own still.
+(`destinations.json`), the Preview stacks (`console.json`), the Audio Mixer's
+levels (`audio_mixer.json`), this computer's settings and sync ids
+(`machine.json`), its sync key (`computer_key.pem`), its sync settings
+(`sync_settings.json`), the addresses it reaches other computers at
+(`sync_addresses.json`) and, on a server, the libraries it holds
+(`held.json`). `sync_heard.json` is a cache, written over whatever it holds.
 
 - A file that is not there is a first run. One that is there but cannot be
   read, or is damaged, reads as nothing kept, and is never written over: a
@@ -156,10 +159,20 @@ Mixer's levels (`audio_mixer.json`). This computer's sync key
   through `errorOccurred` (`app/store_problems.hpp`): at the start in one
   message, and otherwise at the first change that could not be saved. The
   file system's or the parser's own words go to the log.
+- A refused sync key, `machine.json` or `sync_settings.json` turns sync off in
+  the app, as this computer would be a stranger to the others or tell them
+  what it was not set to. The Sync page says why (`app/sync_off.hpp`), and
+  everything else works: the settings in a `machine.json` that can be parsed
+  are read whatever is wrong with its ids, and a change to them lasts the run.
+  No synced library takes the shipped fonts or Bibles then, one this computer
+  only views opens read-only, and one still arriving does not open: by marks
+  in the library's own sync folder, which the sync keeps while it is on, as
+  neither its list nor who this computer is on it may be known. A server does not start with one
+  of these files, or `held.json`, refused. Sync runs without a refused
+  `sync_addresses.json`, and leaves it be.
 - `tools/store_files.py`, which CI runs, fails when another file in
   `src/core/library` writes a file with one of the calls it lists
-  (`util::write_file_atomically` and the like, `std::ofstream`), but for
-  those two.
+  (`util::write_file_atomically` and the like, `std::ofstream`).
 
 ### Database statements and schema
 
@@ -930,7 +943,10 @@ Network. It never uses Qt Quick and never links `src/app`.
   there (`SyncNode::refresh`), so nothing it writes can take a number it
   wrote under before, even when the library was deleted here. `SyncNode`
   makes and keeps it (`hold_new`, in `machine.json`) and holds the library
-  under it (`hold`); a library with none is not held.
+  under it (`hold`); a library with none, whose list names that id with
+  another key than this computer's, or whose list cannot be read, is not held
+  (`not_held` says which; the app tries one that cannot be read again at
+  Sync Now, with nothing live, and the server about once a minute).
   `SyncNode::identity(uid)` gives this computer as it writes in a library;
   `SyncNode::identity()` is the computer itself (its key, its hello), for
   what concerns no library.

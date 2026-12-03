@@ -61,6 +61,7 @@
 //
 // Seam: Qt Core (timers), the link, the member list.
 
+#include "seventhslide/library/store_file.hpp"
 #include "seventhslide/link/link.hpp"
 #include "seventhslide/link/most_heard.hpp"
 
@@ -114,7 +115,9 @@ public:
     };
 
     /// ``remembered`` is the file where the addresses computers were last
-    /// reached at are kept (in the data folder); empty for none.
+    /// reached at, and those typed for them, are kept (in the data folder);
+    /// empty for none. One that cannot be read, or is damaged, is gone without
+    /// and left as it is.
     Reach(Link& link, std::filesystem::path remembered, Options options, QObject* parent = nullptr);
     Reach(Link& link, std::filesystem::path remembered, QObject* parent = nullptr)
         : Reach(link, std::move(remembered), Options{}, parent)
@@ -122,6 +125,8 @@ public:
     }
 
     ~Reach() override;
+
+    [[nodiscard]] const library::JsonStoreFile& store_file() const noexcept { return file_; }
 
     /// The computer joining ``library`` by invite ``invite`` (its id) may be at
     /// ``addresses`` ("host:port" each): reach out there until it has come, or
@@ -294,7 +299,7 @@ private:
     void save() const;
 
     Link& link_;
-    std::filesystem::path file_;
+    library::JsonStoreFile file_;
     Options options_;
     std::string fingerprint_;
     QTimer timer_;

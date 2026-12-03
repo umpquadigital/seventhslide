@@ -2,23 +2,29 @@
 // sync_settings.hpp): plain arithmetic and the settings file, no connection.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/link/routes.hpp>
 #include <seventhslide/link/sync_settings.hpp>
 
+#include "store_file_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <string>
 
 using Catch::Approx;
+using Catch::Matchers::ContainsSubstring;
 using seventhslide::link::Clock;
 using seventhslide::link::Route;
 using seventhslide::link::Throughput;
 using seventhslide::link::UploadCap;
 using seventhslide::link::clearly_better;
+using seventhslide::test::file_bytes;
+using seventhslide::test::write_file_bytes;
 
 TEST_CASE("A connection's speed is measured only while media is due over it", "[link][routes]")
 {
@@ -173,4 +179,36 @@ TEST_CASE("An upload speed cap out of range in the settings file is none", "[lin
     saved.upload_cap_kbit = 2'500;
     REQUIRE(saved.save(data.path));
     CHECK(SyncSettings::load(data.path).upload_cap_kbit == 2'500);
+}
+
+TEST_CASE("Sync settings that cannot be read, or are damaged, are neither taken for none nor written over",
+          "[link][routes]")
+{
+    seventhslide::test::TempDir data;
+    using seventhslide::link::SyncSettings;
+    const auto file = data.path / "sync_settings.json";
+    CHECK(SyncSettings::load(data.path) == SyncSettings{});
+
+    for (const std::string damaged :
+         {"{", "", "[]", "{}", R"({"format": 1, "computer_name": 7})", R"({"format": 1, "addresses": ["a", 7]})",
+          R"({"format": 1, "sync_automatically": "false"})", R"({"format": 1, "share_address": null})",
+          R"({"format": 1, "port": "8766"})", R"({"format": 1, "picture": {"glyph": 7}})", R"({"format": 0})"}) {
+        CAPTURE(damaged);
+        write_file_bytes(file, damaged);
+        CHECK_THROWS_WITH(SyncSettings::load(data.path),
+                          ContainsSubstring("is damaged") && ContainsSubstring(file.string()));
+        CHECK_FALSE(SyncSettings{}.save(data.path));
+        CHECK(file_bytes(file) == damaged);
+    }
+    const std::string newer = R"({"format": 2})";
+    write_file_bytes(file, newer);
+    CHECK_THROWS_WITH(SyncSettings::load(data.path), ContainsSubstring("is version 2"));
+    CHECK_FALSE(SyncSettings{}.save(data.path));
+    CHECK(file_bytes(file) == newer);
+
+    std::filesystem::remove(file);
+    std::filesystem::create_directories(file);
+    CHECK_THROWS_WITH(SyncSettings::load(data.path), ContainsSubstring("cannot be read"));
+    CHECK_FALSE(SyncSettings{}.save(data.path));
+    CHECK(std::filesystem::is_directory(file));
 }

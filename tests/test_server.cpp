@@ -6,12 +6,14 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/admin.hpp>
 #include <seventhslide/link/sync_node.hpp>
 #include <seventhslide/server/command_line.hpp>
 #include <seventhslide/server/control.hpp>
 #include <seventhslide/server/server.hpp>
+#include <seventhslide/server/settings_edit.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/link/discovery.hpp>
@@ -20,6 +22,7 @@
 #include "../src/server/commands.hpp"
 #include "link_test_helpers.hpp"
 #include "server_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -51,6 +54,8 @@
 
 using Catch::Matchers::ContainsSubstring;
 using nlohmann::json;
+using seventhslide::test::file_bytes;
+using seventhslide::test::write_file_bytes;
 using seventhslide::server::CommandLine;
 using seventhslide::server::Command;
 using seventhslide::server::parse_command_line;
@@ -857,6 +862,135 @@ TEST_CASE("A library the server has no machine id in is listed with its problem,
     CHECK(left["still_listed"] == true);
     CHECK(host->library_uids().empty());
     CHECK_FALSE(std::filesystem::exists(host.root(church.uid)));
+}
+
+TEST_CASE("A library the server joined with another key is listed with its problem, and held again with the key",
+          "[server]")
+{
+    Computer church{"church", "Church PC"};
+    ServerHost host;
+    const auto founded = put_online(church);
+    keep_at(church, host, founded.admin);
+    REQUIRE(settle_all({&church}, host));
+    const auto machine = host.machine(church.uid);
+
+    // The key lost, and a new one made.
+    host.stop();
+    const auto key_file = seventhslide::library::computer_key_file(host.data());
+    std::filesystem::rename(key_file, host.dir.path / "kept.pem");
+    host.start();
+    CHECK(host->library(church.uid) == nullptr);
+    REQUIRE(host->library_uids() == std::vector<std::string>{church.uid});
+    CHECK_THAT(seventhslide::server::describe_status(host->status()),
+               ContainsSubstring("Problem: this server's sync key is not the one it joined this library with"));
+
+    SECTION("the key put back")
+    {
+        host.stop();
+        std::filesystem::rename(host.dir.path / "kept.pem", key_file);
+        host.start();
+        REQUIRE(host->library(church.uid) != nullptr);
+        CHECK(host.machine(church.uid) == machine);
+    }
+    SECTION("let go of")
+    {
+        REQUIRE(host->leave(church.uid)["ok"] == true);
+        CHECK(host->library_uids().empty());
+        host.stop();
+        seventhslide::library::MachineStore machines(host.data());
+        machines.load();
+        CHECK_FALSE(machines.machine_id_in(church.uid).has_value());
+    }
+}
+
+TEST_CASE("A library the server cannot read the list of is listed with its problem, and held once it can, or let go of",
+          "[server]")
+{
+    Computer church{"church", "Church PC"};
+    ServerHost host;
+    const auto founded = put_online(church);
+    keep_at(church, host, founded.admin);
+    REQUIRE(settle_all({&church}, host));
+    const auto machine = host.machine(church.uid);
+    host.stop();
+    const auto entry =
+        seventhslide::library::sync_root(host.root(church.uid)) / "members" / std::string(32, 'c') / "0000000001.json";
+    std::filesystem::create_directories(entry);
+    host.hold_again_ms = 50;
+    host.start();
+    CHECK(host->library(church.uid) == nullptr);
+    CHECK_THAT(seventhslide::server::describe_status(host->status()),
+               ContainsSubstring("Problem: this library's folder cannot all be read here"));
+    SECTION("read again")
+    {
+        std::filesystem::remove(entry);
+        REQUIRE(seventhslide::test::wait_until([&] { return host->library(church.uid) != nullptr; }));
+        CHECK(host.machine(church.uid) == machine);
+        CHECK(host.library(church.uid)["problem"] == "");
+    }
+    SECTION("let go of")
+    {
+        REQUIRE(host->leave(church.uid)["ok"] == true);
+        CHECK(host->library_uids().empty());
+    }
+}
+
+TEST_CASE("A server does not start on a file of its own it cannot read, and leaves it as it is", "[server]")
+{
+    ServerHost host;
+    const auto data = host.data();
+    seventhslide::link::SyncSettings settings;
+    settings.computer_name = "Church server";
+    REQUIRE(settings.save(data));
+    host.stop();
+    write_file_bytes(data / "held.json", json{{"format", 1}, {"libraries", json::array()}}.dump());
+    const auto check_refused = [&](const std::string& name, const std::string& bytes, const std::string& why) {
+        CAPTURE(name, bytes);
+        const auto file = data / name;
+        const auto before = file_bytes(file);
+        write_file_bytes(file, bytes);
+        CHECK_THROWS_WITH(host.start(), ContainsSubstring(file.string()) && ContainsSubstring(why)
+                                            && !ContainsSubstring("\n"));
+        CHECK(file_bytes(file) == bytes);
+        std::filesystem::remove(file);
+        std::filesystem::create_directories(file);
+        CHECK_THROWS_WITH(host.start(), ContainsSubstring(file.string()) && ContainsSubstring("cannot be read"));
+        CHECK(std::filesystem::is_directory(file));
+        std::filesystem::remove(file);
+        write_file_bytes(file, before);
+        host.start();
+        host.stop();
+    };
+    check_refused("computer_key.pem", "not a key", "is damaged");
+    check_refused("machine.json", "{", "is damaged");
+    check_refused("machine.json", json{{"version", 1}, {"machine_id", "x"}}.dump(), "its machine id is not one");
+    check_refused("sync_settings.json", "{", "is damaged");
+    check_refused("held.json", "{", "is damaged");
+    check_refused("held.json", R"({"format": 1})", "is damaged");
+    check_refused("held.json", R"({"format": 2, "libraries": []})", "is version 2");
+    check_refused("held.json",
+                  json{{"format", 1}, {"libraries", {{{"uid", std::string(32, 'a')}}, {{"uid", "x"}}}}}.dump(),
+                  "it lists a library without its id");
+
+    // Damaged while it runs, the settings command says so.
+    host.start();
+    write_file_bytes(data / "sync_settings.json", "{");
+    const auto said = host->settings();
+    CHECK(said["ok"] == false);
+    CHECK_THAT(said["error"].get<std::string>(), ContainsSubstring("is damaged"));
+    CHECK(host->set_settings({{"share_address", false}})["ok"] == false);
+    CHECK(host->node().share_address());
+    CHECK(file_bytes(data / "sync_settings.json") == "{");
+
+    // With none running, the settings command says so too, shown or changed.
+    host.stop();
+    const auto none = [](const json&, int) -> json { throw seventhslide::server::NoServer("none"); };
+    for (const auto& changes : {std::optional<json>(), std::optional<json>(json{{"share_address", false}})}) {
+        const auto reply = seventhslide::server::ask_settings(data, none, changes);
+        CHECK(reply["ok"] == false);
+        CHECK_THAT(reply["error"].get<std::string>(), ContainsSubstring("is damaged"));
+    }
+    CHECK(file_bytes(data / "sync_settings.json") == "{");
 }
 
 TEST_CASE("A server given a new name goes by it on its libraries' lists", "[server]")

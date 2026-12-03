@@ -6,6 +6,7 @@
 #include "session_facade_fixture.hpp"
 #include "stack_controller.hpp"
 #include "store_file_helpers.hpp"
+#include "test_wait.hpp"
 
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/config_repository.hpp>
@@ -16,6 +17,9 @@
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/session/auto_advance.hpp>
 #include <seventhslide/sync/changed.hpp>
+
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <QSignalSpy>
 #include <QTest>
@@ -67,6 +71,46 @@ TEST_CASE("SessionFacade app settings CCLI priority remote fonts", "[app]")
     REQUIRE(cur.value(QStringLiteral("themePriority")).toList().front().toString()
             == QStringLiteral("global"));
     REQUIRE_FALSE(cur.contains(QStringLiteral("previewVideoMode")));
+}
+
+TEST_CASE("This computer's settings outlive a damaged machine.json, and a change lasts the run", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::test::TempDir tmp;
+    const auto file = tmp.path / "machine.json";
+    const auto set = [](bool on) { return QVariantMap{{QStringLiteral("remoteEnabled"), on}}; };
+    {
+        SessionFacade facade;
+        REQUIRE(facade.init_libraries(tmp.path));
+        REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
+                                          {QStringLiteral("remotePin"), QStringLiteral("2468")}})
+                    .isEmpty());
+    }
+    auto doc = nlohmann::json::parse(seventhslide::test::file_bytes(file));
+    doc["libraries"] = {{"not a library", "x"}};
+    const bool parses = GENERATE(true, false);
+    const auto bytes = parses ? doc.dump() : "{ not json";
+    seventhslide::test::write_file_bytes(file, bytes);
+
+    SessionFacade facade;
+    QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
+    REQUIRE(facade.init_libraries(tmp.path));
+    CHECK(facade.remoteEnabled() == parses);
+    CHECK(facade.remotePin() == (parses ? QStringLiteral("2468") : QString()));
+    // Turned off and on, for this run.
+    REQUIRE(facade.updateAppSettings(set(!parses)).isEmpty());
+    CHECK(facade.remoteEnabled() == !parses);
+    REQUIRE(facade.updateAppSettings(set(true)).isEmpty());
+    CHECK(facade.remoteEnabled());
+    CHECK(facade.stacks()->setTakeFadeMs(1200).isEmpty());
+    CHECK(facade.stacks()->takeFadeMs() == 1200);
+    CHECK(seventhslide::test::file_bytes(file) == bytes);
+    // Said once.
+    REQUIRE(seventhslide::test::wait_until([&] { return !errors.isEmpty(); }));
+    REQUIRE(errors.size() == 1);
+    const auto said = errors.front().front().toString().toStdString();
+    CHECK_THAT(said, Catch::Matchers::ContainsSubstring("machine.json, is damaged")
+                         && Catch::Matchers::ContainsSubstring("last only until SeventhSlide is closed"));
 }
 
 TEST_CASE("A stack's auto-advance settings are always whole: the defaults where it has none", "[app]")

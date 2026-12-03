@@ -564,27 +564,41 @@ void SessionFacade::load_libraries(const std::filesystem::path& data_dir)
 
 void SessionFacade::tell_store_problems()
 {
-    QStringList told;
     const auto add = [&](const auto* store) {
         if (store == nullptr) {
             return;
         }
         if (auto problem = store_problem_to_tell(*store)) {
-            told.append(std::move(*problem));
+            tell_at_start(*problem);
         }
     };
     add(open_library_.destination_store());
     add(open_library_.console_store());
     add(open_library_.audio_mix_store());
-    if (told.isEmpty()) {
+    add(open_library_.machine_store());
+}
+
+void SessionFacade::tell_at_start(const QString& problem)
+{
+    start_problems_.append(problem);
+    if (start_problems_.size() > 1) {
         return;
     }
     // In one message, as the window shows one at a time; and once the event
     // loop runs, as at the start nothing listens yet (main loads the window
     // after the libraries).
     QMetaObject::invokeMethod(
-        this, [this, message = told.join(QStringLiteral("\n\n"))]() { emit errorOccurred(message); },
+        this,
+        [this]() { emit errorOccurred(std::exchange(start_problems_, {}).join(QStringLiteral("\n\n"))); },
         Qt::QueuedConnection);
+}
+
+void SessionFacade::set_sync_off(const QString& why)
+{
+    if (sync_off_ != why) {
+        sync_off_ = why;
+        emit syncOffChanged();
+    }
 }
 
 bool SessionFacade::init_libraries(std::filesystem::path data_dir)

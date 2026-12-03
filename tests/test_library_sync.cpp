@@ -18,6 +18,7 @@
 #include <seventhslide/sync/sync_engine.hpp>
 
 #include "link_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -292,6 +293,188 @@ TEST_CASE("A library is held where this computer founded or joined it under its 
     seventhslide::library::MachineStore reread(dir.path / "node");
     reread.load();
     CHECK_FALSE(reread.machine_id_in(uid).has_value());
+}
+
+TEST_CASE("A library whose list has this computer's id under another key is not held, until the key is back",
+          "[librarysync]")
+{
+    seventhslide::test::TempDir dir;
+    seventhslide::library::MachineStore machines(dir.path / "node");
+    machines.load();
+    seventhslide::link::SyncNode::Options options{.machines = machines};
+    options.data = dir.path / "node";
+    options.network = false;
+    options.discovery = false;
+    options.box_params = k_quick;
+    const Identity before{"laptop", "Laptop", SigningKey::generate()};
+    const Identity after{"laptop", "Laptop", SigningKey::generate()};
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    const auto root = dir.path / "library";
+    const auto& uid = church.uid;
+    // Joined by its first key, its list not come yet.
+    std::string machine;
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    {
+        seventhslide::link::SyncNode node(before, options);
+        auto* joining = node.hold_new(uid, root);
+        REQUIRE(joining != nullptr);
+        machine = joining->machine();
+        MemberLog(joining->store(), node.identity(uid), uid).join(seventhslide::sync::read_invite(code));
+    }
+    seventhslide::link::SyncNode node(after, options);
+    // The church's list comes, and the join goes to it.
+    const auto trade_lists = [&] {
+        FolderStore store(seventhslide::library::sync_root(root));
+        for (auto* from : {&store, &church.store}) {
+            auto* to = from == &store ? &church.store : &store;
+            for (const auto& m : from->machines(Numbered::Members)) {
+                const auto there = to->sequences(Numbered::Members, m);
+                for (const auto n : from->sequences(Numbered::Members, m)) {
+                    if (std::ranges::find(there, n) == there.end()) {
+                        to->write(Numbered::Members, m, n, from->read(Numbered::Members, m, n));
+                    }
+                }
+            }
+        }
+    };
+
+    SECTION("on the list under its first key")
+    {
+        // No list says so yet.
+        CHECK(node.hold(uid, root) != nullptr);
+        CHECK_FALSE(node.not_held(uid).has_value());
+        node.let_go(uid);
+        trade_lists();
+        CHECK(node.hold(uid, root) == nullptr);
+        CHECK(node.not_held(uid) == seventhslide::link::SyncNode::NotHeld::AnotherKey);
+        CHECK(node.library(uid) == nullptr);
+        CHECK(machines.machine_id_in(uid) == machine);
+
+        // The key put back: held as it was.
+        seventhslide::link::SyncNode again(before, options);
+        auto* held = again.hold(uid, root);
+        REQUIRE(held != nullptr);
+        CHECK(held->machine() == machine);
+        CHECK_FALSE(again.not_held(uid).has_value());
+        // Off the list by its own key: held, to say it was removed.
+        again.let_go(uid);
+        church.members().remove(machine, founded.admin);
+        trade_lists();
+        CHECK(again.hold(uid, root) != nullptr);
+        // Joined anew under the key it has: held under the new id.
+        auto* anew = node.hold_new(uid, dir.path / "again");
+        REQUIRE(anew != nullptr);
+        CHECK_FALSE(node.not_held(uid).has_value());
+    }
+    SECTION("on the list under its first key, amid a move to a new id")
+    {
+        trade_lists();
+        REQUIRE(machines.start_move_in(uid, machine, seventhslide::library::new_machine_id()));
+        CHECK(node.hold(uid, root) == nullptr);
+        CHECK(node.not_held(uid) == seventhslide::link::SyncNode::NotHeld::AnotherKey);
+        // The move is as it was: given up once the key is back.
+        CHECK(machines.moving_from(uid) == machine);
+        seventhslide::link::SyncNode again(before, options);
+        auto* held = again.hold(uid, root);
+        REQUIRE(held != nullptr);
+        CHECK(held->machine() == machine);
+    }
+    SECTION("not on the list")
+    {
+        // Its join is refused: no computer of the list's under its id.
+        church.members().withdraw_invite(seventhslide::sync::read_invite(code).invite.id, founded.admin);
+        trade_lists();
+        FolderStore store(seventhslide::library::sync_root(root));
+        const auto list = seventhslide::sync::read_members(store, uid);
+        REQUIRE(list.founded());
+        REQUIRE(list.find(machine) == nullptr);
+        CHECK(node.hold(uid, root) != nullptr);
+        CHECK_FALSE(node.not_held(uid).has_value());
+    }
+}
+
+TEST_CASE("A library whose list cannot be read is not held, and the node goes on with the others", "[librarysync]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::test::TempDir dir;
+    seventhslide::library::MachineStore machines(dir.path / "node");
+    machines.load();
+    seventhslide::link::SyncNode::Options options{.machines = machines};
+    options.data = dir.path / "node";
+    options.network = false;
+    options.discovery = false;
+    options.box_params = k_quick;
+    const std::string broken(32, 'a');
+    const std::string fine(32, 'b');
+    const Identity me{"laptop", "Laptop", SigningKey::generate()};
+    {
+        seventhslide::link::SyncNode node(me, options);
+        for (const auto& uid : {broken, fine}) {
+            auto* founding = node.hold_new(uid, dir.path / uid);
+            REQUIRE(founding != nullptr);
+            MemberLog(founding->store(), node.identity(uid), uid).found(k_passphrase, k_quick);
+        }
+    }
+    // An entry of another computer's that no read gets.
+    const auto entry = seventhslide::library::sync_root(dir.path / broken) / "members" / std::string(32, 'c')
+                       / "0000000001.json";
+    std::filesystem::create_directories(entry);
+    seventhslide::link::SyncNode node(me, options);
+    CHECK(node.hold(broken, dir.path / broken) == nullptr);
+    CHECK(node.not_held(broken) == seventhslide::link::SyncNode::NotHeld::Unreadable);
+    CHECK(machines.machine_id_in(broken).has_value());
+    CHECK(node.hold(fine, dir.path / fine) != nullptr);
+    node.reach().check();
+    CHECK(node.library_uids() == std::vector<std::string>{fine});
+
+    std::filesystem::remove_all(entry.parent_path());
+    // Nor one whose list cannot be looked into: a file where it was.
+    const auto members = seventhslide::library::sync_root(dir.path / broken) / "members";
+    std::filesystem::rename(members, dir.path / "members");
+    seventhslide::test::write_file_bytes(members, "");
+    CHECK_FALSE(seventhslide::link::can_list_members(dir.path / broken));
+    CHECK(node.hold(broken, dir.path / broken) == nullptr);
+    CHECK(node.not_held(broken) == seventhslide::link::SyncNode::NotHeld::Unreadable);
+    std::filesystem::remove(members);
+    CHECK(seventhslide::link::can_list_members(dir.path / broken));  // none there
+    std::filesystem::rename(dir.path / "members", members);
+    CHECK(node.hold(broken, dir.path / broken) != nullptr);
+    CHECK_FALSE(node.not_held(broken).has_value());
+}
+
+TEST_CASE("Sync goes on without an addresses file it cannot read, and leaves it as it is", "[librarysync]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::test::TempDir dir;
+    seventhslide::library::MachineStore machines(dir.path / "node");
+    machines.load();
+    seventhslide::link::SyncNode::Options options{.machines = machines};
+    options.data = dir.path / "node";
+    options.network = false;
+    options.discovery = false;
+    const auto file = options.data / "sync_addresses.json";
+    const std::string computer(64, 'e');
+    const std::vector<std::string> at{"home.example.org:8766"};
+    for (const std::string bytes : {"{", "{}", R"({"format": 2, "computers": []})", R"({"format": 99, "computers": {}})",
+                                    R"({"format": 2, "computers": {}, "typed": []})",
+                                    R"({"format": 2, "computers": {}, "invites": 7})"}) {
+        CAPTURE(bytes);
+        seventhslide::test::write_file_bytes(file, bytes);
+        seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
+        CHECK(node.reach().store_file().refusing());
+        node.reach().set_typed_addresses(computer, at);
+        CHECK(node.reach().typed_addresses(computer) == at);  // for this run
+        CHECK(seventhslide::test::file_bytes(file) == bytes);
+    }
+    std::filesystem::remove(file);
+    {
+        seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
+        node.reach().set_typed_addresses(computer, at);
+    }
+    seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
+    CHECK_FALSE(node.reach().store_file().refusing());
+    CHECK(node.reach().typed_addresses(computer) == at);
 }
 
 TEST_CASE("A large join through the node keeps waiting while its snapshot's parts come", "[librarysync][hardening]")
