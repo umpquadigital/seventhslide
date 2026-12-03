@@ -116,6 +116,13 @@ std::optional<NotApplied> not_applicable(Step&& step)
 /// leaving it be, when its table is one this schema has not.
 bool as_this_schema(db::Database& db, Change& change);
 
+/// Whether ``shared`` says its record was deleted: it holds none, and who
+/// deleted it. One with no versions (``catch_up``) says nothing of it.
+inline bool is_tombstone(const db::SharedCopy& shared)
+{
+    return !shared.document && !shared.versions.empty();
+}
+
 /// A table whose records others point at by their key, which they hold: a
 /// uid, or a file's name. Pointing at one counts as using it, which wins over
 /// a delete.
@@ -193,6 +200,16 @@ inline std::vector<std::string> without(const std::vector<std::string>& a,
 /// written again, each once its table is done, its document held till then.
 /// Keys are random, so that is about half the records naming one of their
 /// own table: folders and service items, which are small.
+///
+/// A snapshot's record may name one deleted since (``is_tombstone``), as its
+/// shared copy does everywhere: nothing marks a record for a reference inside
+/// its JSON, nor the entries a folder takes with it. It is taken without it,
+/// its shared copy as given: with nothing in that reference's place, as it
+/// reads where the delete was applied, or not at all when it cannot be
+/// without it (a folder's entry), as it went there. A folder in one deleted
+/// is taken at the top, though it went with it there. Naming one that was
+/// never deleted, and is not in the snapshot, it is not written whole
+/// (``write_waiting``).
 class RecordWriter {
 public:
     /// ``what`` begins what a record it cannot write throws: of a snapshot,
@@ -236,7 +253,7 @@ public:
     }
 
     /// Write what waits. Throws, after ``what``, for a record this library
-    /// cannot take, or one that needs a record the snapshot lacks.
+    /// cannot take, or one that names a record the snapshot lacks, not deleted.
     void finish()
     {
         if (const auto broken = write_waiting(); !broken.empty()) {
@@ -251,6 +268,8 @@ private:
         json document;
         std::optional<std::int64_t> id_here;
         std::optional<db::SharedCopy> shared;
+        /// What it named that was not here when last tried.
+        std::set<std::pair<std::string, std::string>> missing = {};
     };
 
     db::RecordWrite write_record(const Waiting& w, std::optional<std::int64_t> id_here)
@@ -266,7 +285,8 @@ private:
     /// on to be written again.
     bool try_write(Waiting& w)
     {
-        const auto written = write_record(w, w.id_here);
+        auto written = write_record(w, w.id_here);
+        w.missing = std::move(written.missing);
         if (!written.written) {
             return false;
         }
@@ -298,7 +318,33 @@ private:
             }
             waiting_ = std::move(still);
         }
-        std::erase_if(again_, [&](const Waiting& w) { return write_record(w, std::nullopt).unresolved.empty(); });
+        std::vector<Waiting> again;
+        for (auto& w : again_) {
+            auto written = write_record(w, std::nullopt);
+            if (!written.unresolved.empty()) {
+                w.missing = std::move(written.missing);
+                again.push_back(std::move(w));
+            }
+        }
+        again_ = std::move(again);
+        if (of_snapshot_) {
+            std::erase_if(waiting_, [&](const Waiting& w) { return take_without(w); });
+            std::erase_if(again_, [&](const Waiting& w) { return take_without(w); });
+        }
+    }
+
+    /// Whether all that ``w`` still names that is not here was deleted: then
+    /// it is as it stays, with its shared copy.
+    bool take_without(const Waiting& w)
+    {
+        const bool all_deleted = !w.missing.empty() && std::ranges::all_of(w.missing, [&](const auto& record) {
+            const auto shared = book_.shared(record.first, record.second);
+            return shared && is_tombstone(*shared);
+        });
+        if (all_deleted && w.shared) {
+            book_.set_shared(w.table, w.key, *w.shared);
+        }
+        return all_deleted;
     }
 
     db::Database& db_;

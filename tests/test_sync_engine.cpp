@@ -4,10 +4,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
@@ -17,6 +20,7 @@
 #include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
+#include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/crypto/sha256.hpp>
@@ -61,6 +65,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -5495,4 +5500,508 @@ TEST_CASE("A snapshot of an earlier schema is joined from without the fields dro
     CHECK_FALSE(held.front().change.at("document").contains("no_such_field"));
     CHECK_FALSE(held.front().change.at("base").contains("no_such_field"));
     CHECK(held.front().change.at("counter") == 1);
+}
+
+// Records naming one deleted since.
+
+namespace {
+
+/// A record deleted while others name it, which nothing marks: the entries
+/// of a folder go with it, and the others name it in their JSON.
+struct NamedRecord {
+    std::string what;
+    /// Adds it at ``c``, with what names it.
+    std::function<void(Computer& c)> add;
+    /// Deletes it at ``c``, as the app does.
+    std::function<void(Computer& c)> remove;
+    /// Changes a record that names it, or of the kind that does, otherwise.
+    std::function<void(Database& db)> change_namer;
+    /// Its table, and that of what names it.
+    std::string table;
+    std::string named_in;
+};
+
+std::int64_t id_of(Computer& c, const std::string& table, const std::string& name)
+{
+    return c.count("SELECT id FROM " + table + " WHERE name = '" + name + "'");
+}
+
+/// Delete ``kind``'s folder ``id`` at ``c`` with its files, as
+/// ``MediaController::delete_folder`` does.
+void delete_media_folder(Computer& c, seventhslide::db::MediaKind kind, std::int64_t id)
+{
+    seventhslide::db::MediaRepository media(c.db);
+    std::vector<std::string> removed;
+    {
+        seventhslide::db::Transaction tx(c.db);
+        const auto filenames = media.delete_folder_tree(kind, id);
+        const auto still_linked = media.list_linked_filenames(kind);
+        const auto shown = seventhslide::db::hidden_when_in_use(kind) ? media.referenced_images(filenames)
+                                                                      : std::unordered_set<std::string>{};
+        for (const auto& name : filenames) {
+            if (still_linked.contains(name)) {
+                continue;
+            }
+            media.unlink_filename_from_folders(kind, name);
+            if (shown.contains(name)) {
+                media.set_file_visible(kind, name, false);
+                continue;
+            }
+            media.remove_file(kind, name);
+            removed.push_back(name);
+        }
+        tx.commit();
+    }
+    for (const auto& name : removed) {
+        std::filesystem::remove(c.media / seventhslide::db::media_subdir(kind) / name);
+    }
+}
+
+/// A service item of ``c``'s service "Sabbath" holding ``data``.
+void add_naming_item(Computer& c, const std::string& item_type, const std::string& data)
+{
+    c.db.exec("INSERT INTO service_items (service_id, order_num, item_type, data) SELECT id, 7, '" + item_type + "', '"
+              + data + "' FROM services WHERE name = 'Sabbath'");
+}
+
+void move_naming_item(Database& db)
+{
+    db.exec("UPDATE service_items SET order_num = 8 WHERE order_num IN (7, 8)");
+}
+
+std::vector<NamedRecord> named_records()
+{
+    using seventhslide::db::MediaKind;
+    using seventhslide::db::MediaRepository;
+    const auto add_folder_shown = [](Computer& c) {
+        MediaRepository media(c.db);
+        const auto id = media.folders(MediaKind::Image).create("Announcements");
+        // One it shows, which stays, hidden; and one that goes with it.
+        for (const std::string name : {"shown", "other"}) {
+            media.upsert_file(MediaKind::Image, name + ".png", name);
+            c.put_file("images/" + name + ".png", name);
+            (void)media.add_folder_item(MediaKind::Image, id, name + ".png");
+        }
+        add_naming_item(c, "image_folder",
+                        R"({"folder_id":)" + std::to_string(id)
+                            + R"(,"folder_name":"Announcements","images":["shown.png"]})");
+    };
+    return {
+        {"a media folder holding files",
+         [](Computer& c) {
+             MediaRepository media(c.db);
+             const auto id = media.folders(MediaKind::Audio).create("Postludes");
+             media.upsert_file(MediaKind::Audio, "gh78.mp3", "Postlude");
+             c.put_file("audio/gh78.mp3", "postlude");
+             (void)media.add_folder_item(MediaKind::Audio, id, "gh78.mp3");
+             // One filed elsewhere too, whose file stays.
+             (void)media.add_folder_item(MediaKind::Audio, id, "ef56.mp3");
+         },
+         [](Computer& c) { delete_media_folder(c, MediaKind::Audio, id_of(c, "audio_folders", "Postludes")); },
+         // The entry that stays, in a folder that does.
+         [](Database& db) { db.exec("UPDATE audio_folder_items SET sort_order = 9 WHERE filename = 'ef56.mp3'"); },
+         "audio_folders", "audio_folder_items"},
+        {"an image folder a service shows", add_folder_shown,
+         [](Computer& c) { delete_media_folder(c, MediaKind::Image, id_of(c, "image_folders", "Announcements")); },
+         move_naming_item, "image_folders", "service_items"},
+        {"a Bible a service names",
+         [](Computer& c) {
+             const auto id = seventhslide::db::BibleRepository(c.db).import_bible(
+                 "Geneva", "", {{std::nullopt, 0, "Ruth", 1, 1, "Now it came to passe"}});
+             add_naming_item(c, "bible", R"({"bible_id":)" + std::to_string(id) + R"(,"book":"Ruth","chapter":1})");
+         },
+         [](Computer& c) { REQUIRE(seventhslide::db::BibleRepository(c.db).remove(id_of(c, "bibles", "Geneva"))); },
+         move_naming_item, "bibles", "service_items"},
+        {"a web page a service names",
+         [](Computer& c) {
+             seventhslide::model::WebPage page;
+             page.name = "Giving";
+             page.url = "https://example.com/giving";
+             const auto id = seventhslide::db::WebPageRepository(c.db).create_item(page);
+             add_naming_item(c, "web_page", R"({"page_id":)" + std::to_string(id) + R"(,"url":"https://example.com/giving"})");
+         },
+         [](Computer& c) { REQUIRE(seventhslide::db::WebPageRepository(c.db).remove_item(id_of(c, "web_pages", "Giving"))); },
+         move_naming_item, "web_pages", "service_items"},
+        {"an item of another service that plays with one",
+         [](Computer& c) {
+             c.db.exec("INSERT INTO services (name) VALUES ('Vespers')");
+             c.db.exec("INSERT INTO service_items (service_id, order_num, item_type) "
+                       "SELECT id, 1, 'header' FROM services WHERE name = 'Vespers'");
+             const auto item = c.text("SELECT MAX(id) FROM service_items");
+             c.db.exec("INSERT INTO service_items (service_id, order_num, item_type, data) SELECT id, 7, 'header', "
+                       "'{\"also_play\":[" + item + "]}' FROM services WHERE name = 'Sabbath'");
+         },
+         [](Computer& c) {
+             REQUIRE(seventhslide::db::ServiceRepository(c.db).delete_service(id_of(c, "services", "Vespers")));
+         },
+         move_naming_item, "service_items", "service_items"},
+        {"a song a style profile names",
+         [](Computer& c) {
+             seventhslide::model::Song song;
+             song.title = "Nearer My God";
+             song.lyrics = "[V1]\nline";
+             const auto id = std::to_string(seventhslide::db::SongRepository(c.db).insert(song));
+             c.db.exec(R"(INSERT INTO style_profiles (name, data) VALUES ('Evening',
+                 '{"songs":{")" + id + R"(":{"main":"t1"}},"song_verse_orders":{")" + id + R"(":"V1"}}'))");
+         },
+         [](Computer& c) {
+             REQUIRE(seventhslide::db::SongRepository(c.db).remove(
+                 c.count("SELECT id FROM songs WHERE title = 'Nearer My God'")));
+         },
+         [](Database& db) { db.exec("UPDATE style_profiles SET sort_order = 5 WHERE name = 'Evening'"); }, "songs",
+         "style_profiles"},
+    };
+}
+
+/// ``c``'s shared copies of ``named.named_in`` that name a record of
+/// ``named.table`` shared as deleted.
+int naming_deleted(Computer& c, const NamedRecord& named)
+{
+    seventhslide::db::SyncBookkeeping book(c.db);
+    int out = 0;
+    for (const auto& key : book.shared_keys(named.named_in)) {
+        const auto shared = book.shared(named.named_in, key);
+        if (!shared || !shared->document) {
+            continue;
+        }
+        const auto names = seventhslide::db::names_in(named.named_in, key, *shared->document);
+        out += std::ranges::any_of(names, [&](const std::string& name) {
+            const auto target = book.shared(named.table, name);
+            return target && !target->document && !target->versions.empty();
+        });
+    }
+    return out;
+}
+
+/// ``c`` has nothing to send, holds nothing, and has ``other``'s records.
+void check_took(Shared& s, Computer& c, SyncEngine& engine, Computer& other)
+{
+    const auto result = engine.sync(true, s.heard_by(c));
+    CHECK(result.changes_sent == 0);
+    CHECK(result.not_applied.empty());
+    CHECK(result.held.empty());
+    CHECK(seventhslide::db::marked_records(c.db).empty());
+    seventhslide::test::check_same_records(other.db, c.db);
+}
+
+/// The church deletes ``named`` once the laptop has it, and both have the
+/// delete.
+void delete_everywhere(Shared& s, const NamedRecord& named)
+{
+    named.add(s.church);
+    s.settle();
+    named.remove(s.church);
+    s.settle();
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    REQUIRE(naming_deleted(s.church, named) > 0);
+    REQUIRE(naming_deleted(s.laptop, named) > 0);
+}
+
+}  // namespace
+
+TEST_CASE("A computer joins from a snapshot holding records that name one deleted, and has what the others have",
+          "[sync][tombstones]")
+{
+    const auto named = GENERATE(from_range(named_records()));
+    CAPTURE(named.what);
+    Shared s;
+    delete_everywhere(s, named);
+    snapshot_and_let_go(s, s.church);
+    REQUIRE(s.church.store.sequences(Numbered::Changes, "church").empty());
+
+    s.link.computers = {&s.church};
+    Computer office{"office", "Office"};
+    s.add(office);
+    REQUIRE_NOTHROW(office.engine.join(s.library));
+    check_took(s, office, office.engine, s.church);
+    CHECK(naming_deleted(office, named) == naming_deleted(s.church, named));
+
+    // It changes what names it, as any computer may, and they agree.
+    s.link.computers = {&s.church, &s.laptop, &office};
+    s.link.all();
+    named.change_namer(office.db);
+    s.sync(office);
+    s.settle();
+    s.sync(office);
+    seventhslide::test::check_same_records(s.church.db, office.db);
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("A computer that has a delete catches up from a snapshot holding records that name the one deleted",
+          "[sync][catchup][tombstones]")
+{
+    const auto named = GENERATE(from_range(named_records()));
+    CAPTURE(named.what);
+    Shared s;
+    delete_everywhere(s, named);
+    away_while(s, [&] { s.church.db.exec("UPDATE services SET name = 'Evening worship'"); },
+               seventhslide::sync::k_snapshot_part_bytes);
+    REQUIRE(s.laptop.engine.sync(true, s.heard_by(s.laptop)).caught_up);
+    check_took(s, s.laptop, s.laptop.engine, s.church);
+    CHECK(s.laptop.text("SELECT name FROM services WHERE id = 1") == "Evening worship");
+
+    // Again: what names the one deleted is as the snapshot has it, or is
+    // taken without it once more.
+    const auto naming = naming_deleted(s.laptop, named);
+    away_while(s, [&] { s.church.db.exec("UPDATE services SET name = 'Morning worship'"); },
+               seventhslide::sync::k_snapshot_part_bytes);
+    REQUIRE(s.laptop.engine.sync(true, s.heard_by(s.laptop)).caught_up);
+    check_took(s, s.laptop, s.laptop.engine, s.church);
+    CHECK(s.laptop.text("SELECT name FROM services WHERE id = 1") == "Morning worship");
+    CHECK(naming_deleted(s.laptop, named) == naming);
+}
+
+TEST_CASE("A computer away while a record was added, named and deleted catches up from the snapshot",
+          "[sync][catchup][tombstones]")
+{
+    const auto named = GENERATE(from_range(named_records()));
+    CAPTURE(named.what);
+    Shared s;
+    away_while(
+        s,
+        [&] {
+            named.add(s.church);
+            s.sync(s.church);
+            named.remove(s.church);
+        },
+        GENERATE(seventhslide::sync::k_snapshot_part_bytes, std::int64_t{64}));
+    REQUIRE(naming_deleted(s.church, named) > 0);
+    REQUIRE(s.laptop.engine.sync(true, s.heard_by(s.laptop)).caught_up);
+    check_took(s, s.laptop, s.laptop.engine, s.church);
+}
+
+TEST_CASE("What names a record deleted, changed here and not sent, is kept through catching up",
+          "[sync][catchup][tombstones]")
+{
+    const auto named = GENERATE(from_range(named_records()));
+    CAPTURE(named.what);
+    Shared s(true);
+    delete_everywhere(s, named);
+    away_while(s, [&] { s.church.db.exec("UPDATE services SET name = 'Evening worship'"); },
+               seventhslide::sync::k_snapshot_part_bytes);
+    // In the window, once what was unsent has gone.
+    auto window = Database::open_file(s.laptop.db.path());
+    bool changed = false;
+    s.laptop.store.on_read_part = [&](std::string_view, std::string&) {
+        if (!std::exchange(changed, true)) {
+            named.change_namer(window);
+        }
+    };
+    REQUIRE(s.laptop.engine.sync(true, s.heard_by(s.laptop)).caught_up);
+    s.laptop.store.on_read_part = nullptr;
+    REQUIRE(changed);
+    s.link.all();
+    s.settle();
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    // It is everywhere: made again, it changes nothing.
+    named.change_namer(s.church.db);
+    REQUIRE_FALSE(seventhslide::db::marked_records(s.church.db).empty());
+    CHECK(s.sync(s.church).changes_sent == 0);
+}
+
+TEST_CASE("A computer apart takes afresh a snapshot holding records that name one deleted",
+          "[sync][apart][tombstones]")
+{
+    const auto named = GENERATE(from_range(named_records()));
+    CAPTURE(named.what);
+    Shared s;
+    delete_everywhere(s, named);
+    s.link.computers = {&s.church};
+    add_song(s, s.church, "Church 0");
+    add_song(s, s.church, "Church 1");
+    snapshot_and_let_go(s, s.church);
+    s.link.computers = {&s.laptop};
+    add_song(s, s.laptop, "Laptop 0");
+    snapshot_and_let_go(s, s.laptop);
+    // What names it, changed here and not sent, is taken as the others have it.
+    named.change_namer(s.laptop.db);
+    s.link.computers = {&s.church, &s.laptop};
+    s.link.all();
+    const auto engine = refreshed(s, s.laptop, "laptop-2");
+    check_took(s, s.laptop, *engine, s.church);
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 0);
+}
+
+TEST_CASE("A snapshot holding a record that names one neither in it nor deleted is refused", "[sync][tombstones]")
+{
+    using seventhslide::sync::SnapshotRecord;
+    const auto named = GENERATE(from_range(named_records()));
+    CAPTURE(named.what);
+    Shared s;
+    delete_everywhere(s, named);
+    REQUIRE(s.snapshot(s.church));
+    const auto name = s.church.store.snapshots().back();
+    auto snapshot = s.church.snapshot(name);
+    const auto deleted = [](const SnapshotRecord& r) { return !r.document; };
+    REQUIRE(std::ranges::count_if(snapshot.records, deleted) > 0);
+    SECTION("not in it")
+    {
+        std::erase_if(snapshot.records, deleted);
+    }
+    SECTION("in it as nothing: neither a record nor who deleted it")
+    {
+        for (auto& r : snapshot.records) {
+            if (deleted(r)) {
+                r.versions.clear();
+            }
+        }
+    }
+    Computer pew{"pew"};
+    seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
+    CHECK_THROWS_WITH(pew.engine.join(snapshot.library),
+                      Catch::Matchers::ContainsSubstring("could not be applied: ")
+                          && Catch::Matchers::ContainsSubstring("needs a record it does not hold"));
+    CHECK(pew.count("SELECT COUNT(*) FROM songs") == 0);
+}
+
+TEST_CASE("A snapshot holding a record that names one deleted and one never deleted, or no record at all, is refused",
+          "[sync][tombstones]")
+{
+    Shared s;
+    add_naming_item(s.church, "bible", R"({"bible_id":1,"book":"John","folder_id":1})");
+    s.settle();
+    REQUIRE(seventhslide::db::BibleRepository(s.church.db).remove(1));
+    s.settle();
+    REQUIRE(s.snapshot(s.church));
+    const auto name = s.church.store.snapshots().back();
+    auto snapshot = s.church.snapshot(name);
+    const auto item = std::ranges::find_if(snapshot.records, [](const auto& r) {
+        return r.table == "service_items" && r.document && r.document->at("order_num") == 7;
+    });
+    REQUIRE(item != snapshot.records.end());
+    auto data = json::parse(item->document->at("data").get<std::string>());
+    REQUIRE(data.at("bible_id").is_string());
+    // First as it is: only the Bible is gone.
+    {
+        Computer pew{"pew"};
+        seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
+        REQUIRE_NOTHROW(pew.engine.join(snapshot.library));
+    }
+    SECTION("one never deleted")
+    {
+        data["folder_id"] = std::string(32, 'a');
+    }
+    SECTION("no record at all")
+    {
+        data["folder_id"] = 5;
+    }
+    (*item->document)["data"] = data.dump();
+    Computer pew{"pew"};
+    seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
+    CHECK_THROWS_WITH(pew.engine.join(snapshot.library),
+                      Catch::Matchers::ContainsSubstring("needs a record it does not hold"));
+}
+
+TEST_CASE("A record in a snapshot that cannot be without one deleted is not added, and is kept as shared",
+          "[sync][tombstones]")
+{
+    Shared s;
+    s.church.db.exec("INSERT INTO services (name) VALUES ('Vespers')");
+    const auto gone = s.church.text("SELECT uid FROM services WHERE name = 'Vespers'");
+    s.settle();
+    REQUIRE(seventhslide::db::ServiceRepository(s.church.db).delete_service(id_of(s.church, "services", "Vespers")));
+    s.settle();
+    REQUIRE(s.snapshot(s.church));
+    const auto name = s.church.store.snapshots().back();
+    auto snapshot = s.church.snapshot(name);
+    const auto item = std::ranges::find_if(snapshot.records, [](const auto& r) {
+        return r.table == "service_items" && r.document && r.document->at("order_num") == 1;
+    });
+    REQUIRE(item != snapshot.records.end());
+    (*item->document)["service_id"] = gone;
+    Computer pew{"pew"};
+    seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
+    pew.engine.join(snapshot.library);
+    CHECK_FALSE(seventhslide::db::record_exists(pew.db, "service_items", item->key));
+    const auto shared = seventhslide::db::SyncBookkeeping(pew.db).shared("service_items", item->key);
+    REQUIRE(shared);
+    CHECK(shared->document == item->document);
+    CHECK(shared->versions == item->versions);
+    CHECK(pew.count("SELECT COUNT(*) FROM service_items") == 2);
+
+    // Nor one that names it besides: without the service neither is here.
+    const auto other = std::ranges::find_if(snapshot.records, [](const auto& r) {
+        return r.table == "service_items" && r.document && r.document->at("order_num") == 2;
+    });
+    REQUIRE(other != snapshot.records.end());
+    (*other->document)["service_id"] = gone;
+    auto data = json::parse(other->document->at("data").get<std::string>());
+    data["also_play"] = json::array({item->key});
+    (*other->document)["data"] = data.dump();
+    Computer tablet{"tablet"};
+    seventhslide::test::write_snapshot(tablet.store, name, snapshot, identity(name.machine).key);
+    REQUIRE_NOTHROW(tablet.engine.join(snapshot.library));
+    CHECK(tablet.count("SELECT COUNT(*) FROM service_items") == 1);
+}
+
+TEST_CASE("A record in a snapshot that names one deleted many times costs as one that names it once",
+          "[sync][tombstones]")
+{
+    Shared s;
+    const auto bible = s.church.text("SELECT uid FROM bibles");
+    REQUIRE(seventhslide::db::BibleRepository(s.church.db).remove(1));
+    const auto item = s.church.text("SELECT uid FROM service_items WHERE order_num = 0");
+    REQUIRE(seventhslide::db::ServiceRepository(s.church.db)
+                .remove_item(s.church.count("SELECT id FROM service_items WHERE order_num = 0")));
+    s.settle();
+    REQUIRE(s.snapshot(s.church));
+    const auto name = s.church.store.snapshots().back();
+    const auto prepared = [&](int times) {
+        auto snapshot = s.church.snapshot(name);
+        const auto namer = std::ranges::find_if(snapshot.records, [](const auto& r) {
+            return r.table == "service_items" && r.document && r.document->at("order_num") == 2;
+        });
+        REQUIRE(namer != snapshot.records.end());
+        const std::vector<std::string> list(static_cast<std::size_t>(times), item);
+        (*namer->document)["data"] = json{{"bible_id", bible}, {"also_play", list}}.dump();
+        Computer pew{"pew"};
+        seventhslide::test::write_snapshot(pew.store, name, snapshot, identity(name.machine).key);
+        const auto before = pew.db.statements_prepared();
+        pew.engine.join(snapshot.library);
+        CHECK(pew.text("SELECT data FROM service_items WHERE order_num = 2") == R"({"also_play":[],"bible_id":null})");
+        return pew.db.statements_prepared() - before;
+    };
+    CHECK(prepared(2000) == prepared(1));
+}
+
+TEST_CASE("Joining from a snapshot with many entries of folders deleted costs each the same", "[sync][tombstones]")
+{
+    const auto named = named_records().front();
+    Shared s;
+    delete_everywhere(s, named);
+    REQUIRE(s.snapshot(s.church));
+    const auto name = s.church.store.snapshots().back();
+    const auto snapshot = s.church.snapshot(name);
+    const auto entry = std::ranges::find_if(snapshot.records, [&](const auto& r) {
+        return r.table == named.named_in && r.key.ends_with("/gh78.mp3");
+    });
+    REQUIRE(entry != snapshot.records.end());
+    const auto folder = entry->key.substr(0, entry->key.find('/'));
+    const auto prepared = [&](int entries) {
+        auto many = snapshot;
+        for (int i = 0; i < entries; ++i) {
+            auto extra = *entry;
+            extra.key = folder + "/" + std::to_string(i) + ".mp3";
+            many.records.push_back(std::move(extra));
+        }
+        std::ranges::stable_sort(many.records, {}, [](const auto& r) {
+            static const auto order = seventhslide::db::record_tables_in_order();
+            return std::pair(std::ranges::find(order, r.table) - order.begin(), r.key);
+        });
+        Computer pew{"pew"};
+        seventhslide::test::write_snapshot(pew.store, name, many, identity(name.machine).key);
+        const auto before = pew.db.statements_prepared();
+        pew.engine.join(many.library);
+        CHECK(pew.count("SELECT COUNT(*) FROM sync_shared WHERE record_table = 'audio_folder_items' "
+                        "AND document IS NOT NULL")
+              == entries + 3);
+        CHECK(pew.count("SELECT COUNT(*) FROM audio_folder_items") == 1);
+        return pew.db.statements_prepared() - before;
+    };
+    const auto none = prepared(0);
+    const auto few = prepared(1000) - none;
+    CAPTURE(none, few);
+    CHECK(few <= 4 * 1000);
+    CHECK(prepared(20000) - none <= 20 * few);
 }

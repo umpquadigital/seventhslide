@@ -35,6 +35,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::db {
@@ -75,6 +76,10 @@ struct RecordWrite {
     /// References to records that are not here, written as null (or left
     /// out, for an object keyed by ids): to try again once those arrive.
     std::vector<std::string> unresolved;
+    /// The records those name that are not here, by table and key (empty for
+    /// a reference that is no key); not written, only one it cannot be
+    /// without.
+    std::set<std::pair<std::string, std::string>> missing;
 };
 
 /// Write ``document`` as ``table``'s record ``key``, adding it or replacing
