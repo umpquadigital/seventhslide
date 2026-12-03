@@ -1,0 +1,52 @@
+# SeventhSlide as a signage machine, on a computer of its own with no
+# desktop: labwc, a small Wayland compositor, on the first console as the
+# user "signage", with the machine as its session. When the machine ends,
+# labwc does, and both start again.
+#
+# Installed and off; docs/SIGNAGE_MACHINE.md sets a computer up with it.
+
+[Unit]
+Description=SeventhSlide signage machine
+Documentation=https://github.com/umpquadigital/seventhslide/blob/main/docs/SIGNAGE_MACHINE.md
+After=systemd-user-sessions.service plymouth-quit-wait.service
+# In place of the login prompt on that console.
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+# Started again however often it ends: nobody is there to start it.
+StartLimitIntervalSec=0
+
+[Service]
+User=signage
+WorkingDirectory=~
+# A logind session on the console: the seat's screens and input, and the
+# user's own services (sound) with it.
+PAMName=login
+Environment=XDG_SESSION_TYPE=wayland
+# The program only ends to start again: this service starts it.
+Environment=SEVENTHSLIDE_SIGNAGE_SERVICE=1
+# Where it stages its updates.
+StateDirectory=seventhslide-signage
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+# An update that will not run is gone back from, which may take a while.
+ExecStartPre=+/usr/libexec/seventhslide/signage-trial started
+TimeoutStartSec=15min
+ExecStart=/usr/bin/labwc -C /usr/share/seventhslide/signage/labwc --session "/usr/bin/seventhslide --signage"
+# Stopping: the machine ends first, while it still has its compositor, and
+# labwc follows it. Run as root ("+"), so not in a second login session on
+# the console, then as the machine's user. "-": it may have ended by itself.
+ExecStop=-+/usr/sbin/runuser -u signage -- /usr/bin/seventhslide --signage quit
+# As long as that command waits for it, and a little more.
+TimeoutStopSec=150
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

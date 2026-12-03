@@ -278,4 +278,8 @@ void OutputWindow::closeEvent(QCloseEvent* event)
         this, [this] { emit closeRequested(destination_id_); }, Qt::QueuedConnection);
 }
 
+#if !defined(Q_OS_MACOS)
+void keep_above_outputs(QWindow& /*window*/) {}
+#endif
+
 }  // namespace seventhslide::render

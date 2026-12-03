@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!--
+  labwc for a signage machine: nothing at the machine closes a window, moves
+  one or opens another program. Keybinds and mousebinds given here replace
+  labwc's defaults (a terminal, Alt+F4, the window switcher, the desktop
+  menu); a click still gives a window the keys.
+-->
+<labwc_config>
+  <core>
+    <gap>0</gap>
+  </core>
+  <keyboard>
+    <keybind key="W-F12">
+      <action name="None"/>
+    </keybind>
+  </keyboard>
+  <mouse>
+    <context name="Client">
+      <mousebind button="Left" action="Press">
+        <action name="Focus"/>
+        <action name="Raise"/>
+      </mousebind>
+    </context>
+  </mouse>
+</labwc_config>

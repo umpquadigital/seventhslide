@@ -1,0 +1,136 @@
+// Adding a signage machine from Settings › Sync (AddMachineDialog, over
+// ``sync.pairing``): a computer's window and a machine on its network, over
+// real connections.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "facade_all.hpp"
+#include "operator_ui.hpp"
+#include "signage_machine_test_helpers.hpp"
+#include "sync_controller.hpp"
+#include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
+#include "test_wait.hpp"
+#include "ui_test_helpers.hpp"
+
+#include <seventhslide/crypto/password_box.hpp>
+#include <seventhslide/db/font_repository.hpp>
+
+#include <QHostAddress>
+#include <QQuickItem>
+#include <QSignalSpy>
+#include <QTest>
+#include <QVariant>
+
+#include <memory>
+
+using seventhslide::app::SessionFacade;
+using seventhslide::app::SyncController;
+using seventhslide::machine::Machine;
+using seventhslide::test::OperatorUi;
+using seventhslide::test::wait_until;
+using namespace seventhslide::test::signage_machine;
+
+namespace {
+
+constexpr auto k_password = "lilies of the field";
+
+/// The church's computer, its library online, and a machine that belongs to
+/// none, each hearing the other.
+struct Pair {
+    seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    std::unique_ptr<SyncController> sync;
+    seventhslide::model::MachineHardware hardware = screens(1);
+    std::unique_ptr<Machine> machine;
+
+    Pair()
+    {
+        facade.load_libraries(dir.path / "church");
+        SyncController::Options o;
+        o.data_dir = dir.path / "church";
+        o.port = 0;
+        o.box_params = seventhslide::crypto::k_box_params_quick;
+        o.discovery.port = 0;
+        o.discovery.targets = {{QHostAddress::LocalHost, 9}};
+        o.discovery.interval_ms = 300;
+        sync = std::make_unique<SyncController>(facade, o);
+        REQUIRE(facade.open_active_library());
+        seventhslide::db::FontRepository(*facade.open_library().database()).note_bundled_taken();
+        QSignalSpy finished(sync.get(), &SyncController::finished);
+        REQUIRE(sync->putOnline(QString::fromUtf8(k_password)).isEmpty());
+        REQUIRE(wait_until([&] { return !finished.isEmpty(); }, 30000));
+        REQUIRE(sync->open_sync() != nullptr);
+
+        machine = std::make_unique<Machine>(options_in(dir.path / "machine", &hardware));
+        sync->node().discovery()->set_targets(
+            {{QHostAddress::LocalHost, machine->node().discovery()->port()}});
+        machine->node().discovery()->set_targets(
+            {{QHostAddress::LocalHost, sync->node().discovery()->port()}});
+    }
+};
+
+}  // namespace
+
+TEST_CASE("Adding a signage machine: a wrong code or password is said in the window, which stays open to try again, "
+          "and the machine joins by the right ones",
+          "[ui][signage][pairing]")
+{
+    seventhslide::test::ensure_qt_application();
+    Pair p;
+    OperatorUi ui(p.facade, QStringLiteral("songs"), p.sync.get());
+    QObject* settings = ui.find_component("AppSettingsDialog");
+    REQUIRE(settings != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(settings, "openPage", Q_ARG(QVariant, QStringLiteral("sync"))));
+    QObject* state = seventhslide::test::qml_object(settings, "SettingsSyncState");
+    REQUIRE(state != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(state, "addSignageAsked"));
+    QObject* dialog = ui.find_component("AddMachineDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(dialog->property("open").toBool());
+    const auto prop = [&](const char* name) { return dialog->property(name); };
+    const auto submit = [&] { REQUIRE(QMetaObject::invokeMethod(dialog, "submit")); };
+
+    // It is found, and picked, shows a code.
+    REQUIRE(wait_until([&] { return prop("machines").toList().size() == 1; }, 20000));
+    const auto found = prop("machines").toList().front().toMap();
+    CHECK(found.value(QStringLiteral("name")) == QStringLiteral("Lobby screen"));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "pick", Q_ARG(QVariant, found.value(QStringLiteral("machine")))));
+    REQUIRE(wait_until([&] { return prop("showing").toBool() && !p.machine->pairing().code().isEmpty(); }, 20000));
+    const auto code = p.machine->pairing().code();
+
+    // Not the code: said, the code still shown.
+    REQUIRE(dialog->setProperty("password", QString::fromUtf8(k_password)));
+    CHECK_FALSE(prop("acceptEnabled").toBool());
+    REQUIRE(dialog->setProperty("code",
+                                code == QStringLiteral("123456") ? QStringLiteral("654321") : QStringLiteral("123456")));
+    REQUIRE(prop("acceptEnabled").toBool());
+    submit();
+    CHECK(prop("open").toBool());
+    CHECK_FALSE(prop("adding").toBool());
+    CHECK_FALSE(prop("error").toString().isEmpty());
+    CHECK(prop("showing").toBool());
+
+    // Nor the password: said once it is known, and the code is still good.
+    REQUIRE(dialog->setProperty("code", code));
+    REQUIRE(dialog->setProperty("password", QStringLiteral("not this one")));
+    submit();
+    CHECK(prop("error").toString().isEmpty());
+    CHECK(prop("adding").toBool());
+    CHECK_FALSE(prop("acceptEnabled").toBool());
+    REQUIRE(wait_until([&] { return !prop("adding").toBool(); }, 30000));
+    CHECK(prop("open").toBool());
+    CHECK_FALSE(prop("error").toString().isEmpty());
+    CHECK(prop("showing").toBool());
+    CHECK(p.machine->pairing().code() == code);
+
+    // Both: it joins, the window closes, and no password is left in it.
+    REQUIRE(dialog->setProperty("password", QString::fromUtf8(k_password)));
+    submit();
+    REQUIRE(wait_until([&] { return !prop("open").toBool(); }, 30000));
+    REQUIRE(p.machine->library().has_value());
+    CHECK(prop("password").toString().isEmpty());
+    CHECK(settings->property("errorText").toString().isEmpty());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}

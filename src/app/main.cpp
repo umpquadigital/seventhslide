@@ -2,6 +2,7 @@
 #include "app_updater.hpp"
 #include "gui_thread.hpp"
 #include "image_providers.hpp"
+#include "interface_setup.hpp"
 #include "library_controller.hpp"
 #include "library_registry_controller.hpp"
 #include "pointer_confinement.hpp"
@@ -13,7 +14,6 @@
 #include "session_facade.hpp"
 #include "start_failure.hpp"
 #include "startup_check.hpp"
-#include "ui_font.hpp"
 #ifdef SEVENTHSLIDE_HAS_WEBENGINE
 #include "webengine_renderer.hpp"
 #endif
@@ -23,6 +23,10 @@
 
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/tls.hpp>
+#include <seventhslide/machine/run.hpp>
+#ifdef __linux__
+#include <seventhslide/machine/unattended_install.hpp>
+#endif
 #include <seventhslide/platform/library_search.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/render/device_catalog.hpp>
@@ -58,6 +62,7 @@
 // Static QML module plugin (src/ui SeventhSlide).
 Q_IMPORT_QML_PLUGIN(SeventhSlidePlugin)
 Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
+Q_IMPORT_QML_PLUGIN(SeventhSlide_SignagePlugin)
 
 int main(int argc, char* argv[])
 {
@@ -77,6 +82,13 @@ int main(int argc, char* argv[])
     if (seventhslide::server::asks_for_server(argc, argv)) {
         return seventhslide::server::run(argc, argv);
     }
+
+#ifdef __linux__
+    // A signage machine's own update, as root, with no interface either.
+    if (seventhslide::machine::asks_for_install_update(argc, argv)) {
+        return seventhslide::machine::run_install_update(argc, argv);
+    }
+#endif
 
     // The data folder's, taken below. Here, so it is held until all that
     // writes there has ended, what the application object still waits for as
@@ -108,20 +120,18 @@ int main(int argc, char* argv[])
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir);
     }
     seventhslide::app::collect_qml_garbage_whole();
+    // A signage machine, once what every renderer needs is set up, and before
+    // anything of the operator's.
+    if (seventhslide::machine::asks_for_signage(argc, argv)) {
+        return seventhslide::machine::run(argc, argv);
+    }
     QGuiApplication app(argc, argv);
-    // Qt may reset locales during construction - force C numeric again for mpv.
-    std::setlocale(LC_NUMERIC, "C");
+    const QFont ui_font = seventhslide::app::set_up_interface();
     std::unique_ptr<seventhslide::app::StartupCheck> check;
     if (checking) {
         check = std::make_unique<seventhslide::app::StartupCheck>(std::chrono::seconds(60));
     }
 
-    // gtk3/GNOME platform theme stamps Cantarell/Adwaita onto the app font
-    // during QGuiApplication construction. Pin chrome to a compact stack so
-    // XFCE, GNOME, Windows, and macOS share the same metrics.
-    const QFont ui_font = seventhslide::app::operator_ui_font();
-    QGuiApplication::setFont(ui_font);
-    seventhslide::app::use_operator_ui_style();
     // Before anything uses TLS, a yt-dlp update's HTTPS included: sync takes
     // only Qt's OpenSSL backend, and Qt keeps to the first one used.
     if (!seventhslide::link::use_openssl_tls()) {

@@ -39,6 +39,12 @@ of the current song and three outputs](docs/images/main-window.png)
   through a server (`seventhslide --server`; see
   [docs/SERVER.md](docs/SERVER.md)).
 
+- **Digital signage:** Make programs that play on a schedule, with nobody at
+  them, and send them to the computers that show them
+  (`seventhslide --signage`; see
+  [docs/SIGNAGE_MACHINE.md](docs/SIGNAGE_MACHINE.md)). A signage machine on
+  Linux updates itself.
+
 ## Download
 
 Download the latest version from this repository's **Releases** page:

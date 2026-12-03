@@ -1,0 +1,11 @@
+// A signage machine installs its updates with nobody there to give a
+// password: its user, "signage", may start these two services, and do
+// nothing else to any. What they install is theirs to check.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && subject.user == "signage"
+        && action.lookup("verb") == "start"
+        && (action.lookup("unit") == "seventhslide-signage-update.service"
+            || action.lookup("unit") == "seventhslide-signage-passed.service")) {
+        return polkit.Result.YES;
+    }
+});

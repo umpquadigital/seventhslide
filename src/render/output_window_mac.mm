@@ -1,5 +1,7 @@
 #include "output_window_mac.hpp"
 
+#include <seventhslide/render/output_window.hpp>
+
 #include <QGuiApplication>
 #include <QScreen>
 #include <QWindow>
@@ -63,6 +65,19 @@ void keep_as_window(QWindow& window)
     [ns setCollectionBehavior:NSWindowCollectionBehaviorDefault];
     [ns setHidesOnDeactivate:NO];
     [ns setCanHide:YES];
+}
+
+void keep_above_outputs(QWindow& window)
+{
+    NSWindow* ns = ns_window(window);
+    if (ns == nil) {
+        return;
+    }
+    // Over the outputs' level (keep_above_menu_bar), on the Space they are on.
+    [ns setLevel:NSStatusWindowLevel + 1];
+    [ns setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces
+                              | NSWindowCollectionBehaviorFullScreenAuxiliary];
+    [ns orderFrontRegardless];
 }
 
 QString display_uuid(const QScreen& screen)

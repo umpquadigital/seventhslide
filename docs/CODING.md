@@ -18,6 +18,7 @@ src/
   stream/       # live streams sent over the network: SRT with FFmpeg (seventhslide_stream)
   link/         # sync connections between SeventhSlide computers, over TLS (seventhslide_link)
   server/       # `seventhslide --server`: holds synced libraries for computers that are not on at the same time (seventhslide_server)
+  signage/      # `seventhslide --signage`: a signage machine, its sync and its own screens (seventhslide_signage)
   app/          # Qt application, SessionFacade, list models (seventhslide)
   ui/           # QML operator UI
   tools/        # layout_dump, render_smoke, render_song CLIs
@@ -157,7 +158,10 @@ levels (`audio_mixer.json`), this computer's settings and sync ids
 (`machine.json`), its sync key (`computer_key.pem`), its sync settings
 (`sync_settings.json`), the addresses it reaches other computers at
 (`sync_addresses.json`) and, on a server, the libraries it holds
-(`held.json`). `sync_heard.json` is a cache, written over whatever it holds.
+(`held.json`); and, on a signage machine, its library (`held.json`), its PIN
+(`pin.json`) and how its updates are set (`updates.json`). `sync_heard.json` is
+a cache, and what a signage machine was sent and what it plays is its
+library's: written over whatever they hold.
 
 - A file that is not there is a first run. One that is there but cannot be
   read, or is damaged, reads as nothing kept, and is never written over: a
@@ -179,9 +183,9 @@ levels (`audio_mixer.json`), this computer's settings and sync ids
   No synced library takes the shipped fonts or Bibles then, one this computer
   only views opens read-only, and one still arriving does not open: by marks
   in the library's own sync folder, which the sync keeps while it is on, as
-  neither its list nor who this computer is on it may be known. A server does not start with one
-  of these files, or `held.json`, refused. Sync runs without a refused
-  `sync_addresses.json`, and leaves it be.
+  neither its list nor who this computer is on it may be known. A server or a
+  signage machine does not start with one of these files, or `held.json`,
+  refused. Sync runs without a refused `sync_addresses.json`, and leaves it be.
 - One running copy has the data folder: `main` takes its lock (`app.lock`,
   `util::FileLock`) before anything there is read, and holds it until
   everything that writes there has ended. A second copy waits
@@ -622,7 +626,8 @@ newest on the chosen channel is not signed, the check says so and offers
 nothing from it.
 
 `SignedReleaseFetch` fetches a release's checksums and their signature and
-checks them.
+checks them, for the app and for a signage machine, which also uses
+`VerifiedDownload` (below).
 
 A packaged build knows which file of each release is its own
 (`package_file()`, from `SEVENTHSLIDE_PACKAGE_FILE`). The updater downloads
@@ -653,6 +658,42 @@ What the signature does not cover:
   signed one or none.
 
 The packages themselves are not code-signed for Windows or macOS.
+
+A signage machine updates itself, with nobody there (`machine::MachineUpdater`,
+`src/signage`):
+
+- It updates to the newest version an editor of its library runs that it hears
+  on its own network (`update/update_target.hpp`), as each connection opens,
+  whatever protocol that editor speaks. It never goes past it and never back.
+  An editor's Install names a version, taken only from its own network and
+  only up to the newest its editors run.
+- A check fetches the target's signed checksums. One is made as an editor is
+  heard to run another version, once a day, and when an editor asks. What it
+  found is fetched and installed by itself, or, where `UpdateSettings` turn
+  that off, waits for Install.
+  Its status says the version and how that stands; the app reads the notes of
+  that release from GitHub itself (`ReleaseNotes`, `session.releaseNotes`).
+- It fetches that release by its version, from GitHub and no other computer,
+  with the one it runs beside it. A version that is not a published release,
+  signed, is left alone for the next newest.
+- It installs at once, or within its update hours (`update/update_settings.hpp`),
+  and never while a program is arriving.
+- How it installs is behind `IUpdateInstaller`. Linux has one
+  (`unattended_install.hpp`): it stages both packages with their signed
+  checksums (`update/staged_update.hpp`) and starts a system service, which
+  runs `seventhslide --install-update` as root. That takes nothing staged at
+  its word: it checks the signature for that version, that it is newer than
+  itself, and the package against its digest on a copy (the app's own helper).
+  A polkit rule lets the machine's user start that service, and none other but
+  the one that says an update has run long enough. macOS and Windows have
+  none, so a machine there says it must be updated by hand.
+- The version replaced is kept until the new one has run ten minutes.
+  `signage-trial`, run as root before each start, puts it back after three
+  starts that did not. Going back is the script's alone, as it is what is
+  there when the program is not.
+- Installed, the program ends and its service starts the new one. A copy the
+  program started itself would lose the service's compositor with it
+  (`kept_running`).
 
 ### Export and import
 
@@ -840,8 +881,8 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   (`src/app/entry_error.hpp`).
 - `tools/entry_errors.py`, which CI runs, fails on `what()` used outside a log
   in `src/app` and `src/remote`, on `what()` given straight to a reply's error
-  in `src/link` and `src/server`, and on a refusal written as a literal in
-  `src/app`.
+  in `src/link`, `src/server` and `src/signage`, and on a refusal written as a
+  literal in `src/app`.
 
 ### Models
 
@@ -1212,6 +1253,35 @@ logging categories are available:
   by key.
 - Settings go through `ask_settings` (`settings_edit.hpp`), and
   `data_folder.hpp` decides which folder is the server's.
+
+## Signage machine (`src/signage`)
+
+`seventhslide --signage` runs SeventhSlide as a signage
+machine. `main` hands control to `machine::run` before any of the interface
+exists, as it does to the server.
+
+- `machine::Machine` is the machine without its screens: its data folder, its
+  `link::SyncNode` in signage mode, the library it is linked to, its name, its
+  PIN and its status. It is tested over real connections.
+- `HardwareWatch` gathers what the machine has: its screens, sound outputs,
+  capture and DeckLink devices, and the NDI sources it sees.
+- Its screens are the `SeventhSlide.Signage` QML module (`src/signage/qml`):
+  joining, black, and the status screen behind its PIN.
+  `MachineController` is all the QML touches.
+- `MachineUpdater` keeps it at the version its editors run, and
+  `unattended_install.hpp` installs that on Linux (see "Updates").
+  `docs/SIGNAGE_MACHINE.md` is how a computer is set up as one; what the
+  packages install for it is in `packaging/linux/signage`.
+- The commands (`join`, `status`, `leave`, `quit`) are clients of the running
+  machine over its control socket, as the server's are.
+- What it plays (`Player`, behind `IPlayer`) is one `app::ShowEngine` set up
+  from the edition alone (read-only), its schedule played by
+  `app::SchedulePlayer` as Run schedule plays it, its files laid out under
+  the edition's own folder by their names in the library (hard links to the
+  folder by digest).
+- It uses the app's library (`seventhslide_applib`) only for what it plays and
+  draws with: the show engine, the schedule player, its live inputs and its
+  icons. It never uses `SessionFacade`, `ShowConsole` or a controller.
 
 ## Dev support (`src/devsupport`)
 

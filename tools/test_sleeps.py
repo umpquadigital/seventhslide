@@ -63,6 +63,9 @@ ALLOWED = {
                                    "a request held while another arrives, and one not drawn before its time"),
     "test_session_facade.cpp": (1, "time passing before a take, so its new interval is told from the "
                                    "one it replaced"),
+    "test_signage_auto_send.cpp": (5, "settles of the automatic sender over which nothing must be sent"),
+    "test_signage_machine.cpp": (1, "a write that must not come when nothing changed"),
+    "test_signage_send.cpp": (3, "a Send refused, one older and one dated ahead, none of which must play"),
     "test_shipped_bibles.cpp": (2, "a copy of the shipped Bibles that must not be taken, and a "
                                    "second copy that must not begin"),
     "test_server.cpp": (2, "a starting server polled, and a pause that must not come"),
