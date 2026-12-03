@@ -9,6 +9,7 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
@@ -168,6 +169,26 @@ TEST_CASE("A folder item is marked by its folder's uid and its filename", "[db][
     CHECK(db.query_int("SELECT COUNT(*) FROM image_folder_items", -1) == 0);
     CHECK(marked_records(db)
           == sorted({{"image_folders", from_uid}, {"image_folders", to_uid}}));
+    CHECK_FALSE(seventhslide::db::is_marked(db, "image_folder_items", to_uid + "/ab12.png"));
+
+    // Once shared, a folder marked and not here marks each item last shared
+    // as in it; not once it is shared as deleted itself.
+    seventhslide::db::SyncBookkeeping book(db);
+    const nlohmann::json item{{"sort_order", 0}};
+    const std::map<std::string, seventhslide::db::SyncVersion> by{{"sort_order", {1, "church"}}};
+    book.set_shared("image_folders", to_uid, {nlohmann::json{{"name", "Easter"}}, {{"name", {1, "church"}}}, {}});
+    book.set_shared("image_folder_items", to_uid + "/ab12.png", {item, by, {}});
+    book.set_shared("image_folder_items", to_uid + "/cd34.png", {{}, {{"", {1, "church"}}}, {}});
+    book.set_shared("image_folder_items", to_uid.substr(0, 31) + "/ab12.png", {item, by, {}});
+    const Marks covered{{"image_folder_items", to_uid + "/ab12.png"}};
+    CHECK(marked_records(db, "image_folder_items") == covered);
+    CHECK(marked_records(db)
+          == sorted({{"image_folders", from_uid}, {"image_folders", to_uid}, covered.front()}));
+    CHECK(seventhslide::db::is_marked(db, "image_folder_items", to_uid + "/ab12.png"));
+    CHECK_FALSE(seventhslide::db::is_marked(db, "image_folder_items", to_uid + "/cd34.png"));
+    book.set_shared("image_folders", to_uid, {{}, {{"", {2, "church"}}}, {}});
+    CHECK(marked_records(db, "image_folder_items").empty());
+    CHECK_FALSE(seventhslide::db::is_marked(db, "image_folder_items", to_uid + "/ab12.png"));
 }
 
 TEST_CASE("A verse marks its Bible", "[db][sync]")

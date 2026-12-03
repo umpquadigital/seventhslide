@@ -90,12 +90,14 @@ void SyncEngine::apply_incoming(SyncResult& result)
 {
     // What is marked is read afresh in each sync, and kept only through it.
     marked_.forget();
+    returned_.clear();  // a sync that threw may have left some
     {
         // What arrived since may let a held change through.
         unowned_.clear();
         db::Transaction tx(db_);
         find_deleted_here();
         (void)retry_held();
+        restore_naming();
         tx.commit();
         remove_unowned();
     }
@@ -196,6 +198,7 @@ void SyncEngine::apply_incoming(SyncResult& result)
                     // added or marked is read afresh.
                     unowned_.clear();
                     arrived_.clear();
+                    returned_.clear();
                     marked_.forget();
                     stop(m, next, *refused);
                     break;
@@ -308,6 +311,7 @@ void SyncEngine::apply_file(const ChangeFile& file)
     if (!arrived.empty()) {
         (void)retry_held(std::move(arrived));
     }
+    restore_naming();
 }
 
 std::set<std::string> SyncEngine::retry_held(std::optional<std::set<std::string>> arrived, const Origin* file)
