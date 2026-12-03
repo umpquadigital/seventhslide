@@ -236,8 +236,8 @@ is stopped by a watchdog, with exit code 124, so its test fails. The watchdog
 writes to stderr which test it was and which step of the ending the program
 was in: closing the Qt application, or the static teardown after `main()`.
 On Windows x64 it also writes each thread's stack. It cannot see a hang in
-the Windows DLLs' own teardown, after the program's: that one still runs
-into ctest's timeout, with no message. To set the limit in seconds, set
+the Windows DLLs' own teardown, after the program's, so on Windows a test
+program ends before that teardown. To set the limit in seconds, set
 `SEVENTHSLIDE_TEST_SHUTDOWN_SECONDS`. To turn the watchdog off, for example
 to attach a debugger to a program that hangs, set it to `0`.
 
