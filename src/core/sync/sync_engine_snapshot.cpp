@@ -172,9 +172,11 @@ bool SyncEngine::write_snapshot(std::int64_t newest, std::string& waits)
         PartWriter parts([this](const SnapshotPartRef& part, std::string_view bytes) {
             store_.write_checked_part(part.sha256, bytes);  // hashed as it was made
         }, part_bytes_);
-        // Unmarked, a record here is just as its shared copy has it (the
-        // outbox misses no write), but for the parts the shared copy keeps
-        // only a fingerprint of (a Bible's verses).
+        // Unmarked, a record here is as its shared copy has it (the outbox
+        // misses no write), but for the parts the shared copy keeps only a
+        // fingerprint of (a Bible's verses), and what it names that was
+        // deleted: the shared copy names it still, and here the record reads
+        // without it, or (a folder's entry) is not here (``RecordWriter``).
         bool whole = true;
         book_.for_each_shared([&](db::SharedRecord shared) {
             if (!whole || (!shared.copy.document && shared.copy.versions.empty())) {

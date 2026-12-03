@@ -168,15 +168,17 @@ QVariant to_variant(const json& j, std::string_view field)
     throw std::invalid_argument("Not a value a column holds, for " + std::string(field));
 }
 
-/// Which way a reference is being turned, and what could not be.
+/// Which way a reference is being turned, and where what could not be goes.
 struct Direction {
     bool to_uids = true;
-    std::vector<std::string>* unresolved = nullptr;
+    RecordWrite* out = nullptr;
 
-    void missed(std::string_view field) const
+    /// ``r`` names ``uid`` (empty when what it holds is no uid), not here.
+    void missed(const SyncReference& r, std::string_view uid) const
     {
-        if (unresolved != nullptr) {
-            unresolved->emplace_back(field);
+        if (out != nullptr) {
+            out->unresolved.emplace_back(r.field);
+            out->missing.emplace(r.target, uid);
         }
     }
 };
@@ -196,12 +198,13 @@ json turn_value(Uids& uids, const SyncReference& r, const json& value, const Dir
         }
         return nullptr;
     }
-    if (value.is_string()) {
-        if (auto id = uids.id_of(r.target, value.get_ref<const std::string&>())) {
+    const auto* uid = value.get_ptr<const std::string*>();
+    if (uid != nullptr) {
+        if (auto id = uids.id_of(r.target, *uid)) {
             return *id;
         }
     }
-    dir.missed(r.field);
+    dir.missed(r, uid != nullptr ? std::string_view(*uid) : std::string_view{});
     return nullptr;
 }
 
@@ -225,7 +228,7 @@ json turn_keys(Uids& uids, const SyncReference& r, const json& object, const Dir
         } else if (const auto id = uids.id_of(r.target, key)) {
             turned = std::to_string(*id);
         } else {
-            dir.missed(r.field);
+            dir.missed(r, key);
         }
         if (turned) {
             out[*turned] = value;
@@ -316,9 +319,10 @@ std::vector<std::string> part_columns(Database& db, const SyncPart& part)
 }
 
 /// The values of a key table's key columns for ``key``, references turned to
-/// local ids; nullopt when a record the key names is not here.
+/// local ids; nullopt when a record the key names is not here, which ``dir``
+/// is told of.
 std::optional<std::vector<std::pair<std::string, QVariant>>>
-key_values(Uids& uids, const SyncTable& t, std::string_view key)
+key_values(Uids& uids, const SyncTable& t, std::string_view key, const Direction& dir = {false})
 {
     const auto columns = key_columns(t);
     std::vector<std::pair<std::string, QVariant>> out;
@@ -336,6 +340,7 @@ key_values(Uids& uids, const SyncTable& t, std::string_view key)
         if (const auto* ref = column_reference(t.table, columns[i])) {
             const auto id = uids.id_of(ref->target, part);
             if (!id) {
+                dir.missed(*ref, part);
                 return std::nullopt;
             }
             out.emplace_back(columns[i], QVariant(static_cast<qint64>(*id)));
@@ -588,7 +593,7 @@ std::optional<json> read_record(Database& db, std::string_view table, std::strin
         if (!q.next()) {
             return std::nullopt;
         }
-        const Direction to_uids{true, nullptr};
+        const Direction to_uids{true};
         for (int i = 0; i < static_cast<int>(columns.size()); ++i) {
             const auto& name = columns[static_cast<std::size_t>(i)]->name;
             json value = to_json(q.value(i));
@@ -619,15 +624,11 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
     Transaction tx(db);
     Uids uids(db);
     RecordWrite out;
+    const Direction to_ids{false, &out};
     std::vector<std::pair<std::string, QVariant>> keys;
     if (t.as == SyncAs::Key) {
-        auto values = key_values(uids, t, key);
+        auto values = key_values(uids, t, key, to_ids);
         if (!values) {
-            for (const auto& column : key_columns(t)) {
-                if (column_reference(table, column) != nullptr) {
-                    out.unresolved.push_back(column);
-                }
-            }
             return out;
         }
         keys = std::move(*values);
@@ -636,7 +637,6 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
     }
     const auto rowid = find_rowid(uids, t, key);
 
-    const Direction to_ids{false, &out.unresolved};
     std::vector<std::pair<std::string, QVariant>> values;
     for (const auto& [name, value] : document.items()) {
         if (has(parts, name, &SyncPart::table)) {
@@ -650,7 +650,9 @@ RecordWrite write_record(Database& db, std::string_view table, std::string_view 
         if (const auto* ref = column_reference(table, name)) {
             turned = turn_value(uids, *ref, value, to_ids);
             if (turned.is_null() && !value.is_null() && column->not_null) {
-                return {false, {name}};
+                RecordWrite without;
+                Direction{false, &without}.missed(*ref, value.is_string() ? value.get<std::string>() : std::string());
+                return without;
             }
         } else if (value.is_string()) {
             turned = turn_json(uids, table, name, key, value.get<std::string>(), to_ids);
