@@ -21,6 +21,7 @@
 //
 // Seam: Qt Core + Qt Gui (the output host). Call on the GUI thread.
 
+#include "schedule_controller.hpp"
 #include "show_engine.hpp"
 
 #include <QtQml/qqmlregistration.h>
@@ -104,6 +105,9 @@ class ShowConsole : public QObject {
     Q_PROPERTY(seventhslide::app::DestinationsController* destinations READ destinations CONSTANT)
     /// The rundown's rows, and every edit of them (see rundown_controller.hpp).
     Q_PROPERTY(seventhslide::app::RundownController* rundown READ rundown CONSTANT)
+    /// A signage program's show: how each entry of its schedule plays, and
+    /// Run schedule (see schedule_controller.hpp). Null for any other show.
+    Q_PROPERTY(seventhslide::app::ScheduleController* schedule READ schedule CONSTANT)
     /// Stacks: the list, focus, send-to, blank / freeze, auto-advance
     /// (see stack_controller.hpp).
     Q_PROPERTY(seventhslide::app::StackController* stacks READ stacks CONSTANT)
@@ -160,6 +164,8 @@ public:
     [[nodiscard]] DestinationsController* destinations() noexcept { return destinations_.get(); }
     [[nodiscard]] RundownController* rundown() noexcept { return rundown_.get(); }
     [[nodiscard]] const RundownController* rundown() const noexcept { return rundown_.get(); }
+    [[nodiscard]] ScheduleController* schedule() noexcept { return schedule_.get(); }
+    [[nodiscard]] const ScheduleController* schedule() const noexcept { return schedule_.get(); }
     [[nodiscard]] StackController* stacks() noexcept { return stack_ctl_.get(); }
     [[nodiscard]] OutputSettingsController* outputSettings() noexcept { return output_settings_.get(); }
     [[nodiscard]] LiveController* live() noexcept { return live_.get(); }
@@ -174,6 +180,11 @@ public:
     [[nodiscard]] bool has_build() const noexcept { return session().has_build(); }
     /// First output on's name (controller / default preview target).
     [[nodiscard]] QString primary_output_name() const;
+
+    /// The show is program ``program_id``'s: make its schedule, which plays
+    /// what is live here and follows what happens in the show. Once, before
+    /// anything shows the console.
+    ScheduleController& open_schedule(std::int64_t program_id, ScheduleController::Sources sources);
 
     /// What holds the pointer on a web page worked from this console's wells
     /// (the operator window's); null leaves it free.
@@ -210,6 +221,10 @@ public:
     /// Switch off, in the session, the outputs this computer keeps off for
     /// the show.
     void load_outputs_off();
+    /// The show's outputs changed in its setup elsewhere (by sync): read
+    /// them again, with what this computer keeps off, and follow them. Held
+    /// here and written back whole, they are read again before any save.
+    void reload_outputs();
     /// The outputs were edited in place and saved: rebuild what is live.
     void rebuild_after_outputs_edited();
     /// Tell the output host every output's display name, by id, and whether
@@ -298,6 +313,8 @@ private:
     std::unique_ptr<LiveController> live_;
     std::unique_ptr<OutputPreviewController> output_previews_;
     std::unique_ptr<RundownController> rundown_;
+    /// After everything it plays through.
+    std::unique_ptr<ScheduleController> schedule_;
 
     render::OutputWindowHost* host_ = nullptr;
     PointerConfinement* pointer_confinement_ = nullptr;

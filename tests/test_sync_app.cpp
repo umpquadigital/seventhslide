@@ -1599,6 +1599,31 @@ TEST_CASE("One computer's notes with nothing between them on a day are one row",
     CHECK_FALSE(role(2, CollaborationLog::ExpandedRole).toBool());
 }
 
+TEST_CASE("A signage program's changes read in the operator's words", "[syncapp][signage]")
+{
+    using seventhslide::app::CollaborationLog;
+    using seventhslide::sync::FolderStore;
+    seventhslide::test::QtBootstrap qt;
+    seventhslide::test::TempDir dir;
+    const std::string uid = "0123456789abcdef0123456789abcdef";
+    auto here = std::make_shared<FolderStore>(dir.path / "here");
+    seventhslide::sync::LogBook laptop(
+        *here, {"laptop", "laptop", seventhslide::crypto::SigningKey::generate()}, uid);
+    laptop.post_changes({{"program", "p", "Lobby", "changed", {"schedule", "time_zone", "mix"}}},
+                        {{"program", {{"changed", 1}}}});
+
+    CollaborationLog log([](std::string, std::string, std::function<void(std::string)>) {}, dir.path);
+    log.follow(uid, here, "church");
+    REQUIRE(wait_until([&] { return log.rowCount() == 1; }));
+    const auto role = [&](CollaborationLog::Roles r) { return log.data(log.index(0), r); };
+    CHECK(role(CollaborationLog::SummaryRole).toString()
+          == QStringLiteral("Another computer updated 1 signage program"));
+    const auto items = role(CollaborationLog::ItemsRole).toList();
+    REQUIRE(items.size() == 1);
+    CHECK(items.front().toMap().value(QStringLiteral("detail")).toString()
+          == QStringLiteral("Schedule, time zone, mixer"));
+}
+
 TEST_CASE("The Collaboration window keeps to the newest until the operator scrolls back", "[syncapp]")
 {
     AppComputer church(QStringLiteral("Church PC"));
@@ -4011,6 +4036,14 @@ TEST_CASE("The Sync page's admin work, with the password", "[syncapp]")
     CHECK(recovered.value(QStringLiteral("recoveryCode")).toString() != code);
 
     CHECK_FALSE(church.sync->joinLibrary(QStringLiteral("not an invite")).isEmpty());
+    // A signage machine's invite: said where it goes, and not joined here.
+    REQUIRE(church.sync->admin()->invite(QStringLiteral("signage"), 7, QStringLiteral("the sparrows are fed")).isEmpty());
+    const auto for_sign = church.await(QStringLiteral("invite"));
+    REQUIRE(for_sign.value(QStringLiteral("ok")).toBool());
+    const auto sign_code = for_sign.value(QStringLiteral("code")).toString();
+    CHECK_THAT(church.sync->readInvite(sign_code).value(QStringLiteral("error")).toString().toStdString(),
+               ContainsSubstring("for a signage machine"));
+    CHECK_THAT(church.sync->joinLibrary(sign_code).toStdString(), ContainsSubstring("for a signage machine"));
     CHECK_FALSE(church.sync->setInviteAddresses(QStringLiteral("feedfacefeedface"), {QStringLiteral("a:b:c d")}).isEmpty());
     CHECK(church.sync->setComputerName(QStringLiteral("  ")).size() > 0);
     REQUIRE(church.sync->setComputerName(QStringLiteral("Booth PC")).isEmpty());

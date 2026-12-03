@@ -157,7 +157,7 @@ void ThemeController::add_designer(const ElementDraftSource* designer)
 void ThemeController::apply_designer_elements(nlohmann::json& style) const
 {
     for (const auto* designer : designers_) {
-        designer->apply_elements(style);
+        designer->apply_elements(session_, style);
     }
 }
 

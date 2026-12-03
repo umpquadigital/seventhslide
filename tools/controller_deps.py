@@ -40,13 +40,20 @@ ALLOWED = {
     "download_controller.hpp": {"ToolsController", "MediaController"},
     "output_preview_controller.hpp": {"PlaybackController"},
     "background_theme_copier.hpp": {"MediaController"},
-    # The Freeform editor brings a file into the open item's own folder.
-    "slide_edit_session.hpp": {"ThemeController", "MediaController"},
+    # The Freeform editor brings a file into the open item's own folder, and
+    # opens a schedule entry's copy in the schedule's show.
+    "slide_edit_session.hpp": {"ThemeController", "MediaController", "ScheduleController"},
+    # A schedule entry's Freeform copy owns its files as an item does, and is
+    # designed in its show's themes; the schedule is its show's rundown,
+    # which it opens and reloads as its entries change.
+    "schedule_controller.hpp": {"FreeformLibraryController", "ThemeController",
+                                "RundownController"},
     # A service's first slide, from the rows it reads out of the library.
     "service_thumbs.hpp": {"LibraryController"},
     # Parts of one area: they are their controller's.
     "media_library.hpp": {"MediaController"},
     "sync_admin.hpp": {"SyncController"},
+    "signage_pairing.hpp": {"SyncController"},
     "ytdlp_updater.hpp": {"ToolsController"},
     "canvas_rich_edit.hpp": {"FontController"},
     # Items a view binds to the controller it shows.

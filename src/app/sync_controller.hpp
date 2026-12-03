@@ -34,6 +34,7 @@
 // Seam: the link (Qt Network), the registry, the session facade.
 
 #include "collaboration_log.hpp"
+#include "signage_pairing.hpp"
 #include "sync_admin.hpp"
 
 #include <seventhslide/crypto/password_box.hpp>
@@ -139,6 +140,8 @@ class SyncController : public QObject {
     Q_PROPERTY(QVariantMap libraryStates READ libraryStates NOTIFY stateChanged)
     /// The admin work on the open library.
     Q_PROPERTY(seventhslide::app::SyncAdmin* admin READ admin CONSTANT)
+    /// Adding a signage machine on this network to the open library.
+    Q_PROPERTY(seventhslide::app::SignagePairing* pairing READ pairing CONSTANT)
     /// The open library's shared log.
     Q_PROPERTY(seventhslide::app::CollaborationLog* log READ log CONSTANT)
 
@@ -153,6 +156,8 @@ public:
         /// Announce this computer on the church network and hear the
         /// others; off in tests, which keep to this computer.
         bool announce = true;
+        /// How, as it does.
+        link::Discovery::Options discovery;
         /// Where to listen unless a port was chosen (``SyncSettings::port``);
         /// another free one when it is taken.
         quint16 port = 8766;
@@ -200,6 +205,7 @@ public:
     [[nodiscard]] link::Link& link() noexcept { return node_->link(); }
     [[nodiscard]] quint16 port() const;
     [[nodiscard]] SyncAdmin* admin() const noexcept { return admin_; }
+    [[nodiscard]] SignagePairing* pairing() const noexcept { return pairing_; }
     [[nodiscard]] CollaborationLog* log() const noexcept { return log_; }
 
     // For ``admin``.
@@ -356,6 +362,8 @@ private:
     /// list, or by its mark (``viewing_mark``) when it is not held or its list
     /// cannot be read.
     [[nodiscard]] bool views_only(const std::string& id) const;
+    /// Why a signage machine's invite is not joined here, in words.
+    [[nodiscard]] static QString signage_invite_here();
     /// The open library changed, or its list did: read-only for a viewer,
     /// and the pause.
     void follow_open_library();
@@ -429,6 +437,7 @@ private:
     mutable std::optional<QVariantMap> open_;
     int working_ = 0;
     SyncAdmin* admin_ = nullptr;
+    SignagePairing* pairing_ = nullptr;
     CollaborationLog* log_ = nullptr;
 };
 

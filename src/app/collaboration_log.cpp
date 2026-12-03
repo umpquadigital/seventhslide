@@ -46,7 +46,7 @@ QString count_of(std::string_view kind, int n)
         const char* one;
         const char* many;
     };
-    static constexpr std::array<Noun, 13> k_nouns{{
+    static constexpr std::array<Noun, 14> k_nouns{{
         {"song", QT_TRANSLATE_NOOP("CollaborationLog", "1 song"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 songs")},
         {"service", QT_TRANSLATE_NOOP("CollaborationLog", "1 service"),
          QT_TRANSLATE_NOOP("CollaborationLog", "%1 services")},
@@ -64,6 +64,8 @@ QString count_of(std::string_view kind, int n)
         {"output", QT_TRANSLATE_NOOP("CollaborationLog", "1 output"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 outputs")},
         {"style_profile", QT_TRANSLATE_NOOP("CollaborationLog", "1 style profile"),
          QT_TRANSLATE_NOOP("CollaborationLog", "%1 style profiles")},
+        {"program", QT_TRANSLATE_NOOP("CollaborationLog", "1 signage program"),
+         QT_TRANSLATE_NOOP("CollaborationLog", "%1 signage programs")},
         {"", QT_TRANSLATE_NOOP("CollaborationLog", "1 item"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 items")},
     }};
     const auto* noun = &k_nouns.back();
@@ -79,7 +81,7 @@ QString count_of(std::string_view kind, int n)
 /// The glyph a record of ``kind`` is drawn with (``glyphs.cpp``).
 QString glyph_of(std::string_view kind)
 {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 12> k_glyphs{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 13> k_glyphs{{
         {"song", "song"},
         {"service", "list"},
         {"freeform", "freeform"},
@@ -92,6 +94,7 @@ QString glyph_of(std::string_view kind)
         {"folder", "folder"},
         {"output", "display"},
         {"style_profile", "themes"},
+        {"program", "tv"},
     }};
     for (const auto& [k, glyph] : k_glyphs) {
         if (k == kind) {
@@ -126,6 +129,17 @@ QString field_words(std::string_view kind, std::string_view field)
         if (field == "items") return say("items");
         if (field == "service_at") return say("date");
         if (field == "theme_map") return say("theme");
+    }
+    if (kind == "program") {
+        if (field == "outputs") return say("outputs");
+        if (field == "schedule") return say("schedule");
+        if (field == "time_zone") return say("time zone");
+        if (field == "auto_send") return say("automatic sending");
+        if (field == "stacks" || field == "stack_type_defaults") return say("stacks");
+        if (field == "stack_loops") return say("loop");
+        if (field == "theme_priority") return say("theme priority");
+        if (field == "audio_fades") return say("audio fades");
+        if (field == "mix") return say("mixer");
     }
     if (field == "title" || field == "name" || field == "display_name") return say("title");
     if (field == "tags") return say("tags");
@@ -359,7 +373,7 @@ void CollaborationLog::set_members(const sync::Members& members)
         named.emplace(machine, Who{m.name.empty() ? say("Another computer") : q(m.name), m.picture});
     }
     const auto* self = members.find(me_);
-    const bool can_post = self != nullptr && !self->removed && self->role == sync::Role::Editor;
+    const bool can_post = self != nullptr && !self->removed && sync::writes_snapshots(self->role);
     if (can_post != can_post_) {
         can_post_ = can_post;
         emit availableChanged();

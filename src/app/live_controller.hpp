@@ -1,6 +1,6 @@
 #pragma once
 
-// What goes live. QML: ``session.live``.
+// What goes live. QML: ``show.live``.
 //
 // Putting content on the stacks (playSong, playBible, playImage,
 // playImageFolder, playVideo, playAudio, playFreeform, playWebPage,
@@ -11,10 +11,10 @@
 // have refuses. The library tabs make what plays; this plays it. Moving a
 // stack named by id (the web remote's), and blank / freeze of the outputs (a
 // stack's own are StackController's). What a well shows of the focused stack, and moving
-// within it, is SideView's (``session.program``). Each change announces
+// within it, is SideView's (``show.program``). Each change announces
 // liveChanged; the application reloads what follows and repaints. The web
 // remote drives the same calls (session_remote_bridge.cpp), inside
-// SessionFacade::run_in_view.
+// ShowConsole::run_in_view.
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>

@@ -106,4 +106,22 @@ std::optional<QString> store_problem_to_tell(const link::Reach& reach)
                                   "until the file can be read or is moved aside."));
 }
 
+std::optional<QString> save_mix_in(library::AudioMixStore& store,
+                                   const std::string& key,
+                                   const library::LibraryMix& mix)
+{
+    if (store.save(key, mix)) {
+        return std::nullopt;
+    }
+    return store_write_failure(store,
+                               mix_not_saved_to(QString::fromStdString(store.file().string())))
+        .value_or(QString());
+}
+
+QString mix_not_saved_to(const QString& where)
+{
+    return QCoreApplication::translate("StoreProblem", "Could not save the Audio Mixer's levels to %1")
+        .arg(where);
+}
+
 }  // namespace seventhslide::app

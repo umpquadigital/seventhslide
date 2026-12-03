@@ -36,7 +36,7 @@ QString open_text_theme(SessionFacade& facade, const nlohmann::json& style = {})
         style.is_null() ? QVariantMap{} : seventhslide::app::to_qvariant(style).toMap());
     const QString id = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
-    REQUIRE(facade.slideEdit()->openTheme(QStringLiteral("Main"), QStringLiteral("song"), id));
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), id));
     facade.slideEdit()->setContext(QStringLiteral("song"));
     return id;
 }

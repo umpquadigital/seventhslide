@@ -3,7 +3,7 @@
 // One side of the focused stack as a well of the Controller shows it and
 // works it: its lines or pictures, its video or audio and their clock, a web
 // page, a live source; and the commands that move within that side alone.
-// QML: ``session.program`` (what is live) and ``session.preview`` (what is
+// QML: ``show.program`` (what is live) and ``show.preview`` (what is
 // cued, on a stack with a Preview). The web remote reads the Program's,
 // under the tab its device shows (session_remote_bridge.cpp).
 //
@@ -118,7 +118,7 @@ public:
     [[nodiscard]] bool webLoading() const;
     [[nodiscard]] QString webUrl() const;
     [[nodiscard]] bool webCanGoBack() const;
-    /// Where the pages are drawn; set once by the facade.
+    /// Where the pages are drawn; set once by the show.
     void set_web_sources(WebSources* sources);
 
     [[nodiscard]] bool liveSourceMode() const;
@@ -127,7 +127,7 @@ public:
     [[nodiscard]] QString live_source_key() const;
     [[nodiscard]] QString liveSourceProblem() const;
     [[nodiscard]] bool liveSourceLost() const;
-    /// Where live sources are received; set once by the facade.
+    /// Where live sources are received; set once by the show.
     void set_live_sources(LiveSources* sources);
 
     // --- moving within the side ---

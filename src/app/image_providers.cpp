@@ -55,14 +55,13 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
     engine.addImageProvider(
         QStringLiteral("themepreview"),
         new ThemePreviewProvider([&session](const QString& id, const QSize& size) {
-            // A theme of a gallery and a change's look name their show; the
-            // designer's draft and the grid are the library show's, whose
-            // themes the designer edits.
+            // A theme of a gallery, a change's look and the designer's draft
+            // name their show; the grid is the same for every show.
             const auto query_at = id.indexOf(QLatin1Char('?'));
             const QUrlQuery query(query_at >= 0 ? id.mid(query_at + 1) : QString());
-            const auto show_id = id.startsWith(QLatin1String("theme/")) || id.startsWith(QLatin1String("look/"))
-                                     ? query.queryItemValue(QStringLiteral("show"), QUrl::FullyDecoded)
-                                     : QString::fromLatin1(ShowConsole::k_library_id);
+            const auto show_id = id.startsWith(QLatin1String("grid"))
+                                     ? QString::fromLatin1(ShowConsole::k_library_id)
+                                     : query.queryItemValue(QStringLiteral("show"), QUrl::FullyDecoded);
             return finish_preview(call_on_gui_thread(&session, [=, &session]() -> PreviewJob {
                 auto* show = session.find_show(show_id);
                 return show != nullptr ? show->themes()->prepare_preview(id, size) : PreviewJob{};
@@ -120,6 +119,16 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
             }
             return finish_preview(call_on_gui_thread(
                 &session, [=] { return thumbs->prepare(service_id, size); }));
+        }));
+    engine.addImageProvider(
+        QStringLiteral("programthumb"),
+        new ServiceThumbProvider([&session](qint64 program_id, const QString& key, const QSize& size) {
+            auto* thumbs = session.serviceThumbs();
+            if (QImage hit = thumbs->cached(key, size); !hit.isNull()) {
+                return hit;
+            }
+            return finish_preview(call_on_gui_thread(
+                &session, [=] { return thumbs->prepare_program(program_id, size); }));
         }));
 }
 

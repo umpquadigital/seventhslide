@@ -240,10 +240,10 @@ try {
     auto& outputs = session_.outputs();
     if (outputs.size() >= model::k_max_outputs) {
         return {{QStringLiteral("error"),
-                 tr("A library may have at most %1 outputs.").arg(model::k_max_outputs)}};
+                 tr("There may be at most %1 outputs.").arg(model::k_max_outputs)}};
     }
     auto before = outputs;
-    outputs.push_back(theme::new_output(name.toStdString(), outputs));
+    outputs.push_back(theme::new_output(name.toStdString(), outputs, setup_.new_output_id()));
     const auto created = QString::fromStdString(outputs.back().name);
     try {
         save_outputs();

@@ -358,6 +358,8 @@ signals:
     void errorOccurred(const QString& message);
     /// A library file arrived (``files_arrived``).
     void filesArrived();
+    /// Files of the library's were deleted here.
+    void filesRemoved();
     void arrivalsChanged();
     /// What ``audio_file_fades`` says changed (an edit, or another library).
     void audioFileFadesChanged();

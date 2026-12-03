@@ -7,6 +7,9 @@
 #include "freeform_library_controller.hpp"
 #include "media_controller.hpp"
 #include "media_import_helpers.hpp"
+#include "programs_controller.hpp"
+#include "rundown_controller.hpp"
+#include "schedule_controller.hpp"
 #include "slide_edit_session.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -16,6 +19,9 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/signage/copy.hpp>
+#include <seventhslide/signage/program.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/library.hpp>
 
@@ -61,6 +67,24 @@ namespace {
     REQUIRE(item);
     REQUIRE_FALSE(item->uid.empty());
     return item->uid;
+}
+
+/// Whether ``path`` goes as ``tidy`` runs, until it has. The thumbnails made
+/// for a file after its import may still be reading it, and Windows keeps a
+/// file that is being read; a later tidying takes it then.
+template <typename Tidy>
+[[nodiscard]] bool goes(const fs::path& path, const Tidy& tidy)
+{
+    return seventhslide::test::wait_until([&] {
+        tidy();
+        return !fs::exists(path);
+    }, 5000);
+}
+
+/// Whether ``path`` goes as the library's openings prune it.
+[[nodiscard]] bool pruned(SessionFacade& facade, const fs::path& path)
+{
+    return goes(path, [&] { facade.freeformLibrary()->prune_own_media(); });
 }
 
 void name_picture(SessionFacade& facade, const std::string& url)
@@ -175,21 +199,111 @@ TEST_CASE("An item's own files go with it, but for those a service's copy shows"
 
     REQUIRE(facade.freeformLibrary()->deleteItem(id).isEmpty());
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
-    // The row gone too, the next opening of the library takes the file. The
-    // thumbnails made for it after its import may still be reading it, and
-    // Windows keeps a file that is being read; a later prune takes it then.
+    // The row gone too, the next opening of the library takes the file.
     REQUIRE(facade.service_repo()->remove_item(row));
-    const auto pruned = [&](const fs::path& path) {
-        return seventhslide::test::wait_until([&] {
-            facade.freeformLibrary()->prune_own_media();
-            return !fs::exists(path);
-        }, 5000);
-    };
-    CHECK(pruned(ff::own_media_path(facade.media_root(), *own)));
+    CHECK(pruned(facade, ff::own_media_path(facade.media_root(), *own)));
     // The copy keeps its own.
     CHECK(fs::exists(ff::own_media_path(facade.media_root(), *copy_own)));
     REQUIRE(facade.freeformLibrary()->deleteItem(copy).isEmpty());
-    CHECK(pruned(ff::own_media_dir(facade.media_root(), copy_own->owner)));
+    CHECK(pruned(facade, ff::own_media_dir(facade.media_root(), copy_own->owner)));
+}
+
+TEST_CASE("An item's own files a signage program's copy shows stay, opening after opening",
+          "[app][freeform][own-media][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const seventhslide::test::TempDir tmp;
+    fs::create_directories(tmp.path / "media");
+    facade.set_media_root(tmp.path / "media");
+
+    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Notices"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    const auto url = import_into_open_item(facade, picture_on_disk(tmp.path / "in", "Notice.png", Qt::green));
+    name_picture(facade, url);
+    REQUIRE(edit->save().isEmpty());
+    const auto own = ff::own_media_of(url);
+    REQUIRE(own);
+
+    // A program's entry is a copy of the item, its slides on the program's
+    // output, naming the item's file.
+    seventhslide::db::SignageRepository programs(*facade.open_library().database());
+    const auto program = programs.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
+    const auto item = facade.freeform_repo()->get_item(id);
+    REQUIRE(item);
+    auto copy = seventhslide::signage::copy_for_program(
+        seventhslide::model::k_item_type_freeform, seventhslide::model::freeform_item_data(*item),
+        facade.library_show().session().outputs(), program.outputs);
+    INFO(copy.refusal);
+    REQUIRE(copy.data);
+    seventhslide::model::SignageEntry entry;
+    entry.item_type = std::string(seventhslide::model::k_item_type_freeform);
+    entry.data = std::move(*copy.data);
+    const auto stored = programs.add_entry(program.id, entry);
+    CHECK(stored.data.dump().find(url) != std::string::npos);
+
+    // The item gone, and the library opened again, the file stays.
+    REQUIRE(facade.freeformLibrary()->deleteItem(id).isEmpty());
+    facade.freeformLibrary()->prune_own_media();
+    CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
+
+    // The entry gone too, the next opening takes it.
+    REQUIRE(programs.remove_entry(stored.id));
+    CHECK(pruned(facade, ff::own_media_path(facade.media_root(), *own)));
+}
+
+TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry's own",
+          "[app][freeform][own-media][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const seventhslide::test::TempDir tmp;
+    fs::create_directories(tmp.path / "media");
+    facade.set_media_root(tmp.path / "media");
+    const auto kept_pick = picture_on_disk(tmp.path / "Pictures", "Lobby.png", Qt::green);
+    const auto dropped_pick = picture_on_disk(tmp.path / "Pictures", "Draft.png", Qt::blue);
+
+    const auto item = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
+    REQUIRE(item >= 0);
+    const auto made = facade.programs()->createProgram(QStringLiteral("Lobby"));
+    const auto program = made.value(QStringLiteral("id")).toLongLong();
+    REQUIRE(facade.openProgram(program).isEmpty());
+    auto& show = *facade.other_show();
+    REQUIRE(show.rundown()->addFreeform(item));
+    const auto entry = seventhslide::db::SignageRepository(*facade.open_library().database())
+                           .list_entries(program)
+                           .front();
+
+    // Brought in and kept: the entry's, by its uid, never the item's.
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openEntry(show.schedule(), entry.id));
+    const auto url = import_into_open_item(facade, kept_pick);
+    const auto own = ff::own_media_of(url);
+    REQUIRE(own);
+    CHECK(own->owner == entry.uid);
+    CHECK(own->owner != uid_of(facade, item));
+    name_picture(facade, url);
+    REQUIRE(edit->save().isEmpty());
+    CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
+
+    // Brought in and not kept: gone when the editor closes; the kept one
+    // stays.
+    REQUIRE(edit->openEntry(show.schedule(), entry.id));
+    const auto dropped = ff::own_media_of(import_into_open_item(facade, dropped_pick));
+    REQUIRE(dropped);
+    const auto dropped_path = ff::own_media_path(facade.media_root(), *dropped);
+    REQUIRE(fs::exists(dropped_path));
+    edit->cancel();
+    const auto open_and_close = [&] {
+        if (edit->openEntry(show.schedule(), entry.id)) {
+            edit->cancel();
+        }
+    };
+    CHECK(goes(dropped_path, open_and_close));
+    CHECK(fs::exists(ff::own_media_path(facade.media_root(), *own)));
 }
 
 TEST_CASE("A library picture an item names is copied in as its own when it is saved", "[app][freeform][own-media]")

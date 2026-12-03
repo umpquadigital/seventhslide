@@ -409,8 +409,10 @@ and PipeWire provides microphones in builds where CMake found it. `render`,
 
 In the app, `SessionFacade` owns the engine, and each show's `MixerController`
 (`show.mixer`) its strips. After every change it passes the show's mixer the
-current stacks and outputs (`sync`), and it stores the show's levels on this
-computer under its store key (`library::AudioMixStore`).
+current stacks and outputs (`sync`), and keeps the show's levels where its
+setup keeps them (`IShowSetup::mix`): the library's on this computer
+(`library::AudioMixStore`), a signage program's levels and mutes in the
+program, and its Listen on this computer.
 
 ## Stream (`src/stream`)
 
@@ -448,7 +450,19 @@ library context and the shows that play from it:
 - **The shows.** A show is one session with its own outputs, stacks, themes
   and rundown. The library show plays the library's services on this
   computer's outputs. While one is open, a second show runs beside it,
-  previewed only and heard on Listen only (`open_show`, `close_show`).
+  previewed only and heard on Listen only (`open_show`, `close_show`): a
+  signage program (`openProgram`, `closeProgram`). Either is shown
+  (`shownShow`); the library's plays on behind a program's.
+- **Signage programs** (`session.programs`, `ProgramsController`): the
+  library's programs as Configure Programs lists and edits them. A program
+  open as a show is set up by `SignageSetup` (`signage_setup.hpp`), over
+  `db::SignageRepository`. Its rundown is its schedule, whose rows are its
+  entries (`SignageEntryRows`), and its console makes and holds a
+  `ScheduleController` (`show.schedule`, `ShowConsole::open_schedule`),
+  telling it what happens in the show: each entry's stack, speed and times,
+  what the schedule says of each, Run schedule, and the Freeform editor over
+  an entry's copy. Times are read in the program's time zone
+  (`signage_time.hpp`).
 
 Each show is a `ShowEngine` worked through a `ShowConsole`:
 
@@ -481,14 +495,20 @@ it.
   computer's stores and the folder themes keep their pictures in.
 - A show's setup is reached through `IShowSetup` (`show_setup.hpp`): its
   outputs and stacks are read and kept through it, its theme priority read,
-  and its `store_key` names what this computer's stores keep its
-  destinations, outputs off, Preview stacks and mixer under. `LibrarySetup`
-  is the library's. The controllers that edit a show's outputs, themes and
-  stacks (`ThemeController`, `OutputSettingsController`, `StackController`)
-  go through it, never through the library's tables or settings.
+  its Audio Mixer kept, and its `store_key` names what this computer's
+  stores keep its destinations, outputs off and Preview stacks under. It
+  names a new output's id, and says whether its stacks each have a Loop and
+  whether its rows hear the library's audio files' fades. `LibrarySetup` is
+  the library's, `SignageSetup` a program's. The controllers that edit a
+  show's outputs, themes and stacks (`ThemeController`,
+  `OutputSettingsController`, `StackController`) go through it, never
+  through the library's tables or settings.
 - A rundown's rows are read and kept through `IRundownRows`
-  (`rundown_rows.hpp`). `ServiceRows` is a service's, which
-  `LibraryController::service_rows` makes for the rundown that opens it.
+  (`rundown_rows.hpp`), which also says what the rundown is called and what
+  it sets for every row (`header`). `ServiceRows` is a service's, which
+  `LibraryController::service_rows` makes for the rundown that opens it;
+  `SignageEntryRows` a program's schedule, whose rows are entries: no
+  dividers and no Also play.
 - Controllers announce changes with signals (`liveChanged`, `outputsEdited`,
   ...). A show's `ShowConsole` decides what follows within the show;
   `SessionFacade::wire_controllers` is the one place that decides what
@@ -507,7 +527,8 @@ it.
   live, because fonts are registered for the whole process.
 - Where a controller needs an answer from the application, an interface
   stands in: `ILibrarySwitcher` (open another library),
-  `IFreeformDocumentStore` (the Freeform editor's documents, faked in tests),
+  `IFreeformDocumentStore` (the Freeform editor's documents: the library's
+  items, or a schedule's entries; faked in tests),
   `IShowSetup` (a show's setup; `MemoryShowSetup` in tests) and
   `IShowResources` (what a show plays from).
 - A few controllers hold another controller because of what they are. The
@@ -682,14 +703,18 @@ A show reaches QML as a `ShowConsole`: `session.libraryShow`, and
 `session.shownShow`, the show the operator works. `Main.qml` passes the
 shown show to the panels that work a show (the Controller, the Service and
 Library panels, Outputs, the Audio Mixer), each as a
-`required property ShowConsole show`. It passes the library show to the app
-bar's Live switch, to global Blank and Freeze, and to the dialogs that edit
-outputs, stacks and themes (so another show's output cards offer no
-settings). The song editor takes the show whose rundown row it edits, kept
-from when it opened, or the library show for a song in the library. A dialog
-about services (the Services window, Service Settings) takes the library
-show itself, since services open only there, and the Service panel offers it
-only while that show is shown.
+`required property ShowConsole show`, and to the dialogs that edit outputs
+and stacks (Settings' Outputs and Stacks pages, the Output window, which
+closes when another show is shown). It passes the library show to the app
+bar's Live switch and to global Blank and Freeze, so they always act on this
+computer's screens. The theme designer takes the show whose theme is open
+(`session.designedShow`): `slideEdit.openTheme` names its show's themes, and
+a Freeform item is the library show's. The song editor takes the show whose
+rundown row it edits, kept from when it opened, or the library show for a
+song in the library. A dialog about services (Service Settings, Configure
+Programs' Services page) takes the library show itself, since services open
+only there; while a program is shown, the Service panel's picker opens
+Configure Programs on its Signage page.
 
 A C++ item that draws a show (the live pictures in the Controller's wells,
 the output cards' previews) derives from `ShowBoundItem`
@@ -721,6 +746,18 @@ library, each on its own thread with its own database connection.
   a library opens, before anything is written to it.
 - When the controller refuses a write, `report_entry_error` words the
   refusal.
+- The Signage page's machines (`SignageMachinesController`) read the member
+  list and the machines found on this network from the controller
+  (`SignageMachinesController::set_network`), which refreshes them on
+  `SyncNode::machines_changed`. A machine's destinations and sources are kept
+  in the library, never in this computer's destinations. Whether each machine
+  is up to date is worked out again when the open library changes: an edit
+  here, a sync turn, a media file come (`library_changed`).
+- A program goes to a signage machine as an edition
+  (`signage/edition.hpp`) made from this computer's library as it stands,
+  its files' digests worked out off the window's thread from the hashes the
+  sync keeps (`sync::PieceHashes`); `SyncNode::send` sends it. Run
+  schedule and a signage machine play a schedule with one `SchedulePlayer`.
 
 ## UI (`src/ui`)
 

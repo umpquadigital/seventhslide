@@ -34,8 +34,7 @@ AppMenu {
 
     Repeater {
         id: displayRepeater
-        model: menu.kind === "display" && menu.dialog.show
-               ? menu.dialog.show.destinations.displays : null
+        model: menu.kind === "display" && menu.dialog.editor ? menu.dialog.editor.displays : null
         delegate: MenuItemRow {
             id: displayRow
             required property var model

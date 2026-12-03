@@ -40,6 +40,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class QTimer;
@@ -143,6 +144,11 @@ public:
 
     /// Something is live or cued, on any stack.
     [[nodiscard]] bool anything_live() const;
+    /// What stack ``stack_id``'s Program plays is not showing: a video or
+    /// sound whose file is not open, a web page that has not drawn or could
+    /// not load, a live source that sends no picture. False for what has
+    /// nothing to wait for (a slide, a picture).
+    [[nodiscard]] bool program_in_trouble(std::string_view stack_id) const;
     /// The Freeform documents live or cued on any stack.
     [[nodiscard]] std::vector<nlohmann::json> live_freeform_documents() const;
     /// The library files what is live paints or plays, by path under the media

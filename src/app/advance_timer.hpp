@@ -7,14 +7,18 @@
 // sleeps until the soonest, so a stack steps on its deadline, not on the
 // next poll. Whatever works the show tells it when a stack's settings are
 // set or what a stack shows came in by other than a step, and hears every
-// step it takes (``stepped``). ShowEngine owns one per show.
+// step it takes (``stepped``): the operator's StackController, and a
+// schedule playing the show (signage::Runner, through IStepTimer).
+// ShowEngine owns one per show.
 //
 // Seam: Qt Core. Call on the GUI thread.
 
 #include <seventhslide/session/advance_clock.hpp>
+#include <seventhslide/signage/runner.hpp>
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QString>
 
 #include <optional>
 #include <string_view>
@@ -28,7 +32,7 @@ class Session;
 
 namespace seventhslide::app {
 
-class AdvanceTimer : public QObject {
+class AdvanceTimer : public QObject, public signage::IStepTimer {
     Q_OBJECT
 
 public:
@@ -37,10 +41,10 @@ public:
 
     /// Stack ``stack_id``'s auto-advance was just set
     /// (``AdvanceClock::reset``).
-    void settings_set(std::string_view stack_id);
+    void settings_set(std::string_view stack_id) override;
     /// What stack ``stack_id`` shows just came in by other than a step
     /// (``AdvanceClock::restart``).
-    void came_in(std::string_view stack_id);
+    void came_in(std::string_view stack_id) override;
     /// Which stacks advance may have changed (stacks were removed): sleep
     /// until the next step of those that still do.
     void follow();
@@ -51,6 +55,8 @@ public:
 signals:
     /// The steps taken at a deadline; never empty.
     void stepped(const std::vector<session::StackAdvance>& steps);
+    /// A step failed: why, for the operator. The next is taken a little later.
+    void errorOccurred(const QString& message);
 
 private:
     [[nodiscard]] session::AdvanceClock::Ms now() const;

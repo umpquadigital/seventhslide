@@ -2,7 +2,7 @@
 
 // The operator's previews of the outputs: the live preview in each output
 // card, the controller gallery's slide thumbnails, and the live video picture.
-// QML: ``session.outputPreviews``.
+// QML: ``show.outputPreviews``.
 //
 // An output card's preview (OutputPreviewItem) draws from the presenter the
 // output's destinations share, held from the output host this hands out; it
@@ -86,12 +86,12 @@ public:
     /// The latest picture of the web page ``source``, for LiveWebItem; null
     /// while it has none.
     [[nodiscard]] QImage live_web_frame(const QString& source) const;
-    /// Where web pages' pictures come from; set once by the facade.
+    /// Where web pages' pictures come from; set once by the show.
     void set_web_sources(const WebSources* sources) noexcept { web_sources_ = sources; }
     /// The latest picture of the live source ``source``, for LiveSourceItem;
     /// null while it has none.
     [[nodiscard]] QImage live_source_frame(const QString& source) const;
-    /// Where live sources' pictures come from; set once by the facade.
+    /// Where live sources' pictures come from; set once by the show.
     void set_live_sources(const LiveSources* sources) noexcept { live_sources_ = sources; }
 
     /// The host whose presenters the output cards' previews draw; null where

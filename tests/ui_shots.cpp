@@ -24,7 +24,11 @@
 #include "media_controller.hpp"
 #include "service_item_model.hpp"
 #include "operator_ui.hpp"
+#include "programs_controller.hpp"
+#include "release_notes.hpp"
+#include "signage_machines_controller.hpp"
 #include "sample_library.hpp"
+#include "schedule_controller.hpp"
 #include "signed_release.hpp"
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
@@ -44,12 +48,19 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/font_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/signage_machine.hpp>
+#include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/platform/tools.hpp>
 #include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/theme/theme_library.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include <QDir>
 #include <QGuiApplication>
@@ -75,6 +86,8 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -109,6 +122,17 @@ void check_saved_releases(seventhslide::app::AppUpdater& updates)
         (fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json").string())));
     updates.checkNow();
     REQUIRE(QTest::qWaitFor([&updates] { return updates.available(); }, 5000));
+}
+
+/// ``notes`` read from that reply: each release by its tag, in a folder.
+void show_saved_notes(seventhslide::app::ReleaseNotes& notes)
+{
+    static const seventhslide::test::TempDir folder;
+    std::ifstream in{fs::path(SEVENTHSLIDE_FIXTURES_DIR) / "updates" / "releases.json"};
+    for (const auto& release : nlohmann::json::parse(in)) {
+        std::ofstream{folder.path / release.value("tag_name", std::string())} << release.dump();
+    }
+    notes.set_base(QUrl::fromLocalFile(QString::fromStdString(folder.path.string()) + QStringLiteral("/")));
 }
 
 /// A camera for the shots, which have no NDI source to receive: a stage's
@@ -1175,6 +1199,182 @@ std::vector<Scene> scenes()
                      REQUIRE(state != nullptr);
                      call(state, "select", QVariant::fromValue<qint64>(lib.other_service));
                  }});
+    // Configure Programs on its Signage page: two programs, the second picked.
+    s.push_back({"configure_programs_signage", [](F& facade, OperatorUi& ui, const L&) {
+                     auto* programs = facade.programs();
+                     REQUIRE(programs->createProgram(QStringLiteral("Front Lobby")).contains(QStringLiteral("id")));
+                     const auto made = programs->createProgram(QStringLiteral("Fellowship Hall"));
+                     REQUIRE(made.contains(QStringLiteral("id")));
+                     REQUIRE(programs->setTimeZone(made.value(QStringLiteral("id")).toLongLong(),
+                                                   QStringLiteral("America/Chicago"))
+                                 .isEmpty());
+                     QObject* dialog = component(ui, "ServicePickerDialog");
+                     call(dialog, "showPage", QStringLiteral("signage"));
+                     QObject* page = seventhslide::test::qml_object(dialog, "SignageProgramsPage");
+                     REQUIRE(page != nullptr);
+                     page->setProperty("selectedId", made.value(QStringLiteral("id")));
+                 }});
+    // Program Settings over it, on the program just made.
+    s.push_back({"program_settings", [](F&, OperatorUi& ui, const L&) {
+                     QObject* dialog = component(ui, "ServicePickerDialog");
+                     call(dialog, "showPage", QStringLiteral("signage"));
+                     QObject* page = seventhslide::test::qml_object(dialog, "SignageProgramsPage");
+                     REQUIRE(page != nullptr);
+                     call(page, "createProgram");
+                 }});
+    // Its time zone's menu: the search, and the zones it leaves.
+    s.push_back({"program_time_zone_menu", [](F&, OperatorUi& ui, const L&) {
+                     QObject* dialog = component(ui, "ServicePickerDialog");
+                     call(dialog, "showPage", QStringLiteral("signage"));
+                     QObject* page = seventhslide::test::qml_object(dialog, "SignageProgramsPage");
+                     REQUIRE(page != nullptr);
+                     call(page, "createProgram");
+                     QObject* settings = component(ui, "ProgramSettingsDialog");
+                     auto* field = settings->findChild<QObject*>(QStringLiteral("programTimeZoneField"));
+                     REQUIRE(field != nullptr);
+                     REQUIRE(QMetaObject::invokeMethod(field, "clicked"));
+                     field->setProperty("search", QStringLiteral("america"));
+                 }});
+    // A program open while the library has a song live: Exit in the Service
+    // panel's toolbar closes it, and Run stands in the Controller's Auto.
+    s.push_back({"main_program_open", [](F& facade, OperatorUi&, const L&) {
+                     REQUIRE(facade.library_show().live()->selectServiceItem(0));
+                     const auto made = facade.programs()->createProgram(QStringLiteral("Front Lobby"));
+                     REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
+                 }});
+    // A signage machine with two screens and an NDI source set up, in
+    // Settings › Signage, and its Destinations window; and Send of a program
+    // to it, its screens shown the program's two outputs.
+    const auto lobby_machine = [](F& facade) {
+        seventhslide::db::SignageRepository repo(*facade.open_library().database());
+        seventhslide::model::SignageMachine lobby;
+        lobby.machine_id = "lobby";
+        lobby.name = "Lobby screen";
+        lobby.hardware.displays = {{"serial:L1", "Left TV", 1920, 1080}, {"serial:L2", "Right TV", 1920, 1080}};
+        lobby.hardware.sound = {{"hdmi-0", "HDMI"}};
+        lobby.reported_at = "2026-11-30T09:00:00Z";
+        REQUIRE(repo.record_machine(lobby));
+        auto* machines = facade.signageMachines();
+        machines->refresh();
+        const auto id = QStringLiteral("lobby");
+        auto* editor = machines->destinationEditor();
+        editor->setMachine(id);
+        for (const auto* type : {"display", "display", "ndi"}) {
+            REQUIRE(editor->add(id, QString::fromLatin1(type)).contains(QStringLiteral("id")));
+        }
+        const auto ndi = editor->list(id).back().toMap().value(QStringLiteral("id")).toString();
+        REQUIRE(editor->setNdiName(ndi, QStringLiteral("Lobby Out")).isEmpty());
+        editor->setMachine({});
+    };
+    s.push_back({"settings_signage", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
+                     lobby_machine(facade);
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("signage"));
+                     call(state_of(ui, "AppSettingsDialog", "SettingsSignageState"), "pick", QStringLiteral("lobby"));
+                 }});
+    s.push_back({"settings_signage_destinations", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
+                     lobby_machine(facade);
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("signage"));
+                     QObject* state = state_of(ui, "AppSettingsDialog", "SettingsSignageState");
+                     call(state, "pick", QStringLiteral("lobby"));
+                     call(state, "edit");
+                 }});
+    s.push_back({"settings_signage_updates", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
+                     lobby_machine(facade);
+                     // Connected, an update downloaded and waiting for its hours.
+                     show_saved_notes(*facade.releaseNotes());
+                     seventhslide::app::SignageMachinesController::Network network;
+                     network.members = [](const std::string& uid) {
+                         seventhslide::sync::Members list;
+                         list.library = uid;
+                         seventhslide::sync::Member lobby;
+                         lobby.machine = "lobby";
+                         lobby.key = seventhslide::crypto::SigningKey::generate().public_key();
+                         lobby.name = "Lobby screen";
+                         lobby.role = seventhslide::sync::Role::Signage;
+                         list.members.emplace("lobby", std::move(lobby));
+                         return std::optional(std::move(list));
+                     };
+                     network.found = [](const std::string&) {
+                         seventhslide::app::SignageMachinesController::Heard heard;
+                         heard.connected = true;
+                         heard.status["app"] = "1.3.0";
+                         heard.status["update"] = {
+                             {"state", "waiting"}, {"version", "1.3.1"}, {"why", ""}, {"from", "02:00"},
+                             {"checked", "2026-11-30T09:00:00Z"}};
+                         heard.status["update_settings"] = {{"automatic", true},
+                                                            {"hours", {{"from", "02:00"}, {"to", "05:00"}}}};
+                         return std::map<std::string, seventhslide::app::SignageMachinesController::Heard>{
+                             {"lobby", std::move(heard)}};
+                     };
+                     facade.signageMachines()->set_network(std::move(network));
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("signage"));
+                     QObject* state = state_of(ui, "AppSettingsDialog", "SettingsSignageState");
+                     call(state, "pick", QStringLiteral("lobby"));
+                     call(state, "edit");
+                     set(component(ui, "MachineEditDialog"), "page", QStringLiteral("updates"));
+                     REQUIRE(QTest::qWaitFor([&facade] { return !facade.releaseNotes()->notes().isEmpty(); }, 5000));
+                 }});
+    s.push_back({"send_program", [lobby_machine](F& facade, OperatorUi& ui, const L&) {
+                     lobby_machine(facade);
+                     const auto made = facade.programs()->createProgram(QStringLiteral("Front Lobby"));
+                     const auto id = made.value(QStringLiteral("id")).toLongLong();
+                     seventhslide::db::SignageRepository repo(*facade.open_library().database());
+                     auto outputs = repo.load_outputs(id);
+                     outputs.push_back(seventhslide::theme::new_output("Announcements", outputs,
+                                                                       seventhslide::model::new_program_output_id()));
+                     repo.save_outputs(id, outputs);
+                     QObject* dialog = component(ui, "ServicePickerDialog");
+                     call(dialog, "showPage", QStringLiteral("signage"));
+                     QObject* send = OperatorUi::component_under(dialog, "SendProgramDialog");
+                     REQUIRE(send != nullptr);
+                     REQUIRE(QMetaObject::invokeMethod(send, "openFor", Q_ARG(QVariant, QVariant::fromValue(id)),
+                                                       Q_ARG(QVariant, QStringLiteral("Front Lobby")),
+                                                       Q_ARG(QVariant, QStringLiteral("lobby"))));
+                 }});
+    // A program's schedule in the service panel: each entry's speed and
+    // times, a picture held for good from a date, and one after it that
+    // never plays.
+    s.push_back({"main_program_schedule", [](F& facade, OperatorUi&, const L& lib) {
+                     const auto made = facade.programs()->createProgram(QStringLiteral("Front Lobby"));
+                     REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
+                     auto& show = facade.shown_show();
+                     auto* rundown = show.rundown();
+                     REQUIRE(rundown->addSong(static_cast<qint64>(lib.first_song)));
+                     REQUIRE(rundown->addVideo(QStringLiteral("welcome loop.mp4")));
+                     REQUIRE(rundown->addImage(QStringLiteral("ocean.png")));
+                     REQUIRE(rundown->addImage(QStringLiteral("forest.png")));
+                     const auto& rows = show.session().service_items();
+                     const auto main = QString::fromStdString(show.session().stack_defs().front().id);
+                     REQUIRE(show.schedule()
+                                 ->setEntry(rows[2].item_id.value_or(-1), main, 0,
+                                            QStringLiteral("2026-12-01T09:00:00"), {})
+                                 .isEmpty());
+                     REQUIRE(show.schedule()
+                                 ->setEntry(rows[3].item_id.value_or(-1), main, 15000,
+                                            QStringLiteral("2026-12-02T09:00:00"),
+                                            QStringLiteral("2026-12-02T17:00:00"))
+                                 .isEmpty());
+                     QCoreApplication::processEvents();
+                 }});
+    // An entry's settings: a picture shown for a time, from a date.
+    s.push_back({"entry_settings", [](F& facade, OperatorUi& ui, const L&) {
+                     const auto made = facade.programs()->createProgram(QStringLiteral("Front Lobby"));
+                     REQUIRE(facade.openProgram(made.value(QStringLiteral("id")).toLongLong()).isEmpty());
+                     auto& show = facade.shown_show();
+                     REQUIRE(show.rundown()->addImage(QStringLiteral("ocean.png")));
+                     const auto id = show.session().service_items().front().item_id.value_or(-1);
+                     const auto main = QString::fromStdString(show.session().stack_defs().front().id);
+                     REQUIRE(show.schedule()
+                                 ->setEntry(id, main, 20000, QStringLiteral("2026-12-01T09:00:00"), {})
+                                 .isEmpty());
+                     call(component(ui, "EntrySettingsDialog"), "openFor", QVariant::fromValue(id));
+                 }});
     // A library of a season's services, the one open (and so picked)
     // heading the list.
     s.push_back({"service_picker_many", [](F& facade, OperatorUi& ui, const L&) {
@@ -2003,8 +2203,7 @@ std::vector<Scene> scenes()
     // --- outputs and the theme designer ---
     for (const char* tab : {"general", "song", "bible", "media", "bg", "destinations"}) {
         s.push_back({std::string("output_") + tab, [tab](F&, OperatorUi& ui, const L&) {
-                         call(component(ui, "OutputEditDialog"), "openFor",
-                              QStringLiteral("Main"), QString::fromLatin1(tab));
+                         ui.open_output(QStringLiteral("Main"), QString::fromLatin1(tab));
                      }});
     }
     // The galleries with tagged themes; on the song one, the pointer on a
@@ -2012,8 +2211,7 @@ std::vector<Scene> scenes()
     for (const char* kind : {"song", "bg"}) {
         s.push_back({std::string("output_") + kind + "_gallery", [kind](F& facade, OperatorUi& ui, const L&) {
                          add_tagged_themes(facade, kind);
-                         call(component(ui, "OutputEditDialog"), "openFor",
-                              QStringLiteral("Main"), QString::fromLatin1(kind));
+                         ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
                          if (std::string_view(kind) != "song")
                              return;
                          Shooter::settle(*ui.window());
@@ -2028,8 +2226,7 @@ std::vector<Scene> scenes()
     // their counts, then Defaults only.
     s.push_back({"output_song_gallery_tag_menu", [](F& facade, OperatorUi& ui, const L&) {
                      add_tagged_themes(facade, "song");
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("song"));
+                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("song"));
                      Shooter::settle(*ui.window());
                      QQuickItem* gallery = drawn_component(dialog, "OutputThemeGallery");
                      call(gallery, "toggleTag", QStringLiteral("hymn"));
@@ -2037,23 +2234,20 @@ std::vector<Scene> scenes()
                  }});
     // The output's icon picker, open: the outputs' glyphs.
     s.push_back({"output_icons", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("general"));
+                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "IconPickerButton"), "clicked");
                  }});
     // The canvas menu, open: the presets by shape, the canvas's own checked. A
     // taller window, so it opens under its field as on a desktop.
     s.push_back({"output_canvas_menu", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("general"));
+                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "DropdownField"), "clicked");
                  }, 1280, 900});
     // The widest preset name.
     s.push_back({"output_general_vertical", [](F&, OperatorUi& ui, const L&) {
-                     call(component(ui, "OutputEditDialog"), "openFor", QStringLiteral("Main"),
-                          QStringLiteral("general"));
+                     ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      QObject* state = state_of(ui, "OutputEditDialog", "OutputEditState");
                      set(state, "canvasW", QStringLiteral("1080"));
                      set(state, "canvasH", QStringLiteral("1920"));
@@ -2064,8 +2258,7 @@ std::vector<Scene> scenes()
                      auto outputs = facade.library_show().session().outputs();
                      outputs.front().audio_fades = {500, 1500, 800};
                      facade.set_outputs(outputs);
-                     call(component(ui, "OutputEditDialog"), "openFor", QStringLiteral("Main"),
-                          QStringLiteral("general"));
+                     ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      Shooter::settle(*ui.window());
                      QObject* page = seventhslide::test::qml_object(component(ui, "OutputEditDialog"),
                                                                     "OutputGeneralPanel");
@@ -2074,8 +2267,7 @@ std::vector<Scene> scenes()
                                                              - page->property("height").toReal()));
                  }});
     s.push_back({"output_general_custom", [](F&, OperatorUi& ui, const L&) {
-                     call(component(ui, "OutputEditDialog"), "openFor", QStringLiteral("Main"),
-                          QStringLiteral("general"));
+                     ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
                      QObject* state = state_of(ui, "OutputEditDialog", "OutputEditState");
                      set(state, "canvasW", QStringLiteral("2560"));
                      set(state, "canvasH", QStringLiteral("1080"));
@@ -2085,8 +2277,7 @@ std::vector<Scene> scenes()
                      const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
                      const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("display"));
                      REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
                                           ->property("destState").value<QObject*>();
                      REQUIRE(dests != nullptr);
@@ -2097,8 +2288,7 @@ std::vector<Scene> scenes()
                      const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
                      const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("window"));
                      REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
                                           ->property("destState").value<QObject*>();
                      REQUIRE(dests != nullptr);
@@ -2112,8 +2302,7 @@ std::vector<Scene> scenes()
                  }});
     // The New menu, with every type this computer can have.
     s.push_back({"output_destinations_new_menu", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      Shooter::settle(*ui.window());
                      QObject* button = nullptr;
                      for (QObject* b : dialog->findChildren<QObject*>()) {
@@ -2131,8 +2320,7 @@ std::vector<Scene> scenes()
                      const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
                      const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("display"));
                      REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
                                           ->property("destState").value<QObject*>();
                      REQUIRE(dests != nullptr);
@@ -2147,8 +2335,7 @@ std::vector<Scene> scenes()
                      const QString out = QString::fromStdString(facade.library_show().session().outputs().front().id);
                      const QVariantMap added = facade.library_show().destinations()->add(out, QStringLiteral("display"));
                      REQUIRE_FALSE(added.contains(QStringLiteral("error")));
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
                                           ->property("destState").value<QObject*>();
                      REQUIRE(dests != nullptr);
@@ -2160,8 +2347,7 @@ std::vector<Scene> scenes()
     // card: what it says when there is none. Blackmagic cannot be added
     // without Desktop Video, so the state is given one to show.
     s.push_back({"output_destinations_bmd_menu", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     QObject* dialog = ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
                                           ->property("destState").value<QObject*>();
                      REQUIRE(dests != nullptr);
@@ -2178,8 +2364,7 @@ std::vector<Scene> scenes()
     // An NDI source sent as sound alone. NDI cannot be added without its
     // runtime, so the state is given one to show.
     s.push_back({"output_destinations_ndi_audio", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
                                           ->property("destState").value<QObject*>();
                      REQUIRE(dests != nullptr);
@@ -2202,8 +2387,7 @@ std::vector<Scene> scenes()
                  }});
     // An SRT stream sending, as a real row says it.
     s.push_back({"output_destinations_srt", [](F&, OperatorUi& ui, const L&) {
-                     QObject* dialog = component(ui, "OutputEditDialog");
-                     call(dialog, "openFor", QStringLiteral("Main"), QStringLiteral("destinations"));
+                     ui.open_output(QStringLiteral("Main"), QStringLiteral("destinations"));
                      QObject* dests = state_of(ui, "OutputEditDialog", "OutputEditState")
                                           ->property("destState").value<QObject*>();
                      REQUIRE(dests != nullptr);
@@ -2242,8 +2426,7 @@ std::vector<Scene> scenes()
                  }});
     // --- the slide editor on a theme ---
     const auto open_theme = [](F& facade, OperatorUi& ui, const char* kind) {
-        QObject* dialog = component(ui, "OutputEditDialog");
-        call(dialog, "openFor", QStringLiteral("Main"), QString::fromLatin1(kind));
+        ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
         call(state_of(ui, "OutputEditDialog", "OutputEditState"), "enterDesign", first_theme_id(facade, kind));
         REQUIRE(facade.slideEdit()->active());
     };

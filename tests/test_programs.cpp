@@ -1,0 +1,467 @@
+// Signage programs in the operator's app: made, opened beside the library show
+// and closed (SessionFacade::openProgram), and set up as a show of their own.
+// The library's live content plays on throughout, and nothing of the
+// library's changes.
+
+#include "session_facade_fixture.hpp"
+
+#include "advance_timer.hpp"
+#include "live_library_controller.hpp"
+#include "mixer_controller.hpp"
+#include "programs_controller.hpp"
+#include "show_engine.hpp"
+#include "slide_edit_session.hpp"
+
+#include <seventhslide/db/config_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
+#include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/signage_program.hpp>
+#include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/render/scene_presenter.hpp>
+#include <seventhslide/sync/changed.hpp>
+#include <seventhslide/theme/theme_library.hpp>
+
+#include <QCoreApplication>
+#include <QSignalSpy>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+using namespace seventhslide::test::facade;
+using seventhslide::app::ProgramsController;
+using seventhslide::db::SignageRepository;
+using seventhslide::session::Land;
+
+namespace {
+
+/// The library open in ``facade``'s programs.
+SignageRepository programs_of(SessionFacade& facade)
+{
+    return SignageRepository(*facade.open_library().database());
+}
+
+/// A new program named ``name``; its id.
+qint64 make_program(SessionFacade& facade, const QString& name)
+{
+    const auto made = facade.programs()->createProgram(name);
+    INFO(made.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE(made.contains(QStringLiteral("id")));
+    return made.value(QStringLiteral("id")).toLongLong();
+}
+
+std::vector<std::string> output_names(const std::vector<seventhslide::model::OutputConfig>& outputs)
+{
+    std::vector<std::string> out;
+    for (const auto& oc : outputs) {
+        out.push_back(oc.name);
+    }
+    return out;
+}
+
+/// Every theme id of ``outputs``.
+std::size_t theme_count(const std::vector<seventhslide::model::OutputConfig>& outputs)
+{
+    std::size_t n = 0;
+    for (const auto& oc : outputs) {
+        n += oc.song_themes.size() + oc.bible_themes.size() + oc.media_themes.size()
+             + oc.bg_themes.size();
+    }
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("A program opens beside the library show as it plays, and closing it shows the library show",
+          "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    auto& library = facade.library_show();
+    library.live()->play_song(demo_song(), Land::Live);
+    QCoreApplication::processEvents();
+    const auto main_id = QString::fromStdString(library.session().outputs().front().id);
+    auto* presenter = host.hold_presenter(main_id);
+    REQUIRE(presenter != nullptr);
+    const auto shown_before = presenter->current_frame();
+
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    CHECK(facade.programs()->programs().size() == 1);
+    QSignalSpy opened(&facade, &SessionFacade::openProgramChanged);
+    REQUIRE(facade.openProgram(id).isEmpty());
+    CHECK(opened.count() == 1);
+    CHECK(facade.openProgramId() == id);
+    CHECK(facade.openProgramName() == QStringLiteral("Lobby"));
+    auto* program = facade.other_show();
+    REQUIRE(program != nullptr);
+    CHECK(&facade.shown_show() == program);
+    // Its outputs are the program's, previewed only.
+    REQUIRE(program->session().outputs().size() == 1);
+    CHECK(seventhslide::model::is_program_output_id(program->session().outputs().front().id));
+    CHECK(program->engine().output_host()->preview_only());
+
+    // Played, stepped through and edited, the program leaves the library on
+    // air.
+    program->live()->play_song(demo_song(), Land::Live);
+    REQUIRE(program->stacks()->addStack(QStringLiteral("Ticker")).isEmpty());
+    REQUIRE_FALSE(program->themes()
+                      ->create(QString::fromStdString(program->session().outputs().front().name),
+                               QStringLiteral("song"), QStringLiteral("Welcome"))
+                      .contains(QStringLiteral("error")));
+    QCoreApplication::processEvents();
+    CHECK(library.session().focused_stack().program.occupied());
+    CHECK(presenter->current_frame() == shown_before);
+
+    // The Live tab lists what a signage machine can show.
+    CHECK(facade.liveLibrary()->signage());
+
+    // Opening it again changes nothing.
+    REQUIRE(facade.openProgram(id).isEmpty());
+    CHECK(facade.other_show() == program);
+    CHECK(&facade.shown_show() == program);
+
+    SECTION("closed, the library show is shown, as it plays")
+    {
+        facade.closeProgram();
+        CHECK(facade.openProgramId() == -1);
+        CHECK(facade.openProgramName().isEmpty());
+        CHECK(facade.other_show() == nullptr);
+        CHECK(&facade.shown_show() == &library);
+        CHECK(presenter->current_frame() == shown_before);
+        CHECK_FALSE(facade.liveLibrary()->signage());
+    }
+    SECTION("deleted while open, it closes first")
+    {
+        REQUIRE(facade.programs()->deleteProgram(id).isEmpty());
+        CHECK(facade.other_show() == nullptr);
+        CHECK(facade.openProgramId() == -1);
+        CHECK(facade.programs()->programs().isEmpty());
+        CHECK(presenter->current_frame() == shown_before);
+    }
+    SECTION("another opened in its place")
+    {
+        const auto other = make_program(facade, QStringLiteral("Foyer"));
+        REQUIRE(facade.openProgram(other).isEmpty());
+        CHECK(facade.openProgramName() == QStringLiteral("Foyer"));
+        CHECK(facade.other_show() != nullptr);
+    }
+    host.release_presenter(main_id);
+}
+
+TEST_CASE("A program's outputs, stacks and themes are its own, and the library's stay as they were",
+          "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto library_outputs = seventhslide::db::ConfigRepository(*facade.open_library().database())
+                                     .load_outputs();
+    const auto library_themes = theme_count(library_outputs);
+    const auto library_stacks = facade.library_show().session().stack_defs();
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    REQUIRE(facade.openProgram(id).isEmpty());
+    auto& program = facade.shown_show();
+    REQUIRE(&program != &facade.library_show());
+
+    // An output, a stack and a theme, made as the operator makes them.
+    const auto made = program.outputSettings()->createOutput(QStringLiteral("Window"));
+    INFO(made.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE_FALSE(made.contains(QStringLiteral("error")));
+    REQUIRE(program.stacks()->addStack(QStringLiteral("Ticker")).isEmpty());
+    REQUIRE_FALSE(program.themes()
+                      ->create(QStringLiteral("Window"), QStringLiteral("song"),
+                               QStringLiteral("Welcome"))
+                      .contains(QStringLiteral("error")));
+
+    // The program keeps them: its outputs by their ids, its new stack looping.
+    auto kept = programs_of(facade).get_program(id);
+    REQUIRE(kept);
+    CHECK(output_names(kept->outputs) == std::vector<std::string>{"Main", "Window"});
+    CHECK(std::ranges::all_of(kept->outputs, [](const auto& oc) {
+        return seventhslide::model::is_program_output_id(oc.id);
+    }));
+    CHECK(kept->stacks.size() == 2);
+    const auto ticker = kept->stacks.back().id;
+    CHECK(seventhslide::model::stack_loops(*kept, ticker));
+    const auto loop_row = [&](const QString& stack) {
+        for (const auto& row : program.stacks()->stacks()) {
+            if (row.toMap().value(QStringLiteral("id")).toString() == stack) {
+                return row.toMap().value(QStringLiteral("loop")).toBool();
+            }
+        }
+        return false;
+    };
+    CHECK(program.stacks()->loopsKept());
+    CHECK(loop_row(QString::fromStdString(ticker)));
+    REQUIRE(program.stacks()->setStackLoop(QString::fromStdString(ticker), false).isEmpty());
+    CHECK_FALSE(seventhslide::model::stack_loops(*programs_of(facade).get_program(id), ticker));
+    CHECK_FALSE(loop_row(QString::fromStdString(ticker)));
+
+    // The library's are as they were, and its stacks have no Loop.
+    const auto library_now = seventhslide::db::ConfigRepository(*facade.open_library().database())
+                                 .load_outputs();
+    CHECK(output_names(library_now) == output_names(library_outputs));
+    CHECK(theme_count(library_now) == library_themes);
+    CHECK(output_names(facade.library_show().session().outputs()) == output_names(library_outputs));
+    CHECK(theme_count(facade.library_show().session().outputs()) == library_themes);
+    CHECK(facade.library_show().session().stack_defs() == library_stacks);
+    CHECK_FALSE(facade.library_show().stacks()->loopsKept());
+    CHECK_FALSE(facade.library_show()
+                    .stacks()
+                    ->setStackLoop(QString::fromStdString(library_stacks.front().id), true)
+                    .isEmpty());
+
+    // Closed and opened again, the program is as it was left.
+    const auto themes = theme_count(kept->outputs);
+    facade.closeProgram();
+    REQUIRE(facade.openProgram(id).isEmpty());
+    CHECK(output_names(facade.shown_show().session().outputs())
+          == std::vector<std::string>{"Main", "Window"});
+    CHECK(theme_count(facade.shown_show().session().outputs()) == themes);
+    CHECK(facade.shown_show().session().stack_defs().size() == 2);
+}
+
+TEST_CASE("A program's levels and mutes are kept in it, and Listen on this computer",
+          "[app][signage][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    REQUIRE(facade.openProgram(id).isEmpty());
+    auto* mixer = facade.shown_show().mixer();
+    const auto output = QString::fromStdString(facade.shown_show().session().outputs().front().id);
+    REQUIRE(mixer->setGainDb(QStringLiteral("output"), output, -6.0).isEmpty());
+    REQUIRE(mixer->setListen(QStringLiteral("output"), output, true).isEmpty());
+    mixer->flush();
+
+    const auto kept = programs_of(facade).program_settings(id);
+    REQUIRE(kept);
+    const auto strip = kept->mix.output(output.toStdString());
+    CHECK(strip.gain_db == -6.0);
+    CHECK_FALSE(strip.listen);
+
+    // Opened again, as it was left.
+    facade.closeProgram();
+    REQUIRE(facade.openProgram(id).isEmpty());
+    const auto again = facade.shown_show().mixer()->library_mix().output(output.toStdString());
+    CHECK(again.gain_db == -6.0);
+}
+
+TEST_CASE("A program's levels changed on another computer reach it, and a change here keeps "
+          "them",
+          "[app][signage][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    REQUIRE(facade.openProgram(id).isEmpty());
+    auto* mixer = facade.shown_show().mixer();
+    const auto output = facade.shown_show().session().outputs().front().id;
+    const auto stack = facade.shown_show().session().stack_defs().front().id;
+    auto repo = programs_of(facade);
+    const auto mix_there = [&](double output_db, double stack_db) {
+        auto mix = repo.program_settings(id)->mix;
+        mix.outputs[output].gain_db = output_db;
+        mix.stacks[stack].gain_db = stack_db;
+        repo.set_mix(id, mix);
+    };
+    seventhslide::sync::Changed changed;
+    changed.add_all("signage_programs");
+
+    // Set there, and synced: here they are.
+    mix_there(-12.0, -3.0);
+    facade.reload_after_sync(changed);
+    CHECK(mixer->library_mix().output(output).gain_db == -12.0);
+    CHECK(mixer->library_mix().stack(stack).gain_db == -3.0);
+    // The first output is still listened to here.
+    CHECK(mixer->library_mix().output(output).listen);
+
+    // The stack set there again, not yet synced, and the output here: each
+    // keeps its own change.
+    mix_there(-12.0, -20.0);
+    REQUIRE(mixer->setGainDb(QStringLiteral("output"), QString::fromStdString(output), -6.0).isEmpty());
+    mixer->flush();
+    const auto kept = repo.program_settings(id)->mix;
+    CHECK(kept.output(output).gain_db == -6.0);
+    CHECK(kept.stack(stack).gain_db == -20.0);
+}
+
+TEST_CASE("A program with levels opened on a computer that has never opened it listens as new",
+          "[app][signage][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    auto repo = programs_of(facade);
+    const auto output = repo.load_outputs(id).front().id;
+    // Its levels as another computer set them, synced here.
+    auto mix = repo.program_settings(id)->mix;
+    mix.outputs[output].gain_db = -6.0;
+    repo.set_mix(id, mix);
+
+    REQUIRE(facade.openProgram(id).isEmpty());
+    const auto strip = facade.shown_show().mixer()->library_mix().output(output);
+    CHECK(strip.gain_db == -6.0);
+    CHECK(strip.listen);
+}
+
+TEST_CASE("An output a program changes canvas on fits its Freeform entries' slides",
+          "[app][signage][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    auto repo = programs_of(facade);
+    const auto output = repo.load_outputs(id).front();
+    seventhslide::model::SignageEntry entry;
+    entry.item_type = "freeform";
+    entry.data = {{"name", "Notices"},
+                  {"document", seventhslide::freeform::make_document("Notices", {output.id}).to_json()}};
+    const auto stored = repo.add_entry(id, entry);
+    REQUIRE(facade.openProgram(id).isEmpty());
+
+    const auto result = facade.shown_show().outputSettings()->updateOutputSettings(
+        QString::fromStdString(output.name),
+        {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
+    INFO(result.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE_FALSE(result.contains(QStringLiteral("error")));
+    const auto fitted = repo.get_entry(id, stored.id);
+    REQUIRE(fitted);
+    const auto doc = seventhslide::freeform::load_document(fitted->data.at("document"), "Notices");
+    REQUIRE(doc);
+    REQUIRE(doc->decks.size() == 1);
+    CHECK(doc->decks.front().canvas == seventhslide::geom::CanvasSize{1080, 1920});
+}
+
+TEST_CASE("The theme designer edits the theme of the show it is opened in, and lets go of a "
+          "program that closes",
+          "[app][signage][themes]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    REQUIRE(facade.openProgram(id).isEmpty());
+    auto& program = facade.shown_show();
+    const auto made = program.themes()->create(QStringLiteral("Main"), QStringLiteral("song"),
+                                               QStringLiteral("Welcome"));
+    const auto theme = made.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(theme.isEmpty());
+    CHECK(facade.designedShow() == &facade.library_show());
+
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openTheme(program.themes(), QStringLiteral("Main"), QStringLiteral("song"), theme));
+    CHECK(facade.designedShow() == &program);
+    // Not the library's: it has no such theme.
+    CHECK_FALSE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"), theme));
+    REQUIRE(edit->openTheme(program.themes(), QStringLiteral("Main"), QStringLiteral("song"), theme));
+
+    facade.closeProgram();
+    CHECK_FALSE(edit->active());
+    CHECK(facade.designedShow() == &facade.library_show());
+    CHECK(edit->themes() == facade.library_show().themes());
+}
+
+TEST_CASE("Programs are made, copied, renamed and deleted; on a viewer's library none changes",
+          "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* programs = facade.programs();
+    CHECK(programs->editable());
+    const auto id = make_program(facade, QStringLiteral("  Lobby "));
+    CHECK(programs->program(id).value(QStringLiteral("name")) == QStringLiteral("Lobby"));
+    CHECK_FALSE(programs->program(id).value(QStringLiteral("timeZone")).toString().isEmpty());
+
+    REQUIRE(programs->renameProgram(id, QStringLiteral("Front lobby")).isEmpty());
+    REQUIRE(programs->setTimeZone(id, QStringLiteral("Europe/London")).isEmpty());
+    CHECK_FALSE(programs->setTimeZone(id, QStringLiteral("Middle/Earth")).isEmpty());
+    CHECK(programs->program(id).value(QStringLiteral("timeZone")) == QStringLiteral("Europe/London"));
+    CHECK(programs->timeZones().contains(QStringLiteral("Europe/London")));
+
+    // Off until switched on; kept in the library.
+    CHECK_FALSE(programs->program(id).value(QStringLiteral("autoSend")).toBool());
+    REQUIRE(programs->setAutoSend(id, true).isEmpty());
+    CHECK(programs->program(id).value(QStringLiteral("autoSend")).toBool());
+    CHECK(programs_of(facade).get_program(id)->auto_send);
+
+    // A copy is a program of its own.
+    const auto copy = programs->duplicateProgram(id);
+    REQUIRE(copy.contains(QStringLiteral("id")));
+    const auto copy_id = copy.value(QStringLiteral("id")).toLongLong();
+    CHECK(programs->program(copy_id).value(QStringLiteral("name")) == QStringLiteral("Front lobby copy"));
+    const auto original = programs_of(facade).get_program(id);
+    const auto duplicate = programs_of(facade).get_program(copy_id);
+    REQUIRE(original);
+    REQUIRE(duplicate);
+    CHECK(duplicate->outputs.front().id != original->outputs.front().id);
+    CHECK(duplicate->time_zone == "Europe/London");
+    CHECK(programs->programs().size() == 2);
+
+    // The open program follows its name.
+    REQUIRE(facade.openProgram(id).isEmpty());
+    QSignalSpy renamed(&facade, &SessionFacade::openProgramChanged);
+    REQUIRE(programs->renameProgram(id, QStringLiteral("Lobby")).isEmpty());
+    CHECK(renamed.count() >= 1);
+    CHECK(facade.openProgramName() == QStringLiteral("Lobby"));
+
+    REQUIRE(programs->deleteProgram(copy_id).isEmpty());
+    CHECK(programs->programs().size() == 1);
+    CHECK_FALSE(programs->deleteProgram(copy_id).isEmpty());
+
+    // A viewer's: listed and opened, and nothing made or changed.
+    facade.set_read_only(true);
+    CHECK_FALSE(programs->editable());
+    CHECK(programs->createProgram(QStringLiteral("Other")).contains(QStringLiteral("error")));
+    CHECK_FALSE(programs->renameProgram(id, QStringLiteral("Other")).isEmpty());
+    CHECK_FALSE(programs->setAutoSend(id, false).isEmpty());
+    CHECK_FALSE(programs->deleteProgram(id).isEmpty());
+    CHECK(programs->programs().size() == 1);
+    CHECK(facade.openProgram(id).isEmpty());
+}
+
+TEST_CASE("A program changed or deleted on another computer is shown as it is now", "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    REQUIRE(facade.openProgram(id).isEmpty());
+    auto repo = programs_of(facade);
+
+    // An output added there, as sync writes it.
+    auto outputs = repo.load_outputs(id);
+    auto window = seventhslide::theme::new_output("Window", outputs,
+                                                  seventhslide::model::new_program_output_id());
+    outputs.push_back(window);
+    repo.save_outputs(id, outputs);
+    repo.rename_program(id, "Front lobby");
+    seventhslide::sync::Changed changed;
+    changed.add_all("signage_outputs");
+    changed.add_all("signage_programs");
+    facade.reload_after_sync(changed);
+    REQUIRE(facade.other_show() != nullptr);
+    CHECK(output_names(facade.shown_show().session().outputs())
+          == std::vector<std::string>{"Main", "Window"});
+    CHECK(facade.openProgramName() == QStringLiteral("Front lobby"));
+
+    // Deleted there, with the library's settings changed in the same sync:
+    // it closes here, before anything reads it.
+    REQUIRE(repo.delete_program(id));
+    changed.add_all("app_settings");
+    changed.add_all("outputs");
+    changed.add_all("font_files");
+    changed.add_all("media_files");
+    facade.reload_after_sync(changed);
+    CHECK(facade.other_show() == nullptr);
+    CHECK(facade.openProgramId() == -1);
+    CHECK(facade.programs()->programs().isEmpty());
+}

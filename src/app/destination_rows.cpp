@@ -5,6 +5,7 @@
 #include <seventhslide/audio/device_sink.hpp>
 #include <seventhslide/render/bmd_runtime.hpp>
 #include <seventhslide/render/destination.hpp>
+#include <seventhslide/render/destination_registry.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/virtual_camera.hpp>
@@ -156,6 +157,44 @@ QVariantList destination_type_rows()
     return out;
 }
 
+QVariantMap destination_setting_row(const render::DestinationRegistry& registry, const render::Destination& d,
+                                    const QString& title)
+{
+    QVariantMap m;
+    m.insert(QStringLiteral("id"), d.id);
+    m.insert(QStringLiteral("output"), d.output_id);
+    m.insert(QStringLiteral("type"), render::destination_kind_name(d.kind));
+    m.insert(QStringLiteral("enabled"), d.enabled);
+    m.insert(QStringLiteral("ignoreLive"), d.ignore_live);
+    m.insert(QStringLiteral("screenKey"), d.target_key);
+    m.insert(QStringLiteral("targetKey"), d.target_key);
+    m.insert(QStringLiteral("name"), title);
+    m.insert(QStringLiteral("alpha"), d.alpha);
+    m.insert(QStringLiteral("audio"), d.audio);
+    m.insert(QStringLiteral("audioCapable"), render::destination_kind_carries_audio(d.kind));
+    m.insert(QStringLiteral("sizable"), render::destination_kind_sizable(d.kind));
+    m.insert(QStringLiteral("soundAloneCapable"), render::destination_kind_sends_sound_alone(d.kind));
+    m.insert(QStringLiteral("maxHeight"), d.max_height);
+    m.insert(QStringLiteral("video"), d.video);
+    switch (d.kind) {
+    case render::DestinationKind::Bmd:
+        m.insert(QStringLiteral("modeKey"), d.mode_key);
+        break;
+    case render::DestinationKind::Display:
+    case render::DestinationKind::Window:
+        m.insert(QStringLiteral("audioDevice"), d.audio_device);
+        break;
+    case render::DestinationKind::Srt:
+        m.insert(QStringLiteral("stream"), stream_row(d.stream));
+        break;
+    case render::DestinationKind::Ndi:
+    case render::DestinationKind::Vcam:
+        break;
+    }
+    m.insert(QStringLiteral("conflictOutput"), registry.conflict_output(d));
+    return m;
+}
+
 QVariantList destination_rows(const render::OutputWindowHost& host, const QString& output_id)
 {
     const auto& registry = host.registry();
@@ -167,32 +206,15 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
         if (!output_id.isEmpty() && d.output_id != output_id) {
             continue;
         }
-        QVariantMap m;
-        m.insert(QStringLiteral("id"), d.id);
-        m.insert(QStringLiteral("output"), d.output_id);
-        m.insert(QStringLiteral("type"), render::destination_kind_name(d.kind));
-        m.insert(QStringLiteral("enabled"), d.enabled);
-        m.insert(QStringLiteral("ignoreLive"), d.ignore_live);
-        m.insert(QStringLiteral("screenKey"), d.target_key);
-        m.insert(QStringLiteral("targetKey"), d.target_key);
+        QVariantMap m = destination_setting_row(registry, d, titles[i]);
         m.insert(QStringLiteral("screenLabel"), host.devices().target_label(d));
-        m.insert(QStringLiteral("name"), titles[i]);
         m.insert(QStringLiteral("live"), host.is_live(d));
         // Its window was closed while it stayed on (OutputWindowHost::is_closed).
         m.insert(QStringLiteral("closed"), host.is_closed(d.id));
         m.insert(QStringLiteral("missing"), host.devices().target_missing(d));
-        m.insert(QStringLiteral("alpha"), d.alpha);
-        m.insert(QStringLiteral("audio"), d.audio);
-        m.insert(QStringLiteral("audioCapable"), render::destination_kind_carries_audio(d.kind));
-        m.insert(QStringLiteral("sizable"), render::destination_kind_sizable(d.kind));
-        m.insert(QStringLiteral("soundAloneCapable"),
-                 render::destination_kind_sends_sound_alone(d.kind));
-        m.insert(QStringLiteral("maxHeight"), d.max_height);
-        m.insert(QStringLiteral("video"), d.video);
         const auto status = host.sink_status(d.id);
         switch (d.kind) {
         case render::DestinationKind::Bmd:
-            m.insert(QStringLiteral("modeKey"), d.mode_key);
             m.insert(QStringLiteral("modeName"), status.mode_name);
             m.insert(QStringLiteral("keying"), status.keying);
             m.insert(QStringLiteral("driverPresent"), render::bmd_runtime_available());
@@ -204,23 +226,19 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
             break;
         case render::DestinationKind::Display:
         case render::DestinationKind::Window:
-            m.insert(QStringLiteral("audioDevice"), d.audio_device);
             m.insert(QStringLiteral("soundPlaying"), host.display_sound_playing(d.id));
             break;
         case render::DestinationKind::Vcam:
             break;
         case render::DestinationKind::Srt:
-            m.insert(QStringLiteral("stream"), stream_row(d.stream));
             m.insert(QStringLiteral("streamState"),
-                     status.stream_state.isEmpty() ? QStringLiteral("stopped")
-                                                   : status.stream_state);
+                     status.stream_state.isEmpty() ? QStringLiteral("stopped") : status.stream_state);
             m.insert(QStringLiteral("encoder"), status.encoder);
             m.insert(QStringLiteral("hardwareEncoder"), status.hardware_encoder);
             m.insert(QStringLiteral("bitrateKbps"), status.bitrate_kbps);
             m.insert(QStringLiteral("streamError"), status.error);
             break;
         }
-        m.insert(QStringLiteral("conflictOutput"), registry.conflict_output(d));
         out.push_back(m);
     }
     return out;

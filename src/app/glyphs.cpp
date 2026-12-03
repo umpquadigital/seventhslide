@@ -129,6 +129,9 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>)svg"},
     {"edit", Stroke, "",
      R"svg(<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>)svg"},
+    // Exit: out through a door.
+    {"exit", Stroke, "",
+     R"svg(<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>)svg"},
     {"export", Stroke, "",
      R"svg(<path d="M14 3h7v7"/><line x1="21" y1="3" x2="11" y2="13"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>)svg"},
     {"feather", Stroke, "",

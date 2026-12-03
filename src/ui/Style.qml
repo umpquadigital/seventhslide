@@ -120,9 +120,9 @@ QtObject {
     /// The Settings window.
     readonly property int settingsWindowW: 758
     readonly property int settingsWindowH: 584
-    /// The Services window: its table, with no rail (tags filter from the
-    /// search field's menu).
-    readonly property int servicesWindowW: 620
+    /// Configure Programs: its rail (Services, Signage), and beside it the
+    /// services' table as wide as it was before the window had a rail.
+    readonly property int servicesWindowW: 620 + windowRailW
     /// The Output window while it browses (its theme designer is larger).
     readonly property int outputWindowW: 880
     readonly property int outputWindowH: 640
@@ -133,6 +133,10 @@ QtObject {
     /// A computer's Edit window, over Settings: no rail, as tall as its
     /// sections.
     readonly property int computerWindowW: 560
+    /// Configure Signage, over Settings: a rail, and beside it a signage
+    /// machine's destinations table.
+    readonly property int machineWindowW: 840
+    readonly property int machineWindowH: 584
 
     /// Settings-dialog surfaces (Output / App Settings / Song / Services).
     /// Lifted a few steps above the #0d0d0d dimmer so the sheet reads as a card.

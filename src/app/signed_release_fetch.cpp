@@ -22,6 +22,16 @@ QNetworkRequest github_request(const QUrl& url)
     return request;
 }
 
+QNetworkRequest github_api_request(const QUrl& url)
+{
+    QNetworkRequest request = github_request(url);
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::SameOriginRedirectPolicy);
+    return request;
+}
+
 SignedReleaseFetch::SignedReleaseFetch(QNetworkAccessManager& network, Spec spec, QObject* parent)
     : QObject(parent)
     , network_(network)

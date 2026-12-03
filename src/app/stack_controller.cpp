@@ -57,13 +57,14 @@ namespace {
     return out;
 }
 
-QVariantMap stack_def_map(const model::StackDef& s, bool preview)
+QVariantMap stack_def_map(const model::StackDef& s, bool preview, bool loop)
 {
     QVariantMap m;
     m.insert(QStringLiteral("id"), QString::fromStdString(s.id));
     m.insert(QStringLiteral("name"), QString::fromStdString(s.name));
     m.insert(QStringLiteral("icon"), QString::fromStdString(s.icon));
     m.insert(QStringLiteral("preview"), preview);
+    m.insert(QStringLiteral("loop"), loop);
     return m;
 }
 
@@ -81,6 +82,7 @@ StackController::StackController(session::Session& session,
     , library_(library)
 {
     connect(&advance_, &AdvanceTimer::stepped, this, &StackController::on_stepped);
+    connect(&advance_, &AdvanceTimer::errorOccurred, this, &StackController::errorOccurred);
 }
 
 QString StackController::commit(const model::StackMutationResult& result, const ShowStacks& stacks)
@@ -134,10 +136,26 @@ void StackController::refresh_state()
     }
 }
 
+QString StackController::setStackLoop(const QString& stack_id, bool on)
+try {
+    if (!setup_.keeps_loops()) {
+        return tr("This show's stacks have no Loop.");
+    }
+    auto stacks = setup_.stacks();
+    const auto id = stack_id.trimmed().toStdString();
+    if (!model::find_stack(stacks.defs, id)) {
+        return refusal::stack_gone();
+    }
+    stacks.loops.insert_or_assign(id, on);
+    return persist(stacks);
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
+}
+
 void StackController::apply_settings()
 {
-    const auto stacks = setup_.stacks();
-    session_.set_stacks(stacks.defs, stacks.type_defaults);
+    applied_ = setup_.stacks();
+    session_.set_stacks(applied_.defs, applied_.type_defaults);
     apply_previews();
     // A removed stack must not leave a timer running against an id that is gone.
     if (session_.prune_auto_advance()) {
@@ -173,7 +191,9 @@ QVariantList StackController::stacks() const
     QVariantList out;
     for (const auto& s : session_.stack_defs()) {
         const auto* stack = session_.find_stack(s.id);
-        out.push_back(stack_def_map(s, stack != nullptr && stack->preview.has_value()));
+        const auto loop = applied_.loops.find(s.id);
+        out.push_back(stack_def_map(s, stack != nullptr && stack->preview.has_value(),
+                                    loop != applied_.loops.end() && loop->second));
     }
     return out;
 }
@@ -306,6 +326,11 @@ try {
     auto stacks = setup_.stacks();
     const auto result = model::add_stack(stacks.defs, name.isEmpty() ? "Stack" : name.toStdString(),
                                          icon.toStdString());
+    if (result.ok && setup_.keeps_loops()) {
+        // As a new program's first stack does: it plays on through its
+        // schedule.
+        stacks.loops.insert_or_assign(result.id, true);
+    }
     return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -319,6 +344,9 @@ try {
     }
     const auto result =
         model::remove_stack(stacks.defs, stack_id.toStdString(), stacks.type_defaults);
+    if (const auto it = stacks.loops.find(stack_id.toStdString()); it != stacks.loops.end()) {
+        stacks.loops.erase(it);
+    }
     return commit(result, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -412,10 +440,9 @@ bool StackController::previewCued(const QString& stack_id) const
 QVariantMap StackController::stackTypeDefaults() const
 {
     QVariantMap out;
-    const auto stacks = setup_.stacks();
     for (const auto key : model::k_stack_type_keys) {
         out.insert(QString::fromUtf8(key),
-                   QString::fromStdString(stacks.type_defaults.for_type(key)));
+                   QString::fromStdString(applied_.type_defaults.for_type(key)));
     }
     return out;
 }
@@ -442,7 +469,7 @@ try {
 
 QString StackController::fallbackStackId() const
 {
-    return QString::fromStdString(model::fallback_stack_id(setup_.stacks().defs));
+    return QString::fromStdString(model::fallback_stack_id(applied_.defs));
 }
 
 QString StackController::releaseStackTypeDefault(const QString& type_key, const QString& stack_id)
@@ -553,6 +580,10 @@ try {
     const std::string id = stack_id.trimmed().toStdString();
     if (id.empty() || session_.find_stack(id) == nullptr) {
         return refusal::stack_gone();
+    }
+    if (setup_.keeps_loops()) {
+        // Its entries' own speeds pace it, in this same state.
+        return tr("A program’s stacks go by its schedule.");
     }
     session::AutoAdvanceState state;
     state.enabled = enabled;

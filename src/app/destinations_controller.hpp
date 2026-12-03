@@ -8,6 +8,7 @@
 // (outputStateChanged, repaintRequested, liveStateChanged) to re-sync and
 // repaint as far as that change needs.
 
+#include "destination_editor.hpp"
 #include "display_list_model.hpp"
 
 #include <seventhslide/session/session.hpp>
@@ -27,15 +28,17 @@ class OutputWindowHost;
 
 namespace seventhslide::app {
 
-class DestinationsController : public QObject {
+/// This computer's destinations (DestinationEditor, each call's contract).
+class DestinationsController final : public DestinationEditor {
     Q_OBJECT
     QML_ANONYMOUS
 
-    /// Displays a display destination can be bound to.
-    Q_PROPERTY(seventhslide::app::DisplayListModel* displays READ displays CONSTANT)
     /// Live: the enabled destinations send. Off, only those that ignore
     /// Live do (OutputWindowHost::set_live). False with no host.
     Q_PROPERTY(bool liveOn READ liveOn NOTIFY liveOnChanged)
+    /// The show's outputs are previewed here only, and have no destinations
+    /// (OutputWindowHost::preview_only).
+    Q_PROPERTY(bool previewOnly READ previewOnly NOTIFY liveOnChanged)
 
 public:
     /// ``session`` holds the outputs the destinations belong to.
@@ -44,93 +47,59 @@ public:
     /// The host whose sinks these are; null detaches (tests, headless).
     void set_output_host(render::OutputWindowHost* host);
 
-    [[nodiscard]] DisplayListModel* displays() noexcept { return &displays_; }
+    [[nodiscard]] DisplayListModel* displays() noexcept override { return &displays_; }
+    [[nodiscard]] bool local() const override { return true; }
     [[nodiscard]] bool liveOn() const;
+    [[nodiscard]] bool previewOnly() const;
 
-    /// Re-read the displays the host can see.
-    Q_INVOKABLE void refreshDisplays();
-    /// Destinations of the output ``output_id``.
-    Q_INVOKABLE QVariantList list(const QString& output_id);
-    /// Add a destination to the output ``output_id``. ``type`` must be
-    /// available. Returns {id} or {error}.
-    Q_INVOKABLE QVariantMap add(const QString& output_id, const QString& type);
-    /// Remove one destination. Empty = ok.
-    Q_INVOKABLE QString remove(const QString& dest_id);
-    /// Move a destination up (``step`` < 0) or down its output's list.
-    Q_INVOKABLE QString move(const QString& dest_id, int step);
-    /// Enable (send) or disable (stop) one destination.
-    Q_INVOKABLE QString setEnabled(const QString& dest_id, bool enabled);
     /// Turn Live on (the enabled destinations open) or off (all but those
     /// that ignore it stop).
     Q_INVOKABLE void setLiveOn(bool on);
     /// Turning Live off now would stop something sending.
     Q_INVOKABLE bool liveOffStops() const;
-    /// Send while enabled whether Live is on or off. Empty return = success.
-    Q_INVOKABLE QString setIgnoreLive(const QString& dest_id, bool ignore);
-    /// Bind a display destination to ``screen_key``.
-    Q_INVOKABLE QString setScreen(const QString& dest_id, const QString& screen_key);
-    /// Bind a virtual-camera destination to a v4l2loopback device path.
-    Q_INVOKABLE QString setCamera(const QString& dest_id, const QString& device_path);
-    /// Operator-facing destination title.
-    Q_INVOKABLE QString setName(const QString& dest_id, const QString& name);
-    /// Type catalog for the Add menu ({type, available}).
-    Q_INVOKABLE QVariantList types() const;
-    /// v4l2loopback devices ({key, name, label, assignedOutput}).
-    Q_INVOKABLE QVariantList virtualCameras() const;
-    /// The NDI source name receivers see. Empty return = success.
-    Q_INVOKABLE QString setNdiName(const QString& dest_id, const QString& source_name);
-    /// NDI only: send a transparent background for downstream keying.
-    Q_INVOKABLE QString setAlpha(const QString& dest_id, bool alpha);
-    /// NDI, Blackmagic and virtual cameras (a row's ``audioCapable``): send
-    /// the output's sound (from the Audio Mixer) with its pictures. Empty
-    /// return = success.
-    Q_INVOKABLE QString setAudio(const QString& dest_id, bool audio);
-    /// How a destination is drawn: no taller than ``max_height`` (0: as its
-    /// output is; a row's ``sizable``), and with ``video`` false as sound
-    /// alone (a row's ``soundAloneCapable``). Empty return = success.
-    Q_INVOKABLE QString setFormat(const QString& dest_id, int max_height, bool video);
-    /// SRT: change how it streams. ``changes`` holds what changed, by a
-    /// row's ``stream`` names (mode, host, port, preset, codec, bitrateKbps)
-    /// and "passphrase" ("" for none). Empty return = success.
-    Q_INVOKABLE QString setStream(const QString& dest_id, const QVariantMap& changes);
-    /// The video codecs an SRT stream can use here ({key, available, encoder,
-    /// hardware}). Empty while this computer's encoders are being tried, on a
-    /// worker (opening one can take a second); ``streamCodecsReady`` follows.
-    Q_INVOKABLE QVariantList streamCodecs() const;
-    /// What SRT destination ``dest_id`` streams at for a picture ``width``
-    /// x ``height``: {auto (Automatic's bitrate, kb/s), latencyMs}.
-    Q_INVOKABLE QVariantMap streamRates(const QString& dest_id, int width, int height) const;
-    /// The sizes a destination of an output ``width`` x ``height`` can be
-    /// drawn at, largest first ({w, h}): the output's, then each usual height
-    /// under it in the output's shape.
-    Q_INVOKABLE QVariantList sizeOptions(int width, int height) const;
-    /// Display: the sound device its output's mix plays on ("" for none).
-    /// Empty return = success.
-    Q_INVOKABLE QString setAudioDevice(const QString& dest_id, const QString& device_id);
-    /// What display ``dest_id``'s sound can play on ({key, label,
-    /// suggested}), "None" first and the likeliest devices next.
-    Q_INVOKABLE QVariantList soundDevices(const QString& dest_id) const;
-    /// {available, version, path, message} for the separately-installed NDI runtime.
-    Q_INVOKABLE QVariantMap ndiRuntimeInfo() const;
-    /// Re-probe for an NDI runtime installed while SeventhSlide was running.
-    Q_INVOKABLE QVariantMap refreshNdiRuntime();
-    /// Bind a Blackmagic destination to a DeckLink device. Empty return = ok.
-    Q_INVOKABLE QString setBmdDevice(const QString& dest_id, const QString& device_id);
-    /// The broadcast video mode a Blackmagic destination outputs.
-    Q_INVOKABLE QString setBmdMode(const QString& dest_id, const QString& mode_key);
-    /// Output-capable DeckLink devices ({key, name, label, assignedOutput, ...}).
-    Q_INVOKABLE QVariantList blackmagicDevices() const;
-    /// Video modes a device can output ({key, name, width, height, fps}).
-    Q_INVOKABLE QVariantList blackmagicModes(const QString& device_id) const;
-    /// Re-probe for a DeckLink driver installed while SeventhSlide was running.
-    Q_INVOKABLE QVariantMap refreshBmdRuntime();
+
+    void refreshDisplays() override;
+    /// Of an output of the session's; none with no host.
+    QVariantList list(const QString& output_id) override;
+    QVariantMap add(const QString& output_id, const QString& type) override;
+    QString remove(const QString& dest_id) override;
+    QString move(const QString& dest_id, int step) override;
+    QString setEnabled(const QString& dest_id, bool enabled) override;
+    QString setIgnoreLive(const QString& dest_id, bool ignore) override;
+    QString setScreen(const QString& dest_id, const QString& screen_key) override;
+    QString setCamera(const QString& dest_id, const QString& device_path) override;
+    QString setName(const QString& dest_id, const QString& name) override;
+    [[nodiscard]] QVariantList types() const override;
+    [[nodiscard]] QVariantList virtualCameras() const override;
+    QString setNdiName(const QString& dest_id, const QString& source_name) override;
+    QString setAlpha(const QString& dest_id, bool alpha) override;
+    QString setAudio(const QString& dest_id, bool audio) override;
+    QString setFormat(const QString& dest_id, int max_height, bool video) override;
+    QString setStream(const QString& dest_id, const QVariantMap& changes) override;
+    /// Empty while this computer's encoders are being tried, on a worker
+    /// (opening one can take a second).
+    [[nodiscard]] QVariantList streamCodecs() const override;
+    [[nodiscard]] QVariantMap streamRates(const QString& dest_id, int width, int height) const override;
+    /// The output's size, then each usual height under it in the output's
+    /// shape.
+    [[nodiscard]] QVariantList sizeOptions(int width, int height) const override;
+    QString setAudioDevice(const QString& dest_id, const QString& device_id) override;
+    /// The likeliest devices for its screen after None.
+    [[nodiscard]] QVariantList soundDevices(const QString& dest_id) const override;
+    /// The separately-installed NDI runtime.
+    [[nodiscard]] QVariantMap ndiRuntimeInfo() const override;
+    QVariantMap refreshNdiRuntime() override;
+    QString setBmdDevice(const QString& dest_id, const QString& device_id) override;
+    QString setBmdMode(const QString& dest_id, const QString& mode_key) override;
+    [[nodiscard]] QVariantList blackmagicDevices() const override;
+    [[nodiscard]] QVariantList blackmagicModes(const QString& device_id) const override;
+    /// The DeckLink driver, probed again.
+    QVariantMap refreshBmdRuntime() override;
 
     /// A destination changed outside these calls (the host itself, a restore).
     void notify_changed();
 
 signals:
-    /// A destination was added, removed or changed; the output dialog reloads.
-    void changed();
     /// Which outputs are open, and on which screen, may have moved: the
     /// application pushes that into its output list.
     void outputStateChanged();
@@ -139,14 +108,8 @@ signals:
     /// Live came on: the application opens the enabled destinations.
     void restoreRequested();
     void liveOnChanged();
-    /// This computer's encoders are known: ``streamCodecs`` lists them now.
-    void streamCodecsReady();
     /// Live state QML reads from the session changed.
     void liveStateChanged();
-    /// What a running destination reports changed on its own (receivers, a
-    /// stream's connection): its row says it, the list is otherwise as it
-    /// was.
-    void statusChanged();
 
 private:
     /// Try this computer's encoders on a worker, once, unless they are known.

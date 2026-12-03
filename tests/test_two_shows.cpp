@@ -15,11 +15,13 @@
 #include <seventhslide/theme/theme_library.hpp>
 
 #include <QCoreApplication>
+#include <QSignalSpy>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <stdexcept>
 #include <thread>
 #include <string>
 #include <vector>
@@ -213,6 +215,23 @@ TEST_CASE("A second show opens only over an open library", "[app][shows]")
     CHECK_FALSE(facade.anything_live());
     facade.library_show().live()->play_song(demo_song(), Land::Live);
     CHECK(facade.anything_live());
+}
+
+TEST_CASE("A second show that fails to open part-way is never the open one", "[app][shows]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    QSignalSpy shown(&facade, &SessionFacade::shownShowChanged);
+    CHECK_THROWS(facade.open_show(setup_with("Lobby"), [](ShowConsole&) {
+        throw std::runtime_error("the show's setup could not be read");
+    }));
+    CHECK(facade.other_show() == nullptr);
+    CHECK(&facade.shown_show() == &facade.library_show());
+    CHECK(shown.count() == 0);
+    // And the next opens as any does.
+    REQUIRE(facade.open_show(setup_with("Lobby")) != nullptr);
+    CHECK(&facade.shown_show() == facade.other_show());
 }
 
 TEST_CASE("A second show is heard on the one clock while it is open, and not after",

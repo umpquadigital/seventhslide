@@ -112,6 +112,12 @@ public:
     /// empty, it takes a new one. Returns its id, or -1 without a library.
     [[nodiscard]] qint64 add_document(freeform::Document doc, std::string owner = {});
 
+    /// ``doc`` naming only ``owner``'s own files (freeform::take_own_media),
+    /// a library file taken in under the title the library gives it: an
+    /// item's, or a schedule entry's copy saved from the Freeform editor.
+    /// Says on ``errorOccurred`` when a file could not be taken.
+    void own_files(freeform::Document& doc, const std::string& owner);
+
     /// The files of each owner's folder that no document names any more go
     /// (freeform::remove_unnamed_own_media): those of ``owners``, or with
     /// none given, of every owner. Nothing goes from a library only viewed.
@@ -134,10 +140,6 @@ protected:
 
 private:
     void remove_freeform_library_thumbs(std::int64_t freeform_id);
-    /// ``doc`` naming only ``owner``'s own files (freeform::take_own_media),
-    /// a library file taken in under the title the library gives it. Says
-    /// on ``errorOccurred`` when a file could not be taken.
-    void own_files(freeform::Document& doc, const std::string& owner);
     /// The uids of every item.
     [[nodiscard]] std::set<std::string> item_uids();
 
