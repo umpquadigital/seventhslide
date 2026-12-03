@@ -15,7 +15,11 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <map>
+#include <set>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace seventhslide::link {
@@ -33,8 +37,8 @@ inline constexpr int k_want_batch = 200;
 /// snapshots and admin keys: far more than any library has.
 inline constexpr std::size_t k_have_most = 4096;
 /// The most files of a library refused over one connection: each was asked
-/// for and is never asked again, so a computer that sends more is not worth
-/// keeping.
+/// for, and is not again but for what a change of who may write could let
+/// in, so a computer that sends more is not worth keeping.
 inline constexpr std::size_t k_most_refused = 10000;
 
 [[noreturn]] inline void malformed(const std::string& why)
@@ -90,6 +94,30 @@ inline const json& list_of(const json& j, const char* name)
         malformed(std::string(name) + " is not a list");
     }
     return *it;
+}
+
+/// How much a member list says: its heads, and how many entries it refused.
+using ListSaid = std::pair<std::map<std::string, std::int64_t>, std::size_t>;
+
+inline ListSaid list_said(const sync::Members& list)
+{
+    return {list.heads, list.refused.size()};
+}
+
+/// What the gate lets shared log entries, snapshots and admin keys in by:
+/// the computers ``list`` lets write, and its admin key now.
+inline std::set<std::string> lets_in(const sync::Members& list)
+{
+    std::set<std::string> out;
+    for (const auto& [machine, member] : list.members) {
+        if (list.may_write(machine)) {
+            out.insert(machine);
+        }
+    }
+    if (list.admin) {
+        out.insert("admin " + list.admin->fingerprint());
+    }
+    return out;
 }
 
 inline std::string item(const char* kind, const std::string& machine, std::int64_t n)
@@ -169,6 +197,10 @@ struct Peer::FileCheck {
     std::string refused;
     /// Refused for now (``sync::NotYet``, or ``no_room``).
     bool not_yet = false;
+    /// The list it was checked against (``list_said``), and what that let in
+    /// (``lets_in``).
+    ListSaid by;
+    std::set<std::string> let_in;
     /// Not room on the disk for its parts: asked again once the other end
     /// next says what it has, not at once.
     bool no_room = false;

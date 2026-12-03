@@ -444,14 +444,17 @@ private:
     /// bring (``MediaIn::has_room``, ``Outbox::has_room``), and no file
     /// that came waits to be checked behind the one being checked.
     [[nodiscard]] bool may_read() const;
-    /// ``name`` of ``uid``, asked for, was refused: never asked again.
+    /// ``name`` of ``uid``, asked for, was refused: not asked for again over
+    /// this connection, but for a log entry, snapshot or admin key once the
+    /// member list lets others write, or names another admin key
+    /// (``keep_sharing``).
     void refuse(const std::string& uid, const std::string& name);
     /// Whether nothing more of ``machine``'s numbered files of ``kind``
     /// ("member", "log", "change") is asked of this connection now: one was
-    /// refused (until it closes), was not let in yet (until the store
-    /// changes), or was said not to be there while none of them came (until
-    /// the other end next says what it has). Each set of names then holds
-    /// few of each computer's.
+    /// refused (``refuse``), was not let in yet (until the store changes), or
+    /// was said not to be there while none of them came (until the other end
+    /// next says what it has). Each set of names then holds few of each
+    /// computer's.
     [[nodiscard]] static bool stopped(const LibraryState& st, const char* kind, const std::string& machine);
 
     void on_encrypted();
@@ -521,7 +524,8 @@ private:
     /// since this was last asked and the other end may no longer share it
     /// (``still_allowed``): whether it still shares it. Taken back, only the
     /// member list entries here then go to the other end (``listed_only_``),
-    /// for ``PeerShared::taken_back_ms`` at most.
+    /// for ``PeerShared::taken_back_ms`` at most. What was refused by who the
+    /// list let write is forgotten when that changed.
     bool keep_sharing(const SyncedLibrary& lib);
     /// A ``type`` message about ``lib``, taken back from the other end: of
     /// a ``want``, the member list entries it was taken back at are sent;
@@ -717,7 +721,7 @@ private:
     std::map<std::string, ListedOnly> listed_only_;
     std::uint64_t take_backs_ = 0;
     /// Per library: the other end's last ``have``, what we asked for and
-    /// have not got, what we refused (never asked for again), what may be
+    /// have not got, what we refused (``refuse``), what may be
     /// let in once more is known here, what we hold back for its media, and
     /// the digests of media we expect. Each set of names holds only names
     /// asked for (media aside).
@@ -753,6 +757,8 @@ private:
         /// whether the other end may share the library was last asked
         /// (``keep_sharing``).
         std::optional<std::pair<std::map<std::string, std::int64_t>, std::size_t>> heads_checked;
+        /// What the list let files in by then (``lets_in``).
+        std::set<std::string> let_in;
     };
     std::map<std::string, LibraryState> state_;
     /// How fast media comes over this connection, and the bytes of it that came

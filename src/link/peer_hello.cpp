@@ -175,11 +175,20 @@ bool Peer::keep_sharing(const SyncedLibrary& lib)
 {
     auto list = members(lib);
     auto& checked = state_[lib.uid].heads_checked;
-    auto now = std::pair(list.heads, list.refused.size());
+    auto now = list_said(list);
     if (checked == now) {
         return true;
     }
     checked = std::move(now);
+    // Refused by who the list let write then: it may let them in now
+    // (``library_changed`` asks for them again).
+    if (auto in = lets_in(list); in != state_[lib.uid].let_in) {
+        state_[lib.uid].let_in = std::move(in);
+        std::erase_if(state_[lib.uid].refused, [](const std::string& name) {
+            return name.starts_with("log/") || name.starts_with("admin_key/")
+                   || name.starts_with(item(store_file_name(StoreFile::Snapshot), ""));
+        });
+    }
     if (still_allowed(lib, list)) {
         if (key_ && !list.on_list(*key_).empty()) {
             invited_.erase(lib.uid);  // what it may do is the list's to say now

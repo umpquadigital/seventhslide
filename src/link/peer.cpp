@@ -195,6 +195,8 @@ void Peer::library_changed(const std::string& uid)
         return;
     }
     contained([&] {
+        const auto known = state_.find(uid);
+        const auto refused = known != state_.end() ? known->second.refused.size() : 0;
         if (ready_ && allowed_.contains(uid)) {
             if (const auto* lib = library(uid)) {
                 send(have(*lib));
@@ -208,9 +210,11 @@ void Peer::library_changed(const std::string& uid)
         }
         // A snapshot stored since may be newer than one waiting here.
         settle_waiting(uid);
-        // What waited for more to be known here, through any connection,
+        // What waited for more to be known here, through any connection, and
+        // what was refused by who might write until now (``keep_sharing``),
         // is asked for again.
-        if (const auto st = state_.find(uid); st != state_.end() && !st->second.not_yet.empty()) {
+        if (const auto st = state_.find(uid);
+            st != state_.end() && (!st->second.not_yet.empty() || st->second.refused.size() < refused)) {
             st->second.not_yet.clear();
             if (ready_ && allowed_.contains(uid)) {
                 want_more(uid);
