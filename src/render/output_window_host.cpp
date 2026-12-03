@@ -39,6 +39,9 @@ OutputWindowHost::OutputWindowHost(Kind kind, QObject* parent)
         // window refuses a close not its host's. They go first.
         app->installEventFilter(this);
     }
+    if (kind_ == Kind::Unattended) {
+        surfaces_.hide_pointer();
+    }
     connect(&surfaces_, &OutputSurfaces::closeRequested, this,
             &OutputWindowHost::on_window_close_requested);
     connect(&surfaces_, &OutputSurfaces::windowPlaceChanged, this,
@@ -829,7 +832,8 @@ void OutputWindowHost::on_window_close_requested(const QString& destination_id)
 {
     // Closed, not switched off: it stays enabled, and comes back with a
     // switch, Live or its output turned on again.
-    if (registry_.find(destination_id) == nullptr || !surfaces_.has_window(destination_id)) {
+    if (kind_ == Kind::Unattended || registry_.find(destination_id) == nullptr
+        || !surfaces_.has_window(destination_id)) {
         return;
     }
     closed_.insert(destination_id);

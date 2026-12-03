@@ -434,7 +434,9 @@ if(TARGET seventhslide)
 endif()
 
 # The QML: views, dialogs and editors.
-seventhslide_add_tests(ui QML SOURCES
+seventhslide_add_tests(ui QML
+    LIBS SeventhSlide::signage seventhslide_signageplugin SeventhSlide::server Qt6::Network
+    SOURCES
         test_already_running.cpp
         test_color_picker.cpp
         test_convert_dialog.cpp
@@ -444,6 +446,11 @@ seventhslide_add_tests(ui QML SOURCES
         test_reorder_js.cpp
         test_date_text_js.cpp
         test_rich_edit_bridge.cpp
+        test_signage_machine.cpp
+        test_signage_pairing.cpp
+        test_signage_send.cpp
+        test_signage_updates.cpp
+        test_signage_auto_send.cpp
         test_slide_editor_ui.cpp
         test_theme_gallery.cpp
         test_theme_gallery_view.cpp
@@ -461,6 +468,13 @@ seventhslide_add_tests(ui QML SOURCES
         test_ui_unified_controls.cpp
         test_ui_view_reads.cpp
 )
+
+# The signage machine's test runs the program itself as one, when it is built.
+if(TARGET seventhslide)
+    add_dependencies(seventhslide_tests_ui seventhslide)
+    target_compile_definitions(seventhslide_tests_ui
+        PRIVATE SEVENTHSLIDE_APP_PROGRAM="$<TARGET_FILE:seventhslide>")
+endif()
 
 # The window with sync on: a program of its own, which the sanitizers' build
 # runs too, as it does the sync tests.
@@ -498,6 +512,12 @@ if(UNIX AND NOT APPLE)
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_install_update.sh
                 ${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update)
     set_tests_properties(install_update_helper PROPERTIES LABELS packaging)
+    # Going back from a signage machine's update that does not run
+    # (packaging/linux/signage/signage-trial), likewise.
+    add_test(NAME signage_trial
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/packaging/test_signage_trial.sh
+                ${CMAKE_SOURCE_DIR}/packaging/linux/signage/signage-trial)
+    set_tests_properties(signage_trial PROPERTIES LABELS packaging)
 endif()
 
 # tools/sign_release.py, which the owner signs a release's checksums with:

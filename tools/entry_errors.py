@@ -11,7 +11,7 @@ from that are easy to write and look like the rest. This fails on any:
   either of them after an ``if (...)``, ``else`` or loop head. An
   exception's own words are the log's; report_entry_error (or
   message_for_operator) shows the operator a plain sentence for it.
-* in src/link and src/server, ``what()`` as a reply's error
+* in src/link, src/server and src/signage, ``what()`` as a reply's error
   (``{"error", ex.what()}``, ``reply["error"] = ex.what()``), or made one by
   ``failure(ex.what())`` or ``refused(ex.what())``: the Sync page and the
   server's commands and screens show it.
@@ -328,7 +328,7 @@ def main() -> int:
     problems = []
     for rel, text in source_files(["src/app", "src/remote"], SUFFIXES):
         problems += what_problems(rel, text)
-    for rel, text in source_files(["src/link", "src/server"], SUFFIXES):
+    for rel, text in source_files(["src/link", "src/server", "src/signage"], SUFFIXES):
         problems += reply_problems(rel, text)
     used = set()
     for rel, text in source_files(["src/app"], SUFFIXES):

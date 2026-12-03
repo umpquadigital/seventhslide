@@ -259,6 +259,8 @@ if(SEVENTHSLIDE_BUILD_APP)
     add_subdirectory(third_party/qrcodegen)
     add_subdirectory(src/ui)
     add_subdirectory(src/app)
+    # `seventhslide --signage`: the same program, as a signage machine.
+    add_subdirectory(src/signage)
 endif()
 
 # Shared by tests and developer tools; never part of the app.
@@ -359,6 +361,21 @@ include(\"${CMAKE_SOURCE_DIR}/packaging/linux/deploy_qt.cmake\")
     if(SEVENTHSLIDE_PACKAGE MATCHES "^(deb|rpm)$")
         install(PROGRAMS "${CMAKE_SOURCE_DIR}/packaging/linux/seventhslide-install-update"
             DESTINATION /usr/libexec/seventhslide RENAME install-update COMPONENT seventhslide)
+        # And what a computer is set up as a signage machine with, off until
+        # it is (docs/SIGNAGE_MACHINE.md): its services, what lets it update
+        # itself, and its compositor's settings.
+        set(_ss_signage "${CMAKE_SOURCE_DIR}/packaging/linux/signage")
+        install(PROGRAMS "${_ss_signage}/signage-trial"
+            DESTINATION /usr/libexec/seventhslide COMPONENT seventhslide)
+        install(FILES
+            "${_ss_signage}/seventhslide-signage.service"
+            "${_ss_signage}/seventhslide-signage-update.service"
+            "${_ss_signage}/seventhslide-signage-passed.service"
+            DESTINATION /usr/lib/systemd/system COMPONENT seventhslide)
+        install(FILES "${_ss_signage}/seventhslide-signage.rules"
+            DESTINATION /usr/share/polkit-1/rules.d COMPONENT seventhslide)
+        install(FILES "${_ss_signage}/labwc/rc.xml"
+            DESTINATION /usr/share/seventhslide/signage/labwc COMPONENT seventhslide)
     endif()
 
     # Every deb: an AppArmor profile that lets Qt WebEngine's sandbox make its

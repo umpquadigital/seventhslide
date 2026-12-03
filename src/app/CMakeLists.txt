@@ -326,12 +326,14 @@ target_link_libraries(seventhslide
     PRIVATE
         SeventhSlide::applib
         SeventhSlide::server
+        SeventhSlide::signage
         SeventhSlide::core
         SeventhSlide::render
         SeventhSlide::remote
         SeventhSlide::ui
         seventhslide_uiplugin
         seventhslide_applibplugin
+        seventhslide_signageplugin
         Qt6::Core
         Qt6::Gui
         Qt6::Qml

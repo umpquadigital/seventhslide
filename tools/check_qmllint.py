@@ -2,8 +2,9 @@
 """Fail when qmllint reports anything at warning level or above.
 
 qmllint 6.8's own --max-warnings / MaxWarnings path crashes on this module, so
-CI builds the seventhslide_ui_qmllint_json target and runs this over its
-report instead. Which categories count as warnings is src/ui/.qmllint.ini.
+CI builds the seventhslide_ui_qmllint_json and seventhslide_signage_qmllint_json
+targets and runs this over each report instead. Which categories count as
+warnings is each module's .qmllint.ini.
 
 Usage: check_qmllint.py <build>/seventhslide_ui_qmllint.json
 """

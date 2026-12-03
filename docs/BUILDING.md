@@ -277,6 +277,7 @@ a row in this table that lists its programs.
 | `[.pi]`          | `seventhslide_tests_sync`                                         | A server's workload with many libraries     |
 | `[.scanners]`    | `seventhslide_tests_sync`                                         | What a flood of connections costs the link  |
 | `[.lan]`         | `seventhslide_tests_sync`                                         | Sync with a server on another computer      |
+| `[.signageshots]` | `seventhslide_tests_ui`                                          | Screenshots of a signage machine's screens  |
 | `[.syncshots]`   | `seventhslide_tests_syncapp`                                      | Screenshots of the sync pages               |
 | `[webengine]`    | `seventhslide_tests_app`                                          | The Qt WebEngine renderer                   |
 
@@ -537,6 +538,10 @@ Making the keys, once:
 
 `tools/release_version.py` stops the release workflow at a tag until
 `release_key.hpp` holds the key.
+
+A signage machine installs a release by itself only on that signature
+(`docs/SIGNAGE_MACHINE.md`), so a release that is not signed reaches none of
+them.
 
 Signing each release, once its draft is made (needs `gh`, signed in, and
 `gpg`):

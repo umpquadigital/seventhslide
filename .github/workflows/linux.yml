@@ -164,13 +164,14 @@ jobs:
             tests/remote_web/test-results
           if-no-files-found: ignore
 
-      # Which categories count is src/ui/.qmllint.ini. qmllint's own
-      # --max-warnings crashes on this module (Qt 6.8.3), so the JSON report is
-      # checked instead.
+      # Which categories count is each module's .qmllint.ini. qmllint's own
+      # --max-warnings crashes on the UI module (Qt 6.8.3), so the JSON reports
+      # are checked instead.
       - name: QML lint
         run: |
-          cmake --build build --target seventhslide_ui_qmllint_json
+          cmake --build build --target seventhslide_ui_qmllint_json seventhslide_signage_qmllint_json
           python3 tools/check_qmllint.py build/seventhslide_ui_qmllint.json
+          python3 tools/check_qmllint.py build/seventhslide_signage_qmllint.json
 
       # The web remote copies the tokens it uses from Style.qml and writes
       # no colour of its own; this holds the copy to the original.
@@ -184,7 +185,7 @@ jobs:
         run: |
           python3 tools/panel_refs.py
           python3 tools/qml_defaults.py
-          QMLLINT="$QT_ROOT_DIR/bin/qmllint" QMLLINT_I=build/qml python3 tools/qml_stray_ids.py $(find src/ui -name '*.qml')
+          QMLLINT="$QT_ROOT_DIR/bin/qmllint" QMLLINT_I=build/qml python3 tools/qml_stray_ids.py $(find src/ui src/signage -name '*.qml')
 
   # The core, media, remote and sync tests, and the window with sync on,
   # under AddressSanitizer and UBSan, which find a read past an end, a use
