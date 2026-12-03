@@ -132,55 +132,11 @@ inline bool named_by_others(std::string_view table)
 }
 
 /// The media files ``table``'s record ``key``, holding ``document``, owns
-/// (``db::k_sync_files``): paths under the media folder, "images/<name>".
+/// (``db::files_owned``).
 inline std::vector<std::string> files_of(std::string_view table, std::string_view key,
                                          const json& document)
 {
-    std::vector<std::string> out;
-    for (const auto& f : db::k_sync_files) {
-        if (f.table != table) {
-            continue;
-        }
-        const std::string folder(f.folder);
-        if (f.in == db::FileIn::Key) {
-            if (db::is_media_file_name(key)) {
-                out.push_back(folder + "/" + std::string(key));
-            }
-            continue;
-        }
-        // Each URL "/static/<folder>/<name>" in it (".../<owner>/<name>" for
-        // a folder of owners), each part running to the first character no
-        // file name here has (a quote, a backslash).
-        const auto text = document.dump();
-        const auto prefix = "/static/" + folder + "/";
-        const auto part_end = [&text](std::size_t from) {
-            while (from < text.size()
-                   && ((text[from] >= 'a' && text[from] <= 'z') || (text[from] >= 'A' && text[from] <= 'Z')
-                       || (text[from] >= '0' && text[from] <= '9') || text[from] == '.'
-                       || text[from] == '_' || text[from] == '-')) {
-                ++from;
-            }
-            return from;
-        };
-        for (auto at = text.find(prefix); at != std::string::npos; at = text.find(prefix, at)) {
-            at += prefix.size();
-            auto end = part_end(at);
-            if (f.per_owner) {
-                if (end >= text.size() || text[end] != '/'
-                    || !db::is_media_file_name(text.substr(at, end - at))) {
-                    continue;
-                }
-                end = part_end(end + 1);
-            }
-            if (const auto name = text.substr(at, end - at); db::is_sync_media_path(folder + "/" + name)) {
-                out.push_back(folder + "/" + name);
-            }
-        }
-    }
-    std::ranges::sort(out);
-    const auto [first, last] = std::ranges::unique(out);
-    out.erase(first, last);
-    return out;
+    return db::files_owned(table, key, document);
 }
 
 /// ``a`` without what is also in ``b``; both sorted.
@@ -203,12 +159,12 @@ inline std::vector<std::string> without(const std::vector<std::string>& a,
 ///
 /// A snapshot's record may name one deleted since (``is_tombstone``), as its
 /// shared copy does everywhere: nothing marks a record for a reference inside
-/// its JSON, nor the entries a folder takes with it. It is taken without it,
-/// its shared copy as given: with nothing in that reference's place, as it
-/// reads where the delete was applied, or not at all when it cannot be
-/// without it (a folder's entry), as it went there. A folder in one deleted
-/// is taken at the top, though it went with it there. Naming one that was
-/// never deleted, and is not in the snapshot, it is not written whole
+/// its JSON, nor the entries a record takes with it (``db::holders_of``). It
+/// is taken without it, its shared copy as given: with nothing in that
+/// reference's place, as it reads where the delete was applied, or not at all
+/// when it cannot be without it (an entry), as it went there. A folder in one
+/// deleted is taken at the top, though it went with it there. Naming one that
+/// was never deleted, and is not in the snapshot, it is not written whole
 /// (``write_waiting``).
 class RecordWriter {
 public:

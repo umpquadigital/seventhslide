@@ -112,6 +112,15 @@
 // unless it is wanted to edit: its key, the one most exposed, then changes
 // nothing.
 //
+// **A signage machine** (``Role::Signage``) is a member only to be sent
+// signage programs, and to know who may send them: it holds nothing of the
+// library, writes nothing to it, may hold no admin key and do no admin
+// work, and is a signage machine for good (no role changes to or from it).
+// Its change files, snapshots and shared log entries are refused, whoever
+// built on them. What each role may do is asked by name (``holds_library``
+// and the questions beside it), so a role added later is weighed at every
+// place one is.
+//
 // Refused entries are kept with the reason, for the operator.
 //
 // Seam: the crypto module, nlohmann/json; Qt Core for the clock.
@@ -138,10 +147,31 @@ namespace seventhslide::sync {
 /// (``Invite::founding``). An entry of another format is refused.
 inline constexpr int k_member_format = 4;
 
-enum class Role { Editor, Viewer };
+enum class Role { Editor, Viewer, Signage };
 
 [[nodiscard]] std::string_view role_name(Role role);
 [[nodiscard]] std::optional<Role> role_from_name(std::string_view name);
+
+// What each role may do. Each is a ``switch`` over every role, so a role
+// added later is weighed in each.
+
+/// Whether a computer of ``role`` may hold a copy of the locked admin key:
+/// an editor always does, a viewer when given one (``set_key_holder``).
+[[nodiscard]] bool may_hold_admin_key(Role role);
+/// Whether a computer of ``role`` edits: its change files count, every one,
+/// while it has the role. A viewer's count up to those it wrote as an
+/// editor (``Member::files_kept``).
+[[nodiscard]] bool edits(Role role);
+/// Whether a computer of ``role`` writes snapshots and shared log entries.
+[[nodiscard]] bool writes_snapshots(Role role);
+/// Whether a computer of ``role`` holds the library: its store and media,
+/// and change files of its own.
+[[nodiscard]] bool holds_library(Role role);
+/// Whether a computer of ``role`` may send a program to a signage machine.
+[[nodiscard]] bool may_send_to_signage(Role role);
+/// Whether a role may be changed from ``from`` to ``to``: between editor and
+/// viewer, never to or from a signage machine.
+[[nodiscard]] bool role_may_change(Role from, Role to);
 
 /// Every change file of a computer counts.
 inline constexpr std::int64_t k_all_files = std::numeric_limits<std::int64_t>::max();
@@ -214,7 +244,8 @@ struct Member {
     std::int64_t files_kept = k_all_files;
     /// A viewer given a copy of the locked admin key (``set_key_holder``),
     /// for admin work with the password on that computer. An editor always
-    /// has one. Taking it away stops only what is sent from then on.
+    /// has one (``has_admin_key``). Taking it away stops only what is sent
+    /// from then on.
     bool holds_admin_key = false;
     /// Whether it has ever been an editor. A viewer that has may hold edits
     /// made then, which go in its change files and count if it is made an
@@ -226,6 +257,10 @@ struct Member {
     std::string joined;
     /// The first computer: it founded the library, rather than joining it.
     bool founded = false;
+
+    /// Whether it holds a copy of the locked admin key now: an editor, or a
+    /// viewer given one; not removed.
+    [[nodiscard]] bool has_admin_key() const;
 
     friend bool operator==(const Member&, const Member&) = default;
 };
@@ -294,12 +329,16 @@ struct Members {
     /// it under another machine id it joined by later (by its own clock):
     /// the one to remove.
     [[nodiscard]] bool earlier_entry(const Member& member) const;
-    /// Whether ``machine`` may write snapshots: an editor, not removed.
+    /// Whether ``machine`` may write snapshots and shared log entries: an
+    /// editor, not removed.
     [[nodiscard]] bool may_write(std::string_view machine) const;
     /// Whether ``machine`` is turned away: off the list, or never let on it,
     /// an entry of its own refused or cancelled (a join or a move a removal
     /// cancelled). One whose join waits for an entry not here yet is not.
     [[nodiscard]] bool turned_away(std::string_view machine) const;
+    /// Whether ``machine`` is a member that holds the library: not a signage
+    /// machine. Removed or not.
+    [[nodiscard]] bool holds_library(std::string_view machine) const;
     /// The key ``machine`` signs with: a member's, on the list or off it, or
     /// that of one whose own entry joining or moving was refused
     /// (``Refused::key``); null when none is known here.
@@ -468,7 +507,8 @@ public:
 
     /// Make ``target`` an editor or a viewer. A viewer's change files from
     /// here on do not count. Made a viewer, it holds no admin key until given
-    /// one (``set_key_holder``).
+    /// one (``set_key_holder``). Throws ``std::invalid_argument`` for a role
+    /// change ``role_may_change`` refuses.
     void set_role(std::string_view target, Role role, const crypto::SigningKey& admin);
     /// Give viewer ``target`` a copy of the locked admin key from now on, or
     /// send it no more. A copy it has already stays until the password

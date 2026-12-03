@@ -41,7 +41,8 @@ inline constexpr std::int64_t k_order_gap = 4096;
 [[nodiscard]] std::vector<std::int64_t> reordered(const std::vector<std::int64_t>& now);
 
 /// Where ``table``'s rows of one list keep their order: the number column, the
-/// column naming the list (NULL for the root), and that list.
+/// column naming the list (NULL for the root), and that list. With no such
+/// column, the whole table is one list.
 struct OrderedList {
     std::string_view table;
     std::string_view order_column;
@@ -56,5 +57,14 @@ struct OrderedList {
 /// Put ``list``'s rows ``ids`` (every one of them) in that order, writing only
 /// the rows that move. An id not in the list is ignored.
 void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::int64_t>& ids);
+
+/// Numbers for ``count`` new rows of ``list`` at ``at_index`` (nullopt, or
+/// past the end: last), between their neighbours'. When there is no room the
+/// list is spaced out first, a gap apart in its order. For a list whose rows
+/// have uids, which list rows with the same number alike everywhere.
+[[nodiscard]] std::vector<std::int64_t> insert_orders(Database& db,
+                                                      const OrderedList& list,
+                                                      std::optional<int> at_index,
+                                                      int count);
 
 }  // namespace seventhslide::db

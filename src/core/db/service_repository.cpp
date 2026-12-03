@@ -10,7 +10,6 @@
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
-#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <unordered_set>
@@ -177,66 +176,6 @@ std::vector<model::Service> ServiceRepository::list_services()
     return out;
 }
 
-std::vector<std::int64_t> ServiceRepository::open_insert_orders(std::int64_t service_id,
-                                                       std::optional<int> at_index,
-                                                       int count)
-{
-    if (count <= 0) {
-        return {};
-    }
-    for (int attempt = 0;; ++attempt) {
-        auto list = exec(db_,
-                         QStringLiteral("SELECT order_num FROM service_items WHERE service_id = ? "
-                                        "ORDER BY order_num ASC, uid ASC"),
-                         {static_cast<qint64>(service_id)}, "list orders");
-        std::vector<std::int64_t> orders;
-        while (list.next()) {
-            orders.push_back(list.value(0).toLongLong());
-        }
-        std::optional<std::int64_t> low;
-        std::optional<std::int64_t> high;
-        if (!at_index || *at_index >= static_cast<int>(orders.size())) {
-            if (!orders.empty()) {
-                low = orders.back();
-            }
-        } else {
-            const auto index = static_cast<std::size_t>(std::max(*at_index, 0));
-            if (index > 0) {
-                low = orders[index - 1];
-            }
-            high = orders[index];
-        }
-        if (auto out = orders_between(low, high, count)) {
-            return std::move(*out);
-        }
-        if (attempt > 0) {
-            throw std::runtime_error("No room in the service's order");
-        }
-        space_out(service_id);
-    }
-}
-
-void ServiceRepository::space_out(std::int64_t service_id)
-{
-    std::vector<std::int64_t> ids;
-    {
-        auto q = exec(db_,
-                      QStringLiteral("SELECT id FROM service_items WHERE service_id = ? "
-                                     "ORDER BY order_num ASC, uid ASC"),
-                      {static_cast<qint64>(service_id)}, "space out a service");
-        while (q.next()) {
-            ids.push_back(q.value(0).toLongLong());
-        }
-    }
-    auto set = prepare(db_, QStringLiteral("UPDATE service_items SET order_num = ? WHERE id = ?"),
-                       "space out a service");
-    for (std::size_t i = 0; i < ids.size(); ++i) {
-        exec(set, {static_cast<qint64>(static_cast<std::int64_t>(i) * k_order_gap),
-                   static_cast<qint64>(ids[i])},
-             "space out a service");
-    }
-}
-
 std::int64_t ServiceRepository::add_item(std::int64_t service_id,
                                          std::string_view item_type,
                                          const nlohmann::json& data,
@@ -244,7 +183,8 @@ std::int64_t ServiceRepository::add_item(std::int64_t service_id,
                                          std::optional<int> at_index)
 {
     Transaction tx(db_);
-    const auto orders = open_insert_orders(service_id, at_index, 1);
+    const auto orders = insert_orders(db_, {"service_items", "order_num", "service_id", service_id},
+                                      at_index, 1);
     const auto sql = QStringLiteral(
         "INSERT INTO service_items (service_id, song_id, order_num, item_type, data) "
         "VALUES (?, ?, ?, ?, ?)");

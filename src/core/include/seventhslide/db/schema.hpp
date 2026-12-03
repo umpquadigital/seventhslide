@@ -4,13 +4,13 @@
 //
 // The version lives in SQLite's own ``PRAGMA user_version``. This build makes
 // and reads exactly ``k_schema_version``; a library at any other version is
-// refused, as no released build has made one to upgrade. The number goes on
-// from the ones development builds made, so a library one of them made is
-// refused rather than read as something it is not. The schema every
-// library has is checked in as fixtures/schema/library.txt (test_schema.cpp
-// holds the two the same), so a change to it is a reviewed diff. The first
-// change after a release brings back a migration from that version, and a
-// copy of the file kept before it runs.
+// refused, a beta's included: betas' libraries are not upgraded. The number
+// goes on from the ones betas and development builds made, so a library one of
+// them made is refused rather than read as something it is not. The schema
+// every library has is checked in as fixtures/schema/library.txt
+// (test_schema.cpp holds the two the same), so a change to it is a reviewed
+// diff. The first change after a release that is not a beta brings back a
+// migration from that version, and a copy of the file kept before it runs.
 //
 // Every record that syncs has a ``uid`` beside its ``id``: the ``id`` names
 // it in this file, the ``uid`` on every computer. The library has one too
@@ -28,7 +28,7 @@
 namespace seventhslide::db {
 
 /// Schema version this build creates and reads.
-inline constexpr int k_schema_version = 18;
+inline constexpr int k_schema_version = 19;
 
 /// ``library_meta``'s key for the library's own uid.
 inline constexpr std::string_view k_library_uid_key = "library_uid";

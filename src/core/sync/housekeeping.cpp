@@ -203,7 +203,8 @@ OldFiles old_files(SyncStore& store, const Members& members, std::string_view me
     // ...and every member heard from lately has applied.
     const auto now_at = when(now);
     for (const auto& [machine, member] : members.members) {
-        if (member.removed || machine == me) {
+        // A signage machine applies nothing, and holds nothing up.
+        if (member.removed || machine == me || !holds_library(member.role)) {
             continue;
         }
         const auto known = known_of(store, snapshots, machine, heard);

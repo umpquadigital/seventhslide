@@ -33,6 +33,7 @@ TIERS = [
     ["build", "sync", "exchange"],
     ["scene"],
     ["session"],
+    ["signage"],
 ]
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "src" / "core"

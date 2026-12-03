@@ -2,7 +2,8 @@
 
 // What a change file this computer sent changed, as the shared log notes it
 // (``shared_log.hpp``): the records people know, not the tables they are kept
-// in. A service's items are the service ("items" changed); a song's verse order
+// in. A service's items are the service ("items" changed), and a signage
+// program's outputs and entries the program ("outputs", "schedule"); a song's verse order
 // or theme kept in a style profile is the song's ("verse_order", "theme_map");
 // a folder's files, the library's own facts and its settings are not noted,
 // nor a record only moved among its neighbours.
@@ -34,8 +35,9 @@ struct SentRecord {
     std::vector<std::string> fields;
     /// What the record is called, from its document.
     std::string title;
-    /// A service item's service, by uid.
-    std::string service;
+    /// What a part of another record is part of, by uid: a service item's
+    /// service, a program output's or entry's program.
+    std::string owner;
     /// A style profile's songs whose verse order, or theme, it changed.
     std::set<std::string> verse_orders;
     std::set<std::string> themes;

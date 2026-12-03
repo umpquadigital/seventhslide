@@ -185,7 +185,7 @@ TEST_CASE("A library from a newer build is refused", "[db][schema]")
 
 TEST_CASE("A library from an earlier build is refused and left as it was", "[db][schema]")
 {
-    // No released build made one, so there is nothing to upgrade from.
+    // A beta's or a development build's: neither is upgraded.
     Database db = open_empty();
     ensure_schema(db);
     db.exec("PRAGMA user_version = " + std::to_string(k_schema_version - 1));

@@ -14,6 +14,7 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/style_profile_repository.hpp>
 #include <seventhslide/db/style_profiles.hpp>
@@ -23,9 +24,11 @@
 #include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/signage/program.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/gate.hpp>
@@ -5627,6 +5630,22 @@ std::vector<NamedRecord> named_records()
          },
          [](Computer& c) { REQUIRE(seventhslide::db::WebPageRepository(c.db).remove_item(id_of(c, "web_pages", "Giving"))); },
          move_naming_item, "web_pages", "service_items"},
+        {"a signage program played on a machine",
+         [](Computer& c) {
+             seventhslide::db::SignageRepository signage(c.db);
+             const auto made = signage.create_program(seventhslide::signage::new_program("Cafe", "UTC"));
+             signage.set_routes(made.id, "lobby", {{"d1", made.outputs.front().id}});
+             signage.set_source(made.id, "lobby", "ndi:CAM (1)", {{"kind", "device"}, {"name", "USB Camera"}});
+         },
+         [](Computer& c) {
+             REQUIRE(seventhslide::db::SignageRepository(c.db).delete_program(id_of(c, "signage_programs", "Cafe")));
+         },
+         // Where another, which stays, is played.
+         [](Database& db) {
+             db.exec("UPDATE signage_routes SET destination = 'd9' "
+                     "WHERE program_id IN (SELECT id FROM signage_programs WHERE name <> 'Cafe')");
+         },
+         "signage_programs", "signage_routes"},
         {"an item of another service that plays with one",
          [](Computer& c) {
              c.db.exec("INSERT INTO services (name) VALUES ('Vespers')");
@@ -5689,14 +5708,14 @@ void check_took(Shared& s, Computer& c, SyncEngine& engine, Computer& other)
     seventhslide::test::check_same_records(other.db, c.db);
 }
 
-/// ``c``'s shared copies of the entries of ``named``, if it is a folder of
-/// files, and those put back after its delete, as a SeventhSlide that sends
-/// none of their deletes leaves them.
+/// ``c``'s shared copies of the entries of ``named``, if it holds any
+/// (``holders_of``), and those put back after its delete, as a SeventhSlide
+/// that sends none of their deletes leaves them.
 using Entries = std::map<std::string, seventhslide::db::SharedCopy>;
 Entries entries_of(Computer& c, const NamedRecord& named)
 {
     Entries out;
-    if (seventhslide::db::is_folder_entry(named.named_in)) {
+    if (seventhslide::db::is_entry(named.named_in)) {
         seventhslide::db::SyncBookkeeping book(c.db);
         for (const auto& key : book.shared_keys(named.named_in)) {
             out.emplace(key, *book.shared(named.named_in, key));
@@ -7132,6 +7151,72 @@ TEST_CASE("An album deleted and gone everywhere takes the pictures' entries with
     }
 }
 
+TEST_CASE("A signage program deleted on one computer and changed on another comes back whole, where it plays too",
+          "[sync][whole][signage]")
+{
+    using seventhslide::db::SignageRepository;
+    struct Edit {
+        std::string what;
+        std::function<void(SignageRepository&, std::int64_t)> make;
+    };
+    const auto edit = GENERATE(
+        Edit{"renamed", [](SignageRepository& r, std::int64_t id) { r.rename_program(id, "Cafe 2"); }},
+        Edit{"an entry added",
+             [](SignageRepository& r, std::int64_t id) {
+                 seventhslide::model::SignageEntry entry;
+                 entry.item_type = "image";
+                 entry.data = {{"filename", "ab12.png"}};
+                 (void)r.add_entry(id, entry);
+             }},
+        Edit{"another source on the machine",
+             [](SignageRepository& r, std::int64_t id) {
+                 r.set_source(id, "lobby", "ndi:CAM (1)", {{"kind", "device"}, {"name", "Capture card"}});
+             }},
+        Edit{"played on one more screen", [](SignageRepository& r, std::int64_t id) {
+                 const auto output = r.get_program(id)->outputs.front().id;
+                 r.set_routes(id, "lobby", {{"d1", output}, {"d2", output}});
+             }});
+    const bool delete_first = GENERATE(true, false);
+    CAPTURE(edit.what, delete_first);
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    SignageRepository church(s.church.db);
+    auto made = seventhslide::signage::new_program("Cafe", "UTC");
+    made.entries.resize(1);
+    made.entries.front().item_type = "image";
+    made.entries.front().data = {{"filename", "ab12.png"}};
+    made = church.create_program(made);
+    church.set_routes(made.id, "lobby", {{"d1", made.outputs.front().id}});
+    church.set_source(made.id, "lobby", "ndi:CAM (1)", {{"kind", "device"}, {"name", "USB Camera"}});
+    sync_round(s, 2);
+
+    REQUIRE(church.delete_program(made.id));
+    SignageRepository laptop(s.laptop.db);
+    edit.make(laptop, id_of(s.laptop, "signage_programs", "Cafe"));
+    if (delete_first) {
+        s.sync(s.church);
+        s.sync(office);  // it has only the delete
+        s.sync(s.laptop);
+    } else {
+        s.sync(s.laptop);
+        // It comes back at once, and the delete is never sent.
+        CHECK(s.sync(s.church).changes_sent == 0);
+        s.sync(office);
+    }
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        const std::string of = " WHERE program_id = (SELECT id FROM signage_programs WHERE name LIKE 'Cafe%')";
+        CHECK(c->count("SELECT COUNT(*) FROM signage_outputs" + of) == 1);
+        CHECK(c->count("SELECT COUNT(*) FROM signage_entries" + of) >= 1);
+        CHECK(c->count("SELECT COUNT(*) FROM signage_routes" + of + " AND destination = 'd1'") == 1);
+        CHECK(c->count("SELECT COUNT(*) FROM signage_sources" + of) == 1);
+    }
+}
+
 TEST_CASE("A folder that returns without its entries has none anywhere, whoever left them shared", "[sync][whole]")
 {
     Shared s;
@@ -7420,8 +7505,8 @@ TEST_CASE("What names a record that returned while this computer was away names 
 {
     const auto named = GENERATE(from_range(named_records()));
     CAPTURE(named.what);
-    if (named.table == "service_items" || named.table == "audio_folders") {
-        return;  // an item cannot return without its service; a folder's entries went
+    if (named.table == "service_items" || seventhslide::db::is_entry(named.named_in)) {
+        return;  // an item cannot return without its service; its entries went
     }
     Shared s;
     Computer office{"office", "Office"};

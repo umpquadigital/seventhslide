@@ -122,4 +122,11 @@ bool delete_record(Database& db, std::string_view table, std::string_view key);
 [[nodiscard]] std::set<std::string> names_in(std::string_view table, std::string_view key,
                                              const nlohmann::json& document);
 
+/// The media files ``table``'s record ``key``, holding ``document``, owns
+/// (``k_sync_files``): paths under the media folder ("images/<name>"), in
+/// order, each once. A file named in a URL ("/static/theme_backgrounds/
+/// <name>") is found wherever the document holds it.
+[[nodiscard]] std::vector<std::string> files_owned(std::string_view table, std::string_view key,
+                                                   const nlohmann::json& document);
+
 }  // namespace seventhslide::db

@@ -586,10 +586,11 @@ private:
             // under another machine id does not: it was written before.
             provisional = parsed_[off]->kind != "join";
         }
-        if (!provisional && writer->role == Role::Viewer && !writer->holds_admin_key && p.kind != "leave"
-            && p.kind != "name" && p.kind != "addresses") {
+        if (!provisional && !writer->has_admin_key() && p.kind != "leave" && p.kind != "name"
+            && p.kind != "addresses") {
             // A viewer given the admin key does admin work there: the admin
-            // signature below is what counts for that.
+            // signature below is what counts for that. A signage machine
+            // holds none, so does none, whatever signs it.
             throw Refusal("written by a computer that may not");
         }
 
@@ -697,7 +698,10 @@ private:
             std::vector<Member*> passed;
             auto& target = target_of(b, left, passed);
             const auto role = role_of(b, "role");
-            auto kept = role == Role::Viewer ? number_of(b, "files_kept") : k_all_files;
+            if (!role_may_change(target.role, role)) {
+                throw Refusal("a signage machine is one for good, and no computer becomes one");
+            }
+            auto kept = edits(role) ? k_all_files : number_of(b, "files_kept");
             if (!passed.empty()) {
                 // Its count is the one it names', and it had none of those
                 // its computer moved on to: as if placed before the moves.
@@ -718,12 +722,11 @@ private:
             if (!provisional) {
                 // Made an editor again: what it wrote meanwhile it could
                 // write again now, so nothing is gained by refusing it.
-                target.files_kept = role == Role::Viewer ? std::min(target.files_kept, kept)
-                                                         : k_all_files;
-                if (role == Role::Viewer && target.role == Role::Editor) {
+                target.files_kept = edits(role) ? k_all_files : std::min(target.files_kept, kept);
+                if (!edits(role) && edits(target.role)) {
                     target.holds_admin_key = false;  // given again, if wanted
                 }
-                target.has_edited = target.has_edited || role == Role::Editor;
+                target.has_edited = target.has_edited || edits(role);
                 target.role = role;
             }
         } else if (p.kind == "holds_key") {
@@ -733,6 +736,9 @@ private:
             const auto holds = field(b, "holds");
             if (!holds.is_boolean()) {
                 throw Refusal("holds is not yes or no");
+            }
+            if (holds.get<bool>() && !may_hold_admin_key(target.role)) {
+                throw Refusal("a signage machine holds no admin key");
             }
             if (!left && !provisional) {
                 target.holds_admin_key = holds.get<bool>();
@@ -826,6 +832,9 @@ private:
         if (left.removed && before(removed_by_.at(from), i)) {
             throw Refusal("from a machine id off the list");
         }
+        if (!holds_library(left.role)) {
+            throw Refusal("a signage machine holds no library to be apart in");
+        }
         effect.moved_from = from;
         if (left.removed) {
             return;  // off it by an entry the move had not seen
@@ -836,7 +845,7 @@ private:
         auto moved = left;
         moved.machine = p.machine;
         moved.join_entry = p.sequence;
-        moved.files_kept = moved.role == Role::Viewer ? 0 : k_all_files;
+        moved.files_kept = edits(moved.role) ? k_all_files : 0;
         left.removed = true;
         left.files_kept = std::min(left.files_kept, kept);
         removed_by_.emplace(from, i);
@@ -905,9 +914,10 @@ private:
             }
             old.files_kept = std::min(old.files_kept, kept);
         }
-        // A viewer from the start has no change files that count.
-        joiner.files_kept = joiner.role == Role::Viewer ? 0 : k_all_files;
-        joiner.has_edited = joiner.role == Role::Editor;
+        // A viewer or a signage machine from the start has no change files
+        // that count.
+        joiner.files_kept = edits(joiner.role) ? k_all_files : 0;
+        joiner.has_edited = edits(joiner.role);
         joiner.joined = time_of(p.envelope.body);
         joiner.join_entry = p.sequence;
         out_.members.emplace(joiner.machine, std::move(joiner));
@@ -1000,19 +1010,101 @@ std::string_view role_name(Role role)
         return "editor";
     case Role::Viewer:
         return "viewer";
+    case Role::Signage:
+        return "signage";
     }
     return "editor";
 }
 
 std::optional<Role> role_from_name(std::string_view name)
 {
-    if (name == "editor") {
-        return Role::Editor;
-    }
-    if (name == "viewer") {
-        return Role::Viewer;
+    for (const auto role : {Role::Editor, Role::Viewer, Role::Signage}) {
+        if (name == role_name(role)) {
+            return role;
+        }
     }
     return std::nullopt;
+}
+
+bool may_hold_admin_key(Role role)
+{
+    switch (role) {
+    case Role::Editor:
+    case Role::Viewer:
+        return true;
+    case Role::Signage:
+        return false;
+    }
+    return false;
+}
+
+bool edits(Role role)
+{
+    switch (role) {
+    case Role::Editor:
+        return true;
+    case Role::Viewer:
+    case Role::Signage:
+        return false;
+    }
+    return false;
+}
+
+bool writes_snapshots(Role role)
+{
+    switch (role) {
+    case Role::Editor:
+        return true;
+    case Role::Viewer:
+    case Role::Signage:
+        return false;
+    }
+    return false;
+}
+
+bool holds_library(Role role)
+{
+    switch (role) {
+    case Role::Editor:
+    case Role::Viewer:
+        return true;
+    case Role::Signage:
+        return false;
+    }
+    return false;
+}
+
+bool may_send_to_signage(Role role)
+{
+    switch (role) {
+    case Role::Editor:
+        return true;
+    case Role::Viewer:
+    case Role::Signage:
+        return false;
+    }
+    return false;
+}
+
+bool role_may_change(Role from, Role to)
+{
+    return holds_library(from) && holds_library(to);
+}
+
+bool Member::has_admin_key() const
+{
+    if (removed) {
+        return false;
+    }
+    switch (role) {
+    case Role::Editor:
+        return true;
+    case Role::Viewer:
+        return holds_admin_key;
+    case Role::Signage:
+        return false;
+    }
+    return false;
 }
 
 const Member* Members::find(std::string_view machine) const
@@ -1027,7 +1119,10 @@ bool Members::may_have_written(std::string_view machine, std::int64_t sequence) 
     if (m == nullptr) {
         return false;
     }
-    return (!m->removed && m->role == Role::Editor) || sequence <= m->files_kept;
+    if (!sync::holds_library(m->role)) {
+        return false;  // whoever built on it
+    }
+    return (!m->removed && edits(m->role)) || sequence <= m->files_kept;
 }
 
 std::vector<const Member*> Members::on_list(const crypto::PublicKey& key) const
@@ -1070,7 +1165,13 @@ const crypto::PublicKey* Members::key_of(std::string_view machine) const
 bool Members::may_write(std::string_view machine) const
 {
     const auto* m = find(machine);
-    return m != nullptr && !m->removed && m->role == Role::Editor;
+    return m != nullptr && !m->removed && writes_snapshots(m->role);
+}
+
+bool Members::holds_library(std::string_view machine) const
+{
+    const auto* m = find(machine);
+    return m != nullptr && sync::holds_library(m->role);
 }
 
 json Invite::to_json() const
@@ -1617,8 +1718,12 @@ void MemberLog::set_role(std::string_view target, Role role, const crypto::Signi
 {
     auto b = body("role");
     b["target"] = std::string(target);
+    const auto list = members();
+    if (const auto* now = list.find(target); now != nullptr && !role_may_change(now->role, role)) {
+        throw std::invalid_argument("A signage machine stays one, and no computer becomes one.");
+    }
     b["role"] = std::string(role_name(role));
-    if (role == Role::Viewer) {
+    if (!edits(role)) {
         b["files_kept"] = files_here(target);
     }
     write(b, {{k_signed_as_computer, &me_.key}, {k_signed_as_admin, &admin}});
@@ -1626,6 +1731,10 @@ void MemberLog::set_role(std::string_view target, Role role, const crypto::Signi
 
 void MemberLog::set_key_holder(std::string_view target, bool holds, const crypto::SigningKey& admin)
 {
+    const auto list = members();
+    if (const auto* now = list.find(target); holds && now != nullptr && !may_hold_admin_key(now->role)) {
+        throw std::invalid_argument("A signage machine holds no admin key.");
+    }
     auto b = body("holds_key");
     b["target"] = std::string(target);
     b["holds"] = holds;
@@ -1805,8 +1914,9 @@ std::string MemberLog::invite(Role role, std::string_view expires, const crypto:
     for (const auto& seen : inv.seen) {
         inv.files.emplace(seen.first, files_here(seen.first));
     }
+    // Not a signage machine: it holds nothing to let a computer in to.
     for (const auto& [machine, m] : list.members) {
-        if (!m.removed && !m.addresses.empty()) {
+        if (!m.removed && !m.addresses.empty() && holds_library(m.role)) {
             inv.through.push_back({m.machine, m.key, m.addresses});
         }
     }

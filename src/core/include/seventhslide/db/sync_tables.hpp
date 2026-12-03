@@ -81,6 +81,13 @@ inline constexpr std::array k_sync_tables = {
     SyncTable{"style_profiles", SyncAs::Record},
     SyncTable{"web_folders", SyncAs::Record},
     SyncTable{"web_pages", SyncAs::Record},
+    SyncTable{"signage_programs", SyncAs::Record},
+    // A program's output is named by its uid, which is the output's id too:
+    // saved row by row, never by rewriting the table.
+    SyncTable{"signage_outputs", SyncAs::Record},
+    SyncTable{"signage_entries", SyncAs::Record},
+    // A Send: a copy of a program as it was sent (``names_records``).
+    SyncTable{"signage_sends", SyncAs::Record},
     // The library's own facts; its uid is made once and copied, never edited.
     SyncTable{"library_meta", SyncAs::Key, "key"},
     SyncTable{"app_settings", SyncAs::Key, "key"},
@@ -95,6 +102,10 @@ inline constexpr std::array k_sync_tables = {
     SyncTable{"image_folder_items", SyncAs::Key, "folder_id, filename"},
     SyncTable{"video_folder_items", SyncAs::Key, "folder_id, filename"},
     SyncTable{"audio_folder_items", SyncAs::Key, "folder_id, filename"},
+    SyncTable{"signage_machines", SyncAs::Key, "machine_id"},
+    SyncTable{"signage_destinations", SyncAs::Key, "machine_id, destination"},
+    SyncTable{"signage_routes", SyncAs::Key, "program_id, machine_id, destination"},
+    SyncTable{"signage_sources", SyncAs::Key, "program_id, machine_id, source"},
     // ConfigRepository::save_outputs rewrites every row, so the rowid means
     // nothing; the output's id is in its JSON.
     SyncTable{"outputs", SyncAs::JsonId, "data.id"},
@@ -152,6 +163,11 @@ inline constexpr std::array k_sync_references = {
     SyncReference{"audio_folders", "parent_id", "audio_folders"},
     SyncReference{"audio_folder_items", "folder_id", "audio_folders"},
     SyncReference{"verses", "bible_id", "bibles"},
+    SyncReference{"signage_outputs", "program_id", "signage_programs"},
+    SyncReference{"signage_entries", "program_id", "signage_programs"},
+    SyncReference{"signage_routes", "program_id", "signage_programs"},
+    SyncReference{"signage_routes", "output_id", "signage_outputs"},
+    SyncReference{"signage_sources", "program_id", "signage_programs"},
     // Inside JSON.
     SyncReference{"service_items", "data.bible_id", "bibles", RefIn::JsonValue,
                   "Bible rows: the passage's translation (model::BiblePassage)"},
@@ -210,13 +226,16 @@ inline constexpr std::array k_sync_files = {
     // The library's fonts. Text names a font by its family, not by this file,
     // so a font's file is never in ``k_sync_file_names``.
     SyncFile{"font_files", FileIn::Key, model::k_fonts_subdir},
-    // Theme backgrounds, each owned by the one theme that names it.
+    // Theme backgrounds, each owned by the one theme that names it: a
+    // library output's or a program output's.
     SyncFile{"outputs", FileIn::Url, model::k_theme_backgrounds_subdir, false, true},
+    SyncFile{"signage_outputs", FileIn::Url, model::k_theme_backgrounds_subdir, false, true},
     // A Freeform document's own pictures and videos (freeform/own_media.hpp):
     // owned by every document that names one, the item and the services'
-    // copies of it, so a file goes only once none of them does.
+    // and programs' copies of it, so a file goes only once none of them does.
     SyncFile{"freeform_items", FileIn::Url, model::k_freeform_media_subdir, true},
     SyncFile{"service_items", FileIn::Url, model::k_freeform_media_subdir, true},
+    SyncFile{"signage_entries", FileIn::Url, model::k_freeform_media_subdir, true},
 };
 
 /// Where a record may name a media file of the library (a ``FileIn::Key``
@@ -235,13 +254,23 @@ struct SyncFileName {
 
 inline constexpr std::array k_sync_file_names = {
     // An image, video or sound row's file, an image folder row's images, a
-    // Freeform row's document.
+    // Freeform row's document: a service's rows and a program's entries.
     SyncFileName{"service_items", "data"},
+    SyncFileName{"signage_entries", "data"},
     // Its image objects and image backgrounds.
     SyncFileName{"freeform_items", "document"},
     // Its themes' backgrounds.
     SyncFileName{"outputs", "data"},
+    SyncFileName{"signage_outputs", "data"},
 };
+
+/// The tables whose rows hold a copy of a library item in ``data``, by its
+/// ``item_type``, in the shape ``model::ServiceItem::data`` has for its kind:
+/// a service's rows and a program's entries. Whatever asks what the library's
+/// items name (the files, the fonts, a Freeform's own files) asks each of
+/// these alike.
+inline constexpr std::array<std::string_view, 2> k_item_data_tables = {"service_items",
+                                                                        "signage_entries"};
 
 /// A field holding a list of words, as JSON text. Changed on two computers
 /// at once, it keeps both changes (the words each added, without those each
@@ -366,31 +395,38 @@ inline constexpr std::array k_sync_latest_wins = {
     return points_at(table, table);
 }
 
-/// Whether ``table``'s records are a folder's entries: each named by its
-/// folder and a file's name, and gone with its folder (``is_sync_key``).
-[[nodiscard]] constexpr bool is_folder_entry(std::string_view table)
+/// The first of ``columns``, a key table's key columns ("folder_id,
+/// filename"), taken off them.
+[[nodiscard]] constexpr std::string_view take_key_column(std::string_view& columns)
 {
-    const auto* t = sync_table(table);
-    return t != nullptr && t->as == SyncAs::Key && t->key.find(',') != std::string_view::npos;
-}
-
-/// The table of the folders ``entries``'s records are in.
-[[nodiscard]] constexpr std::string_view folders_of(std::string_view entries)
-{
-    const auto* folder = is_folder_entry(entries) ? column_reference(entries, "folder_id") : nullptr;
-    return folder != nullptr ? folder->target : std::string_view{};
-}
-
-/// The table of the entries ``folders``'s records hold; empty for a table
-/// that is no folder of files.
-[[nodiscard]] constexpr std::string_view entries_of(std::string_view folders)
-{
-    for (const auto& t : k_sync_tables) {
-        if (!folders.empty() && folders_of(t.table) == folders) {
-            return t.table;
-        }
+    const auto comma = columns.find(',');
+    const auto column = columns.substr(0, comma);
+    columns.remove_prefix(comma == std::string_view::npos ? columns.size() : comma + 1);
+    while (columns.starts_with(' ')) {
+        columns.remove_prefix(1);
     }
-    return {};
+    return column;
+}
+
+/// The table of the records ``entries``'s are entries of: each of those is
+/// named by the record it is in and what it is there (a folder's file, where
+/// a signage program plays on a machine), and gone with it. Empty for a table
+/// of no entries.
+[[nodiscard]] constexpr std::string_view holders_of(std::string_view entries)
+{
+    const auto* t = sync_table(entries);
+    if (t == nullptr || t->as != SyncAs::Key) {
+        return {};
+    }
+    auto columns = t->key;
+    const auto* holder = column_reference(entries, take_key_column(columns));
+    return holder != nullptr ? holder->target : std::string_view{};
+}
+
+/// Whether ``table``'s records are entries of others (``holders_of``).
+[[nodiscard]] constexpr bool is_entry(std::string_view table)
+{
+    return !holders_of(table).empty();
 }
 
 /// A part table (``SyncAs::Part``) with its owner and the column naming it.
@@ -483,6 +519,23 @@ inline constexpr auto k_sync_parts = [] {
     return false;
 }
 
+/// The tables whose records name no other: what they hold is a copy, not a
+/// use. A Send holds the program it sent as it was then; were its uids names,
+/// a program, output or entry deleted would come back with any Send of it
+/// (``SyncEngine::bring_back_used``).
+inline constexpr std::array<std::string_view, 1> k_sync_names_nothing = {"signage_sends"};
+
+/// Whether ``table``'s records name others (``db::names_in``).
+[[nodiscard]] constexpr bool names_records(std::string_view table)
+{
+    for (const auto t : k_sync_names_nothing) {
+        if (t == table) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /// Whether ``table``'s ``column`` may name a media file (``k_sync_file_names``).
 [[nodiscard]] constexpr bool names_files(std::string_view table, std::string_view column)
 {
@@ -550,13 +603,16 @@ inline constexpr auto k_sync_parts = [] {
 /// output's id), in bytes.
 inline constexpr std::size_t k_longest_sync_key = 256;
 
+/// The key column that holds a file's own name, in every table keyed by one.
+inline constexpr std::string_view k_filename_column = "filename";
+
 /// Whether ``key`` names a record of ``table`` as sync names one: for a table
-/// that syncs by uid, a uid (32 lower-case hex digits); for a file's record,
-/// the file's own name (``is_media_file_name``); for a folder's entry, its
-/// folder's uid and its file's name, "<uid>/<name>"; for the rest (a
-/// setting's key, an output's id), text that can be shown, of at most
-/// ``k_longest_sync_key`` bytes. False for a table that does not sync by
-/// record.
+/// that syncs by uid, a uid (32 lower-case hex digits). For one that syncs by
+/// its key columns, each of them in turn, "/" between: one that names a
+/// record, its uid; a file, its own name (``is_media_file_name``); any other
+/// (a setting's key, a signage machine's id), text that can be shown, of at
+/// most ``k_longest_sync_key`` bytes, as is an output's id. False for a table
+/// that does not sync by record.
 [[nodiscard]] inline bool is_sync_key(std::string_view table, std::string_view key)
 {
     const auto* t = sync_table(table);
@@ -566,26 +622,46 @@ inline constexpr std::size_t k_longest_sync_key = 256;
     if (t->as == SyncAs::Record) {
         return is_uid(key);
     }
-    if (is_file_table(table)) {
-        return is_media_file_name(key);
+    const auto is_text = [](std::string_view text) {
+        return !text.empty() && text.size() <= k_longest_sync_key && util::is_printable(text, text.size());
+    };
+    if (t->as != SyncAs::Key) {
+        return is_text(key);
     }
-    if (t->as == SyncAs::Key && t->key.find(',') != std::string_view::npos) {
-        // A folder's entry, as every key of two columns is (below).
-        const auto slash = key.find('/');
-        return slash != std::string_view::npos && is_uid(key.substr(0, slash))
-               && is_media_file_name(key.substr(slash + 1));
+    for (auto columns = t->key; !columns.empty();) {
+        const auto column = take_key_column(columns);
+        auto part = key;
+        if (!columns.empty()) {
+            const auto slash = key.find('/');
+            if (slash == std::string_view::npos) {
+                return false;
+            }
+            part = key.substr(0, slash);
+            key.remove_prefix(slash + 1);
+        }
+        if (column_reference(table, column) != nullptr ? !is_uid(part)
+            : column == k_filename_column              ? !is_media_file_name(part)
+                                                       : !is_text(part)) {
+            return false;
+        }
     }
-    return !key.empty() && key.size() <= k_longest_sync_key && util::is_printable(key, key.size());
+    return true;
 }
 
-// A key of two columns is a folder's entry: its folder, a record that syncs
-// by uid, then a file's name (``is_sync_key``).
+// What ``is_sync_key`` goes by: a file's record is keyed by its name alone,
+// in the column of that name, and a key column that names a record names one
+// that syncs by uid.
 static_assert(std::ranges::all_of(k_sync_tables, [](const SyncTable& t) {
-    if (t.as != SyncAs::Key || t.key.find(',') == std::string_view::npos) {
-        return true;
+    return !is_file_table(t.table) || (t.as == SyncAs::Key && t.key == k_filename_column);
+}));
+static_assert(std::ranges::all_of(k_sync_tables, [](const SyncTable& t) {
+    for (auto columns = t.as == SyncAs::Key ? t.key : std::string_view(); !columns.empty();) {
+        const auto* named = column_reference(t.table, take_key_column(columns));
+        if (named != nullptr && !syncs_by_uid(named->target)) {
+            return false;
+        }
     }
-    const auto* folder = column_reference(t.table, "folder_id");
-    return t.key == "folder_id, filename" && folder != nullptr && syncs_by_uid(folder->target);
+    return true;
 }));
 
 /// Whether ``path`` names a media file as sync does, "<folder>/<name>": the

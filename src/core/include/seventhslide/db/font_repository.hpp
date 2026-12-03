@@ -45,18 +45,22 @@ struct LibraryFont {
 /// Something in the library that names a family: where Settings says a font is
 /// used, and what it takes to open it.
 struct FontUse {
-    enum class Kind { Theme, Output, Profile, Song, Freeform, ServiceItem };
+    /// ``Program``: anything of a signage program's (a theme or an output of
+    /// its, or an entry), which is edited in the program.
+    enum class Kind { Theme, Output, Profile, Song, Freeform, ServiceItem, Program };
     Kind kind = Kind::Theme;
     /// What the library calls it: the theme's, output's, profile's or song's
-    /// name, the Freeform item's, the service row's title.
+    /// name, the Freeform item's, the service row's or the entry's title.
     std::string name;
-    /// What holds it: a theme's output, by name; a service row's service.
-    /// Empty for anything else.
+    /// What holds it: a theme's output, by name; a service row's service, and
+    /// anything of a program's the program, by name. Empty for anything else.
     std::string within;
-    /// Its id: a theme's own, or the row's (an output's is in its data).
+    /// Its id: a theme's own, or the row's (an output's is in its data); for
+    /// anything of a program's, the program's row.
     std::string id;
     /// A theme's kind (``song``, ``bible``, ``media`` or ``bg``: the kind
-    /// ``model::k_output_theme_lists`` names); a service row's item type.
+    /// ``model::k_output_theme_lists`` names); a service row's item type. Of a
+    /// program's: ``theme``, ``output``, or the entry's item type.
     std::string type;
 
     bool operator==(const FontUse&) const = default;
@@ -78,14 +82,15 @@ public:
     [[nodiscard]] std::vector<LibraryFont> list_faces();
     /// Every row in ``family`` (case aside), in ``list_all``'s order.
     [[nodiscard]] std::vector<LibraryFont> list_family(std::string_view family);
-    /// Every family the library's themes, Freeform items, services and songs
-    /// name, whether it has a font for them or not. Reads them all, so not for
+    /// Every family the library's themes, Freeform items, services, songs and
+    /// signage programs name, whether it has a font for them or not. Reads them all, so not for
     /// a hot path.
     [[nodiscard]] std::set<std::string> families_named();
     /// What names ``family`` (case aside), as ``families_named`` reads it:
     /// the outputs' themes, then the outputs themselves (what they name outside
-    /// a theme), profiles, songs, Freeform items and service rows, each once, in
-    /// the order the library lists them. Reads them all, so not for a hot path.
+    /// a theme), profiles, songs, Freeform items, service rows, and each
+    /// signage program's themes, outputs and entries, each once, in the order
+    /// the library lists them. Reads them all, so not for a hot path.
     [[nodiscard]] std::vector<FontUse> uses_of(std::string_view family);
     /// The library has had its copy of the shipped fonts.
     [[nodiscard]] bool bundled_taken();

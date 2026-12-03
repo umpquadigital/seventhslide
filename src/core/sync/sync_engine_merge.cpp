@@ -128,9 +128,9 @@ void keep_tied(const std::vector<Going>& going, std::vector<bool>& staying)
             by_key[going[i].key].push_back(i);
         }
     }
-    // A folder's entry whose folder is going too.
+    // An entry of a folder that is going too.
     const auto folder_goes = [&](const Going& g) {
-        const auto folders = db::folders_of(g.table);
+        const auto folders = db::holders_of(g.table);
         const auto it = folders.empty() ? by_key.end() : by_key.find(std::string_view(g.key).substr(0, g.key.find('/')));
         return it != by_key.end()
                && std::ranges::any_of(it->second, [&](std::size_t k) { return going[k].table == folders; });
@@ -302,12 +302,11 @@ std::set<SyncEngine::RecordName> SyncEngine::deletes_kept(const ChangeFile& file
         if (!change.deleted) {
             continue;
         }
-        // Its entries go with a folder, also those the file leaves out.
-        for (const auto& key : book_.shared_entries(change.table, change.key)) {
-            const RecordName entry{std::string(db::entries_of(change.table)), key};
-            if (!said.contains(entry)) {
-                gone.push_back({entry.first, key, db::names_in(entry.first, key, json())});
-                keeps.push_back(changed_here(entry.first, key));
+        // Its entries go with it, also those the file leaves out.
+        for (const auto& [table, key] : book_.shared_entries(change.table, change.key)) {
+            if (!said.contains({table, key})) {
+                gone.push_back({table, key, db::names_in(table, key, json())});
+                keeps.push_back(changed_here(table, key));
             }
         }
         const auto shared = book_.shared(change.table, change.key);
@@ -349,7 +348,7 @@ void SyncEngine::find_deleted_here()
         const auto& [table, key] = record;
         // Not here, and shared as a record. One whose parts the shared copy
         // keeps only a fingerprint of (a Bible) cannot be rebuilt from it.
-        if (!(named_by_others(table) || db::is_folder_entry(table)) || db::has_parts(table) || marked_.here(record)
+        if (!(named_by_others(table) || db::is_entry(table)) || db::has_parts(table) || marked_.here(record)
             || !marked_.shared_live(record)) {
             continue;
         }
@@ -429,26 +428,25 @@ void SyncEngine::keep(const Change& change, const Origin& origin)
         book_.mark({change.table, change.key});
         marked_.changed(change.table, change.key);
     }
-    // Its entries stay with a folder, also those the file leaves out.
-    const std::string entries(db::entries_of(change.table));
-    for (const auto& key : delete_entries(change.table, change.key, origin.version)) {
-        if (db::record_exists(db_, entries, key)) {
-            book_.mark({entries, key});
-            marked_.changed(entries, key);
+    // Its entries stay with it, also those the file leaves out.
+    for (const auto& entry : delete_entries(change.table, change.key, origin.version)) {
+        if (db::record_exists(db_, entry.table, entry.key)) {
+            book_.mark(entry);
+            marked_.changed(entry.table, entry.key);
         }
     }
 }
 
-std::vector<std::string> SyncEngine::delete_entries(const std::string& folders, const std::string& folder,
-                                                    const db::SyncVersion& version)
+std::vector<db::MarkedRecord> SyncEngine::delete_entries(const std::string& table, const std::string& key,
+                                                         const db::SyncVersion& version)
 {
-    auto keys = book_.shared_entries(folders, folder);
-    for (const auto& key : keys) {
-        book_.set_shared(db::entries_of(folders), key, {std::nullopt, {{"", version}}, std::nullopt});
-        shared_as_deleted(db::entries_of(folders), key);
-        marked_.changed(db::entries_of(folders), key);
+    auto entries = book_.shared_entries(table, key);
+    for (const auto& entry : entries) {
+        book_.set_shared(entry.table, entry.key, {std::nullopt, {{"", version}}, std::nullopt});
+        shared_as_deleted(entry.table, entry.key);
+        marked_.changed(entry.table, entry.key);
     }
-    return keys;
+    return entries;
 }
 
 void SyncEngine::restore_naming()
@@ -562,7 +560,7 @@ bool SyncEngine::apply_change(const Change& change, const Origin& origin)
         }
         book_.set_shared(table, key, db::SharedCopy{std::nullopt, {{"", version}},
                                                     shared ? shared->id_here : std::nullopt});
-        (void)delete_entries(table, key, version);  // a folder's went with it
+        (void)delete_entries(table, key, version);  // its entries went with it
         return true;
     }
 

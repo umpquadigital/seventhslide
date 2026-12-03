@@ -127,9 +127,9 @@ public:
     void set_shared(std::string_view table, std::string_view key, const SharedCopy& copy);
     /// The keys of ``table``'s records with a shared copy that is not deleted.
     [[nodiscard]] std::vector<std::string> shared_keys(std::string_view table);
-    /// Likewise the keys of the entries of ``folders``'s record ``folder``;
-    /// none for a table that is no folder of files.
-    [[nodiscard]] std::vector<std::string> shared_entries(std::string_view folders, std::string_view folder);
+    /// Likewise the entries of ``table``'s record ``key`` (``holders_of``), by
+    /// table and key.
+    [[nodiscard]] std::vector<MarkedRecord> shared_entries(std::string_view table, std::string_view key);
     /// Each shared copy of a table that syncs by record, deleted records'
     /// among them, by table as ``record_tables_in_order`` has them, then by
     /// key: read a row at a time, never all at once.
