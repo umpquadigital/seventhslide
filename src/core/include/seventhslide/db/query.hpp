@@ -101,8 +101,8 @@ inline QSqlQuery exec(Database& db,
  * The table must have ``id`` and ``parent_id`` columns. One recursive query
  * rather than a SELECT per node, which would cost a prepare + exec per folder.
  * ``UNION`` (not ``UNION ALL``) de-duplicates, so a cycle - which the move
- * guards prevent, but a hand-edited database could hold - terminates the walk
- * instead of hanging.
+ * guards prevent, but two computers' moves can make until a sync opens it, and
+ * a hand-edited database could hold - terminates the walk instead of hanging.
  *
  * ``root`` comes back whether or not it exists; the callers rely on that.
  * Order is SQLite's queue order (breadth first) and no caller depends on it.

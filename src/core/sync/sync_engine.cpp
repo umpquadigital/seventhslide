@@ -1,11 +1,12 @@
 // SyncEngine: making one, and a sync from end to end.
 //
 // One slice of SyncEngine (declared in sync_engine.hpp): its constructor,
-// shared_form, and sync, which catches up, applies, sends, sees to the
-// media and writes a snapshot, in that order. The rest is split by what it
-// does: sync_engine_apply.cpp (applying the others' files in order),
-// sync_engine_merge.cpp (merging one change, and the deletes that stay),
-// sync_engine_marks.cpp (what is marked here), sync_engine_send.cpp
+// shared_form, and sync, which catches up, applies, opens cycles of folders,
+// sends, sees to the media and writes a snapshot, in that order. The rest is
+// split by what it does: sync_engine_apply.cpp (applying the others' files in
+// order), sync_engine_merge.cpp (merging one change, and the deletes that
+// stay), sync_engine_marks.cpp (what is marked here), sync_engine_folders.cpp
+// (folders moved into each other), sync_engine_send.cpp
 // (sending what changed), sync_engine_catch_up.cpp (joining and catching
 // up from a snapshot), sync_engine_snapshot.cpp (writing one) and
 // sync_engine_media.cpp (the media files records own).
@@ -134,6 +135,7 @@ SyncResult SyncEngine::sync(bool may_catch_up, const std::map<std::string, Progr
         unowned_ = std::move(let_go);
         remove_unowned();
     }
+    open_folder_cycles(result);
     send_changes(result);
     const auto here = media_here();
     result.media = media_use(here);

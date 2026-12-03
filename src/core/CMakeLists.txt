@@ -207,6 +207,7 @@ add_library(seventhslide_core STATIC
     sync/sync_engine.cpp
     sync/sync_engine_apply.cpp
     sync/sync_engine_catch_up.cpp
+    sync/sync_engine_folders.cpp
     sync/sync_engine_marks.cpp
     sync/sync_engine_media.cpp
     sync/sync_engine_merge.cpp

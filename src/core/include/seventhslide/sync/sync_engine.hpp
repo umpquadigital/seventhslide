@@ -95,6 +95,15 @@
 // deleted reads without it, and names it again once it is back, as it was
 // shared (``restore_naming``).
 //
+// Two computers may each move a folder into the other's, neither knowing of
+// the other's move: merged, the folders go round in a circle, and no computer
+// shows them or what is in them. A sync that finds such a cycle puts its
+// folder with the smallest uid at the top (``open_folder_cycles``), as a
+// change made here, sent and merged like any other: by version, a later move
+// of it wins. Every computer with the same cycle picks the same folder, and
+// putting one at the top makes no new cycle, so once they have each other's
+// changes all of them come to the same folders.
+//
 // A change that needs a record not here yet (a service item before its
 // service, or the song it names) is held, never written in part, and tried
 // again after each file and at each sync. A delete made on top of a held
@@ -549,6 +558,13 @@ private:
                                      const Origin* file = nullptr);
     /// Say ``what`` was not applied, once in a sync.
     void not_applied(NotApplied what);
+    /// Put one folder of each cycle of folders here at the top (above), as a
+    /// change made here, also in ``result.changed``. None where this computer
+    /// writes no change that counts everywhere (a viewer, one that holds
+    /// only), nor while it lacks some of what the others have: a file waits,
+    /// its own files are not all back after it joined again, or it is behind
+    /// the newest snapshot. The order of what is at the top is left as it is.
+    void open_folder_cycles(SyncResult& result);
     void send_changes(SyncResult& result);
     /// Every record marked, parents first: the mark for all outputs is each
     /// one here and each one shared (one deleted here is no longer listed).
