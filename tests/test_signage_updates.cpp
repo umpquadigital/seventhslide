@@ -63,12 +63,6 @@ std::string read(const fs::path& path)
     return seventhslide::util::read_file(path).value_or(std::string());
 }
 
-void write(const fs::path& path, const std::string& text)
-{
-    fs::create_directories(path.parent_path());
-    std::ofstream{path, std::ios::binary} << text;
-}
-
 /// A machine's updater running 1.3.0, its retries and looks quick.
 struct Updating {
     seventhslide::test::QtBootstrap qt;
@@ -540,6 +534,12 @@ TEST_CASE("An editor no longer of the machine's library counts no more", "[updat
 #if defined(__linux__)
 
 namespace {
+
+void write(const fs::path& path, const std::string& text)
+{
+    fs::create_directories(path.parent_path());
+    std::ofstream{path, std::ios::binary} << text;
+}
 
 /// A program at ``path`` that says what it was run with, in ``path``.said,
 /// and ends with ``status``.

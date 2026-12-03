@@ -37,6 +37,11 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QThread>
+#ifdef Q_OS_WIN
+// MSG whole: a connection to a signal with JSON in it asks whether QDebug
+// writes that, which weighs QCoreApplication's operator<< for a MSG.
+#include <qt_windows.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
