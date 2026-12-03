@@ -679,7 +679,9 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
 - How an entry point hands back a failure depends on what it returns
   (`src/app/entry_error.hpp`).
 - `tools/entry_errors.py`, which CI runs, fails on `what()` used outside a log
-  and on a refusal written as a literal.
+  in `src/app` and `src/remote`, on `what()` given straight to a reply's error
+  in `src/link` and `src/server`, and on a refusal written as a literal in
+  `src/app`.
 
 ### Models
 

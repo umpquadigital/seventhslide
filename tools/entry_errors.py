@@ -2,8 +2,8 @@
 """Check that what src/app shows for a failure is in words for people.
 
 What the operator, or a phone on the remote, is shown for a failure is a
-sentence for people (docs/CODING.md, src/app/entry_error.hpp). Two ways back
-from that are easy to write and look like the rest. This fails on either:
+sentence for people (docs/CODING.md, src/app/entry_error.hpp). Three ways back
+from that are easy to write and look like the rest. This fails on any:
 
 * ``what()`` (``ex.what()``, ``e->what()``), in src/app and src/remote,
   anywhere but inside a log: a call of qWarning, qCritical, qInfo, qDebug or
@@ -11,6 +11,10 @@ from that are easy to write and look like the rest. This fails on either:
   either of them after an ``if (...)``, ``else`` or loop head. An
   exception's own words are the log's; report_entry_error (or
   message_for_operator) shows the operator a plain sentence for it.
+* in src/link and src/server, ``what()`` as a reply's error
+  (``{"error", ex.what()}``, ``reply["error"] = ex.what()``), or made one by
+  ``failure(ex.what())`` or ``refused(ex.what())``: the Sync page and the
+  server's commands and screens show it.
 * in src/app, a refusal written as a literal rather than with tr() (or a
   function of refusals.hpp). A literal is a plain string or one made a
   QString as it is (``QStringLiteral``, ``QString``, ``QLatin1String``,
@@ -131,6 +135,17 @@ def what_problems(rel: str, text: str) -> list[str]:
         n = line_of(text, m.start())
         out.append(f"{rel}:{n}: {lines[n - 1].strip()} (what() is for the log: report_entry_error)")
     return out
+
+
+# A reply's error, in the words of whatever failed: {"error", ex.what()},
+# reply["error"] = ex.what(), failure(ex.what()), refused(ex.what()).
+REPLY_WHAT = re.compile(r'(?:"error"\s*(?:,|\]\s*=)|\b(?:failure|refused)\s*\()\s*\w+' + WHAT.pattern)
+
+
+def reply_problems(rel: str, text: str) -> list[str]:
+    lines = text.split("\n")
+    ns = [line_of(text, m.start()) for m in REPLY_WHAT.finditer(blank(text, strings=False))]
+    return [f"{rel}:{n}: {lines[n - 1].strip()} (what() is for the log: message_for_people)" for n in ns]
 
 
 # --- refusals ---------------------------------------------------------------
@@ -313,6 +328,8 @@ def main() -> int:
     problems = []
     for rel, text in source_files(["src/app", "src/remote"], SUFFIXES):
         problems += what_problems(rel, text)
+    for rel, text in source_files(["src/link", "src/server"], SUFFIXES):
+        problems += reply_problems(rel, text)
     used = set()
     for rel, text in source_files(["src/app"], SUFFIXES):
         found = refusal_problems(rel, text)

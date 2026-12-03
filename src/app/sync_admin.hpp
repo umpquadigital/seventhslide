@@ -46,9 +46,11 @@ public:
     Q_INVOKABLE QString setRole(const QString& machine, const QString& role, bool holdsAdminKey,
                                 const QString& password);
     Q_INVOKABLE QString removeComputer(const QString& machine, const QString& password);
-    /// ``gigabytes`` (decimal) the open library's media may take; 0 for no
-    /// limit.
-    Q_INVOKABLE QString setSizeLimit(double gigabytes, const QString& password);
+    /// Why ``gigabytes``, as typed, is no size limit; empty when it is one.
+    Q_INVOKABLE [[nodiscard]] QString sizeLimitProblem(const QString& gigabytes) const;
+    /// ``gigabytes`` (decimal), as typed, the open library's media may take; 0
+    /// for no limit.
+    Q_INVOKABLE QString setSizeLimit(const QString& gigabytes, const QString& password);
     /// A new admin password, with the current one or (``withRecoveryCode``)
     /// the recovery code; gives a new ``recoveryCode`` when the code was used.
     Q_INVOKABLE QString changePassword(const QString& currentOrCode, const QString& fresh,

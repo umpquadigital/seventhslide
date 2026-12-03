@@ -7,9 +7,12 @@
 #include <seventhslide/sync/admin_key.hpp>
 #include <seventhslide/sync/member_list.hpp>
 
+#include <QLocale>
+
 #include <cmath>
 #include <cstdint>
 #include <exception>
+#include <optional>
 
 namespace seventhslide::app {
 namespace {
@@ -18,6 +21,25 @@ using nlohmann::json;
 
 /// The largest size limit, in gigabytes: a petabyte.
 constexpr double k_most_gigabytes = 1e6;
+
+/// The size limit ``gigabytes`` is, in bytes: as a number is written here
+/// ("1,5" where a comma is the decimal sign), or with a point, and with nothing
+/// between its thousands. None when it is no size limit.
+std::optional<std::int64_t> size_limit(const QString& gigabytes)
+{
+    const auto text = gigabytes.trimmed();
+    auto here = QLocale();
+    here.setNumberOptions(QLocale::RejectGroupSeparator);
+    bool ok = false;
+    double value = here.toDouble(text, &ok);
+    if (!ok) {
+        value = text.toDouble(&ok);
+    }
+    if (!ok || !std::isfinite(value) || value < 0 || value > k_most_gigabytes) {
+        return std::nullopt;
+    }
+    return std::llround(value * 1e9);
+}
 
 }  // namespace
 
@@ -68,13 +90,20 @@ QString SyncAdmin::removeComputer(const QString& machine, const QString& passwor
                                           {"password", password.toStdString()}});
 }
 
-QString SyncAdmin::setSizeLimit(double gigabytes, const QString& password)
+QString SyncAdmin::sizeLimitProblem(const QString& gigabytes) const
 {
-    if (!std::isfinite(gigabytes) || gigabytes < 0 || gigabytes > k_most_gigabytes) {
-        return tr("A size limit is a number of gigabytes, up to a million, or 0 for none.");
+    return size_limit(gigabytes) ? QString()
+                                 : tr("A size limit is a number of gigabytes, up to a million, or 0 for none.");
+}
+
+QString SyncAdmin::setSizeLimit(const QString& gigabytes, const QString& password)
+{
+    const auto bytes = size_limit(gigabytes);
+    if (!bytes) {
+        return sizeLimitProblem(gigabytes);
     }
     return run(QStringLiteral("limit"), {{"action", "limit"},
-                                         {"bytes", static_cast<std::int64_t>(std::llround(gigabytes * 1e9))},
+                                         {"bytes", *bytes},
                                          {"password", password.toStdString()}});
 }
 

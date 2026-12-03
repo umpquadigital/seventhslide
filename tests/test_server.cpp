@@ -1250,7 +1250,11 @@ TEST_CASE("A server takes no library without a good invite", "[server]")
     Computer church{"church", "Church PC"};
     ServerHost host;
     const auto founded = put_online(church);
-    CHECK_THAT(host.join("not an invite")["error"].get<std::string>(), ContainsSubstring("not an invite"));
+    {
+        const LoggedWarnings logged;
+        CHECK_THAT(host.join("not an invite")["error"].get<std::string>(), ContainsSubstring("not an invite"));
+        CHECK(logged.count({"invite"}) == 0);  // mistyped, nothing is wrong
+    }
     CHECK(host->library_uids().empty());
 
     // Expired: nothing is left behind of it.

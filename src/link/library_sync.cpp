@@ -312,7 +312,9 @@ struct LibrarySync::Work {
         } catch (const std::exception& ex) {
             engine.reset();
             db.reset();
-            return std::string("The library's database could not be opened: ") + ex.what();
+            qCWarning(lc_library_sync).noquote() << "The database of library" << QString::fromStdString(uid)
+                                                 << "could not be opened:" << ex.what();
+            return "The library's database could not be opened. " + util::message_for_people(ex);
         }
     }
 
@@ -799,9 +801,10 @@ void LibrarySync::run_sync()
                 }
                 save_progress();
             } catch (const std::exception& ex) {
-                outcome.problem = std::string("Old sync files could not be let go of: ") + ex.what();
+                qCWarning(lc_library_sync).noquote() << "Old sync files of library" << QString::fromStdString(uid_)
+                                                     << "could not be let go of:" << ex.what();
                 const std::lock_guard lock(mutex_);
-                report_.problem = outcome.problem;
+                report_.problem = "Old sync files could not be let go of. " + util::message_for_people(ex);
             }
         }
         give_back_memory();
@@ -847,7 +850,9 @@ void LibrarySync::run(std::function<nlohmann::json(sync::SyncStore&, const sync:
         try {
             reply = work(w->store, w->me);
         } catch (const std::exception& ex) {
-            reply = {{"ok", false}, {"error", ex.what()}};
+            qCWarning(lc_library_sync).noquote() << "Work on library" << QString::fromStdString(uid_)
+                                                 << "was not done:" << ex.what();
+            reply = {{"ok", false}, {"error", util::message_for_people(ex)}};
         }
         const bool wrote = reply.value("wrote", false);
         QMetaObject::invokeMethod(this, [this, reply = std::move(reply), wrote,

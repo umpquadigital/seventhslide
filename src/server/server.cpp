@@ -15,6 +15,7 @@
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/now_utc.hpp"
 #include "seventhslide/sync/sync_store.hpp"
+#include "seventhslide/util/error_text.hpp"
 #include "seventhslide/version.hpp"
 
 #include <QCoreApplication>
@@ -256,7 +257,7 @@ void Server::join(const std::string& code, std::function<void(json)> done)
     try {
         invite = sync::read_invite(code);
     } catch (const std::exception& ex) {
-        done({{"ok", false}, {"error", ex.what()}});
+        done({{"ok", false}, {"error", util::message_for_people(ex)}});
         return;
     }
     const auto uid = invite.invite.library;
@@ -633,7 +634,8 @@ try {
             {"flags", std::move(flags)},
             {"after_restart", std::move(after_restart)}};
 } catch (const std::runtime_error& ex) {
-    return {{"ok", false}, {"error", ex.what()}};
+    qCWarning(lc_server).noquote() << "The settings could not be read:" << ex.what();
+    return {{"ok", false}, {"error", util::message_for_people(ex)}};
 }
 
 json Server::set_settings(const json& changes)
@@ -663,7 +665,8 @@ try {
     qCInfo(lc_server).noquote() << "Settings changed:" << q(changes.dump());
     return settings();
 } catch (const std::runtime_error& ex) {
-    return {{"ok", false}, {"error", ex.what()}};
+    qCWarning(lc_server).noquote() << "The settings could not be changed:" << ex.what();
+    return {{"ok", false}, {"error", util::message_for_people(ex)}};
 }
 
 void Server::hold_libraries()

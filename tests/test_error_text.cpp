@@ -124,4 +124,8 @@ TEST_CASE("A library's failure is said plainly; SeventhSlide's own words are sho
         const std::invalid_argument also("A size limit is not less than nothing");
         CHECK(message_for_people(also) == "A size limit is not less than nothing");
     }
+    SECTION("one that says nothing")
+    {
+        CHECK(message_for_people(std::runtime_error("")) == "That could not be done.");
+    }
 }

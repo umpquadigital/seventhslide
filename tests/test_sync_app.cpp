@@ -56,7 +56,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -3191,6 +3190,16 @@ TEST_CASE("The Sync page's password cards hand on what was typed", "[syncapp]")
     REQUIRE(QMetaObject::invokeMethod(dialog, "openPage", Q_ARG(QVariant, QStringLiteral("sync"))));
     QObject* page = ui.find_component("SettingsSyncState");
     REQUIRE(page != nullptr);
+    const auto input_of = [](QObject* field) {
+        QQuickItem* input = nullptr;
+        for (QQuickItem* child : qobject_cast<QQuickItem*>(field)->childItems()) {
+            if (child->inherits("QQuickTextInput")) {
+                input = child;
+            }
+        }
+        REQUIRE(input != nullptr);
+        return input;
+    };
     const auto cards = [&](const char* type) {
         std::vector<QObject*> out;
         const QString prefix = QString::fromLatin1(type) + QStringLiteral("_QMLTYPE_");
@@ -3202,6 +3211,7 @@ TEST_CASE("The Sync page's password cards hand on what was typed", "[syncapp]")
         return out;
     };
 
+    constexpr int k_hidden = 2;  // TextInput.Password
     // Put online: the new password, twice.
     REQUIRE(QMetaObject::invokeMethod(page, "putOnline"));
     QObject* card = nullptr;
@@ -3218,14 +3228,9 @@ TEST_CASE("The Sync page's password cards hand on what was typed", "[syncapp]")
     for (QObject* field : card->findChildren<QObject*>()) {
         if (QString::fromLatin1(field->metaObject()->className()).startsWith(QStringLiteral("DialogField_QMLTYPE_"))
             && field->property("password").toBool()) {
-            QQuickItem* input = nullptr;
-            for (QQuickItem* child : qobject_cast<QQuickItem*>(field)->childItems()) {
-                if (child->inherits("QQuickTextInput")) {
-                    input = child;
-                }
-            }
-            REQUIRE(input != nullptr);
+            QQuickItem* input = input_of(field);
             input->forceActiveFocus();
+            CHECK(input->property("echoMode").toInt() == k_hidden);  // while it is typed, too
             input->setProperty("text", QString::fromLatin1(k_password));
             input->setFocus(false);
             CHECK(input->property("text").toString() == QString::fromLatin1(k_password));
@@ -3240,6 +3245,21 @@ TEST_CASE("The Sync page's password cards hand on what was typed", "[syncapp]")
         if (field->property("password").toBool()) {
             CHECK(field->property("text").toString().isEmpty());  // not kept once closed
         }
+    }
+
+    // Changed: the current password hidden as the new ones are; a recovery
+    // code, read off paper, not.
+    for (const auto& [ask, plain] : {std::pair{"changePassword", 0}, std::pair{"recoverPassword", 1}}) {
+        INFO(ask);
+        REQUIRE(QMetaObject::invokeMethod(page, ask));
+        int shown = 0;
+        for (QObject* field : card->findChildren<QObject*>()) {
+            if (QString::fromLatin1(field->metaObject()->className()).startsWith(QStringLiteral("DialogField_QMLTYPE_"))) {
+                shown += input_of(field)->property("echoMode").toInt() == k_hidden ? 0 : 1;
+            }
+        }
+        CHECK(shown == plain);
+        REQUIRE(QMetaObject::invokeMethod(card, "close"));
     }
 
     // An invite: the admin password.
@@ -3259,6 +3279,50 @@ TEST_CASE("The Sync page's password cards hand on what was typed", "[syncapp]")
     CHECK(invite.value(QStringLiteral("error")).toString().isEmpty());
     run_events_for(100);
     CHECK(prompt->property("value").toString().isEmpty());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("An invite pasted to join a library is kept no longer than its card is open", "[syncapp]")
+{
+    AppComputer laptop(QStringLiteral("Laptop"));
+    seventhslide::test::OperatorUi ui(laptop.facade, QStringLiteral("songs"), laptop.sync.get());
+    REQUIRE(ui.window() != nullptr);
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openPage", Q_ARG(QVariant, QStringLiteral("library"))));
+    QObject* page = ui.find_component("SettingsLibraryState");
+    REQUIRE(page != nullptr);
+    seventhslide::sync::Invite invite;
+    invite.library = "0123456789abcdef0123456789abcdef";
+    invite.expires = "2001-01-01T00:00:00Z";
+    invite.id = "0000000000000000";
+    invite.founding = std::string(64, '0');
+    invite.name = "Kids";
+    const auto code =
+        QString::fromStdString(seventhslide::sync::invite_code(invite, seventhslide::crypto::SigningKey::generate()));
+    const auto pasted = [&]() -> QObject* {
+        REQUIRE(QMetaObject::invokeMethod(page, "askJoinLibrary"));
+        page->setProperty("inviteCode", code);
+        for (QObject* o : ui.window()->findChildren<QObject*>()) {
+            if (QString::fromLatin1(o->metaObject()->className()).startsWith(QStringLiteral("AppDialog_QMLTYPE_"))
+                && o->property("open").toBool()) {
+                return o;
+            }
+        }
+        return nullptr;
+    };
+    const auto forgotten = [&] { return page->property("inviteCode").toString().isEmpty(); };
+
+    QObject* card = pasted();
+    REQUIRE(card != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(card, "close"));
+    CHECK(wait_until(forgotten));
+
+    // Refused: the code is read before it is forgotten.
+    REQUIRE(pasted() == card);
+    REQUIRE(QMetaObject::invokeMethod(card, "submit"));
+    CHECK(dialog->property("errorText").toString() == QStringLiteral("This invite has expired. Ask for a new one."));
+    CHECK(wait_until(forgotten));
     CHECK(ui.warnings().empty());
 }
 
@@ -3305,11 +3369,40 @@ TEST_CASE("The Sync page's address controls and Edit card do what they say", "[s
     REQUIRE(QMetaObject::invokeMethod(page, "setReachAddresses", Q_ARG(QVariant, QStringLiteral("slides.example.org"))));
     CHECK(church.sync->reachAddresses() == QStringList{QStringLiteral("slides.example.org")});
     REQUIRE(QMetaObject::invokeMethod(page, "setChosenPort", Q_ARG(QVariant, QStringLiteral("not a port"))));
-    CHECK(reported.size() == 1);
+    CHECK(reported.back().front().toString() == QStringLiteral("A port is a whole number from 1 to 65535."));
+    CHECK(dialog->property("errorText") == reported.back().front());
     REQUIRE(QMetaObject::invokeMethod(page, "setChosenPort", Q_ARG(QVariant, QStringLiteral("9001"))));
     CHECK(church.sync->chosenPort() == 9001);
     CHECK(church.sync->portPending());
-    CHECK(reported.size() == 1);
+    // Put right, it is said no more.
+    CHECK(dialog->property("errorText").toString().isEmpty());
+    // A size limit that is none is said before the password is asked for.
+    REQUIRE(QMetaObject::invokeMethod(page, "setLimit", Q_ARG(QVariant, QStringLiteral("lots"))));
+    CHECK_FALSE(dialog->property("errorText").toString().isEmpty());
+    CHECK(open_prompt() == nullptr);
+    // Leaving a field as it was clears no error but its own.
+    const auto limit_error = dialog->property("errorText").toString();
+    int left = 0;
+    for (QObject* field : ui.find_component("SettingsSyncPanel")->findChildren<QObject*>()) {
+        if (QString::fromLatin1(field->metaObject()->className()).startsWith(QStringLiteral("DialogField_QMLTYPE_"))) {
+            REQUIRE(QMetaObject::invokeMethod(field, "committed", Q_ARG(QString, field->property("text").toString())));
+            ++left;
+        }
+    }
+    CHECK(left == 5);  // the four settings, and the size limit
+    CHECK(dialog->property("errorText").toString() == limit_error);
+    REQUIRE(QMetaObject::invokeMethod(page, "setChosenPort", Q_ARG(QVariant, QStringLiteral("not a port"))));
+    CHECK(dialog->property("errorText").toString() == QStringLiteral("A port is a whole number from 1 to 65535."));
+    REQUIRE(QMetaObject::invokeMethod(page, "setUploadCap", Q_ARG(QVariant, church.sync->uploadCap())));
+    CHECK_FALSE(dialog->property("errorText").toString().isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(page, "setChosenPort", Q_ARG(QVariant, QStringLiteral("9001"))));
+    CHECK(dialog->property("errorText").toString().isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(page, "setLimit", Q_ARG(QVariant, QStringLiteral("lots"))));
+    REQUIRE(QMetaObject::invokeMethod(page, "setLimit", Q_ARG(QVariant, QStringLiteral("0.5"))));
+    CHECK(dialog->property("errorText").toString().isEmpty());
+    answer(k_password);
+    REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
+    CHECK(church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble() == 0.5e9);
 
     // When each joined, for the Edit card to say.
     CHECK_FALSE(computer(machine).value(QStringLiteral("joined")).toString().isEmpty());
@@ -3680,7 +3773,7 @@ TEST_CASE("Media over the size limit: the import says so, and the library's stat
 {
     AppComputer church(QStringLiteral("Church PC"));
     put_online(church);
-    REQUIRE(church.sync->admin()->setSizeLimit(0.000001, k_password).isEmpty());  // 1000 bytes
+    REQUIRE(church.sync->admin()->setSizeLimit(QStringLiteral("0.000001"), k_password).isEmpty());  // 1000 bytes
     REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
     REQUIRE(wait_until([&] { return church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble() == 1000; }));
     church.sync->syncNow();
@@ -3704,7 +3797,7 @@ TEST_CASE("Media over the size limit: the import says so, and the library's stat
     CHECK(church.state().value(QStringLiteral("trouble")).toBool());
 
     // Room made: it goes.
-    REQUIRE(church.sync->admin()->setSizeLimit(1, k_password).isEmpty());
+    REQUIRE(church.sync->admin()->setSizeLimit(QStringLiteral("1"), k_password).isEmpty());
     REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() != QStringLiteral("full"); }));
     CHECK(church.sync->openLibrary().value(QStringLiteral("sizeUsed")).toDouble() >= 5000);
@@ -3810,11 +3903,30 @@ TEST_CASE("The Sync page's admin work, with the password", "[syncapp]")
     CHECK_FALSE(wrong.value(QStringLiteral("ok")).toBool());
     CHECK(wrong.value(QStringLiteral("error")).toString() == QStringLiteral("That is not the library's admin password."));
 
-    CHECK_FALSE(church.sync->admin()->setSizeLimit(std::numeric_limits<double>::infinity(), k_password).isEmpty());
-    CHECK_FALSE(church.sync->admin()->setSizeLimit(-1, k_password).isEmpty());
-    REQUIRE(church.sync->admin()->setSizeLimit(50, k_password).isEmpty());
-    REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
-    CHECK(church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble() == 50e9);
+    for (const auto& none : {"", "lots", "inf", "nan", "-1", "1000001", "1.5.2"}) {
+        INFO(none);
+        CHECK_FALSE(church.sync->admin()->setSizeLimit(QString::fromLatin1(none), k_password).isEmpty());
+    }
+    const auto limit_set = [&](const char* typed) {
+        INFO(typed);
+        REQUIRE(church.sync->admin()->setSizeLimit(QString::fromLatin1(typed), k_password).isEmpty());
+        REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
+        return church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble();
+    };
+    CHECK(limit_set(" 50 ") == 50e9);
+    {
+        // As numbers are written where the window is.
+        const auto put_back = qScopeGuard([was = QLocale()] { QLocale::setDefault(was); });
+        QLocale::setDefault(QLocale(QLocale::German, QLocale::Germany));
+        CHECK(limit_set("1,5") == 1.5e9);
+        CHECK(limit_set("2.5") == 2.5e9);
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        // Neither 1500 nor 1.5: which was meant is not for this to say.
+        for (const auto& none : {"1,500", "1,5"}) {
+            INFO(none);
+            CHECK_FALSE(church.sync->admin()->setSizeLimit(QString::fromLatin1(none), k_password).isEmpty());
+        }
+    }
 
     REQUIRE(church.sync->admin()->changePassword(k_password, QStringLiteral("consider the ravens now"), false).isEmpty());
     const auto changed = church.await(QStringLiteral("password"));

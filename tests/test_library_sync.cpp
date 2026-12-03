@@ -109,6 +109,57 @@ TEST_CASE("A library put online sends everything, then each edit made in the win
     REQUIRE(wait_until([&] { return o.sent().size() == 3; }));
 }
 
+TEST_CASE("What a library cannot do is said in words for people", "[librarysync]")
+{
+    Online c;
+    const auto outcome = [](const auto& start) {
+        std::optional<nlohmann::json> got;
+        start([&](nlohmann::json reply) { got = std::move(reply); });
+        REQUIRE(wait_until([&] { return got.has_value(); }));
+        CHECK_FALSE(got->value("ok", true));
+        return got->value("error", std::string());
+    };
+    SECTION("work a database refuses")
+    {
+        CHECK(outcome([&](auto done) {
+                  c.sync->run(
+                      [](seventhslide::sync::SyncStore&, const Identity&) {
+                          Database::open_memory().exec("not a statement");
+                          return nlohmann::json{{"ok", true}};
+                      },
+                      done);
+              })
+              == "The library could not do that.");
+    }
+    SECTION("admin work on a request that cannot be read")
+    {
+        CHECK(outcome([&](auto done) {
+                  c.sync->admin({{"action", "invite"}, {"role", "editor"}, {"password", k_passphrase}, {"name", 7}},
+                                done);
+              })
+              == "Some data could not be read: it is not in the form SeventhSlide expects.");
+    }
+    SECTION("admin work refused")
+    {
+        const LoggedWarnings logged;
+        CHECK(outcome([&](auto done) {
+                  c.sync->admin({{"action", "invite"}, {"role", "editor"}, {"password", "not it"}}, done);
+              })
+              == "That is not the library's admin password.");
+        CHECK(logged.count({"not done"}) == 0);  // mistyped, nothing is wrong
+    }
+    SECTION("a database that cannot be opened")
+    {
+        const auto root = c.dir.path / "damaged";
+        std::filesystem::create_directories(root);
+        std::ofstream(seventhslide::library::database_file(root)) << std::string(4096, 'x');
+        LibrarySync damaged(root, c.uid, c.me, nullptr, quick());
+        REQUIRE(wait_until([&] { return !damaged.report().problem.empty(); }));
+        CHECK(damaged.report().problem
+              == "The library's database could not be opened. The library's database file is damaged.");
+    }
+}
+
 TEST_CASE("A record too large to sync is said once, is not left to send, and goes from the report once fixed",
           "[librarysync]")
 {
@@ -597,8 +648,20 @@ TEST_CASE("Old files go once every member has said it has them, and what each sa
     sync->sync_now();
     REQUIRE(wait_until([&] { return !sync->busy(); }));
     CHECK(store.sequences(Numbered::Changes, "church").size() == 2);
-    // It says it has them: they go.
+    // It says it has them, but what went cannot be noted: said as it stands,
+    // and logged here alone, not by whoever logs what a sync did.
+    const auto mark = seventhslide::library::sync_root(root) / "changes" / "church" / "dropped";
+    std::filesystem::create_directories(mark / "in the way");
+    std::atomic<int> told = 0;
+    QObject::connect(sync.get(), &LibrarySync::synced, sync.get(),
+                     [&](int, bool, const QString& problem) { told += problem.isEmpty() ? 0 : 1; });
     sync->heard_progress("laptop", {{"church", 2}});
+    sync->sync_now();
+    REQUIRE(wait_until([&] { return !sync->report().problem.empty() && !sync->busy(); }));
+    CHECK(sync->report().problem.starts_with("Old sync files could not be let go of. A sync folder could not note"));
+    CHECK(told == 0);
+    std::filesystem::remove_all(mark);
+    // It can: they go.
     sync->sync_now();
     REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").empty(); }));
     CHECK(store.dropped_through("church") == 2);

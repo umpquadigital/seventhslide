@@ -5,6 +5,7 @@
 #include "seventhslide/server/data_folder.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
+#include "seventhslide/util/error_text.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <QLockFile>
@@ -146,7 +147,7 @@ json ask_settings(const std::filesystem::path& data, const AskServer& ask, const
         try {
             return changes ? change_directly(data, *changes) : stopped_reply(link::SyncSettings::load(data));
         } catch (const std::runtime_error& ex) {
-            return failure(ex.what());
+            return failure(util::message_for_people(ex));
         }
     }
 }
