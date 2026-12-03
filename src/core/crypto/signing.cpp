@@ -190,8 +190,11 @@ std::string SigningKey::certificate_pem(std::string_view common_name) const
     if (serial == nullptr) {
         openssl::fail("The certificate could not be made");
     }
-    BN_to_ASN1_INTEGER(serial, X509_get_serialNumber(cert.get()));
+    const bool numbered = BN_to_ASN1_INTEGER(serial, X509_get_serialNumber(cert.get())) != nullptr;
     BN_free(serial);
+    if (!numbered) {
+        openssl::fail("The certificate could not be made");
+    }
 
     // From a day ago (another computer's clock may be behind) for a hundred
     // years: the certificate is never what stops two computers talking.

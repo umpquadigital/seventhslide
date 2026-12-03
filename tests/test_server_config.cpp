@@ -703,7 +703,7 @@ TEST_CASE("The command line of config and settings", "[server][config]")
     CHECK(read.json);
     CHECK(read.action.empty());
     CHECK(parse_command_line({"settings", "addresses", "a", "b", "--data", "/d"}).action == std::vector<std::string>{"addresses", "a", "b"});
-    CHECK_THROWS_AS(parse_command_line({"settings", "port"}), std::invalid_argument);
+    CHECK_THROWS_WITH(parse_command_line({"settings", "port"}), ContainsSubstring("sync|upload-cap|sharing VALUE"));
 
     const SyncSettings none;
     auto changed = none;

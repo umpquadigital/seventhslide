@@ -39,10 +39,12 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <tuple>
@@ -201,6 +203,8 @@ TEST_CASE("The server's command line", "[server]")
           == std::vector<std::string>{"Laptop", "home.example.org", "203.0.113.9"});
     CHECK_THROWS_WITH(parse({"address", "3f2a"}), ContainsSubstring("address LIB COMPUTER"));
     CHECK_THROWS_WITH(parse({"status", "--at", "x"}), ContainsSubstring("--at goes with"));
+    CHECK_THROWS_WITH(parse({"status", "--days", "3"}), ContainsSubstring("--days goes with"));
+    CHECK_THROWS_WITH(parse({"leave", "3f2a", "--recovery"}), ContainsSubstring("--recovery goes with"));
 
     using seventhslide::server::parse_size;
     CHECK(parse_size("50GB") == 50'000'000'000);
@@ -211,6 +215,21 @@ TEST_CASE("The server's command line", "[server]")
     CHECK_THROWS(parse_size("lots"));
     CHECK_THROWS(parse_size("-5GB"));
     CHECK_THROWS(parse_size("GB"));
+
+    std::istringstream help(seventhslide::server::usage());
+    for (std::string line; std::getline(help, line);) {
+        INFO(line);
+        CHECK(line.size() <= 90);
+    }
+
+    CHECK(seventhslide::server::shell_quoted("#1000") == "'#1000'");
+    CHECK(seventhslide::server::shell_quoted("slides") == "slides");
+    using seventhslide::server::command_again;
+    CHECK(command_again({"settings", "port", "9000"}, "/srv/ss") == "settings port 9000 --data /srv/ss");
+    CHECK(command_again({"settings", "name", "$HOME `id` \"x\" \\", "--data", "/srv/ss"}, "/srv/ss")
+          == R"(settings name '$HOME `id` "x" \' --data /srv/ss)");
+    CHECK(command_again({"settings", "name", "Pastor's; PC", ""}, "/srv/my ss")
+          == R"(settings name 'Pastor'\''s; PC' '' --data '/srv/my ss')");
 }
 
 TEST_CASE("An address is one, or it is not", "[server]")
@@ -856,6 +875,35 @@ TEST_CASE("A library the server has no machine id in is listed with its problem,
     CHECK_THAT(lib["problem"].get<std::string>(), ContainsSubstring("join it again by a new invite"));
     CHECK_THAT(seventhslide::server::describe_status(host->status()),
                ContainsSubstring("Problem: this server has no place of its own"));
+    // Nothing else is done in it, and why is said as the status says it.
+    const auto why = ContainsSubstring(lib["problem"].get<std::string>());
+    json refused;
+    host->admin(church.uid, {{"action", "invite"}, {"role", "editor"}}, [&](json reply) { refused = std::move(reply); });
+    CHECK(refused["ok"] == false);
+    CHECK_THAT(refused["error"].get<std::string>(), why);
+    CHECK_THAT(host->reach_at(church.uid, "Church PC", std::nullopt)["error"].get<std::string>(), why);
+    // The command says so before it asks for a password.
+    {
+        seventhslide::server::CommandLine limit;
+        limit.command = seventhslide::server::Command::Admin;
+        limit.data = host.data();
+        limit.library = church.uid;
+        limit.action = {"limit", "none"};
+        std::istringstream typed;
+        std::ostringstream said;
+        auto* const in = std::cin.rdbuf(typed.rdbuf());
+        auto* const err = std::cerr.rdbuf(said.rdbuf());
+        std::atomic<int> status = -1;
+        std::thread command([&] { status = seventhslide::server::run_command(limit); });
+        const bool ended = seventhslide::test::wait_until([&] { return status != -1; });
+        command.join();
+        std::cin.rdbuf(in);
+        std::cerr.rdbuf(err);
+        CHECK(ended);
+        CHECK(status == 1);
+        CHECK_THAT(said.str(), why);
+        CHECK_THAT(said.str(), !ContainsSubstring("password"));
+    }
 
     const auto left = host->leave(church.uid);
     REQUIRE(left["ok"] == true);

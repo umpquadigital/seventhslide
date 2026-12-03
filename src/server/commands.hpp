@@ -15,7 +15,8 @@
 
 namespace seventhslide::server {
 
-/// The exit status: 0 done, 1 not done (and why is printed).
+/// The exit status: 0 done, 1 not done, 2 for arguments that are not right (and
+/// why is printed).
 [[nodiscard]] int run_command(const CommandLine& command);
 
 /// What the reply ``j``, or a part of it, says at ``name``: null when it says

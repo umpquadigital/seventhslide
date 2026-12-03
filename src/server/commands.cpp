@@ -180,6 +180,10 @@ int admin(const CommandLine& cl)
         std::cout << out.str();
         return 0;
     }
+    // Said before any password is asked for.
+    if (text(lib, "standing") == "not_synced") {
+        throw NotDone("Library " + uid.substr(0, 8) + ": " + text(lib, "problem"));
+    }
     const auto takes = [&](std::size_t n, const char* form) {
         if (action.size() != n) {
             throw std::invalid_argument(std::string("Give it as: admin LIB ") + form);
@@ -206,7 +210,6 @@ int admin(const CommandLine& cl)
         if (action[2] != "on" && action[2] != "off") {
             throw std::invalid_argument("Give it as: admin LIB key COMPUTER on|off");
         }
-        request["action"] = "key";
         request["computer"] = action[1];
         request["holds"] = action[2] == "on";
     } else if (verb == "remove") {
