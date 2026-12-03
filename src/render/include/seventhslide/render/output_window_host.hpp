@@ -74,6 +74,11 @@ class ScenePresenter;
  * take a screen or device from the one on this computer's outputs: it
  * presents to the in-app previews only, takes no destination, and so opens
  * none and sends no sound.
+ *
+ * An unattended host (``Kind::Unattended``, a signage machine's) has nobody
+ * at the computer to open a closed window again, so Esc and the system's
+ * close leave its windows open; and nobody to point at them, so no pointer
+ * shows over them.
  */
 class OutputWindowHost final : public QObject {
     Q_OBJECT
@@ -84,6 +89,9 @@ public:
         Audience,
         /// The in-app previews only.
         PreviewOnly,
+        /// As Audience, with its windows closed only by the host, and no
+        /// pointer over them.
+        Unattended,
     };
 
     explicit OutputWindowHost(QObject* parent = nullptr);

@@ -8,7 +8,8 @@ using, kept for C++ or a test that calls it directly, is plain C++ instead,
 snake_case; one nothing uses is deleted. This fails on each, in src, that
 nothing below uses:
 
-- a ``Q_INVOKABLE``, called in src/ui's QML or JavaScript as ``x.name(``, or
+- a ``Q_INVOKABLE``, called in the QML or JavaScript of src/ui or of the
+  signage machine's screens (src/signage/qml) as ``x.name(``, or
   as ``name(`` on its own (a view inside the C++ type it is on; not in a
   file with a ``function`` or ``signal`` of that name), or passed uncalled
   as ``x.name`` (``Qt.callLater(x.name)``, ``s.connect(x.name)``);
@@ -141,7 +142,7 @@ def qml_uses(code: str, kept: str, calls: set[str], props: set[str]) -> None:
 def main() -> int:
     calls: set[str] = set()
     props: set[str] = set()
-    for _, text in source_files(["src/ui"], {".qml", ".js"}):
+    for _, text in source_files(["src/ui", "src/signage/qml"], {".qml", ".js"}):
         qml_uses(blank(text), blank(text, strings=False), calls, props)
     by_string: set[str] = set()
     for _, text in source_files(["src"], CPP):

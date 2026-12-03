@@ -1,0 +1,113 @@
+#!/bin/sh
+# An update a signage machine installed, until it has run a while. As root:
+#
+#     signage-trial started    the machine is about to be started
+#     signage-trial passed     its update has run long enough: it is kept
+#
+# The service that runs the machine (seventhslide-signage.service) runs the
+# first before each start. A trial of a package that is not the one installed
+# is over. The update's fourth start, none of the three
+# before it having run long enough for the second, puts back the version it
+# replaced, which the update's install kept (unattended_install.hpp). Going
+# back is this script's alone: it is what is there when the program is not.
+#
+# It never fails: a machine that cannot go back still starts.
+
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 022
+# No prompt can be answered, and no service is to be restarted over it: the
+# machine's own is about to be started.
+DEBIAN_FRONTEND=noninteractive
+NEEDRESTART_SUSPEND=1
+export DEBIAN_FRONTEND NEEDRESTART_SUSPEND
+
+APT_GET=/usr/bin/apt-get
+DPKG=/usr/bin/dpkg
+DNF=/usr/bin/dnf
+DPKG_QUERY=/usr/bin/dpkg-query
+RPM=/usr/bin/rpm
+SYSTEMCTL=/usr/bin/systemctl
+KEPT=/var/lib/seventhslide-update
+
+# The starts an update gets.
+STARTS=3
+
+trial=$KEPT/trial
+
+say() {
+    printf 'seventhslide signage-trial: %s\n' "$1" >&2
+}
+
+put_back() {
+    if [ -f "$trial/replaced.deb" ]; then
+        # What an install cut short left undone would stop this one.
+        "$DPKG" --configure -a
+        "$APT_GET" install --yes --allow-downgrades -o DPkg::Lock::Timeout=120 "$trial/replaced.deb"
+    elif [ -f "$trial/replaced.rpm" ]; then
+        "$DNF" downgrade --assumeyes "$trial/replaced.rpm"
+    else
+        return 1
+    fi
+}
+
+# The package installed, as install_staged notes it.
+installed() {
+    if [ -f "$trial/replaced.deb" ]; then
+        # shellcheck disable=SC2016 # dpkg-query's own
+        "$DPKG_QUERY" -W -f='${Version}' seventhslide 2>/dev/null
+    else
+        "$RPM" -q --qf '%{VERSION}-%{RELEASE}' seventhslide 2>/dev/null
+    fi
+}
+
+# Whether the package on trial is not the one installed: it never was, or
+# another was put in its place by hand.
+over() {
+    now=$(installed) || return 1
+    [ -n "$now" ] || return 1
+    if [ -s "$trial/installed" ]; then
+        [ "$now" != "$(head -n 1 "$trial/installed")" ]
+    else
+        [ "$now" = "$(head -n 1 "$trial/before" 2>/dev/null)" ]
+    fi
+}
+
+started() {
+    [ -d "$trial" ] || return 0
+    # Being installed: what starts is the version before, or half of it.
+    [ "$("$SYSTEMCTL" show -p ActiveState --value seventhslide-signage-update.service 2>/dev/null)" = activating ] &&
+        return 0
+    if over; then
+        rm -rf -- "$trial"
+        return 0
+    fi
+    starts=$(cat "$trial/starts" 2>/dev/null) || starts=0
+    case $starts in
+        '' | *[!0-9]*) starts=0 ;;
+    esac
+    if [ "$starts" -lt "$STARTS" ]; then
+        echo $((starts + 1)) >"$trial/starts"
+        return 0
+    fi
+    version=$(head -n 1 "$trial/version" 2>/dev/null)
+    say "SeventhSlide $version did not keep running: going back to $(head -n 1 "$trial/replaced" 2>/dev/null)"
+    if put_back; then
+        printf '%s\n' "$version" >"$KEPT/went-back"
+        rm -rf -- "$trial"
+    else
+        say "the version before could not be put back: it is tried again after $STARTS more starts"
+        echo 0 >"$trial/starts"
+    fi
+}
+
+case ${1-} in
+    started) started ;;
+    passed) rm -rf -- "$trial" ;;
+    *)
+        say "expected started or passed"
+        exit 2
+        ;;
+esac
+exit 0

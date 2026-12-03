@@ -122,4 +122,12 @@ private:
     bool desktop_ = false;
 };
 
+/// ``window``, just shown, over every output window on its screen: a
+/// machine's own screen that must not be hidden by what plays there. On
+/// macOS outputs sit above the menu bar (OutputWindow::apply_stacking), past
+/// the level Qt::WindowStaysOnTopHint gives, so ``window`` goes higher still.
+/// Elsewhere nothing more: Qt::WindowStaysOnTopHint, and the window being
+/// shown anew, put it there. Call each time it is shown.
+void keep_above_outputs(QWindow& window);
+
 }  // namespace seventhslide::render

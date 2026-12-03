@@ -48,6 +48,10 @@ public:
     explicit OutputSurfaces(QObject* parent = nullptr);
     ~OutputSurfaces() override;
 
+    /// No pointer shows over the windows it opens from now on: nobody at
+    /// the computer points at them (a signage machine's).
+    void hide_pointer() noexcept { pointer_hidden_ = true; }
+
     /// Show ``dest`` full screen on ``screen``, at its size: move its window
     /// there, or open one.
     void show_window(const Destination& dest, const QString& output_name, QScreen* screen);
@@ -173,6 +177,7 @@ private:
     void update_presenting() const;
 
     QHash<QString, OutputWindow*> windows_;  // dest id -> window
+    bool pointer_hidden_ = false;
     /// Windows handed to deleteLater; the destructor deletes any still pending.
     QVector<QPointer<OutputWindow>> retiring_;
     QHash<QString, Sink> sinks_;  // dest id -> vcam / NDI / Blackmagic sink

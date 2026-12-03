@@ -10,6 +10,7 @@
 #include "output_window_mac.hpp"
 #endif
 
+#include <QCursor>
 #include <QScreen>
 #include <QThreadPool>
 
@@ -48,6 +49,9 @@ void OutputSurfaces::show_window(const Destination& dest, const QString& output_
     auto* win = new OutputWindow(dest.output_id, output_name, screen, dest.id);
     win->set_presenter(presenter_for(dest.output_id));
     win->set_max_height(dest.max_height);
+    if (pointer_hidden_) {
+        win->setCursor(Qt::BlankCursor);
+    }
     connect(win, &OutputWindow::closeRequested, this, &OutputSurfaces::closeRequested);
     windows_.insert(dest.id, win);
     win->create();
@@ -67,6 +71,9 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
     auto* win = new OutputWindow(dest.output_id, output_name, geometry, dest.id);
     win->set_presenter(presenter_for(dest.output_id));
     win->set_max_height(dest.max_height);
+    if (pointer_hidden_) {
+        win->setCursor(Qt::BlankCursor);
+    }
     connect(win, &OutputWindow::closeRequested, this, &OutputSurfaces::closeRequested);
     connect(win, &OutputWindow::placeChanged, this, &OutputSurfaces::windowPlaceChanged);
     windows_.insert(dest.id, win);

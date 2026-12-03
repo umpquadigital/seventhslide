@@ -1,10 +1,19 @@
 #!/bin/sh
-# The deb's AppArmor profile taken out of the kernel when it is removed.
+# The deb's AppArmor profile taken out of the kernel when it is removed, its
+# services let go of, and, purged, what a signage machine's updates kept.
 set -e
 
 if [ "$1" = remove ] && command -v apparmor_parser >/dev/null 2>&1 \
     && [ -d /sys/kernel/security/apparmor ] && [ -f /etc/apparmor.d/seventhslide ]; then
     apparmor_parser -R /etc/apparmor.d/seventhslide || true
+fi
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+fi
+
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/seventhslide-update /var/lib/seventhslide-signage
 fi
 
 exit 0

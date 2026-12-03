@@ -1,0 +1,11 @@
+#!/bin/sh
+# A signage machine's service stopped, and started no more, when the package
+# is removed; not when another version takes its place, as its updates install
+# that under it.
+set -e
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    systemctl disable --now seventhslide-signage.service || true
+fi
+
+exit 0
