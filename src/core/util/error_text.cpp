@@ -27,7 +27,8 @@ std::string message_for_people(const std::exception& ex)
     if (dynamic_cast<const std::bad_alloc*>(&ex) != nullptr) {
         return "SeventhSlide ran out of memory.";
     }
-    return ex.what();
+    const std::string own = ex.what();
+    return own.empty() ? "That could not be done." : own;
 }
 
 }  // namespace seventhslide::util

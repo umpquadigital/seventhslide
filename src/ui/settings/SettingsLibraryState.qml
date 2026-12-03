@@ -29,7 +29,8 @@ QtObject {
     property string pendingFolder: ""
     /// Joining a synced library takes this computer's sync.
     readonly property bool canJoin: state.sync !== null
-    /// The invite code pasted to join a library, and what it is for.
+    /// The invite code pasted to join a library (the card forgets it as it
+    /// closes), and what it is for.
     property string inviteCode: ""
     readonly property var inviteInfo: state.canJoin && state.inviteCode.trim().length
                                       ? state.sync.readInvite(state.inviteCode) : ({})
@@ -158,8 +159,7 @@ QtObject {
     function joinLibrary() {
         if (!state.canJoin)
             return
-        if (state.libraryError(state.sync.joinLibrary(state.inviteCode)))
-            state.inviteCode = ""
+        state.libraryError(state.sync.joinLibrary(state.inviteCode))
     }
 
     /// Add the library in folder ``url`` to the list and pick it, asking

@@ -72,6 +72,7 @@ FocusScope {
         id: syncState
         session: root.session
         sync: root.sync
+        shownError: root.errorText
         onReported: function (error) { root.errorText = error }
         onPasswordAsked: function (title) {
             syncPasswordPrompt.title = title
@@ -641,6 +642,8 @@ FocusScope {
             visible: newPasswordDialog.mode !== "online"
             Layout.fillWidth: true
             password: newPasswordDialog.mode === "change"
+            // A recovery code is read off paper, and shows while it is typed.
+            echoMode: newPasswordDialog.mode === "change" ? TextInput.Password : TextInput.Normal
             onEdited: function (v) { firstField.text = v }
         }
         Text {
@@ -652,6 +655,7 @@ FocusScope {
             id: newPasswordField
             Layout.fillWidth: true
             password: true
+            echoMode: TextInput.Password
             onEdited: function (v) { newPasswordField.text = v }
         }
         Text {
@@ -663,6 +667,7 @@ FocusScope {
             id: againField
             Layout.fillWidth: true
             password: true
+            echoMode: TextInput.Password
             onEdited: function (v) { againField.text = v }
         }
         Text {
@@ -751,6 +756,13 @@ FocusScope {
         acceptLabel: qsTr("Join")
         acceptEnabled: !!joinDialog.info.text && !(root.sync && root.sync.working)
         onAccepted: libraryState.joinLibrary()
+        // No invite is left once the card closes: after onAccepted has read it,
+        // which runs once the card has closed.
+        function forget() {
+            if (!joinDialog.open)
+                libraryState.inviteCode = ""
+        }
+        onClosed: Qt.callLater(joinDialog.forget)
 
         DialogField {
             Layout.fillWidth: true

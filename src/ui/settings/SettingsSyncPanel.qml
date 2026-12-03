@@ -79,7 +79,7 @@ ScrollPage {
                 label: qsTr("Name")
                 DialogField {
                     implicitWidth: Style.fieldLongW
-                    text: panel.dialog.available ? panel.dialog.sync.computerName : ""
+                    text: panel.dialog.nameText
                     onCommitted: function (v) { panel.dialog.setName(v) }
                 }
             }
@@ -125,8 +125,7 @@ ScrollPage {
                 DialogField {
                     implicitWidth: Style.fieldShortW
                     placeholder: "8766"
-                    text: panel.dialog.available && panel.dialog.sync.chosenPort > 0
-                          ? String(panel.dialog.sync.chosenPort) : ""
+                    text: panel.dialog.portText
                     onCommitted: function (v) { panel.dialog.setChosenPort(v) }
                 }
             }
@@ -150,7 +149,7 @@ ScrollPage {
                 DialogField {
                     implicitWidth: Style.fieldLongW
                     placeholder: qsTr("None")
-                    text: panel.dialog.available ? panel.dialog.sync.reachAddresses.join(", ") : ""
+                    text: panel.dialog.addressesText
                     onCommitted: function (v) { panel.dialog.setReachAddresses(v) }
                 }
             }
@@ -190,7 +189,7 @@ ScrollPage {
                 DialogField {
                     implicitWidth: Style.fieldShortW
                     placeholder: qsTr("None")
-                    text: panel.dialog.available ? panel.dialog.sync.uploadCap : ""
+                    text: panel.dialog.uploadCapText
                     onCommitted: function (v) { panel.dialog.setUploadCap(v) }
                 }
             }
@@ -497,8 +496,7 @@ ScrollPage {
                         size: "control"
                         label: qsTr("Set…")
                         enabled: !panel.dialog.working && limitField.text.trim().length > 0
-                                 && !isNaN(Number(limitField.text))
-                        onClicked: panel.dialog.setLimit(Number(limitField.text))
+                        onClicked: panel.dialog.setLimit(limitField.text)
                     }
                 }
             }

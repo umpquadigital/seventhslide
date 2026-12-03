@@ -6,8 +6,8 @@
 #include "seventhslide/server/command_line.hpp"
 #include "seventhslide/server/control.hpp"
 #include "seventhslide/sync/admin_key.hpp"
+#include "seventhslide/util/error_text.hpp"
 #include "seventhslide/util/strings.hpp"
-
 
 #include <algorithm>
 #include <charconv>
@@ -151,7 +151,7 @@ Form addresses_form(std::string title, std::string intro, const std::vector<std:
         try {
             return set(addresses_typed(a.at(0)));
         } catch (const std::invalid_argument& ex) {
-            return refused(ex.what());
+            return refused(util::message_for_people(ex));
         }
     };
     return form;
@@ -285,7 +285,7 @@ Done ConfigModel::done_by(const json& request, const std::function<Done(const js
         }
         return said(reply);
     } catch (const std::runtime_error& ex) {
-        return refused(ex.what());
+        return refused(util::message_for_people(ex));
     }
 }
 
@@ -312,7 +312,7 @@ Done ConfigModel::save_settings(const Snapshot& now, const SettingsFields& field
         try {
             changes["port"] = port.empty() ? json(nullptr) : json(port_setting(port));
         } catch (const std::invalid_argument& ex) {
-            return refused(ex.what());
+            return refused(util::message_for_people(ex));
         }
     }
     if (fields.discovery != before.discovery) {
@@ -346,7 +346,7 @@ Done ConfigModel::save_settings(const Snapshot& now, const SettingsFields& field
                         ? "Saved."
                         : "Saved. Some take effect when the server next starts.");
     } catch (const std::runtime_error& ex) {
-        return refused(ex.what());
+        return refused(util::message_for_people(ex));
     }
 }
 
@@ -384,7 +384,7 @@ Form ConfigModel::admin_form(std::string title, std::string intro, std::string g
         try {
             return done_by(request(answers), said);
         } catch (const std::invalid_argument& ex) {
-            return refused(ex.what());
+            return refused(util::message_for_people(ex));
         }
     };
     return form;

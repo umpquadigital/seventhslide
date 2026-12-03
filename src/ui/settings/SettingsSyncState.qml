@@ -52,10 +52,23 @@ QtObject {
     /// The admin can remove the picked computer, or withdraw the picked invite.
     readonly property bool canRemoveSelected: state.canAdmin && state.canEditSelected
 
+    /// What each field on the page shows as set.
+    readonly property string nameText: state.available ? state.sync.computerName : ""
+    readonly property string portText: state.available && state.sync.chosenPort > 0 ? String(state.sync.chosenPort) : ""
+    readonly property string addressesText: state.available ? state.sync.reachAddresses.join(", ") : ""
+    readonly property string uploadCapText: state.available ? state.sync.uploadCap : ""
+
+    /// The error the dialog shows now.
+    property string shownError: ""
+    /// The field last refused, and why.
+    property string refusedField: ""
+    property string refusedWhy: ""
+
     /// The action waiting for the admin password, and what it needs.
     property string pending: ""
     property var pendingArgs: ({})
 
+    /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
     /// Ask for the admin password: ``title`` says for what.
     signal passwordAsked(string title)
@@ -82,51 +95,55 @@ QtObject {
         state.selectedKey = ""
     }
 
-    function report(err) {
-        if (err.length)
-            state.reported(err)
+    /// ``field`` was entered or left with ``typed``: set by ``set``, unless it
+    /// is ``stored`` already. One only passed through clears no other error,
+    /// but put back as it was clears its own.
+    function setField(field, typed, stored, set) {
+        const refused = state.refusedField === field && state.refusedWhy === state.shownError
+        if (!state.available || (typed === stored && !refused))
+            return
+        const err = set(typed)
+        state.refusedField = err.length ? field : ""
+        state.refusedWhy = err
+        state.reported(err)
     }
 
     function setName(name) {
-        if (state.available)
-            state.report(state.sync.setComputerName(name))
+        state.setField("name", name, state.nameText, v => state.sync.setComputerName(v))
     }
 
     function setPicture(glyph, colour) {
         if (state.available)
-            state.report(state.sync.setComputerPicture(glyph, colour))
+            state.reported(state.sync.setComputerPicture(glyph, colour))
     }
 
     function askPictureFile() { state.pictureFileAsked() }
 
     function setPictureFile(url) {
         if (state.available)
-            state.report(state.sync.setComputerPictureFile(url))
+            state.reported(state.sync.setComputerPictureFile(url))
     }
 
     function setPause(pause) {
         if (state.available)
-            state.report(state.sync.setPauseDuringServices(pause))
+            state.reported(state.sync.setPauseDuringServices(pause))
     }
 
     function setReachAddresses(addresses) {
-        if (state.available)
-            state.report(state.sync.setReachAddresses(addresses))
+        state.setField("addresses", addresses, state.addressesText, v => state.sync.setReachAddresses(v))
     }
 
     function setChosenPort(port) {
-        if (state.available)
-            state.report(state.sync.setChosenPort(port))
+        state.setField("port", port, state.portText, v => state.sync.setChosenPort(v))
     }
 
     function setShareAddress(share) {
         if (state.available)
-            state.report(state.sync.setShareAddress(share))
+            state.reported(state.sync.setShareAddress(share))
     }
 
     function setUploadCap(megabits) {
-        if (state.available)
-            state.report(state.sync.setUploadCap(megabits))
+        state.setField("uploadCap", megabits, state.uploadCapText, v => state.sync.setUploadCap(v))
     }
 
     function editSelected() {
@@ -168,11 +185,8 @@ QtObject {
         const err = same ? ""
                   : row.invite ? state.sync.setInviteAddresses(row.invite, addresses)
                   : state.sync.setComputerAddresses(row.machine, addresses)
-        if (err.length) {
-            state.reported(err)
-            return
-        }
-        if (row.invite || !state.canAdmin)
+        state.reported(err)
+        if (err.length || row.invite || !state.canAdmin)
             return
         const viewer = role === "viewer"
         if (role !== row.role || (viewer && holds !== !!row.holdsAdminKey)) {
@@ -184,7 +198,7 @@ QtObject {
 
     function setAutomatic(automatically) {
         if (state.available)
-            state.report(state.sync.setSyncAutomatically(automatically))
+            state.reported(state.sync.setSyncAutomatically(automatically))
     }
 
     /// Ask the password, then do ``action`` with ``args``.
@@ -211,7 +225,7 @@ QtObject {
             state.selectedKey = ""
         state.pending = ""
         state.pendingArgs = ({})
-        state.report(err)
+        state.reported(err)
     }
 
     /// From the new-password card: ``first`` is the current password or the
@@ -219,7 +233,7 @@ QtObject {
     function submitNewPassword(mode, first, fresh) {
         const err = mode === "online" ? state.sync.putOnline(fresh)
                   : state.sync.admin.changePassword(first, fresh, mode === "recover")
-        state.report(err)
+        state.reported(err)
     }
 
     function passphraseProblem(text) {
@@ -257,8 +271,12 @@ QtObject {
                                 + "it out, withdraw too any invite it may hold.").arg(computer.name),
                            "remove")
     }
+    /// ``gigabytes`` as it was typed.
     function setLimit(gigabytes) {
-        state.withPassword("limit", { gigabytes: gigabytes }, qsTr("Size limit"))
+        const err = state.sync.admin.sizeLimitProblem(gigabytes)
+        state.reported(err)
+        if (!err.length)
+            state.withPassword("limit", { gigabytes: gigabytes }, qsTr("Size limit"))
     }
     function askStopSyncing() {
         state.confirmAsked(qsTr("Stop syncing"),
@@ -275,7 +293,7 @@ QtObject {
     /// it as it is here first, or none.
     function refresh(keepCopy) {
         if (state.available)
-            state.report(state.sync.refreshLibrary(state.session.libraries.activeId, keepCopy))
+            state.reported(state.sync.refreshLibrary(state.session.libraries.activeId, keepCopy))
     }
 
     /// A confirm was accepted.
@@ -285,7 +303,7 @@ QtObject {
         } else if (action === "withdraw") {
             state.withPassword("withdraw", state.pendingArgs, qsTr("Withdraw invite"))
         } else if (action === "stop") {
-            state.report(state.sync.stopSyncing(state.session.libraries.activeId))
+            state.reported(state.sync.stopSyncing(state.session.libraries.activeId))
         }
     }
 
@@ -295,7 +313,7 @@ QtObject {
         if (action === "refresh")
             return
         if (!result.ok) {
-            state.reported(result.error || qsTr("That could not be done."))
+            state.reported(result.error)
             return
         }
         switch (action) {

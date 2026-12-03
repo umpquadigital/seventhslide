@@ -33,7 +33,8 @@ private:
 
 /// What to show a person for ``ex``: an InternalError's ``for_people``; for
 /// a failure from a library (JSON, the file system, memory), a sentence of
-/// SeventhSlide's own; otherwise ``what()``. Log ``what()`` beside it.
+/// SeventhSlide's own; otherwise ``what()``. Never empty. Log ``what()`` beside
+/// it.
 [[nodiscard]] std::string message_for_people(const std::exception& ex);
 
 }  // namespace seventhslide::util

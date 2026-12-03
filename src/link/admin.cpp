@@ -1,8 +1,10 @@
 #include "seventhslide/link/admin.hpp"
 
 #include "seventhslide/sync/admin_key.hpp"
+#include "seventhslide/util/error_text.hpp"
 
 #include <QDateTime>
+#include <QLoggingCategory>
 
 #include <algorithm>
 #include <cctype>
@@ -11,6 +13,8 @@
 
 namespace seventhslide::link {
 namespace {
+
+Q_LOGGING_CATEGORY(lc_admin, "seventhslide.sync", QtInfoMsg)
 
 using nlohmann::json;
 
@@ -256,8 +260,11 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
             return {{"ok", true}, {"recovery_code", log.replace_recovery(unlock(log, request))}};
         }
         throw Refused("There is no admin action \"" + action + "\".");
+    } catch (const Refused& ex) {
+        return {{"ok", false}, {"error", util::message_for_people(ex)}};
     } catch (const std::exception& ex) {
-        return {{"ok", false}, {"error", ex.what()}};
+        qCWarning(lc_admin).noquote() << "Admin work was not done:" << ex.what();
+        return {{"ok", false}, {"error", util::message_for_people(ex)}};
     }
 }
 

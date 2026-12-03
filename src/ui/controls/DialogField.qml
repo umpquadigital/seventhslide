@@ -14,8 +14,8 @@ import SeventhSlide
 // text as it stands, for callers that save a name once rather than per key.
 //
 // ``password`` echoes dots once editing ends. ``echoMode: TextInput.Password``
-// keeps the dots while it is typed too, for a field the caret does not leave
-// (a prompt's one field). ``escapeClearsFocus`` (the song editor) makes Escape
+// keeps the dots while it is typed too, as an admin password's does.
+// ``escapeClearsFocus`` (the song editor) makes Escape
 // leave the field so the dialog shell receives the next key, where otherwise
 // Escape goes straight to the dialog. ``stepsKeys`` hands Up and Down to
 // ``stepped`` (-1, 1), for a field that steps through a list under it.
