@@ -136,10 +136,15 @@ struct PeerShared {
     /// another may begin on it.
     std::function<void(const std::string& library)> part_free;
     /// Something went into the store of ``library`` for a connection gone
-    /// since (what it held, stored as it closed): as ``Peer::stored``.
+    /// since (what it held, stored as it closed, or what it was writing then)
+    /// or no longer sharing it: as ``Peer::stored``.
     std::function<void(const std::string& library)> stored;
-    /// How many of those writes are under way: the link is busy meanwhile.
-    int storing_held = 0;
+    /// Part ``sha256`` of a snapshot of ``library`` was written to the store
+    /// by connection ``by`` (null once it is gone): no other needs it.
+    std::function<void(const Peer* by, const std::string& library, const std::string& sha256)> part_stored;
+    /// How many change files, indexes and parts are being written to the
+    /// store, their connection there or gone: the link is busy meanwhile.
+    int storing = 0;
     /// The media change files were stored without (held long enough, or as
     /// their connection closed), by library and path: any connection fetches
     /// it until it is here, as it would a file the library says is missing,

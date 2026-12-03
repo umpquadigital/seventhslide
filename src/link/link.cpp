@@ -28,19 +28,21 @@
 namespace seventhslide::link {
 namespace {
 
-Q_LOGGING_CATEGORY(lc_link_timers, "seventhslide.link", QtWarningMsg)
+Q_LOGGING_CATEGORY(lc_link_contained, "seventhslide.link", QtWarningMsg)
 
-/// ``work()``, on one of the link's timers: what throws there is said, and
-/// leaves no slot.
+/// ``work()``, on one of the link's timers or as a write ends: what throws
+/// there is said, after ``problem``, and leaves no slot.
 template <class Work>
-void on_timer(Work&& work)
+void contained(const char* problem, Work&& work)
 {
     try {
         std::forward<Work>(work)();
     } catch (const std::exception& ex) {
-        qCWarning(lc_link_timers).noquote() << "The link's connections could not be looked over:" << ex.what();
+        qCWarning(lc_link_contained).noquote() << problem << ex.what();
     }
 }
+
+constexpr auto k_not_looked_over = "The link's connections could not be looked over:";
 
 /// A file moved to another connection is not moved again for this long.
 constexpr auto k_moved_lately = std::chrono::minutes(1);
@@ -97,7 +99,16 @@ Link::Link(sync::Identity me, QObject* parent)
             peer->fetch_more(uid);
         }
     };
-    shared_.stored = [this](const std::string& uid) { stored(uid); };
+    shared_.stored = [this](const std::string& uid) {
+        contained("The other computers were not told of all that was stored:", [&] { stored(uid); });
+    };
+    shared_.part_stored = [this](const Peer* by, const std::string& uid, const std::string& sha256) {
+        for (auto* other : peers_) {
+            if (other != by) {
+                other->part_arrived(uid, sha256);
+            }
+        }
+    };
     // Other computers connect straight here. Left to Qt, listening asks for
     // the system's proxy settings, which on Windows can start WinHTTP's proxy
     // detection for nothing.
@@ -111,7 +122,7 @@ Link::Link(sync::Identity me, QObject* parent)
     });
     tell_coming_.setInterval(1000);
     connect(&tell_coming_, &QTimer::timeout, this, [this] {
-        on_timer([this] {
+        contained(k_not_looked_over, [this] {
             for (const auto& lib : libraries_) {
                 // Each is told what is on its way here from the others. What is
                 // coming only from it is not: told so, it would read the file as
@@ -141,7 +152,7 @@ Link::Link(sync::Identity me, QObject* parent)
         return better_for(asking, uid, file);
     };
     routes_.setInterval(1000);
-    connect(&routes_, &QTimer::timeout, this, [this] { on_timer([this] { rebalance(); }); });
+    connect(&routes_, &QTimer::timeout, this, [this] { contained(k_not_looked_over, [this] { rebalance(); }); });
     measured_.start();
     routes_.start();
     server_.arrived = [this](qintptr descriptor) {
@@ -363,13 +374,6 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
     connect(peer, &Peer::refused, this, &Link::refused);
     connect(peer, &Peer::progress, this, &Link::progress);
     connect(peer, &Peer::files_coming, this, &Link::files_coming);
-    connect(peer, &Peer::part_stored, this, [this, peer](const std::string& uid, const std::string& sha256) {
-        for (auto* other : peers_) {
-            if (other != peer) {
-                other->part_arrived(uid, sha256);
-            }
-        }
-    });
     connect(peer, &Peer::closed, this, [this, peer](const QString& why) {
         std::erase(peers_, peer);
         // Back by another connection, it is introduced to the others again.
@@ -397,9 +401,10 @@ void Link::stored(const std::string& uid)
     for (auto* each : peers_) {
         each->library_changed(uid);
     }
-    // The member list may name another of those connected now.
-    introduce(uid);
     emit store_changed(uid);
+    // The member list may name another of those connected now. Last: the list
+    // may be one that cannot be read for a moment.
+    introduce(uid);
 }
 
 void Link::keep_one(Peer* fresh)
@@ -448,7 +453,7 @@ void Link::wait_for_writes()
 
 bool Link::busy() const
 {
-    return !shared_.parts_at_work.empty() || shared_.storing_held > 0
+    return !shared_.parts_at_work.empty() || shared_.storing > 0
            || std::ranges::any_of(peers_, [](const Peer* p) { return p->busy(); });
 }
 

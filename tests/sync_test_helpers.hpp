@@ -27,6 +27,7 @@
 #include <filesystem>
 #include <iterator>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -187,10 +188,15 @@ public:
     std::atomic<int> change_reads = 0;
     std::atomic<int> listings = 0;
     std::atomic<int> part_writes = 0;
+    /// While set, it cannot be listed, as a folder that will not open.
+    std::atomic<bool> unlisted = false;
 
     std::vector<std::string> machines(sync::Numbered kind) override
     {
         ++listings;
+        if (unlisted) {
+            throw std::runtime_error("The folder could not be read");
+        }
         return folder_.machines(kind);
     }
     std::vector<std::int64_t> sequences(sync::Numbered kind, std::string_view machine) override
