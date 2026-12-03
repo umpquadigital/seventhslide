@@ -109,8 +109,10 @@ void Peer::part_came(const SyncedLibrary& lib, const std::string& sha256, std::s
         return;
     }
     emit files_coming(lib.uid);
+    // Reported through what outlasts this connection, as ``store_file``'s.
+    ++shared_.storing;
     run_off_thread(
-        this, shared_.files,
+        &shared_.context, shared_.files,
         [store = lib.store, sha256, text = std::move(text)] {
             PartCheck out;
             try {
@@ -127,8 +129,15 @@ void Peer::part_came(const SyncedLibrary& lib, const std::string& sha256, std::s
             }
             return out;
         },
-        [this, uid = lib.uid, sha256](const PartCheck& checked) {
-            contained([&] { part_checked(uid, sha256, checked); });
+        [this, here = QPointer(this), shared = &shared_, uid = lib.uid, sha256](const PartCheck& checked) {
+            --shared->storing;
+            // The other connections need it no more.
+            if (checked.problem.empty() && shared->part_stored) {
+                shared->part_stored(here, uid, sha256);
+            }
+            if (here) {
+                contained([&] { part_checked(uid, sha256, checked); });
+            }
         });
 }
 
@@ -144,7 +153,6 @@ void Peer::part_checked(const std::string& uid, const std::string& sha256, const
     }
     files_heard_.restart();
     if (checked.problem.empty()) {
-        emit part_stored(uid, sha256);  // the other connections need it no more
         part_arrived(uid, sha256);
         got(uid, name, Got::Stored);
         return;

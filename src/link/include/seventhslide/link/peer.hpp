@@ -366,8 +366,6 @@ signals:
     /// store, came, or a file that came was checked (reading waits on that):
     /// more of the library is on its way.
     void files_coming(const std::string& library);
-    /// Part ``sha256`` of a snapshot of ``library`` was written to the store.
-    void part_stored(const std::string& library, const std::string& sha256);
     /// ``bytes`` of ``path`` have arrived so far.
     void media_progress(const std::string& library, const std::string& path, std::int64_t bytes);
     void became_ready();
@@ -577,14 +575,15 @@ private:
     void file_checked(const Arrived& file, FileCheck checked);
     /// Write a change file to the store, its media here (or not to be
     /// waited for), or, ``snapshot``, a snapshot's index, its parts here: each
-    /// is kept once more first, and one gone is fetched again.
+    /// is kept once more first, and one gone is fetched again. What is written
+    /// is told of though this connection closes first.
     void store_file(const SyncedLibrary& lib, bool snapshot, const std::string& machine, std::int64_t number,
                     std::shared_ptr<const std::string> text);
     /// Store each snapshot of ``uid`` that waits for no more parts, and let
     /// go of any no newer than one in the store.
     void settle_waiting(const std::string& uid);
     /// Part ``sha256`` of a snapshot came, whole: checked and written off
-    /// this thread.
+    /// this thread, and told of though this connection closes first.
     void part_came(const SyncedLibrary& lib, const std::string& sha256, std::string text);
     void part_checked(const std::string& uid, const std::string& sha256, const PartCheck& checked);
     /// Whether part ``sha256`` of ``uid``, ``size`` bytes, is of the size

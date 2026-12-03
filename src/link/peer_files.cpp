@@ -298,8 +298,13 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
     const auto uid = lib.uid;
     const auto name = item(snapshot ? StoreFile::Snapshot : StoreFile::Change, machine, number);
     state_[uid].storing.insert(name);
+    // Still fetched, until written, whether or not this connection lasts that
+    // long: claimed by, and reported through, what outlasts it.
+    fetches_.release(uid, name, this);
+    fetches_.claim(uid, name, &shared_.context);
+    ++shared_.storing;
     run_off_thread(
-        this, shared_.files,
+        &shared_.context, shared_.files,
         [store = lib.store, vouches = lib.vouches, snapshot, machine, number, text] {
             StoreOutcome out;
             try {
@@ -333,25 +338,39 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
             }
             return out;
         },
-        [this, uid, name, machine, number, text](const StoreOutcome& out) {
-            contained([&] {
-                if (const auto it = state_.find(uid); it != state_.end()) {
-                    it->second.storing.erase(name);
+        [this, here = QPointer(this), shared = &shared_, uid, name, machine, number, text](const StoreOutcome& out) {
+            --shared->storing;
+            shared->fetches.release(uid, name, &shared->context);
+            // This connection is gone, or shares the library no more.
+            if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
+                if (out.gone.empty() && out.problem.empty() && shared->stored) {
+                    shared->stored(uid);
                 }
+                // One not written is for another to fetch.
+                if (shared->part_free) {
+                    shared->part_free(uid);
+                }
+                return;
+            }
+            contained([&] {
+                auto& st = state_[uid];
+                st.storing.erase(name);
                 // A part gone: fetched again, and the index waits for it as
                 // before.
-                if (!out.gone.empty() && !closed_ && !halted() && library(uid) != nullptr && allowed_.contains(uid)) {
-                    state_[uid].waiting.push_back({machine, number, text, out.gone});
+                if (!out.gone.empty() && !halted()) {
+                    fetches_.claim(uid, name, this);
+                    st.waiting.push_back({machine, number, text, out.gone});
                     want_media(uid);
                     return;
                 }
-                fetches_.release(uid, name, this);
-                if (!out.gone.empty()) {
-                    emit let_go(uid);
-                } else if (!out.problem.empty()) {
+                if (!out.problem.empty()) {
                     emit refused(QString::fromStdString(out.problem));
-                } else if (library(uid) != nullptr) {
+                } else if (out.gone.empty()) {
                     store_changed(uid);
+                }
+                // Not written, and not asked for again here while halted.
+                if (!out.gone.empty() || (!out.problem.empty() && halted())) {
+                    emit let_go(uid);
                 }
                 tell_stored();
                 // What waited for it (its writer, a file it vouches for) may
@@ -436,7 +455,7 @@ void Peer::store_held()
         }
         // Written as ``store_file`` writes, but reported through what lasts
         // longer than this connection: it is gone before the write is done.
-        ++shared_.storing_held;
+        ++shared_.storing;
         run_off_thread(
             &shared_.context, shared_.files,
             [store = lib->store, vouches = lib->vouches, held = std::exchange(st.pending, {})] {
@@ -456,7 +475,7 @@ void Peer::store_held()
                 return any;
             },
             [shared = &shared_, library = uid, names = std::move(names)](bool any) {
-                --shared->storing_held;
+                --shared->storing;
                 for (const auto& name : names) {
                     shared->fetches.release(library, name, &shared->context);
                 }

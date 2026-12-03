@@ -3196,6 +3196,188 @@ TEST_CASE("A connection that closes stores what it held, and later edits are tak
     CHECK(laptop.file("videos/cd34.mp4") == video);
 }
 
+TEST_CASE("A change file being written as its connection closes is told of once written", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    std::unique_ptr<HeldThread> writing;
+    // The change file was let in, its media to come: what is written from
+    // now on waits.
+    QObject::connect(&laptop.link, &Link::files_coming, [&](const std::string&) {
+        if (!writing) {
+            writing = std::make_unique<HeldThread>(laptop.link.shared().files);
+        }
+    });
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                 church.key(), church.port());
+    REQUIRE(wait_until([&] {
+        return writing && laptop.has_file("images/ab12.png") && laptop.has_file("videos/cd34.mp4")
+               && laptop.has_file("audio/ef56.mp3") && laptop.link.shared().storing == 1;
+    }));
+    const auto stored = [&] { return laptop.store.sequences(Numbered::Changes, "church"); };
+    const auto fetched = [&] { return laptop.link.shared().fetches.claimed(church.uid, "change/church/1"); };
+    CHECK(stored().empty());
+    CHECK(fetched());
+
+    REQUIRE(laptop.link.peers().size() == 1);
+    const QPointer peer = laptop.link.peers().front();
+    int told = 0;
+    QObject::connect(&laptop.link, &Link::store_changed, [&](const std::string& uid) {
+        CHECK(uid == church.uid);
+        ++told;
+    });
+    peer->close("the church PC was switched off");
+    REQUIRE(wait_until([&] { return peer.isNull(); }));
+    // Still being fetched: no other connection is to ask for it meanwhile.
+    CHECK(fetched());
+    CHECK(laptop.link.busy());
+    CHECK(told == 0);
+
+    writing->release();
+    laptop.link.wait_for_writes();
+    CHECK(stored() == std::vector<std::int64_t>{1});
+    REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
+    CHECK(told == 1);
+    CHECK_FALSE(fetched());
+    laptop.engine.join(church.uid);
+    CHECK(laptop.sync().files_applied == 1);
+    CHECK(laptop.refused.empty());
+}
+
+TEST_CASE("A change file that cannot be written while its connection is paused is let go of", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    std::unique_ptr<HeldThread> writing;
+    QObject::connect(&laptop.link, &Link::files_coming, [&](const std::string&) {
+        if (!writing) {
+            writing = std::make_unique<HeldThread>(laptop.link.shared().files);
+        }
+    });
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                 church.key(), church.port());
+    REQUIRE(wait_until([&] {
+        return writing && laptop.has_file("images/ab12.png") && laptop.has_file("videos/cd34.mp4")
+               && laptop.has_file("audio/ef56.mp3") && laptop.link.shared().storing == 1;
+    }));
+    church.link.set_paused(true);
+    REQUIRE(laptop.link.peers().size() == 1);
+    REQUIRE(wait_until([&] { return laptop.link.peers().front()->paused_there(); }));
+    int let_go = 0;
+    QObject::connect(&laptop.link, &Link::not_there, [&](const std::string&) { ++let_go; });
+    // There already: it is not written again.
+    laptop.store.write(Numbered::Changes, "church", 1, church.store.read(Numbered::Changes, "church", 1));
+    writing->release();
+    REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
+    CHECK(laptop.refused.size() == 1);
+    CHECK(let_go == 1);
+    CHECK_FALSE(laptop.link.shared().fetches.claimed(church.uid, "change/church/1"));
+}
+
+TEST_CASE("What is stored for a connection gone is told of though the member list cannot be read", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    const auto store = std::make_shared<seventhslide::test::CountingStore>(church.root.path / "sync");
+    church.link.add_library({church.uid, church.me.machine, store, church.media, church.pieces, {}, {}, {}});
+    // Two that ask to be introduced: the list is read to introduce them.
+    RawPeer office("office");
+    RawPeer pew("pew");
+    for (auto* raw : {&office, &pew}) {
+        REQUIRE(raw->connect_to(church.port()));
+        raw->hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
+        raw->send({{"type", "introduce"}, {"library", church.uid}, {"port", 8766}});
+    }
+    REQUIRE(wait_until([&] {
+        return std::ranges::count_if(church.link.peers(), [&](const seventhslide::link::Peer* p) {
+                   return p->ready() && p->asks_introductions(church.uid).has_value();
+               }) == 2;
+    }));
+    int told = 0;
+    QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) { ++told; });
+    const LoggedWarnings warnings;
+    store->unlisted = true;
+    CHECK_NOTHROW(church.link.shared().stored(church.uid));
+    CHECK(told == 1);
+    INFO(warnings.all());
+    CHECK(warnings.count({"not told of all that was stored", "could not be read"}) == 1);
+}
+
+TEST_CASE("A snapshot's index being written as its connection closes is told of once written", "[link]")
+{
+    SnapshotToPass s;
+    for (const auto& part : s.parts) {
+        s.laptop.store.write_part(part.sha256, s.church.store.read_part(part.sha256));
+    }
+    std::unique_ptr<HeldThread> writing;
+    QObject::connect(&s.laptop.link, &Link::files_coming, [&](const std::string&) {
+        if (!writing) {
+            writing = std::make_unique<HeldThread>(s.laptop.link.shared().files);
+        }
+    });
+    RawPeer raw("office");
+    s.offer(raw);
+    REQUIRE(wait_until([&] { return s.laptop.link.shared().storing == 1; }));
+    REQUIRE(s.laptop.link.peers().size() == 1);
+    const QPointer peer = s.laptop.link.peers().front();
+    int told = 0;
+    QObject::connect(&s.laptop.link, &Link::store_changed, [&](const std::string&) { ++told; });
+    raw.socket.abort();
+    REQUIRE(wait_until([&] { return peer.isNull(); }));
+    CHECK(s.laptop.link.busy());
+    CHECK_FALSE(s.stored());
+
+    writing->release();
+    REQUIRE(wait_until([&] { return !s.laptop.link.busy(); }));
+    CHECK(s.stored());
+    CHECK(told == 1);
+}
+
+TEST_CASE("A snapshot's part being written as its connection closes is waited for by no other", "[link]")
+{
+    SnapshotToPass s;
+    const auto second = s.second_snapshot();
+    const auto second_index = s.church.store.read_snapshot(second);
+    const auto second_parts = seventhslide::test::read_index(s.church.store, second).parts;
+    RawPeer office("office");
+    s.offer(office);
+    REQUIRE(wait_until([&] {
+        office.read();
+        return !parts_wanted(office).empty();
+    }));
+    const auto asked = parts_wanted(office);
+    const auto both = std::ranges::find_if(asked, [&](const std::string& sha256) {
+        return std::ranges::find(second_parts, sha256, &seventhslide::sync::SnapshotPartRef::sha256)
+               != second_parts.end();
+    });
+    REQUIRE(both != asked.end());
+    RawPeer pew("pew");
+    s.offer(pew, second, second_index);
+    // It waits for its parts, the one both hold among them.
+    REQUIRE(wait_until([&] {
+        pew.read();
+        return !parts_wanted(pew).empty();
+    }));
+    REQUIRE(s.laptop.link.peers().size() == 2);
+    const QPointer peer = s.laptop.link.peers().front();
+
+    HeldThread writing(s.laptop.link.shared().files);
+    send_part(office, s.church.uid, *both, s.church.store.read_part(*both));
+    REQUIRE(wait_until([&] { return s.laptop.link.shared().storing == 1; }));
+    office.socket.abort();
+    REQUIRE(wait_until([&] { return peer.isNull(); }));
+    CHECK(s.laptop.link.busy());
+    writing.release();
+
+    // Never sent by the other, whose snapshot comes whole all the same.
+    std::set<std::string> sent{*both};
+    s.send_parts_asked(pew, sent, [&] { return s.stored(second); });
+    CHECK(s.stored(second));
+    CHECK(s.laptop.refused.empty());
+}
+
 TEST_CASE("What a file was stored without is still to come, until it is here or no one has it",
           "[link]")
 {
