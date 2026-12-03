@@ -6,7 +6,9 @@
 
 #include "export_controller.hpp"
 #include "media_controller.hpp"
+#include "open_library.hpp"
 
+#include <seventhslide/db/database.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
@@ -563,6 +565,42 @@ TEST_CASE("Export media files under their titles, a folder as a folder", "[expor
     for (const auto& entry : fs::recursive_directory_iterator(out.path)) {
         CHECK(entry.path().filename().string().front() != '.');
     }
+}
+
+TEST_CASE("Export of media folders that hold each other takes each once", "[export][app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir library;
+    const seventhslide::test::TempDir out;
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    fs::create_directories(library.path / "videos");
+    std::ofstream(library.path / "videos" / "c3d4.mp4") << "clip bytes";
+    std::ofstream(library.path / "videos" / "e5f6.mp4") << "deep bytes";
+    facade.set_media_root(library.path);
+
+    using seventhslide::db::MediaKind;
+    auto* media = facade.media_repo();
+    media->upsert_file(MediaKind::Video, "c3d4.mp4", "Walk in.mp4");
+    media->upsert_file(MediaKind::Video, "e5f6.mp4", "Deep.mp4");
+    const auto folder = media->folders(MediaKind::Video).create("Clips");
+    const auto inner = media->folders(MediaKind::Video).create("Inner", folder);
+    (void)media->add_folder_item(MediaKind::Video, folder, "c3d4.mp4");
+    (void)media->add_folder_item(MediaKind::Video, inner, "e5f6.mp4");
+    // As two computers' moves, each sound alone, leave them.
+    facade.open_library().database()->exec("UPDATE video_folders SET parent_id = " + std::to_string(inner)
+                                            + " WHERE id = " + std::to_string(folder));
+
+    auto& exporter = *facade.exporter();
+    const auto result = wait_for_export(
+        exporter, exporter.exportMediaFiles(MediaKindQml::Video, {},
+                                            QVariantList{QVariant::fromValue<qint64>(folder)}, url_of(out.path)));
+    INFO(result.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
+    REQUIRE(result.value(QStringLiteral("ok")).toBool());
+    CHECK(result.value(QStringLiteral("count")).toInt() == 2);
+    CHECK(read_file(out.path / "Clips" / "Walk in.mp4") == "clip bytes");
+    CHECK(read_file(out.path / "Clips" / "Inner" / "Deep.mp4") == "deep bytes");
+    CHECK_FALSE(fs::exists(out.path / "Clips" / "Inner" / "Clips"));
 }
 
 TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[export][app]")
