@@ -17,6 +17,7 @@
 #include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -24,6 +25,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::sync {
 
@@ -93,7 +95,7 @@ void SyncEngine::apply_incoming(SyncResult& result)
         unowned_.clear();
         db::Transaction tx(db_);
         find_deleted_here();
-        retry_held();
+        (void)retry_held();
         tx.commit();
         remove_unowned();
     }
@@ -268,30 +270,56 @@ void SyncEngine::apply_file(const ChangeFile& file)
             origin.kept.insert(key);
         }
     }
-    for (const auto& change : file.changes) {
-        if (change.deleted && kept.contains({change.table, change.key})) {
-            keep(change, origin);
-            continue;
-        }
+    const auto apply = [&](const Change& change) {
         if (!apply_change(change, origin)) {
             json waiting = change_to_json(change);
             waiting["counter"] = file.counter;
             waiting["computer"] = file.computer;
             book_.hold({change.table, change.key, file.machine, file.sequence, std::move(waiting)});
         }
+    };
+    // What is deleted goes last, what belongs to it or points at it first:
+    // what the file moved out of it, or pointed elsewhere, is not deleted or
+    // cut off with it here, nor what goes with it taken for changed here.
+    std::vector<const Change*> deletes;
+    for (const auto& change : file.changes) {
+        if (change.deleted) {
+            deletes.push_back(&change);
+        } else {
+            apply(change);
+        }
     }
-    // A record pointing at one later in the same file (a new folder's new
-    // parent) gets through now.
-    if (!arrived_.empty()) {
-        retry_held(std::exchange(arrived_, {}));
+    // One of this file's pointing at one later in it (a new folder's new
+    // parent) gets through now, before what it left is deleted; what others
+    // sent only after: it may name one this file deletes, not knowing, and
+    // waits for that to come back.
+    auto arrived = std::exchange(arrived_, {});
+    if (!arrived.empty()) {
+        arrived = retry_held(std::move(arrived), &origin);
+    }
+    std::ranges::stable_sort(deletes, std::greater{}, [](const Change* c) { return table_rank(c->table); });
+    for (const auto* change : deletes) {
+        if (kept.contains({change->table, change->key})) {
+            keep(*change, origin);
+        } else {
+            apply(*change);
+        }
+    }
+    if (!arrived.empty()) {
+        (void)retry_held(std::move(arrived));
     }
 }
 
-void SyncEngine::retry_held(std::optional<std::set<std::string>> arrived)
+std::set<std::string> SyncEngine::retry_held(std::optional<std::set<std::string>> arrived, const Origin* file)
 {
     for (bool progress = true; progress;) {
         progress = false;
         auto held = book_.held();
+        if (file != nullptr) {
+            std::erase_if(held, [&](const db::HeldChange& h) {
+                return h.machine != file->version.machine || h.sequence != file->sequence;
+            });
+        }
         if (arrived) {
             std::erase_if(held, [&](const db::HeldChange& h) {
                 const auto names = db::names_in(h.table, h.key, h.change.value("document", json()));
@@ -341,6 +369,7 @@ void SyncEngine::retry_held(std::optional<std::set<std::string>> arrived)
         }
         arrived_.clear();
     }
+    return arrived.value_or(std::set<std::string>{});
 }
 
 }  // namespace seventhslide::sync

@@ -9,12 +9,17 @@
 //     file only once every file it was made on top of (its ``seen``) is
 //     applied, so a change never arrives before one it builds on. A file is
 //     applied in one transaction, with the record of having applied it.
+//     Its deletes are applied last, what belongs to what is deleted before
+//     it: what the file moved out of it stays.
 //   - **Sending.** Each record marked in the outbox is compared with its
 //     shared copy (``sync_bookkeeping.hpp``); the fields that differ are the
 //     change. They go in change files of at most ``k_change_file_bytes``
-//     each, or of one record alone, written to the store (and to the disk)
-//     before the bookkeeping is committed: if a write fails nothing is lost,
-//     and the changes go in the next file. A record too large to sync
+//     each, or of one record alone, the deletes after everything else,
+//     written to the store (and to the disk) before the bookkeeping is
+//     committed: if a write fails nothing is lost, and the changes go in the
+//     next file. A record deleted while they go stays marked, and goes in the
+//     next sync, after what was moved out of it (an output goes in this one:
+//     the outputs are marked together). A record too large to sync
 //     (``db::k_largest_record``, or a change that would make a file past
 //     ``k_largest_store_file``) stays here, marked, as media over the size
 //     limit does (below), and is reported (``SyncResult::too_large``). So
@@ -521,9 +526,10 @@ private:
     /// Try the held changes again until none more can be applied: every one,
     /// or with ``arrived`` only those naming a record in it (``db::names_in``),
     /// as a held change waits for a record that is not here. What comes
-    /// meanwhile joins ``arrived``. One that throws stays held, and is said
-    /// (``not_applied``).
-    void retry_held(std::optional<std::set<std::string>> arrived = std::nullopt);
+    /// meanwhile joins ``arrived``, returned. One that throws stays held, and
+    /// is said (``not_applied``). With ``file``, only what came in that file.
+    std::set<std::string> retry_held(std::optional<std::set<std::string>> arrived = std::nullopt,
+                                     const Origin* file = nullptr);
     /// Say ``what`` was not applied, once in a sync.
     void not_applied(NotApplied what);
     void send_changes(SyncResult& result);

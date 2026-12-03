@@ -44,6 +44,20 @@ void add_once(std::vector<T>& list, T item)
     }
 }
 
+/// The delete of ``record``, shared as ``shared``, with what points at it.
+Change deletion(const std::pair<std::string, std::string>& record, const db::SharedCopy& shared,
+                const std::map<std::pair<std::string, std::string>, std::vector<Referrer>>& referrers)
+{
+    Change change{record.first, record.second, true, {}, json(), {}};
+    for (const auto& [field, by] : shared.versions) {
+        change.base.emplace(field, by);
+    }
+    if (const auto it = referrers.find(record); it != referrers.end()) {
+        change.referrers = it->second;
+    }
+    return change;
+}
+
 /// The media file ``path`` as it is in ``media``: its size, and its root
 /// from its pieces' hashes (kept in ``pieces``, for the link to send it by);
 /// nullopt when it is not there.
@@ -194,32 +208,50 @@ void SyncEngine::send_changes(SyncResult& result)
     // recorded, in a transaction of its own: the window's edits wait for
     // that short write alone. A record edited after it was read is left
     // marked, and goes in a later file.
+    // The records deleted here go last, after what was moved out of them or
+    // pointed elsewhere, what belongs to them first, as a file is applied
+    // (``apply_file``). Where they do not all fit in what is left of a file
+    // they start the next: the deletes of one file stay or go together.
     std::vector<db::MarkedRecord> marks;
     std::vector<RecordName> records;
     std::map<RecordName, std::vector<Referrer>> referrers;
+    std::set<RecordName> deleted;
+    std::size_t deletes_size = 0;  // theirs, as they will be written
     {
         db::ReadTransaction read(db_);
         marks = db::marked_records(db_);
         records = marked_now();
+        const auto gone = std::ranges::stable_partition(records, [&](const RecordName& record) {
+            return db::record_exists(db_, record.first, record.second);
+        });
+        std::ranges::reverse(gone);
+        deleted.insert(gone.begin(), gone.end());
         // What points at each record deleted here, as the others last had
-        // it: taken before any file of this send updates a shared copy.
-        std::vector<RecordName> deleted;
+        // it: taken before any file of this send updates a shared copy. Where
+        // one it lists goes in an earlier file than the delete, its copies
+        // there are newer than this says: nothing for one that named it by
+        // uid, which names it no longer (read here after the delete), while
+        // one still naming a file by its name keeps the file there, as used.
+        std::map<RecordName, db::SharedCopy> shared_deleted;
         std::set<std::string> deleted_names;
-        for (const auto& [table, key] : records) {
-            if (!named_by_others(table) || db::record_exists(db_, table, key)) {
-                continue;
-            }
-            if (const auto shared = book_.shared(table, key); shared && shared->document) {
-                deleted.emplace_back(table, key);
-                deleted_names.insert(key);
+        for (const auto& [table, key] : gone) {
+            if (auto shared = book_.shared(table, key); shared && shared->document) {
+                if (named_by_others(table)) {
+                    deleted_names.insert(key);
+                }
+                shared->document.reset();  // not kept for every record deleted
+                shared_deleted.emplace(RecordName{table, key}, std::move(*shared));
             }
         }
         auto named = book_.mentioning(deleted_names);
-        for (const auto& record : deleted) {
-            auto& list = referrers[record];
-            for (const auto& [t, k] : named[record.second]) {
-                list.push_back({t, k, book_.shared(t, k)->versions});
+        for (const auto& [record, shared] : shared_deleted) {
+            if (named_by_others(record.first)) {
+                auto& list = referrers[record];
+                for (const auto& [t, k] : named[record.second]) {
+                    list.push_back({t, k, book_.shared(t, k)->versions});
+                }
             }
+            deletes_size += change_to_json(deletion(record, shared, referrers)).dump().size() + 1;
         }
     }
     const auto library = db::library_uid(db_);
@@ -281,6 +313,7 @@ void SyncEngine::send_changes(SyncResult& result)
     // file to itself.
     const auto signed_head = seal(json::object(), {{k_signed_as_computer, &key_}}).size() - 2;
     std::size_t next = 0;
+    bool deletes_begun = false;
     do {
         ChangeFile file;
         file.library = library;
@@ -329,6 +362,15 @@ void SyncEngine::send_changes(SyncResult& result)
                     }
                 };
                 const json shared_doc = live ? *shared->document : json();
+                if (!current && live && !deleted.contains(records[next]) && !db::marked_whole(table)) {
+                    continue;  // deleted since: stays marked, to go after the rest
+                }
+                if (!deletes_begun && deleted.contains(records[next])) {
+                    deletes_begun = true;
+                    if (!file.changes.empty() && size + deletes_size > k_change_file_bytes) {
+                        break;  // the next file's first
+                    }
+                }
                 Change change{table, key, !current, {}, json(), {}};
                 db::SharedCopy copy;
                 std::vector<db::MediaDigest> media;
@@ -347,12 +389,7 @@ void SyncEngine::send_changes(SyncResult& result)
                         take_read();
                         continue;
                     }
-                    for (const auto& [field, by] : shared->versions) {
-                        change.base.emplace(field, by);
-                    }
-                    if (const auto it = referrers.find({table, key}); it != referrers.end()) {
-                        change.referrers = it->second;
-                    }
+                    change = deletion(records[next], *shared, referrers);
                     copy = db::SharedCopy{std::nullopt, {{"", version}}, shared->id_here};
                 } else {
                     for (const auto& [field, value] : current_form->items()) {

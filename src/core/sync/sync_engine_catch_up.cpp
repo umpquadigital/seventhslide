@@ -566,12 +566,6 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
     for (const auto& [record, id] : plan.blank) {
         book_.set_shared(record.first, record.second, {std::nullopt, {}, id});
     }
-    // Those that go, what belongs to them first; then those that come.
-    std::ranges::sort(plan.deletes, std::greater{}, [](const auto& d) { return table_rank(d.first.first); });
-    for (const auto& [record, files] : plan.deletes) {
-        db::delete_record(db_, record.first, record.second);
-        unowned_.insert(unowned_.end(), files.begin(), files.end());
-    }
     book_.release_all();
     RecordWriter records(db_, book_, "This library could not catch up from its snapshot", true);
     for (auto& [at, todo] : plan.parts) {
@@ -612,6 +606,15 @@ bool SyncEngine::catch_up(const SnapshotName& name, SyncResult& result, std::opt
         }
     }
     records.finish();
+    // Those that go last, what belongs to them first: what came out of them
+    // is no longer deleted with them. A record of the snapshot naming one that
+    // goes, and that the snapshot neither holds nor says was deleted (no sound
+    // one does), is not refused: it is left naming none.
+    std::ranges::sort(plan.deletes, std::greater{}, [](const auto& d) { return table_rank(d.first.first); });
+    for (const auto& [record, files] : plan.deletes) {
+        db::delete_record(db_, record.first, record.second);
+        unowned_.insert(unowned_.end(), files.begin(), files.end());
+    }
     // From the snapshot on, as it holds them: the files after it, this
     // computer's own just sent among them, are applied next.
     for (const auto& [machine, n] : book_.applied()) {

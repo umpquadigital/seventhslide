@@ -10,6 +10,7 @@
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
@@ -61,6 +62,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <random>
 #include <ranges>
 #include <set>
 #include <stdexcept>
@@ -502,9 +504,12 @@ struct Shared {
     std::string recovery_code;
 
     /// ``laptop_on_disk``: the laptop's library is a file (``Computer``).
-    explicit Shared(bool laptop_on_disk = false) : laptop("laptop", "Laptop", laptop_on_disk)
+    /// ``fill``: what the library holds.
+    explicit Shared(bool laptop_on_disk = false,
+                    const std::function<void(Database&)>& fill = seventhslide::test::fill_library)
+        : laptop("laptop", "Laptop", laptop_on_disk)
     {
-        seventhslide::test::fill_library(church.db);
+        fill(church.db);
         // The files of the media fill_library registers.
         church.put_file("images/ab12.png", "lilies");
         church.put_file("videos/cd34.mp4", "welcome");
@@ -6004,4 +6009,845 @@ TEST_CASE("Joining from a snapshot with many entries of folders deleted costs ea
     CAPTURE(none, few);
     CHECK(few <= 4 * 1000);
     CHECK(prepared(20000) - none <= 20 * few);
+}
+
+// Moved out of what is deleted, or pointed elsewhere, before the delete.
+
+namespace {
+
+const std::string k_first_uid = "00000000000000000000000000000001";
+const std::string k_last_uid = "fffffffffffffffffffffffffffffff1";
+const std::string k_moved_uid = "88888888888888888888888888888888";
+
+std::int64_t id_by_uid(Computer& c, const std::string& table, const std::string& uid)
+{
+    return c.count("SELECT id FROM " + table + " WHERE uid = '" + uid + "'");
+}
+
+void add_image_folder(Computer& c, const std::string& uid, const std::string& parent = {})
+{
+    c.db.exec("INSERT INTO image_folders (name, uid, parent_id) VALUES ('" + uid.substr(0, 4) + "', '" + uid
+              + "', (SELECT id FROM image_folders WHERE uid = '" + parent + "'))");
+}
+
+/// A folder in folder ``parent`` at the church, with a picture, and a folder
+/// in it with one: everyone has them.
+void add_nested_folders(Shared& s, const std::string& parent)
+{
+    add_image_folder(s.church, parent);
+    add_image_folder(s.church, k_moved_uid, parent);
+    add_image_folder(s.church, "77777777777777777777777777777777", k_moved_uid);
+    s.church.db.exec("INSERT INTO image_folder_items (folder_id, filename) SELECT id, 'ab12.png' FROM image_folders "
+                     "WHERE uid IN ('" + k_moved_uid + "', '77777777777777777777777777777777')");
+    s.settle();
+}
+
+/// The moved folder is at ``c`` in folder ``in``, with what it held, and
+/// folder ``gone`` is not.
+void check_moved_whole(Computer& c, const std::string& in, const std::string& gone)
+{
+    CAPTURE(c.machine);
+    CHECK(c.text("SELECT coalesce((SELECT p.uid FROM image_folders f JOIN image_folders p ON p.id = f.parent_id "
+                 "WHERE f.uid = '" + k_moved_uid + "'), 'none')")
+          == (in.empty() ? "none" : in));
+    CHECK(c.count("SELECT COUNT(*) FROM image_folders WHERE uid = '77777777777777777777777777777777'") == 1);
+    CHECK(c.count("SELECT COUNT(*) FROM image_folder_items i JOIN image_folders f ON f.id = i.folder_id "
+                  "WHERE f.uid IN ('" + k_moved_uid + "', '77777777777777777777777777777777')")
+          == 2);
+    CHECK(c.count("SELECT COUNT(*) FROM image_folders WHERE uid = '" + gone + "'") == 0);
+}
+
+/// Move the folder at ``c`` into ``in`` (the top when empty), and delete
+/// ``from``.
+void move_out_and_delete(Computer& c, const std::string& from, const std::string& in)
+{
+    using seventhslide::db::MediaKind;
+    auto tree = seventhslide::db::MediaRepository(c.db).folders(MediaKind::Image);
+    REQUIRE(tree.move(id_by_uid(c, "image_folders", k_moved_uid),
+                      in.empty() ? std::nullopt : std::optional(id_by_uid(c, "image_folders", in))));
+    delete_media_folder(c, MediaKind::Image, id_by_uid(c, "image_folders", from));
+}
+
+/// The church sends, its file's changes by table and key, the deletes among
+/// them, when ``by_key``; as it sends them otherwise.
+void send(Shared& s, bool by_key)
+{
+    REQUIRE(s.church.engine.sync().changes_sent > 0);
+    if (by_key) {
+        const auto n = s.church.store.sequences(Numbered::Changes, "church").back();
+        auto file = s.church.change_file("church", n);
+        std::ranges::sort(file.changes, {}, [](const seventhslide::sync::Change& c) {
+            static const auto order = seventhslide::db::record_tables_in_order();
+            return std::pair(std::ranges::find(order, c.table) - order.begin(), c.key);
+        });
+        s.laptop.store.write(Numbered::Changes, "church", n, written(s.church.me, std::move(file)));
+    }
+    s.link.all();
+}
+
+/// Songs of about ``bytes`` bytes in all at ``c``.
+void add_lyrics(Computer& c, int bytes)
+{
+    c.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < " + std::to_string(bytes / 2000)
+              + ") INSERT INTO songs (title, lyrics) SELECT 'Hymn ' || i, printf('%.*c', 1800, 'x') FROM n");
+}
+
+}  // namespace
+
+TEST_CASE("A folder moved out of one deleted in the same send keeps its pictures and its folders", "[sync][moves]")
+{
+    Shared s;
+    const auto parent = GENERATE(k_first_uid, k_last_uid);
+    // Into a folder here before, one added in the same send (before and after
+    // the moved one by key), or the top.
+    const std::string added_before = "00000000000000000000000000000002";
+    const std::string added_after = "fffffffffffffffffffffffffffffff2";
+    const auto in = GENERATE_COPY(values<std::string>({added_before, added_after, ""}));
+    const bool by_key = GENERATE(false, true);
+    CAPTURE(parent, in, by_key);
+    add_nested_folders(s, parent);
+    if (!in.empty()) {
+        add_image_folder(s.church, in);
+    }
+    move_out_and_delete(s.church, parent, in);
+    send(s, by_key);
+    const auto result = s.sync(s.laptop);
+    CHECK(result.held.empty());
+    CHECK(result.changes_sent == 0);
+    s.sync(s.church);
+    for (auto* c : {&s.church, &s.laptop}) {
+        check_moved_whole(*c, in, parent);
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("A service item given another song keeps it when the old one is deleted in the same send", "[sync][moves]")
+{
+    Shared s;
+    s.church.db.exec("UPDATE service_items SET song_id = 2 WHERE song_id = 1");
+    REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(1));
+    s.sync(s.church);
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    s.sync(s.church);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CHECK(c->text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id") == "It Is Well");
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("A web page and a Freeform document moved out of a folder deleted in the same send stay where they went",
+          "[sync][moves]")
+{
+    Shared s;
+    seventhslide::db::WebPageRepository pages(s.church.db);
+    seventhslide::db::FreeformRepository freeform(s.church.db);
+    const auto screens = pages.folders().create("Announcements");
+    const auto talks = freeform.folders().create("Talks");
+    s.settle();
+    REQUIRE(pages.move_item(s.church.count("SELECT id FROM web_pages"), screens));
+    REQUIRE(pages.delete_folder_tree(id_of(s.church, "web_folders", "Screens")).empty());
+    REQUIRE(freeform.move_item(s.church.count("SELECT id FROM freeform_items"), talks));
+    REQUIRE(freeform.delete_folder_tree(id_of(s.church, "freeform_folders", "Sermons")).empty());
+    s.sync(s.church);
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    s.sync(s.church);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CHECK(c->text("SELECT f.name FROM web_pages p JOIN web_folders f ON f.id = p.folder_id") == "Announcements");
+        CHECK(c->text("SELECT f.name FROM freeform_items i JOIN freeform_folders f ON f.id = i.folder_id") == "Talks");
+        CHECK(c->count("SELECT COUNT(*) FROM freeform_items") == 1);  // no copy: no disagreement
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("A folder deleted with the documents, the pages or the folders in it goes with them", "[sync][moves]")
+{
+    Shared s;
+    seventhslide::db::WebPageRepository pages(s.church.db);
+    seventhslide::db::FreeformRepository freeform(s.church.db);
+    (void)pages.folders().create("Inner", id_of(s.church, "web_folders", "Screens"));
+    const auto inner = freeform.folders().create("Inner", id_of(s.church, "freeform_folders", "Sermons"));
+    REQUIRE(freeform.move_item(s.church.count("SELECT id FROM freeform_items"), inner));
+    s.settle();
+    REQUIRE(pages.delete_folder_tree(id_of(s.church, "web_folders", "Screens")).size() == 1);
+    REQUIRE(freeform.delete_folder_tree(id_of(s.church, "freeform_folders", "Sermons")).size() == 1);
+    send(s, GENERATE(false, true));
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    s.sync(s.church);
+    for (auto* c : {&s.church, &s.laptop}) {
+        for (const char* table : {"web_pages", "web_folders", "freeform_items", "freeform_folders"}) {
+            CAPTURE(c->machine, table);
+            CHECK(c->count("SELECT COUNT(*) FROM " + std::string(table)) == 0);
+        }
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("What is moved out of what is deleted goes first in a send of several files, and the deletes go together",
+          "[sync][moves]")
+{
+    using seventhslide::sync::Change;
+    Shared s;
+    add_songs(s.church, 1500);
+    add_nested_folders(s, k_first_uid);
+    const auto files = [&] { return s.church.store.sequences(Numbered::Changes, "church"); };
+    const auto sent_before = files().back();
+    // Some 3.6 MB of songs, the folder's move, and more deletes than fit in
+    // what is left of a file; or as many songs and few deletes.
+    const bool many = GENERATE(true, false);
+    CAPTURE(many);
+    add_lyrics(s.church, 3'200'000);
+    s.church.db.exec("UPDATE service_items SET song_id = 2 WHERE song_id = 1");
+    REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(1));
+    if (many) {
+        s.church.db.exec("DELETE FROM songs WHERE id > 1000 AND id <= 2500");
+    }
+    move_out_and_delete(s.church, k_first_uid, "");
+    s.sync(s.church);
+    const auto after = files();
+    const auto last = s.church.change_file("church", after.back());
+    const auto first = s.church.change_file("church", sent_before + 1);
+    CHECK(after.back() == sent_before + (many ? 2 : 1));
+    CHECK(std::ranges::none_of(many ? first.changes : std::vector<Change>{}, &Change::deleted));
+    CHECK(std::ranges::is_partitioned(last.changes, [](const Change& c) { return !c.deleted; }));
+    CHECK(std::ranges::all_of(many ? last.changes : std::vector<Change>{}, &Change::deleted));
+    CHECK(std::ranges::count_if(last.changes, &Change::deleted) == (many ? 1502 : 2));
+
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    s.sync(s.church);
+    check_moved_whole(s.laptop, "", k_first_uid);
+    CHECK(s.laptop.text("SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id") == "It Is Well");
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("A folder deleted while a send is under way goes in the next, after what was moved out of it",
+          "[sync][moves]")
+{
+    Shared s(true);
+    // Not for this: it names a song by an id none has, which one added may take.
+    s.church.db.exec("DELETE FROM style_profiles");
+    add_nested_folders(s, k_first_uid);
+    auto window = Database::open_file(s.laptop.db.path());
+    // The folder renamed, with songs enough that it goes in the second file;
+    // deleted as the first is written.
+    s.laptop.db.exec("UPDATE image_folders SET name = 'Old' WHERE uid = '" + k_first_uid + "'");
+    add_lyrics(s.laptop, 5'000'000);
+    s.laptop.store.on_write = [&](std::int64_t sequence) {
+        if (sequence == 1) {
+            window.exec("UPDATE image_folders SET parent_id = NULL WHERE uid = '" + k_moved_uid + "'");
+            window.exec("DELETE FROM image_folders WHERE uid = '" + k_first_uid + "'");
+        }
+    };
+    s.sync(s.laptop);
+    s.laptop.store.on_write = nullptr;
+    CHECK(s.sync(s.laptop).changes_sent == 2);  // the move and the delete
+    CHECK(s.sync(s.church).changes_sent == 0);
+    s.sync(s.laptop);
+    for (auto* c : {&s.church, &s.laptop}) {
+        check_moved_whole(*c, "", k_first_uid);
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("An item held for its service, coming back in a file that deletes the song it names, keeps naming the song",
+          "[sync][moves]")
+{
+    Shared s;
+    Computer office{"office", "Office"};
+    Computer annex{"annex", "Annex"};
+    for (auto* c : {&office, &annex}) {
+        s.add(*c);
+        c->engine.join(s.library);
+        s.sync(*c);
+    }
+    s.church.db.exec("INSERT INTO services (name) VALUES ('Vespers')");
+    for (int i = 0; i < 2; ++i) {
+        for (auto* c : s.link.computers) {
+            s.sync(*c);
+        }
+    }
+    // ``from``'s last change file reaches ``to``.
+    const auto hand = [&](Computer& from, Computer& to) {
+        const auto n = from.store.sequences(Numbered::Changes, from.machine).back();
+        to.store.write(Numbered::Changes, from.machine, n, from.store.read(Numbered::Changes, from.machine, n));
+    };
+    // The laptop deletes the service; the church renames it, keeps it, and
+    // deletes a song in the same send; the annex, hearing of neither, adds
+    // that song to it.
+    seventhslide::db::ServiceRepository laptop(s.laptop.db);
+    REQUIRE(laptop.delete_service(id_of(s.laptop, "services", "Vespers")));
+    s.laptop.engine.sync();
+    seventhslide::db::ServiceRepository annexed(annex.db);
+    REQUIRE(annexed.add_song_to_service(id_of(annex, "services", "Vespers"),
+                                        annex.count("SELECT id FROM songs WHERE title = 'It Is Well'")));
+    annex.engine.sync();
+    seventhslide::db::ServiceRepository(s.church.db).rename_service(id_of(s.church, "services", "Vespers"), "Evening");
+    REQUIRE(seventhslide::db::SongRepository(s.church.db).remove(2));
+    hand(s.laptop, s.church);
+    s.church.engine.sync();
+    REQUIRE(s.church.count("SELECT COUNT(*) FROM services WHERE name = 'Evening'") == 1);
+
+    // The office hears the laptop, the annex, then the church.
+    hand(s.laptop, office);
+    office.engine.sync();
+    hand(annex, office);
+    REQUIRE(office.engine.sync().held.size() == 1);
+    hand(s.church, office);
+    CHECK(office.engine.sync().changes_sent == 0);
+
+    s.link.all();
+    for (int i = 0; i < 3; ++i) {
+        for (auto* c : s.link.computers) {
+            s.sync(*c);
+        }
+    }
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        CHECK(c->text("SELECT coalesce((SELECT s.title FROM service_items i JOIN songs s ON s.id = i.song_id "
+                      "JOIN services v ON v.id = i.service_id WHERE v.name != 'Sabbath'), 'none')")
+              == "It Is Well");
+        seventhslide::test::check_same_records(s.church.db, c->db);
+    }
+}
+
+TEST_CASE("A send cut short between the edits and the deletes goes on where it was", "[sync][moves]")
+{
+    Shared s;
+    add_songs(s.church, 1500);
+    add_nested_folders(s, k_first_uid);
+    add_lyrics(s.church, 3'200'000);
+    s.church.db.exec("DELETE FROM songs WHERE id > 1000 AND id <= 2500");
+    move_out_and_delete(s.church, k_first_uid, "");
+    const auto before = s.church.store.sequences(Numbered::Changes, "church").back();
+    // The second of its two files, the deletes, cannot be written.
+    s.church.store.on_write = [&](std::int64_t sequence) {
+        if (sequence == before + 2) {
+            throw std::runtime_error("the disk is full");
+        }
+    };
+    CHECK_THROWS_WITH(s.church.engine.sync(), "the disk is full");
+    s.church.store.on_write = nullptr;
+    s.link.all();
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    check_moved_whole(s.laptop, "", "none");
+    CHECK(s.laptop.count("SELECT COUNT(*) FROM image_folders WHERE uid = '" + k_first_uid + "'") == 1);
+
+    // Started anew, it sends the rest.
+    SyncEngine engine(s.church.db, s.church.store, s.church.media, s.church.me);
+    CHECK(engine.sync().changes_sent == 1501);
+    s.link.all();
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    check_moved_whole(s.laptop, "", k_first_uid);
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("Deletes too many for one change file go in several, what belongs to a folder before it", "[sync][moves]")
+{
+    Shared s;
+    const auto screens = id_of(s.church, "web_folders", "Screens");
+    s.church.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10500) "
+                     "INSERT INTO web_pages (name, url, folder_id) SELECT 'Page ' || i, 'https://example.com', "
+                     + std::to_string(screens) + " FROM n");
+    s.settle();
+    const auto before = s.church.store.sequences(Numbered::Changes, "church").back();
+    REQUIRE(seventhslide::db::WebPageRepository(s.church.db).delete_folder_tree(screens).size() == 10501);
+    s.sync(s.church);
+    const auto files = s.church.store.sequences(Numbered::Changes, "church");
+    REQUIRE(files.back() > before + 1);
+    std::vector<std::string> tables;
+    for (auto n = before + 1; n <= files.back(); ++n) {
+        for (const auto& change : s.church.change_file("church", n).changes) {
+            CHECK(change.deleted);
+            tables.push_back(change.table);
+        }
+    }
+    CHECK(tables.size() == 10502);
+    CHECK(tables.back() == "web_folders");
+    CHECK(std::ranges::count(tables, "web_folders") == 1);
+
+    CHECK(s.sync(s.laptop).changes_sent == 0);
+    s.sync(s.church);
+    for (auto* c : {&s.church, &s.laptop}) {
+        CHECK(c->count("SELECT COUNT(*) FROM web_pages") == 0);
+        CHECK(c->count("SELECT COUNT(*) FROM web_folders") == 0);
+    }
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+}
+
+TEST_CASE("An output deleted while a send is under way goes in it, as the outputs go together", "[sync][moves]")
+{
+    Shared s(true);
+    auto window = Database::open_file(s.laptop.db.path());
+    seventhslide::db::ConfigRepository config(window);
+    auto outputs = config.load_outputs();
+    REQUIRE(outputs.size() == 2);
+    outputs.front().name = "Sanctuary";
+    config.save_outputs(outputs);
+    add_lyrics(s.laptop, 5'000'000);
+    s.laptop.store.on_write = [&](std::int64_t sequence) {
+        if (sequence == 1) {
+            outputs.pop_back();
+            config.save_outputs(outputs);
+        }
+    };
+    s.sync(s.laptop);
+    s.laptop.store.on_write = nullptr;
+    s.sync(s.laptop);
+    s.sync(s.church);
+    CHECK(seventhslide::db::record_keys(s.church.db, "outputs") == std::vector<std::string>{"main"});
+    CHECK(seventhslide::db::record_keys(s.laptop.db, "outputs") == std::vector<std::string>{"main"});
+    CHECK(seventhslide::db::marked_records(s.laptop.db).empty());
+}
+
+TEST_CASE("A folder moved out of one deleted since keeps its pictures and its folders through catching up",
+          "[sync][catchup][moves]")
+{
+    const auto parent = GENERATE(k_first_uid, k_last_uid);
+    const auto part_bytes = GENERATE(seventhslide::sync::k_snapshot_part_bytes, std::int64_t{64});
+    CAPTURE(parent, part_bytes);
+    Shared s;
+    add_nested_folders(s, parent);
+    const std::string in = "fffffffffffffffffffffffffffffff2";
+    const auto moved = [&] {
+        add_image_folder(s.church, in);
+        move_out_and_delete(s.church, parent, in);
+    };
+    away_while(s, moved, part_bytes);
+    const auto result = s.sync(s.laptop);
+    CHECK(result.caught_up);
+    CHECK(result.changes_sent == 0);
+    check_moved_whole(s.laptop, in, parent);
+    seventhslide::test::check_same_records(s.church.db, s.laptop.db);
+    CHECK(s.laptop.has_file("images/ab12.png"));
+}
+
+TEST_CASE("A folder moved out of one deleted since keeps its pictures and its folders in a library taken afresh",
+          "[sync][apart][moves]")
+{
+    Shared s;
+    add_nested_folders(s, k_first_uid);
+    s.link.computers = {&s.church};
+    add_song(s, s.church, "Church 0");
+    move_out_and_delete(s.church, k_first_uid, "");
+    s.sync(s.church);
+    snapshot_and_let_go(s, s.church);
+    s.link.computers = {&s.laptop};
+    add_song(s, s.laptop, "Laptop 0");
+    snapshot_and_let_go(s, s.laptop);
+    s.link.computers = {&s.church, &s.laptop};
+    s.link.all();
+    const auto engine = refreshed(s, s.laptop, "laptop-2");
+    check_took(s, s.laptop, *engine, s.church);
+    check_moved_whole(s.laptop, "", k_first_uid);
+}
+
+// Many small edits, at random by a seed.
+
+namespace {
+
+/// A library and its editors' changes to it, worked out from a seed alone:
+/// the uids too, which decide the order changes are made and applied in.
+class RandomEdits {
+public:
+    explicit RandomEdits(unsigned seed) : rng_(seed) {}
+
+    int below(int n) { return static_cast<int>(rng_() % static_cast<unsigned>(n)); }
+
+    std::string uid()
+    {
+        std::string out;
+        for (int i = 0; i < 32; ++i) {
+            out += "0123456789abcdef"[below(16)];
+        }
+        return out;
+    }
+
+    /// Folders of every kind, what is filed in them, songs, Bibles and a
+    /// service naming them, each with a uid of its own.
+    void fill(Database& db)
+    {
+        for (int i = 0; i < 4; ++i) {
+            const auto n = std::to_string(i);
+            db.exec("INSERT INTO songs (title, lyrics, uid) VALUES ('Song " + n + "', 'x', '" + uid() + "')");
+            for (const std::string kind : {"image", "video", "audio", "freeform", "web"}) {
+                db.exec("INSERT INTO " + kind + "_folders (name, uid) VALUES ('" + n + "', '" + uid() + "')");
+            }
+            db.exec("INSERT INTO image_files (filename, display_name) VALUES ('p" + n + ".png', 'x')");
+            db.exec("INSERT INTO freeform_items (name, document, folder_id, uid) VALUES ('d" + n + "', '{}', "
+                    + std::to_string(i + 1) + ", '" + uid() + "')");
+            db.exec("INSERT INTO web_pages (name, url, folder_id, uid) VALUES ('w" + n + "', 'https://example.com', "
+                    + std::to_string(i + 1) + ", '" + uid() + "')");
+            db.exec("INSERT INTO image_folder_items (folder_id, filename) VALUES (" + std::to_string(i + 1) + ", 'p" + n
+                    + ".png')");
+        }
+        db.exec("INSERT INTO bibles (name, uid) VALUES ('KJV', '" + uid() + "')");
+        db.exec("INSERT INTO services (name, uid) VALUES ('Sabbath', '" + uid() + "')");
+        for (int i = 0; i < 4; ++i) {
+            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, song_id, uid) VALUES (1, "
+                    + std::to_string(i) + ", 'song', '{\"bible_id\":1,\"folder_id\":" + std::to_string(i + 1)
+                    + ",\"page_id\":" + std::to_string(i + 1) + "}', " + std::to_string(i + 1) + ", '" + uid() + "')");
+        }
+        db.exec("INSERT INTO style_profiles (name, data, uid) VALUES ('Default', '{\"songs\":{\"1\":{},\"2\":{}}}', '"
+                + uid() + "')");
+    }
+
+    /// One edit at ``c``, as the app makes it.
+    void edit(Computer& c)
+    {
+        using seventhslide::db::MediaKind;
+        seventhslide::db::MediaRepository media(c.db);
+        seventhslide::db::FreeformRepository freeform(c.db);
+        seventhslide::db::WebPageRepository pages(c.db);
+        const int kind = below(3);  // images, documents, pages
+        const std::string folders = kind == 0 ? "image_folders" : kind == 1 ? "freeform_folders" : "web_folders";
+        auto tree = kind == 0 ? media.folders(MediaKind::Image) : kind == 1 ? freeform.folders() : pages.folders();
+        const auto folder = pick(c, folders);
+        const auto other = pick(c, folders);
+        const auto song = pick(c, "songs");
+        const auto item = pick(c, "service_items");
+        switch (below(15)) {
+        case 0:
+        case 1:
+            if (folder && kind == 0) {
+                delete_media_folder(c, MediaKind::Image, *folder);
+            } else if (folder && kind == 1) {
+                (void)freeform.delete_folder_tree(*folder);
+            } else if (folder) {
+                (void)pages.delete_folder_tree(*folder);
+            }
+            break;
+        case 2:
+        case 3:
+        case 4:
+            if (folder) {
+                (void)tree.move(*folder, below(3) == 0 ? std::nullopt : other);
+            }
+            break;
+        case 5:
+            c.db.exec("INSERT INTO " + folders + " (name, parent_id, uid) VALUES ('new', "
+                      + (folder ? std::to_string(*folder) : "NULL") + ", '" + uid() + "')");
+            break;
+        case 6:
+            if (folder) {
+                (void)tree.rename(*folder, "renamed " + std::to_string(below(100)));
+            }
+            break;
+        case 7:
+        case 8:
+            if (folder && kind == 0) {
+                c.db.exec("INSERT OR IGNORE INTO image_folder_items (folder_id, filename) SELECT "
+                          + std::to_string(*folder) + ", filename FROM image_files WHERE filename = 'p"
+                          + std::to_string(below(4)) + ".png'");
+            } else if (const auto row = pick(c, kind == 1 ? "freeform_items" : "web_pages"); row && kind != 0) {
+                (void)(kind == 1 ? freeform.move_item(*row, other) : pages.move_item(*row, other));
+            }
+            break;
+        case 9:
+            if (song) {
+                REQUIRE(seventhslide::db::SongRepository(c.db).remove(*song));
+            }
+            break;
+        case 10:
+            c.db.exec("INSERT INTO songs (title, lyrics, uid) VALUES ('new', 'x', '" + uid() + "')");
+            break;
+        case 11:
+            if (song && item) {
+                c.db.exec("UPDATE service_items SET song_id = " + std::to_string(*song) + " WHERE id = "
+                          + std::to_string(*item));
+            }
+            break;
+        case 12:
+            if (item && folder && kind != 1) {
+                seventhslide::db::ServiceRepository services(c.db);
+                auto data = services.get_item(*item)->data;
+                if (kind == 0) {
+                    data["folder_id"] = *folder;
+                } else if (const auto page = pick(c, "web_pages")) {
+                    data["page_id"] = *page;
+                }
+                services.replace_item_data(*item, data);
+            }
+            break;
+        case 13:
+            if (const auto page = pick(c, "web_pages"); page && below(2) == 0) {
+                (void)pages.remove_item(*page);
+            } else if (song) {
+                c.db.exec("UPDATE style_profiles SET data = '{\"songs\":{\"" + std::to_string(*song) + "\":{}}}'");
+            }
+            break;
+        default:
+            if (const auto bible = pick(c, "bibles"); bible && below(2) == 0) {
+                REQUIRE(seventhslide::db::BibleRepository(c.db).remove(*bible));
+            } else {
+                c.db.exec("INSERT INTO bibles (name, uid) VALUES ('new', '" + uid() + "')");
+            }
+            break;
+        }
+    }
+
+private:
+    /// One of ``table``'s rows at ``c``.
+    std::optional<std::int64_t> pick(Computer& c, const std::string& table)
+    {
+        QSqlQuery q(c.db.handle());
+        REQUIRE(q.exec(QString::fromStdString("SELECT id FROM " + table + " ORDER BY uid")));
+        std::vector<std::int64_t> ids;
+        while (q.next()) {
+            ids.push_back(q.value(0).toLongLong());
+        }
+        return ids.empty() ? std::nullopt : std::optional(ids[static_cast<std::size_t>(below(static_cast<int>(ids.size())))]);
+    }
+
+    std::mt19937 rng_;
+};
+
+/// ``document`` without its references to records ``c`` has as deleted: as
+/// it reads once they are gone.
+json without_deleted(Computer& c, const std::string& table, json document)
+{
+    seventhslide::db::SyncBookkeeping book(c.db);
+    const auto deleted = [&](const std::string& target, const json& uid) {
+        const auto shared = uid.is_string() ? book.shared(target, uid.get<std::string>()) : std::nullopt;
+        return shared && !shared->document && !shared->versions.empty();
+    };
+    for (const auto& r : seventhslide::db::k_sync_references) {
+        const std::string field(r.field);
+        if (r.table != table || !field.starts_with("data.") || !document.contains("data")) {
+            continue;
+        }
+        auto data = json::parse(document["data"].get<std::string>());
+        const auto member = field.substr(5);
+        if (!data.contains(member)) {
+            continue;
+        }
+        if (r.in == seventhslide::db::RefIn::JsonKeys) {
+            auto& object = data[member];
+            for (auto it = object.begin(); it != object.end();) {
+                it = deleted(std::string(r.target), json(it.key())) ? object.erase(it) : std::next(it);
+            }
+        } else if (r.in == seventhslide::db::RefIn::JsonValue && deleted(std::string(r.target), data[member])) {
+            data[member] = nullptr;
+        }
+        document["data"] = data.dump();
+    }
+    return document;
+}
+
+/// The first record at ``c`` that is not marked and not as its shared copy
+/// has it, but for what that names that was deleted; empty for none.
+std::string unlike_shared(Computer& c)
+{
+    seventhslide::db::SyncBookkeeping book(c.db);
+    std::set<std::pair<std::string, std::string>> marked;
+    for (const auto& m : seventhslide::db::marked_records(c.db)) {
+        marked.emplace(m.table, m.key);
+    }
+    for (const auto table : seventhslide::db::record_tables_in_order()) {
+        const std::string name(table);
+        if (name == "outputs" || seventhslide::db::has_parts(table)) {
+            continue;
+        }
+        for (const auto& key : book.shared_keys(table)) {
+            const auto shared = book.shared(table, key);
+            const auto here = seventhslide::db::read_record(c.db, table, key);
+            if (marked.contains({name, key}) || !shared || !shared->document) {
+                continue;
+            }
+            if (!here) {
+                // An entry of a folder deleted is not here.
+                const auto folder = book.shared(std::string(name.substr(0, name.find("_folder"))) + "_folders",
+                                                key.substr(0, key.find('/')));
+                if (!name.ends_with("_folder_items") || !folder || folder->document) {
+                    return name + " " + key + " is not here";
+                }
+                continue;
+            }
+            auto reads = *here;
+            auto expected = without_deleted(c, name, *shared->document);
+            for (auto* document : {&reads, &expected}) {
+                if (document->contains("data") && document->at("data").is_string()) {
+                    (*document)["data"] = json::parse(document->at("data").get<std::string>());
+                }
+            }
+            if (reads != expected) {
+                return name + " " + key + " reads " + reads.dump() + ", shared " + expected.dump();
+            }
+        }
+    }
+    return {};
+}
+
+/// ``a`` and ``b`` hold the same records; where they first differ otherwise.
+std::string differing(Computer& a, Computer& b)
+{
+    for (const auto table : seventhslide::db::record_tables_in_order()) {
+        auto keys = seventhslide::db::record_keys(a.db, table);
+        auto others = seventhslide::db::record_keys(b.db, table);
+        std::ranges::sort(keys);
+        std::ranges::sort(others);
+        if (keys != others) {
+            return std::string(table) + ": not the same records";
+        }
+        for (const auto& key : keys) {
+            if (seventhslide::db::read_record(a.db, table, key) != seventhslide::db::read_record(b.db, table, key)) {
+                return std::string(table) + " " + key;
+            }
+        }
+    }
+    return {};
+}
+
+/// The church and the office edit in turn by ``seed``, each with what the
+/// other sent, several edits to a send; the laptop is away for a while and
+/// catches up, and another computer joins from a snapshot. What went wrong;
+/// empty when nothing did.
+std::string run_in_turn(unsigned seed)
+{
+    RandomEdits edits(seed);
+    Shared s(false, [&](Database& db) { edits.fill(db); });
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    const auto wrong = [&](Computer& c) -> std::string {
+        const auto unlike = unlike_shared(c);
+        return unlike.empty() ? std::string() : c.machine + ": " + unlike;
+    };
+    constexpr int k_turns = 12;
+    for (int turn = 0; turn < k_turns; ++turn) {
+        if (turn == 4) {
+            s.link.computers = {&s.church, &office};
+        }
+        if (turn == 8) {
+            // The laptop is back, and what it missed is only in the snapshot.
+            s.snapshot(s.church);
+            const auto applied = seventhslide::db::SyncBookkeeping(s.church.db).applied();
+            for (auto* c : {&s.church, &office}) {
+                for (const auto& [machine, n] : applied) {
+                    c->store.drop_changes_through(machine, n);
+                }
+            }
+            s.link.computers = {&s.church, &s.laptop, &office};
+            s.link.all();
+            if (!s.sync(s.laptop).caught_up) {
+                return "the laptop did not catch up";
+            }
+            if (const auto why = wrong(s.laptop) + differing(s.church, s.laptop); !why.empty()) {
+                return "caught up: " + why;
+            }
+        }
+        auto& editor = turn % 2 == 0 ? s.church : office;
+        for (int n = 1 + edits.below(8); n > 0; --n) {
+            edits.edit(editor);
+        }
+        s.sync(editor);
+        for (auto* c : s.link.computers) {
+            const auto result = s.sync(*c);
+            if (c != &editor && result.changes_sent > 0) {
+                return "turn " + std::to_string(turn) + ", " + c->machine + " sent what it was sent";
+            }
+            if (!result.not_applied.empty() || !result.held.empty()) {
+                return c->machine + " did not apply all it was sent";
+            }
+            if (const auto why = wrong(*c) + differing(editor, *c); !why.empty()) {
+                return "turn " + std::to_string(turn) + ", " + c->machine + ": " + why;
+            }
+        }
+    }
+    snapshot_and_let_go(s, s.church);
+    s.link.computers = {&s.church};
+    Computer joining{"joining", "Joining"};
+    s.add(joining);
+    joining.engine.join(s.library);
+    if (s.sync(joining).changes_sent > 0) {
+        return "the one joining sent something";
+    }
+    return differing(s.church, joining);
+}
+
+/// Four computers, one holding the library only, edit, sync and pass on what
+/// they have by ``seed``, all at once; then everything reaches everyone.
+/// What went wrong; empty when nothing did. What they end with is not
+/// compared: it differs where a media folder is deleted against an edit.
+std::string run_at_once(unsigned seed)
+{
+    RandomEdits edits(seed);
+    Shared s(false, [&](Database& db) { edits.fill(db); });
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    Computer server{"server", "Server"};
+    server.engine.set_holds_only(true);
+    s.add(server, Role::Viewer);
+    server.engine.join(s.library);
+    s.sync(server);
+    const std::vector<Computer*> all{&s.church, &s.laptop, &office, &server};
+    for (int step = 0; step < 60; ++step) {
+        auto& c = *all[static_cast<std::size_t>(edits.below(4))];
+        auto& other = *all[static_cast<std::size_t>(edits.below(4))];
+        switch (edits.below(6)) {
+        case 0:
+            c.engine.sync();
+            break;
+        case 1:
+            if (&c != &other) {
+                s.link.pass(c, other);
+            }
+            break;
+        default:
+            if (&c != &server) {
+                edits.edit(c);
+            }
+            break;
+        }
+    }
+    s.link.all();
+    for (int round = 0; round < 8; ++round) {
+        for (auto* c : all) {
+            s.sync(*c);
+        }
+    }
+    for (auto* c : all) {
+        const auto result = s.sync(*c);
+        if (result.changes_sent > 0) {
+            return c->machine + " still sends";
+        }
+        if (!result.not_applied.empty() || result.files_waiting > 0) {
+            return c->machine + " did not apply all it was sent";
+        }
+    }
+    snapshot_and_let_go(s, s.church);
+    s.link.computers = {&s.church};
+    Computer joining{"joining", "Joining"};
+    s.add(joining);
+    joining.engine.join(s.library);
+    s.sync(joining);
+    return {};
+}
+
+}  // namespace
+
+TEST_CASE("Two editors who take turns, one computer away meanwhile and one joining, all have the same", "[sync][moves]")
+{
+    const auto seed = GENERATE(range(1U, 5U));
+    CAPTURE(seed);
+    CHECK(run_in_turn(seed) == "");
+}
+
+// SEVENTHSLIDE_SEEDS seeds (default 200) from SEVENTHSLIDE_SEED (default 1):
+// editors in turn, who all have the same in the end, and at once, when what
+// is sent is applied and comes to an end, and a computer can join.
+TEST_CASE("Many random edits", "[.fuzz]")
+{
+    const auto number = [](const char* name, int otherwise) {
+        const char* env = std::getenv(name);
+        return env != nullptr ? std::atoi(env) : otherwise;
+    };
+    const auto from = static_cast<unsigned>(number("SEVENTHSLIDE_SEED", 1));
+    const auto seeds = static_cast<unsigned>(number("SEVENTHSLIDE_SEEDS", 200));
+    for (unsigned seed = from; seed < from + seeds; ++seed) {
+        INFO("seed " << seed);
+        CHECK(run_in_turn(seed) == "");
+        CHECK(run_at_once(seed) == "");
+    }
 }
