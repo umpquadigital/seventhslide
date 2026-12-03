@@ -379,6 +379,57 @@ bool is_release_url(std::string_view url, const Repository& repo)
     });
 }
 
+std::string release_file_url(const Repository& repo, const Version& version, std::string_view name)
+{
+    return "https://github.com/" + repo.owner + "/" + repo.name + "/releases/download/v" + version.text()
+           + "/" + std::string(name);
+}
+
+std::string release_page_url(const Repository& repo, const Version& version)
+{
+    return "https://github.com/" + repo.owner + "/" + repo.name + "/releases/tag/v" + version.text();
+}
+
+namespace {
+
+/// The release ``el`` of GitHub's reply is; none for one that is left out.
+std::optional<Release> release_of(const nlohmann::json& el, const Repository& repo)
+{
+    if (!el.is_object() || json::bool_or(el, "draft", false)) {
+        return std::nullopt;
+    }
+    Release r;
+    r.tag = json::str_or(el, "tag_name");
+    const auto version = parse_version(r.tag);
+    r.page_url = json::str_or(el, "html_url");
+    if (!version || !is_release_url(r.page_url, repo)) {
+        return std::nullopt;
+    }
+    r.version = *version;
+    r.title = json::str_or(el, "name");
+    if (util::trim_view(r.title).empty()) {
+        r.title = r.tag;
+    }
+    r.beta = json::bool_or(el, "prerelease", false) || version->is_beta();
+    r.notes = json::str_or(el, "body");
+    r.published_at = json::str_or(el, "published_at");
+    for (const auto& asset : json::array_or_empty(el, "assets")) {
+        ReleaseFile f;
+        f.name = json::str_or(asset, "name");
+        f.url = json::str_or(asset, "browser_download_url");
+        // An upload still under way is "open"; GitHub lists it anyway.
+        if (f.name.empty() || json::str_or(asset, "state", "uploaded") != "uploaded"
+            || !is_release_url(f.url, repo) || !f.url.ends_with("/" + f.name)) {
+            continue;
+        }
+        f.size = size_of(asset);
+        r.files.push_back(std::move(f));
+    }
+    return r;
+}
+
+} // namespace
+
 std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
                                                    const Repository& repo)
 {
@@ -388,41 +439,18 @@ std::optional<std::vector<Release>> parse_releases(std::string_view json_text,
     }
     std::vector<Release> out;
     for (const auto& el : j) {
-        if (!el.is_object() || json::bool_or(el, "draft", false)) {
-            continue;
+        if (auto release = release_of(el, repo)) {
+            out.push_back(std::move(*release));
         }
-        Release r;
-        r.tag = json::str_or(el, "tag_name");
-        const auto version = parse_version(r.tag);
-        r.page_url = json::str_or(el, "html_url");
-        if (!version || !is_release_url(r.page_url, repo)) {
-            continue;
-        }
-        r.version = *version;
-        r.title = json::str_or(el, "name");
-        if (util::trim_view(r.title).empty()) {
-            r.title = r.tag;
-        }
-        r.beta = json::bool_or(el, "prerelease", false) || version->is_beta();
-        r.notes = json::str_or(el, "body");
-        r.published_at = json::str_or(el, "published_at");
-        for (const auto& asset : json::array_or_empty(el, "assets")) {
-            ReleaseFile f;
-            f.name = json::str_or(asset, "name");
-            f.url = json::str_or(asset, "browser_download_url");
-            // An upload still under way is "open"; GitHub lists it anyway.
-            if (f.name.empty() || json::str_or(asset, "state", "uploaded") != "uploaded"
-                || !is_release_url(f.url, repo) || !f.url.ends_with("/" + f.name)) {
-                continue;
-            }
-            f.size = size_of(asset);
-            r.files.push_back(std::move(f));
-        }
-        out.push_back(std::move(r));
     }
     std::stable_sort(out.begin(), out.end(),
                      [](const Release& a, const Release& b) { return a.version > b.version; });
     return out;
+}
+
+std::optional<Release> parse_release(std::string_view json_text, const Repository& repo)
+{
+    return release_of(nlohmann::json::parse(json_text, nullptr, false), repo);
 }
 
 Channel default_channel(const Version& running) noexcept
