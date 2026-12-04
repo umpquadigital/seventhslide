@@ -51,6 +51,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -233,7 +234,15 @@ public:
     {
         return folder_.dropped_through(machine);
     }
-    std::vector<SnapshotName> snapshots() override { return folder_.snapshots(); }
+    /// Run as the snapshots are listed, before they are.
+    std::function<void()> on_snapshots;
+    std::vector<SnapshotName> snapshots() override
+    {
+        if (on_snapshots) {
+            on_snapshots();
+        }
+        return folder_.snapshots();
+    }
     std::string read_snapshot(const SnapshotName& name) override
     {
         ++snapshot_reads;
@@ -6518,6 +6527,21 @@ public:
                 + uid() + "')");
     }
 
+    /// Move a folder at ``c``, into another mostly, as the app does.
+    void move_folder(Computer& c)
+    {
+        seventhslide::db::MediaRepository media(c.db);
+        seventhslide::db::FreeformRepository freeform(c.db);
+        const bool images = below(2) == 0;
+        auto tree = images ? media.folders(seventhslide::db::MediaKind::Image) : freeform.folders();
+        const std::string folders = images ? "image_folders" : "freeform_folders";
+        const auto folder = pick(c, folders);
+        const auto other = pick(c, folders);
+        if (folder) {
+            (void)tree.move(*folder, below(5) == 0 ? std::nullopt : other);
+        }
+    }
+
     /// One edit at ``c``, as the app makes it.
     void edit(Computer& c)
     {
@@ -6705,6 +6729,14 @@ std::string unlike_shared(Computer& c)
     return {};
 }
 
+/// How many folders of ``table`` at ``c`` no folder at the top leads to.
+std::int64_t unreached(Computer& c, const std::string& table)
+{
+    return c.count("WITH RECURSIVE t(id) AS (SELECT id FROM " + table + " WHERE parent_id IS NULL UNION "
+                   "SELECT f.id FROM " + table + " f JOIN t ON f.parent_id = t.id) "
+                   "SELECT COUNT(*) FROM " + table + " WHERE id NOT IN (SELECT id FROM t)");
+}
+
 /// ``a`` and ``b`` hold the same records; where they first differ otherwise.
 std::string differing(Computer& a, Computer& b)
 {
@@ -6796,8 +6828,8 @@ std::string run_in_turn(unsigned seed)
 /// Four computers, one holding the library only, edit, sync and pass on what
 /// they have by ``seed``, all at once; then everything reaches everyone.
 /// What went wrong; empty when nothing did. What the one holding it only has
-/// is not compared.
-std::string run_at_once(unsigned seed)
+/// is not compared. ``moves``: three edits of four move a folder.
+std::string run_at_once(unsigned seed, bool moves = false)
 {
     RandomEdits edits(seed);
     Shared s(false, [&](Database& db) { edits.fill(db); });
@@ -6824,7 +6856,12 @@ std::string run_at_once(unsigned seed)
             }
             break;
         default:
-            if (&c != &server) {
+            if (&c == &server) {
+                break;
+            }
+            if (moves && edits.below(4) != 0) {
+                edits.move_folder(c);
+            } else {
                 edits.edit(c);
             }
             break;
@@ -6847,6 +6884,11 @@ std::string run_at_once(unsigned seed)
         if (c != &server) {
             if (const auto why = unlike_shared(*c) + differing(s.church, *c); !why.empty()) {
                 return c->machine + ": " + why;
+            }
+            for (const std::string table : {"image_folders", "freeform_folders", "web_folders"}) {
+                if (unreached(*c, table) != 0) {
+                    return c->machine + ": " + table + " go round in a circle";
+                }
             }
         }
     }
@@ -7788,6 +7830,433 @@ TEST_CASE("An album deleted in the window while catching up is worked out goes w
     CHECK(s.church.count("SELECT COUNT(*) FROM image_folder_items WHERE filename = 'ab12.png'") == 2);
 }
 
+// Folders moved into each other.
+
+namespace {
+
+/// Uids of folders, smallest first.
+const std::array<std::string, 5> k_folders{
+    "00000000000000000000000000000001", "00000000000000000000000000000002", "00000000000000000000000000000003",
+    "00000000000000000000000000000004", "00000000000000000000000000000005"};
+
+/// Those folders at the church, at the top, each with a picture filed in it:
+/// everyone has them.
+void add_folders(Shared& s, const std::string& table = "image_folders")
+{
+    for (const auto& uid : k_folders) {
+        s.church.db.exec("INSERT INTO " + table + " (name, uid) VALUES ('Folder', '" + uid + "')");
+        if (table == "image_folders") {
+            s.church.db.exec("INSERT INTO image_folder_items (folder_id, filename) SELECT id, 'ab12.png' "
+                             "FROM image_folders WHERE uid = '" + uid + "'");
+        }
+    }
+    s.settle();
+}
+
+/// At ``c``, folder ``n`` goes into folder ``into``, or to the top (0).
+void move_into(Computer& c, std::size_t n, std::size_t into, const std::string& table = "image_folders")
+{
+    c.db.exec("UPDATE " + table + " SET parent_id = "
+              + (into == 0 ? "NULL" : "(SELECT id FROM " + table + " WHERE uid = '" + k_folders.at(into - 1) + "')")
+              + " WHERE uid = '" + k_folders.at(n - 1) + "'");
+}
+
+/// The folder folder ``n`` is in at ``c``; 0 at the top.
+std::size_t folder_of(Computer& c, std::size_t n, const std::string& table = "image_folders")
+{
+    const auto uid = c.text("SELECT coalesce((SELECT p.uid FROM " + table + " f JOIN " + table
+                            + " p ON p.id = f.parent_id WHERE f.uid = '" + k_folders.at(n - 1) + "'), '')");
+    const auto it = std::ranges::find(k_folders, uid);
+    return it == k_folders.end() ? 0 : static_cast<std::size_t>(it - k_folders.begin()) + 1;
+}
+
+/// The church moves folder 1 into 2 as the laptop moves 2 into 1. Both have
+/// both moves, sent by each before it heard of the other's, and neither has
+/// opened the circle yet.
+void cross(Shared& s)
+{
+    move_into(s.church, 1, 2);
+    move_into(s.laptop, 2, 1);
+    for (auto* c : {&s.church, &s.laptop}) {
+        c->engine.set_writes_snapshots(false);
+        c->engine.sync();
+    }
+    s.link.all();
+    s.settle();
+    for (auto* c : {&s.church, &s.laptop}) {
+        REQUIRE(folder_of(*c, 1) == 2);
+        REQUIRE(folder_of(*c, 2) == 1);
+        c->engine.set_writes_snapshots(true);
+    }
+}
+
+/// Once all have synced none sends more, all have the same, and every folder
+/// is reached from the top, the pictures still in them.
+void check_open(Shared& s)
+{
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        CHECK(unreached(*c, "image_folders") == 0);
+        CHECK(unlike_shared(*c) == "");
+        CHECK(c->count("SELECT COUNT(*) FROM image_folder_items i JOIN image_folders f ON f.id = i.folder_id "
+                       "WHERE f.name = 'Folder'")
+              == c->count("SELECT COUNT(*) FROM image_folders WHERE name = 'Folder'"));
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Two folders moved into each other on two computers: one is at the top, with the other in it",
+          "[sync][cycles]")
+{
+    // The folders' table; and who syncs first, or both before either hears.
+    const auto [table, first] = GENERATE(Catch::Generators::table<std::string, int>(
+        {{"image_folders", 0}, {"image_folders", 1}, {"image_folders", 2}, {"video_folders", 2},
+         {"audio_folders", 2}, {"freeform_folders", 2}, {"web_folders", 2}}));
+    CAPTURE(table, first);
+    Shared s;
+    add_folders(s, table);
+    move_into(s.church, 1, 2, table);
+    move_into(s.laptop, 2, 1, table);
+    move_into(s.laptop, 3, 2, table);
+    // Its place among those at the top stays as it is.
+    s.church.db.exec("UPDATE " + table + " SET sort_order = 7 WHERE uid = '" + k_folders[0] + "'");
+    if (first == 2) {
+        s.church.engine.sync();
+        s.laptop.engine.sync();
+        s.link.all();
+        // Both open it, as neither has heard that the other does.
+        const auto result = s.church.engine.sync();
+        CHECK(result.changes_sent == 1);
+        CHECK(result.changed.keys(table).contains(k_folders[0]));
+        CHECK(s.laptop.engine.sync().changes_sent == 1);
+        s.link.all();
+    } else {
+        s.sync(first == 0 ? s.church : s.laptop);
+        s.sync(first == 0 ? s.laptop : s.church);
+    }
+    sync_round(s);
+    for (auto* c : s.link.computers) {
+        CAPTURE(c->machine);
+        CHECK(folder_of(*c, 1, table) == 0);
+        CHECK(folder_of(*c, 2, table) == 1);
+        CHECK(folder_of(*c, 3, table) == 2);
+        CHECK(unreached(*c, table) == 0);
+        CHECK(c->count("SELECT sort_order FROM " + table + " WHERE uid = '" + k_folders[0] + "'") == 7);
+    }
+}
+
+TEST_CASE("Circles of folders are opened one folder each, also where computers see different ones", "[sync][cycles]")
+{
+    Shared s;
+    add_folders(s);
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    SECTION("one of three folders, moved by three computers, beside one of two")
+    {
+        move_into(s.church, 1, 2);
+        move_into(s.laptop, 2, 3);
+        move_into(office, 3, 1);
+        move_into(s.church, 4, 5);
+        move_into(s.laptop, 5, 4);
+        for (auto* c : s.link.computers) {
+            c->engine.sync();
+        }
+        s.link.all();
+        CHECK(s.church.engine.sync().changes_sent == 2);
+        check_open(s);
+        CHECK(folder_of(office, 1) == 0);
+        CHECK(folder_of(office, 2) == 3);
+        CHECK(folder_of(office, 3) == 1);
+        CHECK(folder_of(office, 4) == 0);
+        CHECK(folder_of(office, 5) == 4);
+    }
+    SECTION("two that share folders, each seen by one")
+    {
+        move_into(s.church, 1, 2);
+        s.sync(s.church);
+        s.sync(s.laptop);
+        s.sync(office);
+        move_into(s.church, 2, 3);
+        move_into(s.laptop, 3, 2);
+        move_into(office, 3, 1);
+        for (auto* c : s.link.computers) {
+            c->engine.sync();
+        }
+        const auto hand = [](Computer& from, Computer& to) {
+            const auto n = from.store.sequences(Numbered::Changes, from.machine).back();
+            to.store.write(Numbered::Changes, from.machine, n, from.store.read(Numbered::Changes, from.machine, n));
+        };
+        hand(s.laptop, s.church);
+        hand(s.church, office);
+        s.church.engine.sync();
+        office.engine.sync();
+        CHECK(folder_of(s.church, 2) == 0);
+        CHECK(folder_of(office, 1) == 0);
+        CHECK(folder_of(office, 2) == 3);
+        s.link.all();
+        check_open(s);
+    }
+}
+
+TEST_CASE("A folder put at the top stays where a person moves it, and a circle made again is opened again",
+          "[sync][cycles]")
+{
+    Shared s;
+    add_folders(s);
+    cross(s);
+    SECTION("moved once it is at the top")
+    {
+        s.sync(s.church);
+        s.sync(s.laptop);
+        move_into(s.laptop, 1, 3);
+        s.sync(s.laptop);
+        check_open(s);
+        CHECK(folder_of(s.church, 1) == 3);
+        CHECK(folder_of(s.church, 2) == 1);
+    }
+    SECTION("moved on another, as it is put there")
+    {
+        s.church.engine.sync();
+        move_into(s.laptop, 2, 3);
+        s.laptop.engine.sync();
+        s.link.all();
+        check_open(s);
+        CHECK(folder_of(s.church, 2) == 3);
+        CHECK(folder_of(s.church, 1) == 0);
+    }
+    SECTION("made again by moves made at once")
+    {
+        s.sync(s.church);
+        s.sync(s.laptop);
+        move_into(s.church, 2, 0);
+        move_into(s.church, 1, 2);
+        move_into(s.laptop, 2, 3);
+        move_into(s.laptop, 3, 1);
+        s.church.engine.sync();
+        s.laptop.engine.sync();
+        s.link.all();
+        check_open(s);
+    }
+}
+
+TEST_CASE("A circle is opened by an editor, once it has all that came", "[sync][cycles]")
+{
+    Shared s;
+    add_folders(s);
+    SECTION("not by a viewer that had edited, which takes what an editor sends")
+    {
+        cross(s);
+        s.laptop.engine.set_writes_snapshots(false);
+        CHECK(s.sync(s.laptop).changes_sent == 0);
+        CHECK(folder_of(s.laptop, 1) == 2);
+        check_open(s);
+        CHECK(s.laptop.store.sequences(Numbered::Changes, "laptop").size() == 1);
+    }
+    SECTION("not by a server that holds the library only")
+    {
+        cross(s);
+        Computer server{"server", "Server"};
+        server.engine.set_holds_only(true);
+        s.add(server, Role::Viewer);
+        server.engine.join(s.library);
+        s.sync(server);
+        REQUIRE(folder_of(server, 1) == 2);
+        CHECK(seventhslide::db::marked_records(server.db).empty());
+        check_open(s);
+        CHECK(server.store.sequences(Numbered::Changes, "server").empty());
+    }
+    SECTION("by one that joins from a snapshot holding it")
+    {
+        cross(s);
+        s.link.computers = {&s.church};
+        snapshot_and_let_go(s, s.church);
+        Computer office{"office", "Office"};
+        s.add(office);
+        office.engine.join(s.library);
+        CHECK(s.sync(office).changes_sent == 1);
+        CHECK(folder_of(office, 1) == 0);
+        check_open(s);
+    }
+    SECTION("by one that catches up from a snapshot holding it")
+    {
+        s.link.computers = {&s.church};
+        s.church.engine.set_writes_snapshots(false);
+        move_into(s.church, 1, 2);
+        move_into(s.church, 2, 1);
+        s.sync(s.church);
+        s.church.engine.set_writes_snapshots(true);
+        snapshot_and_let_go(s, s.church);
+        s.link.computers = {&s.church, &s.laptop};
+        s.link.all();
+        const auto result = s.sync(s.laptop);
+        CHECK(result.caught_up);
+        CHECK(result.changes_sent == 1);
+        check_open(s);
+    }
+    SECTION("not by one behind a snapshot, which may open it")
+    {
+        cross(s);
+        s.link.computers = {&s.church};
+        s.church.engine.set_writes_snapshots(false);
+        move_into(s.church, 2, 4);
+        s.sync(s.church);
+        s.church.engine.set_writes_snapshots(true);
+        snapshot_and_let_go(s, s.church);
+        s.link.computers = {&s.church, &s.laptop};
+        s.link.all();
+        CHECK(s.laptop.engine.sync(false).changes_sent == 0);
+        CHECK(folder_of(s.laptop, 1) == 2);
+        CHECK(folder_of(s.laptop, 2) == 1);
+        CHECK(s.sync(s.laptop).caught_up);
+        check_open(s);
+        CHECK(folder_of(s.church, 1) == 2);
+        CHECK(folder_of(s.church, 2) == 4);
+    }
+    SECTION("not while a file waits, which may open it")
+    {
+        cross(s);
+        // The office opens it by hand, on top of a file the church lacks.
+        Computer office{"office", "Office"};
+        s.add(office);
+        office.engine.set_writes_snapshots(false);
+        office.engine.join(s.library);
+        s.sync(office);
+        s.link.hidden = "laptop";
+        s.laptop.engine.set_writes_snapshots(false);
+        s.laptop.db.exec("UPDATE services SET name = 'Vespers'");
+        s.laptop.engine.sync();
+        const auto n = s.laptop.store.sequences(Numbered::Changes, "laptop").back();
+        office.store.write(Numbered::Changes, "laptop", n, s.laptop.store.read(Numbered::Changes, "laptop", n));
+        office.engine.sync();
+        move_into(office, 2, 4);
+        s.sync(office);
+        const auto waiting = s.church.engine.sync();
+        CHECK(waiting.files_waiting == 1);
+        CHECK(waiting.changes_sent == 0);
+        s.link.hidden.clear();
+        s.link.all();
+        check_open(s);
+        CHECK(folder_of(s.church, 1) == 2);
+        CHECK(folder_of(s.church, 2) == 4);
+    }
+    SECTION("not by one that joined again, until it has back what it sent, which may open it")
+    {
+        cross(s);
+        snapshot_and_let_go(s, s.church);
+        s.church.store.drop_changes_through("laptop", 1);
+        // The laptop opens it by hand, and loses its library; the office
+        // holds that file and the church does not.
+        s.laptop.engine.set_writes_snapshots(false);
+        move_into(s.laptop, 2, 4);
+        REQUIRE(s.laptop.engine.sync().changes_sent == 1);
+        Computer again{"laptop", "Laptop"};
+        s.link.computers = {&s.church, &again};
+        s.link.all();
+        again.engine.join(s.library);
+        seventhslide::db::SyncBookkeeping(again.db).set_last_sent(2);
+        CHECK(again.engine.sync().changes_sent == 0);
+        CHECK(folder_of(again, 1) == 2);
+        CHECK(folder_of(again, 2) == 1);
+        again.store.write(Numbered::Changes, "laptop", 2, s.laptop.store.read(Numbered::Changes, "laptop", 2));
+        s.sync(again);
+        check_open(s);
+        CHECK(folder_of(s.church, 1) == 2);
+        CHECK(folder_of(s.church, 2) == 4);
+    }
+}
+
+TEST_CASE("A folder of a circle deleted as it is opened, everyone has the same and no folder is lost from view",
+          "[sync][cycles]")
+{
+    Shared s;
+    add_folders(s);
+    cross(s);
+    const std::size_t gone = GENERATE(1U, 2U);
+    // Both at once; or the church's reaches the laptop first, or after.
+    const int order = GENERATE(0, 1, 2);
+    CAPTURE(gone, order);
+    delete_media_folder(s.laptop, seventhslide::db::MediaKind::Image,
+                        s.laptop.count("SELECT id FROM image_folders WHERE uid = '" + k_folders.at(gone - 1) + "'"));
+    if (order == 0) {
+        s.church.engine.sync();
+        s.laptop.engine.sync();
+        s.link.all();
+    } else {
+        s.sync(order == 1 ? s.church : s.laptop);
+        s.sync(order == 1 ? s.laptop : s.church);
+    }
+    check_open(s);
+    // Put at the top by the church, which had not heard of the delete, they
+    // stay with what is in them; deleted first, they are gone with it.
+    CHECK(s.church.count("SELECT COUNT(*) FROM image_folders WHERE name = 'Folder'") == (order == 2 ? 3 : 5));
+}
+
+TEST_CASE("A circle opened in the file that deletes a folder of it, which stays, is opened where it stays",
+          "[sync][cycles]")
+{
+    Shared s;
+    add_folders(s);
+    cross(s);
+    // Opened at the church, and not sent as the disk is full.
+    s.church.store.fail_before_write = true;
+    CHECK_THROWS(s.church.engine.sync());
+    s.church.store.fail_before_write = false;
+    REQUIRE(folder_of(s.church, 1) == 0);
+    s.church.db.exec("DELETE FROM image_folders WHERE uid = '" + k_folders[1] + "'");
+    s.laptop.engine.set_writes_snapshots(false);
+    s.laptop.db.exec("UPDATE image_folders SET sort_order = 9 WHERE uid = '" + k_folders[1] + "'");
+    s.sync(s.church);
+    s.laptop.engine.set_writes_snapshots(true);
+    s.sync(s.laptop);
+    check_open(s);
+    CHECK(folder_of(s.church, 1) == 0);
+    CHECK(folder_of(s.church, 2) == 1);
+}
+
+TEST_CASE("A circle opened and not sent is sent at the next sync, and one opened in the window meanwhile is left so",
+          "[sync][cycles]")
+{
+    Shared s(true);
+    add_folders(s);
+    cross(s);
+    SECTION("the program ends between")
+    {
+        s.laptop.store.fail_before_write = true;
+        CHECK_THROWS(s.laptop.engine.sync());
+        s.laptop.store.fail_before_write = false;
+        SyncEngine again(s.laptop.db, s.laptop.store, s.laptop.media, s.laptop.me);
+        CHECK(again.sync().changes_sent == 1);
+        s.link.all();
+        check_open(s);
+    }
+    SECTION("the window moves one once the sync has found it")
+    {
+        s.church.engine.set_writes_snapshots(false);
+        s.church.db.exec("UPDATE services SET name = 'Vespers'");
+        s.sync(s.church);
+        s.church.engine.set_writes_snapshots(true);
+        auto window = Database::open_file(s.laptop.db.path());
+        bool moved = false;
+        s.laptop.store.on_snapshots = [&] {
+            // What came is applied: the sync looks whether it is behind.
+            if (s.laptop.text("SELECT name FROM services") == "Vespers" && !std::exchange(moved, true)) {
+                window.exec("UPDATE image_folders SET parent_id = NULL WHERE uid = '" + k_folders[1] + "'");
+            }
+        };
+        s.laptop.engine.sync();
+        s.laptop.store.on_snapshots = nullptr;
+        REQUIRE(moved);
+        s.link.all();
+        check_open(s);
+        CHECK(folder_of(s.church, 1) == 2);
+        CHECK(folder_of(s.church, 2) == 0);
+    }
+}
+
 TEST_CASE("Two editors who take turns, one computer away meanwhile and one joining, all have the same", "[sync][moves]")
 {
     const auto seed = GENERATE(range(1U, 5U));
@@ -7803,6 +8272,12 @@ TEST_CASE("Editors at once, one computer that holds the library and one joining,
     CHECK(run_at_once(seed) == "");
 }
 
+TEST_CASE("Editors at once who mostly move folders, into each other too, all the editors have the same",
+          "[sync][cycles]")
+{
+    CHECK(run_at_once(2U, true) == "");
+}
+
 // SEVENTHSLIDE_SEEDS seeds (default 200) from SEVENTHSLIDE_SEED (default 1):
 // editors in turn and at once, who all have the same in the end, as has a
 // computer joining. At once, of the seeds 1000 to 1299 and 2000 to 2299 they
@@ -7815,6 +8290,8 @@ TEST_CASE("Editors at once, one computer that holds the library and one joining,
 //   - 2100: a record changed and then deleted by one, whose change had taken
 //     the place of another's, which brings the record back on each computer
 //     where it arrives after the delete.
+// Moving mostly folders they do not with 2013, as with 1294. Of others tried
+// they do not with 5054, 5155 and 5219, not looked into.
 TEST_CASE("Many random edits", "[.fuzz]")
 {
     const auto number = [](const char* name, int otherwise) {
@@ -7827,5 +8304,6 @@ TEST_CASE("Many random edits", "[.fuzz]")
         INFO("seed " << seed);
         CHECK(run_in_turn(seed) == "");
         CHECK(run_at_once(seed) == "");
+        CHECK(run_at_once(seed, true) == "");
     }
 }
