@@ -51,6 +51,11 @@ Rectangle {
         return i >= 0 ? sorter.itemAtIndex(i) : null
     }
 
+    /// The ``kind`` of ``row``, a row the sorter made; "" when there is none.
+    function sorterRowKind(row) {
+        return row ? row.kind : ""
+    }
+
     /// The row at ``contentY``, a point in the sorter's content: the row
     /// there, or the one whose gap below holds it. Above the first row it is
     /// the first, below the last the last. A made row is its delegate; one
@@ -520,10 +525,10 @@ Rectangle {
                 cursorShape: {
                     if (sorterPane.sorterDragging || (pressed && pressOnSlide))
                         return Qt.ClosedHandCursor
-                    const row = sorterPane.session ? sorter.itemAtIndex(sorterPane.sorterHoverIndex) : null
-                    if (row && row.kind === "slide")
+                    const kind = sorterPane.session ? sorterPane.sorterRowKind(sorter.itemAtIndex(sorterPane.sorterHoverIndex)) : ""
+                    if (kind === "slide")
                         return Qt.OpenHandCursor
-                    if (row && row.kind === "cue")
+                    if (kind === "cue")
                         return Qt.PointingHandCursor
                     return Qt.ArrowCursor
                 }
