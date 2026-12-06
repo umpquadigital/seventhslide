@@ -1,9 +1,10 @@
 #pragma once
 
-// A file only one running program holds at a time (the app's data folder's,
-// src/app/main.cpp). The system holds the lock, not what is in the file or
-// its being there: it ends with the program however that ends, and the file
-// stays. What the program starts does not hold it.
+// A file only one running program holds at a time: the app's data folder's
+// (src/app/main.cpp), and a server's (server/data_folder.hpp). The system
+// holds the lock, not what is in the file or its being there: it ends with
+// the program however that ends, and the file stays. What the program starts
+// does not hold it.
 //
 // Seam: the system's file locks (no Qt). Not thread-safe.
 

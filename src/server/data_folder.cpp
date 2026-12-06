@@ -65,6 +65,29 @@ void prepare_data_folder(const fs::path& data)
     fs::permissions(data, fs::perms::owner_all, fs::perm_options::replace, ec);
 }
 
+fs::path data_folder_lock(const fs::path& data)
+{
+    return data / "server.lock";
+}
+
+bool hold_data_folder(util::FileLock& lock, const fs::path& data)
+{
+    switch (lock.take(data_folder_lock(data))) {
+    case util::FileLock::Got::Taken:
+        return true;
+    case util::FileLock::Got::Held:
+        return false;
+    case util::FileLock::Got::Failed:
+        break;
+    }
+    throw std::runtime_error("Whether another SeventhSlide server uses the data folder " + data.string()
+                             + " cannot be told, as its lock " + data_folder_lock(data).string()
+                             + " cannot be taken: " + lock.error()
+                             + ". Keep the data folder on a filesystem whose locks work: a disk of this "
+                               "computer's, or a network folder whose locks every computer that reaches it "
+                               "sees.");
+}
+
 std::optional<std::string> wrong_user(unsigned me, unsigned owner, const std::string& owner_name, bool writes,
                                       const std::string& right_command)
 {

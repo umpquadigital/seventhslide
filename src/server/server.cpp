@@ -146,7 +146,6 @@ std::string lacking_for_server(bool sqlite, bool tls, const std::vector<std::str
 
 Server::Server(ServerOptions options, QObject* parent)
     : QObject(parent), options_(std::move(options)),
-      lock_(q((options_.data / "server.lock").string())),
       held_file_(options_.data / k_held_filename),
       started_(QDateTime::currentDateTimeUtc())
 {
@@ -162,16 +161,8 @@ Server::Server(ServerOptions options, QObject* parent)
     }
     const auto shown = options_.data.string();
     prepare_data_folder(options_.data);
-    lock_.setStaleLockTime(0);
-    if (!lock_.tryLock(0)) {
-        qint64 pid = 0;
-        QString host;
-        QString app;
-        lock_.getLockInfo(&pid, &host, &app);
-        throw std::runtime_error("Another SeventhSlide server is running with the data folder "
-                                 + shown
-                                 + (pid > 0 ? " (process " + std::to_string(pid) + ")" : "")
-                                 + ".");
+    if (!hold_data_folder(lock_, options_.data)) {
+        throw std::runtime_error("Another SeventhSlide server is running with the data folder " + shown + ".");
     }
 
     machines_ = std::make_unique<library::MachineStore>(options_.data);

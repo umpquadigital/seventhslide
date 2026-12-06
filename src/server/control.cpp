@@ -81,8 +81,11 @@ Control::Control(Server& server, QObject* parent) : QObject(parent), server_(ser
 void Control::listen(const std::filesystem::path& data)
 {
     const auto name = control_name(data);
-    // Only one server runs with this data folder (its lock), so a socket
-    // left there is from one that stopped without tidying up.
+    // This server holds the data folder's lock (``data_folder_lock``), so a
+    // socket left there is from one that stopped without tidying up. The lock
+    // keeps a second server out only where the filesystem's locks reach every
+    // computer that uses the folder (docs/SERVER.md): a second on another
+    // computer sharing it without them would remove this socket for its own.
     QLocalServer::removeServer(name);
     if (!local_.listen(name)) {
         throw std::runtime_error("The server could not open its socket for the commands ("

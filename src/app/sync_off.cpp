@@ -71,8 +71,8 @@ QString sync_is_off(SessionFacade& facade, const std::exception& why)
         const auto* entry = entry_of(id);
         return entry != nullptr && has_mark(arriving_mark(entry->root))
                    ? QCoreApplication::translate("SyncOff", "This library is still on its way from the other "
-                                                            "computers, and sync is off on this computer. It can be "
-                                                            "opened once sync is on again and it has arrived.")
+                                                            "computers, and sync is off. It can be opened once "
+                                                            "sync is on again and it has arrived.")
                    : QString();
     });
     const auto made_here = [&facade] {

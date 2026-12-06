@@ -3,8 +3,8 @@
 // Changing a server's sync settings (``link::SyncSettings``), from the settings
 // command and the settings screen alike. With a server running it is asked over
 // its commands' socket, so what can change at once does. With none, the file is
-// edited directly, holding the lock a server would (``server.lock``), so one cannot
-// start halfway through.
+// edited directly, holding the lock a server would (``data_folder_lock``), so one
+// cannot start halfway through.
 //
 // A setting is named as in the file: computer_name, addresses, port (null for
 // none), discovery, sync_automatically, upload_cap_kbit (0 for none),
