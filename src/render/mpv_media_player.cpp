@@ -217,7 +217,11 @@ private:
 
             lock.lock();
             if (!img.isNull() && generation == generation_) {
-                frame_ = std::move(img);
+                // The frame it replaces is drawn into next, once no one
+                // holds it.
+                spare_ = std::exchange(frame_, std::move(img));
+            } else if (!img.isNull()) {
+                spare_ = std::move(img);
             }
         }
         lock.unlock();
@@ -229,8 +233,16 @@ private:
     [[nodiscard]] QImage render(QSize size)
     {
         // bgr0 matches Qt RGB32 little-endian memory layout (B,G,R,X). mpv
-        // overwrites every pixel of the target, so it needs no clearing first.
-        QImage img(size, QImage::Format_RGB32);
+        // overwrites every pixel of the target, so it needs no clearing first,
+        // and a frame no one holds any more is drawn into again.
+        QImage img = std::exchange(spare_, QImage());
+        if (img.size() != size || !img.isDetached()
+            || !img.reinterpretAsFormat(QImage::Format_RGB32)) {
+            img = QImage(size, QImage::Format_RGB32);
+        } else {
+            // What the last holder did with it is done before it is drawn on.
+            std::atomic_thread_fence(std::memory_order_acquire);
+        }
         if (img.isNull()) {
             return {};
         }
@@ -261,6 +273,8 @@ private:
     QSize size_;
     std::uint64_t generation_ = 0;
     QImage frame_;
+    /// The rendering thread's: a frame to draw the next one into.
+    QImage spare_;
     std::thread thread_;
 };
 

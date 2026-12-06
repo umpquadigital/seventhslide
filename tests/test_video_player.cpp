@@ -79,6 +79,28 @@ TEST_CASE("MpvMediaPlayer frames are opaque premultiplied ARGB", "[media][mpv]")
             REQUIRE(nearly_rgb(px, 0x33, 0x66, 0xcc));
         }
     }
+
+    // The frames after it, drawn into frames no longer held, are as opaque.
+    frame = QImage();
+    int seen = 0;
+    qint64 last = 0;
+    bool opaque = true;
+    REQUIRE(QTest::qWaitFor([&] {
+        const QImage next = p.current_frame();
+        if (next.isNull() || next.cacheKey() == last) {
+            return false;
+        }
+        last = next.cacheKey();
+        ++seen;
+        REQUIRE(next.format() == QImage::Format_ARGB32_Premultiplied);
+        for (int y = 0; y < next.height(); ++y) {
+            for (int x = 0; x < next.width(); ++x) {
+                opaque = opaque && qAlpha(next.pixel(x, y)) == 255;
+            }
+        }
+        return seen >= 5;
+    }, 10000));
+    CHECK(opaque);
 }
 
 namespace {
