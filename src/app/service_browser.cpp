@@ -256,19 +256,26 @@ void ServiceBrowser::rebuild(Rebuild what)
         const auto has_every_tag = [&wanted](const model::Service& s) {
             return std::ranges::all_of(wanted, [&s](const std::string& t) { return has_tag(s, t); });
         };
-        std::vector<const model::Service*> shown;
+        // Each shown service's date and name, read once for the sort and
+        // its row.
+        struct Shown {
+            const model::Service* service;
+            QDateTime when;
+            QString name;
+        };
+        std::vector<Shown> shown;
         for (const auto& s : all) {
             if (s.id && has_every_tag(s) && matches(s, query)) {
-                shown.push_back(&s);
+                shown.push_back({&s, when(s.service_at), QString::fromStdString(s.name)});
             }
         }
         // By day (newest first unless ascending), earliest time first within
         // it, no date last; or by name, one name's services newest first.
         // Ties keep the library's order.
         const bool up = sort_ascending_;
-        const auto by_day = [](const model::Service* a, const model::Service* b, bool ascending) {
-            const QDateTime wa = when(a->service_at);
-            const QDateTime wb = when(b->service_at);
+        const auto by_day = [](const Shown& a, const Shown& b, bool ascending) {
+            const QDateTime& wa = a.when;
+            const QDateTime& wb = b.when;
             if (wa.isValid() != wb.isValid()) {
                 return wa.isValid() ? -1 : 1;
             }
@@ -282,16 +289,15 @@ void ServiceBrowser::rebuild(Rebuild what)
         };
         if (sort_key_ == QStringLiteral("name")) {
             const QCollator& c = db::name_collator();
-            std::ranges::stable_sort(shown, [&](const model::Service* a, const model::Service* b) {
-                const int by_name = c.compare(QString::fromStdString(a->name),
-                                              QString::fromStdString(b->name));
+            std::ranges::stable_sort(shown, [&](const Shown& a, const Shown& b) {
+                const int by_name = c.compare(a.name, b.name);
                 if (by_name != 0) {
                     return up ? by_name < 0 : by_name > 0;
                 }
                 return by_day(a, b, false) < 0;
             });
         } else {
-            std::ranges::stable_sort(shown, [&](const model::Service* a, const model::Service* b) {
+            std::ranges::stable_sort(shown, [&](const Shown& a, const Shown& b) {
                 return by_day(a, b, up) < 0;
             });
         }
@@ -300,12 +306,11 @@ void ServiceBrowser::rebuild(Rebuild what)
         const QString medium_date = medium_date_format(locale);
         const QDate today = this->today();
         const std::optional<std::int64_t> open = services_->open_service_id();
-        for (const auto* s : shown) {
-            const QDateTime w = when(s->service_at);
+        for (auto& [s, w, name] : shown) {
             Row r;
             // NOLINTNEXTLINE(bugprone-unchecked-optional-access): shown holds only services with an id.
             r.id = *s->id;
-            r.name = QString::fromStdString(s->name);
+            r.name = std::move(name);
             r.date = w.isValid() ? w.date().toString(Qt::ISODate) : QString();
             r.time = w.isValid() ? w.time().toString(QStringLiteral("HH:mm")) : QString();
             r.time_label = w.isValid() ? locale.toString(w.time(), QLocale::ShortFormat) : QString();
