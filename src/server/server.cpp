@@ -378,8 +378,13 @@ json Server::reach_at(const std::string& uid, const std::string& who,
     if (lib == nullptr) {
         return {{"ok", false}, {"error", not_synced(uid)}};
     }
-    const auto list = sync::read_members(lib->store(), uid);
+    // Whom to reach: by the list as last read.
+    const auto members = sync::member_list(lib->store(), uid);
+    const auto& list = members.known();
     const auto found = link::find_computer(list, who);
+    if (found.member == nullptr && !members.unreadable().empty()) {
+        return {{"ok", false}, {"error", members.unreadable()}};
+    }
     if (found.member == nullptr) {
         if (who.empty() || found.ambiguous) {
             return {{"ok", false}, {"error", found.error}};
@@ -429,14 +434,16 @@ json Server::leave(const std::string& uid)
     const auto root = options_.data / library::k_libraries_dirname / uid;
     // Not synced, it wrote no leave; it is listed still if its key is.
     bool still_listed = false;
+    // A list that cannot be read is as far as can be told: listed still.
     if (lib != nullptr) {
-        const auto list = sync::read_members(lib->store(), uid);
-        const auto* self = list.find(lib->machine());
-        still_listed = self != nullptr && !self->removed;
+        const auto read = sync::member_list(lib->store(), uid);
+        const auto* self = read.now() != nullptr ? read.now()->find(lib->machine()) : nullptr;
+        still_listed = read.now() == nullptr || (self != nullptr && !self->removed);
     } else {
         try {
             sync::FolderStore store(library::sync_root(root));
-            still_listed = !sync::read_members(store, uid).on_list(identity().key.public_key()).empty();
+            const auto read = sync::member_list(store, uid);
+            still_listed = read.now() == nullptr || !read.now()->on_list(identity().key.public_key()).empty();
         } catch (const std::exception&) {
             still_listed = true;  // as far as can be told
         }

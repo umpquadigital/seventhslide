@@ -218,7 +218,7 @@ public:
     {
         ++listings;
         if (unlisted) {
-            throw std::runtime_error("The folder could not be read");
+            throw sync::StoreUnreadable("The folder could not be read");
         }
         return folder_.machines(kind);
     }

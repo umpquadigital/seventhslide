@@ -2,6 +2,7 @@
 // the window sent a moment after it settles, a pause, and changes from
 // another computer reported by table.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/query.hpp>
@@ -43,6 +44,7 @@
 #include <stdexcept>
 #include <string>
 
+using Catch::Matchers::ContainsSubstring;
 using seventhslide::link::LibrarySync;
 using namespace seventhslide::test::link_fixture;
 using seventhslide::test::wait_until;
@@ -484,11 +486,9 @@ TEST_CASE("A library whose list cannot be read is not held, and the node goes on
     const auto members = seventhslide::library::sync_root(dir.path / broken) / "members";
     std::filesystem::rename(members, dir.path / "members");
     seventhslide::test::write_file_bytes(members, "");
-    CHECK_FALSE(seventhslide::link::can_list_members(dir.path / broken));
     CHECK(node.hold(broken, dir.path / broken) == nullptr);
     CHECK(node.not_held(broken) == seventhslide::link::SyncNode::NotHeld::Unreadable);
     std::filesystem::remove(members);
-    CHECK(seventhslide::link::can_list_members(dir.path / broken));  // none there
     std::filesystem::rename(dir.path / "members", members);
     CHECK(node.hold(broken, dir.path / broken) != nullptr);
     CHECK_FALSE(node.not_held(broken).has_value());
@@ -557,7 +557,9 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     CHECK(lib.machine() != node.identity().machine);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(lib.store(), node.identity(church.uid), church.uid).join(seventhslide::sync::read_invite(code));
-    const auto own = seventhslide::sync::own_invite(lib.store(), church.uid, lib.machine());
+    const auto read = seventhslide::sync::member_list(lib.store(), church.uid);
+    REQUIRE(read.now() != nullptr);
+    const auto own = seventhslide::sync::own_invite(*read.now(), lib.machine());
     REQUIRE(own.has_value());
 
     // The church reads one file at a time, each a while after the last, so
@@ -648,19 +650,32 @@ TEST_CASE("Old files go once every member has said it has them, and what each sa
     sync->sync_now();
     REQUIRE(wait_until([&] { return !sync->busy(); }));
     CHECK(store.sequences(Numbered::Changes, "church").size() == 2);
-    // It says it has them, but what went cannot be noted: said as it stands,
-    // and logged here alone, not by whoever logs what a sync did.
-    const auto mark = seventhslide::library::sync_root(root) / "changes" / "church" / "dropped";
-    std::filesystem::create_directories(mark / "in the way");
     std::atomic<int> told = 0;
     QObject::connect(sync.get(), &LibrarySync::synced, sync.get(),
                      [&](int, bool, const QString& problem) { told += problem.isEmpty() ? 0 : 1; });
     sync->heard_progress("laptop", {{"church", 2}});
-    sync->sync_now();
-    REQUIRE(wait_until([&] { return !sync->report().problem.empty() && !sync->busy(); }));
-    CHECK(sync->report().problem.starts_with("Old sync files could not be let go of. A sync folder could not note"));
-    CHECK(told == 0);
-    std::filesystem::remove_all(mark);
+#if !defined(_WIN32)
+    // It says it has them, but what went cannot be noted (its folder takes no
+    // new file): said as it stands, and logged here alone, not by whoever
+    // logs what a sync did. Not for root, whom no permission stops.
+    {
+        namespace fs = std::filesystem;
+        const auto place = seventhslide::library::sync_root(root) / "changes" / "church";
+        fs::permissions(place, fs::perms::owner_read | fs::perms::owner_exec, fs::perm_options::replace);
+        const auto open_again = qScopeGuard([&] {
+            std::error_code ec;
+            fs::remove(place / "probe", ec);
+            fs::permissions(place, fs::perms::owner_all, fs::perm_options::add, ec);
+        });
+        if (!std::ofstream(place / "probe").is_open()) {
+            sync->sync_now();
+            REQUIRE(wait_until([&] { return !sync->report().problem.empty() && !sync->busy(); }));
+            CHECK(sync->report().problem.starts_with(
+                "Old sync files could not be let go of. A sync folder could not note"));
+            CHECK(told == 0);
+        }
+    }
+#endif
     // It can: they go.
     sync->sync_now();
     REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").empty(); }));
@@ -1340,3 +1355,167 @@ TEST_CASE("A problem syncing a library apart leaves it apart", "[librarysync][ap
     REQUIRE(wait_until([&] { return held->report().problem.empty() && !held->busy(); }));
     CHECK(held->report().apart);
 }
+
+#if !defined(_WIN32)
+TEST_CASE("A library whose member list cannot be listed lets no file go, says why, and syncs once it can",
+          "[librarysync]")
+{
+    seventhslide::test::QtBootstrap qt;
+    seventhslide::test::TempDir dir;
+    const auto root = dir.path / "library";
+    std::filesystem::create_directories(root);
+    Identity me{"church", "Church PC", SigningKey::generate()};
+    auto window = Database::open_file(seventhslide::library::database_file(root));
+    seventhslide::db::ensure_schema(window);
+    seventhslide::test::fill_library(window);
+    const auto uid = seventhslide::db::library_uid(window);
+    FolderStore store(seventhslide::library::sync_root(root));
+    const auto founded = MemberLog(store, me, uid).found(k_passphrase, k_quick);
+    // A laptop on the list that has none of the church's change files.
+    const Identity laptop{"laptop", "Laptop", SigningKey::generate()};
+    MemberLog(store, laptop, uid)
+        .join(seventhslide::sync::read_invite(MemberLog(store, me, uid).invite(Role::Editor, k_expires, founded.admin)));
+    auto options = quick();
+    options.prune_every_ms = 0;
+    auto sync = std::make_unique<LibrarySync>(root, uid, me, nullptr, options);
+    int readable = 0;
+    QObject::connect(sync.get(), &LibrarySync::listReadable, [&] { ++readable; });
+    sync->share_everything();
+    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 1 && !sync->busy(); }));
+    window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").size() == 2 && !sync->busy(); }));
+    SyncEngine(window, store, root / "media", me).snapshot();
+    sync->sync_now();
+    REQUIRE(wait_until([&] { return !sync->busy(); }));
+    REQUIRE(store.sequences(Numbered::Changes, "church").size() == 2);  // the laptop holds them back
+    REQUIRE(sync->report().problem.empty());
+
+    const auto members = seventhslide::library::sync_root(root) / "members";
+    seventhslide::test::UnlistableFolder unlistable(members);
+    if (!unlistable.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    sync->sync_now();
+    REQUIRE(wait_until([&] { return !sync->report().problem.empty() && !sync->busy(); }));
+    CHECK_THAT(sync->report().problem, ContainsSubstring(members.string()));
+    CHECK_THAT(sync->report().problem, ContainsSubstring("can't be read"));
+    CHECK(store.dropped_through("church") == 0);
+    CHECK(store.sequences(Numbered::Changes, "church").size() == 2);
+    CHECK(readable == 0);
+
+    // Tried again by itself, and back: still nothing let go of the laptop lacks.
+    unlistable.restore();
+    REQUIRE(wait_until([&] { return readable == 1 && sync->report().problem.empty() && !sync->busy(); }));
+    CHECK(store.dropped_through("church") == 0);
+    CHECK(store.sequences(Numbered::Changes, "church").size() == 2);
+}
+#endif
+
+TEST_CASE("A held library whose member list cannot be read is shown so, and the node's timers go on", "[librarysync]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::test::TempDir dir;
+    seventhslide::library::MachineStore machines(dir.path / "node");
+    machines.load();
+    seventhslide::link::SyncNode::Options options{.machines = machines};
+    options.data = dir.path / "node";
+    options.network = true;
+    options.listen = QHostAddress::LocalHost;
+    options.port = 0;
+    options.discovery = false;
+    options.box_params = k_quick;
+    const std::string uid(32, 'a');
+    seventhslide::link::SyncNode node({"laptop", "Laptop", SigningKey::generate()}, options);
+    auto* lib = node.hold_new(uid, dir.path / uid);
+    REQUIRE(lib != nullptr);
+    MemberLog(lib->store(), node.identity(uid), uid).found(k_passphrase, k_quick);
+    const auto status_of = [&] {
+        const auto status = node.status();
+        REQUIRE(status["libraries"].size() == 1);
+        return status["libraries"][0];
+    };
+    REQUIRE(wait_until([&] { return status_of()["standing"] == "member"; }));
+
+    // An entry of another computer's that no read gets: a folder in its place.
+    const auto entry = seventhslide::library::sync_root(dir.path / uid) / "members" / std::string(32, 'c')
+                       / "0000000001.json";
+    std::filesystem::create_directories(entry);
+    CHECK_NOTHROW((void)node.status());
+    CHECK_NOTHROW(node.reach().check());
+    CHECK_NOTHROW(node.sync_now());
+    const auto now = status_of();
+    CHECK(now["standing"] == "unreadable");
+    CHECK_THAT(now["problem"].get<std::string>(), ContainsSubstring(entry.string()));
+    CHECK(now["founded"] == true);  // as last read
+    // The library's own sync finds it too; a throw on the way out of a timer
+    // would end the test here.
+    REQUIRE(wait_until([&] { return lib->report().problem == now["problem"].get<std::string>(); }));
+
+    std::filesystem::remove_all(entry.parent_path());
+    REQUIRE(wait_until([&] { return status_of()["standing"] == "member" && lib->report().problem.empty(); }));
+}
+
+#if !defined(_WIN32)
+TEST_CASE("A computer let go of while a library's member list could not be read is reached again once it can",
+          "[librarysync]")
+{
+    Computer church("church", "Church PC");
+    const auto founded = put_online(church);
+
+    seventhslide::test::TempDir dir;
+    seventhslide::library::MachineStore machines(dir.path / "node");
+    machines.load();
+    seventhslide::link::SyncNode::Options options{.machines = machines};
+    options.data = dir.path / "node";
+    options.network = true;
+    options.listen = QHostAddress::LocalHost;
+    options.port = 0;
+    options.discovery = false;
+    options.box_params = k_quick;
+    options.reach_options.check_ms = 100;
+    options.reach_options.lan_grace_ms = 0;
+    // Longer than the test: an address that failed is tried again only when
+    // asked to.
+    options.reach_options.first_retry_ms = 600000;
+    options.reach_options.longest_retry_ms = 600000;
+    std::filesystem::create_directories(options.data);
+    seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
+    auto* joining = node.hold_new(church.uid, dir.path / "laptop");
+    REQUIRE(joining != nullptr);
+    auto& lib = *joining;
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    MemberLog(lib.store(), node.identity(church.uid), church.uid).join(seventhslide::sync::read_invite(code));
+    const auto read = seventhslide::sync::member_list(lib.store(), church.uid);
+    REQUIRE(read.now() != nullptr);
+    const auto own = seventhslide::sync::own_invite(*read.now(), lib.machine());
+    REQUIRE(own.has_value());
+    node.reach().set_typed_addresses(church.key().fingerprint(), {"127.0.0.1:" + std::to_string(church.port())});
+    node.link().connect_to(QStringLiteral("127.0.0.1"), church.port(), church.key(), {{church.uid, own->entry}});
+    const auto shared = [&] {
+        const auto* peer = node.link().peer_with(church.key());
+        return peer != nullptr && peer->ready() && peer->libraries().contains(church.uid);
+    };
+    REQUIRE(wait_until([&] { return lib.report().joined && lib.report().problem.empty() && shared(); },
+                       seventhslide::test::scaled(30000)));
+
+    seventhslide::test::UnlistableFolder members(seventhslide::library::sync_root(dir.path / "laptop") / "members");
+    if (!members.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    lib.sync_now();
+    REQUIRE(wait_until([&] { return !lib.report().problem.empty(); }));
+    // The connection goes, and the one made again shares nothing, so it
+    // closes too: that address waits longer than the test to be tried.
+    int unshared = 0;
+    const QObject watching;
+    QObject::connect(&node.link(), &seventhslide::link::Link::peer_closed, &watching,
+                     [&](seventhslide::link::Peer* peer, const QString&) { unshared += peer->ready() ? 0 : 1; });
+    for (auto* peer : church.link.peers()) {
+        peer->close(QStringLiteral("Gone a moment"));
+    }
+    REQUIRE(wait_until([&] { return unshared > 0 && node.link().peer_with(church.key()) == nullptr; }));
+
+    members.restore();
+    REQUIRE(wait_until([&] { return lib.report().problem.empty() && shared(); }, seventhslide::test::scaled(30000)));
+}
+#endif

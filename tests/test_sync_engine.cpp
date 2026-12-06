@@ -4851,7 +4851,9 @@ TEST_CASE("A library whose move was written and whose taking then failed to comm
     CHECK(s.laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "0");
     CHECK(s.laptop.text("SELECT COUNT(*) FROM service_items WHERE service_id = 999999") == "0");
     CHECK(s.laptop.engine.sends_as() == std::optional<std::string>("laptop"));
-    CHECK(seventhslide::sync::moved_from(s.laptop.store, s.library, "laptop-2") == std::optional<std::string>("laptop"));
+    const auto read = seventhslide::sync::member_list(s.laptop.store, s.library);
+    REQUIRE(read.now() != nullptr);
+    CHECK(seventhslide::sync::moved_from(*read.now(), "laptop-2") == std::optional<std::string>("laptop"));
 
     // As the id it moved to: apart, then taken, with no move again.
     SyncEngine engine(s.laptop.db, s.laptop.store, s.laptop.media, moved);

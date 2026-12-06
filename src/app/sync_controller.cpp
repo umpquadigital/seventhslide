@@ -62,9 +62,8 @@ struct SyncedAs {
 
 SyncedAs synced_as(const fs::path& root)
 try {
-    if (!link::can_list_members(root)) {
-        return {{}, true};
-    }
+    // A folder that will not list, or an entry that will not read, throws
+    // (``sync::StoreUnreadable``).
     sync::FolderStore store(library::sync_root(root));
     for (const auto& machine : store.machines(sync::Numbered::Members)) {
         for (const auto n : store.sequences(sync::Numbered::Members, machine)) {
@@ -222,12 +221,15 @@ struct SyncController::Held {
     /// (``viewing_mark``); none until its list says.
     std::optional<bool> viewing;
 
-    /// Its member list (``sync::read_members``).
-    [[nodiscard]] sync::Members members() const { return sync::read_members(sync->store(), sync->uid()); }
-    /// The invite this computer joins it by, while its list has not come.
-    [[nodiscard]] std::optional<sync::SignedInvite> invite() const
+    /// Its member list (``sync::member_list``): decided by only while it can
+    /// be read now; shown as last known.
+    [[nodiscard]] sync::MemberList list() const { return sync::member_list(sync->store(), sync->uid()); }
+    /// The invite this computer joins it by, while its list (``read``) has not
+    /// come; none while that cannot be read now.
+    [[nodiscard]] std::optional<sync::SignedInvite> invite(const sync::MemberList& read) const
     {
-        return members().founded() ? std::nullopt : sync::own_invite(sync->store(), sync->uid(), sync->machine());
+        const auto* now = read.now();
+        return now == nullptr || now->founded() ? std::nullopt : sync::own_invite(*now, sync->machine());
     }
 };
 
@@ -343,7 +345,9 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     // the shipped ones are copied in only where it was made.
     const auto made_here = [this] {
         if (const auto* held = open_held()) {
-            return !sync::joined_here(held->sync->store(), held->sync->uid(), held->sync->machine());
+            // Not while its list cannot be read: asked again as the library
+            // next opens.
+            return sync::made_here(held->list(), held->sync->machine()).value_or(false);
         }
         const auto* registry = facade_.open_library().registry();
         const auto* entry = registry != nullptr ? registry->find(open_id()) : nullptr;
@@ -556,7 +560,7 @@ void SyncController::follow_log()
         return;
     }
     log_->follow(held->sync->uid(), held->sync->shared_store(), held->sync->machine());
-    log_->set_members(held->members());
+    log_->set_members(held->list().known());
 }
 
 QStringList SyncController::reachAddresses() const
@@ -649,8 +653,11 @@ QString SyncController::setComputerAddresses(const QString& machine, const QStri
     if (held == nullptr) {
         return tr("The open library is not synced.");
     }
-    const auto list = held->members();
-    const auto* member = list.find(machine.toStdString());
+    const auto list = held->list();
+    const auto* member = list.known().find(machine.toStdString());
+    if (member == nullptr && !list.unreadable().empty()) {
+        return q(list.unreadable());
+    }
     if (member == nullptr || member->removed || member->machine == held->sync->machine()) {
         return tr("That is not another computer of this library.");
     }
@@ -669,8 +676,12 @@ QString SyncController::setInviteAddresses(const QString& invite, const QStringL
     if (held == nullptr) {
         return tr("The open library is not synced.");
     }
-    const auto waiting = sync::waiting_invites(held->members());
+    const auto list = held->list();
+    const auto waiting = sync::waiting_invites(list.known());
     const auto made = std::ranges::find(waiting, invite.toStdString(), &sync::InviteMade::id);
+    if (made == waiting.end() && !list.unreadable().empty()) {
+        return q(list.unreadable());
+    }
     if (made == waiting.end()) {
         return tr("That invite is no longer waiting: it was used, withdrawn or has run out.");
     }
@@ -791,8 +802,10 @@ void SyncController::mark_arriving(Held& held, bool arriving)
 
 void SyncController::mark_viewing(Held& held)
 try {
-    const auto list = held.members();
-    const auto* me = list.find(held.sync->machine());
+    // A mark kept on disk: by the list as it can be read now, else as it was.
+    const auto read = held.list();
+    const auto* list = read.now();
+    const auto* me = list != nullptr ? list->find(held.sync->machine()) : nullptr;
     if (me == nullptr) {
         return;  // as it was
     }
@@ -957,8 +970,12 @@ bool SyncController::views_only(const std::string& id) const
         return entry != nullptr && has_mark(viewing_mark(entry->root));
     }
     try {
-        const auto list = held->members();
-        const auto* me = list.find(held->sync->machine());
+        // As marked, while the list cannot be read now.
+        const auto read = held->list();
+        if (read.now() == nullptr) {
+            return has_mark(viewing_mark(held->root));
+        }
+        const auto* me = read.now()->find(held->sync->machine());
         return me != nullptr && !me->removed && !sync::edits(me->role);
     } catch (const std::exception&) {
         return has_mark(viewing_mark(held->root));
@@ -1087,7 +1104,10 @@ void SyncController::changed()
 QVariantMap SyncController::state_of(const Held& held) const
 {
     const auto report = held.sync->report();
-    const auto& list = held.members();
+    // Shown as last known; why it cannot be read now outranks all but a
+    // refresh.
+    const auto read = held.list();
+    const auto& list = read.known();
     const auto* me = list.find(held.sync->machine());
     const auto& uid = held.sync->uid();
     const bool connected = std::ranges::any_of(node_->link().peers(), [&](const link::Peer* p) {
@@ -1158,7 +1178,7 @@ QVariantMap SyncController::state_of(const Held& held) const
     }
     QString state;
     QString text;
-    const auto& invite = held.invite();
+    const auto& invite = held.invite(read);
     // Off the list, or never let on it (a move a removal cancelled): removed
     // all the same, and asked nothing.
     const bool removed = list.turned_away(held.sync->machine());
@@ -1168,6 +1188,9 @@ QVariantMap SyncController::state_of(const Held& held) const
     if (node_->refreshing(uid)) {
         state = QStringLiteral("refreshing");
         text = tr("Taking the library as the others have it…");
+    } else if (!read.unreadable().empty()) {
+        state = QStringLiteral("problem");
+        text = q(read.unreadable());
     } else if (removed) {
         state = QStringLiteral("removed");
         text = tr("This computer was removed from the library. To come back, stop syncing it here, then "
@@ -1340,7 +1363,8 @@ QVariantMap SyncController::openLibrary() const
         return out;
     }
     out.insert(libraryStates().value(q(held->id)).toMap());
-    const auto& list = held->members();
+    const auto read = held->list();
+    const auto& list = read.known();
     const auto& me = held->sync->machine();
     if (const auto* self = list.find(me)) {
         out[QStringLiteral("role")] = q(std::string(sync::role_name(self->role)));
@@ -1651,6 +1675,13 @@ QString SyncController::stopSyncing(const QString& id_text)
     began();
     run(*held,
         [uid](sync::SyncStore& store, const sync::Identity& me) {
+            // Not while the list cannot be read: the leave goes on it.
+            if (const auto read = sync::member_list(store, uid); read.now() == nullptr) {
+                return json{{"ok", false},
+                            {"error", read.unreadable()
+                                          + " To stop syncing it before then, remove the library from this "
+                                            "computer; the other computers are not told."}};
+            }
             sync::MemberLog log(store, me, uid);
             const auto list = log.members();
             const auto* self = list.find(me.machine);
@@ -1687,7 +1718,11 @@ QString SyncController::refreshLibrary(const QString& id_text, bool keepCopy)
     if (held == nullptr) {
         return tr("That library is not synced.");
     }
-    if (held->members().turned_away(held->sync->machine())) {
+    const auto read = held->list();
+    if (read.now() == nullptr) {
+        return q(read.unreadable());
+    }
+    if (read.now()->turned_away(held->sync->machine())) {
         return tr("This computer is no longer on the library's list of computers: stop syncing it here, then join "
                   "it again by a new invite.");
     }

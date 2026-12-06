@@ -19,6 +19,10 @@
 // (``Options::watch_edits``: another connection to the database committed,
 // and something is marked to send), and when asked (``sync_now``). Paused (``set_paused``), it waits; files still arrive.
 //
+// While the library's member list cannot be read (``sync::MemberList``), a
+// sync does nothing at all, the report's problem says why, and it is tried
+// again, less often each time; once the list reads, ``listReadable`` says so.
+//
 // While this computer is apart from the others (``sync/housekeeping.hpp``), a
 // sync applies and sends nothing, and the others are told nothing of what it
 // has applied (``applied_files``), which no longer moves: heard from as one
@@ -342,6 +346,9 @@ signals:
     /// The newest Sends (``sends``) changed: for each machine in
     /// ``machines``, another, or none.
     void sends_changed(const std::set<std::string>& machines);
+    /// The library's member list could be read again after a sync found it
+    /// could not (``sync::MemberList``): what waited for it goes on.
+    void listReadable();
 
 private:
     struct Work;
@@ -357,6 +364,10 @@ private:
     void save_progress() const;
     void finish_sync(bool wrote, int files_applied, bool snapshot, const std::string& problem,
                      const sync::Changed& changed);
+    /// A sync found the member list could be read (``unreadable`` false) or
+    /// not, saying so: tried again a while later while it cannot, and told
+    /// once it can again (``listReadable``).
+    void follow_list(bool unreadable, const std::string& problem);
 
     std::filesystem::path root_;
     /// The newest Send for each machine, as last read (``read_sends``).
@@ -374,6 +385,10 @@ private:
     QObject* context_ = nullptr;
     std::unique_ptr<Work> work_;
     QTimer debounce_;
+    /// Syncs again while the member list cannot be read, less often each
+    /// time (``follow_list``).
+    QTimer list_retry_;
+    bool list_unreadable_ = false;
     bool syncing_ = false;
     /// Whether a turn (``Options::turns``) is this library's now.
     bool holding_turn_ = false;

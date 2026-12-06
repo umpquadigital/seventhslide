@@ -129,24 +129,62 @@ void Peer::on_encrypted()
     });
 }
 
-sync::Members Peer::members(const SyncedLibrary& lib) const
+sync::MemberList Peer::members(const SyncedLibrary& lib) const
 {
-    return sync::read_members(*lib.store, lib.uid);
+    return sync::member_list(*lib.store, lib.uid);
 }
 
-sync::Gate Peer::gate(const SyncedLibrary& lib)
+sync::Gate Peer::gate_of(const SyncedLibrary& lib, const sync::MemberList& read) const
 {
-    auto list = members(lib);
+    const auto* list = read.now();
+    if (list == nullptr) {
+        throw sync::NotYet(read.unreadable());
+    }
     // Until the list here is founded, the only founding let in is the one
     // this computer's own invite names. A library just held is offered, and
     // the others' entries come, before its thread has written the join entry
     // that holds the invite: until then a founding waits.
     std::optional<std::string> founding;
-    if (!list.founded()) {
-        const auto invite = sync::own_invite(*lib.store, lib.uid, lib.machine);
+    if (!list->founded()) {
+        const auto invite = sync::own_invite(*list, lib.machine);
         founding = invite ? invite->invite.founding : std::string();
     }
-    return sync::Gate(std::move(list), lib.vouches.get(), std::move(founding));
+    return sync::Gate(*list, lib.vouches.get(), std::move(founding));
+}
+
+sync::Gate Peer::gate(const SyncedLibrary& lib)
+{
+    return gate_of(lib, members(lib));
+}
+
+void Peer::undecide(const std::string& uid)
+{
+    if (undecided_.try_emplace(uid, json::object()).second) {
+        qCDebug(lc_link).noquote() << QString::fromStdString(me_.machine) << "waits to read the list of"
+                                   << QString::fromStdString(uid) << "shared with"
+                                   << QString::fromStdString(machine_);
+    }
+}
+
+bool Peer::resume_undecided(const std::string& uid)
+{
+    const auto it = undecided_.find(uid);
+    if (it == undecided_.end()) {
+        return false;
+    }
+    auto offered = std::move(it->second);
+    undecided_.erase(it);
+    if (allowed_.contains(uid)) {
+        // Shared already, and offered again with a join entry meanwhile (an
+        // invite pasted since): let in by that one now (``admit``).
+        if (offered.contains("join")) {
+            (void)admit(uid, offered);
+        }
+        return false;
+    }
+    // Offered while it could not be read: taken as it came.
+    take_offer(uid, offered);
+    return true;
 }
 
 bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
@@ -157,7 +195,19 @@ bool Peer::allowed(const SyncedLibrary& lib, const json& offered)
     if (std::ranges::any_of(joining_, [&](const Joining& j) { return j.library == lib.uid; })) {
         return true;  // the invite named this computer's key, and TLS checked it
     }
-    const auto& list = members(lib);
+    // Not shared anew by a list that cannot be read now: what was offered
+    // waits for it, kept by this read (``resume_undecided``), though it keeps
+    // no connection open.
+    const auto read = members(lib);
+    if (read.now() == nullptr) {
+        if (offered.empty()) {
+            undecided_.try_emplace(lib.uid, json::object());
+        } else {
+            undecided_.insert_or_assign(lib.uid, offered);
+        }
+        return false;
+    }
+    const auto& list = *read.now();
     if (!list.founded()) {
         return false;  // only the computers this one joins through, above
     }
@@ -212,9 +262,14 @@ bool Peer::still_allowed(const SyncedLibrary& lib, const sync::Members& list) co
            && !list.invites_withdrawn.contains(by.invite) && !join_turned_away(list, by.machine, *key_);
 }
 
-bool Peer::keep_sharing(const SyncedLibrary& lib)
+bool Peer::keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read)
 {
-    auto list = members(lib);
+    if (read.now() == nullptr) {
+        // Taken back by no list but one read now: what was decided stands.
+        undecide(lib.uid);
+        return true;
+    }
+    const auto& list = *read.now();
     auto& checked = state_[lib.uid].heads_checked;
     auto now = list_said(list);
     if (checked == now) {
@@ -244,9 +299,9 @@ bool Peer::keep_sharing(const SyncedLibrary& lib)
     // What the ``have`` just sent said is here, and no more: the entry that
     // took it off the list is among them.
     std::map<std::string, std::int64_t> heads;
-    for (const auto& machine : lib.store->machines(sync::Numbered::Members)) {
-        if (const auto sequences = lib.store->sequences(sync::Numbered::Members, machine); !sequences.empty()) {
-            heads.emplace(machine, sequences.back());
+    for (const auto& [machine, numbers] : read.entries()) {
+        if (!numbers.empty()) {
+            heads.emplace(machine, numbers.back());
         }
     }
     const auto taking = ++take_backs_;
@@ -307,7 +362,7 @@ void Peer::end_listed_only(const std::string& uid)
     if (closed_ || listed_only_.erase(uid) == 0) {
         return;
     }
-    if (allowed_.empty() && joining_.empty() && listed_only_.empty()) {
+    if (allowed_.empty() && joining_.empty() && listed_only_.empty() && undecided_.empty()) {
         close(QStringLiteral("The other computer may no longer share any library with this one"));
     }
 }
@@ -337,8 +392,8 @@ void Peer::note_name(const SyncedLibrary& lib)
         return;
     }
     // Called by the list's name for it, not what it says it is.
-    const auto list = members(lib);
-    if (const auto on = list.on_list(*key_); !on.empty()) {
+    const auto read = members(lib);
+    if (const auto on = read.known().on_list(*key_); !on.empty()) {
         listed_name_ = sync::fit_computer_name(on.front()->name);
     }
 }
@@ -348,8 +403,12 @@ bool Peer::may_hold_admin_key(const SyncedLibrary& lib)
     if (!key_) {
         return false;
     }
-    const auto& list = members(lib);
-    if (const auto on = list.on_list(*key_); !on.empty()) {
+    // Not while the list cannot be read now.
+    const auto read = members(lib);
+    if (read.now() == nullptr) {
+        return false;
+    }
+    if (const auto on = read.now()->on_list(*key_); !on.empty()) {
         // Under any of its machine ids there.
         return std::ranges::any_of(on, [](const sync::Member* member) { return member->has_admin_key(); });
     }
@@ -364,7 +423,9 @@ std::string Peer::machine_in(const std::string& uid) const
     if (lib == nullptr || !key_) {
         return {};
     }
-    const auto list = members(*lib);
+    // Its name there, as the list is known (``sync::MemberList``).
+    const auto read = members(*lib);
+    const auto& list = read.known();
     const auto on = list.on_list(*key_);
     if (on.empty()) {
         return {};
@@ -378,7 +439,10 @@ std::optional<sync::Role> Peer::role_there(const SyncedLibrary& lib) const
     if (!key_) {
         return std::nullopt;
     }
-    const auto& list = members(lib);
+    // What kind of connection this is goes by the list as last read: a role
+    // changes only by an entry, and none is taken while it cannot be read.
+    const auto read = members(lib);
+    const auto& list = read.known();
     if (const auto on = list.on_list(*key_); !on.empty()) {
         // As its latest entry there says, where it joined again.
         const auto latest = std::ranges::find_if(on, [&](const sync::Member* m) { return !list.earlier_entry(*m); });
@@ -391,8 +455,9 @@ std::optional<sync::Role> Peer::role_there(const SyncedLibrary& lib) const
 
 std::optional<sync::Role> Peer::role_here(const SyncedLibrary& lib) const
 {
-    const auto list = members(lib);
-    if (const auto* me = list.find(lib.machine)) {
+    // As ``role_there``.
+    const auto read = members(lib);
+    if (const auto* me = read.known().find(lib.machine)) {
         return me->role;
     }
     for (const auto& j : joining_) {
@@ -422,8 +487,11 @@ void Peer::library_added(const std::string& uid)
     }
     contained([&] {
         const auto* lib = library(uid);
-        if (!ready_ || closed_ || lib == nullptr || !allowed(*lib, json::object())) {
+        if (!ready_ || closed_ || lib == nullptr) {
             return;
+        }
+        if (!allowed(*lib, json::object())) {
+            return;  // or once its list can be read here (``resume_undecided``)
         }
         allowed_.insert(uid);
         offered_.insert(uid);
@@ -436,7 +504,7 @@ void Peer::library_added(const std::string& uid)
             }
         }
         send(offer);
-        send(have(*lib));
+        (void)send_have(*lib);
         emit library_shared(uid);
     });
 }
@@ -458,6 +526,7 @@ void Peer::library_removed(const std::string& uid)
     offered_.erase(uid);
     invited_.erase(uid);
     listed_only_.erase(uid);
+    undecided_.erase(uid);
     if (allowed_.empty()) {
         listed_name_.clear();
     }
@@ -509,7 +578,7 @@ void Peer::offer_joining()
         const json offer{{"type", "offer"}, {"library", j.library}, {"name", me_.computer}, {"join", j.entry}};
         allowed_.insert(j.library);
         send(offer);
-        send(have(*lib));
+        (void)send_have(*lib);
     }
 }
 
@@ -586,7 +655,7 @@ void Peer::take_hello(const json& message)
             // nor who this is.
             send({{"type", "offer"}, {"library", uid}, {"name", me_.computer}});
         }
-        send(have(*library(uid)));
+        (void)send_have(*library(uid));
         if (shared_.share_address) {
             ask_introductions(uid);
         }
@@ -655,6 +724,10 @@ void Peer::send_check_updates(const std::string& library)
 
 bool Peer::may_set_updates(const SyncedLibrary& lib) const
 {
+    // Not by a list that cannot be read now (``sync::MemberList``).
+    if (members(lib).now() == nullptr) {
+        return false;
+    }
     const auto here = role_here(lib);
     const auto there = role_there(lib);
     return here && !sync::holds_library(*here) && there && sync::edits(*there);
@@ -662,20 +735,51 @@ bool Peer::may_set_updates(const SyncedLibrary& lib) const
 
 void Peer::take_update_settings(const SyncedLibrary& lib, const json& m)
 {
-    if (!may_set_updates(lib)) {
-        return;
-    }
     const auto settings = update::UpdateSettings::from_json(m.value("settings", json()));
     if (!settings) {
         malformed("update settings that are not any");
     }
-    emit update_settings_set(lib.uid, *settings);
+    // Whose they are is not known while the list cannot be read: the newest
+    // is held, and taken once it can.
+    if (members(lib).now() == nullptr) {
+        signage_[lib.uid].held_settings = m;
+        undecide(lib.uid);
+        return;
+    }
+    // Settings taken now are newer than any still held.
+    if (const auto st = signage_.find(lib.uid); st != signage_.end()) {
+        st->second.held_settings.reset();
+    }
+    if (may_set_updates(lib)) {
+        emit update_settings_set(lib.uid, *settings);
+    }
 }
 
 void Peer::take_check_updates(const SyncedLibrary& lib, const json&)
 {
+    // As ``take_update_settings``.
+    if (members(lib).now() == nullptr) {
+        signage_[lib.uid].held_check = true;
+        undecide(lib.uid);
+        return;
+    }
     if (may_set_updates(lib)) {
         emit update_check_asked(lib.uid);
+    }
+}
+
+void Peer::read_held_updates(const std::string& library)
+{
+    const auto st = signage_.find(library);
+    const auto* lib = this->library(library);
+    if (st == signage_.end() || lib == nullptr || closed_) {
+        return;
+    }
+    if (auto held = std::exchange(st->second.held_settings, std::nullopt)) {
+        take_update_settings(*lib, *held);
+    }
+    if (std::exchange(st->second.held_check, false)) {
+        take_check_updates(*lib, json::object());
     }
 }
 
@@ -757,8 +861,15 @@ void Peer::take_signage_status(const SyncedLibrary& lib, const json& m)
         if (!sync::is_machine_id(status.machine)) {
             return;
         }
-        const auto list = members(lib);
-        const auto* machine = list.find(status.machine);
+        // Not by a list that cannot be read now: held, and read again once
+        // it can (``undecided_``).
+        const auto read = members(lib);
+        if (read.now() == nullptr) {
+            hold_unlisted_status(lib.uid, status.machine, status.n, m);
+            undecide(lib.uid);
+            return;
+        }
+        const auto* machine = read.now()->find(status.machine);
         if (machine == nullptr) {
             hold_unlisted_status(lib.uid, status.machine, status.n, m);
             return;
@@ -805,7 +916,8 @@ void Peer::read_unlisted_statuses(const std::string& library)
 void Peer::take_offer(const std::string& uid, const json& message)
 {
     // The other end syncs ``uid`` now (again): share it if it may, and say
-    // what is here.
+    // what is here. Whether it may waits for a list here that cannot be read
+    // now (``allowed``, ``resume_undecided``).
     if (!admit(uid, message)) {
         return;
     }
@@ -815,7 +927,7 @@ void Peer::take_offer(const std::string& uid, const json& message)
     if (offered_.insert(uid).second) {
         send({{"type", "offer"}, {"library", uid}, {"name", me_.computer}});
     }
-    send(have(*library(uid)));
+    (void)send_have(*library(uid));
     if (shared_.share_address) {
         ask_introductions(uid);
     }

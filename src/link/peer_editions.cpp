@@ -115,7 +115,13 @@ Peer::SendStands Peer::stands(const SyncedLibrary& lib, const signage::SealedSen
     // Its sender, as this machine's own list has it: the key that sealed it,
     // under the machine id it names. Let go of since for another id of the
     // same computer, it is the computer that counts, in the role it has now.
-    const auto list = members(lib);
+    // Not by a list that cannot be read now: held as one unlisted, and read
+    // again once it can (``take_signage_send``).
+    const auto read = members(lib);
+    if (read.now() == nullptr) {
+        return SendStands::Unlisted;
+    }
+    const auto& list = *read.now();
     const auto* sender = list.find(send.sender);
     if (sender == nullptr) {
         return SendStands::Unlisted;
@@ -145,8 +151,12 @@ void Peer::take_signage_send(const SyncedLibrary& lib, const json& m)
         return;
     case SendStands::Unlisted:
         // Its sender joined since this machine last heard the list: read
-        // again as the list changes.
+        // again as the list changes; or the list cannot be read now, and it
+        // is read again once it can.
         signage_[lib.uid].unlisted_send = m;
+        if (members(lib).now() == nullptr) {
+            undecide(lib.uid);
+        }
         return;
     case SendStands::Taken:
         break;

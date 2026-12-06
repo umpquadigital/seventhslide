@@ -178,10 +178,12 @@ struct StoredEntry {
     std::string text;
 };
 
+}  // namespace
+
 /// An entry read and checked for shape: as the store's cache keeps it
 /// (``SyncStore::MemberCache``), never changed once read, and shared by every
 /// resolving of the list.
-struct Parsed {
+struct detail::MemberEntry {
     std::string machine;
     std::int64_t sequence = 0;
     std::string kind;
@@ -192,8 +194,14 @@ struct Parsed {
     std::string digest;
     /// Of a join: its invite, read once, or why it could not be.
     std::variant<std::string, SignedInvite> invite;
+    /// Of a join: the entry as stored, which a computer joining shows to be
+    /// let in (``own_invite``).
+    std::string text;
 };
 
+namespace {
+
+using Parsed = detail::MemberEntry;
 using Entries = std::vector<std::shared_ptr<const Parsed>>;
 
 /// Where an entry is placed among the others in one resolving (``order``).
@@ -244,6 +252,7 @@ Parsed parse(std::string_view library, const StoredEntry& entry)
         } catch (const std::runtime_error& ex) {
             p.invite = std::string(ex.what());
         }
+        p.text = entry.text;
     }
     return p;
 }
@@ -1469,8 +1478,9 @@ struct SyncStore::MemberCache {
     std::string library;
     /// By computer and number: the entry parsed, or why it was refused.
     std::map<std::pair<std::string, std::int64_t>, std::variant<std::shared_ptr<const Parsed>, std::string>> entries;
-    /// What ``entries`` resolve to; none until they were.
-    std::optional<Members> members;
+    /// The last read made whole; none until one was. A read that fails
+    /// leaves it as it was.
+    std::shared_ptr<const MemberList::Read> last;
 };
 
 SyncStore::MemberCache& SyncStore::member_cache() const
@@ -1479,118 +1489,164 @@ SyncStore::MemberCache& SyncStore::member_cache() const
     return *member_cache_;
 }
 
-Members read_members(SyncStore& store, std::string_view library)
-{
-    auto& cache = store.member_cache();
-    const std::lock_guard lock(cache.mutex);
-    std::vector<std::pair<std::string, std::int64_t>> names;
-    for (const auto& machine : store.machines(Numbered::Members)) {
-        for (const auto n : store.sequences(Numbered::Members, machine)) {
-            names.emplace_back(machine, n);
-        }
-    }
-    if (cache.library != library) {
-        cache.entries.clear();
-        cache.members.reset();
-        cache.library = std::string(library);
-    }
-    const bool same = cache.members && names.size() == cache.entries.size()
-                      && std::ranges::all_of(names, [&](const auto& n) { return cache.entries.contains(n); });
-    if (same) {
-        return *cache.members;
-    }
-    // One set aside is let go of; one new is read. The list the others
-    // resolved to goes first: a read that throws leaves none to trust.
-    cache.members.reset();
-    {
-        const std::set<std::pair<std::string, std::int64_t>> here(names.begin(), names.end());
-        std::erase_if(cache.entries, [&](const auto& entry) { return !here.contains(entry.first); });
-    }
-    Entries parsed;
-    std::vector<Members::Refused> refused;
-    for (const auto& name : names) {
-        auto it = cache.entries.find(name);
-        if (it == cache.entries.end()) {
-            const StoredEntry entry{name.first, name.second,
-                                    store.read(Numbered::Members, name.first, name.second)};
-            it = cache.entries.emplace(name, parse_or_why(library, entry)).first;
-        }
-        if (const auto* p = std::get_if<std::shared_ptr<const Parsed>>(&it->second)) {
-            parsed.push_back(*p);
-        } else {
-            refused.push_back({name.first, name.second, std::get<std::string>(it->second), std::nullopt});
-        }
-    }
-    cache.members = resolve_parsed(library, parsed, std::move(refused));
-    return *cache.members;
-}
-
-std::optional<SignedInvite> own_invite(SyncStore& store, std::string_view library,
-                                       std::string_view machine)
-{
-    const std::string who(machine);
-    for (const auto n : store.sequences(Numbered::Members, who)) {
-        try {
-            const auto body = unseal(store.read(Numbered::Members, who, n), "A member list entry").body;
-            if (body.value("kind", std::string()) != "join" || body.value("library", std::string()) != library) {
-                continue;
-            }
-            return join_entry_invite(store.read(Numbered::Members, who, n));
-        } catch (const std::exception&) {
-            // not one to go by
-        }
-    }
-    return std::nullopt;
-}
-
 namespace {
 
-/// Whether ``machine`` wrote an entry of one of ``kinds`` for ``library`` in
-/// ``store``, counted or not.
-bool wrote_here(SyncStore& store, std::string_view library, std::string_view machine,
-                std::initializer_list<std::string_view> kinds)
+/// What a list never read is known as.
+const Members& never_read()
 {
-    const std::string who(machine);
-    for (const auto n : store.sequences(Numbered::Members, who)) {
-        try {
-            const auto body = unseal(store.read(Numbered::Members, who, n), "A member list entry").body;
-            if (std::ranges::find(kinds, body.value("kind", std::string())) != kinds.end()
-                && body.value("library", std::string()) == library) {
-                return true;
-            }
-        } catch (const std::exception&) {
-            // not one to go by
-        }
-    }
-    return false;
+    static const Members none;
+    return none;
+}
+
+/// And the entries it was resolved from.
+const std::map<std::string, std::vector<std::int64_t>>& no_entries()
+{
+    static const std::map<std::string, std::vector<std::int64_t>> none;
+    return none;
 }
 
 }  // namespace
 
-std::optional<std::string> moved_from(SyncStore& store, std::string_view library, std::string_view machine)
+const MemberList::Read* MemberList::now() const noexcept
 {
-    const std::string who(machine);
-    for (const auto n : store.sequences(Numbered::Members, who)) {
-        try {
-            const auto body = unseal(store.read(Numbered::Members, who, n), "A member list entry").body;
-            if (body.value("kind", std::string()) == "move" && body.value("library", std::string()) == library) {
-                return body.value("from", std::string());
+    return now_ ? read_.get() : nullptr;
+}
+
+const Members& MemberList::known() const noexcept
+{
+    return read_ ? *read_ : never_read();
+}
+
+const std::map<std::string, std::vector<std::int64_t>>& MemberList::entries() const noexcept
+{
+    return read_ ? read_->entries_ : no_entries();
+}
+
+MemberList member_list(SyncStore& store, std::string_view library)
+{
+    auto& cache = store.member_cache();
+    const std::lock_guard lock(cache.mutex);
+    if (cache.library != library) {
+        cache.entries.clear();
+        cache.last.reset();
+        cache.library = std::string(library);
+    }
+    MemberList out;
+    out.read_ = cache.last;
+    try {
+        // Made here alone: only a read made whole gives one (``now``).
+        auto read = std::shared_ptr<MemberList::Read>(new MemberList::Read());
+        for (const auto& machine : store.machines(Numbered::Members)) {
+            for (const auto n : store.sequences(Numbered::Members, machine)) {
+                read->names_.emplace_back(machine, n);
             }
-        } catch (const std::exception&) {
+        }
+        if (cache.last && cache.last->names_ == read->names_) {
+            out.now_ = true;
+            return out;
+        }
+        // One set aside is let go of; one new is read.
+        {
+            const std::set<std::pair<std::string, std::int64_t>> here(read->names_.begin(), read->names_.end());
+            std::erase_if(cache.entries, [&](const auto& entry) { return !here.contains(entry.first); });
+        }
+        Entries parsed;
+        std::vector<Members::Refused> refused;
+        for (const auto& name : read->names_) {
+            read->entries_[name.first].push_back(name.second);
+            auto it = cache.entries.find(name);
+            if (it == cache.entries.end()) {
+                const StoredEntry entry{name.first, name.second,
+                                        store.read(Numbered::Members, name.first, name.second)};
+                it = cache.entries.emplace(name, parse_or_why(library, entry)).first;
+            }
+            if (const auto* p = std::get_if<std::shared_ptr<const Parsed>>(&it->second)) {
+                parsed.push_back(*p);
+                read->parsed_[name.first].push_back(*p);
+            } else {
+                refused.push_back({name.first, name.second, std::get<std::string>(it->second), std::nullopt});
+            }
+        }
+        static_cast<Members&>(*read) = resolve_parsed(library, parsed, std::move(refused));
+        cache.last = read;
+        out.read_ = std::move(read);
+        out.now_ = true;
+    } catch (const StoreUnreadable& ex) {
+        out.why_ = std::string("This library's list of computers can't be read on this computer now. ") + ex.what()
+                   + ". Nothing of the library syncs until it can be read; it is tried again.";
+    }
+    return out;
+}
+
+Members read_members(SyncStore& store, std::string_view library)
+{
+    auto list = member_list(store, library);
+    if (const auto* now = list.now()) {
+        return *now;
+    }
+    throw StoreUnreadable(list.unreadable());
+}
+
+std::optional<SignedInvite> own_invite(const MemberList::Read& list, std::string_view machine)
+{
+    const auto it = list.parsed_.find(std::string(machine));
+    if (it == list.parsed_.end()) {
+        return std::nullopt;
+    }
+    for (const auto& p : it->second) {
+        if (p->kind != "join") {
+            continue;
+        }
+        try {
+            return join_entry_invite(p->text);
+        } catch (const std::runtime_error&) {
+            // not one to go by
+        } catch (const json::exception&) {
             // not one to go by
         }
     }
     return std::nullopt;
 }
 
-bool joined_here(SyncStore& store, std::string_view library, std::string_view machine)
+bool wrote_one_of(const MemberList::Read& list, std::string_view machine,
+                  std::initializer_list<std::string_view> kinds)
 {
-    return wrote_here(store, library, machine, {"join", "move"});
+    const auto it = list.parsed_.find(std::string(machine));
+    return it != list.parsed_.end() && std::ranges::any_of(it->second, [&](const auto& p) {
+               return std::ranges::find(kinds, p->kind) != kinds.end();
+           });
 }
 
-bool came_in_here(SyncStore& store, std::string_view library, std::string_view machine)
+std::optional<std::string> moved_from(const MemberList::Read& list, std::string_view machine)
 {
-    return wrote_here(store, library, machine, {"join", "found", "move"});
+    const auto it = list.parsed_.find(std::string(machine));
+    if (it == list.parsed_.end()) {
+        return std::nullopt;
+    }
+    for (const auto& p : it->second) {
+        if (p->kind == "move") {
+            return p->envelope.body.value("from", std::string());
+        }
+    }
+    return std::nullopt;
+}
+
+bool joined_here(const MemberList::Read& list, std::string_view machine)
+{
+    return wrote_one_of(list, machine, {"join", "move"});
+}
+
+std::optional<bool> made_here(const MemberList& list, std::string_view machine)
+{
+    if (const auto* now = list.now()) {
+        return !joined_here(*now, machine);
+    }
+    return std::nullopt;
+}
+
+bool came_in_here(const MemberList::Read& list, std::string_view machine)
+{
+    return wrote_one_of(list, machine, {"join", "found", "move"});
 }
 
 bool invite_expired(const Invite& invite)

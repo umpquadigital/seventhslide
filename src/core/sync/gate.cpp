@@ -65,8 +65,14 @@ void Vouches::read_change(const std::string& machine, std::int64_t sequence, Fou
         return;
     }
     try {
-        const auto file = change_file_label(
-            unseal(store_.read(Numbered::Changes, machine, sequence), "A sync change file").body);
+        std::string text;
+        try {
+            text = store_.read(Numbered::Changes, machine, sequence);
+        } catch (const StoreUnreadable&) {
+            read_.erase({machine, sequence});  // read at the next look
+            return;
+        }
+        const auto file = change_file_label(unseal(text, "A sync change file").body);
         auto& seen = found[machine].files[sequence];
         for (const auto& [other, last] : file.seen) {
             if (other != machine) {
@@ -84,8 +90,14 @@ void Vouches::read_snapshot(const SnapshotName& name, Found& found)
         return;
     }
     try {
-        const auto snapshot =
-            snapshot_index_label(unseal(store_.read_snapshot(name), "A sync snapshot").body);
+        std::string text;
+        try {
+            text = store_.read_snapshot(name);
+        } catch (const StoreUnreadable&) {
+            read_snapshots_.erase({name.machine, name.files});  // read at the next look
+            return;
+        }
+        const auto snapshot = snapshot_index_label(unseal(text, "A sync snapshot").body);
         auto& seen = found[name.machine].snapshots;
         for (const auto& [other, count] : snapshot.files) {
             if (other != name.machine) {

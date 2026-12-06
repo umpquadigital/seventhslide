@@ -577,8 +577,13 @@ void Link::introduce(const std::string& library)
         return;
     }
     // Members only, as this computer's list has them: a computer joining, or
-    // one removed, learns where nobody is.
-    const auto list = sync::read_members(*lib->store, library);
+    // one removed, learns where nobody is. Nobody while it cannot be read now:
+    // they ask again.
+    const auto read = sync::member_list(*lib->store, library);
+    if (read.now() == nullptr) {
+        return;
+    }
+    const auto& list = *read.now();
     const auto& is_local = shared_.is_local ? shared_.is_local : is_local_address;
     struct Asking {
         Peer* peer = nullptr;

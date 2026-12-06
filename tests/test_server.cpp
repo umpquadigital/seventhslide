@@ -111,7 +111,9 @@ TEST_CASE("A computer joins a second library over its connection to the server",
     const auto second_media = laptop.root.path / "second" / "media";
     laptop.link.add_library({school.uid, "laptop", second, second_media, {}, {}, {}});
     MemberLog(second_store, laptop.me, school.uid).join(seventhslide::sync::read_invite(code));
-    const auto own = seventhslide::sync::own_invite(second_store, school.uid, "laptop");
+    const auto read = seventhslide::sync::member_list(second_store, school.uid);
+    REQUIRE(read.now() != nullptr);
+    const auto own = seventhslide::sync::own_invite(*read.now(), "laptop");
     REQUIRE(own.has_value());
     CHECK(laptop.link.connect_to("127.0.0.1", host->port(), host.key(), {{school.uid, own->entry}}) == connection);
     REQUIRE(settle_all({&laptop, &church, &school}, host));

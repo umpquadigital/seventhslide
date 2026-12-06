@@ -653,7 +653,10 @@ std::string describe_status(const json& status)
             out << " (" << describe_size(number(lib, "size_used")) << " of its " << describe_size(number(lib, "size_limit"))
                 << " limit)";
         }
-        out << ", " << number(lib, "change_files") << " change file(s).\n";
+        if (lib.contains("change_files")) {
+            out << ", " << number(lib, "change_files") << " change file(s)";
+        }
+        out << ".\n";
         if (const auto it = lib.find("apart_copies"); it != lib.end() && it->is_array() && !it->empty()) {
             out << "  Copies kept from when it was apart from the others:\n";
             for (const auto& copy : *it) {

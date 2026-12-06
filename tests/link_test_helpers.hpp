@@ -120,7 +120,9 @@ struct Computer {
     /// This computer's own join entry, which it offers a library with.
     [[nodiscard]] std::string join_entry()
     {
-        const auto own = seventhslide::sync::own_invite(store, uid, me.machine);
+        const auto read = seventhslide::sync::member_list(store, uid);
+        REQUIRE(read.now() != nullptr);
+        const auto own = seventhslide::sync::own_invite(*read.now(), me.machine);
         REQUIRE(own.has_value());
         return own->entry;
     }

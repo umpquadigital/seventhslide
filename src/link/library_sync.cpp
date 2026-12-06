@@ -72,6 +72,10 @@ constexpr int k_settle_ms = 300;
 constexpr qint64 k_longest_wait_ms = 2000;
 /// How often the library's thread looks for an edit made here.
 constexpr int k_edit_check_ms = 1000;
+/// A sync that could not read the member list is tried again after this...
+constexpr int k_list_retry_first_ms = 2000;
+/// ...and twice as long each time after, up to this.
+constexpr int k_list_retry_most_ms = 60 * 1000;
 
 }  // namespace
 
@@ -112,6 +116,9 @@ struct LibrarySync::Work {
         /// A note of what it sent went in the shared log.
         bool logged = false;
         std::string problem;
+        /// The member list could not be read: nothing was done, and
+        /// ``problem`` says why.
+        bool list_unreadable = false;
         std::optional<std::vector<db::MediaDigest>> missing;
         std::optional<sync::MediaUse> media;
         std::map<std::string, std::int64_t> applied;
@@ -130,12 +137,15 @@ struct LibrarySync::Work {
     /// When old files last went; invalid before they first did.
     QElapsedTimer pruned;
 
+    /// The member list as the last sync read it.
+    sync::MemberList members_read;
+
     /// Let old files go (``sync/housekeeping.hpp``), by what the members
-    /// said (``heard``; one not heard yet is added, as noticed now).
-    void prune(std::map<std::string, sync::Progress>& heard)
+    /// said (``heard``; one not heard yet is added, as noticed now), and by
+    /// the list ``members`` as a sync just read it.
+    void prune(const sync::Members& members, std::map<std::string, sync::Progress>& heard)
     {
         const auto now = sync::now_utc();
-        const auto members = sync::read_members(store, uid);
         for (const auto& [machine, m] : members.members) {
             if (!m.removed && machine != me.machine && !heard.contains(machine)) {
                 heard[machine] = sync::Progress{{}, now};
@@ -151,30 +161,22 @@ struct LibrarySync::Work {
         pruned.start();
     }
 
-    /// The engine takes the size limit the member list sets now.
-    /// What the member list says of how the engine goes about the library.
-    void read_list()
+    /// What the member list ``list`` says of how the engine goes about the
+    /// library: the size limit, and whether this computer only views it.
+    void read_list(const sync::Members& list)
     {
         if (!engine) {
             return;
         }
         auto& eng = *engine;
-        try {
-            const auto list = sync::read_members(store, uid);
-            eng.set_size_limit(list.size_limit);
-            const auto* self = list.find(me.machine);
-            const bool writes = self == nullptr || sync::writes_snapshots(self->role);
-            eng.set_writes_snapshots(writes);
-            eng.set_holds_only(self != nullptr && !sync::edits(self->role) && !self->has_edited);
-            // Only an editor writes the snapshot that carries them.
-            eng.set_refused_by_others(writes ? refused_by_others(list) : std::map<std::string, std::int64_t>{});
-            eng.set_counts(counts(list));
-        } catch (const std::exception&) {
-            // The list says nothing yet: no limit, nothing to hold back, and no
-            // one refused.
-            eng.set_refused_by_others({});
-            eng.set_counts({});
-        }
+        eng.set_size_limit(list.size_limit);
+        const auto* self = list.find(me.machine);
+        const bool writes = self == nullptr || sync::writes_snapshots(self->role);
+        eng.set_writes_snapshots(writes);
+        eng.set_holds_only(self != nullptr && !sync::edits(self->role) && !self->has_edited);
+        // Only an editor writes the snapshot that carries them.
+        eng.set_refused_by_others(writes ? refused_by_others(list) : std::map<std::string, std::int64_t>{});
+        eng.set_counts(counts(list));
     }
 
     /// Which change files count, as the gate decides (``Gate::may_count``),
@@ -205,9 +207,9 @@ struct LibrarySync::Work {
 
     /// Of what the other computers said they applied (``heard``), what the
     /// members on the list said: none other's word counts.
-    std::map<std::string, sync::Progress> members_heard(const std::map<std::string, sync::Progress>& heard)
+    std::map<std::string, sync::Progress> members_heard(const sync::Members& list,
+                                                        const std::map<std::string, sync::Progress>& heard)
     {
-        const auto list = sync::read_members(store, uid);
         std::map<std::string, sync::Progress> out;
         for (const auto& [machine, said] : heard) {
             if (const auto* m = list.find(machine); m != nullptr && !m->removed) {
@@ -261,12 +263,16 @@ struct LibrarySync::Work {
     }
 
     /// What computer ``machine`` called itself in the member list entries it
-    /// wrote for this library (counted or not: a refused join still says);
-    /// empty when none do.
-    std::string name_of(const std::string& machine)
+    /// wrote for this library (counted or not: a refused join still says),
+    /// among those ``read`` was read from; empty when none do.
+    std::string name_of(const sync::MemberList& read, const std::string& machine)
     {
         std::string name;
-        for (const auto n : store.sequences(sync::Numbered::Members, machine)) {
+        const auto mine = read.entries().find(machine);
+        if (mine == read.entries().end()) {
+            return name;
+        }
+        for (const auto n : mine->second) {
             try {
                 const auto body = sync::unseal(store.read(sync::Numbered::Members, machine, n),
                                                "A member list entry")
@@ -313,7 +319,10 @@ struct LibrarySync::Work {
             auto& database = db.emplace(std::move(opened));
             engine.emplace(database, store, library::media_root(root), me);
             engine->set_piece_hashes(piece_hashes_folder(root));
-            read_list();
+            members_read = sync::member_list(store, uid);
+            if (const auto* now = members_read.now()) {
+                read_list(*now);
+            }
             joined = db::library_uid(database) == uid;
             data_version = database.query_int("PRAGMA data_version", -1);
             return {};
@@ -420,21 +429,29 @@ struct LibrarySync::Work {
         }
         sync::SyncEngine& eng = *engine;
         try {
+            // Nothing at all while the list cannot be read: what it says
+            // decides how every step goes (``sync::MemberList``).
+            members_read = sync::member_list(store, uid);
+            if (members_read.now() == nullptr) {
+                out.joined = joined;
+                out.problem = members_read.unreadable();
+                out.list_unreadable = true;
+                return out;
+            }
             if (!joined) {
-                if (!may_join || !sync::read_members(store, uid).founded()) {
+                if (!may_join || !members_read.now()->founded()) {
                     return out;  // nothing to be yet: the library has not come
                 }
                 eng.join(uid);
                 joined = true;
             }
             out.joined = true;
-            read_list();
-            const auto result = eng.sync(may_catch_up, members_heard(heard));
+            read_list(*members_read.now());
+            const auto result = eng.sync(may_catch_up, members_heard(*members_read.now(), heard));
             if (result.apart) {
                 // Off the list, or not on it, it has nothing to take as the
                 // others have it, and asks nothing.
-                const auto list = sync::read_members(store, uid);
-                const auto* self = list.find(me.machine);
+                const auto* self = members_read.now()->find(me.machine);
                 out.apart = self != nullptr && !self->removed;
                 out.unsent = unsent();
                 out.arrived = arrived();
@@ -444,8 +461,14 @@ struct LibrarySync::Work {
             out.files_applied = result.files_applied;
             out.snapshot = result.snapshot_written;
             if (result.files_applied > 0) {
-                // The files just applied may be such files themselves.
-                read_list();
+                // The files just applied may be such files themselves. A list
+                // that cannot be read now leaves the settings as they were,
+                // and nothing is let go of by the list read before (``prune``):
+                // the next sync waits for it.
+                members_read = sync::member_list(store, uid);
+                if (const auto* again = members_read.now()) {
+                    read_list(*again);
+                }
                 out.snapshot = eng.snapshot_refused() || out.snapshot;
             }
             out.changes_sent = result.changes_sent;
@@ -459,9 +482,8 @@ struct LibrarySync::Work {
             out.kept_with_too_large = static_cast<int>(result.kept_with_too_large.size());
             out.snapshot_problem = result.snapshot_problem;
             if (!result.not_applied.empty()) {
-                const auto list = sync::read_members(store, uid);
                 for (const auto& n : result.not_applied) {
-                    out.not_applied.emplace_back(said(list, n), n.detail);
+                    out.not_applied.emplace_back(said(members_read.known(), n), n.detail);
                 }
             }
             out.not_applied_count = result.not_applied.size() + result.not_applied_more;
@@ -471,12 +493,11 @@ struct LibrarySync::Work {
             // Only those it refuses: one whose files are on their way, or will
             // be once a connection is back, is not waited on for good.
             if (!result.waiting_on.empty()) {
-                const auto list = sync::read_members(store, uid);
                 const auto applied = db::SyncBookkeeping(opened_db()).applied();
                 for (const auto& machine : result.waiting_on) {
                     const auto next = applied.contains(machine) ? applied.at(machine) + 1 : 1;
-                    if (refuses(list, machine, next)) {
-                        out.waiting_on.push_back({machine, name_of(machine)});
+                    if (refuses(members_read.known(), machine, next)) {
+                        out.waiting_on.push_back({machine, name_of(members_read, machine)});
                     }
                 }
             }
@@ -514,6 +535,8 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
     debounce_.setSingleShot(true);
     debounce_.setInterval(k_settle_ms);
     connect(&debounce_, &QTimer::timeout, this, &LibrarySync::start_sync);
+    list_retry_.setSingleShot(true);
+    connect(&list_retry_, &QTimer::timeout, this, &LibrarySync::start_sync);
 
     // Open on the library's thread, then catch up with what is in the store.
     syncing_ = true;
@@ -803,8 +826,10 @@ void LibrarySync::run_sync()
                 }
             }
         }
-        // Now and then, old files go; none while apart, when nothing moves.
-        if (outcome.joined && outcome.problem.empty() && !outcome.apart
+        // Now and then, old files go; none while apart, when nothing moves;
+        // and only by the member list this sync read (``sync::MemberList``).
+        const auto* members = work->members_read.now();
+        if (members != nullptr && outcome.joined && outcome.problem.empty() && !outcome.apart
             && (!work->pruned.isValid() || work->pruned.elapsed() >= work->options.prune_every_ms)) {
             std::map<std::string, sync::Progress> heard;
             {
@@ -812,7 +837,7 @@ void LibrarySync::run_sync()
                 heard = progress_;
             }
             try {
-                work->prune(heard);
+                work->prune(*members, heard);
                 const std::lock_guard lock(mutex_);
                 for (auto& [machine, p] : heard) {
                     progress_.try_emplace(machine, std::move(p));  // those first noticed now
@@ -827,8 +852,10 @@ void LibrarySync::run_sync()
         }
         give_back_memory();
         QMetaObject::invokeMethod(this, [this, outcome] {
-            finish_sync(outcome.wrote, outcome.files_applied, outcome.snapshot, outcome.problem,
-                        outcome.changed);
+            follow_list(outcome.list_unreadable, outcome.problem);
+            // Said once by ``follow_list``, not at every try.
+            finish_sync(outcome.wrote, outcome.files_applied, outcome.snapshot,
+                        outcome.list_unreadable ? std::string() : outcome.problem, outcome.changed);
             if (outcome.logged) {
                 emit logged();
             }
@@ -856,6 +883,27 @@ void LibrarySync::finish_sync(bool wrote, int files_applied, bool snapshot,
     emit reportChanged();
     if (std::exchange(again_, false)) {
         schedule_sync();
+    }
+}
+
+void LibrarySync::follow_list(bool unreadable, const std::string& problem)
+{
+    if (unreadable) {
+        if (!std::exchange(list_unreadable_, true)) {
+            qCWarning(lc_library_sync).noquote()
+                << "Library" << QString::fromStdString(uid_) << "does not sync:" << QString::fromStdString(problem);
+            list_retry_.setInterval(k_list_retry_first_ms);
+        } else {
+            list_retry_.setInterval(std::min(list_retry_.interval() * 2, k_list_retry_most_ms));
+        }
+        list_retry_.start();
+        return;
+    }
+    if (std::exchange(list_unreadable_, false)) {
+        list_retry_.stop();
+        qCInfo(lc_library_sync).noquote() << "Library" << QString::fromStdString(uid_)
+                                          << "has a member list that can be read again, and syncs";
+        emit listReadable();
     }
 }
 
@@ -954,7 +1002,11 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
             // moved to, with no move again.
             const auto& from = work->me.machine;
             const auto sender = work->engine->sends_as();
-            const bool resume = sender && *sender != from && sync::moved_from(work->store, work->uid, from) == sender;
+            const auto list = sync::member_list(work->store, work->uid);
+            if (list.now() == nullptr) {
+                throw sync::StoreUnreadable(list.unreadable());
+            }
+            const bool resume = sender && *sender != from && sync::moved_from(*list.now(), from) == sender;
             out.moved = resume;
             out.machine = resume ? from : machine;
             // The move written once the snapshot is worked out and written,
@@ -986,11 +1038,12 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
             out.problem = util::message_for_people(ex);
             // A move written, and what came after it failed (the commit, say):
             // moved all the same, as the store says, to be taken again.
-            try {
-                out.moved = !out.machine.empty() && sync::came_in_here(work->store, work->uid, out.machine);
-            } catch (const std::exception& unread) {
+            if (const auto list = sync::member_list(work->store, work->uid); list.now() != nullptr) {
+                out.moved = !out.machine.empty() && sync::came_in_here(*list.now(), out.machine);
+            } else {
                 // Unread, it counts as not moved.
-                qCWarning(lc_library_sync).noquote() << "Whether this computer moved could not be read:" << unread.what();
+                qCWarning(lc_library_sync).noquote()
+                    << "Whether this computer moved could not be read:" << QString::fromStdString(list.unreadable());
                 out.moved = false;
             }
         }

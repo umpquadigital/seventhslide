@@ -107,6 +107,15 @@ struct NewerFormat : std::runtime_error {
     }
 };
 
+/// A store's folder or file could not be read: one that will not open or
+/// list (no permission, out of open files, a disk or network error), as
+/// opposed to one that is not there, which lists nothing. Its message names
+/// the folder or file. Never taken as an empty listing: what the store holds
+/// is not known while it cannot be read.
+struct StoreUnreadable : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 /// A file written to a store was there already: another write put it there
 /// first. A file once written is never replaced.
 struct AlreadyThere : std::runtime_error {
@@ -147,12 +156,14 @@ public:
     virtual ~SyncStore() = default;
 
     /// Every computer a file of ``kind`` is here from, or (of change files)
-    /// was let go of here.
+    /// was let go of here. Each listing here lists nothing for a folder that
+    /// is not there, and throws ``StoreUnreadable`` for one that cannot be
+    /// read.
     [[nodiscard]] virtual std::vector<std::string> machines(Numbered kind) = 0;
     /// The numbers of ``machine``'s files of ``kind`` here, lowest first.
     [[nodiscard]] virtual std::vector<std::int64_t> sequences(Numbered kind,
                                                                std::string_view machine) = 0;
-    /// Throws ``std::runtime_error`` when the file cannot be read.
+    /// Throws ``StoreUnreadable`` when the file cannot be read.
     [[nodiscard]] virtual std::string read(Numbered kind, std::string_view machine,
                                            std::int64_t sequence) = 0;
     /// Write ``machine``'s file ``sequence`` whole: no one reads part of it.
@@ -174,6 +185,7 @@ public:
     /// written (then none goes).
     virtual void drop_changes_through(std::string_view machine, std::int64_t sequence) = 0;
     /// How far ``machine``'s change files were let go of here; 0 for none.
+    /// Throws ``StoreUnreadable`` when that cannot be read.
     [[nodiscard]] virtual std::int64_t dropped_through(std::string_view machine) = 0;
 
     /// Every snapshot here, by computer and number.

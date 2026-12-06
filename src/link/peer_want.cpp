@@ -15,6 +15,7 @@
 #include <set>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::link {
 namespace {
@@ -73,6 +74,32 @@ std::set<std::string> machines_here(sync::SyncStore& store, sync::Numbered kind)
 {
     const auto machines = store.machines(kind);
     return {machines.begin(), machines.end()};
+}
+
+/// The numbers of ``machine``'s files of ``kind`` here, lowest first: of
+/// member list entries, those ``read`` was read from (listed once, there).
+std::vector<std::int64_t> numbers_here(sync::SyncStore& store, const sync::MemberList& read, sync::Numbered kind,
+                                       const std::string& machine)
+{
+    if (kind == sync::Numbered::Members) {
+        const auto it = read.entries().find(machine);
+        return it != read.entries().end() ? it->second : std::vector<std::int64_t>();
+    }
+    return store.sequences(kind, machine);
+}
+
+/// The computers with files of ``kind`` here (``machines_here``; of member
+/// list entries, by ``read``).
+std::set<std::string> machines_here(sync::SyncStore& store, const sync::MemberList& read, sync::Numbered kind)
+{
+    if (kind == sync::Numbered::Members) {
+        std::set<std::string> out;
+        for (const auto& [machine, numbers] : read.entries()) {
+            out.insert(machine);
+        }
+        return out;
+    }
+    return machines_here(store, kind);
 }
 
 }  // namespace
@@ -160,10 +187,11 @@ bool Peer::holds_both(const std::string& library) const
 }
 
 bool Peer::coming(const std::string& uid)
-{
+try {
     const auto it = state_.find(uid);
     const auto* lib = library(uid);
-    if (closed_ || it == state_.end() || lib == nullptr || !allowed_.contains(uid)) {
+    // Nor of one waiting (``undecided_``): nothing of it is asked for.
+    if (closed_ || it == state_.end() || lib == nullptr || !allowed_.contains(uid) || undecided_.contains(uid)) {
         return false;
     }
     const auto& st = it->second;
@@ -172,6 +200,12 @@ bool Peer::coming(const std::string& uid)
     }
     // The member list alone moves: asked for as soon as it is said to be had.
     if (list_only(*lib)) {
+        return false;
+    }
+    // Nothing more is asked for while the list cannot be read here: its
+    // problem says why the library is not in step.
+    const auto read = members(*lib);
+    if (read.now() == nullptr) {
         return false;
     }
     // Owed by a file stored without it, unless they have said they have not got it.
@@ -204,12 +238,12 @@ bool Peer::coming(const std::string& uid)
         for (const auto kind : {sync::Numbered::Members, sync::Numbered::Changes}) {
             // Only a computer with files here is looked for: none of the
             // others' are.
-            const auto known = machines_here(*lib->store, kind);
+            const auto known = machines_here(*lib->store, read, kind);
             for (const auto& [machine, last] : their_have.last(kind)) {
                 if (!known.contains(machine)) {
                     return true;
                 }
-                const auto mine = lib->store->sequences(kind, machine);
+                const auto mine = numbers_here(*lib->store, read, kind, machine);
                 auto here = mine.empty() ? std::int64_t{0} : mine.back();
                 if (kind == sync::Numbered::Changes) {
                     here = std::max(here, lib->store->dropped_through(machine));
@@ -247,7 +281,7 @@ bool Peer::coming(const std::string& uid)
                 continue;
             }
             if (!files_gate) {
-                files_gate.emplace(gate(*lib));
+                files_gate.emplace(gate_of(*lib, read));
             }
             if (!files_gate->may_count(machine, n)) {
                 break;  // nor any later one of this computer's, for now
@@ -256,19 +290,28 @@ bool Peer::coming(const std::string& uid)
         }
     }
     return false;
+} catch (const sync::StoreUnreadable&) {
+    // Asked from outside the connection's work: a folder that will not list
+    // is the library's problem to show, not this connection's to close on.
+    return false;
 }
 
 bool Peer::lacks_own(const std::string& uid)
-{
+try {
     const auto* lib = library(uid);
     // Not heard from yet, it may never be: a library let go of there is let
     // go of without a word.
-    if (closed_ || their_pause_ || lib == nullptr || !told(uid)) {
+    if (closed_ || their_pause_ || lib == nullptr || !told(uid) || undecided_.contains(uid)) {
+        return false;
+    }
+    // Not while the list cannot be read here (``coming``).
+    const auto read = members(*lib);
+    if (read.now() == nullptr) {
         return false;
     }
     // Two folders listed, as ``coming`` lists them: a few names.
     const auto& me = lib->machine;
-    const auto own_members = lib->store->sequences(sync::Numbered::Members, me);
+    const auto own_members = numbers_here(*lib->store, read, sync::Numbered::Members, me);
     const auto own_changes = lib->store->sequences(sync::Numbered::Changes, me);
     const bool members_behind = !own_members.empty() && own_members.back() > their_last(uid, sync::Numbered::Members, me);
     // A change file applied there may have been let go of as old: no longer
@@ -284,7 +327,7 @@ bool Peer::lacks_own(const std::string& uid)
     if (!members_behind && !changes_behind) {
         return false;
     }
-    const auto files_gate = gate(*lib);
+    const auto files_gate = gate_of(*lib, read);
     // Off the list, under every machine id it had there.
     const auto& list = files_gate.members();
     if (key_ && list.on_list(*key_).empty()
@@ -301,6 +344,8 @@ bool Peer::lacks_own(const std::string& uid)
         }
     }
     return false;
+} catch (const sync::StoreUnreadable&) {
+    return false;  // as ``coming``
 }
 
 void Peer::fetch_more(const std::string& uid)
@@ -320,16 +365,19 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
     if (key_ && have.applied) {
         // Of the computers the list knows: what is said of others is kept
         // nowhere.
-        const auto list = members(lib);
-        std::map<std::string, std::int64_t> said;
-        for (const auto& [machine, n] : *have.applied) {
-            if (list.find(machine) != nullptr) {
-                said.emplace(machine, n);
+        // Not while the list cannot be read here.
+        const auto read = members(lib);
+        if (const auto* list = read.now()) {
+            std::map<std::string, std::int64_t> said;
+            for (const auto& [machine, n] : *have.applied) {
+                if (list->find(machine) != nullptr) {
+                    said.emplace(machine, n);
+                }
             }
-        }
-        // Each of its machine ids on the list has it.
-        for (const auto* member : list.on_list(*key_)) {
-            emit progress(lib.uid, member->machine, said);
+            // Each of its machine ids on the list has it.
+            for (const auto* member : list->on_list(*key_)) {
+                emit progress(lib.uid, member->machine, said);
+            }
         }
     }
     auto& st = state_[lib.uid];
@@ -341,10 +389,12 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
 
 json Peer::have(const SyncedLibrary& lib) const
 {
+    // Member list entries, as the list was last read: listed once, there.
+    const auto read = members(lib);
     const auto last_of = [&](sync::Numbered kind) {
         json out = json::object();
-        for (const auto& machine : lib.store->machines(kind)) {
-            const auto sequences = lib.store->sequences(kind, machine);
+        for (const auto& machine : machines_here(*lib.store, read, kind)) {
+            const auto sequences = numbers_here(*lib.store, read, kind, machine);
             if (!sequences.empty()) {
                 out[machine] = sequences.back();
             }
@@ -386,11 +436,33 @@ json Peer::have(const SyncedLibrary& lib) const
     return out;
 }
 
+bool Peer::send_have(const SyncedLibrary& lib)
+{
+    auto& unlisted = state_[lib.uid].unlisted;
+    try {
+        send(have(lib));
+        unlisted.clear();
+        return true;
+    } catch (const sync::StoreUnreadable& ex) {
+        // A folder of this library's that will not list: it waits, as for its
+        // member list, and the other libraries shared go on. Said once, until
+        // it lists again.
+        if (unlisted != ex.what()) {
+            unlisted = ex.what();
+            qCWarning(lc_link).noquote() << "Library" << QString::fromStdString(lib.uid.substr(0, 8))
+                                         << "waits on the connection to" << QString::fromStdString(machine_) << ":"
+                                         << ex.what();
+        }
+        undecide(lib.uid);
+        return false;
+    }
+}
+
 bool Peer::wants_admin_keys(const SyncedLibrary& lib)
 {
     // On the list, the list says, as it may say so after this computer joined.
-    const auto list = members(lib);
-    if (const auto* me = list.find(lib.machine)) {
+    const auto read = members(lib);
+    if (const auto* me = read.known().find(lib.machine)) {
         return me->has_admin_key();
     }
     // Joining as an editor, which holds one from the start.
@@ -408,6 +480,28 @@ bool Peer::wants_admin_keys(const SyncedLibrary& lib)
 
 void Peer::want_more(const std::string& uid)
 {
+    if (undecided_.contains(uid)) {
+        return;  // asked again as it goes on (``library_changed``)
+    }
+    auto& st = state_[uid];
+    const auto asked = st.requested;
+    try {
+        ask_more(uid);
+    } catch (const sync::StoreUnreadable&) {
+        for (auto it = st.requested.begin(); it != st.requested.end();) {
+            if (asked.contains(*it)) {
+                ++it;
+            } else {
+                fetches_.release(uid, *it, this);
+                it = st.requested.erase(it);
+            }
+        }
+        undecide(uid);
+    }
+}
+
+void Peer::ask_more(const std::string& uid)
+{
     auto& st = state_[uid];
     const auto* lib = library(uid);
     // Asked again once what was asked for has come. Media and snapshots'
@@ -417,6 +511,13 @@ void Peer::want_more(const std::string& uid)
         return !name.starts_with("media/") && !is_item(StoreFile::Part, name);
     });
     if (lib == nullptr || !st.their_have) {
+        return;
+    }
+    // Nothing is asked for, nor claimed, by a list that cannot be read now:
+    // asked again once it can (``library_changed``).
+    const auto read = members(*lib);
+    if (read.now() == nullptr) {
+        undecide(uid);
         return;
     }
     const auto& their_have = *st.their_have;
@@ -446,7 +547,7 @@ void Peer::want_more(const std::string& uid)
         std::optional<sync::Gate> files_gate;
         // Listed and read only for a computer with files here (or change
         // files let go of here): of any other, none are here.
-        const auto known = machines_here(*lib->store, kind);
+        const auto known = machines_here(*lib->store, read, kind);
         for (const auto& [machine, last] : their_have.last(kind)) {
             if (count >= k_want_batch) {
                 return;
@@ -462,7 +563,7 @@ void Peer::want_more(const std::string& uid)
             // asking (``stopped``) with no honest file left behind.
             std::int64_t from = 1;
             if (known.contains(machine)) {
-                const auto mine = lib->store->sequences(kind, machine);
+                const auto mine = numbers_here(*lib->store, read, kind, machine);
                 have_here.insert(mine.begin(), mine.end());
                 if (kind == sync::Numbered::Changes) {
                     from = lib->store->dropped_through(machine) + 1;
@@ -478,7 +579,7 @@ void Peer::want_more(const std::string& uid)
                 }
                 if (kind == sync::Numbered::Changes) {
                     if (!files_gate) {
-                        files_gate.emplace(gate(*lib));
+                        files_gate.emplace(gate_of(*lib, read));
                     }
                     if (!files_gate->may_count(machine, n)) {
                         break;  // nor any later one of this computer's, for now

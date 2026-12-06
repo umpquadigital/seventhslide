@@ -183,6 +183,32 @@ void Peer::keep_alive()
     }
     let_go_of_quiet_parts();
     let_go_of_quiet_editions();
+    // A list that could not be read is read again here, through this store:
+    // the library's own thread reads it through another, and may say it can
+    // be read before this one sees it. (Goes in L1: one cache, one view.)
+    std::vector<std::string> readable;
+    for (const auto& [uid, offered] : undecided_) {
+        const auto* lib = library(uid);
+        if (lib == nullptr || members(*lib).now() != nullptr) {
+            readable.push_back(uid);
+        }
+    }
+    for (const auto& uid : readable) {
+        if (closed_ || failing_) {
+            return;
+        }
+        if (library(uid) == nullptr) {
+            undecided_.erase(uid);
+        } else {
+            library_changed(uid);
+        }
+    }
+    // What waited was all that kept it open (``end_listed_only``), and none
+    // of it is shared.
+    if (!readable.empty() && !closed_ && allowed_.empty() && joining_.empty() && listed_only_.empty()
+        && undecided_.empty()) {
+        close(QStringLiteral("The other computer may no longer share any library with this one"));
+    }
 }
 
 bool Peer::busy() const
@@ -210,17 +236,31 @@ void Peer::library_changed(const std::string& uid)
         return;
     }
     contained([&] {
+        const auto* lib = library(uid);
+        const bool shared = ready_ && lib != nullptr && (allowed_.contains(uid) || undecided_.contains(uid));
+        const auto read = shared ? members(*lib) : sync::MemberList();
+        if (shared && read.now() == nullptr) {
+            // Nothing is decided by a list that cannot be read: what was
+            // stands, and it is asked again (``keep_alive``).
+            if (allowed_.contains(uid)) {
+                undecide(uid);
+            }
+            return;
+        }
+        const bool resumed = ready_ && undecided_.contains(uid);
+        if (resumed && resume_undecided(uid)) {
+            return;
+        }
         const auto known = state_.find(uid);
         const auto refused = known != state_.end() ? known->second.refused.size() : 0;
-        if (ready_ && allowed_.contains(uid)) {
-            if (const auto* lib = library(uid)) {
-                send(have(*lib));
-                // The member list may have changed: one removed, or whose
-                // invite was withdrawn, is served no more. What is here was
-                // said first: a computer that left hears its leave came.
-                if (!keep_sharing(*lib)) {
-                    return;
-                }
+        if (shared && allowed_.contains(uid)) {
+            // The member list may have changed: one removed, or whose invite
+            // was withdrawn, is served no more. What is here was said first:
+            // a computer that left hears its leave came. Taken back by the
+            // list alone, though what is here could not be said.
+            const bool said = send_have(*lib);
+            if (!keep_sharing(*lib, read) || !said) {
+                return;
             }
         }
         // A snapshot stored since may be newer than one waiting here.
@@ -229,12 +269,17 @@ void Peer::library_changed(const std::string& uid)
         // heard before it did.
         read_unlisted_statuses(uid);
         read_unlisted_send(uid);
+        read_held_updates(uid);
         // What waited for more to be known here, through any connection, and
         // what was refused by who might write until now (``keep_sharing``),
         // is asked for again.
+        // So is what waited for the list to be read (``undecided_``).
         if (const auto st = state_.find(uid);
-            st != state_.end() && (!st->second.not_yet.empty() || st->second.refused.size() < refused)) {
-            st->second.not_yet.clear();
+            resumed
+            || (st != state_.end() && (!st->second.not_yet.empty() || st->second.refused.size() < refused))) {
+            if (st != state_.end()) {
+                st->second.not_yet.clear();
+            }
             if (ready_ && allowed_.contains(uid)) {
                 want_more(uid);
             }
@@ -531,7 +576,7 @@ void Peer::pause_changed()
         // What is here, again: what the other end let go of, it asks for anew.
         for (const auto& uid : allowed_) {
             if (const auto* lib = library(uid)) {
-                send(have(*lib));
+                (void)send_have(*lib);
             }
         }
         if (!their_pause_) {

@@ -137,10 +137,6 @@ struct AddressesFor {
 [[nodiscard]] AddressesFor read_addresses_for(const std::vector<std::string>& typed,
                                               const std::vector<std::string>& its_own = {});
 
-/// Whether every folder of library ``root``'s member list can be looked into
-/// (none there counts): ``sync::FolderStore`` takes one that cannot for empty.
-[[nodiscard]] bool can_list_members(const std::filesystem::path& root);
-
 class SyncNode final : public QObject {
     Q_OBJECT
 public:
