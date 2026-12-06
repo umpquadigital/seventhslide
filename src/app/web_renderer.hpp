@@ -46,6 +46,12 @@ public:
     virtual bool navigate(const QUrl& url) = 0;
     /// The latest picture of the page; null until the first one is drawn.
     [[nodiscard]] virtual QImage frame() const = 0;
+    /// ``on``: the page is still drawn, but its picture is read only when
+    /// ``picture_now`` asks for it (a thumbnail), not for every frame.
+    virtual void set_pictures_on_demand(bool on) { (void)on; }
+    /// The page's picture as it is now; ``frame()`` unless this renderer
+    /// reads pictures on demand.
+    [[nodiscard]] virtual QImage picture_now() { return frame(); }
     /// Why the page is not showing ("The page could not be loaded: ..."); empty
     /// while it loads or shows.
     [[nodiscard]] virtual QString problem() const = 0;

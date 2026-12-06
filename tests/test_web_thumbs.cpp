@@ -58,9 +58,10 @@ TEST_CASE("Each page's thumbnail is drawn once, kept by its look", "[app][web][t
     thumbs.set_factory(renderers.factory());
     QSignalSpy made(&thumbs, &WebThumbs::made);
     REQUIRE(wait_until([&] { return thumbs.pending() == 0; }));
-    // Two looks, two thumbnails, one at a time.
+    // Two looks, two thumbnails, one at a time, each picture read once.
     CHECK(renderers.made.size() == 2);
     CHECK(made.count() == 2);
+    CHECK(renderers.pictures_now == 2);
     CHECK(std::filesystem::exists(thumbs.path_of(a)));
     CHECK(thumbs.url_for(a).startsWith(QStringLiteral("file://")));
     CHECK(thumbs.url_for(a).contains(QStringLiteral("?v=")));

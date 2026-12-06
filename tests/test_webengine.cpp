@@ -62,6 +62,34 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
     }
     CHECK(renderer->frame().size() == QSize(640, 360));
     CHECK(renderer->problem().isEmpty());
+    CHECK(renderer->frame().format() == QImage::Format_ARGB32_Premultiplied);
+
+    // The right way up: red over blue.
+    auto split = seventhslide::app::webengine_renderer_factory()();
+    split->load(QUrl(QStringLiteral(
+                    "data:text/html,<body style='margin:0'>"
+                    "<div style='height:180px;background:%23ff0000'></div>"
+                    "<div style='height:180px;background:%230000ff'></div></body>")),
+                QSize(640, 360), 1.0);
+    QDeadlineTimer split_deadline(20000);
+    while (split->frame().isNull() || split->frame().pixelColor(320, 90) != QColor(Qt::red)
+           || split->frame().pixelColor(320, 270) != QColor(Qt::blue)) {
+        REQUIRE_FALSE(split_deadline.hasExpired());
+        QTest::qWait(50);
+    }
+
+    // Read on demand, a picture is there only when asked for.
+    auto thumb = seventhslide::app::webengine_renderer_factory()();
+    thumb->set_pictures_on_demand(true);
+    thumb->load(QUrl(solid_page("%2300ff00")), QSize(320, 180), 1.0);
+    QTest::qWait(500);
+    CHECK(thumb->frame().isNull());
+    QDeadlineTimer thumb_deadline(20000);
+    while (thumb->picture_now().isNull()
+           || thumb->frame().pixelColor(160, 90) != QColor(Qt::green)) {
+        REQUIRE_FALSE(thumb_deadline.hasExpired());
+        QTest::qWait(50);
+    }
 
     // A page that cannot load says why.
     auto missing = seventhslide::app::webengine_renderer_factory()();

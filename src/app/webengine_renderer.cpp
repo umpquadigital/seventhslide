@@ -181,6 +181,44 @@ QQmlEngine& view_engine()
     return *engine;
 }
 
+/// The page's view, compiled once for every page.
+QQmlComponent& view_component()
+{
+    static QPointer<QQmlComponent> component;
+    if (!component) {
+        auto& engine = view_engine();
+        component = new QQmlComponent(&engine, &engine);
+        component->setData(k_view_qml, QUrl());
+    }
+    return *component;
+}
+
+/// A picture read back from ``result``, in the format the compositor draws
+/// without converting: the read-back bytes themselves when they are in it
+/// already, else converted once here rather than on every output.
+QImage picture_of(QRhiReadbackResult& result)
+{
+    const QSize size = result.pixelSize;
+    const auto line = static_cast<qsizetype>(size.width()) * 4;
+    if (result.data.size() < line * size.height()) {
+        return {};
+    }
+#if Q_BYTE_ORDER == Q_LITTLE_ENDIAN
+    if (result.format == QRhiTexture::BGRA8) {
+        // Kept alive by the picture, however long an output holds it.
+        auto* bytes = new QByteArray(std::move(result.data));
+        const QImageCleanupFunction let_go = [](void* held) {
+            delete static_cast<QByteArray*>(held);
+        };
+        return QImage(reinterpret_cast<const uchar*>(bytes->constData()), size.width(),
+                      size.height(), line, QImage::Format_ARGB32_Premultiplied, let_go, bytes);
+    }
+#endif
+    const QImage wrapped(reinterpret_cast<const uchar*>(result.data.constData()), size.width(),
+                         size.height(), line, QImage::Format_RGBA8888_Premultiplied);
+    return wrapped.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+}
+
 class WebEngineRenderer final : public WebRenderer {
     Q_OBJECT
 
@@ -192,7 +230,7 @@ public:
         , listener_(sound_)
     {
         timer_.setSingleShot(true);
-        connect(&timer_, &QTimer::timeout, this, &WebEngineRenderer::draw);
+        connect(&timer_, &QTimer::timeout, this, [this] { draw(!on_demand_); });
         connect(&control_, &QQuickRenderControl::renderRequested, this,
                 &WebEngineRenderer::schedule);
         connect(&control_, &QQuickRenderControl::sceneChanged, this,
@@ -229,6 +267,15 @@ public:
     }
 
     [[nodiscard]] QImage frame() const override { return frame_; }
+    void set_pictures_on_demand(bool on) override { on_demand_ = on; }
+    [[nodiscard]] QImage picture_now() override
+    {
+        if (on_demand_ && target_) {
+            timer_.stop();
+            draw(true);
+        }
+        return frame_;
+    }
     [[nodiscard]] QString problem() const override { return problem_; }
 
     [[nodiscard]] QUrl url() const override
@@ -332,30 +379,20 @@ private:
             return false;
         }
         QRhi* rhi = control_.rhi();
-        texture_.reset(rhi->newTexture(QRhiTexture::RGBA8, size, 1,
-                                       QRhiTexture::RenderTarget
-                                           | QRhiTexture::UsedAsTransferSource));
         depth_.reset(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, size, 1));
-        if (!texture_->create() || !depth_->create()) {
+        if (!depth_->create() || !make_target(rhi, size)) {
             fail(QCoreApplication::translate(
                 "WebEngineRenderer", "The page is too large to draw on this computer."));
             return false;
         }
-        QRhiTextureRenderTargetDescription desc{QRhiColorAttachment(texture_.get())};
-        desc.setDepthStencilBuffer(depth_.get());
-        target_.reset(rhi->newTextureRenderTarget(desc));
-        pass_.reset(target_->newCompatibleRenderPassDescriptor());
-        target_->setRenderPassDescriptor(pass_.get());
-        if (!target_->create()) {
-            fail(QCoreApplication::translate(
-                "WebEngineRenderer", "The page is too large to draw on this computer."));
-            return false;
-        }
-        window_->setRenderTarget(QQuickRenderTarget::fromRhiRenderTarget(target_.get()));
+        // Drawn the right way up for reading back, where the graphics API
+        // has its rows bottom first, rather than turned over on every frame.
+        QQuickRenderTarget render_target = QQuickRenderTarget::fromRhiRenderTarget(target_.get());
+        render_target.setMirrorVertically(rhi->isYUpInFramebuffer());
+        window_->setRenderTarget(render_target);
         window_->setGeometry(0, 0, size.width(), size.height());
 
-        QQmlComponent component(&view_engine());
-        component.setData(k_view_qml, QUrl());
+        auto& component = view_component();
         view_ = qobject_cast<QQuickItem*>(component.create());
         if (view_ == nullptr) {
             qWarning("SeventhSlide: web page view: %s", qPrintable(component.errorString()));
@@ -380,6 +417,41 @@ private:
         return true;
     }
 
+    /// The texture drawn into and its render target, at ``size``: in the
+    /// compositor's own byte order where the graphics can draw into it and
+    /// read it back so, else RGBA (converted as it is read back). OpenGL
+    /// reads back RGBA whatever the texture holds.
+    bool make_target(QRhi* rhi, QSize size)
+    {
+        for (const auto format : {QRhiTexture::BGRA8, QRhiTexture::RGBA8}) {
+            if (format != QRhiTexture::RGBA8
+                && (rhi->backend() == QRhi::OpenGLES2
+                    || !rhi->isTextureFormatSupported(format, QRhiTexture::RenderTarget))) {
+                continue;
+            }
+            target_.reset();
+            pass_.reset();
+            texture_.reset(rhi->newTexture(format, size, 1,
+                                           QRhiTexture::RenderTarget
+                                               | QRhiTexture::UsedAsTransferSource));
+            if (!texture_->create()) {
+                continue;
+            }
+            QRhiTextureRenderTargetDescription desc{QRhiColorAttachment(texture_.get())};
+            desc.setDepthStencilBuffer(depth_.get());
+            target_.reset(rhi->newTextureRenderTarget(desc));
+            pass_.reset(target_->newCompatibleRenderPassDescriptor());
+            target_->setRenderPassDescriptor(pass_.get());
+            if (target_->create()) {
+                return true;
+            }
+        }
+        target_.reset();
+        pass_.reset();
+        texture_.reset();
+        return false;
+    }
+
     void schedule()
     {
         if (timer_.isActive() || !target_) {
@@ -389,7 +461,8 @@ private:
         timer_.start(static_cast<int>(std::max<qint64>(0, k_frame_ms - since)));
     }
 
-    void draw()
+    /// Draw the page; with ``read``, read its picture back as ``frame_``.
+    void draw(bool read)
     {
         if (!target_) {
             return;
@@ -399,27 +472,19 @@ private:
         control_.beginFrame();
         control_.sync();
         control_.render();
-        QRhi* rhi = control_.rhi();
         QRhiReadbackResult result;
-        QRhiResourceUpdateBatch* batch = rhi->nextResourceUpdateBatch();
-        batch->readBackTexture(texture_.get(), &result);
-        control_.commandBuffer()->resourceUpdate(batch);
+        if (read) {
+            QRhiResourceUpdateBatch* batch = control_.rhi()->nextResourceUpdateBatch();
+            batch->readBackTexture(texture_.get(), &result);
+            control_.commandBuffer()->resourceUpdate(batch);
+        }
         control_.endFrame();
         if (result.data.isEmpty()) {
             return;
         }
-        const QImage wrapped(reinterpret_cast<const uchar*>(result.data.constData()),
-                             result.pixelSize.width(), result.pixelSize.height(),
-                             QImage::Format_RGBA8888_Premultiplied);
-        // The format the compositor draws without converting, once here
-        // rather than on every output.
-        QImage next = wrapped.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-        if (rhi->isYUpInFramebuffer()) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
-            next = std::move(next).flipped(Qt::Vertical);
-#else
-            next = std::move(next).mirrored();
-#endif
+        QImage next = picture_of(result);
+        if (next.isNull()) {
+            return;
         }
         frame_ = std::move(next);
         emit frameChanged();
@@ -441,6 +506,8 @@ private:
     audio::StreamMix sound_;
     PageSound listener_;
     bool focused_ = false;
+    /// Pictures are read back only for ``picture_now``.
+    bool on_demand_ = false;
     /// ``start`` failed; ``problem_`` says why.
     bool failed_ = false;
 };

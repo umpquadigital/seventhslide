@@ -63,6 +63,14 @@ public:
         emit navigated();
     }
     [[nodiscard]] QImage frame() const override { return frame_; }
+    void set_pictures_on_demand(bool on) override { on_demand_ = on; }
+    [[nodiscard]] QImage picture_now() override
+    {
+        if (on_demand_ && pictures_now_ != nullptr) {
+            ++*pictures_now_;
+        }
+        return frame_;
+    }
     [[nodiscard]] QString problem() const override { return problem_; }
     [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
     bool send_input(QEvent* event) override
@@ -107,6 +115,10 @@ public:
 
     /// False: the page is still loading until ``draw``.
     bool draw_on_load_ = true;
+    /// Pictures are read on demand (``set_pictures_on_demand``).
+    bool on_demand_ = false;
+    /// Counts the pictures read on demand, when set.
+    int* pictures_now_ = nullptr;
     /// False: it could not start (the real one's ``start`` failing), so it
     /// goes nowhere; ``fail`` says why.
     bool started_ = true;
@@ -130,12 +142,15 @@ struct FakeWebRenderers {
     std::vector<QPointer<FakeWebRenderer>> made;
     /// False: each page stays loading until the test draws it.
     bool draw_on_load = true;
+    /// Pictures read on demand, by every renderer made.
+    int pictures_now = 0;
 
     [[nodiscard]] app::WebRendererFactory factory()
     {
         return [this] {
             auto r = std::make_unique<FakeWebRenderer>();
             r->draw_on_load_ = draw_on_load;
+            r->pictures_now_ = &pictures_now;
             made.emplace_back(r.get());
             return std::unique_ptr<app::WebRenderer>(std::move(r));
         };

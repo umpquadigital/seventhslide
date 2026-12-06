@@ -134,6 +134,8 @@ void WebThumbs::next()
         asked_.erase(key_of(current_));
         return;
     }
+    // Only the settled picture is kept: none is read before.
+    renderer_->set_pictures_on_demand(true);
     // Settled once loaded; a later load (a redirect) starts the wait again.
     connect(renderer_.get(), &WebRenderer::loaded, this, [this] { settle_.start(settle_ms_); });
     give_up_.start(give_up_ms_);
@@ -148,7 +150,7 @@ void WebThumbs::finish(bool keep)
     }
     settle_.stop();
     give_up_.stop();
-    const QImage picture = renderer_->frame();
+    const QImage picture = keep ? renderer_->picture_now() : QImage();
     const auto key = key_of(current_);
     asked_.erase(key);
     if (keep && !picture.isNull()) {
