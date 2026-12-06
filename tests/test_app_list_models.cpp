@@ -445,6 +445,67 @@ TEST_CASE("ServiceItemModel: selecting a row does not reset the model", "[app][s
     REQUIRE(model->rowCount() == 1);
 }
 
+TEST_CASE("ServiceItemModel: a take re-reads only what follows the stacks, an edit only its row",
+          "[app][service_items]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    facade.set_outputs({make_main()});
+    const auto rundown = [](const char* second) {
+        std::vector<ServiceItem> items;
+        for (const char* title : {"First", second, "Third"}) {
+            items.push_back(make_song_item(title));
+            items.back().item_id = static_cast<std::int64_t>(items.size()) + 10;
+        }
+        return items;
+    };
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(rundown("Second")));
+    auto* model = facade.library_show().rundown()->items();
+    REQUIRE(model->rowCount() == 3);
+
+    struct Change {
+        int first;
+        int last;
+        QList<int> roles;
+    };
+    std::vector<Change> changes;
+    int resets = 0;
+    QObject::connect(model, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    QObject::connect(model, &QAbstractItemModel::dataChanged,
+                     [&](const QModelIndex& top, const QModelIndex& bottom, const QList<int>& roles) {
+                         changes.push_back({top.row(), bottom.row(), roles});
+                     });
+
+    // A take: no row's own content changed.
+    REQUIRE(facade.library_show().live()->selectServiceItem(1));
+    REQUIRE_FALSE(changes.empty());
+    for (const auto& change : changes) {
+        INFO("rows " << change.first << ".." << change.last);
+        CHECK_FALSE(change.roles.isEmpty());
+        for (const int role : change.roles) {
+            CHECK(ServiceItemModel::k_stack_roles.contains(role));
+        }
+    }
+    CHECK(model->data(model->index(1), ServiceItemModel::SelectedRole).toBool());
+
+    // The same rows with the middle one retitled: that row is read again in
+    // full, the others for the stacks alone.
+    changes.clear();
+    facade.library_show().rundown()->open_rundown(1, seventhslide::test::memory_rows(rundown("Second, again")));
+    CHECK(resets == 0);
+    std::vector<int> full;
+    for (const auto& change : changes) {
+        if (change.roles.isEmpty()) {
+            for (int row = change.first; row <= change.last; ++row) {
+                full.push_back(row);
+            }
+        }
+    }
+    CHECK(full == std::vector<int>{1});
+    CHECK(model->data(model->index(1), ServiceItemModel::TitleRole).toString()
+          == QStringLiteral("Second, again"));
+}
+
 TEST_CASE("ServiceItemModel: stackId is empty until a row is pinned", "[app][service_items]")
 {
     seventhslide::test::ensure_qt_application();

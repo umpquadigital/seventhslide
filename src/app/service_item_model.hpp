@@ -8,9 +8,11 @@
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
+#include <QList>
 #include <QString>
 #include <QVariantList>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
@@ -66,13 +68,19 @@ public:
     [[nodiscard]] QVariantList linkedIds() const;
 
     /// Re-read the rundown. When the rows are the same items in the same order
-    /// (a selection or content change), this is a ``dataChanged`` over the list;
-    /// with items come and gone, it is those rows alone. Only another rundown
-    /// is a reset, so QML keeps its delegates and scroll position.
+    /// (a selection or content change), a row whose content changed is a
+    /// ``dataChanged`` of every role, and every other row of the roles that
+    /// follow the stacks (``k_stack_roles``); with items come and gone, it is
+    /// those rows alone. Only another rundown is a reset, so QML keeps its
+    /// delegates and scroll position.
     void reload();
     /// Re-read only which row is live and which is cued, after the focused
     /// stack changes.
     void notify_selection_changed();
+
+    /// The roles that follow the stacks (which is focused, what it shows and
+    /// cues, the stacks' icons) rather than the row itself.
+    static inline const QList<int> k_stack_roles{SelectedRole, CuedRole, StackIconRole};
 
 signals:
     void linkedIdsChanged();
@@ -92,11 +100,13 @@ private:
         std::unordered_map<std::int64_t, QString> also_play_with;
         /// Item id -> its Also-play set's number (see ``LinkSetRole``).
         std::unordered_map<std::int64_t, int> link_set;
+        /// Per row: a hash of what its roles show, but for ``k_stack_roles``.
+        std::vector<std::size_t> contents;
     };
 
     void rebuild_derived();
-    /// Tell views how the rows changed from ``previous_ids`` to now.
-    void announce_rows(const std::vector<std::int64_t>& previous_ids);
+    /// Tell views how the rows changed from ``previous`` to now.
+    void announce_rows(const Derived& previous);
     [[nodiscard]] bool derived_matches_rows() const;
 
     session::Session& session_;

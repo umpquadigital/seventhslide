@@ -249,6 +249,26 @@ void ServiceItemModel::rebuild_derived()
         }
         ++next_set;
     }
+
+    // What each row shows, the stacks aside: the item, and what the rows
+    // around it make of it.
+    derived_.contents.reserve(items.size());
+    for (std::size_t row = 0; row < items.size(); ++row) {
+        const auto& item = items[row];
+        std::size_t h = std::hash<std::string>{}(item.item_type);
+        const auto mix = [&h](std::size_t v) { h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2); };
+        mix(std::hash<std::int64_t>{}(item.item_id.value_or(-1)));
+        mix(std::hash<std::int64_t>{}(item.song_id.value_or(-1)));
+        mix(std::hash<nlohmann::json>{}(item.data));
+        mix(std::hash<int>{}(derived_.display_numbers[row]));
+        if (item.item_id) {
+            const auto with = derived_.also_play_with.find(*item.item_id);
+            mix(with == derived_.also_play_with.end() ? 0 : qHash(with->second));
+            const auto set = derived_.link_set.find(*item.item_id);
+            mix(std::hash<int>{}(set == derived_.link_set.end() ? -1 : set->second));
+        }
+        derived_.contents.push_back(h);
+    }
 }
 
 bool ServiceItemModel::derived_matches_rows() const
@@ -270,21 +290,40 @@ QVariantList ServiceItemModel::linkedIds() const
 
 void ServiceItemModel::reload()
 {
-    const auto previous_ids = derived_.item_ids;
-    const auto previous_links = derived_.link_set;
+    const auto previous = std::move(derived_);
     rebuild_derived();
-    announce_rows(previous_ids);
+    announce_rows(previous);
     // A link made or undone can leave every row where it was, and a view's
     // binding does not see a change in a row's data, so it is said apart.
-    if (previous_links != derived_.link_set) {
+    if (previous.link_set != derived_.link_set) {
         emit linkedIdsChanged();
     }
 }
 
-void ServiceItemModel::announce_rows(const std::vector<std::int64_t>& previous_ids)
+void ServiceItemModel::announce_rows(const Derived& previous)
 {
+    const auto& previous_ids = previous.item_ids;
     if (previous_ids == derived_.item_ids && !derived_.item_ids.empty()) {
-        emit dataChanged(index(0), index(rowCount() - 1));
+        // The same rows: each run of rows whose content changed is read
+        // again in full, each run of the others for the stacks alone.
+        const int rows = rowCount();
+        const auto changed = [&](int row) {
+            const auto at = static_cast<std::size_t>(row);
+            return at >= previous.contents.size() || previous.contents[at] != derived_.contents[at];
+        };
+        for (int first = 0; first < rows;) {
+            const bool content = changed(first);
+            int last = first;
+            while (last + 1 < rows && changed(last + 1) == content) {
+                ++last;
+            }
+            if (content) {
+                emit dataChanged(index(first), index(last));
+            } else {
+                emit dataChanged(index(first), index(last), k_stack_roles);
+            }
+            first = last + 1;
+        }
         return;
     }
     // The rows that came and went alone, when others stay: the session has
