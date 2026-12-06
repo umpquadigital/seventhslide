@@ -54,6 +54,12 @@ public:
     /// The folder, the folders under it and what is in them. Empty on
     /// success, else why not.
     Q_INVOKABLE QString deleteFolder(qint64 folder_id);
+    /// ``items`` (as this library keys them: see ``move_items``) and
+    /// ``folders`` (as deleteFolder does each), all or none: a refusal leaves
+    /// every one as it was. An item already gone is passed over (an item
+    /// library refuses only when none was left). Empty on success, else why
+    /// not.
+    Q_INVOKABLE QString deleteItems(const QVariantList& items, const QVariantList& folders);
     Q_INVOKABLE bool moveFolder(qint64 folder_id, qint64 new_parent_id);
     /// ``items`` (as this library keys them: see ``move_items``) into
     /// ``folder_id`` (-1: the root), all or none. Empty on success, else why
@@ -82,9 +88,10 @@ protected:
     virtual void rebuild() = 0;
     /// Say that ``folderId`` or the rows may have moved.
     virtual void announce() { emit changed(); }
-    /// Delete folder ``folder_id`` (>= 0) with the folders under it and what
-    /// is in them, and rebuild. Empty on success, else why not.
-    virtual QString delete_folder(std::int64_t folder_id) = 0;
+    /// Delete ``items`` and ``folders`` (ids >= 0), each folder with the
+    /// folders under it and what is in them, all or none, and rebuild. Empty
+    /// on success, else why not.
+    virtual QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) = 0;
     /// Move ``items`` into ``folder`` (which exists; nullopt: the root), all
     /// or none. Empty on success, else why not.
     virtual QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) = 0;

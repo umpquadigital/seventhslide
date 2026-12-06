@@ -68,7 +68,8 @@ public:
 
     Q_INVOKABLE qint64 duplicateItem(qint64 freeform_id);
 
-    Q_INVOKABLE QString deleteItem(qint64 freeform_id);
+    /// Item ``freeform_id``, its thumbnails and its own files (deleteItems).
+    QString delete_item(qint64 freeform_id);
 
     /// The data a rundown row of item ``freeform_id`` carries; nullopt when
     /// there is no such item.
@@ -132,8 +133,9 @@ signals:
 protected:
     // --- FolderLibrary: items keyed by id ---
     void rebuild() override { rebuild_freeform_browser(); }
-    /// With the items in it, and their thumbnails.
-    QString delete_folder(std::int64_t folder_id) override;
+    /// Items and folders with the items in them, their thumbnails and their
+    /// own files.
+    QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
     QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
     bool reorder_items(std::optional<std::int64_t> folder,
                        const std::vector<std::int64_t>& ids) override;

@@ -549,8 +549,8 @@ LibraryTab {
             root.duplicateItem(ids[i])
     }
 
-    // Duplicating and deleting a row are each library's own, as it keys its
-    // rows. Typed, so qmllint checks the calls.
+    // Duplicating a row is each library's own, as it keys its rows. Typed, so
+    // qmllint checks the calls.
     /// Duplicate item ``id`` of the item library (Freeform, web pages).
     function duplicateItem(id: var) {
         if (root.isWeb)
@@ -558,16 +558,6 @@ LibraryTab {
         else
             root.session.freeformLibrary.duplicateItem(id)
     }
-    /// Delete one row, keyed as its library keys it: a file by name, an
-    /// item by id. Empty on success, else why not.
-    function deleteItem(key: var): string {
-        if (root.isWeb)
-            return root.session.webLibrary.deleteItem(key)
-        if (root.isFreeform)
-            return root.session.freeformLibrary.deleteItem(key)
-        return root.session.media.library(root.kind).deleteItem(key)
-    }
-
     /// What the delete confirm asks, and what it does to files still on their
     /// way here.
     function deleteText() {
@@ -587,23 +577,15 @@ LibraryTab {
         return note.length ? text + " " + note : text
     }
 
-    /// Delete what is selected. Stops at the first refusal and returns it;
-    /// "" when everything went.
+    /// Delete what is selected, all of it or none: "" when it went, else the
+    /// refusal, with nothing deleted.
     function deleteSelected() {
-        if (!root.canDelete || !root.session)
+        if (!root.canDelete || !root.session || !root.library)
             return ""
         const doomed = root.isItemLibrary ? root.itemsToMove() : root.filesToMove()
-        for (let i = 0; i < doomed.length; ++i) {
-            const err = root.deleteItem(doomed[i])
-            if (err.length)
-                return err
-        }
-        const folders = root.foldersToMove()
-        for (let i = 0; i < folders.length; ++i) {
-            const err = root.library.deleteFolder(folders[i])
-            if (err.length)
-                return err
-        }
+        const err = root.library.deleteItems(doomed, root.foldersToMove())
+        if (err.length)
+            return err
         root.clearSelection()
         return ""
     }

@@ -123,7 +123,8 @@ TEST_CASE("Protocol: editing and configuration are unreachable", "[remote][R3]")
              "deleteMediaFolder", "renameMediaFolder", "sendOutput",
              // Every library tab's folder calls (FolderLibrary).
              "createFolder", "renameFolder", "deleteFolder", "moveFolder", "moveItems",
-             "reorderItems", "reorderFolders", "deleteItem", "duplicateItem",
+             "reorderItems", "reorderFolders", "deleteItem", "deleteItems", "duplicateItem",
+             "deleteSongs",
              // The Browser and Live tabs are played, not edited; an address
              // is typed on the console.
              "savePage", "saveStream", "deleteStream", "addSourceToService", "webGoTo",

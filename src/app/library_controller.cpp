@@ -403,18 +403,35 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
-QString LibraryController::deleteSong(qint64 song_id)
+QString LibraryController::delete_song(qint64 song_id)
+{
+    return deleteSongs({song_id});
+}
+
+QString LibraryController::deleteSongs(const QVariantList& song_ids)
 try {
     if (!song_repo_) {
         return refusal::no_library();
     }
-    if (song_id < 0) {
+    const auto ids = parse_id_list(song_ids);
+    if (!ids) {
         return refusal::song_gone();
     }
-    if (!song_repo_->remove(song_id)) {
+    std::vector<std::int64_t> removed;
+    {
+        db::Transaction tx(*db_);
+        for (const auto id : *ids) {
+            // One already gone (deleted on another computer) is passed over.
+            if (song_repo_->remove(id)) {
+                removed.push_back(id);
+            }
+        }
+        tx.commit();
+    }
+    if (removed.empty()) {
         return refusal::song_gone();
     }
-    song_changed(song_id);
+    songs_model_.change_songs({}, removed);
     return {};
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);

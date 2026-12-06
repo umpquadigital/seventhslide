@@ -78,7 +78,8 @@ public:
     /// ``item_data`` for each page of folder ``folder_id``, in order.
     [[nodiscard]] std::vector<nlohmann::json> folder_items_data(qint64 folder_id) const;
     Q_INVOKABLE qint64 duplicateItem(qint64 page_id);
-    Q_INVOKABLE QString deleteItem(qint64 page_id);
+    /// Page ``page_id`` (deleteItems).
+    QString delete_item(qint64 page_id);
 
     void rebuild_browser();
 
@@ -86,13 +87,15 @@ protected:
     // --- FolderLibrary: pages keyed by id ---
     [[nodiscard]] bool attached() const override { return repo_ != nullptr; }
     void rebuild() override { rebuild_browser(); }
-    QString delete_folder(std::int64_t folder_id) override;
+    QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
     QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
     bool reorder_items(std::optional<std::int64_t> folder,
                        const std::vector<std::int64_t>& ids) override;
 
 private:
     const OpenLibrary& library_;
+    /// The library's database while one is attached.
+    db::Database* db_ = nullptr;
     std::unique_ptr<db::WebPageRepository> repo_;
     WebThumbs thumbs_;
     /// A rebuild for new thumbnails is queued.

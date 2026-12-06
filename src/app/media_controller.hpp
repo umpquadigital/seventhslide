@@ -401,11 +401,14 @@ private:
     /// from disk, and refused while a service item plays it
     /// (``db::hidden_when_in_use``).
     QString delete_media_file(db::MediaKind kind, const QString& filename);
-    /// Delete a folder, its subfolders and their files. Each file follows the
-    /// ``delete_media_file`` rules, except that a file still filed in a folder
-    /// outside the deleted tree stays. For video and audio, one file in use
-    /// refuses the whole delete, and nothing changes.
-    QString delete_folder(db::MediaKind kind, std::int64_t folder_id);
+    /// Files ``filenames`` (each as ``delete_media_file`` deletes it) and
+    /// folders ``folder_ids``, each with its subfolders and their files, at
+    /// once. A folder's file follows the ``delete_media_file`` rules, except
+    /// that one still filed in a folder outside the deleted trees stays. For
+    /// video and audio, one file in use refuses the whole delete (the files'
+    /// refusal first, then each folder's), and nothing changes.
+    QString delete_media(db::MediaKind kind, const std::vector<std::string>& filenames,
+                         const std::vector<std::int64_t>& folder_ids);
 
     /// An import that cannot start: a new request id whose ``importFinished``
     /// reports ``why`` from the event loop.

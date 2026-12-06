@@ -377,7 +377,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     SECTION("single image used only by a Freeform library item")
     {
         REQUIRE(facade.media()
-                    ->library(MediaKindQml::Image)->deleteItem(QStringLiteral("in-freeform.png"))
+                    ->library(MediaKindQml::Image)->delete_file(QStringLiteral("in-freeform.png"))
                     .isEmpty());
         REQUIRE(std::filesystem::exists(root / "images" / "in-freeform.png"));
         REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "in-freeform.png")->library_visible);
@@ -385,7 +385,7 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     SECTION("single unused image is removed")
     {
         REQUIRE(facade.media()
-                    ->library(MediaKindQml::Image)->deleteItem(QStringLiteral("solo.png"))
+                    ->library(MediaKindQml::Image)->delete_file(QStringLiteral("solo.png"))
                     .isEmpty());
         REQUIRE_FALSE(std::filesystem::exists(root / "images" / "solo.png"));
     }
@@ -471,7 +471,7 @@ TEST_CASE("Deleting a file a signage program plays hides it, or is refused, as f
     // A picture it shows is hidden, not deleted.
     for (const char* fn : {"lobby.png", "in-slides.png"}) {
         INFO(fn);
-        REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItem(QString::fromUtf8(fn)).isEmpty());
+        REQUIRE(facade.media()->library(MediaKindQml::Image)->delete_file(QString::fromUtf8(fn)).isEmpty());
         CHECK(std::filesystem::exists(root / "images" / fn));
         const auto kept = media->get_file(MediaKind::Image, fn);
         REQUIRE(kept);

@@ -96,7 +96,7 @@ TEST_CASE("SessionFacade says why a Freeform item from another version will not 
                 == QStringLiteral("Newer");
     }
     CHECK(listed);
-    REQUIRE(facade.freeformLibrary()->deleteItem(id).isEmpty());
+    REQUIRE(facade.freeformLibrary()->delete_item(id).isEmpty());
     CHECK_FALSE(facade.freeform_repo()->get_item(id).has_value());
 }
 
@@ -116,7 +116,7 @@ TEST_CASE("SessionFacade Freeform library CRUD and play", "[app][freeform]")
     REQUIRE(dup != created);
     facade.refresh_library();
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 2);
-    REQUIRE(facade.freeformLibrary()->deleteItem(created).isEmpty());
+    REQUIRE(facade.freeformLibrary()->delete_item(created).isEmpty());
     facade.refresh_library();
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
 

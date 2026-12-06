@@ -402,27 +402,9 @@ try {
     return -1;
 }
 
-QString FreeformLibraryController::deleteItem(qint64 freeform_id)
-try {
-    if (!repo_) {
-        return refusal::no_library();
-    }
-    if (freeform_id < 0) {
-        return refusal::freeform_gone();
-    }
-    const auto owner = freeform_media_owner(freeform_id);
-    if (!repo_->remove_item(freeform_id)) {
-        return refusal::freeform_gone();
-    }
-    remove_freeform_library_thumbs(freeform_id);
-    // Its files go, but for those a service's copy of it still shows.
-    if (!owner.empty()) {
-        prune_own_media({owner});
-    }
-    rebuild_freeform_browser();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
+QString FreeformLibraryController::delete_item(qint64 freeform_id)
+{
+    return deleteItems({freeform_id}, {});
 }
 
 void FreeformLibraryController::rebuild_freeform_browser()
@@ -466,19 +448,51 @@ void FreeformLibraryController::rebuild_freeform_browser()
     browser_model_.set_entries(std::move(entries), folders_.view());
 }
 
-QString FreeformLibraryController::delete_folder(std::int64_t folder_id)
+QString FreeformLibraryController::delete_items(const QVariantList& items,
+                                                const std::vector<std::int64_t>& folders)
 {
-    const auto before = item_uids();
-    for (const auto id : repo_->delete_folder_tree(folder_id)) {
+    const auto ids = parse_id_list(items);
+    if (!ids) {
+        return refusal::freeform_gone();
+    }
+    // The owners of the files the items took in (each item's uid).
+    std::vector<std::string> owners;
+    const auto before = folders.empty() ? std::set<std::string>() : item_uids();
+    std::vector<std::int64_t> removed;
+    {
+        db::Transaction tx(*library_.database());
+        for (const auto id : *ids) {
+            auto owner = freeform_media_owner(id);
+            // One already gone (deleted on another computer) is passed over.
+            if (!repo_->remove_item(id)) {
+                continue;
+            }
+            removed.push_back(id);
+            owners.push_back(std::move(owner));
+        }
+        for (const auto folder_id : folders) {
+            const auto in_tree = repo_->delete_folder_tree(folder_id);
+            removed.insert(removed.end(), in_tree.begin(), in_tree.end());
+        }
+        tx.commit();
+    }
+    if (removed.empty() && folders.empty()) {
+        return refusal::freeform_gone();
+    }
+    for (const auto id : removed) {
         remove_freeform_library_thumbs(id);
     }
-    // The files of the items it held, as deleting each would.
-    const auto after = item_uids();
-    std::vector<std::string> gone;
-    std::ranges::set_difference(before, after, std::back_inserter(gone));
-    std::erase(gone, std::string());
-    if (!gone.empty()) {
-        prune_own_media(gone);
+    if (!folders.empty()) {
+        // The items the folders held, as deleting each would.
+        const auto after = item_uids();
+        std::ranges::set_difference(before, after, std::back_inserter(owners));
+    }
+    // Their files go, but for those a service's copy of one still shows.
+    std::ranges::sort(owners);
+    owners.erase(std::unique(owners.begin(), owners.end()), owners.end());
+    std::erase(owners, std::string());
+    if (!owners.empty()) {
+        prune_own_media(owners);
     }
     rebuild_freeform_browser();
     return {};

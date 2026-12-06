@@ -73,7 +73,24 @@ try {
     if (folder_id < 0) {
         return refusal::folder_gone();
     }
-    return delete_folder(folder_id);
+    return delete_items({}, {folder_id});
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
+}
+
+QString FolderLibrary::deleteItems(const QVariantList& items, const QVariantList& folders)
+try {
+    if (!attached()) {
+        return refusal::no_library();
+    }
+    const auto folder_ids = parse_id_list(folders);
+    if (!folder_ids) {
+        return refusal::folder_gone();
+    }
+    if (items.isEmpty() && folder_ids->empty()) {
+        return {};
+    }
+    return delete_items(items, *folder_ids);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }

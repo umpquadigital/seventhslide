@@ -5,6 +5,7 @@
 
 #include <seventhslide/util/leaf_filename.hpp>
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,7 @@ MediaLibrary::MediaLibrary(MediaController& media, db::MediaKind kind, QObject* 
 {
 }
 
-QString MediaLibrary::deleteItem(const QString& filename)
+QString MediaLibrary::delete_file(const QString& filename)
 try {
     return media_.delete_media_file(kind_, filename);
 } catch (const std::exception& ex) {
@@ -39,9 +40,14 @@ void MediaLibrary::announce()
     emit media_.changed();
 }
 
-QString MediaLibrary::delete_folder(std::int64_t folder_id)
+QString MediaLibrary::delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders)
 {
-    return media_.delete_folder(kind_, folder_id);
+    std::vector<std::string> filenames;
+    filenames.reserve(static_cast<std::size_t>(items.size()));
+    for (const auto& item : items) {
+        filenames.push_back(item.toString().toStdString());
+    }
+    return media_.delete_media(kind_, filenames, folders);
 }
 
 QString MediaLibrary::move_items(const QVariantList& items, std::optional<std::int64_t> folder)

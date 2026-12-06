@@ -14,6 +14,7 @@
 
 #include <QVariant>
 
+#include <cstddef>
 #include <utility>
 #include <vector>
 
@@ -75,6 +76,7 @@ void WebLibraryController::set_renderer_factory(const WebRendererFactory& factor
 
 void WebLibraryController::attach(db::Database& db)
 {
+    db_ = &db;
     repo_ = std::make_unique<db::WebPageRepository>(db);
     folders_.attach(repo_->folders());
     // Thumbnails of pages since deleted, here or on another computer.
@@ -87,6 +89,7 @@ void WebLibraryController::detach()
 {
     thumbs_.stop();
     repo_.reset();
+    db_ = nullptr;
     folders_.detach();
     browser_model_.set_entries({});
     emit changed();
@@ -228,23 +231,35 @@ try {
     return -1;
 }
 
-QString WebLibraryController::deleteItem(qint64 page_id)
-try {
-    if (!repo_) {
-        return refusal::no_library();
-    }
-    if (page_id < 0 || !repo_->remove_item(page_id)) {
-        return refusal::web_page_gone();
-    }
-    rebuild_browser();
-    return {};
-} catch (const std::exception& ex) {
-    return app::report_entry_error(__func__, ex);
+QString WebLibraryController::delete_item(qint64 page_id)
+{
+    return deleteItems({page_id}, {});
 }
 
-QString WebLibraryController::delete_folder(std::int64_t folder_id)
+QString WebLibraryController::delete_items(const QVariantList& items,
+                                           const std::vector<std::int64_t>& folders)
 {
-    (void)repo_->delete_folder_tree(folder_id);
+    const auto ids = parse_id_list(items);
+    if (!ids) {
+        return refusal::web_page_gone();
+    }
+    std::size_t removed = 0;
+    {
+        db::Transaction tx(*db_);
+        for (const auto id : *ids) {
+            // One already gone (deleted on another computer) is passed over.
+            if (repo_->remove_item(id)) {
+                ++removed;
+            }
+        }
+        for (const auto folder_id : folders) {
+            (void)repo_->delete_folder_tree(folder_id);
+        }
+        tx.commit();
+    }
+    if (removed == 0 && folders.empty()) {
+        return refusal::web_page_gone();
+    }
     rebuild_browser();
     return {};
 }

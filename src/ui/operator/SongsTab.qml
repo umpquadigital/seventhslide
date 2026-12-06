@@ -126,15 +126,14 @@ LibraryTab {
         return qsTr("Permanently delete this song from the library?")
     }
 
+    /// Delete the selected songs, all of them or none: "" when they went,
+    /// else the refusal.
     function deleteSelected() {
         if (!tab.canDelete)
             return ""
-        const ids = tab.selectedSongIds.slice()
-        for (let i = 0; i < ids.length; ++i) {
-            const err = tab.session.library.deleteSong(ids[i])
-            if (err.length)
-                return err
-        }
+        const err = tab.session.library.deleteSongs(tab.selectedSongIds.slice())
+        if (err.length)
+            return err
         tab.songSelection.clear()
         return ""
     }

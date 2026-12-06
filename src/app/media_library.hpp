@@ -30,16 +30,17 @@ public:
 
     /// Take file ``filename`` out of the library, as
     /// ``MediaController::delete_media_file`` describes. Empty on success,
-    /// else why not.
-    Q_INVOKABLE QString deleteItem(const QString& filename);
+    /// else why not. (QML deletes through deleteItems.)
+    QString delete_file(const QString& filename);
 
 protected:
     [[nodiscard]] bool attached() const override;
     void rebuild() override;
     /// Through ``session.media``, so what binds to it hears too.
     void announce() override;
-    /// With the files in it, as ``MediaController::delete_folder`` describes.
-    QString delete_folder(std::int64_t folder_id) override;
+    /// ``items`` are filenames; folders go with the files in them, as
+    /// ``MediaController::delete_media`` describes.
+    QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
     /// ``items`` are filenames. A file leaves every folder it was in.
     QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
     /// ``ids`` are the folder's file rows; the root's files have no order of

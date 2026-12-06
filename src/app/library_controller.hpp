@@ -189,8 +189,12 @@ public:
                                           const QString& verse_order,
                                           const QVariantMap& meta = {});
 
-    /// Delete library song. Empty return = ok.
-    Q_INVOKABLE QString deleteSong(qint64 song_id);
+    /// Delete library song (deleteSongs). Empty return = ok.
+    QString delete_song(qint64 song_id);
+    /// Delete library songs ``song_ids``, all or none. One already gone is
+    /// passed over; with none left to delete, that is the answer. Empty
+    /// return = ok.
+    Q_INVOKABLE QString deleteSongs(const QVariantList& song_ids);
 
     Q_INVOKABLE bool selectBible(qint64 bible_id);
 

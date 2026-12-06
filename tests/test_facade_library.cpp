@@ -11,6 +11,7 @@
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/sync/changed.hpp>
 
+#include <QAbstractItemModel>
 #include <QSignalSpy>
 
 #include <algorithm>
@@ -629,7 +630,7 @@ TEST_CASE("SessionFacade library song CRUD", "[app]")
                 .toString()
             == QStringLiteral("Renamed"));
 
-    REQUIRE(facade.library()->deleteSong(song_id).isEmpty());
+    REQUIRE(facade.library()->delete_song(song_id).isEmpty());
     REQUIRE(facade.library()->songs()->rowCount() == 0);
     REQUIRE(facade.library()->getSong(song_id).isEmpty());
 }
@@ -1602,11 +1603,11 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
             ->data(facade.media()->images()->index(0), seventhslide::app::ImageListModel::FilenameRole)
             .toString();
     REQUIRE_FALSE(img_filename.isEmpty());
-    REQUIRE(facade.media()->library(MediaKindQml::Image)->deleteItem(img_filename).isEmpty());
+    REQUIRE(facade.media()->library(MediaKindQml::Image)->delete_file(img_filename).isEmpty());
     REQUIRE(facade.media()->images()->rowCount() == 0);
     REQUIRE_FALSE(std::filesystem::exists(tmp / "images" / img_filename.toStdString()));
 
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItem(clip).isEmpty());
+    REQUIRE(facade.media()->library(MediaKindQml::Video)->delete_file(clip).isEmpty());
     REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
     REQUIRE_FALSE(std::filesystem::exists(tmp / "videos" / clip.toStdString()));
     REQUIRE_FALSE(facade.media_repo()->get_file(MediaKind::Video, clip.toStdString()));
@@ -1628,7 +1629,7 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     REQUIRE(sid >= 0);
     REQUIRE(facade.library_show().rundown()->openService(sid));
     REQUIRE(facade.library_show().rundown()->addVideo(keep));
-    const auto refused = facade.media()->library(MediaKindQml::Video)->deleteItem(keep);
+    const auto refused = facade.media()->library(MediaKindQml::Video)->delete_file(keep);
     REQUIRE_FALSE(refused.isEmpty());
     REQUIRE(std::filesystem::exists(tmp / "videos" / keep.toStdString()));
     REQUIRE(facade.media_repo()->get_file(MediaKind::Video, keep.toStdString()));
@@ -1935,12 +1936,12 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade closed;
-    CHECK(closed.library()->deleteSong(1) == refusal::no_library());
+    CHECK(closed.library()->delete_song(1) == refusal::no_library());
 
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     auto* library = facade.library();
-    CHECK(library->deleteSong(-1) == refusal::song_gone());
+    CHECK(library->delete_song(-1) == refusal::song_gone());
     CHECK(library->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("name"), QStringLiteral("Easter")}}) == refusal::service_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("tags"), QStringList{}}}) == refusal::service_gone());
@@ -1992,7 +1993,7 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision", "it is well"});
     REQUIRE(library->updateSong(well, QStringLiteral("Abide With Me"), lyrics, {}, {}).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Abide With Me", "Amazing Grace", "Be Thou My Vision"});
-    REQUIRE(library->deleteSong(well).isEmpty());
+    REQUIRE(library->delete_song(well).isEmpty());
     CHECK(song_titles(facade) == QStringList{"Amazing Grace", "Be Thou My Vision"});
     // A search finds a song saved since.
     library->songs()->setFilter(QStringLiteral("vision"));
@@ -2008,4 +2009,90 @@ TEST_CASE("Saving a song updates its row, not the whole library", "[app][songs]"
     song.add("songs", first_text(facade, QStringLiteral("SELECT uid FROM songs WHERE title = 'Behind'")));
     facade.reload_after_sync(song);
     CHECK(song_titles(facade).contains(QStringLiteral("Behind")));
+}
+
+TEST_CASE("Several songs are deleted in one step, one already gone passed over", "[app][songs]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade closed;
+    CHECK(closed.library()->deleteSongs({QVariant::fromValue<qint64>(1)}) == refusal::no_library());
+
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    std::vector<qint64> ids;
+    for (const char* title : {"Alpha", "Bravo", "Charlie", "Delta"}) {
+        seventhslide::model::Song song;
+        song.title = title;
+        song.lyrics = "[V1]\nLine";
+        song.verse_order = "v1";
+        ids.push_back(facade.song_repo()->insert(song));
+    }
+    facade.library()->refresh_songs();
+    auto* songs = facade.library()->songs();
+    REQUIRE(songs->rowCount() == 4);
+    auto* library = facade.library();
+    REQUIRE(library->delete_song(ids[1]).isEmpty());
+    REQUIRE(songs->rowCount() == 3);
+
+    // Alpha and Charlie, the first two rows left, go as one run of rows.
+    int resets = 0;
+    int removals = 0;
+    QObject::connect(songs, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    QObject::connect(songs, &QAbstractItemModel::rowsRemoved, [&] { ++removals; });
+    CHECK(library->deleteSongs({QVariant::fromValue(ids[0]), QVariant::fromValue(ids[1]),
+                                QVariant::fromValue(ids[2])})
+              .isEmpty());
+    CHECK(songs->rowCount() == 1);
+    CHECK(resets == 0);
+    CHECK(removals == 1);
+    CHECK_FALSE(facade.song_repo()->get(ids[0]).has_value());
+    CHECK_FALSE(facade.song_repo()->get(ids[2]).has_value());
+    // With none left to delete, they are gone.
+    CHECK(library->deleteSongs({QVariant::fromValue(ids[0])}) == refusal::song_gone());
+    CHECK(library->deleteSongs({QVariant::fromValue<qint64>(-1)}) == refusal::song_gone());
+}
+
+TEST_CASE("Freeform items and web pages are deleted with folders in one step",
+          "[app][freeform][web]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = [](qint64 v) { return QVariant::fromValue(v); };
+
+    auto* freeform = facade.freeformLibrary();
+    const auto a = freeform->createFreeform(QStringLiteral("A"));
+    const auto b = freeform->createFreeform(QStringLiteral("B"));
+    const auto c = freeform->createFreeform(QStringLiteral("C"));
+    const auto folder = freeform->createFolder(QStringLiteral("Folder"));
+    REQUIRE(folder >= 0);
+    REQUIRE(freeform->moveItems({id(c)}, folder).isEmpty());
+    REQUIRE(freeform->delete_item(b).isEmpty());
+    CHECK(freeform->deleteItems({id(a), id(b)}, {id(folder)}).isEmpty());
+    CHECK_FALSE(facade.freeform_repo()->get_item(a).has_value());
+    CHECK_FALSE(facade.freeform_repo()->get_item(c).has_value());
+    CHECK(freeform->listFoldersFlat().isEmpty());
+    CHECK(freeform->deleteItems({id(a)}, {}) == refusal::freeform_gone());
+    CHECK(freeform->delete_item(-1) == refusal::freeform_gone());
+    CHECK(freeform->deleteItems({}, {id(-1)}) == refusal::folder_gone());
+
+    auto* web = facade.webLibrary();
+    const auto page = [web](const char* name) {
+        return web->savePage(-1, {{QStringLiteral("name"), QString::fromUtf8(name)},
+                                  {QStringLiteral("url"), QStringLiteral("https://example.com/")}})
+            .value(QStringLiteral("id"))
+            .toLongLong();
+    };
+    const auto one = page("One");
+    const auto two = page("Two");
+    const auto three = page("Three");
+    const auto pages = web->createFolder(QStringLiteral("Pages"));
+    REQUIRE(pages >= 0);
+    REQUIRE(web->moveItems({id(three)}, pages).isEmpty());
+    CHECK(web->deleteItems({id(one), id(two)}, {id(pages)}).isEmpty());
+    CHECK(web->page(one).isEmpty());
+    CHECK(web->page(two).isEmpty());
+    CHECK(web->page(three).isEmpty());
+    CHECK(web->listFoldersFlat().isEmpty());
+    CHECK(web->deleteItems({id(one)}, {}) == refusal::web_page_gone());
 }
