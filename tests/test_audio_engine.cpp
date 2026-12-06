@@ -1252,7 +1252,8 @@ TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once",
         const auto until = std::chrono::steady_clock::now() + 5s;
         while (!done && std::chrono::steady_clock::now() < until) {
             const char zero = 0;
-            (void)::write(writer, &zero, 1);
+            const auto wrote = ::write(writer, &zero, 1);
+            (void)wrote;
             std::this_thread::sleep_for(10ms);
         }
         ::close(writer);  // the end of the file: FFmpeg's read ends
