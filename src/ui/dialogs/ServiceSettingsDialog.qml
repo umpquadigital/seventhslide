@@ -181,64 +181,72 @@ Item {
             dialog: general
         }
 
-        ScrollPage {
-            id: themesPage
-            anchors.fill: parent
-            visible: root.tab === "themes"
+        // Themes and Export are made the first time they show, and kept.
+        LazyPage {
+            objectName: "serviceThemesPage"
+            shown: root.tab === "themes"
+            sourceComponent: ScrollPage {
+                id: themesPage
+                anchors.fill: parent
 
-            PageHeader {
-                width: themesPage.columnWidth
-                title: qsTr("Themes")
-                text: qsTr("Choose how this service looks and how its audio fades on each screen. "
-                           + "Anything left on Output Default keeps the screen’s own.")
-            }
-
-            Text {
-                visible: themeOutRepeater.count === 0
-                width: themesPage.columnWidth
-                topPadding: 14
-                text: qsTr("No outputs yet.")
-                color: Style.textCaption
-                font.pixelSize: Style.fontBody
-            }
-
-            // One block per screen: its icon and name, then a text theme and a
-            // background for songs and for Bible, and a text theme for media
-            // with the audio fades beside it.
-            Repeater {
-                id: themeOutRepeater
-                model: root.libraryShow ? root.libraryShow.outputs : null
-                delegate: Item {
-                    id: screen
-                    required property string outputId
-                    required property string name
-                    required property string icon
+                PageHeader {
                     width: themesPage.columnWidth
-                    height: block.height + 14
+                    title: qsTr("Themes")
+                    text: qsTr("Choose how this service looks and how its audio fades on "
+                               + "each screen. Anything left on Output Default keeps the "
+                               + "screen’s own.")
+                }
 
-                    ScreenThemeSlots {
-                        id: block
-                        y: 14
-                        width: parent.width
-                        map: themeMapEditor
-                        outputId: screen.outputId
-                        outputName: screen.name
-                        outputIcon: screen.icon
-                        beside: ServiceAudioSlot {
-                            fades: audio
-                            audioDialog: audioDialog
+                Text {
+                    visible: themeOutRepeater.count === 0
+                    width: themesPage.columnWidth
+                    topPadding: 14
+                    text: qsTr("No outputs yet.")
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontBody
+                }
+
+                // One block per screen: its icon and name, then a text theme and a
+                // background for songs and for Bible, and a text theme for media
+                // with the audio fades beside it.
+                Repeater {
+                    id: themeOutRepeater
+                    model: root.libraryShow ? root.libraryShow.outputs : null
+                    delegate: Item {
+                        id: screen
+                        required property string outputId
+                        required property string name
+                        required property string icon
+                        width: themesPage.columnWidth
+                        height: block.height + 14
+
+                        ScreenThemeSlots {
+                            id: block
+                            y: 14
+                            width: parent.width
+                            map: themeMapEditor
                             outputId: screen.outputId
                             outputName: screen.name
+                            outputIcon: screen.icon
+                            beside: ServiceAudioSlot {
+                                fades: audio
+                                audioDialog: audioDialog
+                                outputId: screen.outputId
+                                outputName: screen.name
+                            }
                         }
                     }
                 }
             }
         }
 
-        ServiceExportPage {
-            anchors.fill: parent
-            visible: root.tab === "export"
-            dialog: exportState
+        LazyPage {
+            objectName: "serviceExportPage"
+            shown: root.tab === "export"
+            sourceComponent: ServiceExportPage {
+                anchors.fill: parent
+                dialog: exportState
+            }
         }
     }
 

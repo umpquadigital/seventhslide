@@ -1510,6 +1510,62 @@ TEST_CASE("Service Settings: one output's audio fades leave another's, ask befor
     CHECK(ui.warnings().empty());
 }
 
+// Service Settings makes its Themes and Export pages the first time they
+// show; the theme slots name their themes by id.
+TEST_CASE("Service Settings makes its Themes and Export pages when they show",
+          "[ui][services]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto lib = seventhslide::test::fill_sample_library(facade);
+    OperatorUi ui(facade);
+    QObject* settings = ui.find_component("ServiceSettingsDialog");
+    REQUIRE(settings != nullptr);
+    auto* themes_page = settings->findChild<QObject*>(QStringLiteral("serviceThemesPage"));
+    auto* export_page = settings->findChild<QObject*>(QStringLiteral("serviceExportPage"));
+    REQUIRE(themes_page != nullptr);
+    REQUIRE(export_page != nullptr);
+    const auto made = [](QObject* page) { return page->property("item").value<QQuickItem*>(); };
+    call(settings, "openFor", QVariant::fromValue<qint64>(lib.service), false);
+    QTest::qWait(30);
+    CHECK(made(themes_page) == nullptr);
+    CHECK(made(export_page) == nullptr);
+
+    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+    QTest::qWait(30);
+    QQuickItem* themes_made = made(themes_page);
+    REQUIRE(themes_made != nullptr);
+    seventhslide::test::laid_out(themes_made->window());
+    CHECK_FALSE(seventhslide::test::visible_qml_items_of(themes_made, "ScreenThemeSlots").isEmpty());
+    CHECK(made(export_page) == nullptr);
+    REQUIRE(settings->setProperty("tab", QStringLiteral("export")));
+    QTest::qWait(30);
+    CHECK(made(export_page) != nullptr);
+    // Kept: back on Themes, its page is the one made before.
+    REQUIRE(settings->setProperty("tab", QStringLiteral("themes")));
+    QTest::qWait(30);
+    CHECK(made(themes_page) == themes_made);
+
+    const QString output = QString::fromStdString(facade.library_show().session().outputs().front().name);
+    const auto themes = facade.library_show().themes()->list(output, QStringLiteral("song"));
+    REQUIRE_FALSE(themes.isEmpty());
+    const auto theme = themes.front().toMap();
+    QObject* editor = OperatorUi::built_under(settings, "ThemeMapEditor");
+    REQUIRE(editor != nullptr);
+    CHECK(call(editor, "displayName", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
+              .toString()
+          == theme.value(QStringLiteral("name")).toString());
+    CHECK(call(editor, "displayName", output, QStringLiteral("song"), QStringLiteral("no-such-theme"))
+              .toString()
+          == QStringLiteral("Unknown"));
+    CHECK(call(editor, "themeKnown", output, QStringLiteral("song"), theme.value(QStringLiteral("id")))
+              .toBool());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("A fade's field steps a tenth of a second, is in the Tab order and empties to the "
           "default",
           "[ui][services][audio]")

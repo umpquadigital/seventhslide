@@ -330,7 +330,7 @@ FocusScope {
         onAccepted: root.save()
 
         // Each page is made the first time it shows, and kept.
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "general"
             objectName: "SettingsGeneralPanel"
             sourceComponent: SettingsGeneralPanel {
@@ -338,7 +338,7 @@ FocusScope {
                 dialog: generalState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "library"
             objectName: "SettingsLibraryPanel"
             sourceComponent: SettingsLibraryPanel {
@@ -346,7 +346,7 @@ FocusScope {
                 dialog: libraryState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "sync"
             objectName: "SettingsSyncPanel"
             sourceComponent: SettingsSyncPanel {
@@ -354,7 +354,7 @@ FocusScope {
                 dialog: syncState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "signage"
             objectName: "SettingsSignagePanel"
             sourceComponent: SettingsSignagePanel {
@@ -362,7 +362,7 @@ FocusScope {
                 dialog: signageState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "outputs"
             objectName: "SettingsOutputsPanel"
             sourceComponent: SettingsOutputsPanel {
@@ -370,7 +370,7 @@ FocusScope {
                 dialog: outputsState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "stacks"
             objectName: "SettingsStacksPanel"
             sourceComponent: SettingsStacksPanel {
@@ -378,7 +378,7 @@ FocusScope {
                 dialog: stackState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "remote"
             objectName: "SettingsRemotePanel"
             sourceComponent: SettingsRemotePanel {
@@ -386,7 +386,7 @@ FocusScope {
                 dialog: remoteState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "bibles"
             objectName: "SettingsBiblesPanel"
             sourceComponent: SettingsBiblesPanel {
@@ -394,7 +394,7 @@ FocusScope {
                 dialog: bibleState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "fonts"
             objectName: "SettingsFontsPanel"
             sourceComponent: SettingsFontsPanel {
@@ -402,7 +402,7 @@ FocusScope {
                 dialog: fontState
             }
         }
-        SettingsPage {
+        LazyPage {
             shown: root.open && root.tab === "tools"
             objectName: "SettingsToolsPanel"
             sourceComponent: SettingsToolsPanel {
@@ -883,23 +883,6 @@ FocusScope {
 
 
     /// One page of the window: made the first time it shows, and kept.
-    component SettingsPage: LazyLoader {
-        id: settingsPage
-        /// The page is the one showing.
-        property bool shown: false
-
-        anchors.fill: parent
-        visible: settingsPage.shown
-        onShownChanged: {
-            if (settingsPage.shown)
-                settingsPage.load()
-        }
-        Component.onCompleted: {
-            if (settingsPage.shown)
-                settingsPage.load()
-        }
-    }
-
     /// A dragged row: its tile and its name, like the rows it lifts from.
     component DragGhost: Rectangle {
         id: ghost

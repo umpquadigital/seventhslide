@@ -86,12 +86,8 @@ QtObject {
         // deletions are followed.
         if (!id.length || !editor.show || editor.show.themes.libraryRevision < 0)
             return null
-        const themes = editor.show.themes.list(outputName, kind) || []
-        for (let i = 0; i < themes.length; ++i) {
-            if (String(themes[i].id || "") === id)
-                return themes[i]
-        }
-        return null
+        const row = editor.show.themes.themeRow(outputName, kind, id)
+        return row && row.id !== undefined ? row : null
     }
 
     /// Whether theme ``themeId`` is in the ``kind`` library, by its id: a
