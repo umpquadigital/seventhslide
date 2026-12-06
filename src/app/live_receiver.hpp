@@ -15,6 +15,7 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace seventhslide::audio {
 class AudioSource;
@@ -70,8 +71,13 @@ using LiveReceiverFactory = std::function<std::unique_ptr<LiveReceiver>(
 /// is lost.
 inline constexpr int k_live_lost_ms = 2000;
 
+struct CaptureDevice;
+
 /// The app's receivers: NDI (through the runtime found at run time), capture
-/// devices, DeckLink inputs and streams.
-[[nodiscard]] LiveReceiverFactory live_receiver_factory();
+/// devices, DeckLink inputs and streams. A capture device is looked for with
+/// ``devices`` (tests) when given, else as this computer lists its devices,
+/// on its reader's thread either way.
+[[nodiscard]] LiveReceiverFactory live_receiver_factory(
+    std::function<std::vector<CaptureDevice>()> devices = {});
 
 } // namespace seventhslide::app

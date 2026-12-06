@@ -1173,11 +1173,16 @@ TEST_CASE("Capture devices are listed after NDI, and one not plugged in is waite
     CHECK(sources[1].toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("device"));
     CHECK(sources[1].toMap().value(QStringLiteral("kindLabel")).toString() == QStringLiteral("Capture"));
 
-    // The app's own receiver, for a device this computer has not got: it
-    // waits for it to be plugged in.
+    // The app's own receiver, for a device this computer has not got: once
+    // it has looked, it waits for it to be plugged in.
     REQUIRE(facade.library_show().live()->playLiveSource(QStringLiteral("device"), QStringLiteral("No Such Webcam 9000")));
     CHECK(facade.library_show().program()->liveSourceMode());
-    CHECK(facade.library_show().program()->liveSourceProblem().contains(QStringLiteral("plugged in")));
+    CHECK(seventhslide::test::wait_until(
+        [&] {
+            return facade.library_show().program()->liveSourceProblem().contains(
+                QStringLiteral("plugged in"));
+        },
+        10000));
     CHECK(facade.library_show().live_sources()->count() == 1);
 }
 

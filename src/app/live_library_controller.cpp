@@ -74,7 +74,7 @@ LiveLibraryController::LiveLibraryController(OpenLibrary& library, QObject* pare
         for (auto& name : ndi_->sources()) {
             out.push_back({std::string(model::k_live_kind_ndi), std::move(name)});
         }
-        for (auto& device : capture_devices()) {
+        for (auto& device : capture_devices_recent()) {
             out.push_back({std::string(model::k_live_kind_device), std::move(device.name)});
         }
         for (const auto& card : render::bmd_list_input_devices()) {

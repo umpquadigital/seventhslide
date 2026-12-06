@@ -1,5 +1,7 @@
 #include "ffmpeg_live_input.hpp"
 
+#include "off_gui.hpp"
+
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/render/deinterlace.hpp>
 
@@ -23,6 +25,7 @@ extern "C" {
 #include <chrono>
 #include <cstdio>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #if defined(__linux__)
@@ -127,6 +130,92 @@ struct NodeInfo {
 #endif
 }
 
+/// Readers that hold a capture device open, by what FFmpeg opens it by. A
+/// reader stopped and let go of (FfmpegLiveInput::k_device_stop_wait_ms) may still
+/// be closing its device; one opening that device waits for it, so the
+/// device is not refused to it as busy for two seconds. Never destroyed: a
+/// reader let go of may end as the program does.
+class DeviceHolds {
+public:
+    static DeviceHolds& instance()
+    {
+        static auto* holds = new DeviceHolds;
+        return *holds;
+    }
+
+    /// Wait (at most ``most_ms``, and not once ``stop`` is set) until no
+    /// stopped reader holds ``url``, then hold it for ``stop``'s reader.
+    /// False when stopped.
+    bool hold(const std::string& url, const std::atomic<bool>& stop, int most_ms)
+    {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(most_ms);
+        std::unique_lock lock(mu_);
+        while (!stop.load() && std::chrono::steady_clock::now() < until && closing(url)) {
+            wake_.wait_for(lock, std::chrono::milliseconds(10));
+        }
+        if (stop.load()) {
+            return false;
+        }
+        holders_.emplace(url, &stop);
+        return true;
+    }
+
+    void let_go(const std::string& url, const std::atomic<bool>& stop)
+    {
+        {
+            const std::lock_guard lock(mu_);
+            const auto [first, last] = holders_.equal_range(url);
+            for (auto it = first; it != last; ++it) {
+                if (it->second == &stop) {
+                    holders_.erase(it);
+                    break;
+                }
+            }
+        }
+        wake_.notify_all();
+    }
+
+private:
+    [[nodiscard]] bool closing(const std::string& url) const
+    {
+        const auto [first, last] = holders_.equal_range(url);
+        return std::any_of(first, last, [](const auto& held) { return held.second->load(); });
+    }
+
+    std::mutex mu_;
+    std::condition_variable wake_;
+    /// Each holder by its reader's stop flag: set, it is closing.
+    std::multimap<std::string, const std::atomic<bool>*> holders_;
+};
+
+/// ``url`` held for the reader stopped by ``stop`` while this lives.
+class DeviceHold {
+public:
+    DeviceHold() = default;
+    DeviceHold(const DeviceHold&) = delete;
+    DeviceHold& operator=(const DeviceHold&) = delete;
+    ~DeviceHold()
+    {
+        if (stop_ != nullptr) {
+            DeviceHolds::instance().let_go(url_, *stop_);
+        }
+    }
+
+    bool hold(std::string url, const std::atomic<bool>& stop, int most_ms)
+    {
+        if (!DeviceHolds::instance().hold(url, stop, most_ms)) {
+            return false;
+        }
+        url_ = std::move(url);
+        stop_ = &stop;
+        return true;
+    }
+
+private:
+    std::string url_;
+    const std::atomic<bool>* stop_ = nullptr;
+};
+
 } // namespace
 
 const char* capture_input_format()
@@ -158,6 +247,7 @@ std::vector<CaptureDevice> tell_apart(std::vector<ListedDevice> listed)
 
 std::vector<CaptureDevice> capture_devices()
 {
+    SEVENTHSLIDE_EXPECT_OFF_GUI("Listing capture devices");
 #if defined(__APPLE__)
     // FFmpeg's avfoundation lists nothing through avdevice (only into its
     // log): the cameras come from AVFoundation, and FFmpeg opens one by its
@@ -222,6 +312,25 @@ std::vector<CaptureDevice> capture_devices()
 #endif
 }
 
+std::vector<CaptureDevice> capture_devices_recent()
+{
+    struct Recent {
+        std::mutex mu;
+        bool listed = false;
+        std::chrono::steady_clock::time_point at;
+        std::vector<CaptureDevice> devices;
+    };
+    // Never destroyed: a reader let go of may list as the program ends.
+    static auto* recent = new Recent;
+    const std::lock_guard lock(recent->mu);
+    if (!recent->listed || std::chrono::steady_clock::now() - recent->at > std::chrono::seconds(1)) {
+        recent->devices = capture_devices();
+        recent->at = std::chrono::steady_clock::now();
+        recent->listed = true;
+    }
+    return recent->devices;
+}
+
 struct FfmpegLiveInput::State {
     State(Spec spec, FrameReady on_frame, audio::StreamSource* sound)
         : spec_(std::move(spec))
@@ -233,6 +342,12 @@ struct FfmpegLiveInput::State {
     void run();
     /// Open the input and read it until it ends, fails or is stopped.
     void read_once();
+    /// Open ``url`` (with ``options``) and read it until it ends, fails or
+    /// is stopped.
+    void read_from(const std::string& url, const std::map<std::string, std::string>& options);
+    /// The device ``spec_.device`` names, looked for now; none when it is
+    /// not found (``missing_`` then says so).
+    std::optional<CaptureDevice> find_device();
     void set_problem(std::string text);
     /// Wait ``ms`` or until stopped; false when stopped.
     bool wait(int ms);
@@ -258,6 +373,7 @@ struct FfmpegLiveInput::State {
     QImage frame_;
     Stats stats_;
     std::string problem_;
+    bool missing_ = false;
     std::atomic<bool> stop_{false};
     std::mutex wait_mu_;
     std::condition_variable wake_;
@@ -297,7 +413,9 @@ FfmpegLiveInput::~FfmpegLiveInput()
     bool done = false;
     {
         std::unique_lock lock(state_->wait_mu_);
-        done = state_->done_wake_.wait_for(lock, std::chrono::milliseconds(k_stop_wait_ms),
+        const int wait_ms =
+            state_->spec_.device.empty() ? k_stop_wait_ms : k_device_stop_wait_ms;
+        done = state_->done_wake_.wait_for(lock, std::chrono::milliseconds(wait_ms),
                                            [this] { return state_->done_; });
     }
     if (done) {
@@ -333,6 +451,36 @@ std::string FfmpegLiveInput::problem() const
     return state_->problem_;
 }
 
+bool FfmpegLiveInput::device_missing() const
+{
+    std::lock_guard lock(state_->mu_);
+    return state_->missing_;
+}
+
+std::optional<CaptureDevice> FfmpegLiveInput::State::find_device()
+{
+    std::vector<CaptureDevice> devices;
+    try {
+        devices = spec_.lister ? spec_.lister() : capture_devices_recent();
+    } catch (const std::exception& ex) {
+        set_problem(std::string("Cannot list the devices: ") + ex.what());
+        return std::nullopt;
+    }
+    for (auto& device : devices) {
+        if (device.name == spec_.device) {
+            std::lock_guard lock(mu_);
+            missing_ = false;
+            return std::move(device);
+        }
+    }
+    std::lock_guard lock(mu_);
+    missing_ = true;
+    problem_.clear();
+    frame_ = QImage();
+    stats_ = {};
+    return std::nullopt;
+}
+
 void FfmpegLiveInput::State::set_problem(std::string text)
 {
     std::lock_guard lock(mu_);
@@ -358,6 +506,26 @@ void FfmpegLiveInput::State::run()
 
 void FfmpegLiveInput::State::read_once()
 {
+    if (spec_.device.empty()) {
+        read_from(spec_.url, spec_.options);
+        return;
+    }
+    const auto device = find_device();
+    if (!device) {
+        return;
+    }
+    // Held while read: a reader let go of that still has it open is waited
+    // for, rather than the device found busy.
+    DeviceHold hold;
+    if (!hold.hold(device->url, stop_, k_retry_ms)) {
+        return;
+    }
+    read_from(device->url, device->options);
+}
+
+void FfmpegLiveInput::State::read_from(const std::string& url,
+                                       const std::map<std::string, std::string>& opts)
+{
 #if defined(__APPLE__)
     // avfoundation waits for its first frame minding no interrupt, and a
     // camera not (yet) allowed sends none: opened, this input could never be
@@ -380,12 +548,12 @@ void FfmpegLiveInput::State::read_once()
     };
     raw->interrupt_callback.opaque = this;
     AVDictionary* options = nullptr;
-    for (const auto& [key, value] : spec_.options) {
+    for (const auto& [key, value] : opts) {
         av_dict_set(&options, key.c_str(), value.c_str(), 0);
     }
     const AVInputFormat* format =
         spec_.format.empty() ? nullptr : av_find_input_format(spec_.format.c_str());
-    const int opened = avformat_open_input(&raw, spec_.url.c_str(), format, &options);
+    const int opened = avformat_open_input(&raw, url.c_str(), format, &options);
     av_dict_free(&options);
     if (opened < 0) {
         set_problem("Cannot open it: " + av_error(opened));

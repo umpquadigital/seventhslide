@@ -5,8 +5,10 @@
 // own test sources (lavfi) for the tests. Read on a thread of its own; the
 // latest picture is kept and the sound pushed to a StreamSource. An input
 // that cannot be opened, or that stops, is tried again every two seconds
-// until it is back. Reading is paced by the input's own timestamps, so an
-// input that runs faster than real time (a test source) does not flood.
+// until it is back. A capture device given by its name is looked for on
+// that thread before each try, so the window's thread never lists devices.
+// Reading is paced by the input's own timestamps, so an input that runs
+// faster than real time (a test source) does not flood.
 // Seam: FFmpeg, Qt Gui (the pictures are QImages).
 
 #include <seventhslide/audio/stream_source.hpp>
@@ -58,8 +60,17 @@ struct ListedDevice {
 /// FFmpeg's device input on this platform: ``v4l2``, ``dshow`` or
 /// ``avfoundation``.
 [[nodiscard]] const char* capture_input_format();
-/// The capture devices on this computer now (video ones).
+/// The capture devices on this computer now (video ones). Never on the
+/// window's thread: listing opens each device, and some systems take long.
 [[nodiscard]] std::vector<CaptureDevice> capture_devices();
+/// ``capture_devices`` as listed within the last second: one listing at a
+/// time, shared by whoever asks meanwhile (every reader looking for its
+/// device, the Live tab's search).
+[[nodiscard]] std::vector<CaptureDevice> capture_devices_recent();
+
+/// Where a capture device is looked for (``capture_devices_recent`` unless
+/// a test gives its own). Called on a reader's thread.
+using CaptureDeviceLister = std::function<std::vector<CaptureDevice>()>;
 
 class FfmpegLiveInput {
 public:
@@ -68,6 +79,14 @@ public:
         std::string format;
         std::string url;
         std::map<std::string, std::string> options;
+        /// A capture device's name: before each try it is looked for with
+        /// ``lister``, and the device found is read (its url and options in
+        /// place of those above). Not found, it is ``device_missing`` until
+        /// it is: so a device unplugged and another plugged in where it was
+        /// is never shown under its name.
+        std::string device;
+        /// Where ``device`` is looked for; empty for capture_devices_recent.
+        CaptureDeviceLister lister;
     };
     struct Stats {
         QSize size;
@@ -91,12 +110,21 @@ public:
     [[nodiscard]] Stats stats() const;
     /// Why there are no pictures (FFmpeg's words); empty while there are.
     [[nodiscard]] std::string problem() const;
+    /// The device named by ``Spec::device`` was not found the last time it
+    /// was looked for (and has no picture, size or rate meanwhile).
+    [[nodiscard]] bool device_missing() const;
     [[nodiscard]] audio::StreamSource& sound() noexcept;
 
-    /// How long stopping waits for the reader before it lets it go. A device
+    /// How long stopping waits for the reader before it lets it go. An
     /// input can block in FFmpeg minding no interrupt (avfoundation waits
-    /// for a frame a camera never sends); waiting on would hang the window.
+    /// for a frame a camera never sends, V4L2 for the next frame); waiting
+    /// on would hang the window. A stream's reader let go may still hold
+    /// what it opened (a listening port) when the next opens it.
     static constexpr int k_stop_wait_ms = 1500;
+    /// The same for a capture device (``Spec::device``), whose reader is
+    /// stopped as the window's thread moves on: one opening the same device
+    /// meanwhile waits for it to close it.
+    static constexpr int k_device_stop_wait_ms = 50;
 
 private:
     /// What the reader thread works on, shared with it: a reader that will

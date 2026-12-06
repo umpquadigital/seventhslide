@@ -160,41 +160,40 @@ private:
 };
 
 /// A capture device on this computer, found by its name and read through
-/// FFmpeg. Not plugged in, or its input failing (unplugged, perhaps plugged
-/// in again where another device was), it is looked for every two seconds:
-/// read again where it is now, and let go of while it is nowhere, so its old
-/// place, taken by another device, does not show that one under its name.
+/// FFmpeg. Its input looks for it on its own thread, and again every two
+/// seconds while it is not plugged in or failing (unplugged, perhaps plugged
+/// in again where another device was): read where it is now, and nothing
+/// shown while it is nowhere, so a device now in its old place does not show
+/// under its name.
 class DeviceLiveReceiver final : public HeldReceiver {
 public:
-    explicit DeviceLiveReceiver(const model::LiveSource& source)
+    DeviceLiveReceiver(const model::LiveSource& source, CaptureDeviceLister devices)
         : name_(source.name)
     {
-        connect(&look_, &QTimer::timeout, this, [this] { find(); });
-        look_.start(FfmpegLiveInput::k_retry_ms);
-        find();
+        FfmpegLiveInput::Spec spec;
+        spec.format = capture_input_format();
+        spec.device = source.name;
+        spec.lister = std::move(devices);
+        input_ = std::make_unique<FfmpegLiveInput>(std::move(spec), [this] { post(); }, &sound_);
         recheck();
     }
 
     ~DeviceLiveReceiver() override { input_.reset(); }
 
-    /// The same for the receiver's whole life, whichever input feeds it: a
-    /// stack's strip holds it.
+    /// The same for the receiver's whole life: a stack's strip holds it.
     [[nodiscard]] audio::AudioSource* sound() override { return &sound_; }
     [[nodiscard]] Stats stats() const override
     {
-        if (!input_) {
-            return {};
-        }
         const auto s = input_->stats();
         return {s.size, s.frame_rate};
     }
 
 private:
-    [[nodiscard]] QImage latest() const override { return input_ ? input_->frame() : QImage(); }
+    [[nodiscard]] QImage latest() const override { return input_->frame(); }
     [[nodiscard]] QString why() const override
     {
         const QString name = QString::fromStdString(name_);
-        if (!input_) {
+        if (input_->device_missing()) {
             return tr("Waiting for \u201c%1\u201d to be plugged in.").arg(name);
         }
         const auto problem = QString::fromStdString(input_->problem());
@@ -202,31 +201,7 @@ private:
                                  : QStringLiteral("\u201c%1\u201d: %2").arg(name, problem);
     }
 
-    void find()
-    {
-        if (input_ && input_->problem().empty()) {
-            return;  // reading, or opening
-        }
-        for (const auto& device : capture_devices()) {
-            if (device.name == name_) {
-                if (!input_ || device.url != url_) {
-                    input_.reset();
-                    url_ = device.url;
-                    input_ = std::make_unique<FfmpegLiveInput>(
-                        FfmpegLiveInput::Spec{capture_input_format(), url_, device.options},
-                        [this] { post(); },
-                        &sound_);
-                }
-                return;
-            }
-        }
-        input_.reset();
-        url_.clear();
-    }
-
     std::string name_;
-    std::string url_;
-    QTimer look_;
     audio::StreamSource sound_;
     std::unique_ptr<FfmpegLiveInput> input_;
 };
@@ -321,15 +296,16 @@ private:
 
 } // namespace
 
-LiveReceiverFactory live_receiver_factory()
+LiveReceiverFactory live_receiver_factory(CaptureDeviceLister devices)
 {
-    return [](const model::LiveSource& source, LiveQuality quality) -> std::unique_ptr<LiveReceiver> {
+    return [devices = std::move(devices)](const model::LiveSource& source,
+                                          LiveQuality quality) -> std::unique_ptr<LiveReceiver> {
         if (source.kind == model::k_live_kind_ndi) {
             return std::make_unique<NdiLiveReceiver>(source, quality);
         }
         if (source.kind == model::k_live_kind_device) {
             // A device has no smaller stream: its thumbnail is the picture.
-            return std::make_unique<DeviceLiveReceiver>(source);
+            return std::make_unique<DeviceLiveReceiver>(source, devices);
         }
         if (source.kind == model::k_live_kind_decklink) {
             return std::make_unique<DeckLinkLiveReceiver>(source);

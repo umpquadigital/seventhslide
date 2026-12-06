@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "ffmpeg_live_input.hpp"
+#include "live_receiver.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -15,12 +16,16 @@
 
 #include <QElapsedTimer>
 #include <QThread>
+#include <QTimer>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if !defined(_WIN32)
@@ -116,7 +121,9 @@ TEST_CASE("An input stuck inside FFmpeg is let go, and stopping it does not hang
 TEST_CASE("Capture devices are listed, none here or some", "[live][ffmpeg]")
 {
     // A machine with none lists none; one with some lists each once, named.
-    const auto devices = seventhslide::app::capture_devices();
+    // Off the window's thread, as always.
+    std::vector<seventhslide::app::CaptureDevice> devices;
+    std::thread([&devices] { devices = seventhslide::app::capture_devices(); }).join();
     for (const auto& d : devices) {
         CHECK_FALSE(d.name.empty());
         CHECK_FALSE(d.url.empty());
@@ -159,4 +166,119 @@ TEST_CASE("Two capture devices of one name are told apart by their ports", "[liv
     CHECK(first.at("/dev/video0") == "C920 (2)");
     CHECK(first.at("/dev/video4") == "Capture");
     CHECK(names({other, right, left}) == first);
+}
+
+namespace {
+
+/// A device lister for the tests: what it lists, after how long, and on
+/// which thread it was last asked. Shared with readers that may outlive the
+/// test.
+struct FakeDevices {
+    std::mutex mu;
+    std::vector<seventhslide::app::CaptureDevice> devices;
+    int delay_ms = 0;
+    const QThread* asked_on = nullptr;
+    std::atomic<int> asked{0};
+
+    static seventhslide::app::CaptureDeviceLister lister(const std::shared_ptr<FakeDevices>& fake)
+    {
+        return [fake] {
+            int delay = 0;
+            {
+                const std::lock_guard lock(fake->mu);
+                fake->asked_on = QThread::currentThread();
+                delay = fake->delay_ms;
+            }
+            QThread::msleep(static_cast<unsigned long>(delay));
+            ++fake->asked;
+            const std::lock_guard lock(fake->mu);
+            return fake->devices;
+        };
+    }
+};
+
+}  // namespace
+
+TEST_CASE("A capture device is looked for off the window's thread", "[live][ffmpeg]")
+{
+    seventhslide::test::ensure_qt_application();
+    auto fake = std::make_shared<FakeDevices>();
+    // Far longer than the window's thread is ever held up here, so a look
+    // made on it shows however loaded the computer running the test is.
+    fake->delay_ms = 1500;
+    const auto factory = seventhslide::app::live_receiver_factory(FakeDevices::lister(fake));
+    const seventhslide::model::LiveSource camera{std::string(seventhslide::model::k_live_kind_device),
+                                                 "Test camera"};
+    QElapsedTimer made;
+    made.start();
+    auto receiver = factory(camera, seventhslide::app::LiveQuality::Full);
+    REQUIRE(receiver != nullptr);
+    CHECK(made.elapsed() < 1000);
+
+    // The window's thread goes on meanwhile: its timer is never held up long.
+    QTimer tick;
+    QElapsedTimer since;
+    qint64 longest = 0;
+    QObject::connect(&tick, &QTimer::timeout, [&] {
+        longest = std::max(longest, since.restart());
+    });
+    since.start();
+    tick.start(10);
+    REQUIRE(wait_until([&] { return fake->asked > 0; }, 5000));
+    tick.stop();
+    CHECK(longest < 1000);
+    {
+        const std::lock_guard lock(fake->mu);
+        CHECK(fake->asked_on != QThread::currentThread());
+    }
+    // None of that name: it waits for it to be plugged in.
+    REQUIRE(wait_until(
+        [&] { return receiver->problem().contains(QStringLiteral("to be plugged in")); }, 5000));
+    QElapsedTimer stopping;
+    stopping.start();
+    receiver.reset();
+    CHECK(stopping.elapsed() < 1000);
+}
+
+TEST_CASE("A capture device not plugged in is read once it is", "[live][ffmpeg]")
+{
+    seventhslide::test::ensure_qt_application();
+    auto fake = std::make_shared<FakeDevices>();
+    FfmpegLiveInput::Spec spec;
+    spec.format = "lavfi";
+    spec.device = "Test camera";
+    spec.lister = FakeDevices::lister(fake);
+    FfmpegLiveInput input(std::move(spec), {});
+    REQUIRE(wait_until([&] { return input.device_missing(); }, 5000));
+    CHECK(input.frame().isNull());
+    CHECK(input.stats().size.isEmpty());
+    {
+        const std::lock_guard lock(fake->mu);
+        fake->devices.push_back({"Test camera", "testsrc2=size=160x90:rate=30", {}});
+    }
+    REQUIRE(wait_until([&] { return !input.frame().isNull(); }, FfmpegLiveInput::k_retry_ms + 5000));
+    CHECK_FALSE(input.device_missing());
+    CHECK(input.frame().size() == QSize(160, 90));
+}
+
+TEST_CASE("Stopping an input still looking for its device does not wait for the look",
+          "[live][ffmpeg]")
+{
+    seventhslide::test::ensure_qt_application();
+    auto fake = std::make_shared<FakeDevices>();
+    fake->delay_ms = 3000;
+    QElapsedTimer t;
+    {
+        FfmpegLiveInput::Spec spec;
+        spec.format = "lavfi";
+        spec.device = "Test camera";
+        spec.lister = FakeDevices::lister(fake);
+        FfmpegLiveInput input(std::move(spec), {});
+        REQUIRE(wait_until([&] {
+            const std::lock_guard lock(fake->mu);
+            return fake->asked_on != nullptr;
+        }, 5000));
+        t.start();
+    }
+    CHECK(t.elapsed() < 1500);
 }
