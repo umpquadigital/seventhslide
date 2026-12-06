@@ -395,6 +395,17 @@ TEST_CASE("SessionFacade text/bg theme CRUD + defaults", "[app]")
     const auto bgs = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("bg"));
     REQUIRE(texts.size() >= 1);
     REQUIRE(bgs.size() >= 1);
+    // A list names its themes without their designs; one theme's row is the
+    // same, and theme_map has the design.
+    const auto first = texts.front().toMap();
+    CHECK_FALSE(first.contains(QStringLiteral("style")));
+    const QString first_id = first.value(QStringLiteral("id")).toString();
+    CHECK(facade.library_show().themes()->themeRow(QStringLiteral("Main"), QStringLiteral("song"), first_id)
+          == first);
+    CHECK(facade.library_show().themes()->themeRow(QStringLiteral("Main"), QStringLiteral("song"),
+                                    QStringLiteral("no-such-theme")).isEmpty());
+    CHECK(facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("song"), first_id)
+              .contains(QStringLiteral("style")));
 
     const int lib_rev0 = facade.library_show().themes()->libraryRevision();
 

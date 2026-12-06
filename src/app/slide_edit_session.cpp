@@ -1848,11 +1848,8 @@ bool SlideEditSession::openTheme(ThemeController* themes, const QString& output_
                                  const QString& kind, const QString& theme_id)
 try {
     auto* in = themes != nullptr ? themes : &library_themes_;
-    const QVariantMap t = in->theme_map(output_name, kind, theme_id);
-    if (t.value(QStringLiteral("id")).toString().isEmpty()) {
-        if (const QString error = t.value(QStringLiteral("error")).toString(); !error.isEmpty()) {
-            emit errorOccurred(error);
-        }
+    auto t = in->theme_entry(output_name, kind, theme_id);
+    if (!t) {
         return false;
     }
     close_document();
@@ -1870,10 +1867,8 @@ try {
         first = theme::primary_context(text_theme_kind());
         theme_context_ = std::string(theme::to_string(*first));
     }
-    theme_editor_.load_theme(to_json(t.value(QStringLiteral("style"))),
-                             t.value(QStringLiteral("name")).toString().toStdString(),
-                             theme::normalize_theme_tags(to_json(t.value(QStringLiteral("tags")))),
-                             canvas(), first);
+    theme_editor_.load_theme(std::move(t->style), t->name,
+                             theme::normalize_theme_tags(nlohmann::json(t->tags)), canvas(), first);
     objects_->rebind(theme_commands_);
     objects_->emit_all();
     // A theme just opened has no box being typed into.

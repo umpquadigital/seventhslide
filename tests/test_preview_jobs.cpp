@@ -319,9 +319,11 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     CHECK(stored_theme_thumbs(tmp.path) == 1);
 
     // An edit makes another thumb; the old one is not served.
-    const auto theme = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
-                           .front()
-                           .toMap();
+    const auto listed = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"))
+                            .front()
+                            .toMap();
+    const auto theme = facade.library_show().themes()->theme_map(
+        QStringLiteral("Main"), QStringLiteral("song"), listed.value(QStringLiteral("id")).toString());
     QVariantMap style = theme.value(QStringLiteral("style")).toMap();
     style.insert(QStringLiteral("balance_wrapped_strength"), 12.0);
     REQUIRE(facade.library_show().themes()
