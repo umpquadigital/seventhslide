@@ -8,8 +8,10 @@
 // changes by those rows alone (``RowSteps``), and stays where it is scrolled.
 // A list with nothing in common is another list: a reset, as is one whose keys
 // repeat. So is another view of the rows, as a search: the model says which.
+// Rows that can be compared are said to change only where they did.
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <iterator>
@@ -139,6 +141,11 @@ std::optional<KeptRows> kept_rows(const std::vector<Key>& before, const std::vec
     return kept;
 }
 
+/// What becomes of rows that only changed places: each place reads its new
+/// row (another sort of the same rows), or a row that moved goes and comes
+/// back where it now is (a row a view may be holding, as one being typed in).
+enum class Reordered { InPlace, Moved };
+
 /// A list model's rows changed step by step, each announced as it happens. A
 /// model using this declares it a friend, for its begin and end calls.
 struct RowSteps {
@@ -177,9 +184,13 @@ struct RowSteps {
         }
     }
 
-    /// ``rows`` becomes ``next``, as little of the view changing as may be.
+    /// ``rows`` becomes ``next``, as little of the view changing as may be:
+    /// rows come and go by key, and the rows that stay are a ``dataChanged``,
+    /// of only those that differ when ``T`` can be compared. ``reordered``
+    /// says what the same rows in another order are.
     template<typename Model, typename T, typename KeyFn>
-    static void replace(Model& model, std::vector<T>& rows, std::vector<T> next, KeyFn key)
+    static void replace(Model& model, std::vector<T>& rows, std::vector<T> next, KeyFn key,
+                        Reordered reordered = Reordered::InPlace)
     {
         const auto keys = [&](const std::vector<T>& list) {
             using Key = std::decay_t<std::invoke_result_t<KeyFn&, const T&>>;
@@ -191,12 +202,22 @@ struct RowSteps {
         };
         const auto before = keys(rows);
         const auto after = keys(next);
-        const auto kind = classify_identity_keys(before, after);
+        auto kind = classify_identity_keys(before, after);
         if (kind == ListReplace::Noop) {
             return;
         }
+        if (kind == ListReplace::DataChanged && reordered == Reordered::Moved && before != after) {
+            kind = ListReplace::Reset;
+        }
         const auto kept = kind == ListReplace::Reset ? kept_rows(before, after) : std::nullopt;
+        // Per row of ``next``: whether a view must read it again.
+        std::vector<char> differs(next.size(), 1);
         if (kind == ListReplace::DataChanged) {
+            if constexpr (std::equality_comparable<T>) {
+                for (std::size_t i = 0; i < next.size(); ++i) {
+                    differs[i] = !(rows[i] == next[i]);
+                }
+            }
             rows = std::move(next);
         } else if (kept) {
             apply(
@@ -207,12 +228,19 @@ struct RowSteps {
                     std::size_t at = 0;
                     for (std::size_t i = 0; i < next.size(); ++i) {
                         if (kept->after[i]) {
+                            if constexpr (std::equality_comparable<T>) {
+                                differs[i] = !(rows[at] == next[i]);
+                            }
                             rows[at++] = next[i];
                         }
                     }
                 },
                 [&](int first, int last) {
                     rows.insert(rows.begin() + first, next.begin() + first, next.begin() + last + 1);
+                    if constexpr (std::equality_comparable<T>) {
+                        // Come now: read as it is made.
+                        std::fill(differs.begin() + first, differs.begin() + last + 1, 0);
+                    }
                 });
         } else {
             model.beginResetModel();
@@ -220,8 +248,25 @@ struct RowSteps {
             model.endResetModel();
             return;
         }
-        if (!rows.empty()) {
-            emit model.dataChanged(model.index(0), model.index(static_cast<int>(rows.size()) - 1));
+        announce_differing(model, differs);
+    }
+
+private:
+    /// A ``dataChanged`` for each run of rows ``differs`` marks.
+    template<typename Model>
+    static void announce_differing(Model& model, const std::vector<char>& differs)
+    {
+        const int rows = static_cast<int>(differs.size());
+        for (int first = 0; first < rows; ++first) {
+            if (!differs[static_cast<std::size_t>(first)]) {
+                continue;
+            }
+            int last = first;
+            while (last + 1 < rows && differs[static_cast<std::size_t>(last + 1)]) {
+                ++last;
+            }
+            emit model.dataChanged(model.index(first), model.index(last));
+            first = last;
         }
     }
 };

@@ -228,7 +228,7 @@ TEST_CASE("FreeformSlideListModel line-control delete keeps cue identities", "[f
     REQUIRE(model.rowCount() == 5);
 }
 
-TEST_CASE("FreeformFieldListModel patches a value without a reset", "[freeform][editor][models]")
+TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform][editor][models]")
 {
     seventhslide::test::ensure_qt_application();
     Editor ed;
@@ -253,10 +253,57 @@ TEST_CASE("FreeformFieldListModel patches a value without a reset", "[freeform][
     REQUIRE(model.data(model.index(0), FreeformFieldListModel::ValueRole).toString()
             == QStringLiteral("Sunday"));
 
-    // A new row is a change of shape, so it still resets.
+    // A new field is a row inserted.
     REQUIRE(ed.add_field("speaker"));
     model.reload(ed);
-    REQUIRE(spy.resets == 1);
+    REQUIRE(spy.resets == 0);
+    REQUIRE(spy.inserts == 1);
     REQUIRE(model.rowCount() == 3);
     REQUIRE(model.data(model.index(2), FreeformFieldListModel::UnusedRole).toBool());
+
+    // Using it in a text box changes that row alone.
+    ModelSignals used(model);
+    REQUIRE(ed.set_text("{title}\n{-subtitle}\n{speaker}"));
+    model.reload(ed);
+    CHECK(used.resets == 0);
+    CHECK(used.inserts == 0);
+    CHECK(used.removes == 0);
+    CHECK(used.changes == 1);
+    REQUIRE(model.rowCount() == 3);
+    CHECK_FALSE(model.data(model.index(2), FreeformFieldListModel::UnusedRole).toBool());
+
+    // A field renamed is a row gone and a row come, the rest left as they are.
+    ModelSignals renamed(model);
+    REQUIRE(ed.rename_field("speaker", "host"));
+    model.reload(ed);
+    CHECK(renamed.resets == 0);
+    CHECK(renamed.removes == 1);
+    CHECK(renamed.inserts == 1);
+    REQUIRE(model.rowCount() == 3);
+    QStringList names;
+    for (int row = 0; row < model.rowCount(); ++row) {
+        names.push_back(model.data(model.index(row), FreeformFieldListModel::NameRole).toString());
+    }
+    CHECK(names.contains(QStringLiteral("host")));
+    CHECK_FALSE(names.contains(QStringLiteral("speaker")));
+
+    // A field that comes first once used moves: it goes and comes back
+    // there, and the rows it passed are left as they are.
+    REQUIRE(ed.add_field("date"));
+    model.reload(ed);
+    REQUIRE(model.data(model.index(3), FreeformFieldListModel::NameRole).toString()
+            == QStringLiteral("date"));
+    ModelSignals moved(model);
+    REQUIRE(ed.set_text("{date}\n{title}\n{-subtitle}\n{host}"));
+    model.reload(ed);
+    CHECK(moved.resets == 0);
+    CHECK(moved.removes == 1);
+    CHECK(moved.inserts == 1);
+    CHECK(moved.changes == 0);
+    REQUIRE(model.rowCount() == 4);
+    CHECK(model.data(model.index(0), FreeformFieldListModel::NameRole).toString()
+          == QStringLiteral("date"));
+    CHECK_FALSE(model.data(model.index(0), FreeformFieldListModel::UnusedRole).toBool());
+    CHECK(model.data(model.index(1), FreeformFieldListModel::NameRole).toString()
+          == QStringLiteral("title"));
 }

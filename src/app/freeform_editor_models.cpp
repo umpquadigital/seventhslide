@@ -1,5 +1,6 @@
 #include "freeform_editor_models.hpp"
 
+#include "list_model_replace.hpp"
 #include "text_offsets.hpp"
 
 #include <seventhslide/freeform/compile.hpp>
@@ -413,29 +414,11 @@ void FreeformFieldListModel::reload(const freeform::Editor& editor)
         row.hide = field.hide;
         next.push_back(std::move(row));
     }
-
-    // Typing a value must not tear down the delegate holding the caret, so a
-    // value-only change is patched in place; only a change of shape resets.
-    bool same_shape = next.size() == rows_.size();
-    for (std::size_t i = 0; same_shape && i < next.size(); ++i) {
-        same_shape = next[i].name == rows_[i].name && next[i].unused == rows_[i].unused
-            && next[i].hide == rows_[i].hide;
-    }
-    if (same_shape) {
-        for (std::size_t i = 0; i < next.size(); ++i) {
-            if (next[i].value == rows_[i].value) {
-                continue;
-            }
-            rows_[i].value = next[i].value;
-            const auto idx = index(static_cast<int>(i));
-            emit dataChanged(idx, idx, {ValueRole});
-        }
-        return;
-    }
-
-    beginResetModel();
-    rows_ = std::move(next);
-    endResetModel();
+    // Rows are kept by name: a value typed, or a field becoming used, unused
+    // or hidden, re-reads that row alone, and the delegate holding the caret
+    // stays. A field that moves (used ones come first) goes and comes back,
+    // so no delegate is left showing another field.
+    RowSteps::replace(*this, rows_, std::move(next), &Row::name, Reordered::Moved);
 }
 
 CanvasObjectModel::CanvasObjectModel(QObject* parent) : QAbstractListModel(parent) {}

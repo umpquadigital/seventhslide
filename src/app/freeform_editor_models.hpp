@@ -104,11 +104,15 @@ public:
     void reload(const freeform::Editor& editor);
 
 private:
+    friend struct RowSteps;
+
     struct Row {
         QString name;
         QString value;
         bool unused = false;
         bool hide = false;
+
+        [[nodiscard]] bool operator==(const Row&) const noexcept = default;
     };
     std::vector<Row> rows_;
 };
