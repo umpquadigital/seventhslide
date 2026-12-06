@@ -30,6 +30,14 @@ ListView {
         spacing: 3
         boundsBehavior: Flickable.StopAtBounds
         interactive: !itemList.panel.itemSelection.marqueeActive && !itemList.dragActive
+        // The current row is only the one a press holds: a view keeps its
+        // current item made, so a drag that scrolls it far out of view
+        // still has its mouse.
+        keyNavigationEnabled: false
+        highlightFollowsCurrentItem: false
+        currentIndex: -1
+        // A model given once the view is made makes its first row current.
+        onModelChanged: currentIndex = -1
         ScrollBar.vertical: AppScrollBar {}
         ListInsertGuard {
             view: itemList
@@ -379,6 +387,7 @@ ListView {
                             itemList.dragFromIndex = -1
                             return
                         }
+                        itemList.currentIndex = row.itemIndex
                         itemList.dragFromIndex = row.itemIndex
                         itemList.dropInsertIndex = row.itemIndex
                     }
@@ -392,10 +401,9 @@ ListView {
                         const cy = rowDrag.mapToItem(itemList.contentItem, mouse.x, mouse.y).y
                         // Sideways too: the stack tabs may be beside the list.
                         const threshold = itemList.panel.itemDragThreshold
-                        // Not sideways from a chevron press (no row to drag).
-                        const sideways = itemList.dragFromIndex >= 0
-                                && Math.abs(mouse.x - rowDrag.pressLocalX) > threshold
-                        if (!rowDrag.dragging
+                        // Not from a chevron press (no row to drag).
+                        const sideways = Math.abs(mouse.x - rowDrag.pressLocalX) > threshold
+                        if (!rowDrag.dragging && itemList.dragFromIndex >= 0
                                 && (Math.abs(cy - rowDrag.pressContentY) > threshold || sideways)) {
                             rowDrag.dragging = true
                             itemList.panel.itemSelection.keepOnRelease()
@@ -430,6 +438,8 @@ ListView {
                             itemList.panel.itemSelection.release()
                         }
                         rowDrag.dragging = false
+                        // Let go: a held row out of view goes with it.
+                        itemList.currentIndex = -1
                     }
                     onCanceled: {
                         if (itemList.panel.itemSelection.marqueeActive)
@@ -440,6 +450,7 @@ ListView {
                         itemList.hideDragGhost()
                         rowDrag.dragging = false
                         itemList.panel.itemSelection.keepOnRelease()
+                        itemList.currentIndex = -1
                     }
                     onDoubleClicked: function (mouse) {
                         itemList.panel.itemSelection.selectOnly(row.itemId)

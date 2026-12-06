@@ -134,3 +134,60 @@ ListView {
     CHECK(num("justBelowLast") == 4);
     CHECK(num("farBelow") == 4);
 }
+
+// A list scrolled far lays its rows out by their sizes as it learns them, so
+// back at its start its first row need not stand at 0: above that row still
+// drops before it, and a drag's scroll stops at the content's start (its
+// origin), not at 0.
+TEST_CASE("Reorder.js: the slot above a first row that does not start at 0", "[ui][reorder]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* probe = scene.create(R"(
+import QtQuick
+import "Reorder.js" as Reorder
+import "MultiSelect.js" as MultiSelect
+ListView {
+    id: view
+    width: 100
+    height: 200
+    // Tall rows first, short ones after: back from the short ones, the
+    // tall ones push the first row past 0.
+    model: 300
+    delegate: Rectangle {
+        required property int index
+        width: ListView.view.width
+        height: index < 150 ? 60 : 20
+    }
+    function run() {
+        view.forceLayout()
+        view.positionViewAtEnd()
+        view.forceLayout()
+        view.positionViewAtBeginning()
+        view.forceLayout()
+        const y0 = view.itemAtIndex(0).y
+        const out = {
+            firstY: y0,
+            origin: view.originY,
+            above: Reorder.slotInView(view, y0 - 1),
+            upperHalf: Reorder.slotInView(view, y0 + 10),
+            lowerHalf: Reorder.slotInView(view, y0 + 45)
+        }
+        view.contentY = view.originY + 40
+        for (let i = 0; i < 10; ++i)
+            MultiSelect.autoScrollView(view, 0, 28, 12)
+        out.scrolledToStart = view.contentY - view.originY
+        return out
+    }
+}
+)",
+                                  probe_url());
+    const QVariantMap r = run(probe);
+    const auto real = [&r](const char* key) { return r.value(QLatin1String(key)).toReal(); };
+    INFO("first row at " << real("firstY") << ", origin " << real("origin"));
+    // The case this is about: the first row starts past 0.
+    REQUIRE(real("firstY") > 1);
+    CHECK(r.value(QStringLiteral("above")).toInt() == 0);
+    CHECK(r.value(QStringLiteral("upperHalf")).toInt() == 0);
+    CHECK(r.value(QStringLiteral("lowerHalf")).toInt() == 1);
+    CHECK(real("scrolledToStart") == 0);
+}

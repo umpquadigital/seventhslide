@@ -1587,8 +1587,10 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
                                       Q_ARG(QVariant, false)));
     REQUIRE(QMetaObject::invokeMethod(browser, "selectItem", Q_ARG(QVariant, QVariant(second)),
                                       Q_ARG(QVariant, true)));
+    // Not pressed in the view: no row of it is held (-1).
     REQUIRE(QMetaObject::invokeMethod(browser, "beginDragFrom", Q_ARG(QVariant, QStringLiteral("file")),
-                                      Q_ARG(QVariant, QVariant(id)), Q_ARG(QVariant, QString())));
+                                      Q_ARG(QVariant, QVariant(id)), Q_ARG(QVariant, QString()),
+                                      Q_ARG(QVariant, -1)));
     REQUIRE(QMetaObject::invokeMethod(browser, "updateDragAt",
                                       Q_ARG(QVariant, QVariant::fromValue<QObject*>(browser)),
                                       Q_ARG(QVariant, 20), Q_ARG(QVariant, 20),

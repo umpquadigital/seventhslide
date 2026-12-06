@@ -138,7 +138,9 @@ function isOverListRow(view, vx, vy) {
 
 /// Scroll ``view`` a step when the pointer is within ``edge`` of its top or
 /// bottom (``viewPos`` is its y in the view), or with ``across``, of its left
-/// or right (``viewPos`` is its x). Returns whether it scrolled.
+/// or right (``viewPos`` is its x). Returns whether it scrolled. It scrolls
+/// within the view's content, which a list scrolled far may start short of 0
+/// or past it (its origin).
 function autoScrollView(view, viewPos, edge, step, across) {
     if (!view)
         return false
@@ -146,14 +148,15 @@ function autoScrollView(view, viewPos, edge, step, across) {
     const s = step || 12
     const length = across ? view.width : view.height
     const at = across ? view.contentX : view.contentY
-    const max = Math.max(0, (across ? view.contentWidth : view.contentHeight) - length)
-    if (max <= 0)
+    const min = across ? view.originX : view.originY
+    const room = Math.max(0, (across ? view.contentWidth : view.contentHeight) - length)
+    if (room <= 0)
         return false
     let next = at
     if (viewPos < e)
-        next = Math.max(0, at - s)
+        next = Math.max(min, at - s)
     else if (viewPos > length - e)
-        next = Math.min(max, at + s)
+        next = Math.min(min + room, at + s)
     if (next === at)
         return false
     if (across)

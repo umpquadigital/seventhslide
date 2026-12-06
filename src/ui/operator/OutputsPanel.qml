@@ -34,6 +34,8 @@ Rectangle {
     }
 
     function finishOutputDrag() {
+        // Let go of the card held before the cards change.
+        outputList.currentIndex = -1
         const from = outputList.dragFromIndex
         let insertBefore = outputList.dropInsertIndex
         outputList.dragFromIndex = -1
@@ -75,6 +77,14 @@ Rectangle {
             spacing: 8
             interactive: !outputList.dragActive
             boundsBehavior: Flickable.StopAtBounds
+            // The current card is only the one a press holds: a view keeps
+            // its current item made, so a drag that scrolls it far out of
+            // view still has its mouse.
+            keyNavigationEnabled: false
+            highlightFollowsCurrentItem: false
+            currentIndex: -1
+            // A model given once the view is made makes its first card current.
+            onModelChanged: currentIndex = -1
             ScrollBar.vertical: AppScrollBar {}
 
             property int dragFromIndex: -1
@@ -268,6 +278,7 @@ Rectangle {
                                 titleDrag.pressLocalY = mouse.y
                                 titleDrag.pressContentY =
                                         titleDrag.mapToItem(outputList.contentItem, mouse.x, mouse.y).y
+                                outputList.currentIndex = cardShell.index
                                 outputList.dragFromIndex = cardShell.index
                                 outputList.dropInsertIndex = cardShell.index
                             }
@@ -300,12 +311,15 @@ Rectangle {
                                     outputList.hideDragGhost()
                                 }
                                 titleDrag.dragging = false
+                                // Let go: a held card out of view goes with it.
+                                outputList.currentIndex = -1
                             }
                             onCanceled: {
                                 outputList.dragFromIndex = -1
                                 outputList.dropInsertIndex = -1
                                 outputList.hideDragGhost()
                                 titleDrag.dragging = false
+                                outputList.currentIndex = -1
                             }
                         }
 

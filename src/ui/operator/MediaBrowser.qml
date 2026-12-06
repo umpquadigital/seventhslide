@@ -866,12 +866,18 @@ LibraryTab {
         return fileIds
     }
 
-    function beginDragFrom(kind, entryId, filename) {
-        // The pressed tile is the grid's current one while it is held: a
-        // view keeps its current item made, so a drag that scrolls it far
-        // out of view still has its mouse.
-        if (root.iconsMode)
-            iconGrid.currentIndex = root.entrySelection.rowOfKey(root.entryKey(kind, entryId, filename))
+    /// Keep the entry at ``row`` of the view showing made while it is held
+    /// (-1: none). It is the view's current one: a view keeps its current
+    /// item made, so a drag that scrolls it far out of view still has its
+    /// mouse.
+    function holdRow(row) {
+        iconGrid.currentIndex = root.iconsMode ? row : -1
+        listView.currentIndex = root.iconsMode ? -1 : row
+    }
+
+    /// A press on the entry at ``row`` that may become a drag.
+    function beginDragFrom(kind, entryId, filename, row) {
+        root.holdRow(row)
         root.dropApplied = false
         root.dropHighlightId = null
         root.dropInsertKey = ""
@@ -1005,7 +1011,7 @@ LibraryTab {
     }
 
     function clearDrag() {
-        iconGrid.currentIndex = -1
+        root.holdRow(-1)
         root.pendingMove = null
         root.dropHighlightId = null
         root.dropInsertKey = ""
@@ -1084,11 +1090,12 @@ LibraryTab {
         const view = root.browserScrollView()
         if (!view)
             return
+        // Within the content, which may start short of 0 or past it.
         const maxY = Math.max(0, view.contentHeight - view.height)
         if (maxY <= 0)
             return
         const next = view.contentY + root.dragScrollDir * root.dragScrollStep
-        const clamped = Math.max(0, Math.min(maxY, next))
+        const clamped = Math.max(view.originY, Math.min(view.originY + maxY, next))
         if (Math.abs(clamped - view.contentY) < 0.5)
             return
         view.contentY = clamped
@@ -1355,7 +1362,7 @@ LibraryTab {
         // is over the service list or the tab.
         if (root.serviceHost && root.serviceHost.libAddDragActive) {
             if (root.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)) {
-                iconGrid.currentIndex = -1
+                root.holdRow(-1)
                 root.pendingMove = null
                 root.dropHighlightId = null
                 root.dropInsertKey = ""
@@ -1368,6 +1375,10 @@ LibraryTab {
                 return
             }
         }
+        // Where it is let go, read while the row held is still made (it may
+        // be ``mapItem``); then the row is let go before the rows change.
+        const hit = root.hitTestDropTarget(mapItem, mx, my)
+        root.holdRow(-1)
         if (root.dropInsertKey && root.dropInsertKey.length) {
             if (root.applyReorderDrop(root.dropInsertKey)) {
                 root.clearDrag()
@@ -1379,7 +1390,6 @@ LibraryTab {
                 return
             }
         }
-        const hit = root.hitTestDropTarget(mapItem, mx, my)
         if (hit && (hit.kind === "folder" || hit.kind === "parent"))
             root.applyDropOn(hit.kind, hit.entryId)
         else if (root.dropHighlightId === "parent")
@@ -1483,6 +1493,13 @@ LibraryTab {
             focus: true
             interactive: !root.dragging && !root.marqueeActive
             boundsBehavior: Flickable.StopAtBounds
+            // The browser's keys are its own; the current row is only the
+            // one a drag holds (holdRow).
+            keyNavigationEnabled: false
+            highlightFollowsCurrentItem: false
+            currentIndex: -1
+            // A model given once the view is made makes its first row current.
+            onModelChanged: currentIndex = -1
             ScrollBar.vertical: AppScrollBar {}
             Keys.onPressed: function (event) { root.handleBrowserKey(event) }
             delegate: MediaBrowserRow {
@@ -1523,7 +1540,7 @@ LibraryTab {
             boundsBehavior: Flickable.StopAtBounds
             interactive: !root.dragging && !root.marqueeActive
             // The browser's keys are its own; the current tile is only the
-            // one a drag holds (beginDragFrom).
+            // one a drag holds (holdRow).
             keyNavigationEnabled: false
             highlightFollowsCurrentItem: false
             currentIndex: -1

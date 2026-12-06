@@ -650,6 +650,9 @@ Rectangle {
                 ? root.trackRowStackDrop(itemList.dragFromIndex, mapItem, mx, my) : ""
         const stackId = root.stackDropId
         root.endStackDrop()
+        // Let go of the row held before the rows change: all that is read of
+        // it (``mapItem``) has been.
+        itemList.currentIndex = -1
         if (overTab.length && !stackId.length) {
             // Over a tab that cannot take it: it drops nowhere.
             itemList.dropInsertIndex = -1

@@ -36,7 +36,8 @@ MouseArea {
                                           area.filename, area.index,
                                           mouse.modifiers)
         if (area.kind !== "parent" && mode !== "toggle" && mode !== "range")
-            area.browser.beginDragFrom(area.kind, area.entryId, area.filename)
+            area.browser.beginDragFrom(area.kind, area.entryId, area.filename,
+                                       area.index)
         area.focusTarget.forceActiveFocus()
     }
     onPositionChanged: function (mouse) {

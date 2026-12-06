@@ -1,0 +1,320 @@
+// A row dragged while its list scrolls far from it keeps its drag: the list
+// keeps the row while it is held, so the drop lands where it is let go, and
+// lets it go after. A held row its model drops ends its drag.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "facade_all.hpp"
+#include "memory_show_setup.hpp"
+#include "operator_ui.hpp"
+#include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
+#include "ui_library_fixture.hpp"
+#include "ui_test_helpers.hpp"
+
+#include <seventhslide/db/media_repository.hpp>
+#include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/model/content.hpp>
+#include <seventhslide/theme/theme_library.hpp>
+
+#include <QAbstractItemModel>
+#include <QImage>
+#include <QQuickItem>
+#include <QTest>
+#include <QVariant>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+using seventhslide::app::SessionFacade;
+using seventhslide::test::centre_of;
+using seventhslide::test::laid_out;
+using seventhslide::test::list_view_of;
+using seventhslide::test::OperatorUi;
+using seventhslide::test::qml_object;
+using seventhslide::test::row_of;
+using namespace seventhslide::test::ui;
+
+namespace {
+
+/// Whether ``view`` has row ``index`` made among the rows it shows or keeps
+/// near them.
+bool made(QQuickItem* view, int index)
+{
+    QQuickItem* item = nullptr;
+    REQUIRE(QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item),
+                                      Q_ARG(int, index)));
+    return item != nullptr;
+}
+
+/// Press at ``from`` in ``view`` and move up past a drag's threshold (in time
+/// too: the library's drags wait a moment). The press leaves the view where
+/// it was.
+void lift(QQuickItem* view, QPoint from)
+{
+    QQuickWindow* w = view->window();
+    const qreal y = view->property("contentY").toReal();
+    QTest::mousePress(w, Qt::LeftButton, {}, from);
+    QTest::qWait(150);
+    CHECK(view->property("contentY").toReal() == y);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(w, from - QPoint(0, 5 * i));
+        QTest::qWait(10);
+    }
+}
+
+/// Scroll ``view`` back to its start, as a drag held at its top edge would,
+/// far past the rows it keeps made: the one before row ``held`` is gone, and
+/// ``held`` is kept as the view's current row.
+void scroll_away(QQuickItem* view, int held)
+{
+    REQUIRE(QMetaObject::invokeMethod(view, "positionViewAtBeginning"));
+    laid_out(view->window());
+    CHECK_FALSE(made(view, held - 1));
+    CHECK(view->property("currentIndex").toInt() == held);
+    CHECK(view->property("currentItem").value<QQuickItem*>() != nullptr);
+}
+
+/// Move from where lift left the pointer (above ``from``) to ``to`` and let
+/// go there.
+void drop(QQuickItem* view, QPoint from, QPoint to)
+{
+    QQuickWindow* w = view->window();
+    const QPoint at = from - QPoint(0, 40);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(w, at + (to - at) * i / 8);
+        QTest::qWait(10);
+    }
+    QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+    QTest::qWait(30);
+}
+
+/// A point near the top of ``row``: a drop there lands before it.
+QPoint top_of(QQuickItem* row)
+{
+    return seventhslide::test::point_in(row, [](QSizeF size) { return QPointF(size.width() / 2, 4); });
+}
+
+}  // namespace
+
+TEST_CASE("A media browser row dragged far from where it was still drops", "[ui][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto images = dir.path / "media" / "images";
+    std::filesystem::create_directories(images);
+    constexpr int count = 300;
+    for (int i = 0; i < count; ++i) {
+        const auto name = QStringLiteral("img%1.png").arg(i, 3, 10, QLatin1Char('0')).toStdString();
+        QImage img(32, 18, QImage::Format_RGB32);
+        img.fill(Qt::darkCyan);
+        REQUIRE(img.save(QString::fromStdString((images / name).string())));
+        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
+    }
+    const auto folder = facade.media_repo()
+                            ->folders(seventhslide::db::MediaKind::Image)
+                            .create("Backgrounds");
+    REQUIRE(folder > 0);
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    QTest::qWait(50);
+    QObject* browser = nullptr;
+    for (QObject* o : panel->findChildren<QObject*>()) {
+        if (seventhslide::test::is_qml_type(o, "MediaBrowser") && o->property("isImage").toBool()) {
+            browser = o;
+        }
+    }
+    REQUIRE(browser != nullptr);
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
+    REQUIRE(list != nullptr);
+    REQUIRE(list->inherits("QQuickListView"));
+    // The folder, then the files.
+    REQUIRE(list->property("count").toInt() == count + 1);
+
+    // The last file, dragged from the end of the list onto the folder at the
+    // top, goes into it.
+    REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    const QPoint from = centre_of(row_of(list, count));
+    lift(list, from);
+    REQUIRE(browser->property("dragging").toBool());
+    scroll_away(list, count);
+    CHECK(browser->property("dragging").toBool());
+    drop(list, from, centre_of(row_of(list, 0)));
+    const auto moved = facade.media_repo()->list_folder_tree_filenames(
+        seventhslide::db::MediaKind::Image, folder);
+    CHECK(moved == std::vector<std::string>{"img299.png"});
+    CHECK(list->property("currentIndex").toInt() == -1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    const Library lib = build(facade, dir.path);
+    auto* rundown = facade.library_show().rundown();
+    for (int i = 0; i < 200; ++i) {
+        REQUIRE(rundown->addDivider(QStringLiteral("Part %1").arg(i)));
+    }
+    REQUIRE(rundown->addSong(lib.songs[1]));
+    OperatorUi ui(facade);
+    QObject* column = ui.find_component("ServicePanel");
+    REQUIRE(column != nullptr);
+    QTest::qWait(50);
+    QQuickItem* list = list_view_of(column, rundown->items());
+    REQUIRE(list != nullptr);
+    const int count = rundown->items()->rowCount();
+    REQUIRE(list->property("count").toInt() == count);
+    const auto id_at = [rundown](int row) {
+        return rundown->items()
+            ->data(rundown->items()->index(row, 0), seventhslide::app::ServiceItemModel::ItemIdRole)
+            .toLongLong();
+    };
+    const qint64 last = id_at(count - 1);
+    // A click holds its row only while pressed.
+    seventhslide::test::click(ui.window(), centre_of(row_of(list, 0)));
+    CHECK(list->property("currentIndex").toInt() == -1);
+    REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    const QPoint from = centre_of(row_of(list, count - 1));
+    lift(list, from);
+    REQUIRE(list->property("dragActive").toBool());
+    scroll_away(list, count - 1);
+
+    SECTION("dropped before the first row, it lands there")
+    {
+        CHECK(list->property("dragActive").toBool());
+        drop(list, from, top_of(row_of(list, 0)));
+        CHECK(id_at(0) == last);
+        CHECK(rundown->items()->rowCount() == count);
+    }
+    SECTION("its mouse taken away, it drops nothing")
+    {
+        QQuickItem* grabber = ui.window()->mouseGrabberItem();
+        REQUIRE(grabber != nullptr);
+        grabber->ungrabMouse();
+        QTest::qWait(10);
+        CHECK_FALSE(list->property("dragActive").toBool());
+        QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, top_of(row_of(list, 0)));
+        QTest::qWait(30);
+        CHECK(id_at(count - 1) == last);
+    }
+    SECTION("taken out of the service, it ends the drag")
+    {
+        REQUIRE(rundown->removeItems({QVariant::fromValue(last)}).isEmpty());
+        QTest::qWait(30);
+        CHECK_FALSE(list->property("dragActive").toBool());
+        CHECK(list->property("interactive").toBool());
+        QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, top_of(row_of(list, 0)));
+        QTest::qWait(30);
+        CHECK(rundown->items()->rowCount() == count - 1);
+        CHECK(id_at(0) == lib.items[0]);
+    }
+    CHECK(list->property("currentIndex").toInt() == -1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("An output card dragged far from where it was still lands", "[ui][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    auto setup = std::make_unique<seventhslide::test::MemoryShowSetup>();
+    constexpr int count = 16;
+    for (int i = 0; i < count; ++i) {
+        setup->outputs.push_back(
+            seventhslide::theme::new_output("Screen " + std::to_string(i), setup->outputs));
+    }
+    OperatorUi ui(facade);
+    auto* show = facade.open_show(std::move(setup));
+    REQUIRE(show != nullptr);
+    QTest::qWait(50);
+    QObject* panel = ui.find_component("OutputsPanel");
+    REQUIRE(panel != nullptr);
+    QAbstractItemModel* on = show->outputsOn();
+    QQuickItem* list = list_view_of(panel, on);
+    REQUIRE(list != nullptr);
+    REQUIRE(list->property("count").toInt() == count);
+    const auto name_at = [on](int row) {
+        return on->data(on->index(row, 0), seventhslide::app::OutputListModel::NameRole).toString();
+    };
+    const QString last = name_at(count - 1);
+
+    // The last card, dragged by its title from the end of the list to the
+    // top of the first.
+    REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    const QPoint from = seventhslide::test::point_in(row_of(list, count - 1), QPointF(20, 12));
+    lift(list, from);
+    REQUIRE(list->property("dragActive").toBool());
+    scroll_away(list, count - 1);
+    CHECK(list->property("dragActive").toBool());
+    drop(list, from, seventhslide::test::point_in(row_of(list, 0), QPointF(20, 4)));
+    CHECK(QTest::qWaitFor([&] { return name_at(0) == last; }, 2000));
+    CHECK(on->rowCount() == count);
+    CHECK(list->property("currentIndex").toInt() == -1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("A verse dragged far from where it was in the song editor still lands", "[ui][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Many Verses";
+    constexpr int count = 60;
+    for (int v = 1; v <= count; ++v) {
+        song.lyrics += "---[Verse:" + std::to_string(v) + "]---\nWords of verse " + std::to_string(v)
+                       + "\n";
+    }
+    song.verse_order = "v1";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(state, "setLyricsMode", Q_ARG(QVariant, QStringLiteral("guided"))));
+    QTest::qWait(50);
+    QObject* pane = qml_object(dialog, "SongVerseList");
+    REQUIRE(pane != nullptr);
+    auto* list = pane->property("list").value<QQuickItem*>();
+    REQUIRE(list != nullptr);
+    REQUIRE(list->property("count").toInt() == count);
+    const auto first_words = [state] {
+        const auto verses = state->property("verses").toList();
+        return verses.isEmpty() ? QString()
+                                : verses.front().toMap().value(QStringLiteral("content")).toString();
+    };
+
+    // The last verse, dragged from the end of the list to the top of the
+    // first.
+    REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+    const QPoint from = centre_of(row_of(list, count - 1));
+    lift(list, from);
+    REQUIRE(state->property("verseDragActive").toBool());
+    scroll_away(list, count - 1);
+    CHECK(state->property("verseDragActive").toBool());
+    drop(list, from, top_of(row_of(list, 0)));
+    CHECK(first_words().contains(QStringLiteral("Words of verse 60")));
+    CHECK(state->property("verses").toList().size() == count);
+    CHECK(list->property("currentIndex").toInt() == -1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}

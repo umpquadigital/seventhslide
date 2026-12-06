@@ -16,10 +16,13 @@ function slotByPitch(count, rowHeight, gap, y) {
 }
 
 /// The slot under ``contentY`` in ``view``, a ListView whose rows may differ
-/// in height. The spacing between two rows drops between them; below the
-/// last row is after it.
+/// in height. The spacing between two rows drops between them; above the
+/// first row is before it, and below the last row after it. The first row
+/// need not start at 0: a view scrolled far places its rows by their sizes as
+/// it learns them.
 function slotInView(view, contentY) {
-    if (view.count <= 0 || contentY <= 0)
+    const first = view.count > 0 ? view.itemAtIndex(0) : null
+    if (view.count <= 0 || contentY <= (first ? first.y : view.originY))
         return 0
     const x = view.width / 2
     const row = view.itemAt(x, contentY)

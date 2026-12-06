@@ -22,6 +22,14 @@ WellPane {
 
     title: qsTr("Verses")
 
+    /// Verse ``row`` is let go at ``x``, ``y`` (its own): where it lands is
+    /// read while the row is held, then it is let go before the verses change.
+    function drop(row, x, y) {
+        listPane.panel.updateVerseOrderDrag(row, x, y)
+        verseList.currentIndex = -1
+        listPane.dialog.finishVerseOrderDrag()
+    }
+
     // Inset in the well as the Library's lists are, its scrollbar in the
     // inset beside the rows.
     ListView {
@@ -35,6 +43,14 @@ WellPane {
         model: listPane.dialog.verses
         boundsBehavior: Flickable.StopAtBounds
         interactive: !listPane.dialog.verseDragActive && !listPane.dialog.chipDragActive
+        // The current row is only the one a drag holds: a view keeps its
+        // current item made, so a drag that scrolls it far out of view
+        // still has its mouse.
+        keyNavigationEnabled: false
+        highlightFollowsCurrentItem: false
+        currentIndex: -1
+        // A model given once the view is made makes its first row current.
+        onModelChanged: currentIndex = -1
         ScrollBar.vertical: AppScrollBar {}
 
         delegate: PickRow {
@@ -73,16 +89,17 @@ WellPane {
                 listPane.dialog.selectVerse(verseRow.index)
             }
             onDragStarted: function (x, y) {
+                verseList.currentIndex = verseRow.index
                 listPane.dialog.beginVerseOrderDrag(verseRow.index)
                 listPane.panel.clearFieldFocus()
                 listPane.panel.updateVerseOrderDrag(verseRow, x, y)
             }
             onDragMoved: function (x, y) { listPane.panel.updateVerseOrderDrag(verseRow, x, y) }
-            onDropped: function (x, y) {
-                listPane.panel.updateVerseOrderDrag(verseRow, x, y)
-                listPane.dialog.finishVerseOrderDrag()
+            onDropped: function (x, y) { listPane.drop(verseRow, x, y) }
+            onDragCanceled: {
+                listPane.dialog.cancelVerseOrderDrag()
+                verseList.currentIndex = -1
             }
-            onDragCanceled: listPane.dialog.cancelVerseOrderDrag()
         }
 
         Text {
