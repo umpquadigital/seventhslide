@@ -1494,6 +1494,9 @@ LibraryTab {
             delegate: MediaBrowserRow {
                 browser: root
             }
+            ListInsertGuard {
+                view: listView
+            }
             EmptyNote {
                 visible: root.showsNothing
                 text: root.emptyText

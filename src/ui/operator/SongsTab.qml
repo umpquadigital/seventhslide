@@ -181,6 +181,9 @@ LibraryTab {
         boundsBehavior: Flickable.StopAtBounds
         interactive: !tab.songSelection.marqueeActive && !tab.libDragging
         ScrollBar.vertical: AppScrollBar {}
+        ListInsertGuard {
+            view: songList
+        }
 
         delegate: Rectangle {
             id: songDelegate
