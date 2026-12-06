@@ -99,6 +99,8 @@ struct AudioFilePlayer::Impl {
     std::atomic<bool> at_end{false};
     std::atomic<bool> loop{false};
     std::atomic<double> duration{0.0};
+    /// Set as the decode thread is stopped: FFmpeg gives up what it waits on.
+    std::atomic<bool> interrupt{false};
 
     std::thread thread;
 
@@ -208,6 +210,7 @@ struct AudioFilePlayer::Impl {
             std::lock_guard lock(mu);
             stop = true;
         }
+        interrupt = true;
         wake.notify_all();
         if (thread.joinable()) {
             thread.join();
@@ -228,7 +231,7 @@ void AudioFilePlayer::Impl::run()
     std::uint64_t done_generation = seek_target > 0.0 ? generation - 1 : generation;
     lock.unlock();
 
-    AudioDecoder decoder;
+    AudioDecoder decoder(&interrupt);
     if (!decoder.open(file)) {
         lock.lock();
         decoder_failed = true;
@@ -393,6 +396,7 @@ bool AudioFilePlayer::do_load(std::string_view path, bool loop, double start_sec
     impl_->at_end = false;
     impl_->playing = false;
     impl_->has = true;
+    impl_->interrupt = false;
     impl_->thread = std::thread([impl = impl_.get()] { impl->run(); });
     return true;
 }

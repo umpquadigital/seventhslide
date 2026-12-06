@@ -4,6 +4,7 @@
 // engine's format (audio_format.hpp). Used on one thread at a time - the
 // player's decode thread.
 
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,9 @@ namespace seventhslide::audio {
 
 class AudioDecoder {
 public:
-    AudioDecoder();
+    /// While ``*interrupt`` is true (when given), FFmpeg gives up whatever
+    /// it is waiting on - a file that is slow to read - and the call fails.
+    explicit AudioDecoder(const std::atomic<bool>* interrupt = nullptr);
     ~AudioDecoder();
 
     AudioDecoder(const AudioDecoder&) = delete;
@@ -59,6 +62,7 @@ private:
     void flush_resampler(std::vector<float>& out);
     void append(const float* frames, int count, std::vector<float>& out);
 
+    const std::atomic<bool>* interrupt_ = nullptr;
     std::string path_;
     AVFormatContext* format_ = nullptr;
     AVCodecContext* codec_ = nullptr;

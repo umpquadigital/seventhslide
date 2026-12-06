@@ -36,7 +36,10 @@ double seconds(AVRational r)
 
 } // namespace
 
-AudioDecoder::AudioDecoder() = default;
+AudioDecoder::AudioDecoder(const std::atomic<bool>* interrupt)
+    : interrupt_(interrupt)
+{
+}
 
 AudioDecoder::~AudioDecoder()
 {
@@ -62,8 +65,19 @@ bool AudioDecoder::open(const std::string& path)
     quiet_ffmpeg();
     close();
     path_ = path;
-    if (avformat_open_input(&format_, path.c_str(), nullptr, nullptr) < 0) {
+    format_ = avformat_alloc_context();
+    if (format_ == nullptr) {
         return false;
+    }
+    if (interrupt_ != nullptr) {
+        format_->interrupt_callback.callback = [](void* flag) -> int {
+            return static_cast<const std::atomic<bool>*>(flag)->load() ? 1 : 0;
+        };
+        format_->interrupt_callback.opaque =
+            const_cast<void*>(static_cast<const void*>(interrupt_));
+    }
+    if (avformat_open_input(&format_, path.c_str(), nullptr, nullptr) < 0) {
+        return false;  // avformat_open_input freed the context
     }
     if (avformat_find_stream_info(format_, nullptr) < 0) {
         close();

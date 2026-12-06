@@ -32,6 +32,12 @@
 #include <utility>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 namespace audio = seventhslide::audio;
 namespace media = seventhslide::media;
 using seventhslide::library::ChannelMix;
@@ -1227,6 +1233,51 @@ TEST_CASE("AudioFilePlayer plays a file sample for sample, its clock counting fr
     }
     REQUIRE(heard[(2 * k_block - 1) * 2] == ramp_at(5280 + 2 * k_block - 1, frames));
 }
+
+#if !defined(_WIN32)
+TEST_CASE("AudioFilePlayer unloads a file FFmpeg is still slow to read at once", "[audio][player]")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const auto pipe = std::filesystem::path(dir.path().toStdString()) / "slow";
+    REQUIRE(::mkfifo(pipe.c_str(), 0600) == 0);
+    // Read and write: the pipe has a writer, so opening it to read does not
+    // wait, and writing to it never fails for want of a reader.
+    const int writer = ::open(pipe.c_str(), O_RDWR);
+    REQUIRE(writer >= 0);
+    // A byte every 10 ms: FFmpeg, looking for what the file is, reads on and
+    // on. Stopped after a while, so a player that waits for FFmpeg ends.
+    std::atomic<bool> done{false};
+    std::thread trickle([&] {
+        const auto until = std::chrono::steady_clock::now() + 5s;
+        while (!done && std::chrono::steady_clock::now() < until) {
+            const char zero = 0;
+            (void)::write(writer, &zero, 1);
+            std::this_thread::sleep_for(10ms);
+        }
+        ::close(writer);  // the end of the file: FFmpeg's read ends
+    });
+    struct Join {
+        std::atomic<bool>& done;
+        std::thread& thread;
+        ~Join()
+        {
+            done = true;
+            thread.join();
+        }
+    } join{done, trickle};
+
+    {
+        audio::AudioFilePlayer player;
+        REQUIRE(player.load(pipe.string(), false));
+        std::this_thread::sleep_for(300ms);
+        const auto start = std::chrono::steady_clock::now();
+        player.unload();
+        CHECK(std::chrono::steady_clock::now() - start < 1500ms);
+        CHECK_FALSE(player.has_media());
+    }
+}
+#endif
 
 TEST_CASE("AudioFilePlayer paused with its sound decoded ahead waits without looking", "[audio][player]")
 {
