@@ -37,6 +37,7 @@
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
+#include <seventhslide/render/pixel_pack.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
@@ -74,6 +75,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <cstdio>
 #include <memory>
@@ -2261,5 +2263,64 @@ TEST_CASE("bench: transition frames", "[.bench]")
                         static_cast<unsigned long long>(misses), mb,
                         warm - std::min<std::size_t>(warm, redrawn), warm);
         }
+    }
+}
+
+TEST_CASE("bench: sink picture conversion", "[.bench]")
+{
+    // What each offscreen sink does with each composite: DeckLink and NDI
+    // take BGRA, the virtual camera and DeckLink's YUV take 4:2:2. The
+    // composite is opaque premultiplied ARGB; a keyed one is mostly clear.
+    namespace render = seventhslide::render;
+    std::printf("\nsink picture conversion\n");
+    for (const QSize size : {QSize(1920, 1080), QSize(3840, 2160)}) {
+        const std::string at = " (" + std::to_string(size.height()) + "p)";
+        QImage opaque(size, QImage::Format_ARGB32_Premultiplied);
+        opaque.fill(QColor(20, 40, 90));
+        QImage keyed(size, QImage::Format_ARGB32_Premultiplied);
+        keyed.fill(Qt::transparent);
+        {
+            QPainter p(&keyed);
+            p.fillRect(QRect(0, size.height() * 3 / 4, size.width(), size.height() / 4),
+                       QColor(0, 0, 0, 160));
+        }
+        const qsizetype bgra_stride = qsizetype(size.width()) * 4;
+        std::vector<std::uint8_t> card(std::size_t(bgra_stride) * std::size_t(size.height()));
+        const qsizetype yuv_stride = qsizetype(size.width()) * 2;
+        std::vector<std::uint8_t> yuv(std::size_t(yuv_stride) * std::size_t(size.height()));
+
+        for (const auto& [name, image] : {std::pair{"opaque", &opaque}, std::pair{"keyed", &keyed}}) {
+            const std::string what = std::string(name) + at;
+            report(("BGRA, convert then copy, " + what).c_str(), ms_per_call(20, [&] {
+                       const QImage src = image->convertToFormat(QImage::Format_ARGB32);
+                       std::memset(card.data(), 0, card.size());
+                       for (int y = 0; y < src.height(); ++y) {
+                           std::memcpy(card.data() + bgra_stride * y, src.constScanLine(y),
+                                       std::size_t(bgra_stride));
+                       }
+                   }));
+            report(("BGRA, write_bgra, " + what).c_str(), ms_per_call(20, [&] {
+                       REQUIRE(render::write_bgra(*image, true, card.data(), bgra_stride,
+                                                  size.height()));
+                   }));
+            report(("UYVY, convert then pack, " + what).c_str(), ms_per_call(20, [&] {
+                       REQUIRE(render::pack_yuv422(image->convertToFormat(QImage::Format_RGB32),
+                                                   render::Yuv422Order::Uyvy,
+                                                   render::YuvMatrix::Bt709, yuv.data(),
+                                                   yuv_stride));
+                   }));
+            report(("UYVY, pack_yuv422, " + what).c_str(), ms_per_call(20, [&] {
+                       REQUIRE(render::pack_yuv422(*image, render::Yuv422Order::Uyvy,
+                                                   render::YuvMatrix::Bt709, yuv.data(),
+                                                   yuv_stride));
+                   }));
+        }
+        QByteArray out;
+        report(("YUYV, encode_yuyv, opaque" + at).c_str(), ms_per_call(20, [&] {
+                   REQUIRE(!render::encode_yuyv(opaque).isEmpty());
+               }));
+        report(("YUYV, encode_yuyv_into, opaque" + at).c_str(), ms_per_call(20, [&] {
+                   REQUIRE(render::encode_yuyv_into(opaque, out));
+               }));
     }
 }

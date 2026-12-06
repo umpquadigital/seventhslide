@@ -1,11 +1,15 @@
 #pragma once
 
-// Packed YUV 4:2:2 encoders shared by the offscreen sinks.
+// The pixel formats the offscreen sinks send, written from a composite.
 //
 // v4l2loopback wants YUYV - Y,U,Y,V in memory. DeckLink's bmdFormat8BitYUV
 // ('2vuy') wants UYVY - U,Y,V,Y. Limited-range maths in BT.601 or BT.709,
 // either byte order, so they are one loop with flags rather than encoders that
-// can drift apart.
+// can drift apart. NDI and DeckLink's BGRA take Qt's ARGB32 or RGB32 bytes.
+//
+// Each reads RGB32, ARGB32 and ARGB32_Premultiplied pictures as they are, and
+// writes into memory the caller keeps, so a frame costs no picture of its own:
+// the bytes are those of the picture converted to the format first.
 // Seam: Qt Gui only.
 
 #include <QByteArray>
@@ -52,5 +56,20 @@ enum class YuvMatrix {
 
 /// Tightly packed YUYV 4:2:2 (BT.601 limited). Width is forced even.
 [[nodiscard]] QByteArray encode_yuyv(const QImage& image);
+/// The same into ``out``, whose memory is kept when it is the right size and
+/// no other holds it. False (``out`` empty) for an unusable image.
+bool encode_yuyv_into(const QImage& image, QByteArray& out);
+
+/**
+ * ``image`` as Qt's ARGB32 (``keep_alpha``: straight alpha, NDI's and
+ * DeckLink's BGRA) or RGB32 (alpha 255, NDI's BGRX) bytes, straight into
+ * ``rows`` rows of ``dst_stride`` bytes at ``dst``.
+ *
+ * Each row takes as much of the picture's row as fits; what is left of a
+ * row, and every row below the picture, is cleared. False when the image is
+ * unusable.
+ */
+bool write_bgra(const QImage& image, bool keep_alpha, std::uint8_t* dst, qsizetype dst_stride,
+                int rows);
 
 }  // namespace seventhslide::render

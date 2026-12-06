@@ -15,7 +15,6 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
-#include <cstring>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -65,21 +64,10 @@ bool fill_card_frame(const QImage& image, bool bgra, std::uint8_t* dst, int stri
         return pack_yuv422(image, Yuv422Order::Uyvy, video_yuv_matrix(rows), dst, stride);
     }
     // Qt's ARGB32 is B,G,R,A in memory on little-endian - exactly
-    // bmdFormat8BitBGRA, so this is a stride-fixing copy, not a conversion.
-    const QImage src = image.convertToFormat(QImage::Format_ARGB32);
-    if (src.isNull()) {
-        return false;
-    }
-    const int copy_rows = std::min(rows, src.height());
-    const qsizetype copy_bytes = std::min(qsizetype(stride), qsizetype(src.width()) * 4);
-    // DeckLink pads rows, so the tail of each row - and any row the image is
-    // too short to cover - has to be cleared, not left as whatever the frame
-    // held.
-    std::memset(dst, 0, size_t(qsizetype(stride) * rows));
-    for (int y = 0; y < copy_rows; ++y) {
-        std::memcpy(dst + qsizetype(stride) * y, src.constScanLine(y), size_t(copy_bytes));
-    }
-    return true;
+    // bmdFormat8BitBGRA. DeckLink pads rows, so the tail of each row - and
+    // any row the image is too short to cover - is cleared, not left as
+    // whatever the frame held.
+    return write_bgra(image, true, dst, stride, rows);
 }
 
 /// Whether ``output`` can play ``mode`` in ``format``, on whichever connector

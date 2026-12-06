@@ -10,6 +10,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
+#include <algorithm>
 #include <iterator>
 
 using seventhslide::render::bmd_uyvy_to_image;
@@ -160,4 +162,134 @@ TEST_CASE("DeckLink's YUV round-trips in its standard's matrix", "[render][pixel
     auto* dst = reinterpret_cast<std::uint8_t*>(packed.data());
     REQUIRE(pack_yuv422(red, Yuv422Order::Uyvy, YuvMatrix::Bt601, dst, 1920 * 2));
     CHECK(QColor(bmd_uyvy_to_image(dst, 1920, 1080, 1920 * 2).pixel(8, 8)).green() > 10);
+}
+
+namespace {
+
+using seventhslide::render::encode_yuyv_into;
+using seventhslide::render::write_bgra;
+
+/// A ``w`` by ``h`` picture in ``format``: an opaque row, a clear row, a row
+/// sweeping alpha from 1 to 254, then rows of anything. For RGB32 the fourth
+/// byte is anything too, as a picture drawn by another can leave it.
+[[nodiscard]] QImage mixed(QImage::Format format, int w, int h)
+{
+    std::uint32_t seed = 12345U;
+    const auto next = [&seed] {
+        seed = seed * 1664525U + 1013904223U;
+        return seed >> 8;
+    };
+    const bool premultiplied = format == QImage::Format_ARGB32_Premultiplied;
+    const bool direct = premultiplied || format == QImage::Format_ARGB32
+                        || format == QImage::Format_RGB32;
+    QImage img(w, h, direct ? format : QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < h; ++y) {
+        auto* line = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            int a = int(next() & 0xff);
+            if (y == 0) {
+                a = 255;
+            } else if (y == 1) {
+                a = 0;
+            } else if (y == 2) {
+                a = 1 + (x * 253) / std::max(1, w - 1);
+            }
+            int r = int(next() & 0xff);
+            int g = int(next() & 0xff);
+            int b = int(next() & 0xff);
+            if (premultiplied || !direct) {
+                r = a == 0 ? 0 : r % (a + 1);
+                g = a == 0 ? 0 : g % (a + 1);
+                b = a == 0 ? 0 : b % (a + 1);
+            }
+            line[x] = qRgba(r, g, b, a);
+        }
+    }
+    return direct ? img : img.convertToFormat(format);
+}
+
+const QImage::Format k_formats[] = {
+    QImage::Format_ARGB32_Premultiplied, QImage::Format_ARGB32, QImage::Format_RGB32,
+    QImage::Format_RGBA8888,             QImage::Format_RGB888, QImage::Format_Grayscale8,
+};
+
+}  // namespace
+
+TEST_CASE("pack_yuv422 packs any picture as it packs its RGB32 copy, byte for byte",
+          "[render][pixelpack]")
+{
+    for (const auto format : k_formats) {
+        for (const int width : {1, 2, 37, 64}) {
+            const QImage image = mixed(format, width, 9);
+            INFO("format " << int(format) << ", width " << width);
+            for (const auto order : {Yuv422Order::Yuyv, Yuv422Order::Uyvy}) {
+                const qsizetype stride = qsizetype(width + 1) / 2 * 4 + 6;
+                QByteArray got(stride * 9, '\x5a');
+                QByteArray want(stride * 9, '\x5a');
+                REQUIRE(pack_yuv422(image, order, YuvMatrix::Bt709,
+                                    reinterpret_cast<std::uint8_t*>(got.data()), stride));
+                REQUIRE(pack_yuv422(image.convertToFormat(QImage::Format_RGB32), order,
+                                    YuvMatrix::Bt709, reinterpret_cast<std::uint8_t*>(want.data()),
+                                    stride));
+                CHECK(got == want);
+            }
+        }
+    }
+}
+
+TEST_CASE("write_bgra writes the bytes Qt's ARGB32 or RGB32 copy holds, and clears the rest",
+          "[render][pixelpack]")
+{
+    for (const auto format : k_formats) {
+        for (const bool keep_alpha : {true, false}) {
+            const QImage image = mixed(format, 37, 9);
+            const QImage want = image.convertToFormat(keep_alpha ? QImage::Format_ARGB32
+                                                                 : QImage::Format_RGB32);
+            INFO("format " << int(format) << ", alpha " << keep_alpha);
+
+            // Rows padded past the picture, and more rows than it has.
+            const qsizetype stride = 37 * 4 + 12;
+            QByteArray padded(stride * 12, '\xab');
+            auto* dst = reinterpret_cast<std::uint8_t*>(padded.data());
+            REQUIRE(write_bgra(image, keep_alpha, dst, stride, 12));
+            for (int y = 0; y < 12; ++y) {
+                const std::uint8_t* row = dst + stride * y;
+                const qsizetype covered = y < 9 ? 37 * 4 : 0;
+                if (covered > 0) {
+                    CHECK(std::memcmp(row, want.constScanLine(y), std::size_t(covered)) == 0);
+                }
+                for (qsizetype i = covered; i < stride; ++i) {
+                    REQUIRE(row[i] == 0);
+                }
+            }
+
+            // A row narrower than the picture's takes what fits; fewer rows
+            // than it has take those.
+            const qsizetype narrow = 30 * 4;
+            QByteArray cut(narrow * 5, '\xab');
+            dst = reinterpret_cast<std::uint8_t*>(cut.data());
+            REQUIRE(write_bgra(image, keep_alpha, dst, narrow, 5));
+            for (int y = 0; y < 5; ++y) {
+                CHECK(std::memcmp(dst + narrow * y, want.constScanLine(y), std::size_t(narrow))
+                      == 0);
+            }
+        }
+    }
+    CHECK_FALSE(write_bgra(QImage(), true, nullptr, 0, 0));
+}
+
+TEST_CASE("encode_yuyv_into packs into the buffer it is given", "[render][pixelpack]")
+{
+    const QImage first = mixed(QImage::Format_ARGB32_Premultiplied, 37, 9);
+    const QImage second = mixed(QImage::Format_RGB32, 37, 9);
+    QByteArray out;
+    REQUIRE(encode_yuyv_into(first, out));
+    CHECK(out == encode_yuyv(first));
+    const char* memory = out.constData();
+    REQUIRE(encode_yuyv_into(second, out));
+    CHECK(out == encode_yuyv(second));
+    CHECK(out.constData() == memory);
+    // An unusable picture leaves it empty.
+    CHECK_FALSE(encode_yuyv_into(QImage(), out));
+    CHECK(out.isEmpty());
 }

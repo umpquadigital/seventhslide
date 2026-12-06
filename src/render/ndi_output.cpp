@@ -2,6 +2,7 @@
 
 #include <seventhslide/render/latest_frame.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
+#include <seventhslide/render/pixel_pack.hpp>
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
@@ -180,18 +181,24 @@ struct NdiSink::VideoPath {
                 // The alpha setting as it is now. Changing it marks the sink
                 // dirty, so the next picture is drawn for the new setting.
                 const bool keyed = alpha.load();
-                // Into the buffer NDI is not reading. ARGB32 (not
-                // premultiplied) is NDI's BGRA.
-                QImage converted = next.image.convertToFormat(keyed ? QImage::Format_ARGB32
-                                                                    : QImage::Format_RGB32);
-                next.image = QImage();  // the presenter's buffer, given back at once
-                // convertToFormat is a shallow copy when the format already
-                // matches; the two slots must never alias each other.
-                if (!buffers[index].isNull() && converted.constBits() == buffers[index].constBits()) {
-                    converted = converted.copy();
+                // Into the buffer NDI is not reading, kept from picture to
+                // picture while the size holds. ARGB32 (not premultiplied)
+                // is NDI's BGRA.
+                const int spare = index ^ 1;
+                QImage& buf = buffers[spare];
+                if (buf.size() != next.image.size()) {
+                    buf = QImage(next.image.size(), QImage::Format_ARGB32);
                 }
-                index ^= 1;
-                buffers[index] = std::move(converted);
+                const bool written =
+                    !buf.isNull()
+                    && write_bgra(next.image, keyed, buf.bits(), buf.bytesPerLine(), buf.height());
+                next.image = QImage();  // the presenter's buffer, given back at once
+                if (!written) {
+                    // Nothing new to send; NDI keeps the buffer it holds.
+                    buf = QImage();
+                    continue;
+                }
+                index = spare;
                 alphas[index] = keyed;
             }
             const QImage& buf = buffers[index];
@@ -220,7 +227,8 @@ struct NdiSink::VideoPath {
     /// What the window's thread hands over, and whether to send it keyed.
     LatestFrame frames;
     std::atomic<bool> alpha{false};
-    /// The sending thread's: ping-pong for the in-flight async send.
+    /// The sending thread's: ping-pong for the in-flight async send. Neither
+    /// is shared, so writing one never copies it.
     QImage buffers[2];
     bool alphas[2] = {false, false};
     int index = 0;

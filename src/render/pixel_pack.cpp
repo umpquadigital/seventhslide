@@ -2,7 +2,10 @@
 
 #include <seventhslide/render/offscreen_sink.hpp>  // even_dim
 
+#include <QRgb>
+
 #include <algorithm>
+#include <cstring>
 
 namespace seventhslide::render {
 namespace {
@@ -16,6 +19,53 @@ struct Coefficients {
 
 constexpr Coefficients k_bt601{{66, 129, 25}, {-38, -74, 112}, {112, -94, -18}};
 constexpr Coefficients k_bt709{{47, 157, 16}, {-26, -86, 112}, {112, -102, -10}};
+
+/// Whether every pixel of a row of ``n`` is opaque. Such a row reads the
+/// same in RGB32, ARGB32 and ARGB32_Premultiplied.
+[[nodiscard]] bool opaque_row(const QRgb* line, int n) noexcept
+{
+    QRgb all = 0xff000000U;
+    for (int x = 0; x < n; ++x) {
+        all &= line[x];
+    }
+    return (all & 0xff000000U) == 0xff000000U;
+}
+
+/// Row ``y`` of ``image`` (RGB32, ARGB32 or ARGB32_Premultiplied) as Qt
+/// converts it to ``to``: an opaque row as it is, any other through Qt, so
+/// the bytes are always Qt's own.
+class RowReader {
+public:
+    RowReader(const QImage& image, QImage::Format to)
+        : image_(image)
+        , to_(to)
+    {
+    }
+
+    [[nodiscard]] const QRgb* row(int y)
+    {
+        const auto* line = reinterpret_cast<const QRgb*>(image_.constScanLine(y));
+        if (image_.format() == to_ || opaque_row(line, image_.width())) {
+            return line;
+        }
+        const QImage one(image_.constScanLine(y), image_.width(), 1, image_.bytesPerLine(),
+                         image_.format());
+        converted_ = one.convertToFormat(to_);
+        return converted_.isNull() ? nullptr
+                                   : reinterpret_cast<const QRgb*>(converted_.constScanLine(0));
+    }
+
+private:
+    const QImage& image_;
+    QImage::Format to_;
+    QImage converted_;
+};
+
+[[nodiscard]] bool reads_directly(QImage::Format format) noexcept
+{
+    return format == QImage::Format_RGB32 || format == QImage::Format_ARGB32
+           || format == QImage::Format_ARGB32_Premultiplied;
+}
 
 /// One row of 4:2:2. Chroma is taken from the even pixel of each pair, which
 /// is what both transports expect.
@@ -56,21 +106,6 @@ void pack_row(const QRgb* line, int src_width, int even_width, Yuv422Order order
     }
 }
 
-[[nodiscard]] QByteArray encode_tight(const QImage& image, Yuv422Order order)
-{
-    if (image.isNull() || image.width() <= 0 || image.height() <= 0) {
-        return {};
-    }
-    const int w = even_dim(image.width());
-    const qsizetype stride = qsizetype(w) * 2;
-    QByteArray out;
-    out.resize(stride * qsizetype(image.height()));
-    if (!pack_yuv422(image, order, YuvMatrix::Bt601, reinterpret_cast<std::uint8_t*>(out.data()), stride)) {
-        return {};
-    }
-    return out;
-}
-
 }  // namespace
 
 bool pack_yuv422(const QImage& image, Yuv422Order order, YuvMatrix matrix, std::uint8_t* dst,
@@ -83,21 +118,83 @@ bool pack_yuv422(const QImage& image, Yuv422Order order, YuvMatrix matrix, std::
     if (dst_stride < qsizetype(w) * 2) {
         return false;
     }
-    const QImage src = image.convertToFormat(QImage::Format_RGB32);
-    if (src.isNull()) {
+    const Coefficients& k = matrix == YuvMatrix::Bt709 ? k_bt709 : k_bt601;
+    QImage converted;
+    const QImage* src = &image;
+    if (!reads_directly(image.format())) {
+        converted = image.convertToFormat(QImage::Format_RGB32);
+        if (converted.isNull()) {
+            return false;
+        }
+        src = &converted;
+    }
+    RowReader rows(*src, QImage::Format_RGB32);
+    for (int y = 0; y < src->height(); ++y) {
+        const QRgb* line = rows.row(y);
+        if (line == nullptr) {
+            return false;
+        }
+        pack_row(line, src->width(), w, order, k, dst + dst_stride * qsizetype(y));
+    }
+    return true;
+}
+
+bool encode_yuyv_into(const QImage& image, QByteArray& out)
+{
+    if (image.isNull() || image.width() <= 0 || image.height() <= 0) {
+        out.clear();
         return false;
     }
-    const Coefficients& k = matrix == YuvMatrix::Bt709 ? k_bt709 : k_bt601;
-    for (int y = 0; y < src.height(); ++y) {
-        pack_row(reinterpret_cast<const QRgb*>(src.constScanLine(y)), src.width(), w, order, k,
-                 dst + dst_stride * qsizetype(y));
+    const qsizetype stride = qsizetype(even_dim(image.width())) * 2;
+    out.resize(stride * qsizetype(image.height()));
+    if (!pack_yuv422(image, Yuv422Order::Yuyv, YuvMatrix::Bt601,
+                     reinterpret_cast<std::uint8_t*>(out.data()), stride)) {
+        out.clear();
+        return false;
     }
     return true;
 }
 
 QByteArray encode_yuyv(const QImage& image)
 {
-    return encode_tight(image, Yuv422Order::Yuyv);
+    QByteArray out;
+    (void)encode_yuyv_into(image, out);
+    return out;
+}
+
+bool write_bgra(const QImage& image, bool keep_alpha, std::uint8_t* dst, qsizetype dst_stride,
+                int rows)
+{
+    if (image.isNull() || dst == nullptr || dst_stride < 0 || rows < 0) {
+        return false;
+    }
+    const auto to = keep_alpha ? QImage::Format_ARGB32 : QImage::Format_RGB32;
+    QImage converted;
+    const QImage* src = &image;
+    if (!reads_directly(image.format())) {
+        converted = image.convertToFormat(to);
+        if (converted.isNull()) {
+            return false;
+        }
+        src = &converted;
+    }
+    RowReader reader(*src, to);
+    const int copy_rows = std::min(rows, src->height());
+    const qsizetype copy_bytes = std::min(dst_stride, qsizetype(src->width()) * 4);
+    for (int y = 0; y < copy_rows; ++y) {
+        const QRgb* line = reader.row(y);
+        if (line == nullptr) {
+            return false;
+        }
+        std::uint8_t* row = dst + dst_stride * qsizetype(y);
+        std::memcpy(row, line, std::size_t(copy_bytes));
+        // What the picture does not cover of the row is cleared.
+        std::memset(row + copy_bytes, 0, std::size_t(dst_stride - copy_bytes));
+    }
+    for (int y = copy_rows; y < rows; ++y) {
+        std::memset(dst + dst_stride * qsizetype(y), 0, std::size_t(dst_stride));
+    }
+    return true;
 }
 
 }  // namespace seventhslide::render
