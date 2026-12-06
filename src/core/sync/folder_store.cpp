@@ -266,9 +266,11 @@ std::string FolderStore::read(Numbered kind, std::string_view machine, std::int6
 void FolderStore::write(Numbered kind, std::string_view machine, std::int64_t sequence,
                         std::string_view contents)
 {
+    // Here once, and let go of: there already, as far as any writer is
+    // concerned (it is not taken again).
     if (kind == Numbered::Changes && sequence <= dropped_through(machine)) {
-        throw std::runtime_error("A sync change file this computer let go of is not taken again: "
-                                 + file(kind, machine, sequence).string());
+        throw AlreadyThere("A sync change file this computer let go of is not taken again: "
+                           + file(kind, machine, sequence).string());
     }
     write_new_file(file(kind, machine, sequence), contents, name_of(kind));
 }

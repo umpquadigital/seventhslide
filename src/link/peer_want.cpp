@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <map>
 #include <set>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -129,14 +130,26 @@ Peer::Have Peer::read_have(const json& message)
     return have;
 }
 
-bool Peer::stopped(const LibraryState& st, const char* kind, const std::string& machine)
+bool Peer::blocked(const std::string& uid, const LibraryState& st, const std::string& name) const
+{
+    return st.refused.contains(name) || st.not_yet.contains(name) || st.missing_there.contains(name)
+           || shared_.ours.contains({uid, name});
+}
+
+bool Peer::stopped(const std::string& uid, const LibraryState& st, const char* kind, const std::string& machine) const
 {
     const auto prefix = std::string(kind) + "/" + machine + "/";
     const auto any = [&](const std::set<std::string>& names) {
         const auto it = names.lower_bound(prefix);
         return it != names.end() && it->starts_with(prefix);
     };
-    return any(st.refused) || any(st.not_yet) || (any(st.missing_there) && !st.came.contains(prefix));
+    // Of entries, which are taken in turn, one not kept here holds back the
+    // rest; change files are kept out of turn.
+    const auto ours = shared_.ours.lower_bound({uid, prefix});
+    const bool in_turn = std::string_view(kind) == "member" || std::string_view(kind) == "log";
+    const bool not_kept = in_turn && ours != shared_.ours.end() && ours->first.first == uid
+                          && ours->first.second.starts_with(prefix);
+    return any(st.refused) || any(st.not_yet) || not_kept || (any(st.missing_there) && !st.came.contains(prefix));
 }
 
 const std::map<std::string, std::int64_t>& Peer::Have::last(sync::Numbered kind) const
@@ -199,7 +212,9 @@ try {
         return true;
     }
     // The member list alone moves: asked for as soon as it is said to be had.
-    if (list_only(*lib)) {
+    // Nor anything of a connection that did not answer, until it next says
+    // what it has.
+    if (list_only(*lib) || st.quiet) {
         return false;
     }
     // Nothing more is asked for while the list cannot be read here: its
@@ -226,7 +241,7 @@ try {
     if (!halted() && lib->missing_media) {
         for (const auto& digest : lib->missing_media()) {
             const auto name = item("media", digest.path);
-            if (!st.missing_there.contains(name) && !st.refused.contains(name) && !st.not_yet.contains(name)) {
+            if (!blocked(uid, st, name)) {
                 return true;
             }
         }
@@ -257,13 +272,11 @@ try {
     }
     // A change file they have and this computer has not, as ``want_more``
     // would ask for it.
-    const auto may_ask = [&](const std::string& name) {
-        return !st.refused.contains(name) && !st.not_yet.contains(name) && !st.missing_there.contains(name);
-    };
+    const auto may_ask = [&](const std::string& name) { return !blocked(uid, st, name); };
     std::optional<sync::Gate> files_gate;
     const auto known = machines_here(*lib->store, sync::Numbered::Changes);
     for (const auto& [machine, last] : their_have.changes) {
-        if (stopped(st, store_file_name(StoreFile::Change), machine)) {
+        if (stopped(uid, st, store_file_name(StoreFile::Change), machine)) {
             continue;
         }
         // Listed and read only for a computer with change files here (or let
@@ -384,6 +397,8 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
     st.their_have = std::move(have);
     st.missing_there.clear();
     st.came.clear();
+    st.quiet = false;
+    st.unanswered.clear();
     want_more(lib.uid);
 }
 
@@ -520,6 +535,11 @@ void Peer::ask_more(const std::string& uid)
         undecide(uid);
         return;
     }
+    // Not of a connection that did not answer, until it next says what it
+    // has (``let_go_of_unanswered``).
+    if (st.quiet) {
+        return;
+    }
     const auto& their_have = *st.their_have;
     if (asking) {
         want_media(uid);
@@ -539,10 +559,7 @@ void Peer::ask_more(const std::string& uid)
               {"log", json::array()},        {"admin_keys", json::array()}, {"changes", json::array()},
               {"snapshots", json::array()}, {"parts", json::array()},     {"media", json::array()}};
     int count = 0;
-    const auto skip = [&](const std::string& name) {
-        return st.refused.contains(name) || st.not_yet.contains(name) || held.contains(name)
-               || st.missing_there.contains(name);
-    };
+    const auto skip = [&](const std::string& name) { return held.contains(name) || blocked(uid, st, name); };
     const auto numbered = [&](sync::Numbered kind, const char* field, const char* key) {
         std::optional<sync::Gate> files_gate;
         // Listed and read only for a computer with files here (or change
@@ -552,7 +569,7 @@ void Peer::ask_more(const std::string& uid)
             if (count >= k_want_batch) {
                 return;
             }
-            if (stopped(st, key, machine)) {
+            if (stopped(uid, st, key, machine)) {
                 continue;
             }
             std::set<std::int64_t> have_here;
@@ -673,7 +690,6 @@ void Peer::ask_parts(const std::string& uid, json& want)
             if (st.requested.insert(part_item(sha256)).second) {
                 want["parts"].push_back(sha256);
                 ++asked;
-                files_heard_.restart();  // given its time to come
             }
         }
     }
@@ -691,7 +707,7 @@ void Peer::want_media(const std::string& uid)
     const auto st = state_.find(uid);
     const auto* lib = library(uid);
     if (!ready_ || closed_ || halted() || !allowed_.contains(uid) || lib == nullptr || st == state_.end()
-        || !st->second.their_have || list_only(*lib)) {
+        || !st->second.their_have || st->second.quiet || list_only(*lib)) {
         return;
     }
     json want{{"type", "want"}, {"library", uid}, {"parts", json::array()}, {"media", json::array()}};
@@ -720,8 +736,8 @@ void Peer::ask_media(const std::string& uid, json& want, std::set<Peer*>& better
     const auto ask = [&](const std::string& path, bool anyones) {
         const auto name = item("media", path);
         const auto expected = st.media_expected.find(path);
-        if (expected == st.media_expected.end() || st.requested.contains(name) || st.refused.contains(name)
-            || st.not_yet.contains(name) || st.missing_there.contains(name) || fetches_.claimed(uid, name)
+        if (expected == st.media_expected.end() || st.requested.contains(name) || blocked(uid, st, name)
+            || fetches_.claimed(uid, name)
             || !media_in_.free_to_begin(uid, path) || !media_room(expected->second.size)) {
             return;
         }

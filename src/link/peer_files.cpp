@@ -37,7 +37,6 @@ std::int64_t free_on(const std::function<std::int64_t(const std::filesystem::pat
 
 void Peer::take_store_file(const SyncedLibrary& lib, const json& m)
 {
-    files_heard_.restart();
     const bool snapshot = store_file_kind(text_of(m, "type")) == StoreFile::Snapshot;
     take_file(lib, text_of(m, "machine"), number_of(m, snapshot ? "files" : "sequence"), text_of(m, "text"),
               snapshot);
@@ -52,29 +51,57 @@ void Peer::refuse(const std::string& uid, const std::string& name)
     }
 }
 
-void Peer::take_member(const SyncedLibrary& lib, const json& m)
+void Peer::not_taken(const std::string& uid, const std::string& name, const Taken& taken)
 {
-    const auto machine = text_of(m, "machine");
-    const auto n = number_of(m, "sequence");
-    const auto name = item("member", machine, n);
+    switch (taken.put) {
+    case Put::Stored:
+    case Put::Had:
+        return;
+    case Put::NotYet:
+        // Until the store here changes (``store_changed``).
+        state_[uid].not_yet.insert(name);
+        return;
+    case Put::Bad:
+        emit refused(QString::fromStdString(taken.why));
+        refuse(uid, name);
+        return;
+    case Put::Ours:
+        // Not held against the computer that sent it, nor asked of any other
+        // meanwhile: the trouble is here. Asked for again a while later
+        // (``let_go_of_unanswered``).
+        qCDebug(lc_link).noquote() << QString::fromStdString(me_.machine) << "could not keep"
+                                   << QString::fromStdString(name) << "of" << QString::fromStdString(uid) << ":"
+                                   << QString::fromStdString(taken.why);
+        shared_.not_kept(uid, name, taken.why);
+        return;
+    }
+}
+
+void Peer::take_entry(const SyncedLibrary& lib, const std::string& name,
+                      const std::function<void(const sync::Gate&)>& check, const std::function<void()>& keep,
+                      const std::function<void()>& stored)
+{
     // Sent only in answer to a want (``serve``): anything else is let by.
     if (!state_[lib.uid].requested.contains(name)) {
         return;
     }
-    const auto text = text_of(m, "text");
-    auto how = Got::NotHere;
-    try {
-        gate(lib).member_entry(machine, n, text);
-        lib.store->write(sync::Numbered::Members, machine, n, text);
-        store_changed(lib.uid);
-        how = Got::Stored;
-    } catch (const sync::NotYet&) {
-        state_[lib.uid].not_yet.insert(name);
-    } catch (const std::exception& ex) {
-        emit refused(QString::fromUtf8(ex.what()));
-        refuse(lib.uid, name);
+    const auto taken = put([&] { return gate(lib); }, check, [&](const sync::Gate&) { keep(); });
+    if (taken.kept()) {
+        stored();
+    } else {
+        not_taken(lib.uid, name, taken);
     }
-    got(lib.uid, name, how);
+    got(lib.uid, name, taken.kept() ? Got::Stored : Got::NotHere);
+}
+
+void Peer::take_member(const SyncedLibrary& lib, const json& m)
+{
+    const auto machine = text_of(m, "machine");
+    const auto n = number_of(m, "sequence");
+    const auto text = text_of(m, "text");
+    take_entry(
+        lib, item("member", machine, n), [&](const sync::Gate& gate) { gate.member_entry(machine, n, text); },
+        [&] { lib.store->write(sync::Numbered::Members, machine, n, text); }, [&] { store_changed(lib.uid); });
 }
 
 void Peer::take_log(const SyncedLibrary& lib, const json& m)
@@ -82,49 +109,22 @@ void Peer::take_log(const SyncedLibrary& lib, const json& m)
     const auto machine = text_of(m, "machine");
     const auto n = number_of(m, "sequence");
     const auto text = text_of(m, "text");
-    const auto name = item("log", machine, n);
     if (!sync::is_machine_id(machine) || n < 1) {
         malformed("a shared log entry that is not one");
     }
-    if (!state_[lib.uid].requested.contains(name)) {
-        return;  // as for a member list entry
-    }
-    auto how = Got::NotHere;
-    try {
-        gate(lib).log_entry(machine, n, text);
-        lib.store->write(sync::Numbered::Log, machine, n, text);
-        logged_.insert(lib.uid);
-        how = Got::Stored;
-    } catch (const sync::NotYet&) {
-        state_[lib.uid].not_yet.insert(name);
-    } catch (const std::exception& ex) {
-        emit refused(QString::fromUtf8(ex.what()));
-        refuse(lib.uid, name);
-    }
-    got(lib.uid, name, how);
+    // The log changes nothing the gate lets in by: no ``store_changed``.
+    take_entry(
+        lib, item("log", machine, n), [&](const sync::Gate& gate) { gate.log_entry(machine, n, text); },
+        [&] { lib.store->write(sync::Numbered::Log, machine, n, text); }, [&] { logged_.insert(lib.uid); });
 }
 
 void Peer::take_admin_key(const SyncedLibrary& lib, const json& m)
 {
     const auto fingerprint = text_of(m, "fingerprint");
-    const auto name = item("admin_key", fingerprint);
-    if (!state_[lib.uid].requested.contains(name)) {
-        return;  // as for a member list entry
-    }
     const auto text = text_of(m, "text");
-    auto how = Got::NotHere;
-    try {
-        gate(lib).admin_key(fingerprint, text);
-        lib.store->write_admin_key(fingerprint, text);
-        store_changed(lib.uid);
-        how = Got::Stored;
-    } catch (const sync::NotYet&) {
-        state_[lib.uid].not_yet.insert(name);
-    } catch (const std::exception& ex) {
-        emit refused(QString::fromUtf8(ex.what()));
-        refuse(lib.uid, name);
-    }
-    got(lib.uid, name, how);
+    take_entry(
+        lib, item("admin_key", fingerprint), [&](const sync::Gate& gate) { gate.admin_key(fingerprint, text); },
+        [&] { lib.store->write_admin_key(fingerprint, text); }, [&] { store_changed(lib.uid); });
 }
 
 void Peer::take_file(const SyncedLibrary& lib, std::string machine, std::int64_t number,
@@ -185,8 +185,8 @@ void Peer::check_next()
                         std::int64_t bytes = 0;
                         const auto parts = gate.snapshot({file.machine, file.number}, *file.text).parts;
                         if (parts.size() > k_most_parts) {
-                            out.refused = "A sync snapshot names more parts than any library has ("
-                                          + std::to_string(parts.size()) + ")";
+                            out.taken = {Put::Bad, "A sync snapshot names more parts than any library has ("
+                                                       + std::to_string(parts.size()) + ")"};
                             return out;
                         }
                         for (const auto& part : parts) {
@@ -200,12 +200,11 @@ void Peer::check_next()
                         const auto free = bytes > 0 ? free_on(free_space, media) : -1;
                         if (free >= 0 && free < bytes + sync::k_largest_store_file) {
                             constexpr std::int64_t mb = 1000 * 1000;
-                            out.refused = "A sync snapshot was not taken for now: there is not room for it on this "
-                                          "computer's disk ("
-                                          + std::to_string((bytes + mb - 1) / mb) + " MB, and "
-                                          + std::to_string(free / mb) + " MB free)";
-                            out.not_yet = true;
-                            out.no_room = true;
+                            out.taken = {Put::Ours,
+                                         "A sync snapshot was not taken for now: there is not room for it on this "
+                                         "computer's disk ("
+                                             + std::to_string((bytes + mb - 1) / mb) + " MB, and "
+                                             + std::to_string(free / mb) + " MB free)"};
                         }
                         return out;
                     }
@@ -216,10 +215,9 @@ void Peer::check_next()
                         }
                     }
                 } catch (const sync::NotYet& ex) {
-                    out.refused = ex.what();
-                    out.not_yet = true;
+                    out.taken = {Put::NotYet, ex.what()};
                 } catch (const std::exception& ex) {
-                    out.refused = ex.what();
+                    out.taken = {Put::Bad, ex.what()};
                 }
                 return out;
             },
@@ -231,7 +229,7 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
 {
     checking_.reset();
     // What came after it waited to be read meanwhile: as much on its way.
-    files_heard_.restart();
+    heard_answer();
     emit files_coming(file.library);
     const auto name = file.name();
     const auto* lib = library(file.library);
@@ -256,24 +254,24 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
     // Refused for now by the list it was checked against: when the list says
     // more by now (an entry came, through any connection), it is asked for
     // again rather than waiting for the next.
-    bool ask_again = checked.not_yet && list_said(list) != checked.by;
-    if (checked.refused.empty() && !file.snapshot) {
+    auto& taken = checked.taken;
+    bool ask_again = taken.put == Put::NotYet && list_said(list) != checked.by;
+    if (taken.kept() && !file.snapshot) {
         try {
             gate_of(*lib, read).admit_change_file(file.machine, file.number);
         } catch (const sync::NotYet& ex) {
-            checked.refused = ex.what();
-            checked.not_yet = true;
+            taken = {Put::NotYet, ex.what()};
             ask_again = false;  // asked of the list as it is now
         }
     }
     auto how = Got::NotHere;
-    if (checked.refused.empty() && file.snapshot) {
+    if (taken.kept() && file.snapshot) {
         // Kept once its parts are; it stays this connection's to fetch
         // meanwhile.
         st.waiting.push_back({file.machine, file.number, file.text, std::move(checked.parts_absent)});
         how = Got::Held;
         settle_waiting(file.library);
-    } else if (checked.refused.empty()) {
+    } else if (taken.kept()) {
         Pending pending{file.machine, file.number, file.text, {}};
         // What does not fit the size limit is not waited for: the file is
         // kept without it, and fetched later only if it fits.
@@ -294,22 +292,17 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
         }
         st.pending.push_back(std::move(pending));
         how = Got::Held;  // kept by settle_pending, now or once its media is here
-    } else if (checked.no_room) {
-        // Asked for again once they next say what they have.
-        st.missing_there.insert(name);
-        emit refused(QString::fromStdString(checked.refused));
-    } else if (checked.not_yet) {
+    } else if (taken.put == Put::NotYet) {
+        emit refused(QString::fromStdString(taken.why));
         if (!ask_again) {
-            st.not_yet.insert(name);
+            not_taken(file.library, name, taken);
         }
-        emit refused(QString::fromStdString(checked.refused));
-    } else {
-        emit refused(QString::fromStdString(checked.refused));
+    } else if (taken.put == Put::Bad && file.snapshot && lets_in(list) != checked.let_in) {
         // Checked against a list that let others write than this one: a
         // snapshot is asked for again.
-        if (!file.snapshot || lets_in(list) == checked.let_in) {
-            refuse(file.library, name);
-        }
+        emit refused(QString::fromStdString(taken.why));
+    } else {
+        not_taken(file.library, name, taken);
     }
     settle_pending(file.library);
     got(file.library, name, how);
@@ -331,7 +324,9 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
         &shared_.context, shared_.files,
         [store = lib.store, vouches = lib.vouches, snapshot, machine, number, text] {
             StoreOutcome out;
-            try {
+            // Checked at the gate already: there already (or a change file
+            // let go of here meanwhile) is had; the disk is this computer's.
+            out.taken = put_checked([&] {
                 if (snapshot) {
                     // Each part once more, kept a while longer: housekeeping
                     // may have let one go since it was found here.
@@ -340,15 +335,14 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
                             out.gone.emplace(part.sha256, part.size);
                         }
                     }
-                    if (!out.gone.empty()) {
-                        return out;
+                    if (out.gone.empty()) {
+                        store->write_snapshot({machine, number}, *text);
                     }
-                    store->write_snapshot({machine, number}, *text);
                 } else {
                     store->write(sync::Numbered::Changes, machine, number, *text);
                 }
-            } catch (const std::exception& ex) {
-                out.problem = ex.what();  // there already, or the disk
+            });
+            if (!out.gone.empty() || out.taken.put != Put::Stored) {
                 return out;
             }
             // Before the window hears it is stored, so what it vouches for is
@@ -365,10 +359,16 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
         [this, here = QPointer(this), shared = &shared_, uid, name, machine, number, text](const StoreOutcome& out) {
             --shared->storing;
             shared->fetches.release(uid, name, &shared->context);
+            const bool written = out.gone.empty() && out.taken.kept();
             // This connection is gone, or shares the library no more.
             if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
-                if (out.gone.empty() && out.problem.empty() && shared->stored) {
+                if (written && shared->stored) {
                     shared->stored(uid);
+                }
+                // Not kept for this computer's own trouble: asked of no
+                // connection a while, as ``Peer::not_taken`` has it.
+                if (out.gone.empty() && out.taken.put == Put::Ours) {
+                    shared->not_kept(uid, name, out.taken.why);
                 }
                 // One not written is for another to fetch.
                 if (shared->part_free) {
@@ -377,6 +377,7 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
                 return;
             }
             contained([&] {
+                heard_answer();
                 auto& st = state_[uid];
                 st.storing.erase(name);
                 // A part gone: fetched again, and the index waits for it as
@@ -387,13 +388,13 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
                     want_media(uid);
                     return;
                 }
-                if (!out.problem.empty()) {
-                    emit refused(QString::fromStdString(out.problem));
-                } else if (out.gone.empty()) {
+                if (written) {
                     store_changed(uid);
+                } else {
+                    not_taken(uid, name, out.taken);
                 }
                 // Not written, and not asked for again here while halted.
-                if (!out.gone.empty() || (!out.problem.empty() && halted())) {
+                if (!out.gone.empty() || (!written && halted())) {
                     emit let_go(uid);
                 }
                 tell_stored();

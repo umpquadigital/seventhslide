@@ -2063,6 +2063,18 @@ TEST_CASE("A snapshot is due at once when there is none and change files were le
     }
 }
 
+TEST_CASE("A change file let go of here is there already to whoever writes it again", "[sync]")
+{
+    seventhslide::test::TempDir dir;
+    FolderStore store(dir.path / "sync");
+    store.write(Numbered::Changes, "church", 1, "first");
+    store.drop_changes_through("church", 1);
+    CHECK_THROWS_AS(store.write(Numbered::Changes, "church", 1, "first"), seventhslide::sync::AlreadyThere);
+    // A later one is taken.
+    store.write(Numbered::Changes, "church", 2, "second");
+    CHECK(store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{2});
+}
+
 TEST_CASE("A second snapshot writes only the parts that changed, and touches the rest", "[sync]")
 {
     Shared s;

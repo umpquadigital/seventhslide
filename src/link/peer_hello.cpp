@@ -575,6 +575,9 @@ void Peer::offer_joining()
         if (lib == nullptr || closed_ || !offered_.insert(j.library).second) {
             continue;
         }
+        // Offered again: what each asked of the other for it is over, at
+        // both ends (``take_offer``).
+        new_session(j.library);
         const json offer{{"type", "offer"}, {"library", j.library}, {"name", me_.computer}, {"join", j.entry}};
         allowed_.insert(j.library);
         send(offer);
@@ -915,9 +918,11 @@ void Peer::read_unlisted_statuses(const std::string& library)
 
 void Peer::take_offer(const std::string& uid, const json& message)
 {
-    // The other end syncs ``uid`` now (again): share it if it may, and say
-    // what is here. Whether it may waits for a list here that cannot be read
-    // now (``allowed``, ``resume_undecided``).
+    // The other end syncs ``uid`` now (again): what either asked of the
+    // other for it before is over, whatever is decided. Share it if it may,
+    // and say what is here. Whether it may waits for a list here that cannot
+    // be read now (``allowed``, ``resume_undecided``).
+    new_session(uid);
     if (!admit(uid, message)) {
         return;
     }
@@ -931,9 +936,8 @@ void Peer::take_offer(const std::string& uid, const json& message)
     if (shared_.share_address) {
         ask_introductions(uid);
     }
-    // It may have forgotten: told again at the next look.
-    state_[uid].told_coming.clear();
-    state_[uid].told_met.clear();
+    // It may have forgotten: told again at the next look (``told_coming``
+    // and ``told_met`` by ``new_session``).
     auto& signage = signage_[uid];
     signage.offered.reset();
     signage.told_status.clear();

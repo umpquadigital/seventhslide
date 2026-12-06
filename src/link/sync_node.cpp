@@ -250,6 +250,10 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
     });
     connect(link_.get(), &Link::refused, this,
             [](const QString& why) { qCInfo(lc_node).noquote() << "Refused:" << why; });
+    connect(link_.get(), &Link::troubled, this, [](const std::string& library, const QString& why) {
+        qCWarning(lc_node).noquote()
+            << QStringLiteral("This computer could not keep what came for %1: %2").arg(q(library), why);
+    });
     connect(link_.get(), &Link::not_there, this, [this](const std::string&) { emit changed(); });
     // What is sending is told by what is going: once a file has gone, that
     // changes, though nothing comes back to say so.

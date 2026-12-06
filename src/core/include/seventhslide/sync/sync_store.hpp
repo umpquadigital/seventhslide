@@ -167,9 +167,9 @@ public:
     [[nodiscard]] virtual std::string read(Numbered kind, std::string_view machine,
                                            std::int64_t sequence) = 0;
     /// Write ``machine``'s file ``sequence`` whole: no one reads part of it.
-    /// Throws ``AlreadyThere`` when the file is there already, and
-    /// ``std::runtime_error`` when it cannot be written or is a change file
-    /// let go of here.
+    /// Throws ``AlreadyThere`` when the file is there already, or is a change
+    /// file let go of here, and ``std::runtime_error`` when it cannot be
+    /// written.
     virtual void write(Numbered kind, std::string_view machine, std::int64_t sequence,
                        std::string_view contents) = 0;
 

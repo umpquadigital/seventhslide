@@ -139,8 +139,9 @@ public:
     void drop_edition_parts(const std::string& library);
     /// The other end has enough of ``path``: no more of it goes.
     void cancel_media(const std::string& library, const std::string& path);
-    /// Nothing more of ``library`` goes, nor is read.
-    void drop_library(const std::string& library);
+    /// Nothing more of ``library`` goes, nor is read: but for the parts and
+    /// media of an edition, if ``keep_editions``.
+    void drop_library(const std::string& library, bool keep_editions = false);
     /// The files asked for are dropped (the connection paused), but those of
     /// the libraries ``keep`` names; messages and shared log entries still go.
     void drop_files(const std::function<bool(const std::string& library)>& keep = {});

@@ -18,6 +18,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -86,11 +87,15 @@ struct PeerShared {
     /// later edit of a computer switched off mid-upload, are not held behind
     /// it; pictures and songs, which come in moments, are never seen missing.
     int hold_for_media_ms = 60000;
-    /// A connection asked for a snapshot's parts that sends no file for this
-    /// long is taken not to have them: what waits for them is let go of, for
-    /// another connection to fetch. A part of 16 MiB comes in pieces of 1 MiB,
-    /// so it is one piece in two minutes, about 70 kbit/s.
-    int parts_quiet_ms = 120000;
+    /// A connection that has things asked of it and sends nothing about any
+    /// library for this long is taken not to have them: everything asked of
+    /// it is let go of, as if it had said it has not got it, for another
+    /// connection to fetch, and nothing more is asked of it until it next
+    /// says what it has (``Peer::let_go_of_unanswered``). A part of 16 MiB
+    /// comes in pieces of 1 MiB, so it is one piece in two minutes, about 70
+    /// kbit/s. What this computer could not keep (``ours``) is tried again
+    /// after as long.
+    int unanswered_ms = 120000;
     /// A library taken back from a computer no longer on its list
     /// (``Peer::keep_sharing``) passes it its member list entries this long
     /// at most, for it to learn it is off the list; then a connection left
@@ -153,6 +158,41 @@ struct PeerShared {
     /// it until it is here, as it would a file the library says is missing,
     /// without waiting for the library to have taken the file in.
     std::map<std::string, std::map<std::string, db::MediaDigest>> owed_media;
+    /// What this computer could not keep of what another computer sent
+    /// (``Put::Ours``: a full disk, a folder it may not write), by library and
+    /// what the peer names it, and since when: asked of no connection until
+    /// ``unanswered_ms`` after, as no store change mends it
+    /// (``Peer::let_go_of_unanswered``).
+    struct Trouble {
+        std::chrono::steady_clock::time_point since;
+        std::string why;
+    };
+    std::map<std::pair<std::string, std::string>, Trouble> ours;
+    /// Told each time something is put in ``ours``: of which library, and why
+    /// (``Link::troubled``).
+    std::function<void(const std::string& library, const std::string& why)> troubled;
+    /// ``name`` of ``library`` could not be kept here, for ``why``: noted in
+    /// ``ours`` and told (``troubled``). The one writer of ``ours``, through
+    /// ``Peer::not_taken``, or for a connection gone by the time a write
+    /// ended.
+    void not_kept(const std::string& library, const std::string& name, const std::string& why)
+    {
+        ours.insert_or_assign({library, name}, Trouble{now(), why});
+        if (troubled) {
+            troubled(library, why);
+        }
+    }
+    /// Something of ``library`` that was not asked for may be now (``ours``
+    /// let go of): every connection asks for what is missing.
+    std::function<void(const std::string& library)> fetch_again;
+    /// The time, by which ``unanswered_ms`` and ``ours`` are counted: the
+    /// steady clock unless given (tests move one on by hand). Read on the
+    /// main thread only.
+    std::function<std::chrono::steady_clock::time_point()> clock;
+    [[nodiscard]] std::chrono::steady_clock::time_point now() const
+    {
+        return clock ? clock() : std::chrono::steady_clock::now();
+    }
     /// The bytes free on the disk at ``path``, asked off the window's thread
     /// before a snapshot's parts are fetched; -1 when it cannot be told.
     /// ``std::filesystem::space`` unless given (tests fake a full disk).

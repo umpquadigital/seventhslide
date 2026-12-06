@@ -10,15 +10,6 @@
 #include <utility>
 
 namespace seventhslide::link {
-namespace {
-
-/// What names an edition's part in a fetch.
-std::string edition_part_item(const std::string& sha256)
-{
-    return item(store_file_name(StoreFile::EditionPart), sha256);
-}
-
-}  // namespace
 
 // --- handing on: a computer of the library ------------------------------------
 
@@ -217,7 +208,6 @@ bool Peer::fetch_edition(const std::string& library, const std::string& hash,
             want["parts"].push_back(sha256);
             st.requested.insert(edition_part_item(sha256));
         }
-        files_heard_.restart();
         send(want);
         ask_edition_files(library);
     });
@@ -268,7 +258,6 @@ bool Peer::edition_file_asked(const std::string& uid, const std::string& path)
 
 void Peer::take_edition_part(const SyncedLibrary& lib, const json& m)
 {
-    files_heard_.restart();
     auto text = text_of(m, "text");
     edition_part_came(lib, text_of(m, "edition"), part_name_of(m), std::move(text));
 }
@@ -410,7 +399,7 @@ void Peer::let_go_of_quiet_editions()
         if (!arrived_.empty() || media_in_.busy()) {
             st.in->heard.restart();
         }
-        if (st.in->heard.elapsed() >= shared_.parts_quiet_ms) {
+        if (st.in->heard.elapsed() >= shared_.unanswered_ms) {
             quiet.push_back(uid);
         }
     }
