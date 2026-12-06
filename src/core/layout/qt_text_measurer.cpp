@@ -99,9 +99,12 @@ FontMetrics QtTextMeasurer::font_metrics(const FontStyle& style)
 void QtTextMeasurer::clear_cache()
 {
     faces_.clear_cache();
-    const std::lock_guard<std::mutex> lock(width_mu_);
-    widths_.clear();
-    metrics_.clear();
+    {
+        const std::lock_guard<std::mutex> lock(width_mu_);
+        widths_.clear();
+        metrics_.clear();
+    }
+    ++revision_;
 }
 
 }  // namespace seventhslide::layout

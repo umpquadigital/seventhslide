@@ -13,14 +13,18 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/theme/resolved_theme.hpp>
 
 #include <nlohmann/json.hpp>
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <set>
 #include <fstream>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 using nlohmann::json;
@@ -1993,4 +1997,159 @@ TEST_CASE("Session refresh_freeform updates only stacks playing that library ite
         adhoc.library_id.reset();
         REQUIRE_FALSE(session.refresh_freeform(adhoc));
     }
+}
+
+namespace {
+
+/// ApproxTextMeasurer that counts what it is asked, with a revision a test
+/// moves as a font change would: text measures ``scale`` times as wide.
+class CountingMeasurer final : public seventhslide::layout::ITextMeasurer {
+public:
+    [[nodiscard]] double measure_width(std::string_view text,
+                                       const seventhslide::layout::FontStyle& style) override
+    {
+        ++asked;
+        return approx_.measure_width(text, style) * scale_;
+    }
+    [[nodiscard]] seventhslide::layout::FontMetrics font_metrics(
+        const seventhslide::layout::FontStyle& style) override
+    {
+        ++asked;
+        return approx_.font_metrics(style);
+    }
+    [[nodiscard]] std::uint64_t revision() const noexcept override { return revision_; }
+
+    void fonts_changed(double scale = 1.0)
+    {
+        scale_ = scale;
+        ++revision_;
+    }
+
+    int asked = 0;
+
+private:
+    ApproxTextMeasurer approx_;
+    double scale_ = 1.0;
+    std::uint64_t revision_ = 0;
+};
+
+/// A song output and a second one of another size, each with a theme that
+/// fades its lyrics in.
+[[nodiscard]] std::vector<OutputConfig> two_song_outputs()
+{
+    std::vector<OutputConfig> outputs;
+    for (const auto& [name, width] : {std::pair{"Main", 1920}, std::pair{"Stage", 1280}}) {
+        OutputConfig oc;
+        oc.name = name;
+        oc.id = std::string("out-") + name;
+        oc.canvas_width = width;
+        oc.canvas_height = width * 9 / 16;
+        auto style = seventhslide::test::flat_style({{"font_size", 56}});
+        seventhslide::theme::set_context_transition(style, seventhslide::theme::ElementContext::Song,
+                                            {.type = seventhslide::model::TransitionType::Fade,
+                                             .duration_ms = 700});
+        oc.song_themes = {ThemeEntry{"t1", "T", style}};
+        oc.category_defaults = {{"song", {{"theme", "t1"}}}};
+        outputs.push_back(std::move(oc));
+    }
+    return outputs;
+}
+
+}  // namespace
+
+TEST_CASE("A stack's frames are built once for what they show, and again when that changes",
+          "[session][frames]")
+{
+    CountingMeasurer measurer;
+    Session session(measurer);
+    session.set_outputs(two_song_outputs());
+    Song song;
+    song.lyrics = "---[Verse:1]---\nOne line of words\n[---][---]\nTwo\n[---][---]\nThree\n";
+    song.verse_order = "v1";
+    session.play_song(song);
+    auto& stack = session.focused_stack().program;
+
+    const auto first = session.scene_frames();
+    REQUIRE(first.size() == 2);
+    CHECK(first[0].canvas_width == 1920);
+    CHECK(first[1].canvas_width == 1280);
+    // Asked again with nothing changed: nothing is laid out again.
+    measurer.asked = 0;
+    CHECK(session.scene_frames() == first);
+    CHECK(session.scene_frame("out-Stage") == first[1]);
+    CHECK(measurer.asked == 0);
+    // How the change comes in is read without laying anything out.
+    CHECK(session.transition_ms_on(stack.id) == 700);
+    CHECK(session.content_change_ms_by_output(stack.id).at("out-Main") == 700);
+    CHECK(measurer.asked == 0);
+    // Fonts that measure otherwise lay the words out otherwise, and back.
+    measurer.fonts_changed(12.0);
+    CHECK(session.scene_frames() != first);
+    measurer.fonts_changed(1.0);
+    CHECK(session.scene_frames() == first);
+
+    // Each change is built afresh: what the frames are once a font change
+    // makes every frame be built again.
+    const auto fresh = [&] {
+        measurer.fonts_changed();
+        measurer.asked = 0;
+        auto frames = session.scene_frames();
+        CHECK(measurer.asked > 0);
+        return frames;
+    };
+    REQUIRE(stack.next_slide());
+    const auto second = session.scene_frames();
+    CHECK(second != first);
+    CHECK(second == fresh());
+    // One output asked for alone, then all of them: the same frames.
+    REQUIRE(stack.next_slide());
+    const auto stage = session.scene_frame("out-Stage");
+    REQUIRE(stage);
+    const auto third = session.scene_frames();
+    CHECK(third[1] == *stage);
+    CHECK(third == fresh());
+    // What the extras say (the song's tokens) changes the frames too.
+    auto extras = stack.scene_extras();
+    extras.copyright_vars["song-title"] = "Another title";
+    stack.set_scene_extras(extras);
+    const auto retitled = session.scene_frames();
+    CHECK(retitled == fresh());
+    // A rebuild (outputs changed) lays out again.
+    auto outputs = two_song_outputs();
+    outputs.pop_back();
+    session.set_outputs(outputs);
+    measurer.asked = 0;
+    const auto alone = session.scene_frames();
+    CHECK(alone.size() == 1);
+    CHECK(measurer.asked > 0);
+}
+
+TEST_CASE("An image folder's place and a video's clock reach the frames at once",
+          "[session][frames]")
+{
+    CountingMeasurer measurer;
+    Session session(measurer);
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    seventhslide::test::set_look(oc, {{"image_enabled", true}, {"video_enabled", true}});
+    session.set_outputs({oc});
+
+    session.play_media({ContentKind::ImageFolder,
+                        {{"folder_id", 1},
+                         {"folder_name", "Slides"},
+                         {"images", nlohmann::json::array({"a.png", "b.png"})}}});
+    auto& stack = session.focused_stack().program;
+    REQUIRE(session.scene_frames().at(0).image->url == "/static/images/a.png");
+    // The place moves without a build: the frame follows it.
+    REQUIRE(stack.set_image_index(1));
+    CHECK(session.scene_frames().at(0).image->url == "/static/images/b.png");
+
+    session.play_media(
+        {ContentKind::Video, {{"filename", "clip.mp4"}, {"title", "Clip"}, {"autoplay", true}}});
+    REQUIRE(session.scene_frames().at(0).video->autoplay);
+    REQUIRE(session.focused_stack().program.media_pause());
+    CHECK_FALSE(session.scene_frames().at(0).video->autoplay);
+    REQUIRE(session.focused_stack().program.media_seek(5.0));
+    CHECK(session.scene_frames().at(0).video->position_sec == Catch::Approx(5.0));
 }

@@ -61,6 +61,36 @@ namespace {
 
 } // namespace
 
+scene::SceneFrameRequest frame_request(const build::OutputRuntime& rt,
+                                       const std::vector<model::OutputConfig>& outputs,
+                                       const PlayerController& player,
+                                       const scene::SceneExtras& extras,
+                                       scene::SceneMode mode,
+                                       layout::ITextMeasurer* measurer)
+{
+    int canvas_w = geom::k_reference_canvas.width;
+    int canvas_h = geom::k_reference_canvas.height;
+    if (const auto* oc = model::find_output_by_id(outputs, rt.output_id)) {
+        canvas_w = oc->canvas_width;
+        canvas_h = oc->canvas_height;
+    }
+    const auto* nav = player.find_output(rt.output_id);
+    return {
+        .runtime = rt,
+        .mode = mode,
+        .canvas_width = canvas_w,
+        .canvas_height = canvas_h,
+        .slide_index = nav != nullptr ? nav->index : rt.index,
+        .extras = extras,
+        .measurer = measurer,
+        .line_index = player.line_cursor(),
+        .step = nav != nullptr ? nav->step : 0,
+        .animate_step = nav == nullptr || nav->animate,
+        .within_slide = nav != nullptr && nav->within,
+        .transition = nav != nullptr ? nav->transition : std::nullopt,
+    };
+}
+
 bool StackRuntime::occupied() const noexcept
 {
     return scene_mode_for_frames() != scene::SceneMode::Empty;
@@ -737,8 +767,65 @@ std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContex
     if (!has_build_) {
         return {};
     }
-    return build_scene_frames(last_build_, ctx.outputs, player_, frame_extras(),
-                                     scene_mode_for_frames(), &ctx.measurer, only_output_id);
+    auto extras = frame_extras();
+    const auto mode = scene_mode_for_frames();
+    auto& cache = frame_cache_;
+    const auto revision = ctx.measurer.revision();
+    if (cache.build_id != build_id_ || cache.measurer != &ctx.measurer
+        || cache.measurer_revision != revision || cache.mode != mode || cache.extras != extras) {
+        cache.entries.clear();
+        cache.build_id = build_id_;
+        cache.measurer = &ctx.measurer;
+        cache.measurer_revision = revision;
+        cache.mode = mode;
+        cache.extras = std::move(extras);
+    }
+    std::vector<scene::SceneFrame> frames;
+    frames.reserve(last_build_.outputs.size());
+    for (const auto& rt : last_build_.outputs) {
+        if (!only_output_id.empty() && rt.output_id != only_output_id) {
+            continue;
+        }
+        const auto req = frame_request(rt, ctx.outputs, player_, cache.extras, mode, &ctx.measurer);
+        const auto it = cache.entries.find(rt.output_id);
+        if (it != cache.entries.end() && it->second.canvas_width == req.canvas_width
+            && it->second.canvas_height == req.canvas_height
+            && it->second.slide_index == req.slide_index
+            && it->second.line_index == req.line_index && it->second.step == req.step
+            && it->second.animate_step == req.animate_step
+            && it->second.within_slide == req.within_slide
+            && it->second.transition == req.transition) {
+            frames.push_back(it->second.frame);
+            continue;
+        }
+        FrameCache::Entry entry{.canvas_width = req.canvas_width,
+                                .canvas_height = req.canvas_height,
+                                .slide_index = req.slide_index,
+                                .line_index = req.line_index,
+                                .step = req.step,
+                                .animate_step = req.animate_step,
+                                .within_slide = req.within_slide,
+                                .transition = req.transition,
+                                .frame = scene::build_scene_frame(req)};
+        frames.push_back(entry.frame);
+        cache.entries.insert_or_assign(rt.output_id, std::move(entry));
+    }
+    return frames;
+}
+
+std::vector<OutputChange> StackRuntime::change_timing(const StackBuildContext& ctx) const
+{
+    std::vector<OutputChange> out;
+    if (!has_build_) {
+        return out;
+    }
+    out.reserve(last_build_.outputs.size());
+    const auto mode = scene_mode_for_frames();
+    for (const auto& rt : last_build_.outputs) {
+        out.push_back({rt.output_id,
+                       scene::frame_timing(frame_request(rt, ctx.outputs, player_, {}, mode, nullptr))});
+    }
+    return out;
 }
 
 std::optional<scene::SceneFrame> StackRuntime::scene_frame_at(const StackBuildContext& ctx,
@@ -814,27 +901,8 @@ std::vector<scene::SceneFrame> build_scene_frames(
         if (!only_output_id.empty() && rt.output_id != only_output_id) {
             continue;
         }
-        int canvas_w = geom::k_reference_canvas.width;
-        int canvas_h = geom::k_reference_canvas.height;
-        if (const auto* oc = model::find_output_by_id(outputs, rt.output_id)) {
-            canvas_w = oc->canvas_width;
-            canvas_h = oc->canvas_height;
-        }
-        const auto* nav = player.find_output(rt.output_id);
-        frames.push_back(scene::build_scene_frame({
-            .runtime = rt,
-            .mode = mode,
-            .canvas_width = canvas_w,
-            .canvas_height = canvas_h,
-            .slide_index = nav != nullptr ? nav->index : rt.index,
-            .extras = extras,
-            .measurer = measurer,
-            .line_index = player.line_cursor(),
-            .step = nav != nullptr ? nav->step : 0,
-            .animate_step = nav == nullptr || nav->animate,
-            .within_slide = nav != nullptr && nav->within,
-            .transition = nav != nullptr ? nav->transition : std::nullopt,
-        }));
+        frames.push_back(
+            scene::build_scene_frame(frame_request(rt, outputs, player, extras, mode, measurer)));
     }
     return frames;
 }

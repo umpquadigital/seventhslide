@@ -206,6 +206,12 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
            ms_per_call(50, [&] { REQUIRE(session.scene_frames().size() == 3); }));
     report("scene_frame(\"Main\")",
            ms_per_call(50, [&] { REQUIRE(session.scene_frame("out-Main").has_value()); }));
+    report_us("transition_ms_on", ms_per_call(200, [&] {
+                  (void)session.transition_ms_on(main_stack);
+              }));
+    report_us("content_change_ms_by_output", ms_per_call(200, [&] {
+                  (void)session.content_change_ms_by_output(main_stack);
+              }));
     report("next_slide + scene_frames()", ms_per_call(40, [&] {
                if (!session.focused_stack().program.next_slide()) {
                    (void)session.focused_stack().program.jump_to_line(0);

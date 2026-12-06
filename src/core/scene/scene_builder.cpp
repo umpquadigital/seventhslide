@@ -451,18 +451,31 @@ namespace {
     return obj.video.start == canvas::VideoStart::OnShow || plan.playing_after.contains(id);
 }
 
-/// A slide's objects at build step ``step``: those shown once it has played,
-/// and with ``animate`` those it plays too, each with its build, starting
-/// ``after_ms`` into the change (once the slide is in). ``builds_end_ms`` is
-/// when the last is done; 0 when nothing plays.
-[[nodiscard]] std::vector<SceneObject> objects_at(const build::OutputRuntime& rt,
-                                                  int slide_index,
-                                                  int step,
-                                                  bool animate,
-                                                  int after_ms,
-                                                  int& builds_end_ms)
+/// Image, video, a web page and a live source own the canvas.
+[[nodiscard]] bool owns_canvas(SceneMode mode) noexcept
 {
-    builds_end_ms = 0;
+    return mode == SceneMode::Image || mode == SceneMode::Video || mode == SceneMode::Web
+           || mode == SceneMode::Live;
+}
+
+/// How far into the change a frame's builds start: once the slide's own
+/// transition (``content``) is in, unless the step stays on the slide.
+[[nodiscard]] int builds_after_ms(const SceneFrameRequest& req, const model::Transition& content)
+{
+    return !req.within_slide && content.plays() ? content.duration_ms : 0;
+}
+
+/// Slide ``slide_index``'s plan at build step ``step``, and whether its
+/// builds play (``animate``, unless the step is past the slide's last); null
+/// for a slide ``rt`` has not compiled.
+struct StepAt {
+    const freeform::CompiledSlide* slide = nullptr;
+    const freeform::StepPlan* plan = nullptr;
+    bool animate = false;
+};
+
+[[nodiscard]] StepAt step_at(const build::OutputRuntime& rt, int slide_index, int step, bool animate)
+{
     if (slide_index < 0 || slide_index >= static_cast<int>(rt.compiled_slides.size())) {
         return {};
     }
@@ -474,14 +487,58 @@ namespace {
         step = last;
         animate = false;
     }
-    const auto& plan = slide.steps[static_cast<std::size_t>(std::max(0, step))];
+    return {&slide, &slide.steps[static_cast<std::size_t>(std::max(0, step))], animate};
+}
+
+/// When the last of the builds a slide's objects play at ``step`` is done,
+/// starting ``after_ms`` into the change; 0 when nothing plays.
+[[nodiscard]] int builds_end_at(const build::OutputRuntime& rt,
+                                int slide_index,
+                                int step,
+                                bool animate,
+                                int after_ms)
+{
+    const auto at = step_at(rt, slide_index, step, animate);
+    int end_ms = 0;
+    if (at.slide == nullptr || !at.animate) {
+        return end_ms;
+    }
+    for (const auto& obj : at.slide->objects) {
+        if (obj.indicator) {
+            continue;
+        }
+        for (const auto& play : at.plan->plays) {
+            if (play.object_id == obj.id) {
+                end_ms = std::max(end_ms, freeform::later_ms(after_ms, play.end_ms()));
+            }
+        }
+    }
+    return end_ms;
+}
+
+/// A slide's objects at build step ``step``: those shown once it has played,
+/// and with ``animate`` those it plays too, each with its build, starting
+/// ``after_ms`` into the change (once the slide is in). When the last build is
+/// done is ``builds_end_at``'s.
+[[nodiscard]] std::vector<SceneObject> objects_at(const build::OutputRuntime& rt,
+                                                  int slide_index,
+                                                  int step,
+                                                  bool animate,
+                                                  int after_ms)
+{
+    const auto at = step_at(rt, slide_index, step, animate);
+    if (at.slide == nullptr) {
+        return {};
+    }
+    const auto& slide = *at.slide;
+    const auto& plan = *at.plan;
     std::vector<SceneObject> out;
     for (const auto& obj : slide.objects) {
         if (obj.indicator) {
             continue;  // joins the stack with its words (append_resolved_indicators)
         }
         std::vector<SceneBuild> builds;
-        if (animate) {
+        if (at.animate) {
             for (const auto& play : plan.plays) {
                 if (play.object_id != obj.id) {
                     continue;
@@ -490,8 +547,6 @@ namespace {
                                   .direction = play.animation.direction,
                                   .start_ms = freeform::later_ms(after_ms, play.start_ms),
                                   .duration_ms = play.animation.duration_ms});
-                builds_end_ms =
-                    std::max(builds_end_ms, freeform::later_ms(after_ms, play.end_ms()));
             }
         }
         if (!plan.shown_after.contains(obj.id) && builds.empty()) {
@@ -916,6 +971,49 @@ std::vector<SceneObjectVideo> object_videos_at(const build::OutputRuntime& rt, i
     return out;
 }
 
+FrameTiming frame_timing(const SceneFrameRequest& req)
+{
+    const auto& rt = req.runtime;
+    const int slide_index = req.slide_index >= 0 ? req.slide_index : rt.index;
+    const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
+    FrameTiming timing;
+    // Each content type changes by its own context's transition; an
+    // empty output (cleared) cuts.
+    if (const auto ctx = content_context_of(req.mode)) {
+        timing.content = theme.behavior.transition(*ctx);
+    }
+    timing.background =
+        model::transition_from_fade(theme.background.enable_fade, theme.background.fade_duration);
+    // A Freeform slide carries its own transitions, nothing of a theme's:
+    // a background transition it leaves unset is a cut.
+    const bool freeform_slide = slide_index >= 0
+        && slide_index < static_cast<int>(rt.compiled_slides.size());
+    if (freeform_slide) {
+        const auto& cs = rt.compiled_slides[static_cast<std::size_t>(slide_index)];
+        timing.content = cs.transition;
+        timing.background = cs.background_transition.value_or(model::Transition{});
+    }
+    // The black that media shows is part of what it shows, so it comes and
+    // goes with it: media takes no background theme to fade it any other way.
+    if (owns_canvas(req.mode)) {
+        timing.background = timing.content;
+    }
+    // A slide's builds: a step within the slide plays only its builds;
+    // coming in, the slide's transition plays first, then what it comes in
+    // with.
+    if (freeform_slide && req.within_slide) {
+        timing.content = {};
+        timing.background = {};
+    }
+    if (req.transition) {
+        timing.content = *req.transition;
+        timing.background = *req.transition;
+    }
+    timing.builds_end_ms = builds_end_at(rt, slide_index, req.step, req.animate_step,
+                                         builds_after_ms(req, timing.content));
+    return timing;
+}
+
 SceneFrame build_scene_frame(const SceneFrameRequest& req)
 {
     const auto& rt = req.runtime;
@@ -933,32 +1031,18 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
 
     const theme::ResolvedTheme& theme = rt.theme_for_slide(slide_index);
     frame.background = background_of(theme, bg_at(rt, slide_index));
-    // Each content type changes by its own context's transition; an
-    // empty output (cleared) cuts.
-    if (const auto ctx = content_context_of(req.mode)) {
-        frame.content_transition = theme.behavior.transition(*ctx);
-    }
-    frame.background_transition =
-        model::transition_from_fade(theme.background.enable_fade, theme.background.fade_duration);
-    // A Freeform slide carries its own transitions, nothing of a theme's:
-    // a background transition it leaves unset is a cut.
-    if (slide_index >= 0 && slide_index < static_cast<int>(rt.compiled_slides.size())) {
-        const auto& cs = rt.compiled_slides[static_cast<std::size_t>(slide_index)];
-        frame.content_transition = cs.transition;
-        frame.background_transition = cs.background_transition.value_or(model::Transition{});
-    }
+    const auto timing = frame_timing(req);
+    frame.content_transition = timing.content;
+    frame.background_transition = timing.background;
+    frame.builds_end_ms = timing.builds_end_ms;
 
     // Image, video and a web page own the canvas: the background is plain
     // black, so letterboxing never reveals a theme background behind them.
-    // The black is part of what they show, so it comes and goes with them:
-    // media takes no background theme to fade it any other way.
-    if (req.mode == SceneMode::Image || req.mode == SceneMode::Video
-        || req.mode == SceneMode::Web || req.mode == SceneMode::Live) {
+    if (owns_canvas(req.mode)) {
         frame.background.type = layout::BackgroundType::Color;
         frame.background.color = "#000000";
         frame.background.image.clear();
         frame.background.video.clear();
-        frame.background_transition = frame.content_transition;
     }
     // Audio paints nothing, background included, so the stacks behind it show.
     if (req.mode == SceneMode::Audio) {
@@ -985,24 +1069,8 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     frame.live = req.extras.live;
     place_frame_media(frame, theme);
     frame.overlay = overlay_at(rt, slide_index);
-    // A slide's builds: a step within the slide plays only its
-    // builds; coming in, the slide's transition plays first, then what it
-    // comes in with.
-    const bool freeform_slide = slide_index >= 0
-        && slide_index < static_cast<int>(rt.compiled_slides.size());
-    if (freeform_slide && req.within_slide) {
-        frame.content_transition = {};
-        frame.background_transition = {};
-    }
-    if (req.transition) {
-        frame.content_transition = *req.transition;
-        frame.background_transition = *req.transition;
-    }
-    const int after_ms = !req.within_slide && frame.content_transition.plays()
-                             ? frame.content_transition.duration_ms
-                             : 0;
-    frame.objects = objects_at(rt, slide_index, req.step, req.animate_step, after_ms,
-                               frame.builds_end_ms);
+    frame.objects = objects_at(rt, slide_index, req.step, req.animate_step,
+                               builds_after_ms(req, timing.content));
 
     std::optional<theme::ElementContext> element_ctx;
     std::vector<IndicatorItem> indicator_items;

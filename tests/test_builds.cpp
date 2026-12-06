@@ -5,6 +5,7 @@
 #include "test_qt_app.hpp"
 
 #include <seventhslide/freeform/builds.hpp>
+#include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
@@ -14,7 +15,10 @@
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/session/player_controller.hpp>
+#include <seventhslide/scene/scene_builder.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/session/stack_runtime.hpp>
+#include <seventhslide/theme/theme_resolver.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -24,6 +28,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -303,6 +308,118 @@ TEST_CASE("A blank goes and comes by the slide's transition, its builds as built
     session.set_global_blank(false);
     CHECK(frame_on("out-main").builds_end_ms == 0);
     CHECK(frame_on("out-stage").builds_end_ms == 0);
+}
+
+TEST_CASE("How a frame comes in is what its frame says, read without building it",
+          "[builds][session]")
+{
+    using seventhslide::model::Transition;
+    using seventhslide::model::TransitionType;
+    using seventhslide::scene::SceneMode;
+    seventhslide::layout::ApproxTextMeasurer measurer;
+    seventhslide::session::Session session(measurer);
+    seventhslide::model::OutputConfig main;
+    main.name = "Main";
+    main.id = "out-main";
+    session.set_outputs({main});
+    auto doc = deck();
+    REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
+    doc.decks[0].slides[0].transition = Transition{.type = TransitionType::Fade, .duration_ms = 500};
+    doc.decks[0].slides[1].background_transition =
+        Transition{.type = TransitionType::Wipe, .duration_ms = 300};
+    seventhslide::session::LiveFreeformContent live;
+    live.document = doc;
+    session.play_freeform(std::move(live));
+    const auto& stack = session.focused_stack().program;
+    REQUIRE(stack.last_build().outputs.size() == 1);
+    const auto& rt = stack.last_build().outputs.front();
+
+    const std::optional<Transition> takes[] = {
+        std::nullopt, Transition{.type = TransitionType::FadeThroughBlack, .duration_ms = 1234}};
+    int asked = 0;
+    for (const auto mode : {SceneMode::Freeform, SceneMode::Image, SceneMode::Video,
+                            SceneMode::Empty, SceneMode::Audio}) {
+        for (const int slide : {-1, 0, 1, 7}) {
+            for (const int step : {0, 1, 2, 9}) {
+                for (const bool animate : {true, false}) {
+                    for (const bool within : {false, true}) {
+                        for (const auto& take : takes) {
+                            auto req = seventhslide::session::frame_request(
+                                rt, session.outputs_on(), stack.player(), {}, mode, &measurer);
+                            req.slide_index = slide;
+                            req.step = step;
+                            req.animate_step = animate;
+                            req.within_slide = within;
+                            req.transition = take;
+                            const auto frame = seventhslide::scene::build_scene_frame(req);
+                            const auto timing = seventhslide::scene::frame_timing(req);
+                            CHECK(timing.content == frame.content_transition);
+                            CHECK(timing.background == frame.background_transition);
+                            CHECK(timing.builds_end_ms == frame.builds_end_ms);
+                            ++asked;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CHECK(asked == 640);
+
+    // A play aimed at an indicator, or at no object of the slide, ends
+    // nothing.
+    auto odd = rt;
+    auto& first_slide = odd.compiled_slides.front();
+    seventhslide::freeform::CompiledObject marker;
+    marker.id = "marker";
+    marker.indicator = seventhslide::freeform::CompiledIndicator{};
+    first_slide.objects.push_back(marker);
+    for (auto& plan : first_slide.steps) {
+        for (const char* id : {"marker", "nowhere"}) {
+            seventhslide::freeform::TimedAnimation play;
+            play.object_id = id;
+            play.animation.duration_ms = 60000;
+            plan.plays.push_back(play);
+        }
+    }
+    for (int step = 0; step < static_cast<int>(first_slide.steps.size()); ++step) {
+        for (const bool within : {false, true}) {
+            const auto request = [&](const seventhslide::build::OutputRuntime& from) {
+                auto req = seventhslide::session::frame_request(
+                    from, session.outputs_on(), stack.player(), {}, SceneMode::Freeform, &measurer);
+                req.slide_index = 0;
+                req.step = step;
+                req.animate_step = true;
+                req.within_slide = within;
+                return req;
+            };
+            const int plain = seventhslide::scene::frame_timing(request(rt)).builds_end_ms;
+            CHECK(plain < 60000);
+            CHECK(seventhslide::scene::frame_timing(request(odd)).builds_end_ms == plain);
+            CHECK(seventhslide::scene::build_scene_frame(request(odd)).builds_end_ms == plain);
+        }
+    }
+
+    // The stack's own, step by step, as the session reads it.
+    const auto check_stack = [&] {
+        const auto frames = stack.scene_frames(
+            {measurer, session.outputs_on(), {}, {}, seventhslide::theme::OutputThemeMap{}});
+        const auto timings = stack.change_timing(
+            {measurer, session.outputs_on(), {}, {}, seventhslide::theme::OutputThemeMap{}});
+        REQUIRE(frames.size() == timings.size());
+        for (std::size_t i = 0; i < frames.size(); ++i) {
+            CHECK(timings[i].output_id == frames[i].output_id);
+            CHECK(timings[i].timing.content == frames[i].content_transition);
+            CHECK(timings[i].timing.background == frames[i].background_transition);
+            CHECK(timings[i].timing.builds_end_ms == frames[i].builds_end_ms);
+        }
+    };
+    check_stack();
+    auto& live_stack = session.focused_stack().program;
+    while (live_stack.next_slide()) {
+        check_stack();
+    }
+    REQUIRE(live_stack.prev_slide());
+    check_stack();
 }
 
 TEST_CASE("Each output keeps the step on its own slide", "[builds][session]")

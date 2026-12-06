@@ -1370,14 +1370,14 @@ int Session::transition_ms_on(std::string_view stack_id) const
         return 0;
     }
     int longest = 0;
-    for (const auto& frame : stack->program.scene_frames(build_context())) {
-        if (frame.content_transition.plays()) {
-            longest = std::max(longest, frame.content_transition.duration_ms);
+    for (const auto& [output_id, timing] : stack->program.change_timing(build_context())) {
+        if (timing.content.plays()) {
+            longest = std::max(longest, timing.content.duration_ms);
         }
         // A step's builds play to their end too.
-        longest = std::max(longest, frame.builds_end_ms);
-        if (frame.background_transition.plays()) {
-            longest = std::max(longest, frame.background_transition.duration_ms);
+        longest = std::max(longest, timing.builds_end_ms);
+        if (timing.background.plays()) {
+            longest = std::max(longest, timing.background.duration_ms);
         }
     }
     return longest;
@@ -1390,9 +1390,8 @@ ByOutput<int> Session::content_change_ms_by_output(std::string_view stack_id) co
     if (stack == nullptr) {
         return out;
     }
-    for (const auto& frame : stack->program.scene_frames(build_context())) {
-        out[frame.output_id] =
-            frame.content_transition.plays() ? frame.content_transition.duration_ms : 0;
+    for (const auto& [output_id, timing] : stack->program.change_timing(build_context())) {
+        out[output_id] = timing.content.plays() ? timing.content.duration_ms : 0;
     }
     return out;
 }

@@ -149,6 +149,10 @@ public:
         const double size = style.size_px > 0.0 ? style.size_px : 1.0;
         return {size * 0.8, size * 0.2, size, size * 0.7};
     }
+
+    /// Changes whenever what it measures may (fonts let go or loaded again),
+    /// so text laid out with it before is laid out again.
+    [[nodiscard]] virtual std::uint64_t revision() const noexcept { return 0; }
 };
 
 /// Width at an average ``0.5 * size_px`` per character, plus tracking: the

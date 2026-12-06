@@ -290,6 +290,40 @@ TEST_CASE("A Preview's blank goes with what is cued", "[session][preview]")
     CHECK_FALSE(session.preview_is_blank(t.main_id));
 }
 
+TEST_CASE("A take's frames are those of what was taken, whatever was asked for before",
+          "[session][preview][frames]")
+{
+    // The same show twice: one asked for its frames at each move, one not.
+    const auto run = [](PreviewSession& t, bool ask) {
+        auto& session = t.session;
+        session.play_song(song("Opening", 3), t.main_id, Land::Live);
+        REQUIRE(t.program().next_slide());
+        if (ask) {
+            (void)session.scene_frames();
+        }
+        session.play_song(song("Be Thou My Vision", 3), t.main_id);
+        REQUIRE(t.preview().jump_to_line(2));
+        if (ask) {
+            (void)session.scene_frames();
+        }
+        REQUIRE(session.transition(t.main_id));
+    };
+    PreviewSession asked;
+    PreviewSession fresh;
+    run(asked, true);
+    run(fresh, false);
+    const auto taken = asked.session.scene_frames();
+    CHECK(taken == fresh.session.scene_frames());
+
+    // Back, and taken again: each side's frames as they were.
+    REQUIRE(asked.session.transition(asked.main_id));
+    REQUIRE(fresh.session.transition(fresh.main_id));
+    CHECK(asked.session.scene_frames() != taken);
+    CHECK(asked.session.scene_frames() == fresh.session.scene_frames());
+    REQUIRE(asked.session.transition(asked.main_id));
+    CHECK(asked.session.scene_frames() == taken);
+}
+
 TEST_CASE("A take comes in by the theme's transition or its own, until the next move",
           "[session][preview]")
 {

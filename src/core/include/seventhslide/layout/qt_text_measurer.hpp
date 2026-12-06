@@ -8,7 +8,9 @@
 #include "seventhslide/layout/qt_font_faces.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -43,8 +45,11 @@ public:
     [[nodiscard]] QtFontFaces& faces() noexcept { return faces_; }
     [[nodiscard]] const QtFontFaces& faces() const noexcept { return faces_; }
 
-    /// Drop cached application-font ids and measured widths.
+    /// Drop cached application-font ids and measured widths. A new
+    /// ``revision``.
     void clear_cache();
+
+    [[nodiscard]] std::uint64_t revision() const noexcept override { return revision_.load(); }
 
 private:
     /// Cleared wholesale when it grows past this; a service never approaches it.
@@ -54,6 +59,7 @@ private:
     mutable std::mutex width_mu_;
     std::unordered_map<std::string, double> widths_;
     std::unordered_map<std::string, FontMetrics> metrics_;
+    std::atomic<std::uint64_t> revision_{0};
 
     /// The Qt measurement itself (no cache).
     [[nodiscard]] double measured_width(std::string_view text, const FontStyle& style) const;

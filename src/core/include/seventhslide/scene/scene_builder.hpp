@@ -42,6 +42,8 @@ struct SceneExtras {
     std::optional<SceneVideoMedia> video;
     std::optional<SceneWebMedia> web;
     std::optional<SceneLiveMedia> live;
+
+    [[nodiscard]] bool operator==(const SceneExtras&) const = default;
 };
 
 /**
@@ -168,6 +170,19 @@ void place_frame_media(SceneFrame& frame, const theme::ResolvedTheme& theme);
 
 /// Build one paint frame (song / bible / freeform / empty / blank).
 [[nodiscard]] SceneFrame build_scene_frame(const SceneFrameRequest& req);
+
+/// How a frame comes in: its ``content_transition``,
+/// ``background_transition`` and ``builds_end_ms``.
+struct FrameTiming {
+    model::Transition content;
+    model::Transition background;
+    int builds_end_ms = 0;
+};
+
+/// What ``build_scene_frame(req)`` sets of how its frame comes in, without
+/// building the frame: no text is laid out, and ``req.extras`` and
+/// ``req.measurer`` are not read.
+[[nodiscard]] FrameTiming frame_timing(const SceneFrameRequest& req);
 
 /// A video object a slide shows (4.7's 6): what the app plays it by.
 struct SceneObjectVideo {

@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -117,6 +118,12 @@ struct MediaPlayback {
     [[nodiscard]] bool empty() const noexcept { return filename.empty(); }
 };
 
+/// How one output's frame of a stack comes in (``StackRuntime::change_timing``).
+struct OutputChange {
+    std::string output_id;
+    scene::FrameTiming timing;
+};
+
 struct StackBuildContext {
     layout::ITextMeasurer& measurer;
     /// The outputs on (``Session::outputs_on``): the only ones built.
@@ -125,6 +132,31 @@ struct StackBuildContext {
     const std::string& ccli_licence_number;
     /// The open service's theme picks (none when no service is open).
     const theme::OutputThemeMap& service_themes;
+};
+
+/// The frames ``scene_frames`` built, and what they were built from.
+/// One per runtime, used on the session's thread only.
+struct FrameCache {
+    /// What every output's frame is built from.
+    std::uint64_t build_id = 0;
+    const layout::ITextMeasurer* measurer = nullptr;
+    std::uint64_t measurer_revision = 0;
+    scene::SceneMode mode = scene::SceneMode::Empty;
+    scene::SceneExtras extras;
+    /// One output's frame, and its own inputs.
+    struct Entry {
+        int canvas_width = 0;
+        int canvas_height = 0;
+        int slide_index = 0;
+        int line_index = 0;
+        int step = 0;
+        bool animate_step = false;
+        bool within_slide = false;
+        std::optional<model::Transition> transition;
+        scene::SceneFrame frame;
+    };
+    /// By output id.
+    std::map<std::string, Entry, std::less<>> entries;
 };
 
 class StackRuntime {
@@ -138,8 +170,10 @@ public:
     }
     [[nodiscard]] model::ContentKind content_kind() const noexcept { return kind_; }
     [[nodiscard]] bool has_build() const noexcept { return has_build_; }
-    /// Changes whenever the built slides or their scene extras change. Unique
-    /// across stacks, so it can key cached renders of built slides.
+    /// Changes with every build, and with ``set_scene_extras``. Unique across
+    /// stacks, so it can key cached pictures of built slides. The scene
+    /// extras that playback, an image folder's place and a Bible's chrome
+    /// write do not change it.
     [[nodiscard]] std::uint64_t build_id() const noexcept { return build_id_; }
 
     [[nodiscard]] const PlayerController& player() const noexcept { return player_; }
@@ -254,10 +288,14 @@ public:
     [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     /// What this stack's content looks like on every output at the current
     /// line, or only on the output with id ``only_output_id`` when given.
-    /// Empty before the first build.
+    /// Empty before the first build. Each output's frame is built once for
+    /// what it is built from, and kept until that changes.
     [[nodiscard]] std::vector<scene::SceneFrame> scene_frames(
         const StackBuildContext& ctx,
         std::string_view only_output_id = {}) const;
+    /// How each output's frame of ``scene_frames`` comes in, without building
+    /// the frames. Empty before the first build.
+    [[nodiscard]] std::vector<OutputChange> change_timing(const StackBuildContext& ctx) const;
     /// The video objects its slides show now, on every output (4.7's 6), the
     /// same clip shown twice listed once. Empty before the first build.
     [[nodiscard]] std::vector<scene::SceneObjectVideo> object_videos() const;
@@ -321,6 +359,8 @@ private:
     /// Bumped by each build of new content (not a refresh of what is live).
     std::uint64_t content_run_ = 0;
     scene::SceneExtras scene_extras_;
+
+    mutable FrameCache frame_cache_;
 };
 
 /// A stack's two sides: what it shows live, and what is cued beside it.
@@ -367,6 +407,16 @@ struct Stack {
         return const_cast<StackRuntime*>(std::as_const(*this).side(side));
     }
 };
+
+/// What ``build_scene_frames`` asks ``scene::build_scene_frame`` for ``rt``:
+/// its output's canvas from ``outputs`` (fallback: the reference canvas) and
+/// the place ``player`` is at on it.
+[[nodiscard]] scene::SceneFrameRequest frame_request(const build::OutputRuntime& rt,
+                                                     const std::vector<model::OutputConfig>& outputs,
+                                                     const PlayerController& player,
+                                                     const scene::SceneExtras& extras,
+                                                     scene::SceneMode mode,
+                                                     layout::ITextMeasurer* measurer);
 
 /**
  * The content frame of every output in ``built`` (or only the output with id
