@@ -76,8 +76,9 @@ ALLOWED = {
     "test_video_player.cpp": (1, "four seconds of play, each call timed"),
     "test_video_with_sound.cpp": (6, "a second of play after each settling, over which the picture must "
                                      "stay in step with its sound"),
-    "test_webengine.cpp": (3, "what Chromium must not draw over the page, in the hidden tests CI's "
-                              "webengine job runs"),
+    "test_webengine.cpp": (4, "what Chromium must not draw over the page, and a page read on demand "
+                              "that must not be read meanwhile, in the hidden tests CI's webengine "
+                              "job runs"),
 }
 
 CALLS = re.compile(r"\b(qWait|qSleep|msleep|sleep_for|run_events_for)\s*\(")
