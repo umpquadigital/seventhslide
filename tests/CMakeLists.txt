@@ -333,6 +333,7 @@ seventhslide_add_tests(app APP
         test_media_convert.cpp
         test_media_import.cpp
         test_media_references.cpp
+        test_off_gui.cpp
         test_output_window_host.cpp
         test_platform_qml.cpp
         test_pointer_confinement.cpp

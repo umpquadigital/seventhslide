@@ -695,6 +695,21 @@ A signage machine updates itself, with nobody there (`machine::MachineUpdater`,
   program started itself would lose the service's compositor with it
   (`kept_running`).
 
+### Work off the window's thread
+
+The window's thread also draws the outputs, so nothing slow runs there: no
+file parsing, no device listing, no database write of more than a few rows.
+App code outside the sync does such work with `run_off_gui` (`off_gui.hpp`):
+the work runs on a pool of the controller's own, and its result, or what it
+threw, comes back on the window's thread, and only while the controller
+lives. An `OffGuiLatest` lets only the latest request of a kind be told. No
+other pairing of `QThreadPool` and `QMetaObject::invokeMethod` is added. The
+link has its own `run_off_thread`, on the sync's side.
+
+Work that must never run on the window's thread starts with
+`SEVENTHSLIDE_EXPECT_OFF_GUI`. Run there, it warns once, and in the tests it
+fails the test.
+
 ### Export and import
 
 Everything that leaves the library goes through `ExportController`

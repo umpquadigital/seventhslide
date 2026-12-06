@@ -18,6 +18,9 @@ namespace seventhslide::test {
 /// collecting garbage, in a program with the app (qt_app_look.cpp); nothing
 /// in one without it (qt_plain_look.cpp).
 void use_app_look();
+/// A program with the app: work marked never to run on the window's thread
+/// (off_gui.hpp) fails the test that runs it there. ``use_app_look`` does it.
+void fail_work_marked_off_gui();
 
 inline void ensure_qt_application()
 {

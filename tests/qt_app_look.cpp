@@ -1,15 +1,27 @@
 // The tests' application as the app has it: its own font and style, not the
 // system's, and its QML engine collecting garbage as the app's does
-// (test_qt_app.hpp).
+// (test_qt_app.hpp); and work marked never to run on the window's thread
+// failing the test that runs it there (off_gui.hpp).
 
+#include "off_gui.hpp"
 #include "qml_memory.hpp"
 #include "test_qt_app.hpp"
 #include "ui_font.hpp"
 
+#include <catch2/catch_test_macros.hpp>
+
 namespace seventhslide::test {
+
+void fail_work_marked_off_gui()
+{
+    // Marked work runs on the window's thread only when it is the test's.
+    app::set_off_gui_violation_handler(
+        [](const char* what) { FAIL_CHECK(what << " ran on the window's thread"); });
+}
 
 void use_app_look()
 {
+    fail_work_marked_off_gui();
     app::collect_qml_garbage_whole();
     QGuiApplication::setFont(app::operator_ui_font());
     app::use_operator_ui_style();
