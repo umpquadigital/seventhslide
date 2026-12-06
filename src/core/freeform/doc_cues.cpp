@@ -440,6 +440,30 @@ EditResult set_line_control(Document& doc, bool on, bool flatten, std::string_vi
     return EditResult::success();
 }
 
+namespace {
+
+/// The slide each cue is on in ``deck``, as many as there are cues: a map
+/// shorter than the cues puts the rest on the last slide.
+[[nodiscard]] std::vector<int> cue_slides(const Document& doc, const Deck& deck)
+{
+    const int cues = static_cast<int>(doc.cues.size());
+    std::vector<int> map = deck.line_to_slide;
+    if (static_cast<int>(map.size()) != cues) {
+        map.resize(static_cast<std::size_t>(std::max(0, cues)),
+                   std::max(0, deck.slide_count() - 1));
+    }
+    return map;
+}
+
+/// ``span`` widened to take cue ``c``.
+void take_cue(CueSpan& span, int c)
+{
+    span.first_cue = std::min(span.first_cue, c);
+    span.last_cue = std::max(span.last_cue, c);
+}
+
+} // namespace
+
 std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck)
 {
     std::vector<ListRow> rows;
@@ -449,17 +473,19 @@ std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck)
         }
         return rows;
     }
-    const int cues = static_cast<int>(doc.cues.size());
-    std::vector<int> map = deck.line_to_slide;
-    if (static_cast<int>(map.size()) != cues) {
-        map.resize(static_cast<std::size_t>(std::max(0, cues)),
-                   std::max(0, deck.slide_count() - 1));
+    const int slides = deck.slide_count();
+    const auto map = cue_slides(doc, deck);
+    // Each slide's cues in their order, then the slide.
+    std::vector<std::vector<int>> on_slide(static_cast<std::size_t>(std::max(0, slides)));
+    for (std::size_t c = 0; c < map.size(); ++c) {
+        if (map[c] >= 0 && map[c] < slides) {
+            on_slide[static_cast<std::size_t>(map[c])].push_back(static_cast<int>(c));
+        }
     }
-    for (int s = 0; s < deck.slide_count(); ++s) {
-        for (int c = 0; c < cues; ++c) {
-            if (map[static_cast<std::size_t>(c)] == s) {
-                rows.push_back(ListRow{ListRowKind::Cue, c, s});
-            }
+    rows.reserve(map.size() + on_slide.size());
+    for (int s = 0; s < slides; ++s) {
+        for (const int c : on_slide[static_cast<std::size_t>(s)]) {
+            rows.push_back(ListRow{ListRowKind::Cue, c, s});
         }
         rows.push_back(ListRow{ListRowKind::Slide, -1, s});
     }
@@ -468,33 +494,61 @@ std::vector<ListRow> deck_list_rows(const Document& doc, const Deck& deck)
 
 std::vector<CueSpan> deck_spans(const Document& doc, const Deck& deck)
 {
-    std::vector<CueSpan> spans;
     const int slides = deck.slide_count();
     const int cues = static_cast<int>(doc.cues.size());
-    std::vector<int> map = deck.line_to_slide;
-    if (doc.line_control && static_cast<int>(map.size()) != cues) {
-        map.resize(static_cast<std::size_t>(std::max(0, cues)),
-                   std::max(0, slides - 1));
-    }
+    std::vector<CueSpan> spans;
+    spans.reserve(static_cast<std::size_t>(std::max(0, slides)));
     for (int s = 0; s < slides; ++s) {
         CueSpan span;
         span.slide_index = s;
         span.first_cue = cues;
         span.last_cue = -1;
-        if (doc.line_control) {
-            for (int c = 0; c < cues; ++c) {
-                if (map[static_cast<std::size_t>(c)] == s) {
-                    span.first_cue = std::min(span.first_cue, c);
-                    span.last_cue = std::max(span.last_cue, c);
-                }
-            }
-        } else if (s < cues) {
+        if (!doc.line_control && s < cues) {
             span.first_cue = s;
             span.last_cue = s;
         }
         spans.push_back(span);
     }
+    if (!doc.line_control) {
+        return spans;
+    }
+    const auto map = cue_slides(doc, deck);
+    for (std::size_t c = 0; c < map.size(); ++c) {
+        if (map[c] >= 0 && map[c] < slides) {
+            take_cue(spans[static_cast<std::size_t>(map[c])], static_cast<int>(c));
+        }
+    }
     return spans;
+}
+
+std::optional<CueSpan> span_of(const Document& doc, const Deck& deck, int slide_index)
+{
+    if (slide_index < 0 || slide_index >= deck.slide_count()) {
+        return std::nullopt;
+    }
+    const int cues = static_cast<int>(doc.cues.size());
+    CueSpan span;
+    span.slide_index = slide_index;
+    span.first_cue = cues;
+    span.last_cue = -1;
+    if (!doc.line_control) {
+        if (slide_index < cues) {
+            span.first_cue = slide_index;
+            span.last_cue = slide_index;
+        }
+        return span;
+    }
+    const auto& map = deck.line_to_slide;
+    const int last_slide = std::max(0, deck.slide_count() - 1);
+    for (int c = 0; c < cues; ++c) {
+        // A map shorter than the cues puts the rest on the last slide.
+        const int s = c < static_cast<int>(map.size()) ? map[static_cast<std::size_t>(c)]
+                                                       : last_slide;
+        if (s == slide_index) {
+            take_cue(span, c);
+        }
+    }
+    return span;
 }
 
 } // namespace seventhslide::freeform

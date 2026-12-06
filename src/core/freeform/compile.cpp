@@ -106,14 +106,9 @@ void apply_upcoming_style(model::RichLine& line, const Object& obj)
 
 [[nodiscard]] CueSpan span_for_slide(const Document& doc, const Deck& deck, int slide_index)
 {
-    for (const auto& span : deck_spans(doc, deck)) {
-        if (span.slide_index == slide_index) {
-            return span;
-        }
-    }
     CueSpan empty;
     empty.slide_index = slide_index;
-    return empty;
+    return span_of(doc, deck, slide_index).value_or(empty);
 }
 
 /// A linked box's lines for ``cue``: the box's overlay of it, or the cue as it

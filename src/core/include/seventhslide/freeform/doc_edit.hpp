@@ -126,7 +126,12 @@ struct CueSpan {
     int last_cue = -1; // inclusive; empty span when last < first
 };
 
+/// Every slide's span of ``deck``, in slide order.
 [[nodiscard]] std::vector<CueSpan> deck_spans(const Document& doc, const Deck& deck);
+/// Slide ``slide_index``'s span, as ``deck_spans`` has it; none for a slide
+/// the deck does not have.
+[[nodiscard]] std::optional<CueSpan> span_of(const Document& doc, const Deck& deck,
+                                             int slide_index);
 
 /// How a shown ``chapter:verse`` looks until a box restyles it: smaller, and
 /// raised like a Bible theme's verse numbers.

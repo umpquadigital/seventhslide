@@ -326,10 +326,9 @@ std::string linked_snapshot_markup(const Document& doc, const Deck& deck, int sl
     if (!doc.line_control || slide_index < 0 || slide_index >= deck.slide_count()) {
         return {};
     }
-    for (const auto& span : deck_spans(doc, deck)) {
-        if (span.slide_index != slide_index || span.last_cue < span.first_cue) {
-            continue;
-        }
+    if (const auto found = span_of(doc, deck, slide_index);
+        found && found->last_cue >= found->first_cue) {
+        const auto& span = *found;
         std::string out;
         bool spaced = false;  // a space before a cue the text has no line for is still owed
         const int n = static_cast<int>(doc.cues.size());
@@ -393,19 +392,11 @@ EditResult split_linked_overlays(const Document& doc, const Deck& deck, int slid
     if (!doc.line_control) {
         return EditResult::fail("line control is off");
     }
-    CueSpan span;
-    span.slide_index = slide_index;
-    bool found = false;
-    for (const auto& s : deck_spans(doc, deck)) {
-        if (s.slide_index == slide_index) {
-            span = s;
-            found = true;
-            break;
-        }
-    }
-    if (!found || span.last_cue < span.first_cue) {
+    const auto found = span_of(doc, deck, slide_index);
+    if (!found || found->last_cue < found->first_cue) {
         return EditResult::fail("empty cue span");
     }
+    const CueSpan span = *found;
     const std::string plain = markup_plain_joined(display_markup);
     std::size_t i = 0;
     const int n = static_cast<int>(doc.cues.size());
@@ -506,12 +497,9 @@ EditResult owned_linked_markup(const Document& doc, const Deck& deck, int slide_
     if (upcoming <= 0) {
         return EditResult::success();
     }
-    const auto spans = deck_spans(doc, deck);
-    const auto span = std::find_if(spans.begin(), spans.end(), [&](const CueSpan& s) {
-        return s.slide_index == slide_index;
-    });
+    const auto span = span_of(doc, deck, slide_index);
     const int n = static_cast<int>(doc.cues.size());
-    if (span == spans.end() || span->last_cue < span->first_cue) {
+    if (!span || span->last_cue < span->first_cue) {
         return EditResult::fail("empty cue span");
     }
     // The characters the slide's own cues take, then the follow cues', with the
@@ -573,6 +561,11 @@ namespace {
 void carry_overlay(const Deck& deck, Object& obj, const Cue& before, const Cue& after,
                    const std::optional<parse::VerseRef>& old_ref, std::string_view old_display)
 {
+    // A box with neither an overlay of the cue nor its kept look has nothing
+    // to carry.
+    if (!obj.cue_overlays.contains(before.id) && !obj.cue_ref_looks.contains(before.id)) {
+        return;
+    }
     const auto new_ref = shown_ref(deck, after);
     const std::string new_display = cue_display_markup(deck, after);
     auto it = obj.cue_overlays.find(before.id);

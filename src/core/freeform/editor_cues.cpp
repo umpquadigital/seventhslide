@@ -48,11 +48,8 @@ EditResult Editor::set_linked_edit(std::string markup, int upcoming,
         return split;
     }
     int first_cue = -1;
-    for (const auto& span : deck_spans(doc_, *deck)) {
-        if (span.slide_index == slide_index_) {
-            first_cue = std::max(0, span.first_cue);
-            break;
-        }
+    if (const auto span = span_of(doc_, *deck, slide_index_)) {
+        first_cue = std::max(0, span->first_cue);
     }
     // What the cues' texts become; a cue whose chords did not change keeps
     // its text as it is.

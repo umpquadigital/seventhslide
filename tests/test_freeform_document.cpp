@@ -1533,3 +1533,83 @@ TEST_CASE("a cue's Bible verse survives JSON, and one out of range is dropped", 
     REQUIRE(seventhslide::freeform::cue_label_code(song) == "c1");
     REQUIRE(seventhslide::freeform::cue_label_code(cue) == "119:176");
 }
+
+TEST_CASE("Each slide's cues are found in one pass, whatever the cue map holds",
+          "[freeform][cues]")
+{
+    using seventhslide::freeform::CueSpan;
+    using seventhslide::freeform::ListRow;
+    // What a slide's span and the list's rows are, read slide by slide.
+    const auto spans_by_slide = [](const Document& doc, const auto& deck) {
+        const int slides = deck.slide_count();
+        const int cues = static_cast<int>(doc.cues.size());
+        std::vector<int> map = deck.line_to_slide;
+        map.resize(static_cast<std::size_t>(cues), std::max(0, slides - 1));
+        std::vector<CueSpan> out;
+        for (int s = 0; s < slides; ++s) {
+            CueSpan span{s, cues, -1};
+            for (int c = 0; c < cues; ++c) {
+                if (doc.line_control ? map[static_cast<std::size_t>(c)] == s : c == s) {
+                    span.first_cue = std::min(span.first_cue, c);
+                    span.last_cue = std::max(span.last_cue, c);
+                }
+            }
+            out.push_back(span);
+        }
+        return out;
+    };
+    const auto rows_by_slide = [](const Document& doc, const auto& deck) {
+        const int cues = static_cast<int>(doc.cues.size());
+        std::vector<int> map = deck.line_to_slide;
+        map.resize(static_cast<std::size_t>(cues), std::max(0, deck.slide_count() - 1));
+        std::vector<ListRow> out;
+        for (int s = 0; s < deck.slide_count(); ++s) {
+            for (int c = 0; doc.line_control && c < cues; ++c) {
+                if (map[static_cast<std::size_t>(c)] == s) {
+                    out.push_back({ListRowKind::Cue, c, s});
+                }
+            }
+            out.push_back({ListRowKind::Slide, -1, s});
+        }
+        return out;
+    };
+    const auto same_spans = [](const std::vector<CueSpan>& a, const std::vector<CueSpan>& b) {
+        return std::ranges::equal(a, b, [](const CueSpan& x, const CueSpan& y) {
+            return x.slide_index == y.slide_index && x.first_cue == y.first_cue
+                   && x.last_cue == y.last_cue;
+        });
+    };
+    const auto same_rows = [](const std::vector<ListRow>& a, const std::vector<ListRow>& b) {
+        return std::ranges::equal(a, b, [](const ListRow& x, const ListRow& y) {
+            return x.kind == y.kind && x.cue_index == y.cue_index && x.slide_index == y.slide_index;
+        });
+    };
+
+    auto doc = seventhslide::freeform::make_document("Spans", {"out-main"});
+    auto& deck = doc.decks[0];
+    deck.slides.resize(4);
+    doc.cues.resize(6);
+    const std::vector<std::vector<int>> maps = {
+        {0, 0, 1, 2, 2, 3},   // in order
+        {0, 2, 1, 1, 3, 0},   // out of order
+        {0, 1},               // shorter than the cues: the rest on the last slide
+        {0, 9, -1, 1, 1, 2},  // slides the deck does not have
+        {},
+    };
+    for (const bool line_control : {true, false}) {
+        doc.line_control = line_control;
+        for (const auto& map : maps) {
+            deck.line_to_slide = map;
+            const auto spans = seventhslide::freeform::deck_spans(doc, deck);
+            CHECK(same_spans(spans, spans_by_slide(doc, deck)));
+            CHECK(same_rows(deck_list_rows(doc, deck), rows_by_slide(doc, deck)));
+            for (int s = 0; s < deck.slide_count(); ++s) {
+                const auto one = seventhslide::freeform::span_of(doc, deck, s);
+                REQUIRE(one);
+                CHECK(same_spans({*one}, {spans[static_cast<std::size_t>(s)]}));
+            }
+            CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, -1));
+            CHECK_FALSE(seventhslide::freeform::span_of(doc, deck, deck.slide_count()));
+        }
+    }
+}
