@@ -528,7 +528,14 @@ bool SlideSlidesSession::refresh_current_slide()
 void SlideSlidesSession::invalidate_preview()
 {
     ++preview_revision_;
+    mark_preview_dirty();
+}
+
+void SlideSlidesSession::mark_preview_dirty()
+{
     preview_build_dirty_ = true;
+    preview_document_.reset();
+    preview_builds_.clear();
 }
 
 void SlideSlidesSession::select(int index)
@@ -773,25 +780,44 @@ PreviewJob SlideSlidesSession::prepare_preview(const QString& output, int slide_
     if (resolved < 0) {
         return {};
     }
-    ensure_preview_build();
-    const build::OutputRuntime* rt = nullptr;
-    for (const auto& out : preview_build_.outputs) {
-        if (out.output_id == output_id) {
-            rt = &out;
-            break;
-        }
-    }
-    if (rt == nullptr) {
+    const auto& outputs = owner_.session_->outputs();
+    const auto oc = std::find_if(outputs.begin(), outputs.end(),
+                                 [&](const model::OutputConfig& o) { return o.id == output_id; });
+    if (oc == outputs.end()) {
         return {};
     }
-    const auto canvas = model::output_canvas(owner_.session_->outputs(), output_id);
+    // The output is laid out on the thread that finishes the thumbnail, from
+    // copies made here, once for all its slides until the document changes.
+    auto& shared = preview_builds_[output_id];
+    if (!shared) {
+        if (!preview_document_) {
+            preview_document_ = std::make_shared<const freeform::Document>(editor.document());
+        }
+        shared = std::make_shared<SharedPreviewBuild>();
+        shared->document = preview_document_;
+        shared->output = *oc;
+        shared->theme_priority = owner_.session_->theme_priority();
+    }
+    const auto canvas = model::output_canvas(outputs, output_id);
     QSize want = size_or(
         size, QSize(320, std::max(1, 320 * canvas.height / std::max(1, canvas.width))));
     const int max_edge = std::max(want.width(), want.height());
     if (max_edge > 512) {
         want = want.scaled(512, 512, Qt::KeepAspectRatio);
     }
-    return {.still = freeform_slide_still(*rt, canvas, resolved, want, owner_.previews_)};
+    return {.lay_out = [shared, output_id, canvas, resolved, want,
+                        &previews = owner_.previews_]() -> std::optional<render::StillPaint> {
+        std::call_once(shared->once, [&] {
+            shared->result = build_freeform_slides(*shared->document, {shared->output},
+                                                   shared->theme_priority, previews);
+        });
+        for (const auto& rt : shared->result.outputs) {
+            if (rt.output_id == output_id) {
+                return freeform_slide_still(rt, canvas, resolved, want, previews);
+            }
+        }
+        return std::nullopt;
+    }};
 }
 
 // --- cues ---------------------------------------------------------------
@@ -1643,7 +1669,7 @@ void SlideEditSession::after_edit(bool geometry_only)
 {
     if (freeform_mode()) {
         // Before the rows: a thumbnail whose URL changes can paint as they do.
-        slides_->preview_build_dirty_ = true;
+        slides_->mark_preview_dirty();
         bool thumbs_changed = false;
         if (geometry_only) {
             thumbs_changed = slides_->refresh_current_slide();
@@ -1751,7 +1777,7 @@ void SlideEditSession::close_document()
     theme_id_.clear();
     theme_context_ = "song";
     slides_->preview_build_ = {};
-    slides_->preview_build_dirty_ = true;
+    slides_->mark_preview_dirty();
     slides_->list_.reload(freeform_);
     fields_->list_.reload(freeform_);
 }
@@ -2084,7 +2110,7 @@ void SlideEditSession::on_theme_library_changed()
         return;
     }
     slides_->reload();
-    slides_->preview_build_dirty_ = true;
+    slides_->mark_preview_dirty();
 }
 
 std::string SlideEditSession::output_id_for(const QString& name) const

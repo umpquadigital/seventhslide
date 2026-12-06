@@ -49,7 +49,9 @@
 #include <QVariantMap>
 
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -330,12 +332,29 @@ private:
     bool reload();
     bool refresh_current_slide();
     void invalidate_preview();
+    /// The document changed: every preview is laid out again.
+    void mark_preview_dirty();
+    /// All outputs laid out, on the window's thread: the animation preview.
     void ensure_preview_build() const;
+
+    /// One output's thumbnails, laid out once, by whichever thumbnail is
+    /// finished first, on its own thread; the rest use it.
+    struct SharedPreviewBuild {
+        std::shared_ptr<const freeform::Document> document;
+        model::OutputConfig output;
+        std::vector<std::string> theme_priority;
+        std::once_flag once;
+        build::SlideBuildResult result;
+    };
 
     SlideEditSession& owner_;
     FreeformSlideListModel list_;
     mutable build::SlideBuildResult preview_build_;
     mutable bool preview_build_dirty_ = true;
+    /// The document as the thumbnails lay it out, copied once until it
+    /// changes, and each output's build of it.
+    mutable std::shared_ptr<const freeform::Document> preview_document_;
+    mutable std::map<std::string, std::shared_ptr<SharedPreviewBuild>> preview_builds_;
     int preview_revision_ = 0;
 };
 
