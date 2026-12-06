@@ -34,13 +34,9 @@ Rectangle {
     Component.onCompleted: stage.dialog.stageScale = stage.stageScale
 
     function objRect(obj) {
-        const previews = canvasStage.previewRects
-        if (previews && previews.length && obj) {
-            for (let i = 0; i < previews.length; ++i) {
-                if (previews[i] && previews[i].id === obj.id)
-                    return previews[i]
-            }
-        }
+        const previewed = obj ? canvasStage.previewById[obj.id] : undefined
+        if (previewed)
+            return previewed
         const preview = canvasStage.preview
         if (preview && obj && preview.id === obj.id)
             return preview

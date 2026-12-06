@@ -33,6 +33,21 @@ Item {
     readonly property real snapH: intern.snapH
     readonly property var preview: intern.preview
     readonly property var previewRects: intern.previewRects
+    /// ``previewRects`` by object id.
+    readonly property var previewById: intern.previewById
+    /// Where the eight handles of a selection of two or more go, in stage
+    /// pixels (``{x, y, w, h}``); null while there are none to show.
+    readonly property var handleBox: {
+        if (intern.handle === "marquee" || root.editingId.length)
+            return null
+        if (root.effectiveSelectedIds().length < 2)
+            return null
+        const u = root.unionHandleRect()
+        if (!u)
+            return null
+        const sc = root.stageScale()
+        return { x: u.x * sc, y: u.y * sc, w: u.w * sc, h: u.h * sc }
+    }
 
     signal interactionBegan()
     signal selected(string objectId, bool additive)
@@ -63,6 +78,7 @@ Item {
         property bool moved: false
         property var preview: null
         property var previewRects: []
+        property var previewById: ({})
         property real snapV: -1
         property real snapH: -1
         property bool additive: false
@@ -91,11 +107,9 @@ Item {
     }
 
     function rectOf(objectId) {
-        const previews = intern.previewRects || []
-        for (let i = 0; i < previews.length; ++i) {
-            if (previews[i] && previews[i].id === objectId)
-                return previews[i]
-        }
+        const previewed = intern.previewById[objectId]
+        if (previewed)
+            return previewed
         if (intern.preview && intern.preview.id === objectId)
             return intern.preview
         const objs = root.objects || []
@@ -142,6 +156,12 @@ Item {
     }
 
     function publishPreview(rects) {
+        const byId = {}
+        for (let i = 0; i < rects.length; ++i) {
+            if (rects[i])
+                byId[rects[i].id] = rects[i]
+        }
+        intern.previewById = byId
         intern.previewRects = rects
         intern.preview = rects.length ? rects[0] : null
     }
@@ -166,6 +186,7 @@ Item {
         intern.snapH = -1
         intern.preview = null
         intern.previewRects = []
+        intern.previewById = {}
         intern.additive = false
         if (marquee) {
             if (!moved) {
@@ -243,6 +264,7 @@ Item {
             intern.moved = false
             intern.preview = null
             intern.previewRects = []
+            intern.previewById = {}
             intern.snapV = -1
             intern.snapH = -1
 
@@ -380,33 +402,17 @@ Item {
         border.width: 1
     }
 
+    // The selection's eight handles, made once: a drag moves them.
     Repeater {
-        model: {
-            if (intern.handle === "marquee" || root.editingId.length)
-                return []
-            const ids = root.effectiveSelectedIds()
-            if (ids.length < 2)
-                return []
-            const u = root.unionHandleRect()
-            if (!u)
-                return []
-            const sc = root.stageScale()
-            const box = {
-                x: u.x * sc, y: u.y * sc, w: u.w * sc, h: u.h * sc
-            }
-            return [
-                { dx: 0, dy: 0, box: box },
-                { dx: 0.5, dy: 0, box: box },
-                { dx: 1, dy: 0, box: box },
-                { dx: 1, dy: 0.5, box: box },
-                { dx: 1, dy: 1, box: box },
-                { dx: 0.5, dy: 1, box: box },
-                { dx: 0, dy: 1, box: box },
-                { dx: 0, dy: 0.5, box: box }
-            ]
-        }
+        model: 8
         delegate: Rectangle {
-            required property var modelData
+            required property int index
+            /// Where on the box it sits, as a fraction of its width and height:
+            /// the corners and the middle of each side, clockwise from the top left.
+            readonly property real dx: [0, 0.5, 1, 1, 1, 0.5, 0, 0][index]
+            readonly property real dy: [0, 0, 0, 0.5, 1, 1, 1, 0.5][index]
+            readonly property var box: root.handleBox
+            visible: box !== null
             width: 7
             height: 7
             z: 8
@@ -414,8 +420,8 @@ Item {
             color: Style.handleFill
             border.color: Style.handleEdge
             border.width: 1
-            x: modelData.box.x + modelData.dx * modelData.box.w - width / 2
-            y: modelData.box.y + modelData.dy * modelData.box.h - height / 2
+            x: box ? box.x + dx * box.w - width / 2 : 0
+            y: box ? box.y + dy * box.h - height / 2 : 0
         }
     }
 
