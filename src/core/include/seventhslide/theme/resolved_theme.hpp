@@ -181,6 +181,11 @@ struct ResolvedTheme {
  */
 [[nodiscard]] ResolvedTheme resolve_theme(const model::OutputConfig& oc,
                                           const ThemeSelection& sel);
+/// The same, for ``ids`` already resolved for ``sel`` on ``oc``
+/// (``resolve_theme_ids``).
+[[nodiscard]] ResolvedTheme resolve_theme(const model::OutputConfig& oc,
+                                          const ThemeSelection& sel,
+                                          const ThemeIds& ids);
 
 /// The spans read_theme_behavior holds its numbers to.
 inline constexpr canvas::Range k_follow_lines_range{0, 20};

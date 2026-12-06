@@ -84,7 +84,11 @@ namespace {
 struct WorkingOutput {
     std::string id;
     std::string name;
+    /// The themes ``theme`` was resolved from.
+    theme::ThemeIds ids;
     theme::ResolvedTheme theme;
+    /// The content has a text theme of its own here (not the stock design).
+    bool text_theme = false;
 };
 
 [[nodiscard]] WorkingOutput working_output(const model::OutputConfig& base,
@@ -93,8 +97,25 @@ struct WorkingOutput {
     WorkingOutput working;
     working.id = base.id;
     working.name = base.name;
-    working.theme = theme::resolve_theme(base, sel);
+    working.ids = theme::resolve_theme_ids(base, sel);
+    working.theme = theme::resolve_theme(base, sel, working.ids);
+    working.text_theme = theme::resolve_text_theme(base, sel, working.ids) != nullptr;
     return working;
+}
+
+/// ``working_output`` for ``sel``, which picks what one of ``seen`` (``base``'s
+/// for other runs of the same content) picked: that one, resolved once.
+[[nodiscard]] WorkingOutput working_output(const model::OutputConfig& base,
+                                           const theme::ThemeSelection& sel,
+                                           const std::vector<WorkingOutput>& seen)
+{
+    const auto ids = theme::resolve_theme_ids(base, sel);
+    for (const auto& working : seen) {
+        if (working.ids == ids) {
+            return working;
+        }
+    }
+    return working_output(base, sel);
 }
 
 struct ThemeOrderSegment {
@@ -144,15 +165,14 @@ struct ThemeOrderSegment {
  * been layered under it. A theme with no element model paints the stock Titles
  * design.
  */
-[[nodiscard]] layout::OverlayScene title_overlay_for(const model::OutputConfig& base,
-                                                     const theme::ThemeSelection& sel,
+[[nodiscard]] layout::OverlayScene title_overlay_for(const WorkingOutput& working,
                                                      const model::Song& song,
-                                                     std::string_view ccli_licence,
-                                                     const theme::ResolvedTheme& theme)
+                                                     std::string_view ccli_licence)
 {
+    const auto& theme = working.theme;
     // No text theme: the stock body still lays the lyrics out, but it is not a
     // title design, so the opening lines may show on the title slide.
-    if (theme::resolve_text_theme(base, sel) == nullptr || !theme.behavior.show_title_slides) {
+    if (!working.text_theme || !theme.behavior.show_title_slides) {
         return {};
     }
     theme::ElementConditions conditions;
@@ -268,12 +288,12 @@ void extend_follow_across_theme_segments(
     }
 }
 
-[[nodiscard]] OutputRuntime make_runtime_shell(const WorkingOutput& working)
+[[nodiscard]] OutputRuntime make_runtime_shell(WorkingOutput working)
 {
     OutputRuntime rt;
-    rt.output_id = working.id;
-    rt.name = working.name;
-    rt.theme = working.theme;
+    rt.output_id = std::move(working.id);
+    rt.name = std::move(working.name);
+    rt.theme = std::move(working.theme);
     return rt;
 }
 
@@ -297,9 +317,10 @@ void build_song(SlideBuildResult& result,
     std::vector<std::vector<WorkingOutput>> workings(outputs.size());
     std::vector<WorkingOutput> shells;
     shells.reserve(outputs.size());
+    // Runs that pick the same themes on an output share one resolving.
     for (std::size_t i = 0; i < outputs.size(); ++i) {
         for (const auto& seg : segments) {
-            workings[i].push_back(working_output(outputs[i], seg.selection));
+            workings[i].push_back(working_output(outputs[i], seg.selection, workings[i]));
         }
         if (!workings[i].empty()) {
             shells.push_back(workings[i].front());
@@ -337,7 +358,6 @@ void build_song(SlideBuildResult& result,
     std::vector<Active> actives;
     actives.reserve(shells.size());
     for (std::size_t i = 0; i < shells.size(); ++i) {
-        const auto& base = outputs[i];
         Active a;
         a.segment_themes.reserve(segments.size());
 
@@ -345,8 +365,7 @@ void build_song(SlideBuildResult& result,
             const auto& seg = segments[s];
             auto& working = workings[i][s];
             auto part = std::move(segment_layouts[s][i]);
-            auto overlay = title_overlay_for(base, seg.selection, input.song,
-                                             input.ccli_licence_number, working.theme);
+            auto overlay = title_overlay_for(working, input.song, input.ccli_licence_number);
             const bool has_overlay = !overlay.empty();
             if (title_mode) {
                 build::apply_title_slide_layout(
@@ -430,7 +449,7 @@ void build_song(SlideBuildResult& result,
     }
 
     for (std::size_t i = 0; i < shells.size(); ++i) {
-        OutputRuntime rt = make_runtime_shell(shells[i]);
+        OutputRuntime rt = make_runtime_shell(std::move(shells[i]));
         auto& a = actives[i];
         rt.layout = std::move(a.layout);
         rt.verse_codes = rt.layout.verse_codes;
@@ -528,12 +547,11 @@ void apply_compiled_playback(SlideBuildResult& result,
 
     const int total_lines = result.player.total_lines;
     for (const auto& base : outputs) {
-        auto working = working_output(base, sel);
-        OutputRuntime rt = make_runtime_shell(working);
+        OutputRuntime rt = make_runtime_shell(working_output(base, sel));
         rt.verse_codes.clear();
         rt.verse_indices.clear();
 
-        const auto* deck = find_compiled_deck(compiled, working.id);
+        const auto* deck = find_compiled_deck(compiled, rt.output_id);
         if (deck == nullptr) {
             set_empty_slides(rt, total_lines);
             result.outputs.push_back(std::move(rt));
@@ -607,8 +625,7 @@ void build_empty(SlideBuildResult& result,
     for (const auto& base : outputs) {
         // Image / video / divider all land here; only the media context has
         // anything to fold, and a divider simply has no areas to place.
-        auto working = working_output(base, input.selection);
-        OutputRuntime rt = make_runtime_shell(working);
+        OutputRuntime rt = make_runtime_shell(working_output(base, input.selection));
         // Cleared: no slides (media / divider).
         rt.slide_texts.clear();
         rt.line_to_slide.clear();

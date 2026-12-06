@@ -63,12 +63,18 @@ const model::ThemeEntry* find_theme(const std::vector<model::ThemeEntry>& themes
 const model::ThemeEntry* resolve_text_theme(const model::OutputConfig& oc,
                                             const ThemeSelection& sel)
 {
+    return resolve_text_theme(oc, sel, resolve_theme_ids(oc, sel));
+}
+
+const model::ThemeEntry* resolve_text_theme(const model::OutputConfig& oc,
+                                            const ThemeSelection& sel,
+                                            const ThemeIds& ids)
+{
     const auto needs = theme_needs(sel.kind);
     if (!needs.theme) {
         return nullptr;
     }
-    return find_theme(theme_list(oc, text_kind_of(*needs.theme)),
-                      resolve_theme_ids(oc, sel).theme_id);
+    return find_theme(theme_list(oc, text_kind_of(*needs.theme)), ids.theme_id);
 }
 
 } // namespace seventhslide::theme

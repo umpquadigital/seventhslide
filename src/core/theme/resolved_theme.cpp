@@ -295,7 +295,13 @@ ResolvedTheme resolve_styles(const nlohmann::json& text_style,
 
 ResolvedTheme resolve_theme(const model::OutputConfig& oc, const ThemeSelection& sel)
 {
-    const auto ids = resolve_theme_ids(oc, sel);
+    return resolve_theme(oc, sel, resolve_theme_ids(oc, sel));
+}
+
+ResolvedTheme resolve_theme(const model::OutputConfig& oc,
+                            const ThemeSelection& sel,
+                            const ThemeIds& ids)
+{
     const auto* bg = find_theme(oc.bg_themes, ids.bg_id);
     const nlohmann::json empty = nlohmann::json::object();
     const auto& bg_style = bg != nullptr && bg->style.is_object() ? bg->style : empty;
