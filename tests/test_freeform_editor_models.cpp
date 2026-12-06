@@ -8,9 +8,18 @@
 #include <seventhslide/freeform/editor.hpp>
 
 #include <QAbstractItemModel>
+#include <QAbstractItemModelTester>
+#include <QPersistentModelIndex>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
+#include <QVariantMap>
 
+#include <algorithm>
+#include <random>
+#include <vector>
+
+using seventhslide::app::CanvasObjectModel;
 using seventhslide::app::FreeformFieldListModel;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::freeform::Editor;
@@ -59,6 +68,22 @@ QStringList labels(const FreeformSlideListModel& model)
         out.push_back(model.data(idx, FreeformSlideListModel::LabelRole).toString());
     }
     return out;
+}
+
+/// A stage object as the canvas model holds it: an id and one value.
+QVariantMap canvas_object(const QString& id, int value)
+{
+    return {{QStringLiteral("id"), id}, {QStringLiteral("value"), value}};
+}
+
+/// The canvas model's rows, as QML reads them.
+QVariantList canvas_rows(const CanvasObjectModel& model)
+{
+    QVariantList rows;
+    for (int i = 0; i < model.rowCount(); ++i) {
+        rows.push_back(model.data(model.index(i), CanvasObjectModel::ObjectRole));
+    }
+    return rows;
 }
 
 } // namespace
@@ -306,4 +331,121 @@ TEST_CASE("FreeformFieldListModel changes its rows without a reset", "[freeform]
     CHECK_FALSE(model.data(model.index(0), FreeformFieldListModel::UnusedRole).toBool());
     CHECK(model.data(model.index(1), FreeformFieldListModel::NameRole).toString()
           == QStringLiteral("title"));
+}
+
+TEST_CASE("CanvasObjectModel changes by row and moves a row that moved", "[freeform][editor][models]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto a = QStringLiteral("a");
+    const auto b = QStringLiteral("b");
+    const auto c = QStringLiteral("c");
+    const auto d = QStringLiteral("d");
+    CanvasObjectModel model;
+    model.apply({canvas_object(a, 1), canvas_object(b, 1), canvas_object(c, 1)});
+    REQUIRE(model.rowCount() == 3);
+
+    // An edit of one object changes its row alone.
+    ModelSignals changed(model);
+    const QVariantList edited{canvas_object(a, 1), canvas_object(b, 2), canvas_object(c, 1)};
+    model.apply(edited);
+    CHECK(changed.resets == 0);
+    CHECK(changed.removes == 0);
+    CHECK(changed.inserts == 0);
+    CHECK(changed.moves == 0);
+    CHECK(changed.changes == 1);
+    CHECK(canvas_rows(model) == edited);
+
+    // An object gone and one come are a row removed and a row inserted.
+    ModelSignals came(model);
+    const QVariantList swapped{canvas_object(a, 1), canvas_object(b, 2), canvas_object(d, 1)};
+    model.apply(swapped);
+    CHECK(came.resets == 0);
+    CHECK(came.removes == 1);
+    CHECK(came.inserts == 1);
+    CHECK(canvas_rows(model) == swapped);
+
+    // A change of stacking order moves the row: the stage keeps its item.
+    // (A row gone and come back, or rows re-read in place, would not.)
+    const QPersistentModelIndex held_b(model.index(1));
+    ModelSignals moved(model);
+    const QVariantList restacked{canvas_object(b, 2), canvas_object(a, 1), canvas_object(d, 1)};
+    model.apply(restacked);
+    CHECK(moved.resets == 0);
+    CHECK(moved.removes == 0);
+    CHECK(moved.inserts == 0);
+    CHECK(moved.moves == 1);
+    CHECK(moved.changes == 0);
+    REQUIRE(held_b.isValid());
+    CHECK(held_b.row() == 0);
+    CHECK(canvas_rows(model) == restacked);
+
+    // Ids that repeat cannot be followed: the rows are reset.
+    ModelSignals repeated(model);
+    const QVariantList twice{canvas_object(b, 2), canvas_object(b, 3)};
+    model.apply(twice);
+    CHECK(repeated.resets == 1);
+    CHECK(canvas_rows(model) == twice);
+}
+
+TEST_CASE("CanvasObjectModel keeps no row of an id that repeated before", "[freeform][editor][models]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto a = QStringLiteral("a");
+    const auto b = QStringLiteral("b");
+
+    SECTION("the id once")
+    {
+        CanvasObjectModel model;
+        model.apply({canvas_object(a, 1), canvas_object(a, 2)});
+        REQUIRE(model.rowCount() == 2);
+        const QVariantList once{canvas_object(a, 3)};
+        model.apply(once);
+        CHECK(canvas_rows(model) == once);
+    }
+
+    SECTION("the id once among others")
+    {
+        CanvasObjectModel model;
+        model.apply({canvas_object(a, 1), canvas_object(a, 2)});
+        const QVariantList next{canvas_object(a, 3), canvas_object(b, 1)};
+        model.apply(next);
+        CHECK(canvas_rows(model) == next);
+
+        // Followed by id again from there: an edit is one row changed.
+        ModelSignals spy(model);
+        const QVariantList edited{canvas_object(a, 4), canvas_object(b, 1)};
+        model.apply(edited);
+        CHECK(spy.resets == 0);
+        CHECK(spy.changes == 1);
+        CHECK(canvas_rows(model) == edited);
+    }
+}
+
+TEST_CASE("CanvasObjectModel rows are always the objects it was given", "[freeform][editor][models]")
+{
+    seventhslide::test::ensure_qt_application();
+    CanvasObjectModel model;
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
+    const QStringList ids{QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"),
+                          QStringLiteral("d"), QStringLiteral("e"), QStringLiteral("f")};
+    std::mt19937 random(20261206);
+    for (int step = 0; step < 400; ++step) {
+        // Mostly ids that do not repeat, in another order and with some gone
+        // or come; now and then one that repeats.
+        std::vector<QString> picked(ids.begin(), ids.end());
+        std::shuffle(picked.begin(), picked.end(), random);
+        picked.resize(std::uniform_int_distribution<std::size_t>(0, picked.size())(random));
+        if (!picked.empty() && std::uniform_int_distribution<int>(0, 4)(random) == 0) {
+            picked.push_back(picked[std::uniform_int_distribution<std::size_t>(
+                0, picked.size() - 1)(random)]);
+            std::shuffle(picked.begin(), picked.end(), random);
+        }
+        QVariantList next;
+        for (const auto& id : picked) {
+            next.push_back(canvas_object(id, std::uniform_int_distribution<int>(0, 2)(random)));
+        }
+        INFO("step " << step);
+        model.apply(next);
+        REQUIRE(canvas_rows(model) == next);
+    }
 }

@@ -1534,3 +1534,49 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     CHECK_FALSE(objects->canPaste());
     CHECK(objects->selectedIds().isEmpty());
 }
+
+TEST_CASE("The stage shows a slide's objects after one whose ids repeat", "[app][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+
+    // A damaged document: slide 1 holds one id twice, slide 2 that id once.
+    auto doc = seventhslide::freeform::make_document(
+        "Damaged", {facade.library_show().session().primary_output()->id});
+    REQUIRE(seventhslide::freeform::insert_slide(doc, 1).ok);
+    const auto box = [](const char* text) {
+        seventhslide::freeform::Object obj;
+        obj.id = "o90";
+        obj.type = seventhslide::freeform::ObjectType::Text;
+        obj.w = 400;
+        obj.h = 100;
+        obj.text = text;
+        return obj;
+    };
+    doc.decks[0].slides[0].objects = {box("first"), box("second")};
+    doc.decks[0].slides[1].objects = {box("third")};
+    seventhslide::model::FreeformItem item;
+    item.name = "Damaged";
+    item.document = doc.to_json();
+    const auto id = static_cast<qint64>(facade.freeform_repo()->create_item(item));
+    facade.refresh_library();
+
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    const auto* model = edit->objects()->canvasModel();
+    const auto rows = [&] {
+        QVariantList out;
+        for (int i = 0; i < model->rowCount(); ++i) {
+            out.push_back(model->data(model->index(i),
+                                      seventhslide::app::CanvasObjectModel::ObjectRole));
+        }
+        return out;
+    };
+    REQUIRE(edit->objects()->canvasObjects().size() == 2);
+    CHECK(rows() == edit->objects()->canvasObjects());
+
+    edit->slides()->select(1);
+    REQUIRE(edit->objects()->canvasObjects().size() == 1);
+    CHECK(rows() == edit->objects()->canvasObjects());
+}

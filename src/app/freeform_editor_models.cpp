@@ -452,8 +452,14 @@ void CanvasObjectModel::apply(const QVariantList& objects)
         next_ids.push_back(id_of(v));
     }
     QSet<QString> next_set(next_ids.begin(), next_ids.end());
-    if (next_set.size() != next_ids.size()) {
-        // Ids that repeat cannot be followed.
+    QSet<QString> held;
+    held.reserve(rows_.size());
+    for (const auto& v : rows_) {
+        held.insert(id_of(v));
+    }
+    if (next_set.size() != next_ids.size() || held.size() != rows_.size()) {
+        // Ids that repeat, in the rows held or the rows coming, cannot be
+        // followed.
         beginResetModel();
         rows_ = objects;
         endResetModel();
