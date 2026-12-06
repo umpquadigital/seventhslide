@@ -527,6 +527,29 @@ StyledWords StyledWords::spans(const model::RichLine& line)
     return out;
 }
 
+bool StyledWords::cuts(std::size_t i, const RunMeasurer& measure, double max_width_px) const
+{
+    // A run whose margin is the space after it is a word of its own, a verse
+    // number: cut, it is no longer one.
+    const bool whole = std::ranges::any_of(
+        pieces_[i], [](const model::TextSpan& sp) { return sp.style.margin_for_space; });
+    return !whole && width(i, i + 1, measure) > max_width_px;
+}
+
+bool StyledWords::cuts_a_word(const RunMeasurer& measure, double max_width_px, WrapRun run) const
+{
+    run.end = std::min(run.end, size());
+    if (empty() || !(max_width_px > 0.0)) {
+        return false;
+    }
+    for (std::size_t i = run.start; i < run.end; ++i) {
+        if (cuts(i, measure, max_width_px)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 WrapRun StyledWords::break_wide_words(const RunMeasurer& measure, double max_width_px, WrapRun run)
 {
     run.end = std::min(run.end, size());
@@ -544,11 +567,7 @@ WrapRun StyledWords::break_wide_words(const RunMeasurer& measure, double max_wid
         if (i == run.end) {
             moved.end = pieces.size();
         }
-        // A run whose margin is the space after it is a word of its own, a verse
-        // number: cut, it is no longer one.
-        const bool whole = std::ranges::any_of(
-            pieces_[i], [](const model::TextSpan& sp) { return sp.style.margin_for_space; });
-        if (i < run.start || i >= run.end || whole || width(i, i + 1, measure) <= max_width_px) {
+        if (i < run.start || i >= run.end || !cuts(i, measure, max_width_px)) {
             plains.push_back(std::move(plains_[i]));
             pieces.push_back(std::move(pieces_[i]));
             gaps.push_back(std::move(gaps_[i]));
@@ -727,22 +746,28 @@ std::vector<model::RichLine> wrap_styled_rows(const StyledWords& words,
     if (run.start >= run.end) {
         return {};
     }
+    const auto draw = [&](const StyledWords& source, WrapRun span) {
+        const auto first = wrap_word_runs(source, span.start, span.end, measure, first_width_px);
+        std::vector<model::RichLine> out;
+        if (first.empty()) {
+            return out;
+        }
+        out.push_back(row_pieces(source, first.front()));
+        for (const auto& row :
+             wrap_word_runs(source, first.front().end, span.end, measure, max_width_px)) {
+            out.push_back(row_pieces(source, row));
+        }
+        return out;
+    };
     // Words too wide for the narrower row are cut to the full width first, so
     // a cut word's pieces fill rows as they would without the indent.
-    StyledWords cut = words;
     const double narrow = std::min(first_width_px, max_width_px);
+    if (!words.cuts_a_word(measure, narrow, run)) {
+        return draw(words, run);
+    }
+    StyledWords cut = words;
     const WrapRun moved = cut.break_wide_words(measure, narrow, run);
-    const auto first = wrap_word_runs(cut, moved.start, moved.end, measure, first_width_px);
-    std::vector<model::RichLine> out;
-    if (first.empty()) {
-        return out;
-    }
-    out.push_back(row_pieces(cut, first.front()));
-    for (const auto& row :
-         wrap_word_runs(cut, first.front().end, moved.end, measure, max_width_px)) {
-        out.push_back(row_pieces(cut, row));
-    }
-    return out;
+    return draw(cut, moved);
 }
 
 bool has_word_wider_than(const StyledWords& words,
@@ -762,14 +787,19 @@ std::vector<std::string> cut_text_to_width(std::string_view text,
 {
     std::vector<std::string> out;
     std::string current;
+    std::string trial;
     std::size_t k = 0;
     while (k < text.size()) {
         const std::size_t n =
             std::min(util::utf8_sequence_length(static_cast<unsigned char>(text[k])), text.size() - k);
         const std::string_view ch = text.substr(k, n);
-        if (!current.empty() && measure(current + std::string(ch)) > max_width_px) {
-            out.push_back(std::move(current));
-            current.clear();
+        if (!current.empty()) {
+            trial.assign(current);
+            trial += ch;
+            if (measure(trial) > max_width_px) {
+                out.push_back(std::move(current));
+                current.clear();
+            }
         }
         current += ch;
         k += n;

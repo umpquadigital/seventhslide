@@ -286,3 +286,28 @@ TEST_CASE("Splitting re-wraps a run only for a word too wide to count as a row",
     CHECK(pieces.size() > 1);
     CHECK(calls < 300);  // about one for each word, twice, not one for each word per row
 }
+
+TEST_CASE("An indented paragraph cuts a word only when its first row is too narrow for it",
+          "[layout][wrap]")
+{
+    const auto measure = [](std::string_view text, const seventhslide::model::TextStyle&) {
+        return static_cast<double>(text.size()) * 10.0;
+    };
+    const auto rows_of = [](const std::vector<seventhslide::model::RichLine>& rows) {
+        std::vector<std::string> out;
+        for (const auto& row : rows) {
+            out.push_back(seventhslide::model::plain_text(row));
+        }
+        return out;
+    };
+    // Every word fits the first row: none is cut, part of a line included.
+    const auto words = seventhslide::layout::StyledWords::spans(
+        seventhslide::model::parse_inline_markup("one two three four"));
+    CHECK(rows_of(seventhslide::layout::wrap_styled_rows(words, {1, 4}, measure, 110.0, 60.0))
+          == std::vector<std::string>{"two", "three four"});
+    // A word wider than the first row is cut to it, and its rest goes on.
+    const auto wide = seventhslide::layout::StyledWords::spans(
+        seventhslide::model::parse_inline_markup("abcdefgh ij"));
+    CHECK(rows_of(seventhslide::layout::wrap_styled_rows(wide, {0, 2}, measure, 100.0, 50.0))
+          == std::vector<std::string>{"abcde", "fgh ij"});
+}

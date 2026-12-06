@@ -124,6 +124,9 @@ public:
     {
         (void)break_wide_words(measure, max_width_px, WrapRun{0, size()});
     }
+    /// Whether ``break_wide_words`` would cut any word of ``run``.
+    [[nodiscard]] bool cuts_a_word(const RunMeasurer& measure, double max_width_px,
+                                   WrapRun run) const;
     /// Words ``[begin, end)`` as the line shows them, as markup.
     [[nodiscard]] std::string text(std::size_t begin, std::size_t end) const;
     [[nodiscard]] std::string text(WrapRun run) const { return text(run.start, run.end); }
@@ -135,6 +138,9 @@ public:
                                const RunMeasurer& measure) const;
 
 private:
+    /// Whether word ``i`` is cut to fit ``max_width_px``.
+    [[nodiscard]] bool cuts(std::size_t i, const RunMeasurer& measure, double max_width_px) const;
+
     /// Each word's styled pieces, and the whitespace before it (a space
     /// inside ``<b>...</b>`` is bold).
     std::vector<model::RichLine> pieces_;
