@@ -219,6 +219,26 @@ private:
     const std::atomic<bool>* stop_ = nullptr;
 };
 
+/// A picture of ``w`` by ``h`` to draw the next frame into: a spare that no
+/// one holds any more, else a new one.
+[[nodiscard]] QImage picture_for(std::vector<QImage>& spares, int w, int h)
+{
+    for (auto it = spares.begin(); it != spares.end(); ++it) {
+        if (it->width() == w && it->height() == h && it->format() == QImage::Format_RGB32
+            && it->isDetached()) {
+            // What the last holder did with it is done before it is drawn on.
+            std::atomic_thread_fence(std::memory_order_acquire);
+            QImage picture = std::move(*it);
+            spares.erase(it);
+            return picture;
+        }
+    }
+    return QImage(w, h, QImage::Format_RGB32);
+}
+
+/// How many pictures a reader keeps to draw into again.
+constexpr std::size_t k_spare_pictures = 2;
+
 } // namespace
 
 const char* capture_input_format()
@@ -604,6 +624,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     bool started = false;
     clock::time_point wall_start;
     double stamp_start = 0.0;
+    std::vector<QImage> spares;
 
     while (!stop_) {
         const int read = av_read_frame(input.get(), packet.get());
@@ -644,20 +665,29 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                     if (!scaler) {
                         continue;
                     }
-                    QImage picture(w, h, QImage::Format_RGB32);
+                    // sws_scale writes every pixel, so a spare needs no
+                    // clearing.
+                    QImage picture = picture_for(spares, w, h);
                     uint8_t* planes[4] = {picture.bits(), nullptr, nullptr, nullptr};
                     const int strides[4] = {static_cast<int>(picture.bytesPerLine()), 0, 0, 0};
                     sws_scale(scaler.get(), decoded->data, decoded->linesize, 0, h, planes, strides);
                     if (interlaced(*decoded)) {
                         render::deinterlace(picture);
                     }
+                    QImage replaced;
                     {
                         std::lock_guard lock(mu_);
-                        frame_ = std::move(picture);
+                        replaced = std::exchange(frame_, std::move(picture));
                         stats_.size = QSize(w, h);
                         stats_.frame_rate = rate.den > 0 ? av_q2d(rate) : 0.0;
                         ++stats_.frames;
                         problem_.clear();
+                    }
+                    if (!replaced.isNull()) {
+                        if (spares.size() == k_spare_pictures) {
+                            spares.erase(spares.begin());
+                        }
+                        spares.push_back(std::move(replaced));
                     }
                     if (on_frame_ && !unless_stopped(on_frame_)) {
                         av_packet_unref(packet.get());
