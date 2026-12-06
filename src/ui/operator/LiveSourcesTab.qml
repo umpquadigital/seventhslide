@@ -203,6 +203,9 @@ LibraryTab {
         interactive: !root.libDragging
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: AppScrollBar {}
+        ListInsertGuard {
+            view: list
+        }
 
         delegate: Rectangle {
             id: row

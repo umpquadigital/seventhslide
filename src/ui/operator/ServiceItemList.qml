@@ -31,6 +31,9 @@ ListView {
         boundsBehavior: Flickable.StopAtBounds
         interactive: !itemList.panel.itemSelection.marqueeActive && !itemList.dragActive
         ScrollBar.vertical: AppScrollBar {}
+        ListInsertGuard {
+            view: itemList
+        }
 
         // Empty-list / container cue while dragging from the library.
         Rectangle {
