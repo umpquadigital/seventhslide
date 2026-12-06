@@ -341,15 +341,22 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
         {"setDestinationAudioDevice", QStringLiteral("k"), false, true},
     };
     const QVariantList fake_list{fake("display")};
+    const QVariantList fake_devices{QVariantMap{{QStringLiteral("key"), QStringLiteral("k1")},
+                                                {QStringLiteral("label"), QStringLiteral("Fake")}}};
     for (const auto& row : rows) {
         INFO(row.method);
         tab.show(fake_list, QStringLiteral("d1"));
+        REQUIRE(tab.dests->setProperty("cameras", fake_devices));
+        REQUIRE(tab.dests->setProperty("bmdDevices", fake_devices));
         reported.clear();
         const QVariant taken = call(tab.dests, row.method, QStringLiteral("nope"), row.second);
         REQUIRE(reported.count() == 1);
         CHECK_FALSE(reported.front().front().toString().isEmpty());
         const bool reloaded = tab.dests->property("destinations").toList() != fake_list;
         CHECK(reloaded == row.reloads);
+        // Reloaded or not, the devices are not asked for again.
+        CHECK(tab.dests->property("cameras").toList() == fake_devices);
+        CHECK(tab.dests->property("bmdDevices").toList() == fake_devices);
         if (row.picks) {
             CHECK(taken.typeId() == QMetaType::Bool);
             CHECK_FALSE(taken.toBool());
@@ -529,11 +536,10 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
         CHECK(tab.menu_open());
     }
 
-    // A pick taken reloads the lists, so the row it was made from is gone
-    // before the pick returns; the menu still closes. (A virtual camera's
-    // pick cannot be taken here: the host opens the device to see that it
-    // is one.)
-    SECTION("a Blackmagic device taken closes the menu, though its row is gone")
+    // A pick taken reloads the destinations, not the menu's devices, and
+    // closes the menu. (A virtual camera's pick cannot be taken here: the
+    // host opens the device to see that it is one.)
+    SECTION("a Blackmagic device taken closes the menu")
     {
         // The host's own card destination, off so nothing opens.
         const QString out = tab.dests->property("outputId").toString();
@@ -558,7 +564,7 @@ TEST_CASE("A destination's menu lists its kind's targets and picks one",
         REQUIRE(reported.count() == 1);
         CHECK(reported.front().front().toString().isEmpty());
         CHECK(host.registry().find(QStringLiteral("b1"))->target_key == QStringLiteral("k1"));
-        CHECK(picked.isNull());
+        CHECK(tab.dests->property("bmdDevices").toList().size() == 1);
         CHECK_FALSE(tab.menu_open());
         CHECK_FALSE(tab.picker("bmd")->property("open").toBool());
     }

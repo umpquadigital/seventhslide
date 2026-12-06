@@ -59,16 +59,36 @@ QtObject {
     /// tries this computer's encoders.
     property var streamCodecs: []
 
+    /// The devices destinations go to, and the list: as the tab opens. Each
+    /// device probe asks the system, so a change reloads only the list
+    /// (``reloadList``) and a menu its own devices as it opens.
     function loadDestinations() {
+        // A machine's are read with the list.
+        if (state.editor && state.outputId && state.local)
+            state.loadDevices()
+        state.reloadList()
+    }
+
+    /// What destinations can go to: this computer's displays, virtual
+    /// cameras, Blackmagic devices and NDI runtime, probed now; a machine's
+    /// as it last said.
+    function loadDevices() {
+        state.editor.refreshDisplays()
+        state.cameras = state.editor.virtualCameras() || []
+        state.bmdDevices = state.editor.blackmagicDevices() || []
+        state.ndiRuntime = state.editor.ndiRuntimeInfo() || state.ndiRuntime
+    }
+
+    /// The list again, after a change. This computer's devices are not asked
+    /// for again; a machine's, which it says itself, are read with it.
+    function reloadList() {
         if (!state.editor || !state.outputId) {
             state.destinations = []
             state.selectedDestId = ""
             return
         }
-        state.editor.refreshDisplays()
-        state.cameras = state.editor.virtualCameras() || []
-        state.bmdDevices = state.editor.blackmagicDevices() || []
-        state.ndiRuntime = state.editor.ndiRuntimeInfo() || state.ndiRuntime
+        if (!state.local)
+            state.loadDevices()
         const list = state.editor.list(state.outputId) || []
         state.destinations = list
         // The selection stays while it exists; otherwise the first shows, so
@@ -236,13 +256,13 @@ QtObject {
         state.reported("")
         if (result && result.id)
             state.selectedDestId = result.id
-        state.loadDestinations()
+        state.reloadList()
     }
 
     // --- Changing a destination ---
     // Each setter sends one change and shows its result (an empty result
-    // clears the last error); an accepted change reloads the list so the
-    // inspector matches the host. tests/test_ui_destinations.cpp pins each.
+    // clears the last error); an accepted change reloads the list (not the
+    // devices) so the inspector matches the host. tests/test_ui_destinations.cpp pins each.
     //   - A target picked from a menu (screen, camera, Blackmagic device or
     //     mode, sound device) says whether it was taken, and the menu closes
     //     once it was. A refusal leaves it open, with the reason shown, to
@@ -258,7 +278,7 @@ QtObject {
         state.reported(err)
         if (err.length)
             return false
-        state.loadDestinations()
+        state.reloadList()
         return true
     }
 
@@ -271,7 +291,7 @@ QtObject {
             return
         if (state.selectedDestId === id)
             state.selectedDestId = ""
-        state.loadDestinations()
+        state.reloadList()
     }
 
     /// Destination ``id`` has a neighbour to pass ``step`` (-1 up, 1 down).
@@ -292,7 +312,7 @@ QtObject {
         state.reported(err)
         if (err.length)
             return
-        state.loadDestinations()
+        state.reloadList()
     }
 
     function setDestinationName(id, name) {
@@ -302,7 +322,7 @@ QtObject {
         state.reported(err)
         if (err.length)
             return
-        state.loadDestinations()
+        state.reloadList()
     }
 
     function setDestinationEnabled(id, enabled) {
@@ -310,7 +330,7 @@ QtObject {
             return
         const err = state.editor.setEnabled(id, enabled)
         state.reported(err)
-        state.loadDestinations()
+        state.reloadList()
     }
 
     function setDestinationIgnoreLive(id, ignore) {
@@ -318,7 +338,7 @@ QtObject {
             return
         const err = state.editor.setIgnoreLive(id, ignore)
         state.reported(err)
-        state.loadDestinations()
+        state.reloadList()
     }
 
     function setDestinationNdiName(id, name) {
@@ -326,7 +346,7 @@ QtObject {
             return
         const err = state.editor.setNdiName(id, name)
         state.reported(err)
-        state.loadDestinations()
+        state.reloadList()
     }
 
     function setDestinationAlpha(id, on) {
@@ -334,7 +354,7 @@ QtObject {
             return
         const err = state.editor.setAlpha(id, on)
         state.reported(err)
-        state.loadDestinations()
+        state.reloadList()
     }
 
     /// This computer's NDI transport, a session.ndiTransport key: every NDI
@@ -349,7 +369,7 @@ QtObject {
             return
         const err = state.editor.setAudio(id, on)
         state.reported(err)
-        state.loadDestinations()
+        state.reloadList()
     }
 
     function setDestinationScreen(id, key) {
@@ -437,7 +457,7 @@ QtObject {
             return
         const err = state.editor.setFormat(id, maxHeight, video)
         state.reported(err)
-        state.loadDestinations()
+        state.reloadList()
     }
 
     /// Draw ``id`` as its output is (``on``), or let it have a size of its
@@ -479,7 +499,7 @@ QtObject {
             return
         const err = state.editor.setStream(id, changes)
         state.reported(err)
-        state.loadDestinations()
+        state.reloadList()
     }
 
     /// The Video dropdown: each codec this computer can encode, with the
@@ -671,7 +691,7 @@ QtObject {
         target: state.editor
         function onChanged() {
             if (state.shown)
-                state.loadDestinations()
+                state.reloadList()
         }
         function onStatusChanged() {
             if (state.shown)
