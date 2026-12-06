@@ -177,7 +177,11 @@ levels (`audio_mixer.json`), this computer's settings and sync ids
   one writes neither `libraries.json` nor `machine.json` (`hold`), and sweeps
   nothing from a library's media folder, except a theme's own files when it is
   saved, as a file no row names there may be the other copy's
-  (`OpenLibrary::beside_another`). It stays so to its end.
+  (`OpenLibrary::beside_another`). It stays so to its end. A server's data
+  folder has a lock of its own (`server.lock`, `server::data_folder_lock`),
+  held by the server running with it or by a change to its settings made while
+  none runs. A second is refused at once, as is either when whether one holds
+  it cannot be told (`server::hold_data_folder`).
 - `tools/store_files.py`, which CI runs, fails when another file in
   `src/core/library` writes a file with one of the calls it lists
   (`util::write_file_atomically` and the like, `std::ofstream`).

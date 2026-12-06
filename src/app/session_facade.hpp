@@ -151,7 +151,7 @@ class SessionFacade : public QObject,
     /// The open library is a viewer's (sync): nothing in it can be changed
     /// here, as nothing changed here would reach the other computers.
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY readOnlyChanged)
-    /// Why sync is off on this computer, for the Sync page; empty while it is
+    /// Why sync is off, for the Sync page; empty while it is
     /// not (and in tests without sync).
     Q_PROPERTY(QString syncOff READ syncOff NOTIFY syncOffChanged)
     /// The files what is live needs that are not here, as sync knows of them:

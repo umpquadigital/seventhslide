@@ -6,10 +6,8 @@
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/util/error_text.hpp"
+#include "seventhslide/util/file_lock.hpp"
 #include "seventhslide/util/strings.hpp"
-
-#include <QLockFile>
-#include <QString>
 
 #include <stdexcept>
 #include <string>
@@ -38,9 +36,8 @@ json stopped_reply(const link::SyncSettings& settings)
 json change_directly(const std::filesystem::path& data, const json& changes)
 {
     prepare_data_folder(data);
-    QLockFile lock(QString::fromStdString((data / "server.lock").string()));
-    lock.setStaleLockTime(0);
-    if (!lock.tryLock(0)) {
+    util::FileLock lock;
+    if (!hold_data_folder(lock, data)) {
         return failure("A SeventhSlide server has this data folder and is not answering, so its settings "
                        "were left alone. Its log may say why.");
     }

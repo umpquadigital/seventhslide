@@ -16,7 +16,7 @@
 //   machine.json         its machine ids (``library::MachineStore``)
 //   sync_settings.json   its sync settings
 //   computer_key.pem     its key: who it is to every computer
-//   server.lock          one server per data folder
+//   server.lock          its lock: one server per data folder (``data_folder_lock``)
 //   control              where the commands find it (``control.hpp``)
 //   held.json            the libraries it holds
 //   sync_heard.json      when each computer was last heard from
@@ -49,10 +49,10 @@
 #include "seventhslide/link/sync_node.hpp"
 #include "seventhslide/server/command_line.hpp"
 #include "seventhslide/sync/identity.hpp"
+#include "seventhslide/util/file_lock.hpp"
 
 #include <QDateTime>
 #include <QHostAddress>
-#include <QLockFile>
 #include <QObject>
 #include <QThreadPool>
 #include <QTimer>
@@ -207,7 +207,9 @@ private:
     [[nodiscard]] std::string not_synced(const std::string& uid) const;
 
     ServerOptions options_;
-    QLockFile lock_;
+    /// The data folder's (``data_folder_lock``): before all that writes there,
+    /// so it is let go of after all of it has ended.
+    util::FileLock lock_;
     library::JsonStoreFile held_file_;
     QDateTime started_;
     std::unique_ptr<library::MachineStore> machines_;

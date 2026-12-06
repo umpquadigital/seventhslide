@@ -13,13 +13,13 @@
 #include <seventhslide/server/data_folder.hpp>
 #include <seventhslide/server/settings_edit.hpp>
 #include <seventhslide/sync/member_list.hpp>
+#include <seventhslide/util/file_lock.hpp>
 
 #include "../src/server/commands.hpp"
 #include "link_test_helpers.hpp"
 #include "server_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 
-#include <QLockFile>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
@@ -426,13 +426,15 @@ TEST_CASE("With no server, settings are the file's, and libraries say to start i
 #ifndef Q_OS_WIN
         CHECK((std::filesystem::status(data).permissions() & std::filesystem::perms::group_all) == std::filesystem::perms::none);
 #endif
-        CHECK_FALSE(std::filesystem::exists(data / "server.lock"));  // let go of
+        // The lock was let go of.
+        seventhslide::util::FileLock after;
+        CHECK(after.take(seventhslide::server::data_folder_lock(data)) == seventhslide::util::FileLock::Got::Taken);
     }
     SECTION("left alone while another holds the lock")
     {
         std::filesystem::create_directories(data);
-        QLockFile held(QString::fromStdString((data / "server.lock").string()));
-        REQUIRE(held.tryLock(0));
+        seventhslide::util::FileLock held;
+        REQUIRE(held.take(seventhslide::server::data_folder_lock(data)) == seventhslide::util::FileLock::Got::Taken);
         fields.name = "Not this";
         const auto done = model.save_settings(now, fields);
         CHECK_FALSE(done.ok);

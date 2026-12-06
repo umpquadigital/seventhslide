@@ -66,7 +66,18 @@ The server writes what it does to the terminal, or to the system log when it
 runs as a service: computers connecting, libraries synced, and anything it
 refuses.
 
-Only one server can run with a given data folder at a time.
+Only one server can run with a given data folder at a time. It holds a lock on
+`server.lock` there, which the system lets go of when the server stops, however
+it stops: one killed, or restarted in a container, starts again as it did.
+
+The data folder belongs on a filesystem whose locks work across every computer
+that can reach it: a disk of the server's own computer, or a network filesystem
+with working locks. On one mounted without them (NFS with `nolock`, or
+`local_lock=flock` or `local_lock=all`), each computer sees only its own
+locks, so servers on two computers would both run with the folder. Where the
+lock cannot be taken at all, the server does not start, and says why; with no
+server running, the `settings` command and the settings screen then leave the
+settings as they are.
 
 The server does not start when one of its own files in the data folder is there
 but cannot be read, or is damaged: `computer_key.pem` (its key), `machine.json`

@@ -7,6 +7,8 @@
 //
 // Seam: the file system, and the platform's users; plain C++20 otherwise.
 
+#include "seventhslide/util/file_lock.hpp"
+
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -27,6 +29,20 @@ namespace seventhslide::server {
 /// Throws ``std::runtime_error``, in words for the operator, when it cannot be made
 /// or is the data folder of a SeventhSlide used at the screen.
 void prepare_data_folder(const std::filesystem::path& data);
+
+/// The file in ``data`` whose lock (``util::FileLock``) one process holds while
+/// it uses the folder: the server running with it, or a change to its settings
+/// made while none runs (``settings_edit.hpp``). The system holds the lock, so it
+/// ends with that process however that ends; the file stays, and what is in it
+/// says nothing. It keeps a second out only where the filesystem's locks reach
+/// every computer that uses the folder.
+[[nodiscard]] std::filesystem::path data_folder_lock(const std::filesystem::path& data);
+
+/// Take ``lock`` on ``data`` (``data_folder_lock``): true once it is held here,
+/// false when another holds it. Throws ``std::runtime_error``, in words for the
+/// operator, when whether another does cannot be told: nothing would keep a
+/// second server out.
+[[nodiscard]] bool hold_data_folder(util::FileLock& lock, const std::filesystem::path& data);
 
 /// Why the user ``me`` should not run a command on a folder ``owner`` owns: root
 /// that writes there leaves files the service cannot open, and anyone else cannot

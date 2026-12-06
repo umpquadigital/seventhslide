@@ -12,10 +12,12 @@
 #include <seventhslide/link/sync_node.hpp>
 #include <seventhslide/server/command_line.hpp>
 #include <seventhslide/server/control.hpp>
+#include <seventhslide/server/data_folder.hpp>
 #include <seventhslide/server/server.hpp>
 #include <seventhslide/server/settings_edit.hpp>
 #include <seventhslide/sync/change_file.hpp>
 #include <seventhslide/sync/envelope.hpp>
+#include <seventhslide/util/file_lock.hpp>
 #include <seventhslide/link/discovery.hpp>
 #include <seventhslide/link/frames.hpp>
 
@@ -28,6 +30,7 @@
 #include "test_wait.hpp"
 
 #include <QLocalSocket>
+#include <QLockFile>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QSqlQuery>
@@ -51,7 +54,13 @@
 #include <vector>
 
 #if !defined(_WIN32)
+#include <cerrno>
+#include <csignal>
+#include <fcntl.h>
+#include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 using Catch::Matchers::ContainsSubstring;
@@ -1321,6 +1330,135 @@ TEST_CASE("A server takes no library without a good invite", "[server]")
     CHECK(host->library_uids().empty());
     CHECK_FALSE(std::filesystem::exists(host.data() / "etc"));
 }
+
+TEST_CASE("A server and a change to its settings made directly never have its data folder at once", "[server]")
+{
+    using seventhslide::util::FileLock;
+    ServerHost host;
+    const auto data = host.data();
+    const auto none = [](const json&, int) -> json { throw seventhslide::server::NoServer("none"); };
+
+    // A server that does not answer keeps its settings as they are.
+    const auto refused = seventhslide::server::ask_settings(data, none, json{{"computer_name", "Not this"}});
+    CHECK(refused["ok"] == false);
+    CHECK_THAT(refused["error"].get<std::string>(), ContainsSubstring("not answering"));
+    CHECK(seventhslide::link::SyncSettings::load(data).computer_name.empty());
+
+    // None starts while they are changed: they hold the server's lock.
+    host.stop();
+    {
+        FileLock editing;
+        REQUIRE(editing.take(seventhslide::server::data_folder_lock(data)) == FileLock::Got::Taken);
+        CHECK_THROWS_WITH(host.start(), ContainsSubstring("Another SeventhSlide server is running"));
+    }
+    const auto changed = seventhslide::server::ask_settings(data, none, json{{"computer_name", "Hall server"}});
+    CHECK(changed["ok"] == true);
+    CHECK(seventhslide::link::SyncSettings::load(data).computer_name == "Hall server");
+    host.start();
+}
+
+TEST_CASE("A server whose lock cannot be taken does not start, nor are its settings changed", "[server]")
+{
+    ServerHost host;
+    host.stop();
+    const auto data = host.data();
+    const auto lock_file = seventhslide::server::data_folder_lock(data);
+    // A folder in its place, which nothing can lock.
+    REQUIRE(std::filesystem::remove(lock_file));
+    REQUIRE(std::filesystem::create_directory(lock_file));
+    CHECK_THROWS_WITH(host.start(), ContainsSubstring("filesystem whose locks work"));
+    CHECK(host.server == nullptr);
+
+    const auto none = [](const json&, int) -> json { throw seventhslide::server::NoServer("none"); };
+    const auto refused = seventhslide::server::ask_settings(data, none, json{{"computer_name", "Not this"}});
+    CHECK(refused["ok"] == false);
+    CHECK_THAT(refused["error"].get<std::string>(), ContainsSubstring("filesystem whose locks work"));
+    CHECK(seventhslide::link::SyncSettings::load(data).computer_name.empty());
+
+    REQUIRE(std::filesystem::remove(lock_file));
+    host.start();
+    CHECK(host.server != nullptr);
+}
+
+#if !defined(_WIN32)
+TEST_CASE("A server that died leaves no lock behind", "[server]")
+{
+    ServerHost host;
+    host.stop();
+    const auto lock_file = seventhslide::server::data_folder_lock(host.data());
+    // It names a process that is running, by its id, name, host and boot, as
+    // the lock a server held before this one left it when it was process 1 in
+    // a container, killed and started again as process 1.
+    {
+        const auto written = host.dir.path / "written.lock";
+        QLockFile named(QString::fromStdString(written.string()));
+        REQUIRE(named.tryLock(0));
+        std::filesystem::copy_file(written, lock_file, std::filesystem::copy_options::overwrite_existing);
+    }
+
+    // Another process has the folder, as a server running would, until it is
+    // killed. It says it holds it, then waits for what never comes. It takes
+    // the lock as util::FileLock does, by the system's calls alone: after a
+    // fork, nothing that may allocate.
+    const char* const lock_name = lock_file.c_str();
+    int told[2];
+    int never[2];
+    REQUIRE(pipe(told) == 0);
+    REQUIRE(pipe(never) == 0);
+    const pid_t other = fork();
+    REQUIRE(other >= 0);
+    if (other == 0) {
+        close(told[0]);
+        close(never[1]);
+        const int file = open(lock_name, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        const char got = file >= 0 && flock(file, LOCK_EX | LOCK_NB) == 0 ? 'y' : 'n';
+        char nothing = 0;
+        // Waits to be killed; it ends by itself only if the test does.
+        ssize_t read_back = -1;
+        if (write(told[1], &got, 1) == 1) {
+            do {
+                read_back = read(never[0], &nothing, 1);
+            } while (read_back < 0 && errno == EINTR);
+        }
+        _exit(read_back == 0 ? 0 : 1);
+    }
+    close(told[1]);
+    close(never[0]);
+    int status = 0;
+    auto reaped = false;
+    const auto kill_it = [&] {
+        if (!reaped) {
+            if (kill(other, SIGKILL) == 0) {
+                pid_t waited = -1;
+                do {
+                    waited = waitpid(other, &status, 0);
+                } while (waited < 0 && errno == EINTR);
+                reaped = waited == other;
+            }
+        }
+    };
+    const auto cleanup = qScopeGuard([&] {
+        kill_it();
+        close(told[0]);
+        close(never[1]);
+    });
+    char got = 0;
+    ssize_t heard = -1;
+    do {
+        heard = read(told[0], &got, 1);
+    } while (heard < 0 && errno == EINTR);
+    REQUIRE(heard == 1);
+    REQUIRE(got == 'y');
+    CHECK_THROWS_WITH(host.start(), ContainsSubstring("Another SeventhSlide server is running"));
+
+    kill_it();
+    REQUIRE(reaped);
+    CHECK(WIFSIGNALED(status));
+    CHECK(std::filesystem::exists(lock_file));
+    host.start();
+    CHECK(host.server != nullptr);
+}
+#endif
 
 TEST_CASE("The program runs as a server with no window system to be had", "[server]")
 {
