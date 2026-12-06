@@ -8,7 +8,9 @@
 // until it is back. A capture device given by its name is looked for on
 // that thread before each try, so the window's thread never lists devices.
 // Reading is paced by the input's own timestamps, so an input that runs
-// faster than real time (a test source) does not flood.
+// faster than real time (a test source) does not flood; one that arrives in
+// real time (a device, a network stream) is never held back behind the time
+// it arrives.
 // Seam: FFmpeg, Qt Gui (the pictures are QImages).
 
 #include <seventhslide/audio/stream_source.hpp>
@@ -17,6 +19,7 @@
 #include <QSize>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
@@ -24,6 +27,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -72,6 +76,43 @@ struct ListedDevice {
 /// a test gives its own). Called on a reader's thread.
 using CaptureDeviceLister = std::function<std::vector<CaptureDevice>()>;
 
+/// Whether a stream at ``url`` comes as it is sent (SRT, RTMP, RTSP, UDP,
+/// RTP, TCP) rather than as fast as it can be read (HLS, HTTP, a file).
+[[nodiscard]] bool arrives_in_real_time(std::string_view url);
+
+/// How long to hold each packet so they are handed on at the pace their
+/// stamps give.
+///
+/// The first packet starts the clock. A packet stamped more than five seconds
+/// ahead of it is a jump in the stamps, and starts it again. An input that
+/// arrives in real time is paced a little faster than its stamps (1/64), and
+/// a packet with the latest stamp so far that is not ahead starts the clock
+/// again, as do stamps that start again more than five seconds lower: so a
+/// sender whose clock runs fast builds no delay, packets stamped out of order
+/// (B-frames, sound and picture) build none either, and packets that come in
+/// a burst are drawn level with the time they arrive.
+class StampPacer {
+public:
+    using Clock = std::chrono::steady_clock;
+
+    explicit StampPacer(bool real_time) noexcept
+        : real_time_(real_time)
+    {
+    }
+
+    /// How long to wait at ``now`` before handing on a packet stamped
+    /// ``stamp`` seconds.
+    [[nodiscard]] std::chrono::milliseconds wait(double stamp, Clock::time_point now) noexcept;
+
+private:
+    bool real_time_;
+    bool started_ = false;
+    Clock::time_point wall_start_;
+    double stamp_start_ = 0.0;
+    /// The latest stamp since the clock started.
+    double highest_ = 0.0;
+};
+
 class FfmpegLiveInput {
 public:
     struct Spec {
@@ -87,6 +128,9 @@ public:
         std::string device;
         /// Where ``device`` is looked for; empty for capture_devices_recent.
         CaptureDeviceLister lister;
+        /// It arrives in real time (a device, a network stream): see
+        /// StampPacer.
+        bool real_time = false;
     };
     struct Stats {
         QSize size;

@@ -174,6 +174,7 @@ public:
         spec.format = capture_input_format();
         spec.device = source.name;
         spec.lister = std::move(devices);
+        spec.real_time = true;
         input_ = std::make_unique<FfmpegLiveInput>(std::move(spec), [this] { post(); }, &sound_);
         recheck();
     }
@@ -267,7 +268,10 @@ public:
             options.emplace("rtsp_transport", "tcp");
         }
         input_ = std::make_unique<FfmpegLiveInput>(
-            FfmpegLiveInput::Spec{{}, source.url, std::move(options)}, [this] { post(); }, &sound_);
+            FfmpegLiveInput::Spec{.url = source.url,
+                                  .options = std::move(options),
+                                  .real_time = arrives_in_real_time(source.url)},
+            [this] { post(); }, &sound_);
         recheck();
     }
 

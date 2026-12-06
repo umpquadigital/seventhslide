@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -281,4 +282,136 @@ TEST_CASE("Stopping an input still looking for its device does not wait for the 
         t.start();
     }
     CHECK(t.elapsed() < 1500);
+}
+
+TEST_CASE("Network streams that come as they are sent are told from those read ahead",
+          "[live][ffmpeg]")
+{
+    using seventhslide::app::arrives_in_real_time;
+    for (const char* url : {"srt://10.0.0.5:9000?mode=caller", "rtmp://host/live/key",
+                            "RTMPS://host/live", "rtsp://cam.local/stream", "rtsps://cam/1",
+                            "udp://239.0.0.1:1234", "rtp://10.0.0.2:5004", "tcp://host:9000"}) {
+        INFO(url);
+        CHECK(arrives_in_real_time(url));
+    }
+    for (const char* url : {"https://host/live/index.m3u8", "http://host/stream.ts",
+                            "file:///tmp/clip.mp4", "/home/me/clip.mp4", "C:\\clips\\a.mp4", "",
+                            "srt", "lavfi"}) {
+        INFO(url);
+        CHECK_FALSE(arrives_in_real_time(url));
+    }
+}
+
+namespace {
+
+using seventhslide::app::StampPacer;
+using Ms = std::chrono::milliseconds;
+
+/// One reader handing on packets as a pacer says, each packet arriving at
+/// ``arrive(k)`` seconds stamped ``stamp(k)``: how long after it arrived each
+/// was handed on, in seconds.
+template <class Arrive, class Stamp>
+std::vector<double> paced_delays(bool real_time, int packets, Arrive arrive, Stamp stamp)
+{
+    StampPacer pacer(real_time);
+    const StampPacer::Clock::time_point start{};
+    double reader = 0.0;
+    std::vector<double> delays;
+    delays.reserve(static_cast<std::size_t>(packets));
+    for (int k = 0; k < packets; ++k) {
+        reader = std::max(reader, arrive(k));
+        const auto now = start + std::chrono::duration_cast<StampPacer::Clock::duration>(
+                                     std::chrono::duration<double>(reader));
+        reader += std::chrono::duration<double>(pacer.wait(stamp(k), now)).count();
+        delays.push_back(reader - arrive(k));
+    }
+    return delays;
+}
+
+} // namespace
+
+TEST_CASE("A paced input waits for its stamps, and a jump in them starts the clock again",
+          "[live][ffmpeg]")
+{
+    StampPacer pacer(false);
+    const StampPacer::Clock::time_point t0{};
+    CHECK(pacer.wait(100.0, t0) == Ms(0));
+    CHECK(pacer.wait(100.25, t0) == Ms(250));
+    CHECK(pacer.wait(100.25, t0 + Ms(400)) == Ms(0));
+    CHECK(pacer.wait(103.0, t0 + Ms(400)) == Ms(2600));
+    // Past five seconds ahead: the clock starts again from this packet.
+    CHECK(pacer.wait(200.0, t0 + Ms(400)) == Ms(0));
+    CHECK(pacer.wait(200.5, t0 + Ms(400)) == Ms(500));
+}
+
+TEST_CASE("A real-time input whose sender's clock runs fast builds no delay", "[live][ffmpeg]")
+{
+    // 30 pictures a second for ten minutes, stamped by a clock 0.1% fast.
+    constexpr int packets = 30 * 600;
+    const auto arrive = [](int k) { return k / 30.0; };
+    const auto stamp = [](int k) { return 1.001 * k / 30.0; };
+
+    const auto real_time = paced_delays(true, packets, arrive, stamp);
+    CHECK(*std::max_element(real_time.begin(), real_time.end()) < 0.1);
+
+    // Paced by its stamps, the same input falls behind by the clocks'
+    // difference: 0.6 s after ten minutes.
+    const auto paced = paced_delays(false, packets, arrive, stamp);
+    CHECK(paced.back() > 0.5);
+}
+
+TEST_CASE("A real-time input stamped out of order builds no delay", "[live][ffmpeg]")
+{
+    // Ten minutes at 30 a second, by a sender clock 0.1% fast.
+    constexpr int packets = 30 * 600;
+    constexpr double fast = 1.001;
+    const auto arrive = [](int k) { return k / 30.0; };
+
+    // B-frames: sent I0 P3 B1 B2 P6 B4 B5 ..., each stamped for when it is
+    // shown.
+    const auto shown = [](int k) {
+        if (k == 0) {
+            return 0;
+        }
+        const int group = (k - 1) / 3;
+        const int at[] = {3, 1, 2};
+        return 3 * group + at[(k - 1) % 3];
+    };
+    const auto reordered =
+        paced_delays(true, packets, arrive, [&](int k) { return fast * shown(k) / 30.0; });
+    CHECK(*std::max_element(reordered.begin(), reordered.end()) < 0.1);
+    CHECK(reordered.back() < 0.05);
+
+    // Pictures stamped 67 ms ahead of the sound sent with them: every other
+    // packet is sound, stamped as it is sent.
+    const auto interleaved = paced_delays(
+        true, 2 * packets, [](int k) { return (k / 2) / 30.0; },
+        [&](int k) { return fast * ((k / 2) / 30.0 + (k % 2 == 0 ? 2.0 / 30.0 : 0.0)); });
+    CHECK(*std::max_element(interleaved.begin(), interleaved.end()) < 0.1);
+    CHECK(interleaved.back() < 0.05);
+
+    // Stamps that start again from 0 ten seconds in are paced from there.
+    const auto restarted = paced_delays(
+        true, 600, arrive, [](int k) { return k < 300 ? k / 30.0 : (k - 300) / 30.0; });
+    CHECK(*std::max_element(restarted.begin(), restarted.end()) < 0.1);
+}
+
+TEST_CASE("A real-time input's burst after a stall is handed on at its pace, then drawn level",
+          "[live][ffmpeg]")
+{
+    // 30 a second, but the second second's arrive together at its end.
+    constexpr int packets = 30 * 120;
+    const auto arrive = [](int k) { return k >= 30 && k < 60 ? 2.0 : k / 30.0; };
+    const auto stamp = [](int k) { return k / 30.0; };
+    const auto delays = paced_delays(true, packets, arrive, stamp);
+
+    // Not all at once: the burst's last is handed on most of a second after
+    // it came.
+    CHECK(delays[59] > 0.8);
+    CHECK(delays[59] < 1.0);
+    // The delay drains: a minute and a half later it is gone.
+    for (int k = 30 * 92; k < packets; ++k) {
+        INFO(k);
+        REQUIRE(delays[static_cast<std::size_t>(k)] < 0.1);
+    }
 }

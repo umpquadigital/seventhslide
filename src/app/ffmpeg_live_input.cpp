@@ -25,6 +25,7 @@ extern "C" {
 #include <QtGlobal>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -239,7 +240,61 @@ private:
 /// How many pictures a reader keeps to draw into again.
 constexpr std::size_t k_spare_pictures = 2;
 
+/// A real-time input is paced this much faster than its stamps, so a delay
+/// it has built (a burst after a stall) drains: 1 s in about 64 s.
+constexpr double k_real_time_speed = 1.0 + 1.0 / 64.0;
+
+/// Stamps further ahead than this are a jump, not a wait.
+constexpr std::chrono::milliseconds k_stamp_jump{5000};
+
 } // namespace
+
+bool arrives_in_real_time(std::string_view url)
+{
+    const auto colon = url.find("://");
+    if (colon == std::string_view::npos) {
+        return false;
+    }
+    std::string scheme(url.substr(0, colon));
+    std::transform(scheme.begin(), scheme.end(), scheme.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    for (const char* live : {"srt", "rtmp", "rtmps", "rtmpt", "rtmpe", "rtsp", "rtsps", "udp",
+                             "rtp", "tcp"}) {
+        if (scheme == live) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::chrono::milliseconds StampPacer::wait(double stamp, Clock::time_point now) noexcept
+{
+    const auto restart = [&] {
+        wall_start_ = now;
+        stamp_start_ = stamp;
+        highest_ = stamp;
+        return std::chrono::milliseconds(0);
+    };
+    if (!started_) {
+        started_ = true;
+        return restart();
+    }
+    const double jump_sec = std::chrono::duration<double>(k_stamp_jump).count();
+    if (real_time_ && stamp < highest_ - jump_sec) {
+        return restart();  // the stamps started again lower
+    }
+    const double speed = real_time_ ? k_real_time_speed : 1.0;
+    const auto due = wall_start_ + std::chrono::duration_cast<Clock::duration>(
+                                       std::chrono::duration<double>((stamp - stamp_start_) / speed));
+    const auto ahead = std::chrono::duration_cast<std::chrono::milliseconds>(due - now);
+    // Only the latest stamp so far moves the clock: one stamped before it
+    // (a B-frame, sound sent ahead of its picture's stamp) is late by design.
+    if (ahead > k_stamp_jump || (real_time_ && ahead.count() <= 0 && stamp >= highest_)) {
+        return restart();
+    }
+    highest_ = std::max(highest_, stamp);
+    return std::max(ahead, std::chrono::milliseconds(0));
+}
 
 const char* capture_input_format()
 {
@@ -620,10 +675,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
 
     // Paced by the input's own clock: a packet stamped ahead of the wall
     // clock waits for it.
-    using clock = std::chrono::steady_clock;
-    bool started = false;
-    clock::time_point wall_start;
-    double stamp_start = 0.0;
+    StampPacer pacer(spec_.real_time);
     std::vector<QImage> spares;
 
     while (!stop_) {
@@ -636,20 +688,8 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
         const AVStream* stream = input->streams[packet->stream_index];
         if (packet->pts != AV_NOPTS_VALUE) {
             const double stamp = static_cast<double>(packet->pts) * av_q2d(stream->time_base);
-            if (!started) {
-                started = true;
-                wall_start = clock::now();
-                stamp_start = stamp;
-            }
-            const auto due = wall_start + std::chrono::duration_cast<clock::duration>(
-                                              std::chrono::duration<double>(stamp - stamp_start));
-            const auto ahead = std::chrono::duration_cast<std::chrono::milliseconds>(due - clock::now());
-            // More than a few seconds ahead is a jump in the stamps, not a
-            // reason to stop: start the clock again.
-            if (ahead.count() > 5000) {
-                wall_start = clock::now();
-                stamp_start = stamp;
-            } else if (ahead.count() > 0 && !wait(static_cast<int>(ahead.count()))) {
+            const auto ahead = pacer.wait(stamp, StampPacer::Clock::now());
+            if (ahead.count() > 0 && !wait(static_cast<int>(ahead.count()))) {
                 av_packet_unref(packet.get());
                 return;
             }
