@@ -32,8 +32,8 @@ Item {
     readonly property int captionGap: 3
     readonly property int captionPadBottom: 5
     width: tile.cellW
-    height: tile.inset + tile.previewH + tile.captionGap
-            + tile.captionLines * tile.browser.iconCaptionLineH + tile.captionPadBottom
+    // Its parts, as the browser adds them up for the icon grid's cells.
+    height: tile.browser.iconTileH
     readonly property bool selected: tile.kind === "parent"
         ? tile.browser.selectedParent
         : (tile.kind === "folder"

@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 using seventhslide::app::SessionFacade;
@@ -234,8 +235,7 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
     REQUIRE(list != nullptr);
     // The folder, then a.png .. d.png.
     REQUIRE(list->property("count").toInt() == 5);
-    // Tiles exist only for the icon view: a Repeater makes one per file,
-    // shown or not.
+    // Tiles exist only for the icon view.
     const auto tiles_in = [](const auto& self, QQuickItem* item) -> int {
         int n = QByteArray(item->metaObject()->className()).startsWith("MediaBrowserTile_QMLTYPE_");
         for (QQuickItem* child : item->childItems()) {
@@ -289,6 +289,98 @@ TEST_CASE("Selecting images in the media browser", "[ui][selection]")
         drag(w, corner + QPoint(0, 30), corner);
         CHECK(files() == QStringList{"d.png"});
     }
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The icon view makes the tiles it shows, not one per file. A tile dragged
+// while the view scrolls far from it still drops: the view keeps it.
+TEST_CASE("The media browser's icon view makes only the tiles it shows", "[ui][selection][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto images = dir.path / "media" / "images";
+    std::filesystem::create_directories(images);
+    constexpr int count = 300;
+    for (int i = 0; i < count; ++i) {
+        const auto name = QStringLiteral("img%1.png").arg(i, 3, 10, QLatin1Char('0')).toStdString();
+        QImage img(32, 18, QImage::Format_RGB32);
+        img.fill(Qt::darkCyan);
+        REQUIRE(img.save(QString::fromStdString((images / name).string())));
+        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
+    }
+    const auto folder = facade.media_repo()
+                            ->folders(seventhslide::db::MediaKind::Image)
+                            .create("Backgrounds");
+    REQUIRE(folder > 0);
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(QStringLiteral("icons"));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    QTest::qWait(50);
+    QObject* browser = nullptr;
+    for (QObject* o : panel->findChildren<QObject*>()) {
+        if (QByteArray(o->metaObject()->className()).startsWith("MediaBrowser_QMLTYPE_")
+            && o->property("isImage").toBool()) {
+            browser = o;
+        }
+    }
+    REQUIRE(browser != nullptr);
+    QObject* model = facade.media()->browser(seventhslide::db::MediaKind::Image);
+    QQuickItem* grid = list_view_of(browser, model);
+    REQUIRE(grid != nullptr);
+    REQUIRE(grid->inherits("QQuickGridView"));
+    // The folder, then the files.
+    REQUIRE(grid->property("count").toInt() == count + 1);
+    seventhslide::test::laid_out(ui.window());
+    const auto tiles = seventhslide::test::visible_qml_items_of(grid, "MediaBrowserTile").size();
+    CAPTURE(tiles);
+    CHECK(tiles > 0);
+    CHECK(tiles < count / 3);
+
+    // Scrolled to the end, the last file is pressed and dragged; the view
+    // goes back to the top, far past the tiles it keeps made, and the file
+    // dropped on the folder goes into it.
+    REQUIRE(QMetaObject::invokeMethod(grid, "positionViewAtEnd"));
+    seventhslide::test::laid_out(ui.window());
+    REQUIRE(grid->property("contentY").toReal() > grid->height() + 400);
+    auto* w = ui.window();
+    const QPoint from = centre_of(row_of(grid, count));
+    QTest::mousePress(w, Qt::LeftButton, {}, from);
+    QTest::qWait(150);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(w, from - QPoint(0, 5 * i));
+        QTest::qWait(10);
+    }
+    REQUIRE(browser->property("dragging").toBool());
+    REQUIRE(QMetaObject::invokeMethod(grid, "positionViewAtBeginning"));
+    seventhslide::test::laid_out(ui.window());
+    const QPoint to = centre_of(row_of(grid, 0));
+    const QPoint at = from - QPoint(0, 40);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(w, at + (to - at) * i / 8);
+        QTest::qWait(10);
+    }
+    CHECK(browser->property("dragging").toBool());
+    QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+    QTest::qWait(30);
+    const auto moved = facade.media_repo()->list_folder_tree_filenames(
+        seventhslide::db::MediaKind::Image, folder);
+    CHECK(moved == std::vector<std::string>{"img299.png"});
+    CHECK(grid->property("currentIndex").toInt() == -1);
+
+    // Back from the list view, no tile is held.
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    seventhslide::test::laid_out(ui.window());
+    facade.media()->setMediaViewMode(QStringLiteral("icons"));
+    seventhslide::test::laid_out(ui.window());
+    // The folder, and the files but the one moved into it.
+    REQUIRE(grid->property("count").toInt() == count);
+    CHECK(grid->property("currentIndex").toInt() == -1);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

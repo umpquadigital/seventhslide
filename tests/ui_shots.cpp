@@ -773,6 +773,40 @@ std::vector<Scene> scenes()
                      facade.media()->setMediaViewMode(QStringLiteral("icons"));
                      set(component(ui, "LibraryPanel"), "tabIndex", 3);
                  }});
+    // Icons of more images than show, scrolled to the end, two of them
+    // selected.
+    s.push_back({"main_images_icons_scrolled", [](F& facade, OperatorUi& ui, const L&) {
+                     const auto images = facade.media_root() / "images";
+                     for (int i = 1; i <= 40; ++i) {
+                         const std::string name = "Slide " + std::to_string(100 + i).substr(1) + ".png";
+                         QImage img(320, 180, QImage::Format_RGB32);
+                         img.fill(QColor::fromHsv((i * 9) % 360, 120, 200));
+                         REQUIRE(img.save(QString::fromStdString((images / name).string())));
+                         facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
+                     }
+                     facade.refresh_library();
+                     facade.media()->setMediaViewMode(QStringLiteral("icons"));
+                     set(component(ui, "LibraryPanel"), "tabIndex", 4);
+                     Shooter::settle(*ui.window());
+                     QObject* browser = nullptr;
+                     for (QObject* o : ui.window()->findChildren<QObject*>()) {
+                         if (seventhslide::test::is_qml_type(o, "MediaBrowser")
+                             && o->property("isImage").toBool()) {
+                             browser = o;
+                         }
+                     }
+                     REQUIRE(browser != nullptr);
+                     call(browser, "pick", QStringLiteral("file:Slide 37.png"), false);
+                     call(browser, "pick", QStringLiteral("file:Slide 40.png"), true);
+                     QObject* grid = nullptr;
+                     for (QObject* o : browser->findChildren<QObject*>()) {
+                         if (o->inherits("QQuickGridView")) {
+                             grid = o;
+                         }
+                     }
+                     REQUIRE(grid != nullptr);
+                     REQUIRE(QMetaObject::invokeMethod(grid, "positionViewAtEnd"));
+                 }});
     // Icons of names too long for a tile: folders and sounds whose names
     // only differ past the first line, and one word wider than a tile.
     s.push_back({"main_audio_icons_long_names", [](F& facade, OperatorUi& ui, const L&) {

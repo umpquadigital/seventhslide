@@ -73,6 +73,8 @@ LibraryTab {
 
     component EntrySelection: ListSelection {
         keyRole: -1  // keyed by keyOf() below, not by one role
+        keyRoles: [MediaBrowserModel.KindRole, MediaBrowserModel.IdRole,
+                   MediaBrowserModel.FilenameRole]
         /// An entry's key names its kind: see entryKey().
         function keyOf(row) {
             const e = root.browserEntry(row)
@@ -85,8 +87,10 @@ LibraryTab {
     /// (``freeform_id``), not filename.
     readonly property EntrySelection entrySelection: EntrySelection {
         model: root.browserModel
-        view: root.iconsMode ? iconFlick : listView
-        tiles: root.iconsMode ? iconFlow : null
+        view: root.iconsMode ? iconGrid : listView
+        tileColumns: root.iconsMode ? iconGrid.columns : 0
+        tileWidth: iconGrid.tileW
+        tileHeight: root.iconTileH
         onChanged: {
             if (keys.length)
                 root.selectedParent = false
@@ -210,8 +214,12 @@ LibraryTab {
     /// One line of a tile's caption. Every tile lays its lines out at this
     /// height, so all are the same height and a row's names start level.
     readonly property int iconCaptionLineH: Math.ceil(captionMetrics.lineSpacing)
-    readonly property real iconTileW: iconFlow && iconFlow.cellW > 0
-                                      ? iconFlow.cellW : iconMinTileW
+    readonly property real iconTileW: iconGrid && iconGrid.tileW > 0
+                                      ? iconGrid.tileW : iconMinTileW
+    /// An icon tile's height (MediaBrowserTile): its inset, its preview, the
+    /// space above its caption, two caption lines and the space below them.
+    readonly property int iconTileH: 3 + (iconGrid ? iconGrid.previewH : 0) + 3
+                                     + 2 * root.iconCaptionLineH + 5
 
     property string folderNameMode: "create"  // create | rename | renameFile
     property string renameLockedExt: ""
@@ -252,7 +260,7 @@ LibraryTab {
 
     /// Rows the view showing has. A view's ``count`` follows the model as it
     /// changes, which a ``rowCount()`` call in a binding does not.
-    readonly property int shownCount: root.iconsMode ? iconRepeater.count : listView.count
+    readonly property int shownCount: root.iconsMode ? iconGrid.count : listView.count
     /// Nothing to show: no rows, or in a folder only the ".." row (which is
     /// left out while searching).
     readonly property bool showsNothing: root.shownCount === 0
@@ -855,24 +863,33 @@ LibraryTab {
         return []
     }
 
+    /// The ids of the files named ``list`` that the browser shows, in its
+    /// order.
     function fileIdsForFilenames(list) {
         const fileIds = []
-        const model = root.browserModel
-        if (!model || !list || !list.length)
+        if (!root.browserModel || !list || !list.length)
             return fileIds
-        const selected = {}
-        for (let i = 0; i < list.length; ++i)
-            selected[String(list[i])] = true
-        const rows = model.rowCount()
-        for (let i = 0; i < rows; ++i) {
-            const e = root.browserEntry(i)
-            if (e.kind === "file" && selected[e.filename] && e.entryId >= 0)
+        const rows = []
+        for (let i = 0; i < list.length; ++i) {
+            const row = root.entrySelection.rowOfKey(root.entryKey("file", -1, String(list[i])))
+            if (row >= 0 && rows.indexOf(row) < 0)
+                rows.push(row)
+        }
+        rows.sort((a, b) => a - b)
+        for (let i = 0; i < rows.length; ++i) {
+            const e = root.browserEntry(rows[i])
+            if (e && e.kind === "file" && e.entryId >= 0)
                 fileIds.push(e.entryId)
         }
         return fileIds
     }
 
     function beginDragFrom(kind, entryId, filename) {
+        // The pressed tile is the grid's current one while it is held: a
+        // view keeps its current item made, so a drag that scrolls it far
+        // out of view still has its mouse.
+        if (root.iconsMode)
+            iconGrid.currentIndex = root.entrySelection.rowOfKey(root.entryKey(kind, entryId, filename))
         root.dropApplied = false
         root.dropHighlightId = null
         root.dropInsertKey = ""
@@ -906,13 +923,21 @@ LibraryTab {
         }
     }
 
+    /// What the selection adds to a service, in the browser's order.
     function orderedServiceItems() {
         const items = []
-        const model = root.browserModel
-        if (!model)
+        if (!root.browserModel)
             return items
-        for (let i = 0; i < model.rowCount(); ++i) {
-            const e = root.browserEntry(i)
+        const keys = root.entrySelection.keys
+        const rows = []
+        for (let i = 0; i < keys.length; ++i) {
+            const row = root.entrySelection.rowOfKey(keys[i])
+            if (row >= 0)
+                rows.push(row)
+        }
+        rows.sort((a, b) => a - b)
+        for (let i = 0; i < rows.length; ++i) {
+            const e = root.browserEntry(rows[i])
             if (!e || e.kind === "parent")
                 continue
             if (e.kind === "folder" && root.isFolderSelected(e.entryId)) {
@@ -970,7 +995,7 @@ LibraryTab {
     function hoverServiceAddFrom(mapItem, mx, my, label) {
         if (!root.serviceHost || !root.show)
             return false
-        // Where first, then what: the payload walks every row.
+        // Where first, then what.
         const overStack = root.serviceHost.stackTabAt(mapItem, mx, my).length > 0
         const at = !overStack && root.show.rundown.open
                  ? root.serviceHost.serviceDropIndexAt(mapItem, mx, my) : -1
@@ -998,6 +1023,7 @@ LibraryTab {
     }
 
     function clearDrag() {
+        iconGrid.currentIndex = -1
         root.pendingMove = null
         root.dropHighlightId = null
         root.dropInsertKey = ""
@@ -1012,29 +1038,15 @@ LibraryTab {
     }
 
     function browserScrollView() {
-        return root.iconsMode ? iconFlick : listView
+        return root.iconsMode ? iconGrid : listView
     }
 
     function isOverEntryAt(mapItem, mx, my) {
-        if (root.iconsMode) {
-            if (!iconFlick || !iconFlow)
-                return false
-            const p = mapItem.mapToItem(iconFlow, mx, my)
-            const kids = iconFlow.children
-            for (let i = 0; i < kids.length; ++i) {
-                const t = kids[i]
-                if (!t || t.kind === undefined)
-                    continue
-                if (p.x >= t.x && p.x < t.x + t.width
-                        && p.y >= t.y && p.y < t.y + t.height)
-                    return true
-            }
+        const view = root.browserScrollView()
+        if (!view)
             return false
-        }
-        if (!listView)
-            return false
-        const lp = mapItem.mapToItem(listView, mx, my)
-        return MultiSelect.isOverListRow(listView, lp.x, lp.y)
+        const p = mapItem.mapToItem(view, mx, my)
+        return MultiSelect.isOverListRow(view, p.x, p.y)
     }
 
     function captureBrowserScroll() {
@@ -1189,10 +1201,9 @@ LibraryTab {
     }
 
     function hitTestDropTarget(mapItem, mx, my) {
-        if (root.iconsMode)
-            return root.entryAt(iconFlow.children, mapItem.mapToItem(iconFlow, mx, my))
-        return root.entryAt(listView.contentItem.children,
-                            mapItem.mapToItem(listView.contentItem, mx, my))
+        const view = root.browserScrollView()
+        return root.entryAt(view.contentItem.children,
+                            mapItem.mapToItem(view.contentItem, mx, my))
     }
 
     function updateDragAt(mapItem, mx, my, label) {
@@ -1362,6 +1373,7 @@ LibraryTab {
         // is over the service list or the tab.
         if (root.serviceHost && root.serviceHost.libAddDragActive) {
             if (root.serviceHost.finishLibAddDragFrom(mapItem, mx, my, live)) {
+                iconGrid.currentIndex = -1
                 root.pendingMove = null
                 root.dropHighlightId = null
                 root.dropInsertKey = ""
@@ -1443,7 +1455,7 @@ LibraryTab {
     }
 
     Connections {
-        target: iconFlick
+        target: iconGrid
         enabled: root.iconsMode && root.restoreContentY >= 0
         function onContentHeightChanged() { root.applyRestoredBrowserScroll() }
         function onHeightChanged() { root.applyRestoredBrowserScroll() }
@@ -1512,59 +1524,68 @@ LibraryTab {
             }
         }
 
-        Flickable {
-            id: iconFlick
+        // The tiles, made as they scroll into view. Each cell is a tile and
+        // the gap after it, across and down.
+        GridView {
+            id: iconGrid
             anchors.fill: parent
+            // GridView fits as many cells as its width holds, each a tile and
+            // the gap after it. Without a gutter to take the last tile's gap,
+            // the view runs that gap and a pixel past the edge (clipped).
+            anchors.rightMargin: Style.scrollGutter(iconGrid) > root.iconGap
+                                 ? 0 : -(root.iconGap + 1)
             visible: root.iconsMode
             clip: true
-            contentWidth: width - Style.scrollGutter(iconFlick)
-            contentHeight: iconFlow.implicitHeight
-            flickableDirection: Flickable.VerticalFlick
+            // The list view's rows are not made as tiles too.
+            model: root.iconsMode ? root.browserModel : null
             boundsBehavior: Flickable.StopAtBounds
             interactive: !root.dragging && !root.marqueeActive
+            // The browser's keys are its own; the current tile is only the
+            // one a drag holds (beginDragFrom).
+            keyNavigationEnabled: false
+            highlightFollowsCurrentItem: false
+            currentIndex: -1
+            // A model given once the view is made makes its first tile current.
+            onModelChanged: currentIndex = -1
             ScrollBar.vertical: AppScrollBar {}
             focus: true
             Keys.onPressed: function (event) { root.handleBrowserKey(event) }
-            Grid {
-                id: iconFlow
-                width: iconFlick.width - Style.scrollGutter(iconFlick)
-                // Column count from the full viewport so reserving a gutter
-                // only narrows cells - it cannot wrap 4 columns down to 3.
-                readonly property int layoutW: iconFlick.width
-                columns: Math.max(1, Math.floor(
-                             (layoutW + root.iconGap)
-                             / (root.iconMinTileW + root.iconGap)))
-                columnSpacing: root.iconGap
-                rowSpacing: root.iconGap
-                readonly property real cellW: {
-                    const cols = Math.max(1, columns)
-                    return Math.max(1, (width - root.iconGap * (cols - 1)) / cols)
-                }
-                readonly property int previewH: {
-                    const cols = Math.max(1, columns)
-                    const fullCellW = Math.max(1, (layoutW - root.iconGap * (cols - 1)) / cols)
-                    return Math.round(fullCellW * 9 / 16)
-                }
-                Repeater {
-                    id: iconRepeater
-                    // A Repeater makes every tile whether shown or not, so
-                    // the list view must not leave it a model.
-                    model: root.iconsMode ? root.browserModel : null
-                    delegate: MediaBrowserTile {
-                        browser: root
-                        cellW: iconFlow.cellW
-                        previewH: iconFlow.previewH
-                        focusTarget: iconFlick
-                    }
-                }
+            /// The width shown: the view's, less what it runs past the edge.
+            readonly property real shownW: parent ? parent.width : 0
+            // Column count from the full viewport so reserving a gutter
+            // only narrows cells - it cannot wrap 4 columns down to 3.
+            readonly property int columns: Math.max(1, Math.floor(
+                                                        (shownW + root.iconGap)
+                                                        / (root.iconMinTileW + root.iconGap)))
+            readonly property real tileW: Math.max(
+                                              1, (shownW - Style.scrollGutter(iconGrid)
+                                                  - root.iconGap * (columns - 1)) / columns)
+            readonly property int previewH: {
+                const fullCellW = Math.max(1, (shownW - root.iconGap * (columns - 1)) / columns)
+                return Math.round(fullCellW * 9 / 16)
             }
-            EmptyNote {
-                visible: root.showsNothing
-                text: root.emptyText
+            cellWidth: tileW + root.iconGap
+            cellHeight: root.iconTileH + root.iconGap
+            delegate: MediaBrowserTile {
+                browser: root
+                cellW: iconGrid.tileW
+                previewH: iconGrid.previewH
+                focusTarget: iconGrid
+            }
+            // Where the note centres: the tiles' extent, as wide as they run.
+            // Over the tiles, as a view's tiles stand at z 1.
+            Item {
+                z: 2
+                width: iconGrid.shownW - Style.scrollGutter(iconGrid)
+                height: Math.max(0, iconGrid.contentHeight - root.iconGap)
+                EmptyNote {
+                    visible: root.showsNothing
+                    text: root.emptyText
+                }
             }
 
             MarqueeRect {
-                view: iconFlick
+                view: iconGrid
                 active: root.marqueeActive && root.iconsMode
                 contentX1: root.entrySelection.marqueeX1
                 contentY1: root.entrySelection.marqueeY1
