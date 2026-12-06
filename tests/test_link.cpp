@@ -15,6 +15,7 @@
 #include <seventhslide/link/media_in.hpp>
 #include <seventhslide/link/outbox.hpp>
 #include <seventhslide/link/peer_shared.hpp>
+#include <seventhslide/link/put.hpp>
 #include <seventhslide/link/tls.hpp>
 #include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/send.hpp>
@@ -29,6 +30,7 @@
 #include <seventhslide/util/read_file.hpp>
 #include <seventhslide/version.hpp>
 
+#include "../src/link/peer_internal.hpp"
 #include "link_test_helpers.hpp"
 #include "store_file_helpers.hpp"
 #include "sync_test_helpers.hpp"
@@ -52,6 +54,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <QTcpServer>
@@ -214,6 +217,40 @@ struct RawPeer {
             }
         }
         return nullptr;
+    }
+};
+
+/// The time a link's connections go by (``PeerShared::clock``), moved on
+/// only by hand.
+struct FakeClock {
+    std::chrono::steady_clock::time_point at = std::chrono::steady_clock::now();
+    Link* link = nullptr;
+
+    /// ``on``'s connections go by this clock; it outlives them.
+    void use_for(Link& on)
+    {
+        link = &on;
+        on.shared().clock = [this] { return at; };
+    }
+    void advance(int ms) { at += std::chrono::milliseconds(ms); }
+    /// Run the event loop until each connection ready now has looked twice
+    /// more for what went unanswered (``Peer::sweeps``), or is gone: once at
+    /// least since now, whole.
+    bool looked()
+    {
+        std::map<const seventhslide::link::Peer*, std::uint64_t> before;
+        for (const auto* peer : link->peers()) {
+            if (peer->ready()) {
+                before.emplace(peer, peer->sweeps());
+            }
+        }
+        return seventhslide::test::wait_until([&] {
+            const auto now = link->peers();
+            return std::ranges::all_of(before, [&](const auto& looked_before) {
+                const auto it = std::ranges::find(now, looked_before.first);
+                return it == now.end() || (*it)->sweeps() >= looked_before.second + 2;
+            });
+        });
     }
 };
 
@@ -2167,11 +2204,13 @@ void send_part(RawPeer& raw, const std::string& uid, const std::string& sha256, 
     }
 }
 
-/// Run ``raw`` and ``c`` until ``done``, for 20 seconds at most: whether it
-/// came to be.
+/// Run ``raw`` and ``c`` until ``done``, for 20 seconds at most
+/// (``scaled``): whether it came to be.
 bool run_until(RawPeer& raw, Computer& c, const std::function<bool()>& done)
 {
-    for (int round = 0; round < 200 && !done(); ++round) {
+    QElapsedTimer timer;
+    timer.start();
+    while (!done() && timer.elapsed() < seventhslide::test::scaled(20000)) {
         raw.run({&c}, 100);
     }
     return done();
@@ -2265,7 +2304,10 @@ struct SnapshotToPass {
     /// church's store, until ``done`` or 10 seconds pass.
     void send_parts_asked(RawPeer& raw, std::set<std::string>& sent, const std::function<bool()>& done)
     {
-        for (int round = 0; round < 100 && !done(); ++round) {
+        // As long as a slow computer takes: done() ends it.
+        QElapsedTimer timer;
+        timer.start();
+        while (!done() && timer.elapsed() < seventhslide::test::scaled(10000)) {
             for (const auto& sha256 : parts_wanted(raw)) {
                 if (sent.insert(sha256).second) {
                     send_part(raw, church.uid, sha256, church.store.read_part(sha256));
@@ -2441,26 +2483,33 @@ TEST_CASE("What came of a part let go of part way is let go of too, and the part
 
 TEST_CASE("A snapshot is not taken while the disk has no room for its parts", "[link]")
 {
+    FakeClock clock;
     SnapshotToPass s;
+    clock.use_for(s.laptop.link);
+    s.laptop.link.set_keep_alive(300, 120000);
     std::atomic<std::int64_t> free{1000 * 1000};
     s.laptop.link.shared().free_space = [&free](const std::filesystem::path&) { return free.load(); };
     RawPeer raw("office");
     s.offer(raw);
-    // Refused for now, and said why; no part is asked for.
-    REQUIRE(s.laptop.refused.size() == 1);
-    CHECK_THAT(s.laptop.refused.front().toStdString(), ContainsSubstring("not room for it"));
+    // Not taken, and said why: this computer's trouble, not the sender's. No
+    // part is asked for.
+    REQUIRE(s.laptop.troubles.size() == 1);
+    CHECK_THAT(s.laptop.troubles.front().toStdString(), ContainsSubstring("not room for it"));
+    CHECK(s.laptop.refused.empty());
     CHECK(parts_wanted(raw).empty());
     CHECK(s.laptop.store.parts().empty());
-    // With room, it is asked for again when they next say what they have.
+    // Not asked for again when they next say what they have: that makes no
+    // room.
     free = std::int64_t{1} << 40;
     raw.got.clear();
-    raw.send({{"type", "have"},
-              {"library", s.church.uid},
-              {"snapshots", nlohmann::json::array({nlohmann::json::array({s.name.machine, s.name.files})})}});
+    raw.send(s.have_of());
     raw.run({&s.laptop});
-    const auto* want = raw.first("want");
-    REQUIRE(want != nullptr);
-    CHECK(want->at("snapshots").size() == 1);
+    CHECK(raw.first("want") == nullptr);
+    // A while after, it is.
+    clock.advance(s.laptop.link.shared().unanswered_ms);
+    REQUIRE(raw.run_until("want"));
+    CHECK(raw.first("want")->at("snapshots").size() == 1);
+    CHECK(s.laptop.link.trouble(s.church.uid).empty());
 }
 
 TEST_CASE("A second snapshot sends only the parts that changed", "[link]")
@@ -2761,7 +2810,10 @@ TEST_CASE("A part the sender has not got lets its snapshot go there, for another
 
 TEST_CASE("A part this computer cannot write is not blamed on its sender", "[link]")
 {
+    FakeClock clock;
     SnapshotToPass s;
+    clock.use_for(s.laptop.link);
+    s.laptop.link.set_keep_alive(300, 120000);
     // Where parts go is a file in the way.
     const auto parts = s.laptop.root.path / "sync" / "snapshot_parts";
     std::filesystem::remove_all(parts);
@@ -2772,11 +2824,12 @@ TEST_CASE("A part this computer cannot write is not blamed on its sender", "[lin
     REQUIRE_FALSE(asked.empty());
     const auto n = std::ranges::find(s.parts, asked[0], &seventhslide::sync::SnapshotPartRef::sha256) - s.parts.begin();
     send_part(raw, s.church.uid, asked[0], s.part_text(static_cast<std::size_t>(n)));
-    REQUIRE(run_until(raw, s.laptop, [&] { return !s.laptop.refused.empty(); }));
-    CHECK_THAT(s.laptop.refused.front().toStdString(), ContainsSubstring("could not be written"));
+    REQUIRE(run_until(raw, s.laptop, [&] { return !s.laptop.troubles.empty(); }));
+    CHECK_THAT(s.laptop.troubles.front().toStdString(), ContainsSubstring("could not be written"));
+    CHECK(s.laptop.refused.empty());
     CHECK_FALSE(s.stored());
     // Its own trouble: not asked again when the sender next says what it has,
-    // as one the sender spoiled would be, but once more is known here.
+    // as one the sender spoiled would be, but a while after.
     raw.got.clear();
     raw.send(s.have_of());
     raw.run({&s.laptop}, 1000);
@@ -2785,6 +2838,12 @@ TEST_CASE("A part this computer cannot write is not blamed on its sender", "[lin
             CHECK(m.value("snapshots", nlohmann::json::array()).empty());
         }
     }
+    clock.advance(s.laptop.link.shared().unanswered_ms);
+    REQUIRE(run_until(raw, s.laptop, [&] {
+        return std::ranges::any_of(raw.got, [](const nlohmann::json& m) {
+            return m.value("type", "") == "want" && !m.value("snapshots", nlohmann::json::array()).empty();
+        });
+    }));
 }
 
 TEST_CASE("A part damaged where it is sent from is set aside there, and said missing", "[link][hardening]")
@@ -2882,8 +2941,12 @@ TEST_CASE("A snapshot's parts another connection was fetching when it paused or 
 
 TEST_CASE("A snapshot whose sender sends no part for a while is fetched from another", "[link]")
 {
+    // Time is the test's: however slow this computer runs, only the quiet
+    // end's time runs out, and only when the test says.
+    FakeClock clock;
     SnapshotToPass s;
-    s.laptop.link.shared().parts_quiet_ms = seventhslide::test::scaled(1000);
+    clock.use_for(s.laptop.link);
+    s.laptop.link.set_keep_alive(300, 120000);
     RawPeer quiet("office");
     s.offer(quiet);
     REQUIRE_FALSE(parts_wanted(quiet).empty());
@@ -2894,6 +2957,9 @@ TEST_CASE("A snapshot whose sender sends no part for a while is fetched from ano
     REQUIRE(std::ranges::none_of(pew.got, [](const nlohmann::json& m) {
         return m.value("type", "") == "want" && !m.value("snapshots", nlohmann::json::array()).empty();
     }));
+    // Seen asked, then nothing of it for as long as the quiet end has.
+    REQUIRE(clock.looked());
+    clock.advance(s.laptop.link.shared().unanswered_ms);
     pew.got.clear();
     REQUIRE(run_until(pew, s.laptop, [&] { return pew.first("want") != nullptr; }));
     REQUIRE(pew.first("want")->at("snapshots").size() == 1);
@@ -3548,12 +3614,35 @@ TEST_CASE("A change file that cannot be written while its connection is paused i
     REQUIRE(wait_until([&] { return laptop.link.peers().front()->paused_there(); }));
     int let_go = 0;
     QObject::connect(&laptop.link, &Link::not_there, [&](const std::string&) { ++let_go; });
-    // There already: it is not written again.
-    laptop.store.write(Numbered::Changes, "church", 1, church.store.read(Numbered::Changes, "church", 1));
-    writing->release();
-    REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
-    CHECK(laptop.refused.size() == 1);
-    CHECK(let_go == 1);
+    SECTION("there already, it is had: not written again, nor refused")
+    {
+        laptop.store.write(Numbered::Changes, "church", 1, church.store.read(Numbered::Changes, "church", 1));
+        writing->release();
+        REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
+        CHECK(laptop.refused.empty());
+        CHECK(laptop.troubles.empty());
+        CHECK(let_go == 0);
+    }
+#if !defined(_WIN32)
+    SECTION("not to be written here, it is let go of, and this computer's trouble")
+    {
+        namespace fs = std::filesystem;
+        const auto changes = laptop.root.path / "sync" / "changes";
+        fs::create_directories(changes);
+        const auto folder = fs::exists(changes / "church") ? changes / "church" : changes;
+        fs::permissions(folder, fs::perms::owner_read | fs::perms::owner_exec);
+        const auto restore = qScopeGuard([&] { fs::permissions(folder, fs::perms::owner_all); });
+        if (std::ofstream(folder / "probe").is_open()) {
+            fs::remove(folder / "probe");
+            SKIP("Permissions do not stop this user from writing in a folder");
+        }
+        writing->release();
+        REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
+        CHECK(laptop.refused.empty());
+        CHECK(laptop.troubles.size() == 1);
+        CHECK(let_go == 1);
+    }
+#endif
     CHECK_FALSE(laptop.link.shared().fetches.claimed(church.uid, "change/church/1"));
 }
 
@@ -5571,6 +5660,73 @@ TEST_CASE("A computer serves a signage machine what it offers it alone, and only
     CHECK(raw.first("missing")->value("path", std::string()) == "images/ab12.png");
 }
 
+TEST_CASE("An edition's part asked for before a signage machine offers its library again is sent all the same",
+          "[link][signage][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    church.put_file("images/ab12.png", "lilies");
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    raw.hello(church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), "Lobby screen");
+    seventhslide::link::Peer* peer = nullptr;
+    REQUIRE(wait_until([&] {
+        for (auto* each : church.link.peers()) {
+            if (each->ready() && each->machine() == "raw") {
+                peer = each;
+            }
+        }
+        return peer != nullptr;
+    }));
+    REQUIRE(raw.run_until("have"));
+
+    // A program of one picture, offered it.
+    seventhslide::signage::EditionContent content;
+    content.program = seventhslide::signage::new_program("Lobby", "UTC");
+    content.program.uid = "0123456789abcdef0123456789abcdef";
+    seventhslide::model::SignageEntry picture;
+    picture.uid = "fedcba9876543210fedcba9876543210";
+    picture.item_type = "image";
+    picture.data = {{"filename", "ab12.png"}};
+    content.program.entries = {picture};
+    const auto edition = std::make_shared<const seventhslide::signage::Edition>(seventhslide::signage::make_edition(
+        content, church.uid, "raw", seventhslide::signage::digests_in(church.media, {})));
+    auto sent = std::make_shared<seventhslide::link::SentSend>();
+    const seventhslide::signage::Send send{seventhslide::signage::new_send_uid(),
+                                           church.uid,
+                                           "raw",
+                                           edition->index.program,
+                                           edition->hash,
+                                           seventhslide::signage::send_time_now(),
+                                           church.me.machine};
+    sent->send = seventhslide::signage::unseal_send(seventhslide::signage::seal_send(send, church.me.key));
+    sent->edition = edition;
+    peer->offer_send(church.uid, sent);
+    REQUIRE(raw.run_until("signage_send"));
+
+    // A member list entry asked for, waiting to be read; a part of the
+    // edition asked for after it, waiting behind it.
+    HeldThread entries(church.link.shared().entries);
+    raw.got.clear();
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
+    raw.send({{"type", "signage_want"},
+              {"library", church.uid},
+              {"edition", edition->hash},
+              {"parts", {edition->index.parts.front().sha256}}});
+    REQUIRE(wait_until([&] { return peer->moving(church.uid); }));
+    // Offered again: what it asked of the library is over, but the edition
+    // goes on, at both ends.
+    raw.send({{"type", "offer"}, {"library", church.uid}, {"name", "Lobby screen"}});
+    REQUIRE(raw.run_until("have"));
+    entries.release();
+    REQUIRE(raw.run_until("edition_part"));
+    CHECK(raw.first("edition_part")->value("edition", std::string()) == edition->hash);
+    CHECK(raw.first("member") == nullptr);
+    CHECK(raw.connected());
+}
+
 TEST_CASE("A founding that comes before this computer's own join entry waits for it", "[link][hardening]")
 {
     Computer church{"church", "Church PC"};
@@ -6048,6 +6204,403 @@ TEST_CASE("A member list entry that comes while the list here cannot be read wai
         const auto here = laptop.store.sequences(Numbered::Members, "church");
         return !here.empty() && here.back() == n;
     }));
+    CHECK(laptop.refused.empty());
+    INFO(why(church) << " / " << why(laptop));
+    CHECK(laptop.closed.empty());
+}
+#endif
+
+namespace {
+
+/// ``laptop`` joins ``church``'s library over the one connection, and is in
+/// step with it.
+void join_in_step(Computer& church, Computer& laptop, const MemberLog::Founded& founded)
+{
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(settle({&church, &laptop}));
+    laptop.engine.join(church.uid);
+    laptop.sync();
+    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(church.link.peers().size() == 1);
+}
+
+/// How many ``type`` messages ``raw`` got of ``machine``'s file ``n``.
+std::ptrdiff_t got_of(const RawPeer& raw, const std::string& type, const std::string& machine, std::int64_t n)
+{
+    return std::ranges::count_if(raw.got, [&](const nlohmann::json& m) {
+        return m.value("type", "") == type && m.value("machine", "") == machine && m.value("sequence", 0) == n;
+    });
+}
+
+/// How many ``want`` messages ``raw`` got that name ``machine``.
+std::ptrdiff_t wants_of(const RawPeer& raw, const std::string& machine)
+{
+    return std::ranges::count_if(raw.got, [&](const nlohmann::json& m) {
+        return m.value("type", "") == "want" && m.dump().find(machine) != std::string::npos;
+    });
+}
+
+}  // namespace
+
+TEST_CASE("Whose it is that something sent was not taken follows from where it failed", "[link]")
+{
+    using seventhslide::link::Put;
+    // Each stage, failing each way: none fails after one has.
+    enum class Fail { None, NotYet, There, Other };
+    const auto fail = [](Fail how) {
+        switch (how) {
+        case Fail::None:
+            return;
+        case Fail::NotYet:
+            throw seventhslide::sync::NotYet("not yet");
+        case Fail::There:
+            throw seventhslide::sync::AlreadyThere("there already");
+        case Fail::Other:
+            throw std::runtime_error("broken");
+        }
+    };
+    struct Case {
+        Fail here, check, keep;
+        Put put;
+    };
+    const auto c = GENERATE(Case{Fail::None, Fail::None, Fail::None, Put::Stored},
+                            Case{Fail::NotYet, Fail::None, Fail::None, Put::NotYet},
+                            Case{Fail::There, Fail::None, Fail::None, Put::Ours},
+                            Case{Fail::Other, Fail::None, Fail::None, Put::Ours},
+                            Case{Fail::None, Fail::NotYet, Fail::None, Put::NotYet},
+                            Case{Fail::None, Fail::There, Fail::None, Put::Bad},
+                            Case{Fail::None, Fail::Other, Fail::None, Put::Bad},
+                            Case{Fail::None, Fail::None, Fail::NotYet, Put::Ours},
+                            Case{Fail::None, Fail::None, Fail::There, Put::Had},
+                            Case{Fail::None, Fail::None, Fail::Other, Put::Ours});
+    int ran = 0;
+    const auto taken = seventhslide::link::put(
+        [&] {
+            ++ran;
+            fail(c.here);
+            return 7;
+        },
+        [&](int ready) {
+            CHECK(ready == 7);
+            ++ran;
+            fail(c.check);
+        },
+        [&](int) {
+            ++ran;
+            fail(c.keep);
+        });
+    CHECK(taken.put == c.put);
+    CHECK(taken.kept() == (c.put == Put::Stored || c.put == Put::Had));
+    // Why, but for what is in the store.
+    CHECK(taken.why.empty() == taken.kept());
+    const int stages = c.here != Fail::None ? 1 : c.check != Fail::None ? 2 : 3;
+    CHECK(ran == stages);
+}
+
+TEST_CASE("An entry, a file, a part or media, a piece of one, or its being missing answers; nothing else does",
+          "[link]")
+{
+    using seventhslide::link::is_answer;
+    // Each a message a connection takes, with what was asked for in it.
+    for (const auto* type : {"member", "log", "admin_key", "change", "snapshot", "part", "edition_part", "piece",
+                             "pieces", "media", "missing"}) {
+        INFO(type);
+        CHECK(is_answer(type));
+    }
+    // What the other end asks, offers, or says of itself: the rest of the
+    // messages a connection takes.
+    for (const auto* type : {"hello", "have", "have_media", "coming", "want", "cancel", "offer", "pause", "ping",
+                             "introduce", "met", "signage_status", "signage_send", "signage_want", "signage_gone",
+                             "update_settings", "check_updates", ""}) {
+        INFO(type);
+        CHECK_FALSE(is_answer(type));
+    }
+}
+
+TEST_CASE("A signage machine's change file is refused as the other computer's, never this computer's trouble",
+          "[link][signage]")
+{
+    using seventhslide::link::Put;
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    // A signage machine, joined by its invite.
+    RawPeer raw("sign");
+    church.store.write(Numbered::Members, "sign", 1,
+                       raw.join_entry(church.uid, church.members().invite(Role::Signage, k_expires, founded.admin)));
+    REQUIRE(church.list().find("sign") != nullptr);
+    REQUIRE(church.list().find("sign")->role == Role::Signage);
+
+    // Its own, sealed by it: no change file of a signage machine is one.
+    seventhslide::sync::ChangeFile file;
+    file.library = church.uid;
+    file.machine = "sign";
+    file.sequence = 1;
+    const auto text = seventhslide::sync::seal(seventhslide::sync::change_file_to_json(file),
+                                               {{seventhslide::sync::k_signed_as_computer, &raw.me.key}});
+    // Checked as a file that came is: by the gate on the list here.
+    const auto taken = seventhslide::link::put(
+        [&] { return church.list(); },
+        [&](const seventhslide::sync::Members& list) {
+            (void)seventhslide::sync::Gate(list).read_change_file("sign", 1, text);
+        },
+        [&](const seventhslide::sync::Members&) { FAIL("kept"); });
+    CHECK(taken.put == Put::Bad);
+    CHECK_THAT(taken.why, ContainsSubstring("signage machine"));
+}
+
+TEST_CASE("A want lost while a library was let go of and taken up again is asked again", "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    join_in_step(church, laptop, founded);
+    auto* laptop_there = church.link.peers().front();
+    const auto in_step = [&] {
+        return laptop.store.sequences(Numbered::Changes, "church") == church.store.sequences(Numbered::Changes, "church");
+    };
+    // The church reads no change file for now: the laptop's ask of one waits
+    // there to be read.
+    HeldThread files(church.link.shared().files);
+    church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.sync().changes_sent == 1);
+    REQUIRE(wait_until([&] { return laptop_there->moving(church.uid); }));
+    // Let go of there and taken up again: what it was to send goes with it,
+    // and the laptop, offered the library again, asks anew.
+    church.link.remove_library(church.uid);
+    files.release();
+    church.share(church.uid);
+    REQUIRE(wait_until([&] { return in_step() && !laptop.link.busy(); }));
+    // And goes on over the same connection.
+    church.db.exec("UPDATE songs SET key = 'E' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.sync().changes_sent == 1);
+    REQUIRE(wait_until([&] { return in_step() && !laptop.link.busy(); }));
+    CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
+    INFO(why(church) << " / " << why(laptop));
+    CHECK(church.closed.empty());
+    CHECK(laptop.closed.empty());
+}
+
+TEST_CASE("What was asked before a library is offered again is not sent after it", "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    join_raw(raw, church, founded);
+    auto* raw_there = church_side(church, raw);
+    REQUIRE(raw_there != nullptr);
+    const auto last = church.store.sequences(Numbered::Members, "church").back();
+    REQUIRE(last >= 2);
+    // Asked for, and waiting to be read.
+    HeldThread entries(church.link.shared().entries);
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
+    REQUIRE(wait_until([&] { return raw_there->moving(church.uid); }));
+    // Offered again there: it has forgotten what it asked, and is sent none of
+    // it.
+    raw.send({{"type", "offer"}, {"library", church.uid}, {"name", "Raw"}});
+    REQUIRE(wait_until([&] { return !raw_there->moving(church.uid); }));
+    entries.release();
+    // What it asks anew is sent, in turn: once.
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"members", nlohmann::json::array({nlohmann::json::array({"church", 1}),
+                                                 nlohmann::json::array({"church", last})})}});
+    REQUIRE(wait_until([&] {
+        raw.read();
+        return got_of(raw, "member", "church", last) == 1;
+    }));
+    CHECK(got_of(raw, "member", "church", 1) == 1);
+    CHECK(raw.connected());
+}
+
+TEST_CASE("A library offered again by its join entry asks anew what was not answered before", "[link][hardening]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    join_in_step(church, laptop, founded);
+    laptop.link.peers().front()->close("the day ends");
+    REQUIRE(wait_until([&] { return church.link.peers().empty() && laptop.link.peers().empty(); }));
+    // A computer by the church's key that never sends what it is asked for.
+    RawPeer raw("church", church.me.key);
+    REQUIRE(raw.connect_to(laptop.port()));
+    raw.hello(church.uid);
+    REQUIRE(raw.run_until("have"));
+    const auto ghost = made_up_machine(3);
+    const nlohmann::json have{{"type", "have"}, {"library", church.uid}, {"members", {{ghost, 5}}}};
+    raw.send(have);
+    REQUIRE(raw.run_until("want"));
+    auto* raw_there = laptop.link.peer_with(church.key());
+    REQUIRE(raw_there != nullptr);
+    // Offered again over that connection, by the laptop's join entry: what
+    // it asked before is over, and what the other end has is asked anew.
+    raw.got.clear();
+    REQUIRE(laptop.link.connect_to("127.0.0.1", laptop.port(), church.key(), {{church.uid, laptop.join_entry()}})
+            == raw_there);
+    REQUIRE(raw.run_until("offer"));
+    raw.send(have);
+    REQUIRE(raw.run_until("want"));
+    CHECK(wants_of(raw, ghost) == 1);
+    CHECK(raw.connected());
+}
+
+TEST_CASE("What a computer is asked for and never sends is let go of, and it is asked nothing more until it says "
+          "what it has",
+          "[link][hardening]")
+{
+    FakeClock clock;
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    clock.use_for(church.link);
+    church.link.set_keep_alive(300, 120000);
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
+    REQUIRE(raw.run_until("have"));
+    // More of one computer's entries than are asked for at once, and one of
+    // another's, not asked for yet.
+    const auto many = made_up_machine(1);
+    const auto one = made_up_machine(2);
+    const nlohmann::json have{{"type", "have"}, {"library", church.uid}, {"members", {{many, 250}, {one, 1}}}};
+    raw.send(have);
+    REQUIRE(raw.run_until("want"));
+    REQUIRE(wants_of(raw, many) == 1);
+    REQUIRE(wants_of(raw, one) == 0);
+    // Waited for as long as it may be from when it was asked, and no longer.
+    REQUIRE(clock.looked());
+    const auto unanswered = church.link.shared().unanswered_ms;
+    clock.advance(unanswered - 1);
+    REQUIRE(clock.looked());
+    CHECK(church.link.busy());
+    clock.advance(1);
+    REQUIRE(wait_until([&] { return !church.link.busy(); }));
+    // Nothing of it is asked of that computer again, whatever happens here,
+    // until it says what it has, or answers late.
+    raw.got.clear();
+    church.link.fetch_more(church.uid);
+    REQUIRE(clock.looked());
+    raw.read();
+    CHECK(wants_of(raw, many) == 0);
+    CHECK(wants_of(raw, one) == 0);
+    SECTION("it says what it has")
+    {
+        raw.send(have);
+    }
+    SECTION("an answer comes late")
+    {
+        raw.send({{"type", "missing"}, {"library", church.uid}, {"kind", "member"}, {"machine", many}, {"sequence", 1}});
+    }
+    REQUIRE(raw.run_until("want"));
+    CHECK(wants_of(raw, many) == 1);
+    CHECK(raw.connected());
+}
+
+TEST_CASE("A computer that goes on saying what it has, and answers nothing, is let go of all the same",
+          "[link][hardening]")
+{
+    FakeClock clock;
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    clock.use_for(church.link);
+    church.link.set_keep_alive(300, 120000);
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
+    REQUIRE(raw.run_until("have"));
+    const auto ghost = made_up_machine(4);
+    const nlohmann::json have{{"type", "have"}, {"library", church.uid}, {"members", {{ghost, 3}}}};
+    raw.send(have);
+    REQUIRE(raw.run_until("want"));
+    REQUIRE(clock.looked());
+    clock.advance(church.link.shared().unanswered_ms - 1);
+    REQUIRE(clock.looked());
+    // What it has, and an ask of its own, answered: none of it answers what
+    // it was asked.
+    raw.got.clear();
+    raw.send(have);
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
+    REQUIRE(raw.run_until("member"));
+    CHECK(church.link.busy());
+    clock.advance(1);
+    REQUIRE(wait_until([&] { return !church.link.busy(); }));
+    CHECK(raw.connected());
+}
+
+TEST_CASE("What a computer sends that is not to be had stays refused, however long after", "[link][hardening]")
+{
+    FakeClock clock;
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    clock.use_for(church.link);
+    church.link.set_keep_alive(300, 120000);
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
+    REQUIRE(raw.run_until("have"));
+    const auto ghost = made_up_machine(5);
+    const nlohmann::json have{{"type", "have"}, {"library", church.uid}, {"members", {{ghost, 1}}}};
+    raw.send(have);
+    REQUIRE(raw.run_until("want"));
+    raw.send({{"type", "member"}, {"library", church.uid}, {"machine", ghost}, {"sequence", 1}, {"text", "not an entry"}});
+    REQUIRE(wait_until([&] { return !church.refused.empty(); }));
+    CHECK(church.troubles.empty());
+    CHECK(church.link.trouble(church.uid).empty());
+    // Long after, told again what it has, and the store changed here: not
+    // asked for again. Asked for next, the church's first entry comes after
+    // any want those would make.
+    raw.got.clear();
+    clock.advance(church.link.shared().unanswered_ms);
+    REQUIRE(clock.looked());
+    raw.send(have);
+    church.link.library_changed(church.uid);
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
+    REQUIRE(raw.run_until("member"));
+    CHECK(wants_of(raw, ghost) == 0);
+    CHECK(church.troubles.empty());
+    CHECK(raw.connected());
+}
+
+#if !defined(_WIN32)
+TEST_CASE("A member list entry this computer cannot write is not refused, and comes a while after", "[link]")
+{
+    namespace fs = std::filesystem;
+    FakeClock clock;
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    clock.use_for(laptop.link);
+    laptop.link.set_keep_alive(300, 120000);
+    join_in_step(church, laptop, founded);
+    // The laptop may not write where the church's entries go.
+    const auto folder = laptop.root.path / "sync" / "members" / "church";
+    fs::permissions(folder, fs::perms::owner_read | fs::perms::owner_exec);
+    const auto restore = qScopeGuard([&] { fs::permissions(folder, fs::perms::owner_all); });
+    if (std::ofstream(folder / "probe").is_open()) {
+        fs::remove(folder / "probe");
+        SKIP("Permissions do not stop this user from writing in a folder");
+    }
+    church.members().set_size_limit(1000000000, founded.admin);
+    church.link.library_changed(church.uid);
+    // Not kept, and said so; not refused, as the church sent nothing wrong.
+    REQUIRE(wait_until([&] { return !laptop.link.trouble(church.uid).empty(); }));
+    CHECK_FALSE(laptop.troubles.empty());
+    CHECK(laptop.refused.empty());
+    // Writable again, and a later entry: asked for a while after the first
+    // could not be kept, with no word from either side.
+    fs::permissions(folder, fs::perms::owner_all);
+    church.members().set_size_limit(2000000000, founded.admin);
+    church.link.library_changed(church.uid);
+    REQUIRE(settle({&church, &laptop}));
+    clock.advance(laptop.link.shared().unanswered_ms);
+    REQUIRE(wait_until([&] { return laptop.list().size_limit == 2000000000; }));
+    CHECK(laptop.store.sequences(Numbered::Members, "church") == church.store.sequences(Numbered::Members, "church"));
+    CHECK(laptop.link.trouble(church.uid).empty());
     CHECK(laptop.refused.empty());
     INFO(why(church) << " / " << why(laptop));
     CHECK(laptop.closed.empty());

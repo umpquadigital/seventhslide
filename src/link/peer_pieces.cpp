@@ -47,7 +47,6 @@ void Peer::take_piece_announced(const SyncedLibrary& lib, const json& m)
     }
     // Only a file asked for, of a size it may have: a part of the size its
     // index names.
-    files_heard_.restart();
     auto& st = state_[lib.uid];
     in->accept = st.requested.contains(in->path)
                  && (in->file == StoreFile::Part || in->file == StoreFile::EditionPart || in->number >= 1)
@@ -128,6 +127,7 @@ void Peer::handle_bytes(const QByteArray& bytes)
     if (!incoming_) {
         malformed("bytes without a media message");
     }
+    heard_answer();
     const auto in = std::move(incoming_);
     const auto* lib = library(in->library);
     if (lib == nullptr) {
@@ -173,7 +173,7 @@ void Peer::take_piece(const SyncedLibrary& lib, const Incoming& in, const QByteA
         emit refused(QStringLiteral("A sync file arrived out of order and was dropped: %1")
                          .arg(QString::fromStdString(in.path)));
         if (in.file == StoreFile::Part) {
-            drop_waiting(lib.uid, in.name, false);
+            drop_waiting(lib.uid, in.name);
         } else {
             st.missing_there.insert(in.path);
         }

@@ -83,13 +83,12 @@ bool Peer::could_take(const std::string& library, const db::MediaDigest& file) c
     const auto st = state_.find(library);
     const auto* lib = this->library(library);
     if (!ready_ || closed_ || failing_ || halted() || !allowed_.contains(library) || st == state_.end()
-        || !st->second.their_have || lib == nullptr || list_only(*lib)) {
+        || !st->second.their_have || st->second.quiet || lib == nullptr || list_only(*lib)) {
         return false;
     }
     const auto name = item("media", file.path);
     const auto& s = st->second;
-    return !s.requested.contains(name) && !s.refused.contains(name) && !s.not_yet.contains(name)
-           && !s.missing_there.contains(name) && media_room(file.size);
+    return !s.requested.contains(name) && !blocked(library, s, name) && media_room(file.size);
 }
 
 bool Peer::fetching_media() const
@@ -285,17 +284,16 @@ void Peer::media_failed(const std::string& uid, const std::string& path, const Q
         return;
     }
     // This computer's own trouble: the other end is not blamed, and what
-    // waits for the file goes on waiting. Asked for again once more is known
-    // here, not at once: a full disk would take the same piece for ever.
-    auto& st = state_[uid];
-    st.not_yet.insert(item("media", path));
+    // waits for the file goes on waiting. Asked for again a while later, not
+    // at once: a full disk would take the same piece for ever.
     send({{"type", "cancel"}, {"library", uid}, {"path", path}});
-    emit refused(why.arg(QString::fromStdString(path)));
+    not_taken(uid, item("media", path), {Put::Ours, why.arg(QString::fromStdString(path)).toStdString()});
     got(uid, item("media", path), Got::NotHere);
 }
 
 void Peer::media_placed(const std::string& uid, const std::string& path)
 {
+    heard_answer();
     if (edition_file_asked(uid, path)) {
         edition_file_placed(uid, path);
         return;

@@ -14,7 +14,6 @@ namespace seventhslide::link {
 
 void Peer::take_part(const SyncedLibrary& lib, const json& m)
 {
-    files_heard_.restart();
     const auto sha256 = part_name_of(m);
     auto text = text_of(m, "text");
     if (state_[lib.uid].requested.contains(part_item(sha256))
@@ -38,7 +37,7 @@ bool Peer::size_as_named(const std::string& uid, const std::string& sha256, std:
                                 "(%2 bytes)")
                      .arg(QString::fromStdString(sha256))
                      .arg(size));
-    drop_waiting(uid, sha256, false);
+    drop_waiting(uid, sha256);
     got(uid, part_item(sha256), Got::NotHere);
     return false;
 }
@@ -115,24 +114,14 @@ void Peer::part_came(const SyncedLibrary& lib, const std::string& sha256, std::s
         &shared_.context, shared_.files,
         [store = lib.store, sha256, text = std::move(text)] {
             PartCheck out;
-            try {
-                sync::Gate::snapshot_part(sha256, text);
-            } catch (const std::exception& ex) {
-                out.problem = ex.what();
-                return out;
-            }
-            try {
-                store->write_checked_part(sha256, text);
-            } catch (const std::exception& ex) {
-                out.problem = ex.what();
-                out.ours = true;
-            }
+            out.taken = put([] { return true; }, [&](bool) { sync::Gate::snapshot_part(sha256, text); },
+                            [&](bool) { store->write_checked_part(sha256, text); });
             return out;
         },
         [this, here = QPointer(this), shared = &shared_, uid = lib.uid, sha256](const PartCheck& checked) {
             --shared->storing;
             // The other connections need it no more.
-            if (checked.problem.empty() && shared->part_stored) {
+            if (checked.taken.kept() && shared->part_stored) {
                 shared->part_stored(here, uid, sha256);
             }
             if (here) {
@@ -151,24 +140,35 @@ void Peer::part_checked(const std::string& uid, const std::string& sha256, const
     if (closed_ || library(uid) == nullptr || it == state_.end() || !it->second.requested.contains(name)) {
         return;  // let go of meanwhile: written or not, nothing waits for it here
     }
-    files_heard_.restart();
-    if (checked.problem.empty()) {
+    heard_answer();
+    if (checked.taken.kept()) {
         part_arrived(uid, sha256);
         got(uid, name, Got::Stored);
         return;
     }
-    emit refused(QString::fromStdString(checked.problem));
-    drop_waiting(uid, sha256, checked.ours);
+    if (checked.taken.put == Put::Ours) {
+        drop_waiting(uid, sha256, &checked.taken);
+    } else {
+        emit refused(QString::fromStdString(checked.taken.why));
+        drop_waiting(uid, sha256);
+    }
     got(uid, name, Got::NotHere);
 }
 
-void Peer::drop_waiting(const std::string& uid, const std::string& sha256, bool ours)
+void Peer::drop_waiting(const std::string& uid, const std::string& sha256, const Taken* ours)
 {
     auto& st = state_[uid];
-    if (let_go_waiting(uid, [&](const Waiting& w) { return w.needs.contains(sha256); },
-                       ours ? &st.not_yet : &st.missing_there)) {
-        emit let_go(uid);
+    std::set<std::string> dropped;
+    if (!let_go_waiting(uid, [&](const Waiting& w) { return w.needs.contains(sha256); },
+                        ours != nullptr ? &dropped : &st.missing_there)) {
+        return;
     }
+    if (ours != nullptr) {
+        for (const auto& name : dropped) {
+            not_taken(uid, name, *ours);
+        }
+    }
+    emit let_go(uid);
 }
 
 bool Peer::let_go_waiting(const std::string& uid, const std::function<bool(const Waiting&)>& which,
@@ -195,30 +195,6 @@ bool Peer::let_go_waiting(const std::string& uid, const std::function<bool(const
     return any;
 }
 
-void Peer::let_go_of_quiet_parts()
-{
-    // Not read while a file waits to be checked, on a thread every connection
-    // shares: no part could be heard meanwhile.
-    if (!arrived_.empty()) {
-        files_heard_.restart();
-    }
-    if (halted() || files_heard_.elapsed() < shared_.parts_quiet_ms) {
-        return;
-    }
-    std::vector<std::string> quiet;
-    for (auto& [uid, st] : state_) {
-        if (let_go_waiting(uid, [](const Waiting&) { return true; }, &st.missing_there)) {
-            quiet.push_back(uid);
-        }
-    }
-    for (const auto& uid : quiet) {
-        qCDebug(lc_link).noquote() << QString::fromStdString(me_.machine) << "lets go of a snapshot of"
-                                   << QString::fromStdString(uid) << ": no part came from"
-                                   << QString::fromStdString(machine_);
-        emit let_go(uid);
-    }
-}
-
 void Peer::part_missing_there(const SyncedLibrary& lib, const std::string& sha256)
 {
     const auto name = part_item(sha256);
@@ -241,7 +217,7 @@ void Peer::part_missing_there(const SyncedLibrary& lib, const std::string& sha25
                     got(uid, name, Got::Stored);
                     return;
                 }
-                drop_waiting(uid, sha256, false);
+                drop_waiting(uid, sha256);
                 got(uid, name, Got::NotHere);
             });
         });

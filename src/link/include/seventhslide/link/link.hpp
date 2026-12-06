@@ -158,6 +158,10 @@ public:
     /// one at least shares the library, and each that does said it has not
     /// got it. False while one may still have it, or none is connected.
     [[nodiscard]] bool nobody_has(const std::string& library, const std::string& path) const;
+    /// Why this computer last could not keep something of ``library`` that
+    /// came, while it waits to be tried again (``Peer::not_taken``); empty
+    /// when nothing waits so.
+    [[nodiscard]] std::string trouble(const std::string& library) const;
     /// The name of a connected computer ``path`` of ``library`` is on its way
     /// to, if one has said so; nullopt if none.
     [[nodiscard]] std::optional<std::string> coming_through(const std::string& library,
@@ -259,6 +263,9 @@ signals:
     /// ``peer`` closed (it is deleted later): why, in words.
     void peer_closed(seventhslide::link::Peer* peer, const QString& why);
     void refused(const QString& why);
+    /// Something of ``library`` that came could not be kept, and this
+    /// computer is why (``PeerShared::not_kept``): why.
+    void troubled(const std::string& library, const QString& why);
     /// A connected computer said it has not got something of ``library``.
     void not_there(const std::string& library);
     /// Media file ``path`` of ``library``, coming over one connection, is

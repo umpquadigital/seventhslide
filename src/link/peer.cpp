@@ -102,7 +102,7 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
     socket_->setReadBufferSize(k_read_ahead);
     opened_.start();
     heard_.start();
-    files_heard_.start();
+    answered_ = shared_.now();
     keep_alive_.setInterval(
         std::max(100, std::min({shared_.ping_ms, shared_.silent_ms, shared_.hello_ms, shared_.handshake_ms}) / 3));
     connect(&keep_alive_, &QTimer::timeout, this, [this] { contained([this] { keep_alive(); }); });
@@ -181,7 +181,7 @@ void Peer::keep_alive()
     } else if (outbox_.quiet_ms() >= shared_.ping_ms) {
         send({{"type", "ping"}});
     }
-    let_go_of_quiet_parts();
+    let_go_of_unanswered();
     let_go_of_quiet_editions();
     // A list that could not be read is read again here, through this store:
     // the library's own thread reads it through another, and may say it can
@@ -514,7 +514,29 @@ void Peer::handle(const json& message)
     if (lib == nullptr) {
         return;  // taken offline here meanwhile
     }
+    // An answer to what was asked, of a library shared here: the other end is
+    // answering (its bytes too, ``handle_bytes``). What it asks or says it
+    // has is no answer.
+    const bool late = is_answer(type) && state_[uid].quiet;
+    if (is_answer(type)) {
+        heard_answer();
+    }
+    if (late) {
+        answered_late(uid);
+    }
     (this->*handler->second)(*lib, message);
+    if (late && !closed_ && allowed_.contains(uid)) {
+        want_more(uid);
+    }
+}
+
+void Peer::answered_late(const std::string& uid)
+{
+    auto& st = state_[uid];
+    st.quiet = false;
+    for (const auto& name : std::exchange(st.unanswered, {})) {
+        st.missing_there.erase(name);
+    }
 }
 
 const std::map<std::string, Peer::Handler, std::less<>>& Peer::handlers()
@@ -605,44 +627,9 @@ void Peer::halt()
         incoming_->accept = false;
     }
     std::vector<std::string> let_go_of;
-    for (auto& [uid, st] : state_) {
-        bool any = false;
-        const bool keeps_editions = editions(uid);
-        for (auto it = st.requested.begin(); it != st.requested.end();) {
-            // A media file being put in place stays this connection's: no
-            // other may write its part meanwhile.
-            const bool checking = it->starts_with("media/") && media_in_.placing(uid, it->substr(6));
-            const bool edition = keeps_editions
-                                 && (it->starts_with("media/")
-                                     || it->starts_with(std::string(store_file_name(StoreFile::EditionPart)) + "/"));
-            // The shared log goes on moving.
-            if (checking || edition || it->starts_with("log/")) {
-                ++it;
-                continue;
-            }
-            fetches_.release(uid, *it, this);
-            it = st.requested.erase(it);
-            any = true;
-        }
-        // What waits here for its media or parts too: another connection
-        // fetches it, and with it what it waits for (from where the part
-        // ends).
-        for (const auto& p : st.pending) {
-            fetches_.release(uid, item(StoreFile::Change, p.machine, p.number), this);
-            any = true;
-        }
-        for (const auto& w : st.waiting) {
-            fetches_.release(uid, w.name(), this);
-            any = true;
-        }
-        st.pending.clear();
-        st.waiting.clear();
-        std::erase_if(st.in_pieces, [&](const auto& entry) {
-            return !keeps_editions
-                   || !entry.first.starts_with(std::string(store_file_name(StoreFile::EditionPart)) + "/");
-        });
-        if (any) {
-            let_go_of.push_back(uid);
+    for (const auto& entry : state_) {
+        if (release_asked(entry.first, true, nullptr)) {
+            let_go_of.push_back(entry.first);
         }
     }
     // The other end paused: another connection may have it. (This computer
@@ -655,6 +642,202 @@ void Peer::halt()
     // The shared log, which moves while halted, is asked for again.
     for (const auto& uid : allowed_) {
         want_more(uid);
+    }
+}
+
+bool Peer::in_hand(const std::string& uid, const std::string& name) const
+{
+    const auto st = state_.find(uid);
+    if (st != state_.end() && st->second.storing.contains(name)) {
+        return true;
+    }
+    if (checking_ == std::pair{uid, name}) {
+        return true;
+    }
+    return std::ranges::any_of(arrived_, [&](const Arrived& a) { return a.library == uid && a.name() == name; })
+           || (name.starts_with("media/") && media_in_.placing(uid, name.substr(6)));
+}
+
+bool Peer::edition_ask(const std::string& uid, const std::string& name) const
+{
+    const auto* lib = library(uid);
+    return allowed_.contains(uid) && lib != nullptr && list_only(*lib)
+           && (name.starts_with("media/") || is_edition_part_item(name));
+}
+
+bool Peer::release_asked(const std::string& uid, bool halting, std::set<std::string>* mark)
+{
+    auto& st = state_[uid];
+    bool any = false;
+    for (auto it = st.requested.begin(); it != st.requested.end();) {
+        const auto name = *it;
+        const bool media = name.starts_with("media/");
+        // A media file being put in place stays this connection's: no other
+        // may write its part meanwhile. An edition goes on, or is lost, by
+        // itself (``let_go_of_quiet_editions``). Halted, the shared log goes
+        // on moving; else what is in this computer's hands ends by itself.
+        const bool placing = media && media_in_.placing(uid, name.substr(6));
+        if (placing || edition_ask(uid, name) || (halting ? name.starts_with("log/") : in_hand(uid, name))) {
+            ++it;
+            continue;
+        }
+        fetches_.release(uid, name, this);
+        it = st.requested.erase(it);
+        any = true;
+        if (media) {
+            media_in_.forget(uid, name.substr(6));
+            handing_to_.erase({uid, name.substr(6)});
+        }
+        st.in_pieces.erase(name);
+        if (incoming_ && incoming_->library == uid
+            && (incoming_->kind == Incoming::Kind::StoreFile ? incoming_->path : item("media", incoming_->path))
+                   == name) {
+            incoming_->accept = false;  // what is left of it is let by
+        }
+        // A part is not marked: the snapshot waiting for it is, below.
+        if (mark != nullptr && !is_part_item(name)) {
+            mark->insert(name);
+        }
+    }
+    // What waits here for its media or parts too: another connection
+    // fetches it, and with it what it waits for (from where the part ends).
+    for (const auto& p : st.pending) {
+        const auto name = item(StoreFile::Change, p.machine, p.number);
+        fetches_.release(uid, name, this);
+        if (mark != nullptr) {
+            mark->insert(name);
+        }
+        any = true;
+    }
+    for (const auto& w : st.waiting) {
+        fetches_.release(uid, w.name(), this);
+        if (mark != nullptr) {
+            mark->insert(w.name());
+        }
+        any = true;
+    }
+    st.pending.clear();
+    st.waiting.clear();
+    if (halting) {
+        std::erase_if(st.in_pieces, [&](const auto& entry) { return !edition_ask(uid, entry.first); });
+    }
+    return any;
+}
+
+void Peer::new_session(const std::string& uid)
+{
+    // What the other end was sending for it, it asked for before: it has
+    // forgotten that, as this end forgets what it asked (``offer_joining``).
+    // An edition being sent goes on: it is not asked for by what is had
+    // (``fetch_edition``).
+    const auto* lib = library(uid);
+    outbox_.drop_library(uid, allowed_.contains(uid) && lib != nullptr && list_only(*lib));
+    const auto it = state_.find(uid);
+    if (it == state_.end()) {
+        return;
+    }
+    const bool any = release_asked(uid, false, nullptr);
+    auto& st = it->second;
+    // Nothing is asked for again until it says what it has.
+    st.their_have.reset();
+    st.missing_there.clear();
+    st.came.clear();
+    st.coming_there.clear();
+    st.quiet = false;
+    st.unanswered.clear();
+    // It may have forgotten: told again at the next look.
+    st.told_coming.clear();
+    st.told_met.clear();
+    if (any) {
+        // Not while the link goes through its connections: what this one was
+        // fetching, another may fetch.
+        QMetaObject::invokeMethod(
+            this,
+            [this, uid] {
+                if (!closed_) {
+                    emit let_go(uid);
+                }
+            },
+            Qt::QueuedConnection);
+    }
+}
+
+void Peer::let_go_of_unanswered()
+{
+    ++sweeps_;
+    const auto now = shared_.now();
+    const auto longest = std::chrono::milliseconds(shared_.unanswered_ms);
+    // What this computer could not keep is tried again, by any connection,
+    // a while after: the first to look lifts it.
+    std::set<std::string> lifted;
+    for (auto it = shared_.ours.begin(); it != shared_.ours.end();) {
+        if (now - it->second.since >= longest) {
+            lifted.insert(it->first.first);
+            it = shared_.ours.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (shared_.fetch_again) {
+        for (const auto& uid : lifted) {
+            shared_.fetch_again(uid);
+        }
+    }
+    if (closed_ || failing_) {
+        return;
+    }
+    // Nothing asked of the other end, or this end not hearing it (a file
+    // waits to be checked, on a thread every connection shares; no room for
+    // more), is no silence of its: the time it has starts at what is asked
+    // next, when first seen asked. An edition has a time of its own
+    // (``let_go_of_quiet_editions``).
+    const bool asked = std::ranges::any_of(state_, [&](const auto& entry) {
+        return std::ranges::any_of(entry.second.requested, [&](const std::string& name) {
+            return !in_hand(entry.first, name) && !edition_ask(entry.first, name);
+        });
+    });
+    if (!asked || !arrived_.empty() || checking_ || !may_read() || reading_held_) {
+        answered_ = now;
+        asked_ = asked;
+        return;
+    }
+    if (!std::exchange(asked_, true)) {
+        answered_ = now;
+        return;
+    }
+    if (now - answered_ < longest) {
+        return;
+    }
+    answered_ = now;
+    std::vector<std::string> quiet;
+    for (auto& [uid, st] : state_) {
+        // Media let go of is not to come after all: what is on its way stops
+        // there (``take_cancel``).
+        for (const auto& name : st.requested) {
+            if (name.starts_with("media/") && !in_hand(uid, name) && !edition_ask(uid, name)) {
+                send({{"type", "cancel"}, {"library", uid}, {"path", name.substr(6)}});
+            }
+        }
+        std::set<std::string> released;
+        if (release_asked(uid, false, &released)) {
+            st.quiet = true;
+            quiet.push_back(uid);
+        }
+        // Taken as said missing there, until it says what it has or answers
+        // late: but for media, of which it said nothing
+        // (``said_missing``).
+        for (const auto& name : released) {
+            if (!name.starts_with("media/")) {
+                st.missing_there.insert(name);
+                st.unanswered.insert(name);
+            }
+        }
+    }
+    for (const auto& uid : quiet) {
+        qCDebug(lc_link).noquote() << QString::fromStdString(me_.machine) << "lets go of what it asked of"
+                                   << QString::fromStdString(machine_) << "for" << QString::fromStdString(uid)
+                                   << ": nothing came";
+        emit let_go(uid);
     }
 }
 

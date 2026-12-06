@@ -251,13 +251,18 @@ void Outbox::cancel_media(const std::string& library, const std::string& path)
     }
 }
 
-void Outbox::drop_library(const std::string& library)
+void Outbox::drop_library(const std::string& library, bool keep_editions)
 {
     const auto of_it = [&](const auto& job) { return job.library == library; };
     std::erase_if(entry_jobs_, of_it);
     std::erase_if(file_jobs_, of_it);
-    std::erase_if(part_jobs_, of_it);
+    std::erase_if(part_jobs_,
+                  [&](const FileJob& job) { return of_it(job) && !(keep_editions && job.kind == StoreFile::EditionPart); });
     tell_room();
+    // Of a library only listed, the media that goes is an edition's.
+    if (keep_editions) {
+        return;
+    }
     const auto jobs = std::erase_if(media_jobs_, [&](const MediaJob& job) { return job.library == library; });
     const auto hashed =
         std::erase_if(hashing_, [&](const auto& entry) { return entry.first.starts_with(library + "/"); });

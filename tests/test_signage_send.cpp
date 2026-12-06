@@ -576,6 +576,49 @@ TEST_CASE("A program's transfer cut off goes on from where it stopped", "[signag
     CHECK(net.machine->playing().has_value());
 }
 
+TEST_CASE("A program's transfer goes on when the sender's sync pauses part way", "[signage][machine][send]")
+{
+    seventhslide::test::ensure_qt_application();
+    OnNetwork net;
+    // Six pieces' worth: more than is on its way at once.
+    std::string video(static_cast<std::size_t>(5 * seventhslide::sync::k_media_piece_bytes + 1000), '\0');
+    std::mt19937 random(11);
+    for (auto& c : video) {
+        c = static_cast<char>(random());
+    }
+    put(net, "videos/long.mp4", video);
+    const auto made = program_of(net, net.id(), "video", "long.mp4", QStringLiteral("serial:1"));
+    const auto edition = edition_for(net, made.first.id, net.id());
+
+    // The first piece written, the sender pauses, as for a service: the
+    // connection halts at both ends, and the edition goes on all the same.
+    auto& link = net.machine->node().link();
+    auto* peer = connection_to(link, net.uid(), net.host->node().identity(net.uid()).machine);
+    std::vector<std::int64_t> pieces;
+    QObject::connect(peer, &Peer::media_progress, peer,
+                     [&](const std::string&, const std::string&, std::int64_t bytes) {
+                         pieces.push_back(bytes);
+                         if (pieces.size() == 1) {
+                             QMetaObject::invokeMethod(
+                                 &link, [&] { net.host->node().set_paused(true); }, Qt::QueuedConnection);
+                         }
+                     });
+    std::optional<std::string> refused;
+    net.host->node().send(net.uid(), net.id(), made.first.uid, edition, [&](std::string why) { refused = why; });
+    REQUIRE(seventhslide::test::wait_until([&] { return net.host->node().paused(); }, 20000));
+    REQUIRE(refused.has_value());
+    CHECK(refused->empty());
+    // Halted there before the rest came.
+    REQUIRE(seventhslide::test::wait_until([&] { return peer->paused_there(); }, 20000));
+    CHECK(pieces.size() < 6);
+
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return net.machine->playing() && net.machine->playing()->edition == edition->hash; }, 60000));
+    CHECK(peer->paused_there());
+    CHECK(pieces.size() == 6);
+    CHECK(pieces.back() == static_cast<std::int64_t>(video.size()));
+}
+
 TEST_CASE("A machine plays a live source as the source set for it, or one named on any network as itself",
           "[signage][machine]")
 {

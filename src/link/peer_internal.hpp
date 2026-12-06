@@ -16,10 +16,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace seventhslide::link {
@@ -142,6 +144,44 @@ inline std::string part_item(const std::string& sha256)
     return item(store_file_name(StoreFile::Part), sha256);
 }
 
+/// Whether ``name`` names a part in a fetch.
+inline bool is_part_item(const std::string& name)
+{
+    return name.starts_with(part_item(""));
+}
+
+/// Whether a message of ``type`` answers what was asked: an entry, a file, a
+/// part (an edition's too) or media, a piece of one, or that it is missing.
+/// What the other end asks, offers, or says of itself is no answer
+/// (``Peer::let_go_of_unanswered``).
+inline bool is_answer(std::string_view type)
+{
+    static const std::set<std::string, std::less<>> kinds{"member",
+                                                          "log",
+                                                          "admin_key",
+                                                          store_file_name(StoreFile::Change),
+                                                          store_file_name(StoreFile::Snapshot),
+                                                          store_file_name(StoreFile::Part),
+                                                          store_file_name(StoreFile::EditionPart),
+                                                          "piece",
+                                                          "pieces",
+                                                          "media",
+                                                          "missing"};
+    return kinds.contains(type);
+}
+
+/// What names an edition's part in a fetch.
+inline std::string edition_part_item(const std::string& sha256)
+{
+    return item(store_file_name(StoreFile::EditionPart), sha256);
+}
+
+/// Whether ``name`` names an edition's part in a fetch.
+inline bool is_edition_part_item(const std::string& name)
+{
+    return name.starts_with(edition_part_item(""));
+}
+
 template <class Work>
 void Peer::contained(Work&& work)
 {
@@ -193,17 +233,13 @@ struct Peer::Arrived {
 
 /// What the gate said of an arrived file (``check_next``).
 struct Peer::FileCheck {
-    /// Why it was refused; empty when it was let in.
-    std::string refused;
-    /// Refused for now (``sync::NotYet``, or ``no_room``).
-    bool not_yet = false;
+    /// Let in (``Put::Stored``), or not and whose that is: ``Bad`` refused,
+    /// ``NotYet`` for now, ``Ours`` no room on the disk for its parts.
+    Taken taken;
     /// The list it was checked against (``list_said``), and what that let in
     /// (``lets_in``).
     ListSaid by;
     std::set<std::string> let_in;
-    /// Not room on the disk for its parts: asked again once the other end
-    /// next says what it has, not at once.
-    bool no_room = false;
     /// The media a change file declares that was not on the disk.
     std::vector<db::MediaDigest> absent;
     /// The parts a snapshot's index names that are not in the store, and
@@ -213,8 +249,8 @@ struct Peer::FileCheck {
 
 /// What came of writing a change file or snapshot's index (``store_file``).
 struct Peer::StoreOutcome {
-    /// Why it was not written; empty when it was.
-    std::string problem;
+    /// Written, there already, or why not (``put``).
+    Taken taken;
     /// The parts an index names that were gone from the store just before
     /// (housekeeping), and their sizes: it was not written.
     std::map<std::string, std::int64_t> gone;
@@ -222,10 +258,8 @@ struct Peer::StoreOutcome {
 
 /// What came of checking and writing a part (``part_came``).
 struct Peer::PartCheck {
-    /// Why it was not kept; empty when it was.
-    std::string problem;
-    /// It could not be written: this computer's trouble, not the sender's.
-    bool ours = false;
+    /// Kept, or why not: ``Bad`` not the part named, ``Ours`` not written.
+    Taken taken;
 };
 
 /// The bytes announced, which come next: of a media file at ``path``, its

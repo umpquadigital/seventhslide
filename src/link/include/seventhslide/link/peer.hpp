@@ -23,8 +23,8 @@
 // now. It never waits for media (that follows the join), nor is it stored on
 // a timeout or as the connection closes. It is let go of, for another
 // connection to fetch with only the parts still missing, when the other end
-// says it has not got a part, sends a bad one, or sends no file for
-// ``PeerShared::parts_quiet_ms`` while parts are asked of it; and when a
+// says it has not got a part, sends a bad one, or sends nothing for
+// ``PeerShared::unanswered_ms`` while things are asked of it; and when a
 // snapshot as new is stored. A part that is not what its index names is
 // blamed on the computer that sent it, as a media piece is; one this computer
 // could not write is its own trouble.
@@ -175,8 +175,23 @@
 // a call from the link, it closes this connection and no other
 // (``contained``). Member list entries, log entries and admin keys, like
 // every file, are taken only when asked for, and what was refused, said
-// missing or held back is of what was asked for. Nothing the other end sends
-// makes this computer queue without bound: reading stops while what waits to
+// missing or held back is of what was asked for. What this computer could
+// not keep (its disk, its folder: ``Put::Ours``) is not held against the
+// computer that sent it: it is told (``PeerShared::troubled``), and asked for
+// again of any connection a while later (``PeerShared::ours``).
+//
+// Whatever is asked is answered or let go of. An ``offer`` of a library
+// already shared (it was let go of there and taken up again) ends, at both
+// ends, what each had asked of the other for it but an edition
+// (``new_session``): the ``have`` that follows says what to ask for anew. A connection that has
+// things asked of it and answers none of what was asked of any library for
+// ``PeerShared::unanswered_ms`` has all of it let go of, as if it had said it
+// has not got it (media but cancelled), and is asked nothing more of those
+// libraries until it next says what it has, or answers late
+// (``let_go_of_unanswered``). What it asks or says it has is no answer. An
+// edition being fetched is lost by itself after as long with nothing of it
+// (``let_go_of_quiet_editions``). Nothing the other end sends makes this
+// computer queue without bound: reading stops while what waits to
 // go out to it is over ``k_most_queued`` (``Outbox::has_room``) or a file it
 // sent waits to be checked behind another, as it does while media waits to
 // be written; a ``want`` asks for no more than any computer asks at once,
@@ -194,6 +209,7 @@
 #include "seventhslide/link/media_in.hpp"
 #include "seventhslide/link/outbox.hpp"
 #include "seventhslide/link/peer_shared.hpp"
+#include "seventhslide/link/put.hpp"
 #include "seventhslide/link/synced_library.hpp"
 #include "seventhslide/link/sent_send.hpp"
 #include "seventhslide/signage/edition.hpp"
@@ -214,6 +230,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -223,6 +240,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -303,6 +321,9 @@ public:
     /// shown (``util::printable``); else its key's fingerprint, in short.
     [[nodiscard]] std::string name() const;
     [[nodiscard]] bool ready() const noexcept { return ready_; }
+    /// How many times it looked for what went unanswered
+    /// (``let_go_of_unanswered``): tests wait for it to have looked.
+    [[nodiscard]] std::uint64_t sweeps() const noexcept { return sweeps_; }
     /// It said hello and shares a library with this computer: let in.
     [[nodiscard]] bool admitted() const noexcept { return ready_ && !allowed_.empty(); }
     [[nodiscard]] bool is_closed() const noexcept { return closed_; }
@@ -632,13 +653,24 @@ private:
     /// member list lets others write, or names another admin key
     /// (``keep_sharing``).
     void refuse(const std::string& uid, const std::string& name);
+    /// ``name`` of ``uid``, asked for, was not taken (``put``): how long it
+    /// is not asked for again, by whose it is. ``Bad``: refused over this
+    /// connection (``refuse``). ``NotYet``: until the store here changes.
+    /// ``Ours``: of no connection, for ``PeerShared::unanswered_ms``
+    /// (``PeerShared::not_kept``).
+    void not_taken(const std::string& uid, const std::string& name, const Taken& taken);
+    /// Whether ``name`` of ``uid`` is not to be asked of this connection now:
+    /// refused, not let in yet, said not there, or not kept here
+    /// (``not_taken``).
+    [[nodiscard]] bool blocked(const std::string& uid, const LibraryState& st, const std::string& name) const;
     /// Whether nothing more of ``machine``'s numbered files of ``kind``
-    /// ("member", "log", "change") is asked of this connection now: one was
-    /// refused (``refuse``), was not let in yet (until the store changes), or
-    /// was said not to be there while none of them came (until the other end
-    /// next says what it has). Each set of names then holds few of each
-    /// computer's.
-    [[nodiscard]] static bool stopped(const LibraryState& st, const char* kind, const std::string& machine);
+    /// ("member", "log", "change") is asked of this connection now: one is
+    /// ``blocked``, but for one said not to be there while others of them
+    /// came (until the other end next says what it has), and for one not kept
+    /// here of change files, which are kept out of turn. Each set of names
+    /// then holds few of each computer's.
+    [[nodiscard]] bool stopped(const std::string& uid, const LibraryState& st, const char* kind,
+                               const std::string& machine) const;
 
     void on_encrypted();
     void on_read();
@@ -667,6 +699,12 @@ private:
     void take_member(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_log(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_admin_key(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// Entry ``name`` of ``lib`` came, if asked for: checked by ``check``
+    /// against the gate, written by ``keep``, then ``stored``, or not taken
+    /// (``put``, ``not_taken``).
+    void take_entry(const SyncedLibrary& lib, const std::string& name,
+                    const std::function<void(const sync::Gate&)>& check, const std::function<void()>& keep,
+                    const std::function<void()>& stored);
     /// A change file or snapshot's index, whole.
     void take_store_file(const SyncedLibrary& lib, const nlohmann::json& m);
     /// A snapshot's part, whole.
@@ -739,7 +777,7 @@ private:
     /// Each edition being fetched is lost: the connection ends.
     void editions_end(const QString& why);
     /// Nothing of an edition being fetched has come for
-    /// ``PeerShared::parts_quiet_ms``: it is lost over this connection.
+    /// ``PeerShared::unanswered_ms``: it is lost over this connection.
     void let_go_of_quiet_editions();
     /// Ask to be introduced to the others of ``uid``, or to be no more.
     void ask_introductions(const std::string& uid);
@@ -875,9 +913,9 @@ private:
     bool size_as_named(const std::string& uid, const std::string& sha256, std::int64_t size);
     /// Let go of the snapshots of ``uid`` waiting for part ``sha256``: not
     /// asked of this connection again until it next says what it has
-    /// (``missing_there``) or, ``ours``, until more is known here
-    /// (``not_yet``). Another connection may fetch them.
-    void drop_waiting(const std::string& uid, const std::string& sha256, bool ours);
+    /// (``missing_there``) or, ``ours`` (this computer could not keep the
+    /// part), as ``not_taken`` says. Another connection may fetch them.
+    void drop_waiting(const std::string& uid, const std::string& sha256, const Taken* ours = nullptr);
     /// Let go of the snapshots of ``uid`` waiting here ``which`` picks, and of
     /// the parts asked for only for them, each marked in ``mark`` when given:
     /// whether there were any.
@@ -886,10 +924,25 @@ private:
     /// The parts asked for that no snapshot waiting here needs are let by,
     /// should they come.
     void forget_unneeded_parts(LibraryState& st);
-    /// No file has come over this connection for ``PeerShared::parts_quiet_ms``
-    /// while a snapshot waits for parts asked of it: each such is let go of,
-    /// as if it had said it has not got them.
-    void let_go_of_quiet_parts();
+    /// Nothing that answers what was asked, of any library, has come over
+    /// this connection for ``PeerShared::unanswered_ms`` while things are
+    /// asked of it: all of it, and what waits here for its media or parts, is
+    /// let go of as if it had said it has not got it (media is cancelled
+    /// there, and not taken as said missing), and nothing more is asked of
+    /// those libraries until it next says what it has or answers late
+    /// (``LibraryState::quiet``). An edition being fetched is not counted:
+    /// it has a time of its own (``let_go_of_quiet_editions``). What this
+    /// computer could not keep that
+    /// long ago is asked for again (``PeerShared::ours``). On every
+    /// ``keep_alive`` tick.
+    void let_go_of_unanswered();
+    /// An answer to what was asked came, or what came was checked or
+    /// written: the other end is answering (``let_go_of_unanswered``).
+    void heard_answer() { answered_ = shared_.now(); }
+    /// An answer of ``uid`` came after what was asked of it was let go of
+    /// (``let_go_of_unanswered``): the other end is there after all, and is
+    /// asked again what it was.
+    void answered_late(const std::string& uid);
     /// Tell the link of the stores that changed since it was last told.
     void tell_stored();
     /// Media file ``path`` is not had from this connection (``MediaIn``):
@@ -930,6 +983,25 @@ private:
     /// was asked for and what waits for its media or parts, and let by what
     /// is already on its way.
     void halt();
+    /// Let go of what was asked for of ``uid`` over this connection and what
+    /// waits here for its media or parts, each marked in ``mark`` when given:
+    /// whether there was any. ``halting``: the shared log goes on being
+    /// asked for, and nothing else is kept. Else what is in this computer's
+    /// hands is kept: what came and is checked or written now. A media file
+    /// being put in place, and an edition's part or file, are kept either
+    /// way.
+    bool release_asked(const std::string& uid, bool halting, std::set<std::string>* mark);
+    /// Whether ``name``, asked for of ``uid``, is of an edition being
+    /// fetched: of a library only listed over this connection.
+    [[nodiscard]] bool edition_ask(const std::string& uid, const std::string& name) const;
+    /// Whether ``name`` of ``uid``, asked for, came and is being checked or
+    /// written here, or put in place: it ends by itself.
+    [[nodiscard]] bool in_hand(const std::string& uid, const std::string& name) const;
+    /// The other end offered ``uid``, or this end offers it: whatever either
+    /// asked of the other for it is let go of, and what was said of it
+    /// there is forgotten. Asked for anew once the other end says what it has.
+    /// An edition being fetched, or sent, goes on.
+    void new_session(const std::string& uid);
     /// Not halted any more: ask for what is missing here.
     void go_on();
     /// How a fetch ended.
@@ -960,9 +1032,14 @@ private:
     QTimer held_long_enough_;
     QElapsedTimer opened_;
     QElapsedTimer heard_;
-    /// Since a change file, index or part, or a piece of one, last came, or
-    /// a part was asked for.
-    QElapsedTimer files_heard_;
+    /// When something about a library last came, or what came was checked
+    /// or written (``heard_answer``), by ``PeerShared::now``; kept at now
+    /// while nothing is asked (``let_go_of_unanswered``).
+    std::chrono::steady_clock::time_point answered_;
+    /// Something was asked of the other end when last looked
+    /// (``let_go_of_unanswered``): its time runs from when it was first seen.
+    bool asked_ = false;
+    std::uint64_t sweeps_ = 0;
     bool said_hello_ = false;
     /// The other end speaks another protocol, said why (``take_hello``): it
     /// closes once its opening is read.
@@ -1085,6 +1162,12 @@ private:
         std::set<std::string> told_coming;
         /// The port it takes connections on, while it asks to be introduced.
         std::optional<std::uint16_t> asks_port;
+        /// Nothing it was asked for came (``let_go_of_unanswered``): nothing
+        /// more is asked of it until it next says what it has, offers the
+        /// library again, or answers late (``answered_late``).
+        bool quiet = false;
+        /// What was let go of then, taken as said missing there meanwhile.
+        std::set<std::string> unanswered;
         /// Who it was told is where (``introduce``): "fingerprint address".
         std::set<std::string> told_met;
         std::vector<Pending> pending;

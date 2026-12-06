@@ -99,6 +99,12 @@ Link::Link(sync::Identity me, QObject* parent)
             peer->fetch_more(uid);
         }
     };
+    // What this computer could not keep, told, and tried again
+    // (``Peer::not_taken``).
+    shared_.troubled = [this](const std::string& uid, const std::string& why) {
+        emit troubled(uid, QString::fromStdString(why));
+    };
+    shared_.fetch_again = shared_.part_free;
     shared_.stored = [this](const std::string& uid) {
         contained("The other computers were not told of all that was stored:", [&] { stored(uid); });
     };
@@ -229,6 +235,7 @@ void Link::remove_library(const std::string& uid)
     }
     std::erase_if(libraries_, [&](const SyncedLibrary& lib) { return lib.uid == uid; });
     shared_.owed_media.erase(uid);
+    std::erase_if(shared_.ours, [&](const auto& trouble) { return trouble.first.first == uid; });
     std::erase_if(shared_.said_too_large, [&](const auto& file) { return std::get<1>(file) == uid; });
 }
 
@@ -515,6 +522,18 @@ std::set<std::string> Link::media_going(const std::string& library) const
         }
     }
     return out;
+}
+
+std::string Link::trouble(const std::string& library) const
+{
+    const PeerShared::Trouble* newest = nullptr;
+    for (auto it = shared_.ours.lower_bound({library, ""}); it != shared_.ours.end() && it->first.first == library;
+         ++it) {
+        if (newest == nullptr || newest->since < it->second.since) {
+            newest = &it->second;
+        }
+    }
+    return newest != nullptr ? newest->why : std::string();
 }
 
 bool Link::nobody_has(const std::string& library, const std::string& path) const
