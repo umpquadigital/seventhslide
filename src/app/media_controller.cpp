@@ -123,6 +123,9 @@ void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
 
 void MediaController::refresh()
 {
+    for (auto& generation : files_generation_) {
+        ++generation;
+    }
     emit audioFileFadesChanged();
     if (media_repo_) {
         image_model_.set_images(media_repo_->list_files(db::MediaKind::Image, true));
@@ -145,6 +148,7 @@ void MediaController::on_library_switched()
 {
     ++library_revision_;
     warm_queued_.clear();
+    forget_file_status();
     set_arrivals({});
 }
 
@@ -152,11 +156,17 @@ void MediaController::files_arrived(db::MediaKind kind, const std::vector<std::s
 {
     // Warmed again: a warmer that found the file missing made nothing, and a
     // video's row has no picture until it has.
+    // Here now: a look under way from before it came is not told.
     const auto subdir = std::string(db::media_subdir(kind)) + "/";
+    const auto k = db::media_index(kind);
     bool arrivals = false;
     for (const auto& name : names) {
         warm_queued_.erase(name);
         arrivals = arrivals_.erase(subdir + name) > 0 || arrivals;
+        probing_[k].erase(name);
+        auto& status = file_status_[k][name];
+        status.present = true;
+        status.generation = files_generation_[k];
     }
     if (arrivals) {
         ++arrivals_revision_;
@@ -181,6 +191,9 @@ void MediaController::refresh_listing(db::MediaKind kind, Reread what)
     if (what == Reread::Files && media_repo_ && kind == db::MediaKind::Image) {
         image_model_.set_images(media_repo_->list_files(db::MediaKind::Image, true));
     }
+    if (what == Reread::Files) {
+        ++files_generation_[db::media_index(kind)];
+    }
     rebuild_media_browser(kind);
     emit changed();
 }
@@ -199,6 +212,7 @@ void MediaController::attach(db::Database& db)
     // An import belongs to the library it was started in.
     importer_.cancel_all();
     media_repo_ = std::make_unique<db::MediaRepository>(db);
+    forget_file_status();
     for (const auto kind : db::k_media_kinds) {
         library_for(kind).folder_browser().attach(media_repo_->folders(kind));
     }
@@ -209,6 +223,7 @@ void MediaController::detach()
     // Their files are meant for this library and its database.
     importer_.cancel_all();
     media_repo_.reset();
+    forget_file_status();
     emit audioFileFadesChanged();
     image_model_.set_images({});
     for (auto* lib : libraries_) {
@@ -237,6 +252,7 @@ MediaController::MediaController(OpenLibrary& library, QObject* parent)
     // One warmer at a time: the work is mostly disk, and a pool sized to the
     // CPU only competes with the UI for it.
     warm_thumbs_pool_.setMaxThreadCount(1);
+    probe_pool_.setMaxThreadCount(1);
 }
 
 MediaLibrary* MediaController::library(MediaKindQml::Kind kind)
@@ -259,6 +275,7 @@ MediaController::~MediaController()
 {
     cancel_thumb_warmers();
     warm_thumbs_pool_.waitForDone();
+    probe_pool_.waitForDone();
 }
 
 void MediaController::remove_library_files(db::MediaKind kind,
@@ -318,8 +335,11 @@ void MediaController::delete_unlisted_files(db::MediaKind kind,
     if (media_dir.empty() || removed.empty()) {
         return;
     }
+    const auto k = db::media_index(kind);
     const auto dir = media_dir / db::media_subdir(kind);
     for (const auto& fn : removed) {
+        file_status_[k].erase(fn);
+        probing_[k].erase(fn);
         // Windows will not remove a file something has open (the thumbnailer
         // reading one just added, a virus scanner); remove_file waits for it
         // a moment. One that stays is out of the library, but on the disk.
@@ -526,13 +546,106 @@ QString MediaController::media_thumb_url_for(db::MediaKind kind, const std::stri
         return {};
     }
     // A Freeform's own file goes by its URL, which says whose it is.
-    const auto id = place->own ? filename : place->leaf;
+    return thumb_url(kind, place->own ? filename : place->leaf);
+}
+
+QString MediaController::thumb_url(db::MediaKind kind, const std::string& id) const
+{
     // ``v`` busts both the QML pixmap cache and the provider LRU when the active
     // library changes - two libraries can hold different files under one name.
     return QStringLiteral("image://mediathumb/%1/%2?v=%3")
         .arg(QString::fromUtf8(db::media_subdir(kind)),
              QString::fromUtf8(QUrl::toPercentEncoding(QString::fromStdString(id))))
         .arg(library_revision_);
+}
+
+QString MediaController::listed_thumb_url(db::MediaKind kind, const std::string& filename) const
+{
+    if (library_.media_root().empty()) {
+        return {};
+    }
+    const auto& known = file_status_[db::media_index(kind)];
+    const auto it = known.find(filename);
+    // A missing file gets no URL, so its row shows the glyph; a video's
+    // frame only once the warming pool has made it.
+    if (it == known.end() || !it->second.present
+        || (kind == db::MediaKind::Video && !it->second.thumbs_ready)) {
+        return {};
+    }
+    return thumb_url(kind, filename);
+}
+
+void MediaController::probe_files(db::MediaKind kind, std::vector<std::string> names)
+{
+    const auto media_dir = library_.media_root();
+    if (names.empty() || media_dir.empty()) {
+        return;
+    }
+    const auto k = db::media_index(kind);
+    const Probe probe{++probe_serial_, files_generation_[k]};
+    for (const auto& name : names) {
+        probing_[k][name] = probe;
+    }
+    using Found = std::vector<std::pair<std::string, FileStatus>>;
+    run_off_gui(
+        this, probe_pool_,
+        [media_dir, kind, names = std::move(names)] {
+            SEVENTHSLIDE_EXPECT_OFF_GUI("Looking at media files");
+            const auto dir = media_dir / db::media_subdir(kind);
+            Found found;
+            found.reserve(names.size());
+            for (const auto& name : names) {
+                std::error_code ec;
+                FileStatus status;
+                status.present = std::filesystem::is_regular_file(dir / name, ec);
+                status.thumbs_ready = kind == db::MediaKind::Video && status.present
+                                      && video_thumbs_made(media_dir, name);
+                found.emplace_back(name, status);
+            }
+            return found;
+        },
+        [this, kind, k, serial = probe.serial, generation = probe.generation](OffGui<Found> told) {
+            auto& probing = probing_[k];
+            if (!told.value) {
+                // Asked again by the next rebuild.
+                std::erase_if(probing,
+                              [serial](const auto& p) { return p.second.serial == serial; });
+                (void)told.error_text("probe_files");
+                return;
+            }
+            const auto shows = [kind](const FileStatus& s) {
+                return s.present && (kind != db::MediaKind::Video || s.thumbs_ready);
+            };
+            auto& known = file_status_[k];
+            bool moved = false;
+            for (const auto& [name, status] : *told.value) {
+                const auto p = probing.find(name);
+                if (p == probing.end() || p->second.serial != serial) {
+                    continue;  // forgotten, arrived or looked at again since
+                }
+                probing.erase(p);
+                const auto [it, added] = known.try_emplace(name);
+                const bool showed = !added && shows(it->second);
+                // Thumbs the warming pool made meanwhile stay made.
+                const bool thumbs = status.thumbs_ready
+                                    || (!added && it->second.thumbs_ready && status.present);
+                it->second = {status.present, thumbs, generation};
+                moved = moved || shows(it->second) != showed;
+            }
+            if (moved) {
+                refresh_listing(kind, Reread::FoldersOnly);
+            }
+        });
+}
+
+void MediaController::forget_file_status()
+{
+    for (auto& known : file_status_) {
+        known.clear();
+    }
+    for (auto& probing : probing_) {
+        probing.clear();
+    }
 }
 
 void MediaController::rebuild_media_browsers()
@@ -564,6 +677,11 @@ void MediaController::rebuild_media_browser(db::MediaKind kind)
     entries.reserve(entries.size() + listing.files.size());
 
     std::vector<std::string> warm_filenames;
+    // What is not known since the registry was last read is looked at, its
+    // row keeping what was known before meanwhile.
+    const auto k = db::media_index(kind);
+    const auto generation = files_generation_[k];
+    std::vector<std::string> probe;
     for (const auto& file : listing.files) {
         MediaBrowserEntry e;
         e.kind = MediaBrowserEntry::Kind::File;
@@ -571,7 +689,13 @@ void MediaController::rebuild_media_browser(db::MediaKind kind)
         e.name = file.title;
         e.filename = file.filename;
         if (thumbs) {
-            e.thumb_url = media_thumb_url_for(kind, file.filename).toStdString();
+            e.thumb_url = listed_thumb_url(kind, file.filename).toStdString();
+            const auto known = file_status_[k].find(file.filename);
+            const auto looking = probing_[k].find(file.filename);
+            if ((known == file_status_[k].end() || known->second.generation != generation)
+                && (looking == probing_[k].end() || looking->second.generation != generation)) {
+                probe.push_back(file.filename);
+            }
             if (warm_queued_.insert(file.filename).second) {
                 warm_filenames.push_back(file.filename);
             }
@@ -581,6 +705,7 @@ void MediaController::rebuild_media_browser(db::MediaKind kind)
 
     model.set_entries(std::move(entries), browser.view());
     if (thumbs) {
+        probe_files(kind, std::move(probe));
         schedule_warm_media_thumbs(kind, std::move(warm_filenames));
     }
 }
@@ -615,16 +740,18 @@ void MediaController::schedule_warm_media_thumbs(db::MediaKind kind,
                 ensure_media_thumbs_all_tiers(media_dir, source, fn);
                 continue;
             }
-            const bool had = video_thumbs_made(media_dir, fn);
+            // A listed video's row is told its thumbs are there, made now
+            // or before; a Freeform's own only when they are new.
+            const bool had = own && video_thumbs_made(media_dir, fn);
             if (ensure_video_thumbs(media_dir, source, fn) && !had) {
-                post_video_thumbs_made(cancelled, own);
+                post_video_thumbs_made(cancelled, fn, own);
             }
         }
     });
 }
 
 void MediaController::post_video_thumbs_made(const std::shared_ptr<std::atomic<bool>>& cancelled,
-                                             bool own)
+                                             const std::string& filename, bool own)
 {
     if (own) {
         // A Freeform's own video: no listing shows it, the editor does.
@@ -639,15 +766,37 @@ void MediaController::post_video_thumbs_made(const std::shared_ptr<std::atomic<b
             Qt::QueuedConnection);
         return;
     }
+    {
+        const std::lock_guard lock(video_thumbs_made_mutex_);
+        video_thumbs_made_.emplace_back(cancelled, filename);
+    }
     // One rebuild for however many thumbs land before the GUI thread gets to it.
     if (video_thumbs_posted_.exchange(true)) {
         return;
     }
     QMetaObject::invokeMethod(
         this,
-        [this, cancelled] {
+        [this] {
             video_thumbs_posted_.store(false);
-            if (!cancelled->load()) {
+            std::vector<std::pair<std::shared_ptr<std::atomic<bool>>, std::string>> made;
+            {
+                const std::lock_guard lock(video_thumbs_made_mutex_);
+                made.swap(video_thumbs_made_);
+            }
+            const auto k = db::media_index(db::MediaKind::Video);
+            auto& known = file_status_[k];
+            bool moved = false;
+            for (const auto& [batch_cancelled, name] : made) {
+                if (batch_cancelled->load()) {
+                    continue;  // of a library since closed
+                }
+                auto& status = known[name];
+                if (!status.present || !status.thumbs_ready) {
+                    status = {true, true, files_generation_[k]};
+                    moved = true;
+                }
+            }
+            if (moved) {
                 refresh_listing(db::MediaKind::Video, Reread::FoldersOnly);
             }
         },

@@ -18,6 +18,7 @@
 #include "media_kind_qml.hpp"
 #include "media_library.hpp"
 #include "media_thumb_cache.hpp"
+#include "off_gui.hpp"
 #include "open_library.hpp"
 #include "qml_ids.hpp"
 
@@ -41,10 +42,13 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::app {
@@ -303,10 +307,12 @@ public:
     /// or for the files of a Freeform's ``owner`` (freeform/own_media.hpp).
     void schedule_warm_media_thumbs(db::MediaKind kind, std::vector<std::string> filenames,
                                     const std::string& owner = {});
-    /// From the warming pool: a video's thumbs were made, so its row can show
-    /// them. Rebuilds the video listing on the GUI thread; for a Freeform's
-    /// own video (``own``), which no listing shows, bumps ``filesRevision``.
-    void post_video_thumbs_made(const std::shared_ptr<std::atomic<bool>>& cancelled, bool own = false);
+    /// From the warming pool: video ``filename``'s thumbs are there, so its
+    /// row can show them. Rebuilds the video listing on the GUI thread (once
+    /// for however many land meanwhile); for a Freeform's own video
+    /// (``own``), which no listing shows, bumps ``filesRevision``.
+    void post_video_thumbs_made(const std::shared_ptr<std::atomic<bool>>& cancelled,
+                                const std::string& filename, bool own = false);
 
     [[nodiscard]] db::MediaRepository* media_repo() noexcept { return media_repo_.get(); }
 
@@ -455,6 +461,34 @@ private:
 
     [[nodiscard]] QString media_thumb_url_for(db::MediaKind kind,
                                               const std::string& filename) const;
+    /// The thumb URL of ``id`` (a library file's name, or a Freeform's own
+    /// file's URL), as it is: whether there is a picture is the caller's.
+    [[nodiscard]] QString thumb_url(db::MediaKind kind, const std::string& id) const;
+
+    /// What a listing knows of a library file on disk, looked at off the
+    /// window's thread (``probe_files``): a listed row has a thumb URL only
+    /// once its file is known to be here and, for a video, its thumbs made.
+    struct FileStatus {
+        bool present = false;
+        bool thumbs_ready = false;
+        /// The kind's ``files_generation_`` it was looked at in.
+        std::uint64_t generation = 0;
+    };
+    /// A look under way at a file: which (``probe_serial_``), and in which
+    /// generation.
+    struct Probe {
+        std::uint64_t serial = 0;
+        std::uint64_t generation = 0;
+    };
+    /// A listed library file's thumb URL by what is known of it; empty while
+    /// nothing is.
+    [[nodiscard]] QString listed_thumb_url(db::MediaKind kind, const std::string& filename) const;
+    /// Look at files ``names`` of ``kind`` off the window's thread; once
+    /// they are known, the listing is rebuilt if a row's picture changes.
+    void probe_files(db::MediaKind kind, std::vector<std::string> names);
+    /// Nothing known of any file, and no look under way told: a library
+    /// opened, switched or closed.
+    void forget_file_status();
 
     OpenLibrary& library_;
     /// Every image-provider URL carries this, so same-named media in a new
@@ -476,6 +510,20 @@ private:
     std::unordered_set<std::string> warm_queued_;
     /// A rebuild for new video thumbs is queued and has not run yet.
     std::atomic<bool> video_thumbs_posted_{false};
+    /// Videos whose thumbs the warming pool has seen made since the last
+    /// rebuild, each with its batch's cancel flag.
+    std::mutex video_thumbs_made_mutex_;
+    std::vector<std::pair<std::shared_ptr<std::atomic<bool>>, std::string>> video_thumbs_made_;
+    /// By kind: what is known of each listed file, the files being looked at
+    /// (by the look that is to tell), and the generation, moved each time the
+    /// registry is read again: a row known from before is looked at again
+    /// when it is next listed.
+    std::array<std::unordered_map<std::string, FileStatus>, db::k_media_kinds.size()> file_status_;
+    std::array<std::unordered_map<std::string, Probe>, db::k_media_kinds.size()> probing_;
+    std::array<std::uint64_t, db::k_media_kinds.size()> files_generation_{};
+    std::uint64_t probe_serial_ = 0;
+    /// One look at a time: it is a stat per file.
+    QThreadPool probe_pool_;
     std::unique_ptr<db::MediaRepository> media_repo_;
 
     ImageListModel image_model_;

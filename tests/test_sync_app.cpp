@@ -748,7 +748,7 @@ TEST_CASE("A file that comes after what names it shows in the window without reo
         }
         return QString();
     };
-    REQUIRE_FALSE(thumb().isEmpty());
+    REQUIRE(wait_until([&] { return !thumb().isEmpty(); }));
 
     // The file goes from the laptop, outside SeventhSlide: its row and its
     // previews show it missing.
@@ -757,7 +757,7 @@ TEST_CASE("A file that comes after what names it shows in the window without reo
     REQUIRE(entry != nullptr);
     REQUIRE(std::filesystem::remove(entry->media_root() / path));
     laptop.facade.media()->refresh(seventhslide::db::MediaKind::Image);
-    REQUIRE(thumb().isEmpty());
+    REQUIRE(wait_until([&] { return thumb().isEmpty(); }));
     auto* pictures = laptop.facade.previews().image_cache();
     REQUIRE(pictures != nullptr);
     REQUIRE(pictures->get("/static/" + path).isNull());

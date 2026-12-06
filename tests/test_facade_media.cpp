@@ -3,6 +3,7 @@
 #include "session_facade_fixture.hpp"
 #include "refusals.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 
 #include "media_thumb_cache.hpp"
 #include "theme_controller.hpp"
@@ -608,6 +609,55 @@ TEST_CASE("A video row gets its thumbnail once its frame is made", "[app][media]
     REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteItem(QStringLiteral("real.mp4"))
                 .isEmpty());
     CHECK_FALSE(std::filesystem::exists(thumb));
+}
+
+TEST_CASE("A media listing looks at its files off the window's thread", "[app][media][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    SessionFacade facade;
+    REQUIRE(facade.open_database(std::filesystem::path(dir.path().toStdString()) / "library.db"));
+
+    using seventhslide::db::MediaKind;
+    const auto images = facade.media_root() / "images";
+    std::filesystem::create_directories(images);
+    QImage picture(64, 36, QImage::Format_RGB32);
+    picture.fill(Qt::red);
+    REQUIRE(picture.save(QString::fromStdString((images / "here.png").string())));
+    facade.media_repo()->upsert_file(MediaKind::Image, "here.png", "Here");
+    facade.media_repo()->upsert_file(MediaKind::Image, "later.png", "Later");
+    facade.refresh_library();
+
+    auto* browser = facade.media()->browser(MediaKind::Image);
+    const auto thumb_of = [browser](const QString& filename) {
+        for (int row = 0; row < browser->rowCount(); ++row) {
+            const auto idx = browser->index(row);
+            if (browser->data(idx, MediaBrowserModel::FilenameRole).toString() == filename) {
+                return browser->data(idx, MediaBrowserModel::ThumbUrlRole).toString();
+            }
+        }
+        return QString();
+    };
+    const auto here = QStringLiteral("here.png");
+    const auto later = QStringLiteral("later.png");
+
+    // Listed before its file is looked at: the picture follows the look.
+    CHECK(thumb_of(here).isEmpty());
+    REQUIRE(seventhslide::test::wait_until([&] { return !thumb_of(here).isEmpty(); }));
+    CHECK(thumb_of(here).startsWith(QStringLiteral("image://mediathumb/images/")));
+    CHECK(thumb_of(later).isEmpty());
+
+    // One file put there and the other taken away outside SeventhSlide: the
+    // registry read again, each row keeps what it showed until they are
+    // looked at again.
+    REQUIRE(picture.save(QString::fromStdString((images / "later.png").string())));
+    REQUIRE(std::filesystem::remove(images / "here.png"));
+    facade.media()->refresh(MediaKind::Image);
+    CHECK_FALSE(thumb_of(here).isEmpty());
+    CHECK(thumb_of(later).isEmpty());
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return thumb_of(here).isEmpty() && !thumb_of(later).isEmpty(); }));
 }
 
 TEST_CASE("Media that arrives after its rows shows in them without reopening",
