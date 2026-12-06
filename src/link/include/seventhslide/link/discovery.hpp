@@ -11,10 +11,12 @@
 // 8766 (the link's port, over UDP), at start, every half a minute, and soon
 // after hearing a computer it had not heard lately, so one just started finds
 // the others at once. Several SeventhSlides on one computer (a server beside
-// the app) share the port and all hear. IPv4 only for now: church networks
-// are. An announcement never leaves the network it is made on, so one from
-// an address of no network of this place (``is_local_address``) is not
-// heard.
+// the app) share the port and all hear. A Discovery on any free port (tests)
+// shares it with none, as two sockets bound with reuse may be given the same
+// free port, and the newer then takes all that is sent to it. IPv4 only for
+// now: church networks are. An announcement never leaves the network it is
+// made on, so one from an address of no network of this place
+// (``is_local_address``) is not heard.
 //
 // Seam: Qt Network (QUdpSocket, QNetworkInterface).
 
