@@ -743,6 +743,42 @@ TEST_CASE("Bridge: library_page lists and filters songs", "[app][remote][bridge]
     CHECK_FALSE(bridge.library_page(q)["rows"][0].contains("matchedLine"));
 }
 
+TEST_CASE("Bridge: a library page is the window of the whole list", "[app][remote][bridge]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    Remote bridge{facade};
+    for (const char* title : {"Abide", "Be Still", "Come Thou", "Doxology", "Every Praise"}) {
+        Song song;
+        song.title = title;
+        song.lyrics = "[V1]\nOne";
+        song.verse_order = "v1";
+        REQUIRE(facade.song_repo()->insert(song) > 0);
+    }
+    facade.refresh_library();
+
+    seventhslide::remote::LibraryQuery q;
+    q.kind = "songs";
+    q.limit = 100;
+    const nlohmann::json all = bridge.library_page(q);
+    REQUIRE(all["rows"].size() == 5);
+    REQUIRE(all["total"] == 5);
+    for (const int offset : {0, 2, 4, 5, 9}) {
+        INFO("offset " << offset);
+        q.offset = offset;
+        q.limit = 2;
+        const nlohmann::json page = bridge.library_page(q);
+        CHECK(page["total"] == 5);
+        CHECK(page["offset"] == offset);
+        nlohmann::json want = nlohmann::json::array();
+        for (int i = offset; i < 5 && i < offset + 2; ++i) {
+            want.push_back(all["rows"][static_cast<std::size_t>(i)]);
+        }
+        CHECK(page["rows"] == want);
+    }
+}
+
 TEST_CASE("Bridge: library_page lists only the Bibles switched on", "[app][remote][bridge]")
 {
     seventhslide::test::ensure_qt_application();

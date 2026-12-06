@@ -217,16 +217,33 @@ constexpr WireField k_output_fields[] = {
     {"isFrozen", OutputListModel::IsFrozenRole},
 };
 
-/// Slice ``rows`` to the requested window, reporting the pre-slice total.
-nlohmann::json page(nlohmann::json rows, int offset, int limit)
-{
-    const auto total = static_cast<int>(rows.size());
-    nlohmann::json window = nlohmann::json::array();
-    for (int i = offset; i < total && i < offset + limit; ++i) {
-        window.push_back(rows[static_cast<std::size_t>(i)]);
+/// The rows of one page of a list: every match is counted for the total, and
+/// only those in the window asked for are made.
+class PageRows {
+public:
+    PageRows(int offset, int limit) : offset_(offset), limit_(limit) {}
+
+    /// Count the next match; true when it is in the window, to be added.
+    [[nodiscard]] bool take()
+    {
+        const std::int64_t at = total_++;
+        return at >= offset_ && at < static_cast<std::int64_t>(offset_) + limit_;
     }
-    return {{"total", total}, {"offset", offset}, {"rows", std::move(window)}};
-}
+
+    void add(nlohmann::json row) { rows_.push_back(std::move(row)); }
+
+    /// The window, with the total and the offset it starts at.
+    [[nodiscard]] nlohmann::json page() &&
+    {
+        return {{"total", total_}, {"offset", offset_}, {"rows", std::move(rows_)}};
+    }
+
+private:
+    int offset_;
+    int limit_;
+    int total_ = 0;
+    nlohmann::json rows_ = nlohmann::json::array();
+};
 
 /// Resolve a scripture reference against a specific bible without touching the
 /// operator console's browse selection.
@@ -871,7 +888,7 @@ std::string SessionRemoteBridge::glyph_sprite() const
 
 nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) const
 {
-    nlohmann::json rows = nlohmann::json::array();
+    PageRows rows(q.offset, q.limit);
     // The rule every library search here follows (db::SearchQuery).
     const db::SearchQuery search(std::string_view(q.query));
 
@@ -881,27 +898,30 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
         // lyrics names the line.
         const QString query = QString::fromStdString(q.query);
         for (const auto& song : facade_.library()->songs()->search(query)) {
+            if (!rows.take()) {
+                continue;
+            }
             nlohmann::json row{{"id", song.id},
                                {"title", song.title.toStdString()},
                                {"authors", song.authors.toStdString()}};
             if (!song.matched_line.isEmpty()) {
                 row["matchedLine"] = song.matched_line.toStdString();
             }
-            rows.push_back(std::move(row));
+            rows.add(std::move(row));
         }
     } else if (q.kind == "freeform") {
         if (auto* repo = facade_.freeform_repo()) {
             const std::optional<std::int64_t> parent =
                 optional_id(q.folder_id);
             for (const auto& folder : repo->folders().children(parent)) {
-                if (folder.id && search.matches(std::string_view(folder.name))) {
-                    rows.push_back({{"folderId", *folder.id}, {"name", folder.name}});
+                if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
+                    rows.add({{"folderId", *folder.id}, {"name", folder.name}});
                 }
             }
             // The browser rows: a name needs no document.
             for (const auto& item : repo->list_browser_rows(parent)) {
-                if (search.matches(std::string_view(item.name))) {
-                    rows.push_back({{"id", item.id}, {"name", item.name}});
+                if (search.matches(std::string_view(item.name)) && rows.take()) {
+                    rows.add({{"id", item.id}, {"name", item.name}});
                 }
             }
         }
@@ -909,30 +929,35 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
         if (auto* repo = facade_.bible_repo()) {
             for (const auto& bible : repo->list_all()) {
                 // A Bible switched off in Settings is not offered anywhere.
-                if (!bible.id || !bible.enabled || !search.matches(std::string_view(bible.name))) {
+                if (!bible.id || !bible.enabled || !search.matches(std::string_view(bible.name))
+                    || !rows.take()) {
                     continue;
                 }
-                rows.push_back({{"id", *bible.id}, {"name", bible.name}});
+                rows.add({{"id", *bible.id}, {"name", bible.name}});
             }
         }
     } else if (q.kind == "bible-books") {
         if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0) {
             for (const auto& book : repo->list_books(q.folder_id)) {
-                if (search.matches(std::string_view(book))) {
-                    rows.push_back({{"book", book}});
+                if (search.matches(std::string_view(book)) && rows.take()) {
+                    rows.add({{"book", book}});
                 }
             }
         }
     } else if (q.kind == "bible-chapters") {
         if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0) {
             for (const int chapter : repo->list_chapters(q.folder_id, q.query)) {
-                rows.push_back({{"chapter", chapter}});
+                if (rows.take()) {
+                    rows.add({{"chapter", chapter}});
+                }
             }
         }
     } else if (q.kind == "bible-verses") {
         if (auto* repo = facade_.bible_repo(); repo && q.folder_id >= 0 && q.chapter > 0) {
             for (const auto& verse : repo->get_chapter(q.folder_id, q.query, q.chapter)) {
-                rows.push_back({{"verse", verse.verse_num}, {"text", verse.text}});
+                if (rows.take()) {
+                    rows.add({{"verse", verse.verse_num}, {"text", verse.text}});
+                }
             }
         }
     } else if (q.kind == "images" || q.kind == "videos" || q.kind == "audio") {
@@ -945,13 +970,14 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
             // Same listing the console browser shows, so the two never drift.
             const auto listing = db::list_media(*repo, kind, parent, q.query);
             for (const auto& folder : listing.folders) {
-                if (folder.id) {
-                    rows.push_back(nlohmann::json{{"folderId", *folder.id}, {"name", folder.name}});
+                if (folder.id && rows.take()) {
+                    rows.add(nlohmann::json{{"folderId", *folder.id}, {"name", folder.name}});
                 }
             }
             for (const auto& file : listing.files) {
-                rows.push_back(nlohmann::json{{"filename", file.filename},
-                                              {"title", file.title}});
+                if (rows.take()) {
+                    rows.add(nlohmann::json{{"filename", file.filename}, {"title", file.title}});
+                }
             }
         }
     } else if (q.kind == "web") {
@@ -959,18 +985,18 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
         if (auto* repo = web->repo()) {
             const std::optional<std::int64_t> parent = optional_id(q.folder_id);
             for (const auto& folder : repo->folders().children(parent)) {
-                if (folder.id && search.matches(std::string_view(folder.name))) {
-                    rows.push_back({{"folderId", *folder.id}, {"name", folder.name}});
+                if (folder.id && search.matches(std::string_view(folder.name)) && rows.take()) {
+                    rows.add({{"folderId", *folder.id}, {"name", folder.name}});
                 }
             }
             for (const auto& page : repo->list_items_in_folder(parent)) {
-                if (page.id && search.matches(std::string_view(page.name))) {
+                if (page.id && search.matches(std::string_view(page.name)) && rows.take()) {
                     // The still is named by its look, so it is asked for again
                     // exactly when the page changes.
-                    rows.push_back({{"id", *page.id},
-                                    {"name", page.name},
-                                    {"url", page.url},
-                                    {"thumb", WebThumbs::key_of(page)}});
+                    rows.add({{"id", *page.id},
+                              {"name", page.name},
+                              {"url", page.url},
+                              {"thumb", WebThumbs::key_of(page)}});
                 }
             }
         }
@@ -982,12 +1008,12 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
         for (const QVariant& source : live->sources()) {
             const std::string name =
                 source.toMap().value(QStringLiteral("name")).toString().toStdString();
-            if (!search.matches(std::string_view(name))) {
+            if (!search.matches(std::string_view(name)) || !rows.take()) {
                 continue;
             }
             nlohmann::json row = to_json(source);
             row["thumbRev"] = thumbs;
-            rows.push_back(std::move(row));
+            rows.add(std::move(row));
         }
     } else {
         return {{"error", tr("That is not one of the library’s lists.").toStdString()},
@@ -995,7 +1021,7 @@ nlohmann::json SessionRemoteBridge::library_page(const remote::LibraryQuery& q) 
                 {"total", 0}};
     }
 
-    return page(std::move(rows), q.offset, q.limit);
+    return std::move(rows).page();
 }
 
 nlohmann::json SessionRemoteBridge::service_list(std::string_view tag,
