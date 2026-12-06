@@ -251,7 +251,9 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
         return visible_text_under(window_item, QString::fromLatin1(text)) != nullptr;
     };
     CHECK(selected("2 of 2 selected"));
-    REQUIRE(visible_text_under(list, QStringLiteral("Sunday set.pro")) != nullptr);
+    // The rows come once the list has laid out the files read.
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return visible_text_under(list, QStringLiteral("Sunday set.pro")) != nullptr; }));
     REQUIRE(visible_text_under(list, QStringLiteral("ProPresenter 7")) != nullptr);
     REQUIRE(visible_text_under(list, QStringLiteral("Format not supported")) != nullptr);
     REQUIRE(visible_text_under(list, QStringLiteral("ChordPro")) != nullptr);
