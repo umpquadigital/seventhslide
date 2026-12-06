@@ -4,16 +4,72 @@
 #include "refusals.hpp"
 #include "song_text.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/sync/changed.hpp>
 
+#include <QSignalSpy>
+
+#include <algorithm>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace {
+
+using seventhslide::app::LibraryController;
+
+/// ``importSongs``, waited for: what it came to.
+QVariantMap import_songs(LibraryController& library, const QStringList& paths)
+{
+    QSignalSpy spy(&library, &LibraryController::songsImported);
+    const auto id = library.importSongs(paths);
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return std::ranges::any_of(spy, [id](const auto& a) { return a.at(0).toLongLong() == id; }); }));
+    for (const auto& args : spy) {
+        if (args.at(0).toLongLong() == id) {
+            return args.at(1).toMap();
+        }
+    }
+    return {};
+}
+
+/// ``readSongFiles``, waited for: its rows.
+QVariantList read_song_files(LibraryController& library, const QStringList& paths)
+{
+    QSignalSpy spy(&library, &LibraryController::songFilesRead);
+    const auto id = library.readSongFiles(paths);
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return std::ranges::any_of(spy, [id](const auto& a) { return a.at(0).toLongLong() == id; }); }));
+    for (const auto& args : spy) {
+        if (args.at(0).toLongLong() == id) {
+            return args.at(1).toList();
+        }
+    }
+    return {};
+}
+
+/// ``importBible``, waited for: what it came to.
+QVariantMap import_bible(LibraryController& library, const QString& path)
+{
+    QSignalSpy spy(&library, &LibraryController::bibleImported);
+    const auto id = library.importBible(path);
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return std::ranges::any_of(spy, [id](const auto& a) { return a.at(0).toLongLong() == id; }); }));
+    for (const auto& args : spy) {
+        if (args.at(0).toLongLong() == id) {
+            return args.at(1).toMap();
+        }
+    }
+    return {};
+}
+
+}  // namespace
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -1361,7 +1417,7 @@ TEST_CASE("importSongs takes every song format and says what it could not", "[ap
         out.write("\x0a\x05hi\0\x12", 6);
     }
     const auto dir = std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "import";
-    const auto result = facade.library()->importSongs({
+    const auto result = import_songs(*facade.library(), {
         QString::fromStdString((dir / "environments.cho").string()),
         QString::fromStdString((dir / "songselect_2023.txt").string()),
         QString::fromStdString((dir / "holy_holy.usr").string()),
@@ -1395,7 +1451,7 @@ TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for
         QString::fromStdString((dir / "holy_holy.usr").string()),
     };
     auto* library = facade.library();
-    const auto rows = library->readSongFiles(paths);
+    const auto rows = read_song_files(*library, paths);
     REQUIRE(rows.size() == 4);
     // Nothing is saved yet.
     CHECK(library->songs()->rowCount() == 0);
@@ -1427,10 +1483,62 @@ TEST_CASE("readSongFiles holds songs until importReadSongs saves those asked for
     CHECK(library->songs()->rowCount() == 2);
 
     // Let go without saving.
-    (void)library->readSongFiles(paths);
+    (void)read_song_files(*library, paths);
     library->discardReadSongs();
     CHECK(library->importReadSongs({QVariant(0)}).value(QStringLiteral("count")).toInt() == 0);
     CHECK(library->songs()->rowCount() == 2);
+}
+
+TEST_CASE("A Bible is imported off the window's thread, and shows once it is in", "[app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    auto* library = facade.library();
+    // Let the shipped Bibles' copy (none in the tests) settle first.
+    QTest::qWait(50);
+    const int before = library->bibles()->rowCount();
+
+    // A whole Bible's worth of verses.
+    const auto file = dir.path / "big.xml";
+    {
+        std::ofstream out(file);
+        out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+               "<XMLBIBLE biblename=\"Big Test\" copyright=\"Public Domain\">\n";
+        for (int book = 1; book <= 60; ++book) {
+            out << "<BIBLEBOOK bnumber=\"" << book << "\">";
+            for (int chapter = 1; chapter <= 20; ++chapter) {
+                out << "<CHAPTER cnumber=\"" << chapter << "\">";
+                for (int verse = 1; verse <= 25; ++verse) {
+                    out << "<VERS vnumber=\"" << verse
+                        << "\">And it came to pass that the words of this verse were many.</VERS>";
+                }
+                out << "</CHAPTER>";
+            }
+            out << "</BIBLEBOOK>\n";
+        }
+        out << "</XMLBIBLE>\n";
+    }
+    QSignalSpy told(library, &LibraryController::bibleImported);
+    const auto id = library->importBible(QString::fromStdString(file.string()));
+    // Asked: nothing in yet, and the answer comes later.
+    CHECK(told.isEmpty());
+    CHECK(library->bibles()->rowCount() == before);
+    REQUIRE(seventhslide::test::wait_until([&] { return !told.isEmpty(); }, 60000));
+    CHECK(told.front().at(0).toLongLong() == id);
+    const auto result = told.front().at(1).toMap();
+    CHECK_FALSE(result.contains(QStringLiteral("error")));
+    CHECK(result.value(QStringLiteral("name")).toString() == QStringLiteral("Big Test"));
+    CHECK(result.value(QStringLiteral("verseCount")).toInt() == 60 * 20 * 25);
+    CHECK(library->bibles()->rowCount() == before + 1);
+
+    // A file with no verse says so, and adds nothing.
+    const auto empty = dir.path / "empty.xml";
+    std::ofstream(empty) << "<XMLBIBLE biblename=\"Empty\"></XMLBIBLE>";
+    const auto none = import_bible(*library, QString::fromStdString(empty.string()));
+    CHECK(none.contains(QStringLiteral("error")));
+    CHECK(library->bibles()->rowCount() == before + 1);
 }
 
 TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
@@ -1450,14 +1558,14 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     const auto song_xml =
         std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "songs" / "openlyrics_basic.xml";
     const auto song_result =
-        facade.library()->importSongs({QString::fromStdString(song_xml.string())});
+        import_songs(*facade.library(), {QString::fromStdString(song_xml.string())});
     REQUIRE(song_result.value(QStringLiteral("count")).toInt() >= 1);
     REQUIRE(facade.library()->songs()->rowCount() >= 1);
 
     const auto bible_xml =
         std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "bibles" / "zefania_sample.xml";
     const auto bible_result =
-        facade.library()->importBible(QString::fromStdString(bible_xml.string()));
+        import_bible(*facade.library(), QString::fromStdString(bible_xml.string()));
     REQUIRE_FALSE(bible_result.contains(QStringLiteral("error")));
     REQUIRE(bible_result.value(QStringLiteral("id")).toLongLong() > 0);
     REQUIRE(facade.library()->bibles()->rowCount() >= 1);

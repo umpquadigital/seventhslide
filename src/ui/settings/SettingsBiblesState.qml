@@ -23,6 +23,10 @@ QtObject {
     /// in place, which the list's ``count`` does not notify, so what reads
     /// the rows' text in a binding reads this too.
     property int _revision: 0
+    /// The request of the import under way (``importBible``), or -1: the file
+    /// is read and written off the window's thread, and told of once in.
+    property real importRequest: -1
+    readonly property bool importing: state.importRequest >= 0
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
@@ -184,11 +188,19 @@ QtObject {
         state.importAsked()
     }
 
-    /// Import the bible file at ``url`` and show it.
+    /// Import the bible file at ``url``, and show it once it is in.
     function importBible(url) {
-        if (!state.session)
+        if (!state.session || state.importing)
             return
-        const result = state.session.library.importBible(url)
+        state.reported("")
+        state.importRequest = state.session.library.importBible(url)
+    }
+
+    /// What import ``requestId`` came to: shown, or why not.
+    function _bibleImported(requestId, result) {
+        if (requestId !== state.importRequest)
+            return
+        state.importRequest = -1
         if (result && result.error) {
             state.reported(result.error)
             return
@@ -196,5 +208,12 @@ QtObject {
         state._changed("")
         if (result && result.id >= 0)
             state.selectedBibleId = result.id
+    }
+
+    readonly property Connections _imports: Connections {
+        target: state.session ? state.session.library : null
+        function onBibleImported(requestId, result) {
+            state._bibleImported(requestId, result)
+        }
     }
 }

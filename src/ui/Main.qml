@@ -327,6 +327,7 @@ Window {
             remote: root.remote
             sync: root.sync
             onOutputSettingsRequested: (show, name) => root.outputEditor().openFor(show, name)
+            onFailedClosed: message => operationErrorDialog.ask(message)
             onSongEditRequested: function (id, item) {
                 if (item)
                     root.settingsSongEditor().openItem(id)

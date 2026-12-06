@@ -87,9 +87,9 @@ Item {
             AppButton {
                 size: "control"
                 primary: true
-                label: qsTr("Import…")
+                label: panel.dialog.importing ? qsTr("Importing…") : qsTr("Import…")
                 iconSource: Icons.url("import", ink)
-                enabled: !!panel.session && panel.session.ready
+                enabled: !!panel.session && panel.session.ready && !panel.dialog.importing
                 onClicked: panel.dialog.openBibleImport()
             }
         }

@@ -24,6 +24,15 @@ namespace seventhslide::app::refusal {
     return QCoreApplication::translate("Refusal", "No library is open.");
 }
 
+/// The library is a viewer's here (sync opens it with nothing to be
+/// written).
+[[nodiscard]] inline QString view_only()
+{
+    return QCoreApplication::translate(
+        "Refusal", "This library is view only on this computer: it receives the library from "
+                   "the others, and nothing changed here would reach them.");
+}
+
 /// One of the libraries this computer lists.
 [[nodiscard]] inline QString library_gone()
 {

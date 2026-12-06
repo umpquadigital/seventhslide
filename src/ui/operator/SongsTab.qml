@@ -307,13 +307,28 @@ LibraryTab {
         onAccepted: tab.importPicked(selectedFiles.map(u => u.toString()))
     }
 
-    /// One file imports at once. Several open the window that asks which.
+    /// The requests of the one-file imports under way.
+    property var songImportRequests: []
+
+    /// One file imports at once (told of once it is read). Several open the
+    /// window that asks which.
     function importPicked(paths) {
         if (paths.length > 1) {
             const chooser = songImportLoader.load() as SongImportDialog
             chooser.openFor(paths)
         } else
-            tab.reportImport(tab.session.library.importSongs(paths))
+            tab.songImportRequests = tab.songImportRequests.concat(
+                        [tab.session.library.importSongs(paths)])
+    }
+
+    readonly property Connections _songImports: Connections {
+        target: tab.session ? tab.session.library : null
+        function onSongsImported(requestId, result) {
+            if (tab.songImportRequests.indexOf(requestId) < 0)
+                return
+            tab.songImportRequests = tab.songImportRequests.filter(id => id !== requestId)
+            tab.reportImport(result)
+        }
     }
 
     /// Say what an import could not do: a file it could not read, and what it

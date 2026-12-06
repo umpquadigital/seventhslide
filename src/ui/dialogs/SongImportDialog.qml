@@ -25,12 +25,25 @@ AppDialog {
     /// What importing the chosen songs came to: ``importReadSongs``' result.
     signal imported(var result)
 
-    /// Read the files at ``paths`` and show what they hold.
+    /// The read under way (``readSongFiles``), or -1.
+    property real readRequest: -1
+
+    /// Read the files at ``paths`` and show what they hold, once read.
     function openFor(paths) {
-        root.rows = root.session.library.readSongFiles(paths)
-        root.unchecked = ({})
-        // None at all is an error the library has reported.
-        root.open = root.rows.length > 0
+        root.readRequest = root.session.library.readSongFiles(paths)
+    }
+
+    readonly property Connections _reads: Connections {
+        target: root.session ? root.session.library : null
+        function onSongFilesRead(requestId, rows) {
+            if (requestId !== root.readRequest)
+                return
+            root.readRequest = -1
+            root.rows = rows
+            root.unchecked = ({})
+            // None at all is an error the library has reported.
+            root.open = root.rows.length > 0
+        }
     }
 
     function toggle(row) {

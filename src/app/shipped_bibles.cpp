@@ -36,7 +36,7 @@ constexpr auto k_longest_wait = std::chrono::seconds(60);
 /// Begin a write on ``db`` into ``tx``, waiting for another writer in short
 /// steps: false, nothing begun, once ``take`` is closed. Throws once the
 /// other writer has held the library too long.
-[[nodiscard]] bool begin_write(db::Database& db, const ShippedBiblesTake& take,
+[[nodiscard]] bool begin_write(db::Database& db, const BibleWrite& take,
                                std::optional<db::Transaction>& tx)
 {
     const auto until = std::chrono::steady_clock::now() + k_longest_wait;
@@ -74,20 +74,20 @@ void checkpoint(db::Database& db)
 
 }  // namespace
 
-void ShippedBiblesTake::close()
+void BibleWrite::close()
 {
     const std::lock_guard lock(mutex_);
     closed_ = true;
 }
 
-void ShippedBiblesTake::stop()
+void BibleWrite::stop()
 {
     std::unique_lock lock(mutex_);
     closed_ = true;
     let_go_.wait(lock, [this] { return !holding_; });
 }
 
-bool ShippedBiblesTake::hold()
+bool BibleWrite::hold()
 {
     const std::lock_guard lock(mutex_);
     if (closed_) {
@@ -97,13 +97,13 @@ bool ShippedBiblesTake::hold()
     return true;
 }
 
-bool ShippedBiblesTake::holding() const
+bool BibleWrite::holding() const
 {
     const std::lock_guard lock(mutex_);
     return holding_;
 }
 
-void ShippedBiblesTake::let_go()
+void BibleWrite::let_go()
 {
     {
         const std::lock_guard lock(mutex_);
@@ -112,7 +112,7 @@ void ShippedBiblesTake::let_go()
     let_go_.notify_all();
 }
 
-bool ShippedBiblesTake::commit(db::Transaction& tx)
+bool BibleWrite::commit(db::Transaction& tx)
 {
     const std::lock_guard lock(mutex_);
     if (closed_) {
@@ -162,7 +162,7 @@ std::vector<ShippedBible> read_shipped_bibles(const QString& dir)
 
 bool take_shipped_bibles_into(const std::filesystem::path& database,
                               const std::vector<ShippedBible>& bibles,
-                              ShippedBiblesTake& take,
+                              BibleWrite& take,
                               const std::function<void()>& took_one)
 {
     if (!take.hold()) {
@@ -223,6 +223,38 @@ bool take_shipped_bibles_into(const std::filesystem::path& database,
         // next time the library opens.
         qWarning("SeventhSlide: could not copy the shipped Bibles in: %s", ex.what());
         return false;
+    }
+}
+
+std::optional<std::int64_t> import_bible_into(const std::filesystem::path& database,
+                                              const parse::ParsedBible& bible,
+                                              BibleWrite& take)
+{
+    if (!take.hold()) {
+        return std::nullopt;
+    }
+    const auto done = qScopeGuard([&take] {
+        take.close();
+        take.let_go();
+    });
+    try {
+        auto db = db::Database::open_file(database);
+        db.exec("PRAGMA busy_timeout = " + std::to_string(k_busy_step_ms));
+        db.exec("PRAGMA wal_autocheckpoint = 0");
+        db::BibleRepository repo(db);
+        std::optional<db::Transaction> tx;
+        if (!begin_write(db, take, tx) || !tx) {
+            return std::nullopt;
+        }
+        const auto id = repo.import_bible(bible.name, bible.copyright, bible.verses,
+                                          [&take] { return !take.closed(); });
+        if (!take.commit(*tx)) {
+            return std::nullopt;
+        }
+        checkpoint(db);
+        return id;
+    } catch (const db::ImportStopped&) {
+        return std::nullopt;
     }
 }
 

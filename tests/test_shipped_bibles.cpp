@@ -39,7 +39,7 @@ using seventhslide::app::ILibrarySwitcher;
 using seventhslide::app::read_shipped_bibles;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::shipped_bible_abbreviations;
-using seventhslide::app::ShippedBiblesTake;
+using seventhslide::app::BibleWrite;
 using seventhslide::app::take_shipped_bibles_into;
 using seventhslide::db::BibleRepository;
 using seventhslide::db::Database;
@@ -488,7 +488,7 @@ TEST_CASE("Shipped Bibles go in one at a time, each checked as it goes", "[bible
     REQUIRE(bibles.size() == 2);
     REQUIRE(bibles[0].bible.name == "MS");
     REQUIRE(bibles[1].bible.name == "Test OSIS");
-    ShippedBiblesTake take;
+    BibleWrite take;
     int took = 0;
 
     SECTION("all")
@@ -567,7 +567,7 @@ TEST_CASE("A copy of the shipped Bibles waiting on another writer stops when tol
     const auto file = tmp.path / "library.db";
     make_library(file);
     const auto bibles = read_shipped_bibles(shipped.dir());
-    ShippedBiblesTake take;
+    BibleWrite take;
     WriteLock lock(file);
     std::atomic<bool> took_all{true};
     {

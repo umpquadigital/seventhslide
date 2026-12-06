@@ -40,6 +40,9 @@ FocusScope {
     /// ``item`` the song of service row ``id``. The song editor opens over this
     /// one.
     signal songEditRequested(int id, bool item)
+    /// Something started here failed once the window had closed (a Bible
+    /// import): the shell says so.
+    signal failedClosed(string message)
     property string tab: "general" // general | library | sync | signage | outputs | stacks | remote | bibles | fonts | tools
 
     SettingsGeneralState {
@@ -133,7 +136,12 @@ FocusScope {
     SettingsBiblesState {
         id: bibleState
         session: root.session
-        onReported: function (error) { root.errorText = error }
+        onReported: function (error) {
+            if (root.open)
+                root.errorText = error
+            else if (error.length > 0)
+                root.failedClosed(error)
+        }
         onDeleteAsked: function (message) { deleteBibleConfirm.ask(message) }
         onImportAsked: bibleDialog.open()
     }

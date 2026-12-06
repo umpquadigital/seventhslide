@@ -51,6 +51,8 @@
 // guarded_change is that wrapper for the commonest shape: a bool entry point
 // that makes one change and, when the change took, tells the UI.
 
+#include "refusals.hpp"
+
 #include "seventhslide/db/database.hpp"
 #include "seventhslide/util/error_text.hpp"
 
@@ -70,8 +72,7 @@ namespace seventhslide::app {
 [[nodiscard]] inline QString message_for_operator(const std::exception& ex)
 {
     if (const auto* db_error = dynamic_cast<const db::DatabaseError*>(&ex); db_error && db_error->read_only()) {
-        return QObject::tr("This library is view only on this computer: it receives the library "
-                           "from the others, and nothing changed here would reach them.");
+        return refusal::view_only();
     }
     return QString::fromStdString(util::message_for_people(ex));
 }

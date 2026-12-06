@@ -22,11 +22,13 @@
 #include <QDateTime>
 #include <QLocale>
 #include <QMetaObject>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QVariant>
 
 #include <algorithm>
 #include <exception>
+#include <filesystem>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -113,6 +115,8 @@ LibraryController::LibraryController(QObject* parent)
     , tabs_shown_(normalized_tabs_shown(QSettings().value(k_tabs_shown_setting).toInt()))
 {
     workers_.setMaxThreadCount(1);
+    imports_.setMaxThreadCount(1);
+    bible_imports_pool_.setMaxThreadCount(1);
 }
 
 LibraryController::~LibraryController()
@@ -120,6 +124,8 @@ LibraryController::~LibraryController()
     // A copy still running posts to this object: it is done before it goes.
     stop_taking_bibles();
     workers_.waitForDone();
+    imports_.waitForDone();
+    bible_imports_pool_.waitForDone();
 }
 
 void LibraryController::setShownTab(const QString& tab)
@@ -226,7 +232,7 @@ void LibraryController::take_shipped_bibles()
                  ex.what());
         return;
     }
-    auto take = std::make_shared<ShippedBiblesTake>();
+    auto take = std::make_shared<BibleWrite>();
     bible_take_ = take;
     // The checks above hold while the take is open: attach and detach stop
     // it, and so does recheck_taking_bibles once they no longer hold.
@@ -247,7 +253,12 @@ void LibraryController::take_shipped_bibles()
 void LibraryController::recheck_taking_bibles()
 {
     if (bible_take_ && !bible_take_->closed() && (!may_write() || !may_take_shipped())) {
-        stop_taking_bibles();
+        bible_take_->stop();
+    }
+    if (!may_write()) {
+        for (const auto& write : bible_imports_) {
+            write->stop();
+        }
     }
 }
 
@@ -256,6 +267,17 @@ void LibraryController::stop_taking_bibles()
     if (bible_take_) {
         bible_take_->stop();
     }
+    for (const auto& write : bible_imports_) {
+        write->stop();
+    }
+    bible_imports_.clear();
+}
+
+bool LibraryController::taking_bibles() const
+{
+    return (bible_take_ && bible_take_->holding())
+           || std::ranges::any_of(bible_imports_,
+                                  [](const auto& write) { return write->holding(); });
 }
 
 void LibraryController::took_shipped_bible(std::uint64_t generation)
@@ -586,25 +608,88 @@ parse::SongFile read_song_file_logged(const QString& raw)
     return file;
 }
 
+/// The song files at ``paths``, read.
+std::vector<parse::SongFile> read_song_files(const QStringList& paths)
+{
+    SEVENTHSLIDE_EXPECT_OFF_GUI("Reading song files");
+    std::vector<parse::SongFile> out;
+    out.reserve(static_cast<std::size_t>(paths.size()));
+    for (const auto& raw : paths) {
+        out.push_back(read_song_file_logged(raw));
+    }
+    return out;
+}
+
+/// The Bible in the file at ``path``.
+parse::ParsedBible read_bible_file(const std::filesystem::path& path)
+{
+    SEVENTHSLIDE_EXPECT_OFF_GUI("Reading a Bible file");
+    return parse::parse_bible_file(path);
+}
+
+/// What ``importBible`` tells of a Bible written off the window's thread.
+struct BibleImported {
+    /// None when the file has no verse, or the write was stopped.
+    std::optional<std::int64_t> id;
+    std::string name;
+    int verses = 0;
+};
+
+[[nodiscard]] QVariantMap import_failed(const QString& why)
+{
+    return {{QStringLiteral("error"), why}};
+}
+
+[[nodiscard]] QString no_verses()
+{
+    return LibraryController::tr("That file has no verses SeventhSlide can read.");
+}
+
+/// The library an import was asked for has closed, or another opened.
+[[nodiscard]] QString library_changed()
+{
+    return LibraryController::tr("The library changed before the import was done.");
+}
+
 }  // namespace
 
-QVariantMap LibraryController::importSongs(const QStringList& local_paths)
+qint64 LibraryController::importSongs(const QStringList& local_paths)
+{
+    const qint64 id = ++last_request_;
+    run_off_gui(
+        this, imports_, [local_paths] { return read_song_files(local_paths); },
+        [this, id, generation = generation_](OffGui<std::vector<parse::SongFile>> files) {
+            emit songsImported(id, save_song_files(std::move(files), generation));
+        });
+    return id;
+}
+
+QVariantMap LibraryController::save_song_files(OffGui<std::vector<parse::SongFile>> files,
+                                               std::uint64_t generation)
 try {
     QVariantMap out;
+    const auto failed = [&out](const QString& why) {
+        out.insert(QStringLiteral("ok"), false);
+        out.insert(QStringLiteral("count"), 0);
+        out.insert(QStringLiteral("errors"), QStringList{why});
+        return out;
+    };
+    if (files.error) {
+        return failed(files.error_text("importSongs"));
+    }
+    if (generation != generation_) {
+        return failed(library_changed());
+    }
+    if (!song_repo_ || !files.value) {
+        return failed(refusal::no_library());
+    }
     QStringList errors;
     QStringList warnings;
     int count = 0;
-    if (!song_repo_) {
-        out.insert(QStringLiteral("ok"), false);
-        out.insert(QStringLiteral("count"), 0);
-        out.insert(QStringLiteral("errors"), QStringList{refusal::no_library()});
-        return out;
-    }
     {
         // One commit for the whole import rather than one per song.
         db::Transaction tx(*db_);
-        for (const auto& raw : local_paths) {
-            auto file = read_song_file_logged(raw);
+        for (auto& file : *files.value) {
             const auto name = QString::fromStdString(file.name);
             if (!file.error.empty()) {
                 errors.push_back(
@@ -624,7 +709,7 @@ try {
                     }
                 }
             } catch (const std::exception& ex) {
-                errors.push_back(name + ": " + report_entry_error(__func__, ex));
+                errors.push_back(name + ": " + report_entry_error("importSongs", ex));
             }
         }
         tx.commit();
@@ -639,17 +724,37 @@ try {
     QVariantMap out;
     out.insert(QStringLiteral("ok"), false);
     out.insert(QStringLiteral("count"), 0);
-    out.insert(QStringLiteral("errors"), QStringList{app::report_entry_error(__func__, ex)});
+    out.insert(QStringLiteral("errors"), QStringList{app::report_entry_error("importSongs", ex)});
     return out;
 }
 
-QVariantList LibraryController::readSongFiles(const QStringList& local_paths)
+qint64 LibraryController::readSongFiles(const QStringList& local_paths)
+{
+    read_songs_.clear();
+    const qint64 id = ++last_request_;
+    run_off_gui(
+        this, imports_, song_reads_, [local_paths] { return read_song_files(local_paths); },
+        [this, id, generation = generation_](const OffGui<std::vector<parse::SongFile>>& files) {
+            emit songFilesRead(id, hold_song_files(files, generation));
+        });
+    return id;
+}
+
+QVariantList LibraryController::hold_song_files(const OffGui<std::vector<parse::SongFile>>& files,
+                                                std::uint64_t generation)
 try {
     read_songs_.clear();
+    if (files.error) {
+        emit errorOccurred(files.error_text("readSongFiles"));
+        return {};
+    }
+    if (generation != generation_ || !files.value) {
+        emit errorOccurred(library_changed());
+        return {};
+    }
     QVariantList unreadable;
     QVariantList rows;
-    for (const auto& raw : local_paths) {
-        const auto file = read_song_file_logged(raw);
+    for (const auto& file : *files.value) {
         if (!file.error.empty()) {
             unreadable.push_back(QVariantMap{
                 {QStringLiteral("row"), -1},
@@ -685,7 +790,7 @@ try {
     return unreadable + rows;
 } catch (const std::exception& ex) {
     read_songs_.clear();
-    emit errorOccurred(app::report_entry_error(__func__, ex));
+    emit errorOccurred(app::report_entry_error("readSongFiles", ex));
     return {};
 }
 
@@ -726,31 +831,106 @@ try {
 
 void LibraryController::discardReadSongs()
 {
+    // A read still under way holds nothing either.
+    song_reads_.drop();
     read_songs_.clear();
 }
 
-QVariantMap LibraryController::importBible(const QString& local_path)
-try {
-    QVariantMap out;
-    if (!bible_repo_) {
-        out.insert(QStringLiteral("error"), refusal::no_library());
-        return out;
+qint64 LibraryController::importBible(const QString& local_path)
+{
+    const qint64 id = ++last_request_;
+    if (!bible_repo_ || db_ == nullptr) {
+        return refuse_bible(id, refusal::no_library());
+    }
+    if (!may_write()) {
+        return refuse_bible(id, refusal::view_only());
     }
     const auto path = local_path_from_qml(local_path);
-    auto parsed = parse::parse_bible_file(path);
-    if (parsed.verses.empty()) {
-        out.insert(QStringLiteral("error"), tr("That file has no verses SeventhSlide can read."));
-        return out;
+    if (db_->is_memory()) {
+        // No other connection can open it: read there, written here.
+        run_off_gui(this, bible_imports_pool_, [path] { return read_bible_file(path); },
+                    [this, id, generation = generation_](const OffGui<parse::ParsedBible>& bible) {
+                        emit bibleImported(id, insert_bible(bible, generation));
+                    });
+        return id;
     }
-    const auto id =
-        bible_repo_->import_bible(parsed.name, parsed.copyright, parsed.verses);
+    std::erase_if(bible_imports_, [](const auto& write) { return write->closed(); });
+    auto write = std::make_shared<BibleWrite>();
+    bible_imports_.push_back(write);
+    run_off_gui(
+        this, bible_imports_pool_,
+        [path, write, database = db_->path()] {
+            // However it ends, the write is over: it is let go of.
+            const auto over = qScopeGuard([&write] { write->close(); });
+            const auto bible = read_bible_file(path);
+            BibleImported out{.name = bible.name, .verses = static_cast<int>(bible.verses.size())};
+            if (!bible.verses.empty()) {
+                out.id = import_bible_into(database, bible, *write);
+            }
+            return out;
+        },
+        [this, id, generation = generation_](const OffGui<BibleImported>& imported) {
+            if (imported.error) {
+                emit bibleImported(id, import_failed(imported.error_text("importBible")));
+                return;
+            }
+            if (generation != generation_) {
+                emit bibleImported(id, import_failed(library_changed()));
+                return;
+            }
+            const auto& done = *imported.value;
+            if (done.verses == 0) {
+                emit bibleImported(id, import_failed(no_verses()));
+                return;
+            }
+            if (!done.id) {
+                // Stopped: the library may no longer be written here.
+                emit bibleImported(id, import_failed(may_write() ? library_changed()
+                                                                 : refusal::view_only()));
+                return;
+            }
+            try {
+                refresh_bibles();
+            } catch (const std::exception& ex) {
+                // It is in: told so, whatever the list says.
+                (void)report_entry_error("importBible", ex);
+            }
+            emit bibleImported(id, {{QStringLiteral("id"), static_cast<qint64>(*done.id)},
+                                    {QStringLiteral("name"), QString::fromStdString(done.name)},
+                                    {QStringLiteral("verseCount"), done.verses}});
+        });
+    return id;
+}
+
+qint64 LibraryController::refuse_bible(qint64 id, const QString& why)
+{
+    // After the caller has its id.
+    QMetaObject::invokeMethod(
+        this, [this, id, why] { emit bibleImported(id, import_failed(why)); },
+        Qt::QueuedConnection);
+    return id;
+}
+
+QVariantMap LibraryController::insert_bible(const OffGui<parse::ParsedBible>& bible,
+                                            std::uint64_t generation)
+try {
+    if (bible.error) {
+        return import_failed(bible.error_text("importBible"));
+    }
+    if (generation != generation_ || !bible_repo_ || !bible.value) {
+        return import_failed(library_changed());
+    }
+    const auto& parsed = *bible.value;
+    if (parsed.verses.empty()) {
+        return import_failed(no_verses());
+    }
+    const auto id = bible_repo_->import_bible(parsed.name, parsed.copyright, parsed.verses);
     refresh_bibles();
-    out.insert(QStringLiteral("id"), static_cast<qint64>(id));
-    out.insert(QStringLiteral("name"), QString::fromStdString(parsed.name));
-    out.insert(QStringLiteral("verseCount"), static_cast<int>(parsed.verses.size()));
-    return out;
+    return {{QStringLiteral("id"), static_cast<qint64>(id)},
+            {QStringLiteral("name"), QString::fromStdString(parsed.name)},
+            {QStringLiteral("verseCount"), static_cast<int>(parsed.verses.size())}};
 } catch (const std::exception& ex) {
-    return {{QStringLiteral("error"), app::report_entry_error(__func__, ex)}};
+    return import_failed(app::report_entry_error("importBible", ex));
 }
 
 qint64 LibraryController::createService(const QString& name)

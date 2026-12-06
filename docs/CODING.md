@@ -313,11 +313,17 @@ Several full Bibles take seconds to write, so the window's thread does not
 write them. A worker reads them and writes them through a database
 connection of its own (`take_shipped_bibles_into`), one Bible to a
 transaction, like the sync's connection. The window's thread and the worker
-share a `ShippedBiblesTake`, and every commit goes through it. The window's
+share a `BibleWrite`, and every commit goes through it. The window's
 thread closes it once the library may no longer take the Bibles: when the
 library closes or switches, when it turns view only or joined here, and when
 the app quits. After that the worker commits nothing more and soon lets go of
 the file. A library that is held only in memory takes none.
+
+A Bible the operator imports (`LibraryController::importBible`) is read and
+written the same way (`import_bible_into`), with a `BibleWrite` of its own,
+closed when the library closes or switches, turns view only, or the app
+quits. Into a library held only in memory it is read off the window's thread
+and written on it.
 
 Two things are left as they are:
 

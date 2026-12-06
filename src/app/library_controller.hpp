@@ -12,6 +12,7 @@
 // SessionFacade owns one and exposes it as `session.library`.
 
 #include "library_models.hpp"
+#include "off_gui.hpp"
 #include "rundown_rows.hpp"
 #include "service_list_model.hpp"
 #include "shipped_bibles.hpp"
@@ -22,6 +23,8 @@
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/parse/bible.hpp>
+#include <seventhslide/parse/song_import.hpp>
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
@@ -99,16 +102,17 @@ public:
     /// lands. Nothing if a copy is already under way.
     void take_shipped_bibles();
     /// Whether the library may still take the shipped Bibles here (it may be
-    /// written, and was made here): if not, stop a copy under way.
+    /// written, and was made here), and Bibles imported (it may be written):
+    /// if not, stop those writes under way.
     void recheck_taking_bibles();
-    /// Stop a copy of the shipped Bibles under way: nothing more is written,
-    /// and the worker has let go of the library's file when this returns.
-    /// Before the library closes, or the app quits, so their own writes do
-    /// not wait on it.
+    /// Stop the copy of the shipped Bibles and the Bible imports under way:
+    /// nothing more is written, and the workers have let go of the library's
+    /// file when this returns. Before the library closes, or the app quits,
+    /// so their own writes do not wait on them.
     void stop_taking_bibles();
-    /// A copy of the shipped Bibles has the library open, to write them or
-    /// wait to.
-    [[nodiscard]] bool taking_bibles() const { return bible_take_ && bible_take_->holding(); }
+    /// A copy of the shipped Bibles, or a Bible import, has the library
+    /// open, to write or wait to.
+    [[nodiscard]] bool taking_bibles() const;
     [[nodiscard]] bool attached() const noexcept { return service_repo_ != nullptr; }
 
     // --- The list of services ---
@@ -213,16 +217,21 @@ public:
     Q_INVOKABLE QString deleteBible(qint64 bible_id);
 
     // --- Library import ---
-    /// Import song files of any kind parse::read_song_file reads (OpenLyrics,
-    /// OpenSong, ChordPro, SongSelect, plain text). Returns {count, ok,
-    /// errors: ["file: why"], warnings: ["title: what was dropped"]}.
-    Q_INVOKABLE QVariantMap importSongs(const QStringList& local_paths);
+    // The files are read off the window's thread: each call returns a
+    // request id at once, and its signal tells what it came to.
 
-    /// Read song files and hold their songs, saving nothing yet: a row each
-    /// for the import window, files that gave no song first and the rest by
-    /// title. ``{row, title, format, note, importable}``; a file that gave
-    /// none has its name as ``title`` and why as ``note``.
-    Q_INVOKABLE QVariantList readSongFiles(const QStringList& local_paths);
+    /// Import song files of any kind parse::read_song_file reads (OpenLyrics,
+    /// OpenSong, ChordPro, SongSelect, plain text). ``songsImported`` tells
+    /// {count, ok, errors: ["file: why"], warnings: ["title: what was
+    /// dropped"]}.
+    Q_INVOKABLE qint64 importSongs(const QStringList& local_paths);
+
+    /// Read song files and hold their songs, saving nothing yet.
+    /// ``songFilesRead`` tells a row each for the import window, files that
+    /// gave no song first and the rest by title: ``{row, title, format,
+    /// note, importable}``; a file that gave none has its name as ``title``
+    /// and why as ``note``. Only the latest read is told, and held.
+    Q_INVOKABLE qint64 readSongFiles(const QStringList& local_paths);
 
     /// Save the songs ``readSongFiles`` holds at these ``row``s and let the
     /// rest go. Returns {count, ok, errors: [..]}.
@@ -231,8 +240,10 @@ public:
     /// Let go of the songs ``readSongFiles`` holds.
     Q_INVOKABLE void discardReadSongs();
 
-    /// Import one Zefania/OSIS/OpenSong bible XML. Returns {id, name} or {error}.
-    Q_INVOKABLE QVariantMap importBible(const QString& local_path);
+    /// Import one Zefania/OSIS/OpenSong bible XML, read and written off the
+    /// window's thread (a library held only in memory is written here).
+    /// ``bibleImported`` tells {id, name, verseCount} or {error}.
+    Q_INVOKABLE qint64 importBible(const QString& local_path);
 
     [[nodiscard]] ServiceListModel* services() noexcept { return &services_model_; }
     [[nodiscard]] SongListModel* songs() noexcept { return &songs_model_; }
@@ -295,6 +306,12 @@ signals:
     /// An entry point failed and has no return value to carry the reason:
     /// the shell shows ``message`` to the operator (see entry_error.hpp).
     void errorOccurred(const QString& message);
+    /// What ``importSongs`` request ``requestId`` came to.
+    void songsImported(qint64 requestId, const QVariantMap& result);
+    /// What ``readSongFiles`` request ``requestId`` read.
+    void songFilesRead(qint64 requestId, const QVariantList& rows);
+    /// What ``importBible`` request ``requestId`` came to.
+    void bibleImported(qint64 requestId, const QVariantMap& result);
 
 private:
     /// Song ``song_id`` was saved or deleted here: its row read again, or
@@ -305,6 +322,18 @@ private:
     [[nodiscard]] bool may_take_shipped() const { return !may_take_shipped_ || may_take_shipped_(); }
     /// A shipped Bible is in the library ``generation`` was, or all are.
     void took_shipped_bible(std::uint64_t generation);
+    /// Save the songs ``files`` gave, read for the library ``generation``
+    /// was: ``songsImported``' result.
+    QVariantMap save_song_files(OffGui<std::vector<parse::SongFile>> files,
+                                std::uint64_t generation);
+    /// Hold the songs ``files`` gave: ``songFilesRead``' rows.
+    QVariantList hold_song_files(const OffGui<std::vector<parse::SongFile>>& files,
+                                 std::uint64_t generation);
+    /// ``bible`` read for the library ``generation`` was, written here (a
+    /// library held only in memory): ``bibleImported``' result.
+    QVariantMap insert_bible(const OffGui<parse::ParsedBible>& bible, std::uint64_t generation);
+    /// Tell ``bibleImported`` for request ``id`` after this call returns.
+    qint64 refuse_bible(qint64 id, const QString& why);
 
     db::Database* db_ = nullptr;
     std::unique_ptr<db::SongRepository> song_repo_;
@@ -339,9 +368,21 @@ private:
     /// Bibles into one says is not taken for another.
     std::uint64_t generation_ = 0;
     /// The latest copy of the shipped Bibles; closed once over or stopped.
-    std::shared_ptr<ShippedBiblesTake> bible_take_;
+    std::shared_ptr<BibleWrite> bible_take_;
+    /// The Bible imports not yet over.
+    std::vector<std::shared_ptr<BibleWrite>> bible_imports_;
+    /// The last request id given out (importSongs, readSongFiles,
+    /// importBible).
+    qint64 last_request_ = 0;
+    /// Song files read: only the latest read is told.
+    OffGuiLatest song_reads_;
     /// Copies the shipped Bibles in, one job at a time.
     QThreadPool workers_;
+    /// Reads the song files imported, one job at a time.
+    QThreadPool imports_;
+    /// Reads the Bibles imported and writes them, one at a time; neither
+    /// behind the shipped Bibles' copy nor before a song import.
+    QThreadPool bible_imports_pool_;
 };
 
 } // namespace seventhslide::app

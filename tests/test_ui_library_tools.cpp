@@ -20,6 +20,7 @@
 #include "operator_ui.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "tools_controller.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
@@ -219,15 +220,15 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
         REQUIRE(QMetaObject::invokeMethod(tab, "importPicked", Q_ARG(QVariant, QVariant(paths))));
     };
     pick({path_of(fixtures / "songselect_2023.txt")});
+    REQUIRE(seventhslide::test::wait_until([&] { return songs->rowCount() == before + 1; }));
     CHECK_FALSE(window->property("open").toBool());
-    CHECK(songs->rowCount() == before + 1);
 
     // One file that gives no song says why, with no window either.
     pick({path_of(unreadable)});
-    CHECK_FALSE(window->property("open").toBool());
     auto* report = tab->findChild<QObject*>(QStringLiteral("songImportReport"));
     REQUIRE(report != nullptr);
-    CHECK(report->property("open").toBool());
+    REQUIRE(seventhslide::test::wait_until([&] { return report->property("open").toBool(); }));
+    CHECK_FALSE(window->property("open").toBool());
     CHECK(report->property("title").toString() == QStringLiteral("Nothing was imported"));
     CHECK(report->property("blurb").toString()
           == QStringLiteral("Sunday set.pro (ProPresenter 7): Format not supported"));
@@ -236,7 +237,7 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     // Several: a row each, the unreadable first, nothing saved yet.
     pick({path_of(fixtures / "environments.cho"), path_of(unreadable),
           path_of(fixtures / "holy_holy.usr")});
-    REQUIRE(window->property("open").toBool());
+    REQUIRE(seventhslide::test::wait_until([&] { return window->property("open").toBool(); }));
     CHECK(songs->rowCount() == before + 1);
     QTest::qWait(50);
     auto* list = window->findChild<QQuickItem*>(QStringLiteral("songImportList"));

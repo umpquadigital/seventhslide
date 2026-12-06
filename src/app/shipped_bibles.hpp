@@ -1,7 +1,9 @@
 #pragma once
 
 // The Bibles SeventhSlide ships, which a library takes a copy of once
-// (LibraryController::take_shipped_bibles), as it does the shipped fonts.
+// (LibraryController::take_shipped_bibles), as it does the shipped fonts;
+// and a Bible the operator imports. Both are written off the window's
+// thread, through a connection of the worker's own.
 
 #include <seventhslide/parse/bible.hpp>
 
@@ -9,9 +11,11 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,11 +42,12 @@ struct ShippedBible {
 /// is left out with a warning. From any thread.
 [[nodiscard]] std::vector<ShippedBible> read_shipped_bibles(const QString& dir);
 
-/// One copy of the shipped Bibles into a library, as the window's thread and
-/// the worker making it share it. The window's thread stops it once the
-/// library may no longer take them (closed, view only here, joined here);
-/// the worker commits nothing after that, and soon lets go of the library.
-class ShippedBiblesTake {
+/// One worker's write of Bibles into a library (the shipped Bibles' copy,
+/// or a Bible imported), as the window's thread and the worker share it. The
+/// window's thread stops it once the library may no longer take them
+/// (closed; view only here; for the shipped Bibles, joined here); the worker
+/// commits nothing after that, and soon lets go of the library.
+class BibleWrite {
 public:
     /// No commit begins once this returns, and one under way has finished.
     /// From any thread, the worker's included.
@@ -85,7 +90,15 @@ private:
 /// a failure is logged, and the Bibles taken before it stay.
 bool take_shipped_bibles_into(const std::filesystem::path& database,
                               const std::vector<ShippedBible>& bibles,
-                              ShippedBiblesTake& take,
+                              BibleWrite& take,
                               const std::function<void()>& took_one = {});
+
+/// Write ``bible`` into the library at ``database`` through a connection of
+/// this thread's own, in one transaction that goes through ``take``. Closes
+/// ``take`` when done. Its id; none when ``take`` was closed before it was
+/// in. Throws what the write throws, having added nothing.
+[[nodiscard]] std::optional<std::int64_t> import_bible_into(const std::filesystem::path& database,
+                                                            const parse::ParsedBible& bible,
+                                                            BibleWrite& take);
 
 }  // namespace seventhslide::app
