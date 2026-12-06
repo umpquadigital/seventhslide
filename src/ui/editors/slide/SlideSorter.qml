@@ -30,6 +30,8 @@ Rectangle {
     /// usual content->gap->bar rhythm instead of a stacked dead column.
     readonly property int sorterListPad: 6
 
+    /// How tall a row of the sorter is: ``row`` gives its ``kind`` and
+    /// ``hasChords``. The rows' delegate takes its height from here.
     function sorterRowHeight(row) {
         if (!row)
             return 28
@@ -40,34 +42,106 @@ Rectangle {
         return Math.max(36, Math.round(w * sorterPane.dialog.canvasH / Math.max(1, sorterPane.dialog.canvasW) * scale))
     }
 
-    function sorterRowTop(idx) {
-        let y = sorter.topMargin
-        if (!sorterPane.session || idx <= 0)
-            return y
-        const m = sorterPane.dialog.edit.slides.list
-        for (let i = 0; i < idx && i < sorter.count; ++i)
-            y += sorterPane.sorterRowHeight(m.rowAt(i)) + sorter.spacing
-        return y
+    /// The row (its delegate) made at ``contentY``, a point in the sorter's
+    /// content, or the row whose gap below holds it; null when there is none.
+    function sorterMadeRowAt(contentY) {
+        let i = sorter.indexAt(1, contentY)
+        if (i < 0)
+            i = sorter.indexAt(1, contentY - sorter.spacing)
+        return i >= 0 ? sorter.itemAtIndex(i) : null
     }
 
-    function sorterItemIndexAtY(contentY) {
+    /// The row at ``contentY``, a point in the sorter's content: the row
+    /// there, or the one whose gap below holds it. Above the first row it is
+    /// the first, below the last the last. A made row is its delegate; one
+    /// the sorter has not made is read off the list, with its ``index``,
+    /// ``y`` and ``height`` worked out from the rows above it. Null when
+    /// there are no rows.
+    function sorterRowAt(contentY) {
         if (!sorterPane.session || sorter.count <= 0)
-            return -1
-        let y = sorter.topMargin
+            return null
+        const row = sorterPane.sorterMadeRowAt(contentY)
+        if (row)
+            return row
+        const first = sorter.itemAtIndex(0)
+        if (first && contentY < first.y)
+            return first
+        const last = sorter.itemAtIndex(sorter.count - 1)
+        if (last && contentY >= last.y)
+            return last
         const m = sorterPane.dialog.edit.slides.list
+        let y = sorter.topMargin
         for (let i = 0; i < sorter.count; ++i) {
-            const h = sorterPane.sorterRowHeight(m.rowAt(i))
-            if (contentY < y + h + sorter.spacing)
-                return i
+            const listed = m.rowAt(i)
+            const h = sorterPane.sorterRowHeight(listed)
+            if (contentY < y + h + sorter.spacing || i === sorter.count - 1) {
+                return {
+                    index: i,
+                    kind: listed ? listed.kind : "",
+                    slideIndex: listed ? listed.slideIndex : -1,
+                    cueIndex: listed ? listed.cueIndex : -1,
+                    y: y,
+                    height: h
+                }
+            }
             y += h + sorter.spacing
         }
-        return sorter.count - 1
+        return null
+    }
+
+    /// The index of the row at ``contentY`` (sorterRowAt); -1 when there is none.
+    function sorterItemIndexAtY(contentY) {
+        const row = sorterPane.sorterRowAt(contentY)
+        return row ? row.index : -1
     }
 
     /// The cue whose row ends nearest ``contentY``; -1 when there are none.
+    /// Read off the rows the sorter has made: the nearest cue ending above
+    /// the point and the nearest ending below it. Only when the rows made
+    /// run out before a cue does it go through every row.
     function sorterLastCueAt(contentY) {
         if (!sorterPane.session || sorter.count <= 0)
             return -1
+        const at = sorterPane.sorterRowAt(contentY)
+        if (at) {
+            let above = null
+            let aboveKnown = false
+            for (let i = at.index; i >= 0; --i) {
+                const row = sorter.itemAtIndex(i)
+                if (!row)
+                    break
+                if (row.kind === "cue" && row.y + row.height <= contentY) {
+                    above = row
+                    break
+                }
+                if (i === 0)
+                    aboveKnown = true
+            }
+            let below = null
+            let belowKnown = false
+            for (let i = at.index; i < sorter.count; ++i) {
+                const row = sorter.itemAtIndex(i)
+                if (!row)
+                    break
+                if (row.kind === "cue" && row.y + row.height > contentY) {
+                    below = row
+                    break
+                }
+                if (i === sorter.count - 1)
+                    belowKnown = true
+            }
+            if ((above || aboveKnown) && (below || belowKnown)) {
+                if (!above && !below)
+                    return -1
+                if (!below)
+                    return above.cueIndex
+                if (!above)
+                    return below.cueIndex
+                const up = contentY - (above.y + above.height)
+                const down = below.y + below.height - contentY
+                return up <= down ? above.cueIndex : below.cueIndex
+            }
+        }
         const m = sorterPane.dialog.edit.slides.list
         let y = sorter.topMargin
         let best = -1
@@ -93,17 +167,12 @@ Rectangle {
             return 0
         if (contentY <= 0)
             return 0
-        const idx = sorterPane.sorterItemIndexAtY(contentY)
-        if (idx < 0)
-            return n
-        const row = sorterPane.dialog.edit.slides.list.rowAt(idx)
+        const row = sorterPane.sorterRowAt(contentY)
         if (!row || row.slideIndex < 0)
             return n
         if (row.kind === "cue")
             return row.slideIndex
-        const top = sorterPane.sorterRowTop(idx)
-        const h = sorterPane.sorterRowHeight(row)
-        return (contentY - top) > h / 2 ? row.slideIndex + 1 : row.slideIndex
+        return (contentY - row.y) > row.height / 2 ? row.slideIndex + 1 : row.slideIndex
     }
 
     Keys.onPressed: function (event) {
@@ -207,10 +276,7 @@ Rectangle {
                 /// middle, to make room for the chords over them.
                 readonly property int chordDrop: sortRow.hasChords ? 6 : 0
                 width: sorter.width - Style.scrollGutter(sorter)
-                height: sortRow.kind === "cue"
-                        ? (sortRow.hasChords ? 42 : 28)
-                        : Math.max(36, Math.round(width * sorterPane.dialog.canvasH / Math.max(1, sorterPane.dialog.canvasW)
-                                                  * ((sorterPane.session && sorterPane.dialog.edit.cues.lineControl) ? 0.55 : 1)))
+                height: sorterPane.sorterRowHeight(sortRow)
                 opacity: (sorterPane.sorterDragging && sortRow.kind === "slide"
                           && sorterPane.sorterDragSlide === sortRow.slideIndex) ? 0.4 : 1
 
@@ -454,9 +520,7 @@ Rectangle {
                 cursorShape: {
                     if (sorterPane.sorterDragging || (pressed && pressOnSlide))
                         return Qt.ClosedHandCursor
-                    const row = sorterPane.session
-                                ? sorterPane.dialog.edit.slides.list.rowAt(sorterPane.sorterHoverIndex)
-                                : null
+                    const row = sorterPane.session ? sorter.itemAtIndex(sorterPane.sorterHoverIndex) : null
                     if (row && row.kind === "slide")
                         return Qt.OpenHandCursor
                     if (row && row.kind === "cue")
@@ -480,13 +544,13 @@ Rectangle {
                     }
                 }
                 onPressed: function (mouse) {
-                    const cy = contentYAt(mouse.x, mouse.y)
-                    const idx = sorterPane.sorterItemIndexAtY(cy)
-                    const row = (sorterPane.session && idx >= 0)
-                                ? sorterPane.dialog.edit.slides.list.rowAt(idx) : null
+                    // Read off the row before anything here can remake it.
+                    const row = sorterPane.sorterRowAt(contentYAt(mouse.x, mouse.y))
+                    const kind = row ? row.kind : ""
+                    const slideIndex = row ? row.slideIndex : -1
+                    const cueIndex = row ? row.cueIndex : -1
                     if (sorterPane.dialog.cueInlineRenameIndex >= 0) {
-                        const same = !!(row && row.kind === "cue"
-                                        && row.cueIndex === sorterPane.dialog.cueInlineRenameIndex)
+                        const same = kind === "cue" && cueIndex === sorterPane.dialog.cueInlineRenameIndex
                         if (same) {
                             mouse.accepted = false
                             return
@@ -496,17 +560,17 @@ Rectangle {
                     sorterPane.forceActiveFocus()
                     sorterPane.dialog.endTextEdit(true)
                     pressY = mouse.y
-                    pressOnSlide = !!(row && row.kind === "slide")
+                    pressOnSlide = kind === "slide"
                     sorterPane.sorterDragging = false
                     sorterPane.sorterDropInsertBefore = -1
                     sorterPane.sorterDropLastCue = -1
-                    sorterPane.sorterDragSlide = pressOnSlide ? row.slideIndex : -1
+                    sorterPane.sorterDragSlide = pressOnSlide ? slideIndex : -1
                     if (pressOnSlide) {
                         mouse.accepted = true
                         return
                     }
-                    if (row && row.kind === "cue") {
-                        sorterPane.dialog.edit.cues.select(row.cueIndex)
+                    if (kind === "cue") {
+                        sorterPane.dialog.edit.cues.select(cueIndex)
                         sorterPane.dialog.ribbonTab = "cues"
                         mouse.accepted = true
                         return
@@ -552,12 +616,10 @@ Rectangle {
                         sorterPane.sorterHoverIndex = -1
                 }
                 onDoubleClicked: function (mouse) {
-                    const cy = contentYAt(mouse.x, mouse.y)
-                    const idx = sorterPane.sorterItemIndexAtY(cy)
-                    const row = (sorterPane.session && idx >= 0)
-                                ? sorterPane.dialog.edit.slides.list.rowAt(idx) : null
-                    if (row && row.kind === "cue") {
-                        sorterPane.dialog.beginCueInlineRename(row.cueIndex)
+                    const row = sorterPane.sorterRowAt(contentYAt(mouse.x, mouse.y))
+                    const cueIndex = row && row.kind === "cue" ? row.cueIndex : -1
+                    if (cueIndex >= 0) {
+                        sorterPane.dialog.beginCueInlineRename(cueIndex)
                         mouse.accepted = true
                     }
                 }

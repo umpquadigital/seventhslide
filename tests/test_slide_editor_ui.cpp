@@ -20,8 +20,10 @@
 #include "theme_controller.hpp"
 #include "ui_test_helpers.hpp"
 
+#include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/overlays.hpp>
+#include <seventhslide/model/content.hpp>
 
 #include <QElapsedTimer>
 #include <QImage>
@@ -1523,6 +1525,67 @@ TEST_CASE("Clicking a slide in the sorter shows it on the stage", "[ui][slide-ed
     QTest::qWait(0);
     CHECK(w.edit()->slides()->property("index").toInt() == 0);
     CHECK(shown() == 1);
+}
+
+// The sorter finds the row under the pointer by the rows it shows: scrolled
+// to the end of a long deck under line control, a click on a cue picks that
+// cue, and one on the gap below a cue's row picks it too.
+TEST_CASE("A click in a long scrolled sorter picks the cue under it", "[ui][slide-editor][sorter]")
+{
+    EditorWindow w;
+    seventhslide::model::Song song;
+    song.title = "Long";
+    QString lyrics;
+    QString order;
+    for (int v = 1; v <= 60; ++v) {
+        lyrics += QStringLiteral("[V%1]\nLine %1\n\n").arg(v);
+        order += QStringLiteral("v%1 ").arg(v);
+    }
+    song.lyrics = lyrics.toStdString();
+    song.verse_order = order.trimmed().toStdString();
+    const auto song_id = w.facade.song_repo()->insert(song);
+    const auto made = w.facade.saveSongAsFreeform(static_cast<qint64>(song_id), QStringLiteral("Long"));
+    REQUIRE(made.value(QStringLiteral("error")).toString().isEmpty());
+    REQUIRE(w.edit()->openFreeform(made.value(QStringLiteral("id")).toLongLong()));
+    REQUIRE(w.edit()->cues()->lineControl());
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    REQUIRE(quick != nullptr);
+    REQUIRE(QTest::qWaitForWindowExposed(quick));
+
+    QObject* rows = w.edit()->slides()->list();
+    auto* pane = qobject_cast<QQuickItem*>(w.control("slideSorter"));
+    REQUIRE(pane != nullptr);
+    QQuickItem* sorter = seventhslide::test::list_view_of(pane, rows);
+    REQUIRE(sorter != nullptr);
+    const int count = sorter->property("count").toInt();
+    REQUIRE(count > 100);
+    REQUIRE(QMetaObject::invokeMethod(sorter, "positionViewAtEnd"));
+    seventhslide::test::laid_out(quick);
+    REQUIRE(sorter->property("contentY").toReal() > 1000);
+
+    // The last two cues on screen, from the bottom up.
+    std::vector<QQuickItem*> cues;
+    for (int i = count - 1; i >= 0 && cues.size() < 2; --i) {
+        QQuickItem* row = seventhslide::test::row_of(sorter, i);
+        if (row->property("kind").toString() == QStringLiteral("cue")) {
+            cues.push_back(row);
+        }
+    }
+    REQUIRE(cues.size() == 2);
+    const int last_cue = cues[0]->property("cueIndex").toInt();
+    const int before_last = cues[1]->property("cueIndex").toInt();
+    REQUIRE(last_cue > 50);
+    REQUIRE(before_last == last_cue - 1);
+
+    seventhslide::test::click(quick, seventhslide::test::centre_of(cues[1]));
+    CHECK(w.edit()->cues()->index() == before_last);
+    seventhslide::test::click(quick, seventhslide::test::centre_of(cues[0]));
+    CHECK(w.edit()->cues()->index() == last_cue);
+    // The gap just below a cue's row is that row's.
+    seventhslide::test::click(quick, seventhslide::test::point_in(cues[1], [](QSizeF size) {
+                                  return QPointF(size.width() / 2, size.height() + 1);
+                              }));
+    CHECK(w.edit()->cues()->index() == before_last);
 }
 
 // The pointer finds the boxes the stage draws: a click on one picks it, in a
