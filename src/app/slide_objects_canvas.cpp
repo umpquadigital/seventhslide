@@ -112,13 +112,20 @@ QString SlideObjectsSession::redo()
 void SlideObjectsSession::beginGesture()
 {
     canvas_->begin_gesture();
+    gesture_revision_ = owner_.revision();
 }
 
 void SlideObjectsSession::endGesture()
 {
     canvas_->end_gesture();
-    owner_.after_edit(false);
-    owner_.emit_document_changed();
+    const bool edited = gesture_revision_ && owner_.revision() != *gesture_revision_;
+    gesture_revision_.reset();
+    // Each edit inside the gesture said so as it was made; one with none
+    // says the document is as it stands.
+    if (!edited) {
+        owner_.after_edit(false);
+        owner_.emit_document_changed();
+    }
 }
 
 // --- geometry and arrangement -------------------------------------------

@@ -326,12 +326,15 @@ QtObject {
     REQUIRE(edit->openFreeform(id));
     REQUIRE(edit->revision() > 0);
     CHECK(reader->property("seen").toInt() == edit->revision());
-    // A gesture ending, which says so itself.
+    // An edit inside a gesture, which says so itself; the gesture's end
+    // adds nothing.
     const int before = edit->revision();
     edit->objects()->beginGesture();
-    edit->objects()->endGesture();
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
     REQUIRE(edit->revision() == before + 1);
     CHECK(reader->property("seen").toInt() == edit->revision());
+    edit->objects()->endGesture();
+    REQUIRE(edit->revision() == before + 1);
 }
 
 TEST_CASE("The slide editor opens a text theme: its elements, contexts, settings and tags",

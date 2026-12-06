@@ -208,7 +208,7 @@ TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform
     REQUIRE(seventhslide::test::slide_thumb_url(*edit.slides()->list(), 1) != moved);
 }
 
-TEST_CASE("Ending a gesture leaves the lists alone", "[app][freeform][S3]")
+TEST_CASE("Ending a gesture announces nothing more", "[app][freeform][S3]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -218,12 +218,39 @@ TEST_CASE("Ending a gesture leaves the lists alone", "[app][freeform][S3]")
     ModelSignals slide_signals(edit.slides()->list());
     ModelSignals field_signals(edit.fields()->list());
     QSignalSpy changed(&edit, &SlideEditSession::documentChanged);
+    const int revision = edit.revision();
 
     edit.objects()->endGesture();
 
-    REQUIRE(changed.size() == 1);
+    REQUIRE(changed.isEmpty());
+    REQUIRE(edit.revision() == revision);
     REQUIRE(slide_signals.structure_untouched());
     REQUIRE(slide_signals.data.isEmpty());
     REQUIRE(field_signals.structure_untouched());
     REQUIRE(field_signals.data.isEmpty());
+}
+
+TEST_CASE("A stage drag says the document changed once", "[app][freeform][S3]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    auto& edit = open_deck(facade);
+    auto* objects = edit.objects();
+    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
+    const QString id = objects->selectedIds().value(0);
+    REQUIRE_FALSE(id.isEmpty());
+    QSignalSpy changed(&edit, &SlideEditSession::documentChanged);
+
+    // As the stage commits a drag.
+    objects->beginGesture();
+    REQUIRE(objects->setGeometries(seventhslide::test::geometry(id, 300, 200, 400, 120)).isEmpty());
+    objects->endGesture();
+    CHECK(changed.size() == 1);
+
+    // A gesture that changed nothing (a click in the notes and out) says so
+    // at its end.
+    changed.clear();
+    objects->beginGesture();
+    objects->endGesture();
+    CHECK(changed.size() == 1);
 }

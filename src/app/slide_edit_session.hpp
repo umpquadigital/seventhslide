@@ -52,6 +52,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -241,6 +242,8 @@ private:
 
     SlideEditSession& owner_;
     CanvasCommands* canvas_;
+    /// The document's revision when the gesture began; none outside one.
+    std::optional<int> gesture_revision_;
     QVariantList canvas_objects_;
     CanvasObjectModel canvas_model_;
 };

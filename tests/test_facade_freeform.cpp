@@ -1513,14 +1513,14 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     CHECK(object_docs.isEmpty());
     CHECK(picks.isEmpty());
 
-    // A gesture's end announces the document once more.
+    // A gesture's edits announce themselves; its end adds nothing.
     objects->selectAll();
     clear();
     objects->beginGesture();
     REQUIRE(objects->nudge(5, 0).isEmpty());
     objects->endGesture();
     CHECK(object_docs.size() == 1);
-    CHECK(docs.size() == 2);
+    CHECK(docs.size() == 1);
     REQUIRE(edit->undo().isEmpty());
     CHECK(objects->canvasObjects().size() == 2);
 
