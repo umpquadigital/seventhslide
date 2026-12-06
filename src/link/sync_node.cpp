@@ -948,6 +948,7 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     options.box_params = options_.box_params;
     options.watch_edits = options_.watch_edits;
     options.join_wait_ms = options_.join_wait_ms;
+    options.clock = options_.join_clock;
     options.list_only = options_.signage;
     options.turns = turns_;
     options.after_move = options_.after_move;

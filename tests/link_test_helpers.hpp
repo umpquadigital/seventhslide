@@ -110,11 +110,13 @@ struct Computer {
     Computer(const Computer&) = delete;
     Computer& operator=(const Computer&) = delete;
 
-    /// Sync ``library`` over the link.
-    void share(const std::string& library)
+    /// Sync ``library`` over the link, which reads and writes its store
+    /// through ``through`` when given.
+    void share(const std::string& library, std::shared_ptr<seventhslide::sync::SyncStore> through = nullptr)
     {
         uid = library;
-        link.add_library({uid, me.machine, shared_store, media, pieces, [this] { return missing_media(engine); },
+        link.add_library({uid, me.machine, through ? std::move(through) : shared_store, media, pieces,
+                          [this] { return missing_media(engine); },
                           [this] { return room; },
                           [this] { return seventhslide::db::SyncBookkeeping(db).applied(); }});
     }

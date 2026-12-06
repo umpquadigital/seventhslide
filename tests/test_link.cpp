@@ -78,6 +78,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <ranges>
 #include <set>
 #include <memory>
 #include <string>
@@ -2252,11 +2253,14 @@ struct SnapshotToPass {
     {
         join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
                      church.key(), church.port());
-        REQUIRE(settle({&church, &laptop}));
+        // 12 MB passed and stored: as long as a slow computer takes, but
+        // never so long that ctest stops the test before it can say so.
+        const seventhslide::test::Deadline deadline(120000);
+        REQUIRE(settle({&church, &laptop}, deadline.left()));
         for (auto* peer : church.link.peers()) {
             peer->close("the laptop went home");
         }
-        REQUIRE(settle({&church, &laptop}));
+        REQUIRE(settle({&church, &laptop}, deadline.left()));
         REQUIRE(church.engine.snapshot());
         name = church.store.snapshots().front();
         index = church.store.read_snapshot(name);
@@ -2266,13 +2270,14 @@ struct SnapshotToPass {
     }
 
     /// ``raw``, let in by an invite, says it has the snapshot (or ``which``,
-    /// whose index is ``text``), and sends its index when asked.
+    /// whose index is ``text``), and sends its index when asked. It does not
+    /// wait for what the laptop makes of the index: ``parts_asked`` does.
     void offer(RawPeer& raw) { offer(raw, name, index); }
     void offer(RawPeer& raw, const seventhslide::sync::SnapshotName& which, const std::string& text)
     {
         let_in(raw);
         raw.send(have_of(which));
-        REQUIRE(raw.run_until("want"));
+        REQUIRE(raw.run_until("want", seventhslide::test::scaled(20000)));
         const auto* want = raw.first("want");
         REQUIRE(want->at("snapshots").size() == 1);
         send_index(raw, which, text);
@@ -2298,7 +2303,19 @@ struct SnapshotToPass {
                   {"machine", which.machine},
                   {"files", which.files},
                   {"text", text}});
-        raw.run({&laptop});
+    }
+    /// Run until ``raw`` has been asked for ``at_least`` parts, all told,
+    /// as long as a slow computer takes to check the index and look for each
+    /// part it names: the parts asked for.
+    std::vector<std::string> parts_asked(RawPeer& raw, std::size_t at_least = 1)
+    {
+        REQUIRE(seventhslide::test::wait_until(
+            [&] {
+                raw.read();
+                return parts_wanted(raw).size() >= at_least;
+            },
+            seventhslide::test::scaled(20000)));
+        return parts_wanted(raw);
     }
     /// Send each part ``raw`` is asked for, not ``sent`` already, from the
     /// church's store, until ``done`` or 10 seconds pass.
@@ -2343,14 +2360,22 @@ struct SnapshotToPass {
                                         {{seventhslide::sync::k_signed_as_computer, &church.me.key}});
     }
     std::string part_text(std::size_t n) { return church.store.read_part(parts.at(n).sha256); }
-    /// How many times ``raw`` was asked for a snapshot: what the laptop asks
-    /// before it answers a want of its own has come.
+    /// How many times ``raw`` was asked for a snapshot, once the laptop has
+    /// answered a want ``raw`` sends now: all it sent before that answer has
+    /// come by then, on the same connection.
     int snapshots_asked(RawPeer& raw)
     {
+        const auto before = raw.got.size();
         raw.send({{"type", "want"},
                   {"library", church.uid},
                   {"members", nlohmann::json::array({nlohmann::json::array({"church", 1})})}});
-        REQUIRE(raw.run_until("member"));
+        REQUIRE(seventhslide::test::wait_until(
+            [&] {
+                raw.read();
+                return std::ranges::any_of(raw.got | std::views::drop(before),
+                                           [](const nlohmann::json& m) { return m.value("type", "") == "member"; });
+            },
+            seventhslide::test::scaled(20000)));
         return static_cast<int>(std::ranges::count_if(raw.got, [](const nlohmann::json& m) {
             return m.value("type", "") == "want" && m.contains("snapshots") && !m.at("snapshots").empty();
         }));
@@ -2366,8 +2391,9 @@ TEST_CASE("A snapshot is stored once its parts are; a bad part is blamed on its 
     RawPeer bad("office");
     s.offer(bad);
     // It asks for the parts it has not got, a few at a time.
-    const auto asked = parts_wanted(bad);
-    REQUIRE(asked.size() == std::min<std::size_t>(s.parts.size(), seventhslide::link::k_parts_at_once));
+    const auto at_once = std::min<std::size_t>(s.parts.size(), seventhslide::link::k_parts_at_once);
+    const auto asked = s.parts_asked(bad, at_once);
+    REQUIRE(asked.size() == at_once);
     const auto first = std::ranges::find(s.parts, asked[0], &seventhslide::sync::SnapshotPartRef::sha256)
                        - s.parts.begin();
     const auto second = std::ranges::find(s.parts, asked[1], &seventhslide::sync::SnapshotPartRef::sha256)
@@ -2396,7 +2422,7 @@ TEST_CASE("A snapshot is stored once its parts are; a bad part is blamed on its 
     // Another has it: only the parts still missing are asked of it.
     RawPeer good("pew");
     s.offer(good);
-    REQUIRE_FALSE(parts_wanted(good).empty());
+    s.parts_asked(good);
     std::set<std::string> sent;
     for (int round = 0; round < 100 && s.laptop.store.snapshots().empty(); ++round) {
         for (const auto& sha256 : parts_wanted(good)) {
@@ -2419,8 +2445,7 @@ TEST_CASE("What came of a part let go of part way is let go of too, and the part
     SnapshotToPass s;
     RawPeer raw("office");
     s.offer(raw);
-    const auto asked = parts_wanted(raw);
-    REQUIRE(asked.size() >= 2);
+    const auto asked = s.parts_asked(raw, 2);
     const auto text = [&](const std::string& sha256) { return s.church.store.read_part(sha256); };
     const auto big = std::ranges::find_if(asked, [&](const std::string& sha256) {
         return static_cast<std::int64_t>(text(sha256).size()) > seventhslide::link::k_max_bytes_frame;
@@ -2491,21 +2516,24 @@ TEST_CASE("A snapshot is not taken while the disk has no room for its parts", "[
     s.laptop.link.shared().free_space = [&free](const std::filesystem::path&) { return free.load(); };
     RawPeer raw("office");
     s.offer(raw);
-    // Not taken, and said why: this computer's trouble, not the sender's. No
-    // part is asked for.
+    // Not taken, and said why: this computer's trouble, not the sender's.
+    REQUIRE(seventhslide::test::wait_until([&] { return !s.laptop.troubles.empty(); },
+                                           seventhslide::test::scaled(20000)));
     REQUIRE(s.laptop.troubles.size() == 1);
     CHECK_THAT(s.laptop.troubles.front().toStdString(), ContainsSubstring("not room for it"));
     CHECK(s.laptop.refused.empty());
-    CHECK(parts_wanted(raw).empty());
-    CHECK(s.laptop.store.parts().empty());
     // Not asked for again when they next say what they have: that makes no
-    // room.
+    // room. Nor is any part asked for, then or since.
     free = std::int64_t{1} << 40;
-    raw.got.clear();
+    const auto before = raw.got.size();
     raw.send(s.have_of());
     raw.run({&s.laptop});
-    CHECK(raw.first("want") == nullptr);
+    CHECK(std::ranges::none_of(raw.got | std::views::drop(before),
+                               [](const nlohmann::json& m) { return m.value("type", "") == "want"; }));
+    CHECK(parts_wanted(raw).empty());
+    CHECK(s.laptop.store.parts().empty());
     // A while after, it is.
+    raw.got.clear();
     clock.advance(s.laptop.link.shared().unanswered_ms);
     REQUIRE(raw.run_until("want"));
     CHECK(raw.first("want")->at("snapshots").size() == 1);
@@ -2613,7 +2641,7 @@ TEST_CASE("Only the newest snapshot another computer has is fetched, one at a ti
     REQUIRE(want != nullptr);
     CHECK(want->at("snapshots") == nlohmann::json::array({nlohmann::json::array({s.name.machine, s.name.files})}));
     s.send_index(raw, s.name, s.index);
-    REQUIRE_FALSE(parts_wanted(raw).empty());
+    s.parts_asked(raw);
 
     // A newer one is not asked for while that one waits for its parts.
     raw.got.clear();
@@ -2629,9 +2657,14 @@ TEST_CASE("Only the newest snapshot another computer has is fetched, one at a ti
 TEST_CASE("A snapshot waiting for its parts is let go of once one newer is stored", "[link]")
 {
     SnapshotToPass s;
+    // Nothing goes unanswered, or quiet, for long enough to let it go: only
+    // the newer snapshot can.
+    s.laptop.link.shared().unanswered_ms = 3600 * 1000;
+    s.laptop.link.set_keep_alive(s.laptop.link.shared().ping_ms, 3600 * 1000);
     RawPeer raw("office");
     s.offer(raw);
-    REQUIRE_FALSE(parts_wanted(raw).empty());
+    // Its index checked, its parts are asked for.
+    s.parts_asked(raw);
     // A newer one comes another way, whole.
     const auto second = s.second_snapshot();
     for (const auto& part : seventhslide::test::read_index(s.church.store, second).parts) {
@@ -2639,8 +2672,8 @@ TEST_CASE("A snapshot waiting for its parts is let go of once one newer is store
     }
     s.laptop.store.write_snapshot(second, s.church.store.read_snapshot(second));
     s.laptop.link.library_changed(s.church.uid);
-    // Nothing more is waited for.
-    CHECK(settle_while([&] { return s.laptop.link.busy(); }, 3000));
+    // Nothing more is waited for, however long a busy computer takes to see so.
+    CHECK(settle_while([&] { return s.laptop.link.busy(); }, seventhslide::test::scaled(20000)));
     CHECK_FALSE(s.stored());
 }
 
@@ -2654,10 +2687,13 @@ TEST_CASE("A snapshot naming more parts than any library has is refused", "[link
     });
     RawPeer raw("office");
     s.offer(raw, s.name, index);
+    REQUIRE(seventhslide::test::wait_until([&] { return !s.laptop.refused.empty(); },
+                                           seventhslide::test::scaled(20000)));
     REQUIRE(s.laptop.refused.size() == 1);
     CHECK_THAT(s.laptop.refused.front().toStdString(), ContainsSubstring("more parts than any library has"));
-    CHECK(parts_wanted(raw).empty());
     CHECK(s.snapshots_asked(raw) == 1);
+    // Answered after the refusal, in turn: no part was asked for before it.
+    CHECK(parts_wanted(raw).empty());
 }
 
 TEST_CASE("A snapshot counting a computer not known here waits, and is not asked for again meanwhile",
@@ -2670,7 +2706,8 @@ TEST_CASE("A snapshot counting a computer not known here waits, and is not asked
     });
     RawPeer raw("office");
     s.offer(raw, {s.name.machine, s.name.files + 1}, index);
-    REQUIRE_FALSE(s.laptop.refused.empty());
+    REQUIRE(seventhslide::test::wait_until([&] { return !s.laptop.refused.empty(); },
+                                           seventhslide::test::scaled(20000)));
     CHECK_THAT(s.laptop.refused.back().toStdString(), ContainsSubstring("a computer this one does not know"));
     CHECK(s.snapshots_asked(raw) == 1);
 }
@@ -2722,8 +2759,7 @@ TEST_CASE("A part gone from the store before its snapshot is stored is fetched a
     s.laptop.store.write_part(kept, s.church.store.read_part(kept));
     RawPeer raw("office");
     s.offer(raw);
-    const auto asked = parts_wanted(raw);
-    REQUIRE_FALSE(asked.empty());
+    const auto asked = s.parts_asked(raw);
     REQUIRE(std::ranges::find(asked, kept) == asked.end());
     REQUIRE(s.laptop.store.remove_part(kept, std::filesystem::file_time_type::max()));
     std::set<std::string> sent;
@@ -2750,7 +2786,7 @@ TEST_CASE("A part two connections' snapshots share comes once, and is not missed
     s.offer(office);
     RawPeer pew("pew");
     s.offer(pew, second, second_index);
-    REQUIRE_FALSE(parts_wanted(pew).empty());
+    s.parts_asked(pew);
 
     // The first snapshot comes whole through one.
     std::set<std::string> sent;
@@ -2787,10 +2823,13 @@ TEST_CASE("A part two connections' snapshots share comes once, and is not missed
 TEST_CASE("A part the sender has not got lets its snapshot go there, for another to send", "[link]")
 {
     SnapshotToPass s;
+    // Nothing goes unanswered, or quiet, for long enough to let it go: only
+    // the part said missing can.
+    s.laptop.link.shared().unanswered_ms = 3600 * 1000;
+    s.laptop.link.set_keep_alive(s.laptop.link.shared().ping_ms, 3600 * 1000);
     RawPeer office("office");
     s.offer(office);
-    const auto asked = parts_wanted(office);
-    REQUIRE_FALSE(asked.empty());
+    const auto asked = s.parts_asked(office);
     office.send({{"type", "missing"}, {"library", s.church.uid}, {"kind", "part"}, {"sha256", asked[0]}});
     office.run({&s.laptop});
     CHECK(s.laptop.refused.empty());  // nothing bad came
@@ -2798,7 +2837,7 @@ TEST_CASE("A part the sender has not got lets its snapshot go there, for another
     office.got.clear();
     office.run({&s.laptop}, 1000);
     CHECK(parts_wanted(office).empty());
-    CHECK(settle_while([&] { return s.laptop.link.busy(); }, 3000));
+    CHECK(settle_while([&] { return s.laptop.link.busy(); }, seventhslide::test::scaled(20000)));
 
     RawPeer pew("pew");
     s.offer(pew);
@@ -2820,8 +2859,7 @@ TEST_CASE("A part this computer cannot write is not blamed on its sender", "[lin
     std::ofstream(parts) << "in the way";
     RawPeer raw("office");
     s.offer(raw);
-    const auto asked = parts_wanted(raw);
-    REQUIRE_FALSE(asked.empty());
+    const auto asked = s.parts_asked(raw);
     const auto n = std::ranges::find(s.parts, asked[0], &seventhslide::sync::SnapshotPartRef::sha256) - s.parts.begin();
     send_part(raw, s.church.uid, asked[0], s.part_text(static_cast<std::size_t>(n)));
     REQUIRE(run_until(raw, s.laptop, [&] { return !s.laptop.troubles.empty(); }));
@@ -2907,8 +2945,7 @@ TEST_CASE("A snapshot's parts another connection was fetching when it paused or 
     SnapshotToPass s;
     RawPeer office("office");
     s.offer(office);
-    const auto asked = parts_wanted(office);
-    REQUIRE_FALSE(asked.empty());
+    const auto asked = s.parts_asked(office);
     send_part(office, s.church.uid, asked[0], s.church.store.read_part(asked[0]));
     REQUIRE(run_until(office, s.laptop, [&] { return !s.laptop.store.parts().empty(); }));
 
@@ -2949,7 +2986,7 @@ TEST_CASE("A snapshot whose sender sends no part for a while is fetched from ano
     s.laptop.link.set_keep_alive(300, 120000);
     RawPeer quiet("office");
     s.offer(quiet);
-    REQUIRE_FALSE(parts_wanted(quiet).empty());
+    s.parts_asked(quiet);
     RawPeer pew("pew");
     s.let_in(pew);
     pew.send(s.have_of());
@@ -4044,6 +4081,9 @@ TEST_CASE("Those hanging back from many addresses give way to a real computer", 
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     const auto port = church.port();
+    // Nor do they go for hanging back too long, however slow this computer.
+    church.link.set_handshake_timeout(3600 * 1000);
+    church.link.set_hello_timeout(3600 * 1000);
 
     // Every place taken, each address with its share.
     std::vector<std::unique_ptr<QTcpSocket>> idle;
@@ -4053,31 +4093,43 @@ TEST_CASE("Those hanging back from many addresses give way to a real computer", 
             REQUIRE(idle.back()->bind(QHostAddress(QStringLiteral("127.0.1.%1").arg(address))));
             idle.back()->connectToHost(QHostAddress::LocalHost, port);
         }
-        run_events_for(50);
     };
     const int addresses = seventhslide::link::k_max_unadmitted / seventhslide::link::k_max_unadmitted_per_address;
     static_assert(seventhslide::link::k_max_unadmitted / seventhslide::link::k_max_unadmitted_per_address < 9,
                   "the test binds 127.0.1.1 to 127.0.1.9 (macos.yml adds them)");
     for (int address = 1; address <= addresses; ++address) {
         from(address);
+        // Taken in, in the order they came, before the next address's come.
+        REQUIRE(wait_until([&] { return church.link.peers().size() == idle.size(); },
+                           seventhslide::test::scaled(20000)));
     }
-    run_events_for(200);
     REQUIRE(static_cast<int>(church.link.peers().size()) == seventhslide::link::k_max_unadmitted);
 
     // The one waiting longest goes for a real computer, which gets in.
     RawPeer raw("office");
     REQUIRE(raw.connect_to(port));
-    run_events_for(100);
-    CHECK(idle.front()->state() == QAbstractSocket::UnconnectedState);
+    CHECK(wait_until([&] { return idle.front()->state() == QAbstractSocket::UnconnectedState; },
+                     seventhslide::test::scaled(20000)));
     CHECK(idle.back()->state() == QAbstractSocket::ConnectedState);
     CHECK(static_cast<int>(church.link.peers().size()) == seventhslide::link::k_max_unadmitted);
     raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    raw.run({&church});
-    REQUIRE(raw.first("have") != nullptr);
+    REQUIRE(raw.run_until("have", seventhslide::test::scaled(20000)));
 
-    // Let in, it is none of those that give way.
+    // Let in, it is none of those that give way to more from another address.
     from(addresses + 1);
-    run_events_for(200);
+    const QHostAddress last(QStringLiteral("127.0.1.%1").arg(addresses + 1));
+    REQUIRE(wait_until(
+        [&] {
+            return std::ranges::count_if(church.link.peers(), [&](const seventhslide::link::Peer* peer) {
+                       return !peer->is_closed() && peer->address().isEqual(last);
+                   })
+                   == seventhslide::link::k_max_unadmitted_per_address;
+        },
+        seventhslide::test::scaled(20000)));
+    CHECK(std::ranges::count_if(church.link.peers(), [](const seventhslide::link::Peer* peer) {
+              return peer->admitted() && !peer->is_closed();
+          })
+          == 1);
     CHECK(raw.connected());
 }
 

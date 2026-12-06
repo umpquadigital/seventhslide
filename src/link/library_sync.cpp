@@ -642,8 +642,8 @@ void LibrarySync::take_missing(std::vector<db::MediaDigest> missing)
 
 void LibrarySync::files_coming()
 {
-    if (join_wait_.isValid()) {
-        join_wait_ = QDateTime::currentDateTimeUtc();
+    if (join_wait_) {
+        join_wait_ = join_now();
     }
 }
 
@@ -721,15 +721,15 @@ void LibrarySync::start_sync()
     if (!joined && link_busy_ && link_busy_()) {
         // Still arriving: the newest snapshot may be among it. Given up on
         // only once nothing of it has come for a while (``files_coming``).
-        if (!join_wait_.isValid()) {
-            join_wait_ = QDateTime::currentDateTimeUtc();
+        if (!join_wait_) {
+            join_wait_ = join_now();
         }
-        if (join_wait_.msecsTo(QDateTime::currentDateTimeUtc()) < options_.join_wait_ms) {
+        if (join_now() - *join_wait_ < std::chrono::milliseconds(options_.join_wait_ms)) {
             debounce_.start();
             return;
         }
     }
-    join_wait_ = {};
+    join_wait_.reset();
     syncing_ = true;
     // Its turn among the libraries of this computer, now or when one is free.
     if (options_.turns) {

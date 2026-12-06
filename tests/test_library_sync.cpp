@@ -26,7 +26,6 @@
 
 #include <QElapsedTimer>
 #include <QScopeGuard>
-#include <QThread>
 
 #include <algorithm>
 #include <atomic>
@@ -34,6 +33,7 @@
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <vector>
 #include <filesystem>
@@ -530,6 +530,8 @@ TEST_CASE("Sync goes on without an addresses file it cannot read, and leaves it 
 
 TEST_CASE("A large join through the node keeps waiting while its snapshot's parts come", "[librarysync][hardening]")
 {
+    // All the waits below together: a stall is said before ctest stops it.
+    const seventhslide::test::Deadline deadline(240000);
     Computer church{"church", "Church PC"};
     // Some 18 MB of songs: several change files, several parts.
     church.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9000) "
@@ -538,6 +540,21 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     const auto founded = put_online(church);
     REQUIRE(church.engine.snapshot());
     REQUIRE(church.store.parts().size() >= 3);
+    // The church's link reads each file it sends only when this test lets it,
+    // once it has read each change file and snapshot through for itself
+    // (``Vouches``).
+    const auto through = std::make_shared<seventhslide::test::CountingStore>(church.root.path / "sync");
+    church.share(church.uid, through);
+    auto vouched = church.store.snapshots().size();
+    for (const auto& machine : church.store.machines(Numbered::Changes)) {
+        vouched += church.store.sequences(Numbered::Changes, machine).size();
+    }
+    REQUIRE(wait_until([&] { return through->files_read == static_cast<int>(vouched); }, deadline.left()));
+    through->files_let = through->files_read.load();
+    const auto release = qScopeGuard([&] {
+        through->files_let = std::numeric_limits<int>::max();
+        church.link.shared().files.waitForDone();
+    });
 
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
@@ -547,7 +564,14 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     options.network = false;
     options.discovery = false;
     options.box_params = k_quick;
-    options.join_wait_ms = seventhslide::test::scaled(1500);
+    // The node's wait to join goes by a clock this test moves on, and each
+    // time the node looks at it is counted.
+    auto now = std::chrono::steady_clock::now();
+    int looked = 0;
+    options.join_clock = [&] {
+        ++looked;
+        return now;
+    };
     std::filesystem::create_directories(options.data);
     seventhslide::link::SyncNode node(Identity{"laptop", "Laptop", SigningKey::generate()}, options);
     auto* joining = node.hold_new(church.uid, dir.path / "laptop");
@@ -562,48 +586,65 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     const auto own = seventhslide::sync::own_invite(*read.now(), lib.machine());
     REQUIRE(own.has_value());
 
-    // The church reads one file at a time, each a while after the last, so
-    // its files take some seconds to come: a gate on its file thread, opened
-    // for one task each turn.
-    std::atomic<int> opened = 0;
-    int gates = 0;
-    const auto gate = [&] {
-        const int k = ++gates;
-        church.link.shared().files.start([&opened, k] {
-            while (opened.load() < k) {
-                QThread::msleep(5);
-            }
-        });
-    };
-    const auto release = qScopeGuard([&] {
-        opened = 1 << 30;
-        church.link.shared().files.waitForDone();
+    int came = 0;
+    QObject hearing;
+    QObject::connect(&node.link(), &seventhslide::link::Link::files_coming, &hearing, [&](const std::string& uid) {
+        came += uid == church.uid ? 1 : 0;
     });
-    gate();
     node.link().connect_to(QStringLiteral("127.0.0.1"), church.port(), church.key(), {{church.uid, own->entry}});
-    QElapsedTimer timer;
-    timer.start();
-    // Never joined while they come, though each turn is more than a quarter
-    // of the wait, and all of them twice it or more.
+    // The church sends one file at a time, as this test lets it, each once
+    // the one before has begun to come. Between them half the node's wait
+    // passes on its clock, once it waits, and the node looks; no other time
+    // counts, however slow this computer. It never goes a whole wait without
+    // hearing that more is coming, and it waits twice that or more.
+    const auto have_all = [&] { return lib.store().snapshots() == church.store.snapshots(); };
+    const auto half = std::chrono::milliseconds(options.join_wait_ms / 2);
+    std::optional<std::chrono::steady_clock::time_point> waiting_since;
+    int files = 0;
+    int waited_from = 0;
     bool early = false;
     std::string problem;
-    while (lib.store().snapshots() != church.store.snapshots() && timer.elapsed() < seventhslide::test::scaled(60000)) {
-        run_events_for(seventhslide::test::scaled(400));
+    while (!have_all()) {
+        const int read_before = through->files_read;
+        through->files_let = read_before + 1;
+        ++files;
+        REQUIRE(wait_until([&] { return have_all() || through->files_read > read_before; }, deadline.left()));
+        const int read_at = came;
+        REQUIRE(wait_until([&] { return have_all() || came > read_at; }, deadline.left()));
+        // Before it waits, a sync it was asked for (as each file is stored)
+        // is let begin before the next file: then it waits from early on,
+        // and as many files come while it waits, however slow this computer.
+        if (!waiting_since) {
+            REQUIRE(wait_until([&] { return have_all() || looked > 0 || !lib.busy(); }, deadline.left()));
+        }
+        if (looked > 0 && !waiting_since) {
+            waiting_since = now;
+            waited_from = files;
+        }
+        if (waiting_since) {
+            now += half;
+            const int looked_before = looked;
+            REQUIRE(wait_until(
+                [&] {
+                    const auto report = lib.report();
+                    return have_all() || looked > looked_before || report.joined || !report.problem.empty();
+                },
+                deadline.left()));
+        }
         const auto report = lib.report();
         if (!early && (report.joined || !report.problem.empty())) {
             early = true;
             problem = report.problem;
         }
-        gate();
-        ++opened;
     }
-    opened = 1 << 30;
-    INFO("church: " << why(church) << "; problem: " << problem);
-    REQUIRE(lib.store().snapshots() == church.store.snapshots());
-    CHECK(timer.elapsed() > 2 * options.join_wait_ms);
+    through->files_let = std::numeric_limits<int>::max();
+    INFO("church: " << why(church) << "; problem: " << problem << "; files sent: " << files
+                    << "; waiting from file " << waited_from);
+    REQUIRE(waiting_since.has_value());
+    CHECK(now - *waiting_since > 2 * std::chrono::milliseconds(options.join_wait_ms));
     CHECK_FALSE(early);
     // Then it joins from the snapshot: no change file is replayed.
-    REQUIRE(wait_until([&] { return lib.report().joined; }, seventhslide::test::scaled(20000)));
+    REQUIRE(wait_until([&] { return lib.report().joined; }, deadline.left()));
     CHECK(lib.report().problem.empty());
     CHECK(lib.report().files_applied == 0);
 }

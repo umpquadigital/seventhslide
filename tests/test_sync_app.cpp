@@ -3871,8 +3871,11 @@ TEST_CASE("Media over the size limit: the import says so, and the library's stat
     REQUIRE(church.sync->admin()->setSizeLimit(QStringLiteral("0.000001"), k_password).isEmpty());  // 1000 bytes
     REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
     REQUIRE(wait_until([&] { return church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble() == 1000; }));
+    // Synced with it, so the import is held to it: what the sync last
+    // measured is what an import is told of.
     church.sync->syncNow();
-    run_events_for(1000);
+    REQUIRE(wait_until([&] { return church.sync->open_sync()->report().media.limit == 1000; },
+                       seventhslide::test::scaled(20000)));
 
     const auto source = church.dir.path / "Prelude in G.mp3";
     std::ofstream(source, std::ios::binary) << std::string(5000, 'x');
