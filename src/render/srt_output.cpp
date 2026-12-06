@@ -52,15 +52,56 @@ bool SrtSink::on_start(QSize size)
         set_last_error(QString::fromStdString(error));
         return false;
     }
+    if (!copier_.joinable()) {
+        frames_.reset();
+        copier_ = std::thread([this] { copy_loop(); });
+    }
     link_.join();
     return true;
 }
 
 void SrtSink::on_stop()
 {
-    // The mixer first: after this nothing pushes into the streamer.
+    // The mixer and the copier first: after this nothing reaches the
+    // streamer.
     link_.leave();
+    stop_copier();
     streamer_.stop();
+}
+
+void SrtSink::stop_copier()
+{
+    frames_.stop();
+    if (copier_.joinable()) {
+        copier_.join();
+    }
+    frames_.reset();
+}
+
+void SrtSink::copy_loop()
+{
+    for (;;) {
+        auto next = frames_.wait();
+        if (next.stopped) {
+            return;
+        }
+        if (next.image.isNull()) {
+            continue;
+        }
+        // Opaque B,G,R,X in memory, as the composite already is on an
+        // opaque letterbox; anything else is converted first. A picture of
+        // the size before a resize is scaled by the streamer.
+        const QImage& image = next.image;
+        const bool direct = image.format() == QImage::Format_RGB32
+                            || image.format() == QImage::Format_ARGB32
+                            || image.format() == QImage::Format_ARGB32_Premultiplied;
+        const QImage pixels = direct ? image : image.convertToFormat(QImage::Format_RGB32);
+        streamer_.submit_picture(pixels.constBits(), pixels.width(), pixels.height(),
+                                 static_cast<int>(pixels.bytesPerLine()));
+        // The presenter's buffer is given back at once, so its next paint
+        // reuses it.
+        next.image = QImage();
+    }
 }
 
 bool SrtSink::on_resize(QSize size)
@@ -78,17 +119,11 @@ bool SrtSink::on_resize(QSize size)
 
 void SrtSink::deliver(const QImage& image, bool changed)
 {
-    if (!changed) {
+    if (!changed || image.isNull()) {
         return;  // the streamer repeats the last picture
     }
-    // Opaque B,G,R,X in memory, as the composite already is on an opaque
-    // letterbox; anything else is converted first.
-    const bool direct = image.format() == QImage::Format_RGB32
-                        || image.format() == QImage::Format_ARGB32
-                        || image.format() == QImage::Format_ARGB32_Premultiplied;
-    const QImage pixels = direct ? image : image.convertToFormat(QImage::Format_RGB32);
-    streamer_.submit_picture(pixels.constBits(), pixels.width(), pixels.height(),
-                             static_cast<int>(pixels.bytesPerLine()));
+    // Copied on the copier's thread, not this one.
+    frames_.put(image);
 }
 
 }  // namespace seventhslide::render

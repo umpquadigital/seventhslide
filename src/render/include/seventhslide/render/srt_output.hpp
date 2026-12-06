@@ -2,8 +2,10 @@
 
 // SRT destination sink: the output's pictures and its mix streamed over SRT
 // (see stream::SrtStreamer), to a receiver or to whichever one connects.
-// Seam: Qt Gui. Encoding and sending are the streamer's, on its own thread.
+// Seam: Qt Gui. Each picture is copied for the streamer on a thread of the
+// sink's own; encoding and sending are the streamer's, on its own thread.
 
+#include "seventhslide/render/latest_frame.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"
 
 #include <seventhslide/audio/mixer.hpp>
@@ -16,6 +18,7 @@
 
 #include <cstddef>
 #include <string>
+#include <thread>
 
 namespace seventhslide::render {
 
@@ -58,9 +61,16 @@ protected:
     bool on_resize(QSize size) override;
 
 private:
+    /// The copier's thread: each picture handed over, given to the streamer.
+    void copy_loop();
+    void stop_copier();
+
     stream::StreamSettings settings_;
     stream::SrtStreamer streamer_;
     audio::MixerLink link_{*this};
+    /// The newest picture, from the window's thread to the copier's.
+    LatestFrame frames_;
+    std::thread copier_;
 };
 
 }  // namespace seventhslide::render
