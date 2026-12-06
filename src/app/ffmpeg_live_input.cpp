@@ -4,6 +4,7 @@
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/render/deinterlace.hpp>
+#include <seventhslide/util/error_text.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -20,6 +21,8 @@ extern "C" {
 #if defined(__APPLE__)
 #include "capture_devices_mac.hpp"
 #endif
+
+#include <QtGlobal>
 
 #include <algorithm>
 #include <chrono>
@@ -463,7 +466,8 @@ std::optional<CaptureDevice> FfmpegLiveInput::State::find_device()
     try {
         devices = spec_.lister ? spec_.lister() : capture_devices_recent();
     } catch (const std::exception& ex) {
-        set_problem(std::string("Cannot list the devices: ") + ex.what());
+        qWarning("SeventhSlide: listing the capture devices failed: %s", ex.what());
+        set_problem("Cannot list the devices: " + util::message_for_people(ex));
         return std::nullopt;
     }
     for (auto& device : devices) {

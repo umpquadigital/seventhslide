@@ -50,7 +50,8 @@ ALLOWED = {
     "test_facade_media.cpp": (1, "the thumbnail warmer's look for a file not there, which changes nothing"),
     "test_facade_playback.cpp": (3, "a paused clock and a background that must not move or stop, and a "
                                     "thread kept busy on purpose"),
-    "test_ffmpeg_live_input.cpp": (2, "a rate in pictures a second, and an input held open while it blocks"),
+    "test_ffmpeg_live_input.cpp": (3, "a rate in pictures a second, an input held open while it blocks, "
+                                     "and a device list slow to come"),
     "test_library_sync.cpp": (3, "the join's wait while files keep coming, and a pause that must hold"),
     "test_link.cpp": (63, "a raw peer reads what comes for a while (RawPeer::run), what must not be "
                           "asked for or come, connections let in, limited and timed out on the link's "
