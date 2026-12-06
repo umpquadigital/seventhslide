@@ -140,15 +140,15 @@ TEST_CASE("The server hears the SeventhSlides on its network, and says which", "
     seventhslide::link::Discovery::Options options;
     options.port = 0;
     options.targets = {{QHostAddress::LocalHost, host->discovery_port()}};
+    // Said again and again, as every half a minute on a network: one lost on
+    // its way is not the last.
+    options.interval_ms = 250;
     seventhslide::link::Discovery church_says(church.key().fingerprint(), church.port(), options);
     REQUIRE(church_says.start());
     seventhslide::link::Discovery stranger(std::string(64, 'e'), 4242, options);
     REQUIRE(stranger.start());
-    QElapsedTimer timer;
-    timer.start();
-    while (host->status()["neighbours"].size() < 2 && timer.elapsed() < 5000) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-    }
+    REQUIRE(seventhslide::test::wait_until([&] { return host->status()["neighbours"].size() >= 2; },
+                                           seventhslide::test::scaled(20000)));
     const auto status = host->status();
     REQUIRE(status["neighbours"].size() == 2);
     std::set<std::string> names;

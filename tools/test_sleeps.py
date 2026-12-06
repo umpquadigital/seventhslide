@@ -51,9 +51,8 @@ ALLOWED = {
     "test_facade_playback.cpp": (3, "a paused clock and a background that must not move or stop, and a "
                                     "thread kept busy on purpose"),
     "test_ffmpeg_live_input.cpp": (2, "a rate in pictures a second, and an input held open while it blocks"),
-    "test_library_sync.cpp": (4, "the join's wait while files keep coming, a pause that must hold, and "
-                                 "snapshots looked at as they are written"),
-    "test_link.cpp": (67, "a raw peer reads what comes for a while (RawPeer::run), what must not be "
+    "test_library_sync.cpp": (3, "the join's wait while files keep coming, and a pause that must hold"),
+    "test_link.cpp": (63, "a raw peer reads what comes for a while (RawPeer::run), what must not be "
                           "asked for or come, connections let in, limited and timed out on the link's "
                           "own clock, and the hidden benches"),
     "test_ndi_output.cpp": (1, "the keepalive ticks of a real NDI sender, which say nothing"),
@@ -69,7 +68,7 @@ ALLOWED = {
     "test_shipped_bibles.cpp": (2, "a copy of the shipped Bibles that must not be taken, and a "
                                    "second copy that must not begin"),
     "test_server.cpp": (2, "a starting server polled, and a pause that must not come"),
-    "test_sync_app.cpp": (24, "the holds and pauses the sync waits out, an edit nothing says was seen, "
+    "test_sync_app.cpp": (23, "the holds and pauses the sync waits out, an edit nothing says was seen, "
                               "what is refused without a word, a Sync Now that must not end yet, the "
                               "window let draw, and the hidden screenshots"),
     "test_throttle.cpp": (2, "a call that must not come, and a rate over a second"),

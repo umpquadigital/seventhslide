@@ -3,6 +3,7 @@
 // Waiting in a test for something to happen, rather than for a fixed time.
 
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QtGlobal>
@@ -72,6 +73,19 @@ inline int scaled(int ms)
 {
     return std::min(ms * time_scale(), 250000);
 }
+
+/// One time for several waits in turn: ``scaled(ms)`` from now. A test that
+/// waits more than once gives each wait what is left (``left``), so a stall
+/// is said before ctest stops the test.
+class Deadline {
+public:
+    explicit Deadline(int ms) : end_(scaled(ms)) {}
+    /// What is left of it, in ms: 0 once it has passed.
+    [[nodiscard]] int left() const { return static_cast<int>(std::max<qint64>(0, end_.remainingTime())); }
+
+private:
+    QDeadlineTimer end_;
+};
 
 /// Run the event loop for ``ms``, whatever happens or does not: a wait that
 /// gives what must not happen the time to, or lets time pass on purpose.

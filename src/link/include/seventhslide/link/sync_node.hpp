@@ -81,6 +81,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -203,6 +204,8 @@ public:
         /// How long a library joining waits with none of its files coming
         /// (``LibrarySync::Options::join_wait_ms``; tests wait less).
         qint64 join_wait_ms = 60LL * 1000;
+        /// What that wait is counted by (``LibrarySync::Options::clock``).
+        std::function<std::chrono::steady_clock::time_point()> join_clock;
         /// As ``LibrarySync::Options::after_move``: tests fail a refresh there.
         std::function<void()> after_move;
         /// A signage machine's node: the member lists alone.

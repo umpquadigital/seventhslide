@@ -63,6 +63,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -91,6 +92,9 @@ public:
         /// Joining gives up waiting for the link after this long with none of
         /// the library's files coming.
         qint64 join_wait_ms = 60LL * 1000;
+        /// The time ``join_wait_ms`` is counted by: the steady clock unless
+        /// given (tests move one on by hand). Read on this object's thread.
+        std::function<std::chrono::steady_clock::time_point()> clock;
         /// How often old files go (``sync/housekeeping.hpp``), after a sync.
         qint64 prune_every_ms = 60LL * 60 * 1000;
         /// Shared by the libraries of this computer: how many sync at once.
@@ -353,6 +357,11 @@ signals:
 private:
     struct Work;
 
+    /// The time by ``Options::clock``.
+    [[nodiscard]] std::chrono::steady_clock::time_point join_now() const
+    {
+        return options_.clock ? options_.clock() : std::chrono::steady_clock::now();
+    }
     void start_sync();
     /// The sync ``start_sync`` began, on its turn.
     void run_sync();
@@ -401,8 +410,8 @@ private:
     /// When the sync now waiting was first asked for.
     QDateTime holding_since_;
     /// When joining was first held back for the link, or files last came
-    /// since; invalid when not held back.
-    QDateTime join_wait_;
+    /// since (``Options::clock``); none when not held back.
+    std::optional<std::chrono::steady_clock::time_point> join_wait_;
 
     mutable std::mutex mutex_;
     Report report_;
