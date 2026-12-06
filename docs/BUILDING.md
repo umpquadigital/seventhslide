@@ -273,6 +273,7 @@ a row in this table that lists its programs.
 | `[.audit]`       | `seventhslide_tests_core`, `_media`                               | Checks every look's fit, slide by slide     |
 | `[.remote_web]`  | `seventhslide_tests_remote_app`                                   | The library the browser tests run against   |
 | `[.fuzz]`        | `seventhslide_tests_sync`                                         | Many random edits on several computers      |
+| `[.order]`       | `seventhslide_tests_sync`                                         | The same change files in any order: one library everywhere |
 | `[.measure]`     | `seventhslide_tests_sync`                                         | The first sync of a large library           |
 | `[.pi]`          | `seventhslide_tests_sync`                                         | A server's workload with many libraries     |
 | `[.scanners]`    | `seventhslide_tests_sync`                                         | What a flood of connections costs the link  |

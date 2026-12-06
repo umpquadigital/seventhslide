@@ -42,6 +42,8 @@
 #include <seventhslide/sync/sync_engine.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
+#include "random_edits.hpp"
+#include "sync_order.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -67,12 +69,10 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <random>
 #include <ranges>
 #include <set>
 #include <stdexcept>
 #include <string>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -5797,31 +5797,7 @@ std::int64_t id_of(Computer& c, const std::string& table, const std::string& nam
 /// ``MediaController::delete_folder`` does.
 void delete_media_folder(Computer& c, seventhslide::db::MediaKind kind, std::int64_t id)
 {
-    seventhslide::db::MediaRepository media(c.db);
-    std::vector<std::string> removed;
-    {
-        seventhslide::db::Transaction tx(c.db);
-        const auto filenames = media.delete_folder_tree(kind, id);
-        const auto still_linked = media.list_linked_filenames(kind);
-        const auto shown = seventhslide::db::hidden_when_in_use(kind) ? media.referenced_images(filenames)
-                                                                      : std::unordered_set<std::string>{};
-        for (const auto& name : filenames) {
-            if (still_linked.contains(name)) {
-                continue;
-            }
-            media.unlink_filename_from_folders(kind, name);
-            if (shown.contains(name)) {
-                media.set_file_visible(kind, name, false);
-                continue;
-            }
-            media.remove_file(kind, name);
-            removed.push_back(name);
-        }
-        tx.commit();
-    }
-    for (const auto& name : removed) {
-        std::filesystem::remove(c.media / seventhslide::db::media_subdir(kind) / name);
-    }
+    seventhslide::test::delete_media_folder(c.db, c.media, kind, id);
 }
 
 /// A service item of ``c``'s service "Sabbath" holding ``data``.
@@ -6753,161 +6729,7 @@ TEST_CASE("A folder moved out of one deleted since keeps its pictures and its fo
 
 namespace {
 
-/// A library and its editors' changes to it, worked out from a seed alone:
-/// the uids too, which decide the order changes are made and applied in.
-class RandomEdits {
-public:
-    explicit RandomEdits(unsigned seed) : rng_(seed) {}
-
-    int below(int n) { return static_cast<int>(rng_() % static_cast<unsigned>(n)); }
-
-    std::string uid()
-    {
-        std::string out;
-        for (int i = 0; i < 32; ++i) {
-            out += "0123456789abcdef"[below(16)];
-        }
-        return out;
-    }
-
-    /// Folders of every kind, what is filed in them, songs, Bibles and a
-    /// service naming them, each with a uid of its own.
-    void fill(Database& db)
-    {
-        for (int i = 0; i < 4; ++i) {
-            const auto n = std::to_string(i);
-            db.exec("INSERT INTO songs (title, lyrics, uid) VALUES ('Song " + n + "', 'x', '" + uid() + "')");
-            for (const std::string kind : {"image", "video", "audio", "freeform", "web"}) {
-                db.exec("INSERT INTO " + kind + "_folders (name, uid) VALUES ('" + n + "', '" + uid() + "')");
-            }
-            db.exec("INSERT INTO image_files (filename, display_name) VALUES ('p" + n + ".png', 'x')");
-            db.exec("INSERT INTO freeform_items (name, document, folder_id, uid) VALUES ('d" + n + "', '{}', "
-                    + std::to_string(i + 1) + ", '" + uid() + "')");
-            db.exec("INSERT INTO web_pages (name, url, folder_id, uid) VALUES ('w" + n + "', 'https://example.com', "
-                    + std::to_string(i + 1) + ", '" + uid() + "')");
-            db.exec("INSERT INTO image_folder_items (folder_id, filename) VALUES (" + std::to_string(i + 1) + ", 'p" + n
-                    + ".png')");
-        }
-        db.exec("INSERT INTO bibles (name, uid) VALUES ('KJV', '" + uid() + "')");
-        db.exec("INSERT INTO services (name, uid) VALUES ('Sabbath', '" + uid() + "')");
-        for (int i = 0; i < 4; ++i) {
-            db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, song_id, uid) VALUES (1, "
-                    + std::to_string(i) + ", 'song', '{\"bible_id\":1,\"folder_id\":" + std::to_string(i + 1)
-                    + ",\"page_id\":" + std::to_string(i + 1) + "}', " + std::to_string(i + 1) + ", '" + uid() + "')");
-        }
-        db.exec("INSERT INTO style_profiles (name, data, uid) VALUES ('Default', '{\"songs\":{\"1\":{},\"2\":{}}}', '"
-                + uid() + "')");
-    }
-
-    /// One edit at ``c``, as the app makes it.
-    void edit(Computer& c)
-    {
-        using seventhslide::db::MediaKind;
-        seventhslide::db::MediaRepository media(c.db);
-        seventhslide::db::FreeformRepository freeform(c.db);
-        seventhslide::db::WebPageRepository pages(c.db);
-        const int kind = below(3);  // images, documents, pages
-        const std::string folders = kind == 0 ? "image_folders" : kind == 1 ? "freeform_folders" : "web_folders";
-        auto tree = kind == 0 ? media.folders(MediaKind::Image) : kind == 1 ? freeform.folders() : pages.folders();
-        const auto folder = pick(c, folders);
-        const auto other = pick(c, folders);
-        const auto song = pick(c, "songs");
-        const auto item = pick(c, "service_items");
-        switch (below(15)) {
-        case 0:
-        case 1:
-            if (folder && kind == 0) {
-                delete_media_folder(c, MediaKind::Image, *folder);
-            } else if (folder && kind == 1) {
-                (void)freeform.delete_folder_tree(*folder);
-            } else if (folder) {
-                (void)pages.delete_folder_tree(*folder);
-            }
-            break;
-        case 2:
-        case 3:
-        case 4:
-            if (folder) {
-                (void)tree.move(*folder, below(3) == 0 ? std::nullopt : other);
-            }
-            break;
-        case 5:
-            c.db.exec("INSERT INTO " + folders + " (name, parent_id, uid) VALUES ('new', "
-                      + (folder ? std::to_string(*folder) : "NULL") + ", '" + uid() + "')");
-            break;
-        case 6:
-            if (folder) {
-                (void)tree.rename(*folder, "renamed " + std::to_string(below(100)));
-            }
-            break;
-        case 7:
-        case 8:
-            if (folder && kind == 0) {
-                c.db.exec("INSERT OR IGNORE INTO image_folder_items (folder_id, filename) SELECT "
-                          + std::to_string(*folder) + ", filename FROM image_files WHERE filename = 'p"
-                          + std::to_string(below(4)) + ".png'");
-            } else if (const auto row = pick(c, kind == 1 ? "freeform_items" : "web_pages"); row && kind != 0) {
-                (void)(kind == 1 ? freeform.move_item(*row, other) : pages.move_item(*row, other));
-            }
-            break;
-        case 9:
-            if (song) {
-                REQUIRE(seventhslide::db::SongRepository(c.db).remove(*song));
-            }
-            break;
-        case 10:
-            c.db.exec("INSERT INTO songs (title, lyrics, uid) VALUES ('new', 'x', '" + uid() + "')");
-            break;
-        case 11:
-            if (song && item) {
-                c.db.exec("UPDATE service_items SET song_id = " + std::to_string(*song) + " WHERE id = "
-                          + std::to_string(*item));
-            }
-            break;
-        case 12:
-            if (item && folder && kind != 1) {
-                seventhslide::db::ServiceRepository services(c.db);
-                auto data = services.get_item(*item)->data;
-                if (kind == 0) {
-                    data["folder_id"] = *folder;
-                } else if (const auto page = pick(c, "web_pages")) {
-                    data["page_id"] = *page;
-                }
-                services.replace_item_data(*item, data);
-            }
-            break;
-        case 13:
-            if (const auto page = pick(c, "web_pages"); page && below(2) == 0) {
-                (void)pages.remove_item(*page);
-            } else if (song) {
-                c.db.exec("UPDATE style_profiles SET data = '{\"songs\":{\"" + std::to_string(*song) + "\":{}}}'");
-            }
-            break;
-        default:
-            if (const auto bible = pick(c, "bibles"); bible && below(2) == 0) {
-                REQUIRE(seventhslide::db::BibleRepository(c.db).remove(*bible));
-            } else {
-                c.db.exec("INSERT INTO bibles (name, uid) VALUES ('new', '" + uid() + "')");
-            }
-            break;
-        }
-    }
-
-private:
-    /// One of ``table``'s rows at ``c``.
-    std::optional<std::int64_t> pick(Computer& c, const std::string& table)
-    {
-        QSqlQuery q(c.db.handle());
-        REQUIRE(q.exec(QString::fromStdString("SELECT id FROM " + table + " ORDER BY uid")));
-        std::vector<std::int64_t> ids;
-        while (q.next()) {
-            ids.push_back(q.value(0).toLongLong());
-        }
-        return ids.empty() ? std::nullopt : std::optional(ids[static_cast<std::size_t>(below(static_cast<int>(ids.size())))]);
-    }
-
-    std::mt19937 rng_;
-};
+using seventhslide::test::RandomEdits;
 
 /// ``document`` without its references to records ``c`` has as deleted: as
 /// it reads once they are gone.
@@ -7047,7 +6869,7 @@ std::string run_in_turn(unsigned seed)
         }
         auto& editor = turn % 2 == 0 ? s.church : office;
         for (int n = 1 + edits.below(8); n > 0; --n) {
-            edits.edit(editor);
+            edits.edit(editor.db, editor.media);
         }
         s.sync(editor);
         for (auto* c : s.link.computers) {
@@ -7106,7 +6928,7 @@ std::string run_at_once(unsigned seed)
             break;
         default:
             if (&c != &server) {
-                edits.edit(c);
+                edits.edit(c.db, c.media);
             }
             break;
         }
@@ -8164,15 +7986,369 @@ TEST_CASE("Editors at once, one computer that holds the library and one joining,
 //     where it arrives after the delete.
 TEST_CASE("Many random edits", "[.fuzz]")
 {
-    const auto number = [](const char* name, int otherwise) {
-        const char* env = std::getenv(name);
-        return env != nullptr ? std::atoi(env) : otherwise;
-    };
-    const auto from = static_cast<unsigned>(number("SEVENTHSLIDE_SEED", 1));
-    const auto seeds = static_cast<unsigned>(number("SEVENTHSLIDE_SEEDS", 200));
+    const auto from = static_cast<unsigned>(seventhslide::test::env_number("SEVENTHSLIDE_SEED", 1));
+    const auto seeds = static_cast<unsigned>(seventhslide::test::env_number("SEVENTHSLIDE_SEEDS", 200));
     for (unsigned seed = from; seed < from + seeds; ++seed) {
         INFO("seed " << seed);
         CHECK(run_in_turn(seed) == "");
         CHECK(run_at_once(seed) == "");
     }
+}
+
+// The same change files in any order, batching or snapshot (sync_order.hpp):
+// three editors and a server edit, sync, pass files on and let old ones go
+// by a seed; every file and snapshot any of them had is kept; then fresh
+// computers are fed those files in other orders, and every computer's
+// library is compared.
+
+namespace {
+
+namespace order = seventhslide::test::order;
+
+/// How a history is drawn.
+struct OrderOptions {
+    RandomEdits::Kinds kinds = RandomEdits::Kinds::Wider;
+    bool deletes = true;
+    bool word_lists = true;
+    int steps = 150;
+    /// Fresh computers fed the files (``order::holder_kind``), besides the
+    /// one fed the server's own arrivals.
+    int holders = 8;
+};
+
+/// The weights of a history's events, out of their sum: an edit, a sync, a
+/// pass from one computer to another, letting old files go, nothing.
+constexpr int k_edit_weight = 8;
+constexpr int k_sync_weight = 4;
+constexpr int k_pass_weight = 4;
+constexpr int k_let_go_weight = 2;
+constexpr int k_idle_weight = 2;
+
+/// The history of ``seed`` (``order::SeedRun``): the church, the laptop and
+/// the office edit, sync, pass on what they have and let old files go, by
+/// ``options``; a server that holds the library joins at a step drawn; then
+/// they settle, and the church writes the last snapshot. Every file and
+/// snapshot a store had is kept in ``run.archive``, the editors' and the
+/// server's libraries go in ``run.actors``, and what entered the server's
+/// store before each of its syncs in ``server``. The library's uid.
+///
+/// The time every computer is heard at, and files are let go of by, is
+/// ``k_now``, before the day the tests run: a computer is away when its last
+/// file (made at the real time) and what was heard of it are more than 90
+/// days before it, and a snapshot's parts go by their age against the real
+/// clock, so neither happens.
+std::string order_history(unsigned seed, const OrderOptions& options, order::SeedRun& run, order::Script& server)
+{
+    RandomEdits edits(seed, options.kinds);
+    edits.deletes = options.deletes;
+    edits.word_lists = options.word_lists;
+    Shared s(false, [&](Database& db) {
+        edits.fill(db);
+        if (options.kinds == RandomEdits::Kinds::Wider) {
+            edits.fill_more(db, s.church.media);
+        }
+    });
+    Computer office{"office", "Office"};
+    Computer holding{"server", "Server"};
+    holding.engine.set_holds_only(true);
+    holding.engine.set_writes_snapshots(false);
+    const std::vector<Computer*> editors{&s.church, &s.laptop, &office};
+    for (auto* c : editors) {
+        c->engine.set_snapshot_after(3);
+    }
+    std::vector<Computer*> joined{&s.church, &s.laptop};
+    auto& archive = run.archive;
+    std::map<std::string, seventhslide::sync::SyncResult> last;
+
+    // What the server's store holds that it was not said to hold yet.
+    std::set<order::FileName> files_seen;
+    std::vector<SnapshotName> snapshots_seen;
+    const auto arrived = [&] {
+        for (const auto& machine : holding.store.machines(Numbered::Changes)) {
+            for (const auto n : holding.store.sequences(Numbered::Changes, machine)) {
+                if (files_seen.insert({machine, n}).second) {
+                    server.arrivals.emplace_back(order::FileName{machine, n});
+                }
+            }
+        }
+        std::vector<SnapshotName> fresh;
+        for (const auto& name : holding.store.snapshots()) {
+            if (std::ranges::find(snapshots_seen, name) == snapshots_seen.end()) {
+                fresh.push_back(name);
+                snapshots_seen.push_back(name);
+            }
+        }
+        // Two stored by one pass: each was newer than the store's then.
+        std::ranges::sort(fresh, seventhslide::sync::older);
+        server.arrivals.insert(server.arrivals.end(), fresh.begin(), fresh.end());
+    };
+    // What each other computer joined applied, as heard over a connection.
+    const auto heard_of = [&](Computer& c) {
+        std::map<std::string, seventhslide::sync::Progress> heard;
+        for (auto* other : joined) {
+            if (other != &c) {
+                heard[other->machine] = {seventhslide::db::SyncBookkeeping(other->db).applied(), k_now};
+            }
+        }
+        return heard;
+    };
+    const auto sync_at = [&](Computer& c) {
+        if (&c == &holding) {
+            arrived();
+            server.arrivals.emplace_back(order::Sync{true});
+        }
+        auto result = c.engine.sync(true, heard_of(c));
+        if (result.apart) {
+            run.findings.push_back({"harness", "-", "-", {{c.machine}}, "", {}, "a sync in the history was apart"});
+        }
+        run.counts.history_catch_ups += result.caught_up ? 1 : 0;
+        last[c.machine] = result;
+        return result;
+    };
+    const auto join_server = [&] {
+        s.add(holding, Role::Viewer);
+        holding.engine.join(s.library);
+        const auto there = holding.store.snapshots();
+        if (const auto newest = std::ranges::max_element(there, seventhslide::sync::older); newest != there.end()) {
+            server.join = *newest;
+        }
+        snapshots_seen = there;
+        arrived();
+        joined.push_back(&holding);
+    };
+    // As the link lets files go (``LibrarySync::Work::prune``), each kept
+    // first.
+    const auto let_go = [&](Computer& c) {
+        archive.harvest(c.store);
+        seventhslide::db::SyncBookkeeping book(c.db);
+        const auto old = seventhslide::sync::old_files(c.store, seventhslide::sync::read_members(c.store, s.library),
+                                                       c.machine, book.applied(), book.counter(), heard_of(c), k_now);
+        for (const auto& [machine, through] : old.changes_through) {
+            for (const auto n : c.store.sequences(Numbered::Changes, machine)) {
+                run.counts.let_go += n <= through ? 1 : 0;
+            }
+        }
+        seventhslide::sync::let_go(c.store, old);
+    };
+
+    s.add(office);
+    office.engine.join(s.library);
+    joined.push_back(&office);
+    sync_at(office);
+    s.link.all();
+    const auto pick = [&] { return joined[static_cast<std::size_t>(edits.below(static_cast<int>(joined.size())))]; };
+    const int server_at = edits.below(30);
+    for (int step = 0; step < options.steps; ++step) {
+        if (step == server_at) {
+            join_server();
+        }
+        int event = edits.below(k_edit_weight + k_sync_weight + k_pass_weight + k_let_go_weight + k_idle_weight);
+        if ((event -= k_edit_weight) < 0) {
+            auto& c = *editors[static_cast<std::size_t>(edits.below(static_cast<int>(editors.size())))];
+            edits.edit(c.db, c.media);
+        } else if ((event -= k_sync_weight) < 0) {
+            sync_at(*pick());
+        } else if ((event -= k_pass_weight) < 0) {
+            auto* from = pick();
+            auto* to = pick();
+            if (from != to) {
+                s.link.pass(*from, *to);
+            }
+        } else if ((event -= k_let_go_weight) < 0) {
+            let_go(*pick());
+        }
+    }
+    for (auto* c : joined) {
+        archive.harvest(c->store);
+    }
+    archive.mark_mid_history();
+    run.counts.mid_snapshots = static_cast<int>(archive.mid_history().size());
+    if (server_at >= options.steps) {
+        join_server();
+    }
+
+    // Settle: every computer syncs, and what they sent reaches the others,
+    // until a whole round moves nothing.
+    s.link.all();
+    bool settled = false;
+    for (int round = 0; round < 8 && !settled; ++round) {
+        settled = true;
+        for (auto* c : joined) {
+            const auto result = sync_at(*c);
+            run.counts.settling_files += result.changes_sent > 0 ? 1 : 0;
+            settled = settled && result.changes_sent == 0 && result.files_applied == 0;
+        }
+        s.link.all();
+    }
+    if (!settled) {
+        run.findings.push_back({"settle", "-", "-", {}, "", {}, "still moving after 8 rounds"});
+    }
+    (void)s.church.engine.snapshot();
+    s.link.all();
+    for (auto* c : joined) {
+        archive.harvest(c->store);
+    }
+    run.counts.final_snapshot = archive.mark_final();
+    for (auto* c : joined) {
+        auto state = order::state_of(c->db);
+        const bool editor = c != &holding;
+        if (editor) {
+            state.forget(order::Aspect::Counter);  // its own edits decide it
+        }
+        const auto incomplete = order::incomplete_of(state, last[c->machine], archive);
+        run.actors.push_back({c->machine, editor ? order::ActorRole::Editor : order::ActorRole::Server,
+                              std::move(state), incomplete, std::nullopt});
+    }
+    run.counts.files = static_cast<int>(archive.files.size());
+    run.counts.bible_pairs = order::bible_pairs(archive);
+    run.counts.split_fields = order::split_fields(archive);
+    return s.library;
+}
+
+/// One seed of the arrival-order test: its history, then the holders.
+order::SeedRun run_order_seed(unsigned seed, const OrderOptions& options)
+{
+    order::SeedRun run;
+    run.seed = seed;
+    QElapsedTimer timer;
+    timer.start();
+    try {
+        order::Script server;
+        const auto library = order_history(seed, options, run, server);
+        order::replay(run, library, options.holders, server);
+    } catch (const std::exception& ex) {
+        run.findings.push_back(order::threw(ex.what()));
+    } catch (...) {
+        // A REQUIRE that failed, said by Catch2 already: the sweep goes on.
+        run.findings.push_back(order::threw("a check failed"));
+    }
+    run.seconds = static_cast<double>(timer.elapsed()) / 1000;
+    return run;
+}
+
+/// The change files of ``run``, by name.
+std::vector<order::FileName> file_names(const order::SeedRun& run)
+{
+    std::vector<order::FileName> out;
+    for (const auto& [name, file] : run.archive.files) {
+        out.push_back(name);
+    }
+    return out;
+}
+
+}  // namespace
+
+// SEVENTHSLIDE_SEEDS seeds (default 50) from SEVENTHSLIDE_SEED (default 1),
+// each a history of SEVENTHSLIDE_ORDER_STEPS steps (default 150). Each red
+// seed is printed, with its findings and the command that runs it again;
+// SEVENTHSLIDE_ORDER_DETAIL=1 adds each finding's example, its trace and the
+// scripts that disagree; SEVENTHSLIDE_ORDER_REPORT=<file> writes a JSON line
+// for each red seed; SEVENTHSLIDE_ORDER_SHRINK=1 runs a red seed again on
+// shorter histories and says the shortest that finds the same. Red on main:
+// the engine's work is to make it green (docs/BUILDING.md).
+TEST_CASE("The same change files, in any order, batching or snapshot, give every computer one library", "[.order]")
+{
+    using seventhslide::test::env_number;
+    const auto from = static_cast<unsigned>(env_number("SEVENTHSLIDE_SEED", 1));
+    const auto seeds = static_cast<unsigned>(env_number("SEVENTHSLIDE_SEEDS", 50));
+    OrderOptions options;
+    options.steps = env_number("SEVENTHSLIDE_ORDER_STEPS", 150);
+    REQUIRE(seeds > 0);
+    REQUIRE(options.steps > 0);
+    const bool detail = env_number("SEVENTHSLIDE_ORDER_DETAIL", 0) != 0;
+    const bool shrink = env_number("SEVENTHSLIDE_ORDER_SHRINK", 0) != 0;
+    const char* report = std::getenv("SEVENTHSLIDE_ORDER_REPORT");
+    std::ofstream lines;
+    if (report != nullptr) {
+        lines.open(report);
+        REQUIRE(lines);
+    }
+    order::Summary summary;
+    for (unsigned seed = from; seed < from + seeds; ++seed) {
+        const auto run = run_order_seed(seed, options);
+        summary.add(run);
+        if (run.findings.empty()) {
+            continue;
+        }
+        std::cout << order::seed_report(run, detail) << std::flush;
+        if (lines.is_open()) {
+            lines << order::json_line(run) << "\n";
+        }
+        if (shrink) {
+            // A shorter history is the longer's first steps, settled.
+            const auto& first = run.findings.front();
+            auto shorter = options;
+            bool shrunk = false;
+            for (int runs = 0; runs < 15 && !shrunk && (shorter.steps = 10 * (runs + 1)) < options.steps; ++runs) {
+                const auto again = run_order_seed(seed, shorter);
+                shrunk = std::ranges::any_of(again.findings, [&](const order::Finding& f) {
+                    return f.kind == first.kind && f.aspect == first.aspect && f.table == first.table;
+                });
+            }
+            std::cout << "  " << first.kind << " " << first.aspect << " " << first.table
+                      << (shrunk ? " is found in " + std::to_string(shorter.steps) + " steps"
+                                 : " is found in no shorter history tried")
+                      << "\n";
+        }
+    }
+    std::cout << summary.text() << std::flush;
+    INFO(summary.text());
+    CHECK(summary.red() == 0);
+}
+
+// Of the first 20 seeds, run as here, none was red. 8 of them are red when a
+// change applied lets the last value to come win (sync_engine_merge.cpp's
+// "a later change to it is here already" left out): the 8 with a field last
+// set on two computers at once (order::split_fields), which is what that
+// guard decides. These two are of those 8, and have holders that catch up
+// onto files applied already. Both are checked, so a change to the history,
+// the scripts or the link that leaves a seed without one fails here; pick
+// the seeds again then, by the same sweep. Nothing such a history makes is
+// held, so held changes are left to [.order].
+TEST_CASE("Computers that delete nothing and change no list of words agree, whatever the order, and a seed run "
+          "twice gives the same",
+          "[sync]")
+{
+    OrderOptions options;
+    options.deletes = false;
+    options.word_lists = false;
+    options.steps = 60;
+    options.holders = 6;
+    for (const unsigned seed : {9U, 14U}) {
+        CAPTURE(seed);
+        const auto run = run_order_seed(seed, options);
+        CHECK(run.counts.split_fields > 0);
+        CHECK(run.counts.holder_catch_ups > 0);
+        std::string found;
+        for (const auto& f : run.findings) {
+            found += order::finding_text(f) + "\n";
+        }
+        CHECK(found == "");
+    }
+
+    // A seed of the whole test, shorter, run twice in this process: the same
+    // files, libraries and findings. It is red today (rows of services and
+    // their items), so the findings compared are some. The library's own
+    // uid is drawn anew for each library made (schema.cpp), the same on
+    // every computer of a run: it is the one difference there may be.
+    constexpr unsigned k_twice_seed = 7;
+    OrderOptions whole;
+    whole.steps = 30;
+    whole.holders = 6;
+    const auto run = run_order_seed(k_twice_seed, whole);
+    const auto again = run_order_seed(k_twice_seed, whole);
+    CHECK(file_names(again) == file_names(run));
+    REQUIRE(again.actors.size() == run.actors.size());
+    for (std::size_t i = 0; i < run.actors.size(); ++i) {
+        CAPTURE(run.actors[i].label);
+        CHECK(again.actors[i].label == run.actors[i].label);
+        std::string differs;
+        for (const auto& d : order::compare(run.actors[i].state, again.actors[i].state)) {
+            if (d.table != "library_meta" || d.key != seventhslide::db::k_library_uid_key) {
+                differs += std::string(order::aspect_name(d.aspect)) + " " + d.table + " " + d.key + "\n";
+            }
+        }
+        CHECK(differs == "");
+    }
+    CHECK(again.findings == run.findings);
 }
