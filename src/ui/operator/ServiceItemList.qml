@@ -120,7 +120,6 @@ ListView {
                     && (itemList.dragFromIndex === row.itemIndex
                         || (itemList.dragMoveCount > 1
                             && itemList.panel.itemSelection.contains(row.itemId)))
-                                               && itemList.dragActive
             readonly property bool uiSelected: itemList.panel.itemSelection.contains(row.itemId)
             readonly property bool isLinked: !!(row.alsoPlayIds && row.alsoPlayIds.length)
                     || !!(row.alsoPlayWith && row.alsoPlayWith.length)

@@ -64,11 +64,7 @@ Rectangle {
                                                 && root.selectedItemType === "freeform"))
     readonly property bool stacksActive: !!(root.show && root.show.stacks.all
                                             && root.show.stacks.all.length >= 2)
-    readonly property int selectionLinkableCount: {
-        const _ids = root.selectedItemIds
-        const _focus = root.selectedItemId
-        return root.selectionLinkableIds().length
-    }
+    readonly property int selectionLinkableCount: root.selectionLinkableIds().length
     /// A service item's stack is set from the toolbar; a program entry's is in
     /// its Item Settings, with when it plays.
     readonly property bool itemStacksShown: root.stacksActive && !root.scheduleShown
@@ -173,13 +169,11 @@ Rectangle {
     function selectedItemTitle() {
         if (!root.show || root.selectedItemId < 0)
             return qsTr("Section")
-        const model = root.show.rundown.items
-        for (let i = 0; i < model.rowCount(); ++i) {
-            if (root.serviceItemIdAtRow(i) === Number(root.selectedItemId))
-                return String(MultiSelect.modelValue(model, i, ServiceItemModel.TitleRole)
-                              || qsTr("Section"))
-        }
-        return qsTr("Section")
+        const row = root.rowOfItem(root.selectedItemId)
+        if (row < 0)
+            return qsTr("Section")
+        return String(MultiSelect.modelValue(root.show.rundown.items, row, ServiceItemModel.TitleRole)
+                      || qsTr("Section"))
     }
 
     function submitDividerDialog() {
@@ -216,26 +210,25 @@ Rectangle {
         return name ? qsTr("Type default (%1)").arg(name) : qsTr("Type default")
     }
 
+    /// The rundown row of service item ``itemId``; -1 when it has none.
+    function rowOfItem(itemId) {
+        return root.itemSelection.rowOfKey(Number(itemId))
+    }
+
     function itemTypeForId(itemId) {
-        const model = itemList.model
-        if (!model)
+        if (!itemList.model)
             return ""
-        for (let r = 0; r < model.rowCount(); ++r) {
-            if (root.serviceItemIdAtRow(r) === Number(itemId))
-                return root.serviceItemTypeAtRow(r)
-        }
-        return ""
+        const row = root.rowOfItem(itemId)
+        return row >= 0 ? root.serviceItemTypeAtRow(row) : ""
     }
 
     function stackIdForItemId(itemId) {
-        const model = itemList.model
-        if (!model)
+        if (!itemList.model)
             return ""
-        for (let r = 0; r < model.rowCount(); ++r) {
-            if (root.serviceItemIdAtRow(r) === Number(itemId))
-                return String(MultiSelect.modelValue(itemList.model, r, ServiceItemModel.StackIdRole) || "")
-        }
-        return ""
+        const row = root.rowOfItem(itemId)
+        return row >= 0
+                ? String(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.StackIdRole) || "")
+                : ""
     }
 
     function selectionIds() {
@@ -975,8 +968,9 @@ Rectangle {
         show: root.show
         anchorItem: root.stackMenuAnchor
         alignRight: true
-        mixed: root.selectionStackPin().mixed
-        chosenId: root.selectionStackPin().pin
+        readonly property var selectionPin: root.selectionStackPin()
+        mixed: stackMenu.selectionPin.mixed
+        chosenId: stackMenu.selectionPin.pin
         defaultLabel: root.selectionTypeDefaultLabel()
         onPicked: function (stackId) { root.applyStackToMenuIds(stackId) }
     }

@@ -25,17 +25,29 @@ QtObject {
     /// ``SongListModel.SongIdRole``). Required, so a list cannot forget it; a
     /// list that overrides keyOf() sets it to -1.
     required property int keyRole
+    /// The roles a row's key is read from: a change to others leaves the
+    /// keys as they were. Empty when any change may change a key (a list
+    /// whose keyOf() reads what it likes).
+    property var keyRoles: sel.keyRole >= 0 ? [sel.keyRole] : []
     /// Keep keys in row order rather than in the order they were picked.
     property bool rowOrder: false
     /// The view a marquee is drawn in (its content coordinates).
     property Flickable view: null
-    /// For a tiled view: the item whose children are the tiles. Each tile
-    /// has an ``index`` (its row). Null for a ListView, whose rows are found
-    /// by position.
-    property Item tiles: null
+    /// For a GridView of tiles: its columns, and a tile's size in its cell
+    /// (the rest of the cell is the gap between tiles). 0 columns for a
+    /// ListView, whose rows are found by position.
+    property int tileColumns: 0
+    property real tileWidth: 0
+    property real tileHeight: 0
 
-    /// The selected keys.
+    /// The selected keys, as an array and as a set (``contains``). The set is
+    /// assigned first, so what wakes on ``keys`` finds it current.
     property var keys: []
+    property var keyIndex: new Set()
+    /// Each key's row and the model they were read from, made when first
+    /// asked for once the rows changed (a JS object, changed in place: a
+    /// lookup inside a binding writes no property).
+    readonly property var rowCache: ({ rows: null, model: null })
     /// The row last picked: what a one-row action acts on. Always one of
     /// ``keys``; null exactly when nothing is selected.
     property var current: null
@@ -60,6 +72,55 @@ QtObject {
         return sel.model ? sel.model.rowCount() : 0
     }
 
+    /// The rows changed: each key's row is read again when next asked for.
+    function rowsChanged() {
+        sel.rowCache.rows = null
+    }
+    onModelChanged: sel.rowsChanged()
+    onKeyRolesChanged: sel.rowsChanged()
+
+    property Connections rowsWatch: Connections {
+        // A list model's changes; a JS array is a new array, a new model.
+        target: sel.model && typeof sel.model.rowCount === "function" ? sel.model : null
+        function onModelReset() { sel.rowsChanged() }
+        function onRowsInserted() { sel.rowsChanged() }
+        function onRowsRemoved() { sel.rowsChanged() }
+        function onRowsMoved() { sel.rowsChanged() }
+        function onLayoutChanged() { sel.rowsChanged() }
+        function onDataChanged(topLeft, bottomRight, roles) {
+            const keyed = sel.keyRoles
+            if (!keyed.length || !roles || !roles.length) {
+                sel.rowsChanged()
+                return
+            }
+            for (let i = 0; i < roles.length; ++i) {
+                if (keyed.indexOf(roles[i]) >= 0) {
+                    sel.rowsChanged()
+                    return
+                }
+            }
+        }
+    }
+
+    /// Each key's row (the first row with that key), read once per change
+    /// of the rows. A new model is read afresh even before onModelChanged
+    /// has run (a binding can ask first).
+    function rowsByKey() {
+        let rows = sel.rowCache.rows
+        if (rows && sel.rowCache.model === sel.model)
+            return rows
+        rows = new Map()
+        const n = sel.rowCount()
+        for (let r = 0; r < n; ++r) {
+            const k = sel.keyOf(r)
+            if (k !== null && k !== undefined && !rows.has(k))
+                rows.set(k, r)
+        }
+        sel.rowCache.rows = rows
+        sel.rowCache.model = sel.model
+        return rows
+    }
+
     /// The key of row ``row``, or null when that row cannot be selected.
     function keyOf(row) {
         if (!sel.model || row < 0 || row >= sel.model.rowCount())
@@ -70,23 +131,37 @@ QtObject {
         return k
     }
 
-    /// The rows a marquee box (content coordinates of ``view``) covers.
+    /// The rows a marquee box (content coordinates of ``view``) covers. In a
+    /// grid, the tiles it touches, the gaps between them aside, worked out
+    /// from the cells: what is scrolled away has no tile to look at.
     function rowsInBox(x1, y1, x2, y2) {
-        if (!sel.tiles)
+        if (sel.tileColumns <= 0 || !sel.view)
             return MultiSelect.listIndexRangeInContent(sel.view, x1, y1, x2, y2)
         const rows = []
-        const x = Math.min(x1, x2)
-        const y = Math.min(y1, y2)
+        const n = sel.rowCount()
+        const cols = sel.tileColumns
+        const cw = sel.view.cellWidth
+        const ch = sel.view.cellHeight
+        if (n <= 0 || cw <= 0 || ch <= 0)
+            return rows
+        const x = Math.min(x1, x2) - sel.view.originX
+        const y = Math.min(y1, y2) - sel.view.originY
         const w = Math.abs(x2 - x1)
         const h = Math.abs(y2 - y1)
-        const kids = sel.tiles.children
-        for (let i = 0; i < kids.length; ++i) {
-            const tile = kids[i]
-            if (!tile || tile.index === undefined || !tile.visible)
-                continue
-            const tl = tile.mapToItem(sel.view.contentItem, 0, 0)
-            if (MultiSelect.rectsIntersect(x, y, w, h, tl.x, tl.y, tile.width, tile.height))
-                rows.push(tile.index)
+        const lines = Math.ceil(n / cols)
+        const firstLine = Math.max(0, Math.floor(y / ch))
+        const lastLine = Math.min(lines - 1, Math.floor((y + h) / ch))
+        const firstCol = Math.max(0, Math.floor(x / cw))
+        const lastCol = Math.min(cols - 1, Math.floor((x + w) / cw))
+        for (let line = firstLine; line <= lastLine; ++line) {
+            for (let col = firstCol; col <= lastCol; ++col) {
+                const row = line * cols + col
+                if (row >= n)
+                    break
+                if (MultiSelect.rectsIntersect(x, y, w, h, col * cw, line * ch,
+                                               sel.tileWidth, sel.tileHeight))
+                    rows.push(row)
+            }
         }
         return rows
     }
@@ -94,15 +169,12 @@ QtObject {
     function rowOfKey(key) {
         if (key === null || key === undefined)
             return -1
-        for (let r = 0; r < sel.rowCount(); ++r) {
-            if (sel.keyOf(r) === key)
-                return r
-        }
-        return -1
+        const row = sel.rowsByKey().get(key)
+        return row === undefined ? -1 : row
     }
 
     function contains(key) {
-        return key !== null && key !== undefined && sel.keys.indexOf(key) >= 0
+        return key !== null && key !== undefined && sel.keyIndex.has(key)
     }
 
     /// Select ``keys`` (duplicates and nulls dropped). ``current`` defaults
@@ -118,15 +190,16 @@ QtObject {
             }
         }
         if (sel.rowOrder) {
-            const rank = {}
-            for (let r = 0; r < sel.rowCount(); ++r)
-                rank[String(sel.keyOf(r))] = r
+            // Keys with no row last.
+            const rows = sel.rowsByKey()
+            const rank = k => rows.has(k) ? rows.get(k) : Infinity
             next.sort(function (a, b) {
-                const ra = rank[String(a)]
-                const rb = rank[String(b)]
-                return (ra === undefined ? Infinity : ra) - (rb === undefined ? Infinity : rb)
+                const ra = rank(a)
+                const rb = rank(b)
+                return ra === rb ? 0 : (ra < rb ? -1 : 1)
             })
         }
+        sel.keyIndex = seen
         sel.keys = next
         sel.current = (current !== undefined && current !== null && seen.has(current))
                 ? current : (next.length ? next[next.length - 1] : null)
