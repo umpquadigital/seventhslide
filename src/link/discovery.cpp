@@ -87,9 +87,10 @@ Discovery::Discovery(std::string fingerprint, quint16 link_port, Options options
 
 bool Discovery::start()
 {
-    const bool listening = socket_.bind(QHostAddress::AnyIPv4, options_.port,
-                                        QAbstractSocket::ShareAddress
-                                            | QAbstractSocket::ReuseAddressHint);
+    const auto mode = options_.port == 0
+                          ? QAbstractSocket::BindMode{QAbstractSocket::DontShareAddress}
+                          : QAbstractSocket::ShareAddress | QAbstractSocket::ReuseAddressHint;
+    const bool listening = socket_.bind(QHostAddress::AnyIPv4, options_.port, mode);
     if (!listening) {
         qCWarning(lc_discovery).noquote()
             << "Cannot hear other SeventhSlides on the network (UDP port" << options_.port

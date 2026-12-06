@@ -183,6 +183,26 @@ TEST_CASE("Two SeventhSlides on one network hear each other", "[discovery]")
     CHECK(heard_by_first.size() == before);
 }
 
+TEST_CASE("A discovery socket on any free port shares it with no other socket", "[discovery]")
+{
+    // A later socket bound with reuse cannot join it. Were it shared,
+    // another such socket could be given the same free port, and take
+    // every announcement sent there.
+    seventhslide::test::ensure_qt_application();
+    Discovery::Options options;
+    options.port = 0;
+    options.targets = {{QHostAddress::LocalHost, 9}};
+    Discovery here(std::string(64, '1'), 1111, options);
+    REQUIRE(here.start());
+    REQUIRE(here.port() != 0);
+
+    QUdpSocket other;
+    const bool joined = other.bind(QHostAddress::AnyIPv4, here.port(),
+                                   QAbstractSocket::ShareAddress | QAbstractSocket::ReuseAddressHint);
+    INFO(other.errorString().toStdString());
+    CHECK_FALSE(joined);
+}
+
 TEST_CASE("An announcement from beyond this place's networks is not heard", "[discovery]")
 {
     seventhslide::test::ensure_qt_application();
