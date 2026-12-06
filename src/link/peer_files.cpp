@@ -160,9 +160,17 @@ void Peer::check_next()
         if (lib == nullptr || st == state_.end() || !st->second.requested.contains(file.name())) {
             continue;
         }
+        // Of the list as it is now: the gate's copy goes with the file. Not
+        // checked by a list that cannot be read: nothing is recorded of it,
+        // and it is asked for again once the list can be read.
+        const auto read = members(*lib);
+        if (read.now() == nullptr) {
+            undecide(file.library);
+            got(file.library, file.name(), Got::NotHere);
+            continue;
+        }
         checking_ = {file.library, file.name()};
-        // Of the list as it is now: the gate's copy goes with the file.
-        auto list = members(*lib);
+        auto list = *read.now();
         run_off_thread(
             this, shared_.files,
             [file, list = std::move(list), store = lib->store, media = lib->media, free_space = shared_.free_space] {
@@ -235,13 +243,23 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
         return;
     }
     auto& st = it->second;
+    // Nor kept or refused by a list that cannot be read now: nothing is
+    // recorded, and it is asked for again once it can (``check_next``).
+    const auto read = members(*lib);
+    if (read.now() == nullptr) {
+        undecide(file.library);
+        got(file.library, name, Got::NotHere);
+        check_next();
+        return;
+    }
+    const auto& list = *read.now();
     // Refused for now by the list it was checked against: when the list says
     // more by now (an entry came, through any connection), it is asked for
     // again rather than waiting for the next.
-    bool ask_again = checked.not_yet && list_said(members(*lib)) != checked.by;
+    bool ask_again = checked.not_yet && list_said(list) != checked.by;
     if (checked.refused.empty() && !file.snapshot) {
         try {
-            gate(*lib).admit_change_file(file.machine, file.number);
+            gate_of(*lib, read).admit_change_file(file.machine, file.number);
         } catch (const sync::NotYet& ex) {
             checked.refused = ex.what();
             checked.not_yet = true;
@@ -289,7 +307,7 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
         emit refused(QString::fromStdString(checked.refused));
         // Checked against a list that let others write than this one: a
         // snapshot is asked for again.
-        if (!file.snapshot || lets_in(members(*lib)) == checked.let_in) {
+        if (!file.snapshot || lets_in(list) == checked.let_in) {
             refuse(file.library, name);
         }
     }

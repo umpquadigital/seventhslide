@@ -152,7 +152,9 @@ public:
     explicit LogReader(std::string library) : library_(std::move(library)) {}
 
     /// The entries in ``store`` not read before, of this library. One that
-    /// cannot be read is let be, and not read again.
+    /// is not a whole entry is let be, and not read again; one that cannot
+    /// be read now, or a folder that cannot be listed, is read at the next
+    /// call. Throws nothing for a store that cannot be read.
     [[nodiscard]] std::vector<LogEntry> read_new(SyncStore& store);
 
 private:

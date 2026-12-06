@@ -228,21 +228,32 @@ LogEntry LogBook::write(LogEntry entry)
 std::vector<LogEntry> LogReader::read_new(SyncStore& store)
 {
     std::vector<LogEntry> out;
-    for (const auto& machine : store.machines(Numbered::Log)) {
-        for (const auto n : store.sequences(Numbered::Log, machine)) {
-            if (!read_.insert({machine, n}).second) {
-                continue;
-            }
-            try {
-                auto read = read_log_entry(store.read(Numbered::Log, machine, n));
-                if (read.library == library_ && read.entry.machine == machine && read.entry.sequence == n) {
-                    out.push_back(std::move(read.entry));
+    try {
+        for (const auto& machine : store.machines(Numbered::Log)) {
+            for (const auto n : store.sequences(Numbered::Log, machine)) {
+                if (!read_.insert({machine, n}).second) {
+                    continue;
                 }
-            } catch (const std::exception&) {
-                // let be: the gate let in only whole entries, so this one was
-                // damaged here
+                std::string text;
+                try {
+                    text = store.read(Numbered::Log, machine, n);
+                } catch (const StoreUnreadable&) {
+                    read_.erase({machine, n});  // read at the next look
+                    continue;
+                }
+                try {
+                    auto read = read_log_entry(text);
+                    if (read.library == library_ && read.entry.machine == machine && read.entry.sequence == n) {
+                        out.push_back(std::move(read.entry));
+                    }
+                } catch (const std::exception&) {
+                    // let be: the gate let in only whole entries, so this one was
+                    // damaged here
+                }
             }
         }
+    } catch (const StoreUnreadable&) {
+        // The rest at the next look, once the folder can be listed.
     }
     std::ranges::sort(out, log_before);
     return out;

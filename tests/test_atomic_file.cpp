@@ -109,6 +109,25 @@ TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[uti
     CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
 }
 
+TEST_CASE("read_file reads a file, and nothing of a folder or of what is not there", "[util][atomic_file]")
+{
+    TempDir dir;
+    const auto file = dir.path / "entry.json";
+    std::ofstream(file, std::ios::binary) << "{}";
+    CHECK(seventhslide::util::read_file(file) == std::optional<std::string>("{}"));
+    CHECK_FALSE(seventhslide::util::read_file(dir.path / "none.json").has_value());
+    // A folder where a file is looked for, as in a store damaged from outside.
+    const auto folder = dir.path / "0000000001.json";
+    fs::create_directories(folder);
+    CHECK_FALSE(seventhslide::util::read_file(folder).has_value());
+#if !defined(_WIN32)
+    // Nor a pipe, which nothing writes to: not waited on.
+    const auto pipe = dir.path / "0000000002.json";
+    REQUIRE(::mkfifo(pipe.c_str(), 0600) == 0);
+    CHECK_FALSE(seventhslide::util::read_file(pipe).has_value());
+#endif
+}
+
 TEST_CASE("write_file_atomically leaves another writer's temp file alone", "[util][atomic_file]")
 {
     TempDir dir;

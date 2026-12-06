@@ -14,6 +14,7 @@
 #include <seventhslide/sync/sync_store.hpp>
 
 #include "link_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -527,3 +528,41 @@ TEST_CASE("The shared log moves while syncing is paused, and nothing else does",
     CHECK(laptop.refused.empty());
     CHECK(church.refused.empty());
 }
+
+#if !defined(_WIN32)
+TEST_CASE("The shared log is read again where it could not be: an entry that will not read, a folder that will "
+          "not list",
+          "[sync][log]")
+{
+    Library lib;
+    const auto laptop = who("laptop");
+    lib.admit(laptop);
+    lib.store.write(Numbered::Log, "laptop", 1, entry_text(laptop, 1));
+    const auto file = lib.dir.path / "sync" / "log" / "laptop" / "0000000001.json";
+    REQUIRE(std::filesystem::exists(file));
+    LogReader reader(k_library);
+    {
+        seventhslide::test::UnreadableFile unreadable(file);
+        if (!unreadable.unreadable()) {
+            SKIP("Permissions do not stop this user from reading a file");
+        }
+        CHECK(reader.read_new(lib.store).empty());
+    }
+    // Not let be as damaged: read once it can be.
+    const auto first = reader.read_new(lib.store);
+    REQUIRE(first.size() == 1);
+    CHECK(first.front().sequence == 1);
+
+    lib.store.write(Numbered::Log, "laptop", 2, entry_text(laptop, 2));
+    {
+        seventhslide::test::UnlistableFolder unlistable(lib.dir.path / "sync" / "log");
+        REQUIRE(unlistable.unlistable());
+        std::vector<LogEntry> got;
+        CHECK_NOTHROW(got = reader.read_new(lib.store));
+        CHECK(got.empty());
+    }
+    const auto later = reader.read_new(lib.store);
+    REQUIRE(later.size() == 1);
+    CHECK(later.front().sequence == 2);
+}
+#endif

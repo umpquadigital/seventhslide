@@ -7,7 +7,11 @@
 
 #include <windows.h>
 #else
-#include <fstream>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <cerrno>
 #endif
 
 namespace seventhslide::util {
@@ -16,6 +20,14 @@ namespace seventhslide::util {
 
 std::optional<std::string> read_file(const std::filesystem::path& path)
 {
+    // Not tried again for what is not a file: a folder refuses to open as
+    // one, as a file held a moment does, and would hold up every read of it
+    // for as long as the tries take.
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES
+        && (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_DEVICE)) != 0) {
+        return std::nullopt;
+    }
     // Open sharing everything, so this read refuses no writer that replaces
     // or removes the file meanwhile; and try again while another program
     // holds the file in a way that refuses reading (a virus scanner, a move
@@ -29,8 +41,9 @@ std::optional<std::string> read_file(const std::filesystem::path& path)
         return std::nullopt;
     }
     std::optional<std::string> out;
+    // Only a file on a disk: a pipe or a device opens too.
     LARGE_INTEGER size{};
-    if (GetFileSizeEx(file, &size) != 0 && size.QuadPart >= 0) {
+    if (GetFileType(file) == FILE_TYPE_DISK && GetFileSizeEx(file, &size) != 0 && size.QuadPart >= 0) {
         std::string bytes(static_cast<std::size_t>(size.QuadPart), '\0');
         char* at = bytes.data();
         auto left = bytes.size();
@@ -54,18 +67,34 @@ std::optional<std::string> read_file(const std::filesystem::path& path)
 
 std::optional<std::string> read_file(const std::filesystem::path& path)
 {
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in) {
+    // Not held up by what is not a file: a pipe opens at once, and is let be.
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) {
         return std::nullopt;
     }
-    const auto size = static_cast<std::streamoff>(in.tellg());
-    if (size < 0 || !in.seekg(0)) {
-        return std::nullopt;
+    std::optional<std::string> out;
+    // Only a file: a folder or a pipe opens too, and says no size worth
+    // reading.
+    struct stat st {};
+    if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size >= 0) {
+        std::string bytes(static_cast<std::size_t>(st.st_size), '\0');
+        std::size_t got = 0;
+        bool ok = true;
+        while (ok && got < bytes.size()) {
+            const auto n = ::read(fd, bytes.data() + got, bytes.size() - got);
+            if (n > 0) {
+                got += static_cast<std::size_t>(n);
+            } else if (n < 0 && errno == EINTR) {
+                continue;
+            } else {
+                ok = false;  // an error, or the file shorter than it said
+            }
+        }
+        if (ok) {
+            out = std::move(bytes);
+        }
     }
-    std::string out(static_cast<std::size_t>(size), '\0');
-    if (!in.read(out.data(), size)) {
-        return std::nullopt;
-    }
+    ::close(fd);
     return out;
 }
 

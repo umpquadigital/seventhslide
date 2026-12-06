@@ -133,8 +133,10 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -438,31 +440,115 @@ struct SignedInvite {
 [[nodiscard]] std::optional<SignedInvite> proved_invite(std::string_view entry, std::string_view library,
                                                         const crypto::PublicKey& computer);
 
-/// Every entry in ``store``, resolved. Cheap to ask again: an entry is
-/// read and checked once, and the list resolved again only when entries
-/// came or went (``SyncStore::member_cache``); nothing need keep it.
+/// A library's member list as a store has it now, or why it cannot be read
+/// now (a folder that will not list, an entry that will not read): never an
+/// empty list in place of one that cannot be read. Cheap to ask again: an
+/// entry is read and checked once, and the list resolved again only when
+/// entries came or went (``SyncStore::member_cache``); nothing need keep it.
+///
+/// While it cannot be read, nothing is decided anew by it, and every caller
+/// goes by one of these, stated here once:
+/// - **Decide** (let files go, a role or holds-only setting, take a library
+///   back from a computer, write to the list, leave, refresh, a mark kept on
+///   disk): only by ``now()``; while that is none, it is not done now, what
+///   was decided stands, and the next read that can be made decides.
+/// - **Let in** (a file at the gate, a library shared anew, a join, an
+///   introduction): not yet, asked again once the list can be read.
+/// - **Show and reach** (names, the Sync page, status, whom to dial):
+///   ``known()``, with ``unreadable()`` shown beside it.
+/// - **Anything left?** (is something coming, lacking, joining): no, for that
+///   library; its problem says why it is not in step.
+/// A library's own thread syncs nothing while its list cannot be read
+/// (``link::LibrarySync``), and tries again.
+class MemberList {
+public:
+    /// The list as one read of the store found it (``now``).
+    class Read;
+
+    /// The list as read now; none while it cannot be read. What decides
+    /// anything goes by this alone, and what decides by the entries takes it
+    /// (``own_invite``, ``moved_from``, ``joined_here``, ``came_in_here``).
+    [[nodiscard]] const Read* now() const noexcept;
+    /// The list read now, else the last read whole through the same store,
+    /// else an empty list, not founded: for showing, naming and reaching.
+    [[nodiscard]] const Members& known() const noexcept;
+    /// The numbers of the entries ``known()`` was resolved from, by
+    /// computer, lowest first: every entry listed, counted or not.
+    [[nodiscard]] const std::map<std::string, std::vector<std::int64_t>>& entries() const noexcept;
+    /// Why it cannot be read now, in words for people naming the folder or
+    /// file; empty when it can.
+    [[nodiscard]] const std::string& unreadable() const noexcept { return why_; }
+
+private:
+    friend MemberList member_list(SyncStore& store, std::string_view library);
+    std::shared_ptr<const Read> read_;
+    bool now_ = false;
+    std::string why_;
+};
+
+namespace detail {
+/// An entry read and checked for shape (member_list.cpp's own).
+struct MemberEntry;
+}  // namespace detail
+
+/// The list one read of a store found whole, and the entries it was resolved
+/// from. Only ``MemberList::now`` gives one: what decides by it cannot go by
+/// a list read before.
+class MemberList::Read : public Members {
+private:
+    friend class MemberList;
+    friend MemberList member_list(SyncStore& store, std::string_view library);
+    friend std::optional<SignedInvite> own_invite(const Read& list, std::string_view machine);
+    friend std::optional<std::string> moved_from(const Read& list, std::string_view machine);
+    friend bool wrote_one_of(const Read& list, std::string_view machine,
+                             std::initializer_list<std::string_view> kinds);
+    Read() = default;
+
+    /// Every entry listed, by computer and number, lowest first.
+    std::vector<std::pair<std::string, std::int64_t>> names_;
+    std::map<std::string, std::vector<std::int64_t>> entries_;
+    /// Those parsed, by computer, in the order of their numbers: the ones
+    /// refused as they were read (another library's, a newer format's) are
+    /// not among them.
+    std::map<std::string, std::vector<std::shared_ptr<const detail::MemberEntry>>> parsed_;
+};
+
+/// The member list of ``library`` in ``store``, or why it cannot be read
+/// now. Never throws ``StoreUnreadable``: that is the answer it gives. Any
+/// other exception is a fault here, and goes on.
+[[nodiscard]] MemberList member_list(SyncStore& store, std::string_view library);
+/// The list now: ``member_list``'s ``now()``. Throws ``StoreUnreadable``
+/// while it cannot be read: for work that reports what it could not do
+/// (writing to the list, on the library's own thread).
 [[nodiscard]] Members read_members(SyncStore& store, std::string_view library);
 
-/// The invite computer ``machine`` joined ``library`` by, from its own join
-/// entry in ``store``: what to reach the library through (the members it
-/// names, the computer that made it) until the library's own list has come. None when
-/// ``machine`` has written no join entry there.
-[[nodiscard]] std::optional<SignedInvite> own_invite(SyncStore& store, std::string_view library,
-                                                     std::string_view machine);
-/// The machine id computer ``machine`` moved from in ``library``
-/// (``MemberLog::move``), by its own entry in ``store``, counted or not; none
-/// when it wrote none.
-[[nodiscard]] std::optional<std::string> moved_from(SyncStore& store, std::string_view library,
-                                                    std::string_view machine);
-/// Whether computer ``machine`` joined ``library`` rather than founding it: it
-/// wrote a join entry in ``store``, or moved to it from another id (where it
-/// had founded or joined it), whether or not that counts by today's rules
-/// (an invite from before invites had to prove themselves does not).
-[[nodiscard]] bool joined_here(SyncStore& store, std::string_view library, std::string_view machine);
-/// Whether computer ``machine`` founded ``library``, joined it or moved to it
-/// in ``store``: its own entry doing so is there, counted or not. A copy of
-/// the library from before then is no place for it to write.
-[[nodiscard]] bool came_in_here(SyncStore& store, std::string_view library, std::string_view machine);
+/// The invite computer ``machine`` joined the library by, from its own join
+/// entry among those ``list`` was read from: what to reach the library through
+/// (the members it names, the computer that made it) until the library's own
+/// list has come. None when ``machine`` wrote no join entry there. Reads no
+/// file.
+[[nodiscard]] std::optional<SignedInvite> own_invite(const MemberList::Read& list, std::string_view machine);
+/// The machine id computer ``machine`` moved from (``MemberLog::move``), by
+/// its own entry among those ``list`` was read from, counted or not; none
+/// when it wrote none. Reads no file.
+[[nodiscard]] std::optional<std::string> moved_from(const MemberList::Read& list, std::string_view machine);
+/// Whether computer ``machine`` wrote an entry of one of ``kinds`` among
+/// those ``list`` was read from, counted or not. Reads no file.
+[[nodiscard]] bool wrote_one_of(const MemberList::Read& list, std::string_view machine,
+                                std::initializer_list<std::string_view> kinds);
+/// Whether computer ``machine`` joined the library rather than founding it:
+/// it wrote a join entry, or moved to it from another id (where it had
+/// founded or joined it), whether or not that counts by today's rules (an
+/// invite from before invites had to prove themselves does not).
+[[nodiscard]] bool joined_here(const MemberList::Read& list, std::string_view machine);
+/// Whether computer ``machine`` made the library here rather than joined it
+/// (``joined_here``); none while ``list`` cannot be read now, when it is not
+/// known.
+[[nodiscard]] std::optional<bool> made_here(const MemberList& list, std::string_view machine);
+/// Whether computer ``machine`` founded the library, joined it or moved to it
+/// here: its own entry doing so is there, counted or not. A copy of the
+/// library from before then is no place for it to write.
+[[nodiscard]] bool came_in_here(const MemberList::Read& list, std::string_view machine);
 /// Whether ``invite`` has run out, by this computer's clock.
 [[nodiscard]] bool invite_expired(const Invite& invite);
 [[nodiscard]] bool invite_expired(const InviteMade& invite);

@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <chrono>
 #include <charconv>
-#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <system_error>
@@ -107,17 +106,58 @@ std::filesystem::path going(std::filesystem::path part)
     return part;
 }
 
-/// The folders in ``folder``, by name.
+/// ``folder`` could not be read: ``ec`` says why.
+[[noreturn]] void unreadable(const std::filesystem::path& folder, const std::error_code& ec)
+{
+    throw StoreUnreadable("A sync folder could not be read: " + folder.string() + " (" + ec.message() + ")");
+}
+
+/// Whether ``ec`` says what was looked for is not there: then there is
+/// nothing of it to list.
+bool not_there(const std::error_code& ec)
+{
+    return ec == std::errc::no_such_file_or_directory;
+}
+
+/// Call ``each`` for every entry in ``folder``; none when it is not there.
+/// Throws ``StoreUnreadable`` when it cannot be listed, whole.
+template <class Each>
+void list_folder(const std::filesystem::path& folder, Each&& each)
+{
+    std::error_code ec;
+    auto it = std::filesystem::directory_iterator(folder, ec);
+    if (ec) {
+        if (not_there(ec)) {
+            return;
+        }
+        unreadable(folder, ec);
+    }
+    for (; it != std::filesystem::directory_iterator(); it.increment(ec)) {
+        if (ec) {
+            break;
+        }
+        each(*it);
+    }
+    if (ec) {
+        unreadable(folder, ec);
+    }
+}
+
+/// The folders in ``folder``, by name. An entry gone as it is looked at, or a
+/// link to nothing, is not one.
 std::vector<std::string> folders_in(const std::filesystem::path& folder)
 {
     std::vector<std::string> out;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+    list_folder(folder, [&](const std::filesystem::directory_entry& entry) {
         std::error_code dir_ec;
-        if (entry.is_directory(dir_ec)) {
+        const bool is_folder = entry.is_directory(dir_ec);
+        if (dir_ec && !not_there(dir_ec) && dir_ec != std::errc::not_a_directory) {
+            unreadable(entry.path(), dir_ec);
+        }
+        if (is_folder) {
             out.push_back(entry.path().filename().string());
         }
-    }
+    });
     std::ranges::sort(out);
     return out;
 }
@@ -126,12 +166,11 @@ std::vector<std::string> folders_in(const std::filesystem::path& folder)
 std::vector<std::int64_t> numbers_in(const std::filesystem::path& folder)
 {
     std::vector<std::int64_t> out;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+    list_folder(folder, [&](const std::filesystem::directory_entry& entry) {
         if (const auto n = number_of(entry.path())) {
             out.push_back(*n);
         }
-    }
+    });
     std::ranges::sort(out);
     return out;
 }
@@ -140,7 +179,7 @@ std::string read_file(const std::filesystem::path& path, const std::string& what
 {
     auto contents = util::read_file(path);
     if (!contents) {
-        throw std::runtime_error(what + " could not be read: " + path.string());
+        throw StoreUnreadable(what + " could not be read: " + path.string());
     }
     return std::move(*contents);
 }
@@ -237,9 +276,31 @@ void FolderStore::write(Numbered kind, std::string_view machine, std::int64_t se
 std::int64_t FolderStore::dropped_through(std::string_view machine)
 {
     check_machine(machine);
-    std::ifstream in(folder(Numbered::Changes) / std::string(machine) / "dropped");
+    // Written only here, whole (``drop_changes_through``): one that cannot be
+    // read, or does not say a number, was damaged from outside. It throws
+    // rather than read as 0, at a cost: every listing of this library's files
+    // fails until it is mended (each ``have`` closes its connection, and its
+    // sync stops, saying why). As 0 it would let files let go of come back,
+    // and sign a removed computer's ``files_kept`` from the wrong base
+    // (``MemberLog::files_here``).
+    const auto file = folder(Numbered::Changes) / std::string(machine) / "dropped";
+    std::error_code ec;
+    if (const auto status = std::filesystem::status(file, ec); status.type() == std::filesystem::file_type::not_found) {
+        return 0;
+    }
+    const auto text = util::read_file(file);
     std::int64_t n = 0;
-    return (in >> n) && n > 0 ? n : 0;
+    if (!text) {
+        throw StoreUnreadable("How far a sync folder's change files were let go of could not be read: "
+                              + file.string());
+    }
+    const auto end = text->data() + text->size();
+    const auto [at, parse_ec] = std::from_chars(text->data(), end, n);
+    const bool rest_blank = std::string_view(at, end).find_first_not_of(" \t\r\n") == std::string_view::npos;
+    if (parse_ec != std::errc{} || n < 0 || !rest_blank) {
+        throw StoreUnreadable("How far a sync folder's change files were let go of is not a number: " + file.string());
+    }
+    return n;
 }
 
 void FolderStore::drop_changes_through(std::string_view machine, std::int64_t sequence)
@@ -328,20 +389,23 @@ std::filesystem::path FolderStore::part(std::string_view sha256) const
 std::vector<PartFile> FolderStore::parts()
 {
     std::vector<PartFile> out;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(parts_dir(), ec)) {
+    list_folder(parts_dir(), [&](const std::filesystem::directory_entry& entry) {
         auto name = entry.path().stem().string();
         if (entry.path().extension() != ".json" || !is_part_name(name)) {
-            continue;
+            return;
         }
         std::error_code size_ec;
         std::error_code time_ec;
         const auto size = entry.file_size(size_ec);
         const auto touched = entry.last_write_time(time_ec);
-        if (!size_ec && !time_ec) {
-            out.push_back({std::move(name), static_cast<std::int64_t>(size), touched});
+        if (not_there(size_ec) || not_there(time_ec)) {
+            return;  // let go of as it was looked at
         }
-    }
+        if (size_ec || time_ec) {
+            unreadable(entry.path(), size_ec ? size_ec : time_ec);
+        }
+        out.push_back({std::move(name), static_cast<std::int64_t>(size), touched});
+    });
     std::ranges::sort(out, {}, &PartFile::sha256);
     return out;
 }
@@ -438,12 +502,11 @@ void FolderStore::set_aside_part(std::string_view sha256)
 std::vector<std::string> FolderStore::admin_keys()
 {
     std::vector<std::string> out;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(admin_keys_dir(), ec)) {
+    list_folder(admin_keys_dir(), [&](const std::filesystem::directory_entry& entry) {
         if (entry.path().extension() == ".json" && is_fingerprint(entry.path().stem().string())) {
             out.push_back(entry.path().stem().string());
         }
-    }
+    });
     std::ranges::sort(out);
     return out;
 }

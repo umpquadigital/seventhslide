@@ -353,10 +353,14 @@ std::vector<Joining> Reach::joining_through(const crypto::PublicKey& key) const
 {
     std::vector<Joining> out;
     for (const auto& lib : link_.libraries()) {
-        if (sync::read_members(*lib.store, lib.uid).founded()) {
+        // Joined through nobody while its list cannot be read now
+        // (``sync::MemberList``).
+        const auto read = sync::member_list(*lib.store, lib.uid);
+        const auto* now = read.now();
+        if (now == nullptr || now->founded()) {
             continue;
         }
-        const auto invite = sync::own_invite(*lib.store, lib.uid, lib.machine);
+        const auto invite = sync::own_invite(*now, lib.machine);
         if (!invite || sync::invite_expired(invite->invite)) {
             continue;
         }
@@ -437,8 +441,10 @@ void Reach::reach_expected()
         if (lib == link_.libraries().end()) {
             return false;
         }
-        const auto list = sync::read_members(*lib->store, lib->uid);
-        return list.invites_used.contains(e.invite) || list.invites_withdrawn.contains(e.invite);
+        // Forgotten only by a list read now.
+        const auto read = sync::member_list(*lib->store, lib->uid);
+        const auto* list = read.now();
+        return list != nullptr && (list->invites_used.contains(e.invite) || list->invites_withdrawn.contains(e.invite));
     };
     if (std::erase_if(expected_, over) > 0) {
         save();
@@ -496,7 +502,10 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
         return w;
     };
     for (const auto& lib : link_.libraries()) {
-        const auto list = sync::read_members(*lib.store, lib.uid);
+        // Whom to dial, as the list is known; joining only by a list read now
+        // (``sync::MemberList``).
+        const auto read = sync::member_list(*lib.store, lib.uid);
+        const auto& list = read.known();
         // Signage machines never reach each other: neither holds anything
         // for the other.
         const bool signage_here = !list.holds_library(lib.machine) && list.find(lib.machine) != nullptr;
@@ -508,9 +517,8 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
         }
         // Joining, while the library's own list has not come: through
         // whoever the invite names, with the invite.
-        const auto invite = list.founded()
-                                ? std::nullopt
-                                : sync::own_invite(*lib.store, lib.uid, lib.machine);
+        const auto* now = read.now();
+        const auto invite = now == nullptr || now->founded() ? std::nullopt : sync::own_invite(*now, lib.machine);
         if (invite && !sync::invite_expired(invite->invite)) {
             const Joining joining{lib.uid, invite->entry};
             auto through = invite->invite.through;

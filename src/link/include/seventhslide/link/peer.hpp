@@ -685,6 +685,9 @@ private:
     [[nodiscard]] bool may_set_updates(const SyncedLibrary& lib) const;
     void take_update_settings(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_check_updates(const SyncedLibrary& lib, const nlohmann::json& m);
+    /// Take the update settings and the check held while the list could not
+    /// be read (``Signage::held_settings``), once it can.
+    void read_held_updates(const std::string& library);
     /// Hold status message ``m`` (numbered ``n``) of ``machine``, which this
     /// computer's list of ``library`` does not name yet.
     void hold_unlisted_status(const std::string& library, const std::string& machine, std::int64_t n,
@@ -749,9 +752,22 @@ private:
     /// library is here and the other end may have it. False, sharing nothing,
     /// when not.
     bool admit(const std::string& uid, const nlohmann::json& offered);
-    /// The member list of ``lib`` as its store has it (``sync::read_members``).
-    [[nodiscard]] sync::Members members(const SyncedLibrary& lib) const;
+    /// The member list of ``lib`` as its store has it (``sync::member_list``):
+    /// decided by only while it can be read (``now``).
+    [[nodiscard]] sync::MemberList members(const SyncedLibrary& lib) const;
+    /// The gate for ``lib`` by ``read``, a read of its list. Throws
+    /// ``sync::NotYet`` while the list cannot be read: what came is let in or
+    /// not once it can.
+    [[nodiscard]] sync::Gate gate_of(const SyncedLibrary& lib, const sync::MemberList& read) const;
     [[nodiscard]] sync::Gate gate(const SyncedLibrary& lib);
+    /// ``uid``, shared over this connection, waits for its member list to be
+    /// read again (``undecided_``).
+    void undecide(const std::string& uid);
+    /// ``uid``, waiting for its list (``undecided_``), can be read again: an
+    /// offer taken meanwhile is taken now (``take_offer``), and true. False
+    /// for a library shared already: it goes on as for any change, and asks
+    /// for what is new.
+    bool resume_undecided(const std::string& uid);
     /// Call the other end by its name on ``lib``'s list, when its key is on
     /// it (``name``): as a library is shared.
     void note_name(const SyncedLibrary& lib);
@@ -766,13 +782,13 @@ private:
     /// this one joins by, until this computer's own join counts here or is
     /// turned away.
     [[nodiscard]] bool still_allowed(const SyncedLibrary& lib, const sync::Members& list) const;
-    /// Take ``lib`` back from the other end, when its member list changed
-    /// since this was last asked and the other end may no longer share it
-    /// (``still_allowed``): whether it still shares it. Taken back, only the
-    /// member list entries here then go to the other end (``listed_only_``),
-    /// for ``PeerShared::taken_back_ms`` at most. What was refused by who the
-    /// list let write is forgotten when that changed.
-    bool keep_sharing(const SyncedLibrary& lib);
+    /// Take ``lib`` back from the other end, when its member list (``read``,
+    /// read now) changed since this was last asked and the other end may no
+    /// longer share it (``still_allowed``): whether it still shares it. Taken
+    /// back, only the member list entries here then go to the other end
+    /// (``listed_only_``), for ``PeerShared::taken_back_ms`` at most. What was
+    /// refused by who the list let write is forgotten when that changed.
+    bool keep_sharing(const SyncedLibrary& lib, const sync::MemberList& read);
     /// A ``type`` message about ``lib``, taken back from the other end: of
     /// a ``want``, the member list entries it was taken back at are sent;
     /// once a ``have`` says it has those, nothing more goes.
@@ -794,7 +810,15 @@ private:
     [[nodiscard]] bool list_only(const SyncedLibrary& lib) const;
     void store_changed(const std::string& uid);
     [[nodiscard]] nlohmann::json have(const SyncedLibrary& lib) const;
+    /// Send ``have(lib)``: whether it went. A folder of it that cannot be
+    /// listed leaves it waiting (``undecide``), not the connection closed.
+    bool send_have(const SyncedLibrary& lib);
+    /// Ask for what the other end has of ``uid`` and this computer lacks
+    /// (``ask_more``). Nothing of a library waiting (``undecided_``); a folder
+    /// of it that cannot be listed leaves it waiting, with what this asked
+    /// for let go of, not the connection closed.
     void want_more(const std::string& uid);
+    void ask_more(const std::string& uid);
     /// Ask for media and snapshots' parts alone: what ``want_more`` asks for
     /// but member list entries and change files, which wait for those asked
     /// for already.
@@ -975,6 +999,11 @@ private:
         /// signage machine heard before the list named it
         /// (``k_unlisted_statuses`` at most).
         std::map<std::string, std::pair<std::int64_t, nlohmann::json>> unlisted_statuses;
+        /// The newest update settings, and whether a check for updates was
+        /// asked, that came while this machine's list could not be read:
+        /// taken once it can (``read_held_updates``).
+        std::optional<nlohmann::json> held_settings;
+        bool held_check = false;
         /// This computer's status as last told (``share_signage_status``),
         /// sealed.
         std::string told_status;
@@ -1023,6 +1052,16 @@ private:
         std::uint64_t taking = 0;
     };
     std::map<std::string, ListedOnly> listed_only_;
+    /// The libraries shared over this connection, or offered on it (in the
+    /// hello too), whose member list here could not be read when something
+    /// was to be decided by it, or one of whose folders would not list for a
+    /// ``have``: nothing of them is asked for or taken back meanwhile. Each
+    /// with what the other end offered, or an empty object; one in
+    /// ``allowed_`` is shared already and waits, any other waits to be let in.
+    /// Asked again on every ``keep_alive`` tick and store change
+    /// (``library_changed``). At the hello they keep no connection open
+    /// (``take_hello``): a computer that shares nothing yet is not waited on.
+    std::map<std::string, nlohmann::json> undecided_;
     std::uint64_t take_backs_ = 0;
     /// Per library: the other end's last ``have``, what we asked for and
     /// have not got, what we refused (``refuse``), what may be
@@ -1063,6 +1102,8 @@ private:
         std::optional<std::pair<std::map<std::string, std::int64_t>, std::size_t>> heads_checked;
         /// What the list let files in by then (``lets_in``).
         std::set<std::string> let_in;
+        /// Why what is here could not be said (``send_have``), as last said.
+        std::string unlisted;
     };
     std::map<std::string, LibraryState> state_;
     /// How fast media comes over this connection, and the bytes of it that came

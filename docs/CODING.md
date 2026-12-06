@@ -1124,6 +1124,18 @@ Network. It never uses Qt Quick and never links `src/app`.
   What a message says is read whole where it comes, so nothing worked out
   from it later can throw on it (`Peer::Have`).
 - `Fetches` and `routes.hpp` decide which connection fetches what.
+- A store's listing throws `sync::StoreUnreadable` on any error but "not
+  there"; it never answers an empty list for a folder it could not read.
+  Everything outside a library's own thread reads the member list through
+  `sync::member_list` (`sync/member_list.hpp`), whose comment states the rule:
+  what decides goes by `now()`, which is none while the list cannot be read;
+  what shows or dials goes by `known()`. What decides by the entries
+  (`own_invite`, `joined_here`, ...) takes the `MemberList::Read` that only
+  `now()` gives. Meanwhile the library's thread syncs nothing and tries again
+  (`LibrarySync::listReadable`), a connection asks for and takes back nothing
+  of it (`Peer::undecided_`), and its problem is shown. A folder of one
+  library that will not list holds up that library on a connection, not the
+  connection (`Peer::send_have`).
 - No file sent between computers is larger than `sync::k_largest_store_file`
   (16 MiB). The largest record (`db::k_largest_record`) fits within that,
   along with what is sent with it.

@@ -59,4 +59,43 @@ private:
     bool unreadable_ = false;
 };
 
+/// ``folder``, there, with every permission taken off it until this goes:
+/// it cannot be listed, nor anything in it read. A POSIX test: on Windows,
+/// and for root, whom no permission stops, it stays listable and
+/// ``unlistable`` is false, so the test can skip.
+class UnlistableFolder {
+public:
+    explicit UnlistableFolder(std::filesystem::path folder)
+        : folder_(std::move(folder))
+    {
+#if !defined(_WIN32)
+        std::error_code ec;
+        std::filesystem::permissions(folder_, std::filesystem::perms::none, ec);
+        if (!ec) {
+            std::error_code listed;
+            (void)std::filesystem::directory_iterator(folder_, listed);
+            unlistable_ = static_cast<bool>(listed);
+        }
+#endif
+    }
+    UnlistableFolder(const UnlistableFolder&) = delete;
+    UnlistableFolder& operator=(const UnlistableFolder&) = delete;
+    ~UnlistableFolder() { restore(); }
+
+    [[nodiscard]] bool unlistable() const noexcept { return unlistable_; }
+
+    /// Its permissions back (all its owner's), so it can be listed, written
+    /// in and removed.
+    void restore()
+    {
+        std::error_code ec;
+        std::filesystem::permissions(folder_, std::filesystem::perms::owner_all, std::filesystem::perm_options::add,
+                                     ec);
+    }
+
+private:
+    std::filesystem::path folder_;
+    bool unlistable_ = false;
+};
+
 }  // namespace seventhslide::test

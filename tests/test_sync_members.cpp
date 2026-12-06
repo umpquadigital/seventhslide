@@ -19,6 +19,7 @@
 #include <seventhslide/sync/snapshot.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
+#include "store_file_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -53,6 +54,7 @@ using seventhslide::sync::read_invite;
 using seventhslide::sync::read_members;
 using seventhslide::sync::Role;
 using seventhslide::sync::seal;
+using seventhslide::sync::StoreUnreadable;
 using seventhslide::sync::unseal;
 
 namespace {
@@ -327,6 +329,32 @@ TEST_CASE("Vouches reads the store only when refreshed, each file once", "[sync]
     vouches.refresh();
     CHECK(store.change_reads == 2);
 }
+
+#if !defined(_WIN32)
+// A file that could not be read is read again at the next refresh: it was
+// there all along, and may vouch for what a gate waits on.
+TEST_CASE("Vouches reads again a file it could not read", "[sync][members]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::test::TempDir dir;
+    CountingStore store(dir.path / "sync");
+    seventhslide::sync::Vouches vouches(store);
+    store.write(Numbered::Changes, "church", 1, "not a change file");
+    {
+        seventhslide::test::UnreadableFile unreadable(dir.path / "sync" / "changes" / "church" / "0000000001.json");
+        if (!unreadable.unreadable()) {
+            SKIP("Permissions do not stop this user from reading a file");
+        }
+        vouches.refresh();
+        CHECK(store.change_reads == 1);
+    }
+    vouches.refresh();
+    CHECK(store.change_reads == 2);
+    // Read now: not again.
+    vouches.refresh();
+    CHECK(store.change_reads == 2);
+}
+#endif
 
 TEST_CASE("The admin key unlocks with the password alone", "[sync][members]")
 {
@@ -1779,9 +1807,13 @@ TEST_CASE("A join on an invite without a proof is refused", "[sync][members]")
     CHECK(m.find("laptop") == nullptr);
     CHECK(refused_for(m, "laptop", "no proof"));
     // Still, it joined rather than founded the library.
-    CHECK(seventhslide::sync::joined_here(f.store, k_library, "laptop"));
-    CHECK_FALSE(seventhslide::sync::joined_here(f.store, k_library, "church"));
-    CHECK_FALSE(seventhslide::sync::joined_here(f.store, "ffffffffffffffffffffffffffffffff", "laptop"));
+    const auto read = seventhslide::sync::member_list(f.store, k_library);
+    REQUIRE(read.now() != nullptr);
+    CHECK(seventhslide::sync::joined_here(*read.now(), "laptop"));
+    CHECK_FALSE(seventhslide::sync::joined_here(*read.now(), "church"));
+    const auto other = seventhslide::sync::member_list(f.store, "ffffffffffffffffffffffffffffffff");
+    REQUIRE(other.now() != nullptr);
+    CHECK_FALSE(seventhslide::sync::joined_here(*other.now(), "laptop"));
     CHECK_FALSE(seventhslide::sync::proved_invite(f.store.read(Numbered::Members, "laptop", 1), k_library,
                                                   laptop.key.public_key())
                     .has_value());
@@ -2602,8 +2634,10 @@ TEST_CASE("A computer moves to a new machine id with its key alone, as itself, t
     CHECK_FALSE(m.may_have_written("laptop-2", 1));
     CHECK(m.on_list(laptop.key.public_key()) == std::vector{now});
     CHECK(m.size_limit == 5);
-    CHECK(seventhslide::sync::came_in_here(f.store, k_library, "laptop-2"));
-    CHECK(seventhslide::sync::joined_here(f.store, k_library, "laptop-2"));
+    const auto read = seventhslide::sync::member_list(f.store, k_library);
+    REQUIRE(read.now() != nullptr);
+    CHECK(seventhslide::sync::came_in_here(*read.now(), "laptop-2"));
+    CHECK(seventhslide::sync::joined_here(*read.now(), "laptop-2"));
     // The gate lets the move in by the key it gives.
     seventhslide::test::TempDir dir;
     FolderStore elsewhere(dir.path / "sync");
@@ -2814,3 +2848,129 @@ TEST_CASE("A computer is turned away when an entry of its own was refused or can
     CHECK(m.turned_away("laptop-2"));
     CHECK_FALSE(m.turned_away("church"));
 }
+
+TEST_CASE("A sync folder's listings say what is there, nothing for what is not, and throw when they cannot",
+          "[sync][members]")
+{
+    seventhslide::test::TempDir dir;
+    FolderStore store(dir.path / "sync");
+    // Nothing there yet: nothing listed.
+    CHECK(store.machines(Numbered::Members).empty());
+    CHECK(store.sequences(Numbered::Changes, "church").empty());
+    CHECK(store.admin_keys().empty());
+    CHECK(store.snapshots().empty());
+    CHECK(store.parts().empty());
+    CHECK(store.dropped_through("church") == 0);
+
+    store.write(Numbered::Members, "church", 1, "{}");
+    store.write(Numbered::Changes, "church", 1, "{}");
+    store.write(Numbered::Changes, "church", 2, "{}");
+    const auto members = dir.path / "sync" / "members";
+    // A link to nothing, or a folder gone as it is listed, is not there.
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(dir.path / "nowhere", members / "gone", ec);
+    CHECK(store.machines(Numbered::Members) == std::vector<std::string>{"church"});
+
+    // A folder where the list is, as a file: not a list to be read as empty.
+    std::filesystem::rename(members, dir.path / "aside");
+    seventhslide::test::write_file_bytes(members, "");
+    CHECK_THROWS_AS(store.machines(Numbered::Members), StoreUnreadable);
+    std::filesystem::remove(members);
+    std::filesystem::rename(dir.path / "aside", members);
+
+    // How far change files were let go of, damaged: not read as none.
+    const auto dropped = dir.path / "sync" / "changes" / "church" / "dropped";
+    seventhslide::test::write_file_bytes(dropped, "1x");
+    CHECK_THROWS_WITH(store.dropped_through("church"), ContainsSubstring(dropped.string()));
+    CHECK_THROWS_AS(store.drop_changes_through("church", 1), StoreUnreadable);
+    CHECK(store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1, 2});
+    seventhslide::test::write_file_bytes(dropped, "1\n");
+    CHECK(store.dropped_through("church") == 1);
+
+#if !defined(_WIN32)
+    seventhslide::test::UnlistableFolder unlistable(members / "church");
+    if (!unlistable.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    CHECK(store.machines(Numbered::Members) == std::vector<std::string>{"church"});
+    CHECK_THROWS_WITH(store.sequences(Numbered::Members, "church"), ContainsSubstring((members / "church").string()));
+    unlistable.restore();
+    seventhslide::test::UnlistableFolder all(members);
+    REQUIRE(all.unlistable());
+    CHECK_THROWS_AS(store.machines(Numbered::Members), StoreUnreadable);
+#endif
+}
+
+#if !defined(_WIN32)
+TEST_CASE("A member list that cannot be read now decides nothing: its last read is shown, and why not",
+          "[sync][members]")
+{
+    Founded f;
+    f.admit(who("laptop"));
+    const auto code = f.log.invite(Role::Editor, k_expires, f.admin());
+    const auto before = seventhslide::sync::member_list(f.store, k_library);
+    REQUIRE(before.now() != nullptr);
+    REQUIRE(before.unreadable().empty());
+    REQUIRE(before.now()->find("laptop") != nullptr);
+
+    // A new computer's entry that will not read, written through another
+    // store on the folder: none of it is known to this one.
+    const auto pew = who("pew");
+    FolderStore elsewhere(f.dir.path / "sync");
+    MemberLog(elsewhere, pew, k_library).join(read_invite(code));
+    const auto entry = f.dir.path / "sync" / "members" / "pew" / "0000000001.json";
+    REQUIRE(std::filesystem::exists(entry));
+    {
+        seventhslide::test::UnreadableFile unreadable(entry);
+        if (!unreadable.unreadable()) {
+            SKIP("Permissions do not stop this user from reading a file");
+        }
+        const auto read = seventhslide::sync::member_list(f.store, k_library);
+        CHECK(read.now() == nullptr);
+        CHECK_THAT(read.unreadable(), ContainsSubstring(entry.string()));
+        CHECK_THAT(read.unreadable(), ContainsSubstring("can't be read"));
+        // As last read: with the laptop, without the pew.
+        CHECK(read.known().find("laptop") != nullptr);
+        CHECK(read.known().find("pew") == nullptr);
+        CHECK(read.known().heads == before.now()->heads);
+        CHECK(read.entries() == before.entries());
+        CHECK_THROWS_AS(read_members(f.store, k_library), StoreUnreadable);
+    }
+    const auto after = seventhslide::sync::member_list(f.store, k_library);
+    REQUIRE(after.now() != nullptr);
+    CHECK(after.unreadable().empty());
+    CHECK(after.now()->find("pew") != nullptr);
+
+    // Nor while the list's folder cannot be listed.
+    seventhslide::test::UnlistableFolder unlistable(f.dir.path / "sync" / "members");
+    REQUIRE(unlistable.unlistable());
+    const auto unlisted = seventhslide::sync::member_list(f.store, k_library);
+    CHECK(unlisted.now() == nullptr);
+    CHECK_THAT(unlisted.unreadable(), ContainsSubstring((f.dir.path / "sync" / "members").string()));
+    CHECK(unlisted.known().find("pew") != nullptr);
+}
+#endif
+
+#if !defined(_WIN32)
+// The fonts and Bibles shipped with the program are copied into a library
+// only where it was made (``SyncController``): a store that has not read the
+// list whole yet knows of no join entry, which must not read as "made here".
+TEST_CASE("Whether a library was made here is not known while its list cannot be read", "[sync][members]")
+{
+    Founded f;
+    f.admit(who("laptop"));
+    // As a store opened anew, before it has read the list.
+    FolderStore fresh(f.dir.path / "sync");
+    {
+        seventhslide::test::UnlistableFolder unlistable(f.dir.path / "sync" / "members");
+        if (!unlistable.unlistable()) {
+            SKIP("Permissions do not stop this user from listing a folder");
+        }
+        CHECK(!seventhslide::sync::made_here(seventhslide::sync::member_list(fresh, k_library), "laptop").has_value());
+        CHECK(!seventhslide::sync::made_here(seventhslide::sync::member_list(fresh, k_library), "church").has_value());
+    }
+    const auto read = seventhslide::sync::member_list(fresh, k_library);
+    CHECK(seventhslide::sync::made_here(read, "laptop") == std::optional(false));
+    CHECK(seventhslide::sync::made_here(read, "church") == std::optional(true));
+}
+#endif

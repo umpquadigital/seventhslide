@@ -4451,3 +4451,42 @@ TEST_CASE("A computer apart from the others that an admin removed meanwhile is s
     CHECK_FALSE(laptop.state().value(QStringLiteral("askNow")).toBool());
     CHECK_FALSE(laptop.sync->refreshLibrary(id, false).isEmpty());
 }
+
+TEST_CASE("A library whose list of computers cannot be read says so, decides nothing by it, and goes on once it can",
+          "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    put_online(church);
+    const auto id = church.facade.libraries()->activeLibraryId();
+    const std::filesystem::path root = church.facade.libraries()->active_library_path().toStdString();
+    // An entry of another computer's that no read gets: a folder in its place.
+    const auto entry =
+        seventhslide::library::sync_root(root) / "members" / std::string(32, 'c') / "0000000001.json";
+    std::filesystem::create_directories(entry);
+    const auto state = church.state();
+    CHECK(state.value(QStringLiteral("state")).toString() == QStringLiteral("problem"));
+    const auto text = state.value(QStringLiteral("text")).toString();
+    CHECK_THAT(text.toStdString(), ContainsSubstring(entry.string()));
+    QVariantMap open;
+    CHECK_NOTHROW(open = church.sync->openLibrary());
+    CHECK(open.value(QStringLiteral("synced")).toBool());
+    // An edit: the library's own sync finds the same; the window's timers go
+    // on meanwhile, and a throw out of one would end the test here.
+    church.db().exec("UPDATE services SET name = 'Divine Service'");
+    REQUIRE(wait_until([&] { return church.sync->open_sync()->report().problem == text.toStdString(); }));
+    CHECK(church.state_of(id) == QStringLiteral("problem"));
+
+    // Nothing that goes by the list: not taken afresh, not left.
+    CHECK(church.sync->refreshLibrary(id, false) == text);
+    REQUIRE(church.sync->stopSyncing(id).isEmpty());
+    const auto stopped = church.await(QStringLiteral("stopSyncing"));
+    CHECK_FALSE(stopped.value(QStringLiteral("ok")).toBool());
+    const auto why = stopped.value(QStringLiteral("error")).toString().toStdString();
+    CHECK_THAT(why, ContainsSubstring(entry.string()));
+    CHECK_THAT(why, ContainsSubstring("remove the library from this computer"));
+    CHECK(church.sync->openLibrary().value(QStringLiteral("synced")).toBool());
+
+    std::filesystem::remove_all(entry.parent_path());
+    REQUIRE(wait_until([&] { return church.state_of(id) != QStringLiteral("problem"); }));
+    CHECK(church.sync->open_sync()->report().problem.empty());
+}

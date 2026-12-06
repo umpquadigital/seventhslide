@@ -30,6 +30,7 @@
 #include <seventhslide/version.hpp>
 
 #include "link_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -3582,7 +3583,12 @@ TEST_CASE("What is stored for a connection gone is told of though the member lis
     CHECK_NOTHROW(church.link.shared().stored(church.uid));
     CHECK(told == 1);
     INFO(warnings.all());
-    CHECK(warnings.count({"not told of all that was stored", "could not be read"}) == 1);
+    // Nothing is decided by it, and nothing goes wrong: its problem is the
+    // library's to show, and the connections wait for it.
+    CHECK(warnings.count({"not told of all that was stored"}) == 0);
+    for (const auto* peer : church.link.peers()) {
+        CHECK_FALSE(peer->is_closed());
+    }
 }
 
 TEST_CASE("A snapshot's index being written as its connection closes is told of once written", "[link]")
@@ -5692,3 +5698,358 @@ TEST_CASE("What the member list did not let in is asked for again once it may", 
         CHECK(held());
     }
 }
+
+#if !defined(_WIN32)
+namespace {
+
+/// The church and a laptop that joined its library, in step.
+struct Joined {
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    MemberLog::Founded founded = put_online(church);
+    Joined()
+    {
+        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                     church.key(), church.port());
+        REQUIRE(settle({&church, &laptop}));
+        laptop.engine.join(church.uid);
+        laptop.sync();
+        REQUIRE(settle({&church, &laptop}));
+        REQUIRE(church.link.peers().size() == 1);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("A connection waits while the member list cannot be read, and goes on as it was once it can", "[link]")
+{
+    Joined j;
+    auto& church = j.church;
+    auto& laptop = j.laptop;
+    auto* laptop_there = church.link.peers().front();
+    const auto in_step = [&] {
+        return church.store.sequences(Numbered::Changes, "laptop") == laptop.store.sequences(Numbered::Changes, "laptop");
+    };
+    {
+        seventhslide::test::UnlistableFolder members(church.root.path / "sync" / "members");
+        if (!members.unlistable()) {
+            SKIP("Permissions do not stop this user from listing a folder");
+        }
+        // Not taken back from the laptop: the list says nothing now.
+        church.link.library_changed(church.uid);
+        CHECK(laptop_there->libraries().contains(church.uid));
+        // An edit on the laptop meanwhile is not asked for.
+        laptop.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+        REQUIRE(laptop.sync().changes_sent == 1);
+        REQUIRE(settle({&church, &laptop}));
+        CHECK_FALSE(in_step());
+        CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
+        CHECK(laptop_there->libraries().contains(church.uid));
+    }
+    // Asked for once the list can be read, by no word from outside, over the
+    // same connection.
+    REQUIRE(wait_until(in_step));
+    CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
+    INFO(why(church) << " / " << why(laptop));
+    CHECK(church.closed.empty());
+    CHECK(laptop.closed.empty());
+}
+
+TEST_CASE("A library offered while its member list cannot be read is shared over the same connection once it can",
+          "[link]")
+{
+    Joined j;
+    auto& church = j.church;
+    auto& laptop = j.laptop;
+    auto* laptop_there = church.link.peers().front();
+    auto* church_there = laptop.link.peers().front();
+    // A second library of the church's, which the laptop joins over the
+    // connection it has.
+    seventhslide::test::TempDir second;
+    const std::string school(32, 'e');
+    const auto at_church = std::make_shared<FolderStore>(second.path / "church" / "sync");
+    const auto school_founded = MemberLog(*at_church, church.me, school).found(k_passphrase, k_quick);
+    church.link.add_library({school, church.me.machine, at_church, second.path / "church" / "media", {}, {}, {}});
+    const auto code = MemberLog(*at_church, church.me, school).invite(Role::Editor, k_expires, school_founded.admin);
+    const auto at_laptop = std::make_shared<FolderStore>(second.path / "laptop" / "sync");
+    laptop.link.add_library({school, laptop.me.machine, at_laptop, second.path / "laptop" / "media", {}, {}, {}});
+    MemberLog(*at_laptop, laptop.me, school).join(seventhslide::sync::read_invite(code));
+    const auto read = seventhslide::sync::member_list(*at_laptop, school);
+    REQUIRE(read.now() != nullptr);
+    const auto own = seventhslide::sync::own_invite(*read.now(), laptop.me.machine);
+    REQUIRE(own.has_value());
+
+    seventhslide::test::UnlistableFolder members(second.path / "church" / "sync" / "members");
+    if (!members.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{school, own->entry}})
+            == church_there);
+    REQUIRE(settle({&church, &laptop}));
+    // Not shared, and the connection not closed for it.
+    CHECK_FALSE(laptop_there->libraries().contains(school));
+    CHECK(laptop_there->libraries().contains(church.uid));
+    CHECK(at_laptop->sequences(Numbered::Members, "church").empty());
+
+    members.restore();
+    // Taken as it was offered, by no word from outside: the laptop has the
+    // school's list.
+    REQUIRE(wait_until([&] { return !at_laptop->sequences(Numbered::Members, "church").empty(); }));
+    CHECK(laptop_there->libraries().contains(school));
+    CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
+    INFO(why(church) << " / " << why(laptop));
+    CHECK(church.closed.empty());
+    CHECK(laptop.closed.empty());
+}
+
+namespace {
+
+/// The church and the laptop of ``Joined``, sharing a second library of the
+/// church's, the school, over the same connection.
+struct TwoJoined : Joined {
+    seventhslide::test::TempDir second;
+    std::string school = std::string(32, 'e');
+    std::shared_ptr<FolderStore> at_church = std::make_shared<FolderStore>(second.path / "church" / "sync");
+    std::shared_ptr<FolderStore> at_laptop = std::make_shared<FolderStore>(second.path / "laptop" / "sync");
+    TwoJoined()
+    {
+        const auto school_founded = MemberLog(*at_church, church.me, school).found(k_passphrase, k_quick);
+        church.link.add_library({school, church.me.machine, at_church, second.path / "church" / "media", {}, {}, {}});
+        const auto code = MemberLog(*at_church, church.me, school).invite(Role::Editor, k_expires, school_founded.admin);
+        laptop.link.add_library({school, laptop.me.machine, at_laptop, second.path / "laptop" / "media", {}, {}, {}});
+        MemberLog(*at_laptop, laptop.me, school).join(seventhslide::sync::read_invite(code));
+        const auto read = seventhslide::sync::member_list(*at_laptop, school);
+        REQUIRE(read.now() != nullptr);
+        const auto own = seventhslide::sync::own_invite(*read.now(), laptop.me.machine);
+        REQUIRE(own.has_value());
+        REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{school, own->entry}})
+                == laptop.link.peers().front());
+        REQUIRE(wait_until([&] { return at_church->sequences(Numbered::Members, "laptop").size() == 1; }));
+        REQUIRE(settle({&church, &laptop}));
+        REQUIRE(church.link.peers().front()->libraries() == std::set<std::string>{church.uid, school});
+    }
+    /// Whether the school's newest entry of the church's is on the laptop.
+    [[nodiscard]] bool school_in_step() const
+    {
+        return at_laptop->sequences(Numbered::Members, "church") == at_church->sequences(Numbered::Members, "church");
+    }
+};
+
+}  // namespace
+
+TEST_CASE("A computer removed while what is here cannot be said is taken back all the same", "[link]")
+{
+    Joined j;
+    auto& church = j.church;
+    church.members().remove("laptop", j.founded.admin);
+    seventhslide::test::UnlistableFolder admin_keys(church.root.path / "sync" / "admin_keys");
+    if (!admin_keys.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    church.link.library_changed(church.uid);
+    // By the list alone, which can be read: no connection serves it the library.
+    CHECK(wait_until([&] {
+        return std::ranges::none_of(church.link.peers(), [&](seventhslide::link::Peer* peer) {
+            return peer->libraries().contains(church.uid);
+        });
+    }));
+}
+
+TEST_CASE("A library whose member list cannot be read as a connection is made is shared over it once it can",
+          "[link]")
+{
+    TwoJoined j;
+    auto& church = j.church;
+    auto& laptop = j.laptop;
+    church.link.peers().front()->close(QStringLiteral("Gone a moment"));
+    REQUIRE(wait_until([&] { return church.link.peers().empty() && laptop.link.peers().empty(); }));
+
+    seventhslide::test::UnlistableFolder members(j.second.path / "church" / "sync" / "members");
+    if (!members.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    // Made again: the church's library is shared over it, and the school not.
+    REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {}) != nullptr);
+    REQUIRE(wait_until([&] { return church.link.peers().size() == 1 && church.link.peers().front()->ready(); }));
+    REQUIRE(settle({&church, &laptop}));
+    auto* laptop_there = church.link.peers().front();
+    CHECK(laptop_there->libraries() == std::set<std::string>{church.uid});
+
+    members.restore();
+    // Shared over the same connection, by no word from outside, and what the
+    // church writes there comes.
+    REQUIRE(wait_until([&] { return laptop_there->libraries().contains(j.school); }));
+    MemberLog(*j.at_church, church.me, j.school).rename("Church office");
+    church.link.library_changed(j.school);
+    CHECK(wait_until([&] { return j.school_in_step(); }));
+    CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
+}
+
+TEST_CASE("A library whose files cannot be listed waits, and the connection goes on with the others", "[link]")
+{
+    TwoJoined j;
+    auto& church = j.church;
+    auto& laptop = j.laptop;
+    auto* laptop_there = church.link.peers().front();
+    const auto admin_keys = j.second.path / "church" / "sync" / "admin_keys";
+    REQUIRE(std::filesystem::is_directory(admin_keys));
+    {
+        seventhslide::test::UnlistableFolder unlistable(admin_keys);
+        if (!unlistable.unlistable()) {
+            SKIP("Permissions do not stop this user from listing a folder");
+        }
+        // The school cannot say what it has; the church's library is not held
+        // up by it.
+        MemberLog(*j.at_church, church.me, j.school).rename("Church office");
+        church.link.library_changed(j.school);
+        church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+        REQUIRE(church.sync().changes_sent == 1);
+        INFO(why(church) << " / " << why(laptop));
+        REQUIRE(wait_until([&] {
+            return laptop.store.sequences(Numbered::Changes, "church")
+                   == church.store.sequences(Numbered::Changes, "church");
+        }));
+        REQUIRE(settle({&church, &laptop}));
+        CHECK_FALSE(j.school_in_step());
+        CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
+        // Nothing of the school is waited for meanwhile (Sync Now): not the
+        // church's new entry, which the laptop lacks.
+        CHECK(church.link.has_all_of(j.school));
+        CHECK_FALSE(church.link.others_lack_own());
+    }
+    // Once it can, by no word from outside, over the same connection.
+    REQUIRE(wait_until([&] { return j.school_in_step(); }));
+    CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{laptop_there});
+    INFO(why(church) << " / " << why(laptop));
+    CHECK(church.closed.empty());
+    CHECK(laptop.closed.empty());
+}
+
+TEST_CASE("A new invite offered while the member list cannot be read lets its computer in once it can", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    REQUIRE(raw.connect_to(church.port()));
+    const auto first = church.members().invite(Role::Editor, k_expires, founded.admin);
+    raw.hello(church.uid, first);
+    REQUIRE(raw.run_until("have"));
+    const auto second = church.members().invite(Role::Editor, k_expires, founded.admin);
+    {
+        seventhslide::test::UnlistableFolder members(church.root.path / "sync" / "members");
+        if (!members.unlistable()) {
+            SKIP("Permissions do not stop this user from listing a folder");
+        }
+        raw.send({{"type", "offer"}, {"library", church.uid}, {"join", raw.join_entry(church.uid, second, "raw-2")}});
+        raw.got.clear();
+        REQUIRE(raw.run_until("have"));
+    }
+    church.link.library_changed(church.uid);
+    // The first is withdrawn: the second, kept while the list could not be
+    // read, still lets it in.
+    church.members().withdraw_invite(seventhslide::sync::read_invite(first).invite.id, founded.admin);
+    church.link.library_changed(church.uid);
+    raw.got.clear();
+    ask(raw, church.uid, 1);
+    CHECK(raw.run_until("change"));
+    CHECK(raw.connected());
+}
+
+TEST_CASE("A library held back by what it cannot say waits for nothing the other end has", "[link]")
+{
+    TwoJoined j;
+    auto& church = j.church;
+    auto& laptop = j.laptop;
+    auto* laptop_there = church.link.peers().front();
+    seventhslide::test::UnlistableFolder unlistable(j.second.path / "church" / "sync" / "admin_keys");
+    if (!unlistable.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    MemberLog(*j.at_church, church.me, j.school).rename("Church office");
+    church.link.library_changed(j.school);
+    // A change file the laptop has: not asked for, nor waited on (Sync Now).
+    j.at_laptop->write(Numbered::Changes, "laptop", 1, R"({"change":1})");
+    laptop.link.library_changed(j.school);
+    REQUIRE(wait_until([&] { return laptop_there->their_last(j.school, Numbered::Changes, "laptop") == 1; }));
+    REQUIRE(settle({&church, &laptop}));
+    CHECK(j.at_church->sequences(Numbered::Changes, "laptop").empty());
+    CHECK(church.link.has_all_of(j.school));
+}
+
+TEST_CASE("Update settings sent to a signage machine whose member list cannot be read are taken once it can",
+          "[link][signage]")
+{
+    using seventhslide::update::UpdateHours;
+    using seventhslide::update::UpdateSettings;
+    Computer church{"church", "Church PC"};
+    Computer sign{"sign", "Lobby screen"};
+    const auto founded = put_online(church);
+    join_through(sign, church.uid, church.members().invite(Role::Signage, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(settle({&church, &sign}));
+    std::vector<UpdateSettings> taken;
+    int checks = 0;
+    QObject::connect(&sign.link, &Link::update_settings_set, &sign.link,
+                     [&](const std::string&, const UpdateSettings& settings) { taken.push_back(settings); });
+    QObject::connect(&sign.link, &Link::update_check_asked, &sign.link, [&](const std::string&) { ++checks; });
+    auto* sign_there = church.link.peers().front();
+    REQUIRE(sign_there->machine_in(church.uid) == sign.me.machine);
+    {
+        seventhslide::test::UnlistableFolder members(sign.root.path / "sync" / "members");
+        if (!members.unlistable()) {
+            SKIP("Permissions do not stop this user from listing a folder");
+        }
+        // Two, then a check: the newest is held, and the check.
+        sign_there->send_update_settings(church.uid, {false, UpdateHours{60, 120}});
+        sign_there->send_update_settings(church.uid, {true, UpdateHours{120, 180}});
+        sign_there->send_check_updates(church.uid);
+        REQUIRE(settle({&church, &sign}));
+        CHECK(taken.empty());
+        CHECK(checks == 0);
+    }
+    REQUIRE(wait_until([&] { return taken.size() == 1 && checks == 1; }));
+    CHECK(taken.front() == UpdateSettings{true, UpdateHours{120, 180}});
+    REQUIRE(settle({&church, &sign}));
+    CHECK(taken.size() == 1);
+    CHECK(checks == 1);
+    CHECK(church.link.peers() == std::vector<seventhslide::link::Peer*>{sign_there});
+}
+
+TEST_CASE("A member list entry that comes while the list here cannot be read waits, and is stored once it can",
+          "[link]")
+{
+    Joined j;
+    auto& church = j.church;
+    auto& laptop = j.laptop;
+    // The church reads nothing for now: the laptop's ask waits there.
+    bool held = true;
+    church.link.shared().hold_reading = [&held] { return held; };
+    const auto release = qScopeGuard([&] {
+        held = false;
+        church.link.shared().hold_reading = nullptr;
+    });
+    church.members().rename("Church office");
+    const auto n = church.store.sequences(Numbered::Members, "church").back();
+    const auto name = "member/church/" + std::to_string(n);
+    church.link.library_changed(church.uid);
+    REQUIRE(wait_until([&] { return laptop.link.shared().fetches.claimed(church.uid, name); }));
+
+    seventhslide::test::UnlistableFolder members(laptop.root.path / "sync" / "members");
+    if (!members.unlistable()) {
+        SKIP("Permissions do not stop this user from listing a folder");
+    }
+    held = false;
+    // Come, and neither kept nor refused: let go of, to be asked for again.
+    REQUIRE(wait_until([&] { return !laptop.link.shared().fetches.claimed(church.uid, name); }));
+    CHECK(laptop.refused.empty());
+
+    members.restore();
+    REQUIRE(wait_until([&] {
+        const auto here = laptop.store.sequences(Numbered::Members, "church");
+        return !here.empty() && here.back() == n;
+    }));
+    CHECK(laptop.refused.empty());
+    INFO(why(church) << " / " << why(laptop));
+    CHECK(laptop.closed.empty());
+}
+#endif
