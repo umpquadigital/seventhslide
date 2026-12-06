@@ -549,8 +549,8 @@ LibraryTab {
             root.duplicateItem(ids[i])
     }
 
-    // Duplicating a row is each library's own, as it keys its rows. Typed, so
-    // qmllint checks the calls.
+    // Duplicating a row is each library's own, as it keys its rows. Typed,
+    // so qmllint checks the calls.
     /// Duplicate item ``id`` of the item library (Freeform, web pages).
     function duplicateItem(id: var) {
         if (root.isWeb)
