@@ -87,26 +87,17 @@ void LiveSources::sync()
     }
     routing_.set_on_air(std::move(on_air));
 
-    bool changed = false;
-    for (auto it = receivers_.begin(); it != receivers_.end();) {
-        if (shown.contains(it->first)) {
-            ++it;
-            continue;
-        }
-        routing_.stop(it->first);
-        it = receivers_.erase(it);
-        changed = true;
-    }
-    if (factory_) {
-        for (const auto& [key, item] : shown) {
-            if (receivers_.contains(key)) {
-                continue;
+    const bool changed = routing_.keep_shown(
+        receivers_, shown,
+        [this](const std::string& key, const Shown& item) -> std::unique_ptr<LiveReceiver> {
+            if (!factory_) {
+                return nullptr;
             }
             emit aboutToReceive(QString::fromStdString(key));
             // At full quality cued too, so the take changes nothing.
             auto receiver = factory_(item.source, LiveQuality::Full);
             if (!receiver) {
-                continue;
+                return nullptr;
             }
             auto* r = receiver.get();
             connect(r, &LiveReceiver::frameChanged, this, [this, key] { take_frame(key); });
@@ -120,13 +111,13 @@ void LiveSources::sync()
                 }
                 emit stateChanged();
             });
+            return receiver;
+        },
+        [this](const std::string& key, const Shown&, const LiveReceiver& receiver) {
             // A receiver may have a picture already (a source it shares with
             // another): shown from the start, not from its next one.
-            show(key, *r);
-            receivers_.emplace(key, std::move(receiver));
-            changed = true;
-        }
-    }
+            show(key, receiver);
+        });
     // Its sound on the strip of a stack it is live on, else the cue strip of
     // one it is cued on: where it is while that still holds, else the first.
     for (const auto& [key, item] : shown) {

@@ -64,35 +64,26 @@ void WebSources::sync()
     }
     routing_.set_on_air(std::move(on_air));
 
-    bool changed = false;
-    for (auto it = renderers_.begin(); it != renderers_.end();) {
-        if (shown.contains(it->first)) {
-            ++it;
-            continue;
-        }
-        routing_.stop(it->first);
-        it = renderers_.erase(it);
-        changed = true;
-    }
-    if (factory_) {
-        for (const auto& [source, tab] : shown) {
-            const auto& web = tab.web;
-            if (renderers_.contains(source)) {
-                continue;
+    const bool changed = routing_.keep_shown(
+        renderers_, shown,
+        [this](const std::string& source, const Shown&) -> std::unique_ptr<WebRenderer> {
+            if (!factory_) {
+                return nullptr;
             }
             auto renderer = factory_();
             if (!renderer) {
-                continue;
+                return nullptr;
             }
             auto* r = renderer.get();
             connect(r, &WebRenderer::frameChanged, this, [this, source] { take_frame(source); });
             connect(r, &WebRenderer::problemChanged, this, &WebSources::stateChanged);
             connect(r, &WebRenderer::navigated, this, &WebSources::stateChanged);
-            renderers_.emplace(source, std::move(renderer));
-            r->load(QUrl(QString::fromStdString(web.url)), QSize(web.width, web.height), web.zoom);
-            changed = true;
-        }
-    }
+            return renderer;
+        },
+        [](const std::string&, const Shown& tab, WebRenderer& renderer) {
+            const auto& web = tab.web;
+            renderer.load(QUrl(QString::fromStdString(web.url)), QSize(web.width, web.height), web.zoom);
+        });
     // Each sound on its stack's strip, or its cue strip while cued.
     for (const auto& [source, tab] : shown) {
         if (auto* r = renderer(source); r != nullptr) {

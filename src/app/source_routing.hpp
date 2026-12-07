@@ -28,6 +28,7 @@
 #include <QPointer>
 
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -79,6 +80,41 @@ public:
     void route_sound(const std::string& source, audio::AudioSource* sound, const std::string& strip);
     /// The mixer strip ``source``'s sound is on; empty when none.
     [[nodiscard]] std::string sound_strip(std::string_view source) const;
+    /// ``runtimes``, what runs each source (a page's renderer, a device's
+    /// receiver), become those ``shown`` names: one no longer shown stops
+    /// (``stop``) and goes, and one missing is made by ``make(source, shown)``
+    /// (null: none this time) and, once held, started by ``start(source,
+    /// shown, runtime)``. True when one came or went.
+    template<typename Runtime, typename Shown, typename Make, typename Start>
+    bool keep_shown(std::map<std::string, std::unique_ptr<Runtime>, std::less<>>& runtimes,
+                    const std::map<std::string, Shown, std::less<>>& shown,
+                    Make make,
+                    Start start)
+    {
+        bool changed = false;
+        for (auto it = runtimes.begin(); it != runtimes.end();) {
+            if (shown.contains(it->first)) {
+                ++it;
+                continue;
+            }
+            stop(it->first);
+            it = runtimes.erase(it);
+            changed = true;
+        }
+        for (const auto& [source, item] : shown) {
+            if (runtimes.contains(source)) {
+                continue;
+            }
+            auto runtime = make(source, item);
+            if (!runtime) {
+                continue;
+            }
+            auto& held = *runtimes.emplace(source, std::move(runtime)).first->second;
+            start(source, item, held);
+            changed = true;
+        }
+        return changed;
+    }
 
     /// Work out what the outputs are given and let go of what has gone out
     /// with its change; hand it to the host when it changed, and announce
