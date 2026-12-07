@@ -62,6 +62,11 @@ void Peer::not_taken(const std::string& uid, const std::string& name, const Take
         state_[uid].not_yet.insert(name);
         return;
     case Put::Bad:
+        // By name and sender, as the other ``refused`` (not yet, out of
+        // order) do not say: what a test of many computers judges by.
+        qCDebug(lc_link).noquote() << QString::fromStdString(me_.machine) << "refused"
+                                   << QString::fromStdString(name) << "of" << QString::fromStdString(uid) << "from"
+                                   << QString::fromStdString(machine_) << ":" << QString::fromStdString(taken.why);
         emit refused(QString::fromStdString(taken.why));
         refuse(uid, name);
         return;

@@ -877,10 +877,16 @@ LibrarySync* SyncNode::hold(const std::string& uid, const std::filesystem::path&
         // it: an older copy would have it write numbers it wrote before.
         auto machine = options_.machines.machine_id_in(uid);
         const auto from = options_.machines.moving_from(uid);
-        sync::FolderStore store(library::sync_root(root));
+        // Through the store the library's options give (tests fail it).
+        auto folder = std::make_shared<sync::FolderStore>(library::sync_root(root));
+        const auto store = options_.library.store ? options_.library.store(folder, StoreRole::Hold)
+                                                  : std::shared_ptr<sync::SyncStore>(folder);
+        if (!store) {
+            throw std::invalid_argument("A library's Options::store gave no store");
+        }
         // Read before anything of it is held: what reads it later, the link
         // and the window among it, goes by one that could be read once.
-        const auto read = sync::member_list(store, uid);
+        const auto read = sync::member_list(*store, uid);
         if (read.now() == nullptr) {
             return refuse(NotHeld::Unreadable, q(read.unreadable()));
         }

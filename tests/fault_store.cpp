@@ -105,14 +105,6 @@ bool folder_can(Fault fault, StoreOp op)
     return false;
 }
 
-std::uint64_t splitmix(std::uint64_t x)
-{
-    x += 0x9e3779b97f4a7c15ULL;
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
-    return x ^ (x >> 31);
-}
-
 /// FNV-1a: the same on every platform, as ``std::hash`` is not.
 std::uint64_t hash_of(std::string_view text)
 {
@@ -263,6 +255,14 @@ std::string numbered_file_name(std::int64_t number)
 {
     std::string digits = std::to_string(number);
     return std::string(digits.size() < 10 ? 10 - digits.size() : 0, '0') + digits + ".json";
+}
+
+std::uint64_t splitmix(std::uint64_t x)
+{
+    x += 0x9e3779b97f4a7c15ULL;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+    return x ^ (x >> 31);
 }
 
 bool under_path(std::string_view path, std::string_view under)
