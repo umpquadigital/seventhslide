@@ -42,8 +42,13 @@ set(SEVENTHSLIDE_APP_SOURCES
     lan_addresses.cpp
     destination_editor.hpp
     destinations_controller.cpp
+    slide_animations_session.cpp
+    slide_cues_session.cpp
     slide_edit_session.cpp
-    slide_objects_canvas.cpp
+    slide_fields_session.cpp
+    slide_objects_session.cpp
+    slide_slides_session.cpp
+    slide_theme_session.cpp
     background_theme_copier.cpp
     freeform_library_controller.cpp
     freeform_slide_render.cpp
