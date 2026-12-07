@@ -80,6 +80,14 @@ target_compile_features(seventhslide_test_support PRIVATE cxx_std_20)
 target_compile_definitions(seventhslide_test_support
     PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
 
+# A library's store that fails as a disk can (fault_store.hpp), for the
+# programs whose tests sync computers over the link.
+add_library(seventhslide_fault_store STATIC fault_store.cpp)
+target_link_libraries(seventhslide_fault_store
+    PUBLIC SeventhSlide::link SeventhSlide::core
+    PRIVATE seventhslide_warnings)
+target_compile_features(seventhslide_fault_store PRIVATE cxx_std_20)
+
 # The program seventhslide_tests_<name>: test_main.cpp, its watchdog
 # (shutdown_watchdog.hpp), and the files after
 # SOURCES, linking the libraries after LIBS. APP: it has the app (applib, and
@@ -402,12 +410,13 @@ seventhslide_add_tests(remote_app APP LIBS SeventhSlide::devsupport SOURCES
 
 # The sync engine, its connections and the server.
 seventhslide_add_tests(sync
-    LIBS SeventhSlide::link SeventhSlide::server ftxui::component Qt6::Network
+    LIBS SeventhSlide::link SeventhSlide::server seventhslide_fault_store ftxui::component Qt6::Network
     SOURCES
         test_cloud_folder.cpp
         test_computer_key.cpp
         test_crypto.cpp
         test_discovery.cpp
+        test_fault_store.cpp
         test_lan.cpp
         test_library_sync.cpp
         test_link.cpp
@@ -438,7 +447,7 @@ endif()
 
 # The QML: views, dialogs and editors.
 seventhslide_add_tests(ui QML
-    LIBS SeventhSlide::signage seventhslide_signageplugin SeventhSlide::server Qt6::Network
+    LIBS SeventhSlide::signage seventhslide_signageplugin SeventhSlide::server seventhslide_fault_store Qt6::Network
     SOURCES
         test_already_running.cpp
         test_color_picker.cpp

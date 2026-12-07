@@ -53,6 +53,7 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -80,6 +81,7 @@
 #include <map>
 #include <ranges>
 #include <set>
+#include <stdexcept>
 #include <memory>
 #include <string>
 #include <thread>
@@ -96,6 +98,9 @@ using seventhslide::sync::Numbered;
 using seventhslide::sync::Role;
 using seventhslide::sync::SyncEngine;
 using seventhslide::sync::k_media_piece_bytes;
+using seventhslide::test::Fault;
+using seventhslide::test::FaultStore;
+using seventhslide::test::StoreOp;
 using seventhslide::test::missing_media;
 
 namespace {
@@ -2180,7 +2185,7 @@ TEST_CASE("A file too large to pass between computers is not sent, and is said o
 namespace {
 
 /// The parts in ``store``, by name.
-std::vector<std::string> parts_in(FolderStore& store)
+std::vector<std::string> parts_in(seventhslide::sync::SyncStore& store)
 {
     std::vector<std::string> out;
     for (const auto& part : store.parts()) {
@@ -2915,7 +2920,8 @@ TEST_CASE("A part damaged where it is sent from is set aside there, and said mis
 TEST_CASE("A part sent again while it is checked and written is written once", "[link][hardening]")
 {
     SnapshotToPass s;
-    const auto counting = std::make_shared<seventhslide::test::CountingStore>(s.laptop.root.path / "sync");
+    // The link's store alone, which the engine does not use.
+    const auto counting = std::make_shared<FaultStore>(s.laptop.root.path / "sync");
     s.laptop.link.add_library({s.church.uid, s.laptop.me.machine, counting, s.laptop.media, s.laptop.pieces, {}, {}, {}});
     RawPeer raw("office");
     s.offer(raw);
@@ -2933,7 +2939,7 @@ TEST_CASE("A part sent again while it is checked and written is written once", "
         const auto here = parts_in(s.laptop.store);
         return std::ranges::find(here, asked[1]) != here.end();
     }));
-    CHECK(counting->part_writes == 2);
+    CHECK(counting->plan().calls(StoreOp::WritePart) == 2);
     CHECK(raw.connected());
 }
 
@@ -3660,26 +3666,18 @@ TEST_CASE("A change file that cannot be written while its connection is paused i
         CHECK(laptop.troubles.empty());
         CHECK(let_go == 0);
     }
-#if !defined(_WIN32)
     SECTION("not to be written here, it is let go of, and this computer's trouble")
     {
-        namespace fs = std::filesystem;
-        const auto changes = laptop.root.path / "sync" / "changes";
-        fs::create_directories(changes);
-        const auto folder = fs::exists(changes / "church") ? changes / "church" : changes;
-        fs::permissions(folder, fs::perms::owner_read | fs::perms::owner_exec);
-        const auto restore = qScopeGuard([&] { fs::permissions(folder, fs::perms::owner_all); });
-        if (std::ofstream(folder / "probe").is_open()) {
-            fs::remove(folder / "probe");
-            SKIP("Permissions do not stop this user from writing in a folder");
-        }
+        // As a folder this computer may not write in.
+        const auto refused_here = laptop.faults->scoped(
+            {.ops = {StoreOp::Write}, .under = "changes/church/", .fault = Fault::WriteFails});
         writing->release();
         REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
+        CHECK(laptop.faults->fired(refused_here.ids().front()) == 1);
         CHECK(laptop.refused.empty());
         CHECK(laptop.troubles.size() == 1);
         CHECK(let_go == 1);
     }
-#endif
     CHECK_FALSE(laptop.link.shared().fetches.claimed(church.uid, "change/church/1"));
 }
 
@@ -3687,7 +3685,7 @@ TEST_CASE("What is stored for a connection gone is told of though the member lis
 {
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
-    const auto store = std::make_shared<seventhslide::test::CountingStore>(church.root.path / "sync");
+    const auto store = std::make_shared<FaultStore>(church.root.path / "sync");
     church.link.add_library({church.uid, church.me.machine, store, church.media, church.pieces, {}, {}, {}});
     // Two that ask to be introduced: the list is read to introduce them.
     RawPeer office("office");
@@ -3705,8 +3703,9 @@ TEST_CASE("What is stored for a connection gone is told of though the member lis
     int told = 0;
     QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) { ++told; });
     const LoggedWarnings warnings;
-    store->unlisted = true;
+    const auto unlisted = store->plan().scoped({.ops = {StoreOp::Machines}, .fault = Fault::Unreadable});
     CHECK_NOTHROW(church.link.shared().stored(church.uid));
+    CHECK(store->plan().fired(unlisted.ids().front()) > 0);
     CHECK(told == 1);
     INFO(warnings.all());
     // Nothing is decided by it, and nothing goes wrong: its problem is the
@@ -5907,7 +5906,6 @@ TEST_CASE("What the member list did not let in is asked for again once it may", 
     }
 }
 
-#if !defined(_WIN32)
 namespace {
 
 /// The church and a laptop that joined its library, in step.
@@ -5939,10 +5937,7 @@ TEST_CASE("A connection waits while the member list cannot be read, and goes on 
         return church.store.sequences(Numbered::Changes, "laptop") == laptop.store.sequences(Numbered::Changes, "laptop");
     };
     {
-        seventhslide::test::UnlistableFolder members(church.root.path / "sync" / "members");
-        if (!members.unlistable()) {
-            SKIP("Permissions do not stop this user from listing a folder");
-        }
+        const auto members = seventhslide::test::unlistable(*church.faults, "members/");
         // Not taken back from the laptop: the list says nothing now.
         church.link.library_changed(church.uid);
         CHECK(laptop_there->libraries().contains(church.uid));
@@ -5975,11 +5970,11 @@ TEST_CASE("A library offered while its member list cannot be read is shared over
     // connection it has.
     seventhslide::test::TempDir second;
     const std::string school(32, 'e');
-    const auto at_church = std::make_shared<FolderStore>(second.path / "church" / "sync");
+    const auto at_church = std::make_shared<FaultStore>(second.path / "church" / "sync");
     const auto school_founded = MemberLog(*at_church, church.me, school).found(k_passphrase, k_quick);
     church.link.add_library({school, church.me.machine, at_church, second.path / "church" / "media", {}, {}, {}});
     const auto code = MemberLog(*at_church, church.me, school).invite(Role::Editor, k_expires, school_founded.admin);
-    const auto at_laptop = std::make_shared<FolderStore>(second.path / "laptop" / "sync");
+    const auto at_laptop = std::make_shared<FaultStore>(second.path / "laptop" / "sync");
     laptop.link.add_library({school, laptop.me.machine, at_laptop, second.path / "laptop" / "media", {}, {}, {}});
     MemberLog(*at_laptop, laptop.me, school).join(seventhslide::sync::read_invite(code));
     const auto read = seventhslide::sync::member_list(*at_laptop, school);
@@ -5987,10 +5982,7 @@ TEST_CASE("A library offered while its member list cannot be read is shared over
     const auto own = seventhslide::sync::own_invite(*read.now(), laptop.me.machine);
     REQUIRE(own.has_value());
 
-    seventhslide::test::UnlistableFolder members(second.path / "church" / "sync" / "members");
-    if (!members.unlistable()) {
-        SKIP("Permissions do not stop this user from listing a folder");
-    }
+    auto members = seventhslide::test::unlistable(at_church->plan(), "members/");
     REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{school, own->entry}})
             == church_there);
     REQUIRE(settle({&church, &laptop}));
@@ -5999,7 +5991,7 @@ TEST_CASE("A library offered while its member list cannot be read is shared over
     CHECK(laptop_there->libraries().contains(church.uid));
     CHECK(at_laptop->sequences(Numbered::Members, "church").empty());
 
-    members.restore();
+    members.end();
     // Taken as it was offered, by no word from outside: the laptop has the
     // school's list.
     REQUIRE(wait_until([&] { return !at_laptop->sequences(Numbered::Members, "church").empty(); }));
@@ -6017,8 +6009,8 @@ namespace {
 struct TwoJoined : Joined {
     seventhslide::test::TempDir second;
     std::string school = std::string(32, 'e');
-    std::shared_ptr<FolderStore> at_church = std::make_shared<FolderStore>(second.path / "church" / "sync");
-    std::shared_ptr<FolderStore> at_laptop = std::make_shared<FolderStore>(second.path / "laptop" / "sync");
+    std::shared_ptr<FaultStore> at_church = std::make_shared<FaultStore>(second.path / "church" / "sync");
+    std::shared_ptr<FaultStore> at_laptop = std::make_shared<FaultStore>(second.path / "laptop" / "sync");
     TwoJoined()
     {
         const auto school_founded = MemberLog(*at_church, church.me, school).found(k_passphrase, k_quick);
@@ -6050,10 +6042,7 @@ TEST_CASE("A computer removed while what is here cannot be said is taken back al
     Joined j;
     auto& church = j.church;
     church.members().remove("laptop", j.founded.admin);
-    seventhslide::test::UnlistableFolder admin_keys(church.root.path / "sync" / "admin_keys");
-    if (!admin_keys.unlistable()) {
-        SKIP("Permissions do not stop this user from listing a folder");
-    }
+    const auto admin_keys = seventhslide::test::unlistable(*church.faults, "admin_keys/");
     church.link.library_changed(church.uid);
     // By the list alone, which can be read: no connection serves it the library.
     CHECK(wait_until([&] {
@@ -6072,10 +6061,7 @@ TEST_CASE("A library whose member list cannot be read as a connection is made is
     church.link.peers().front()->close(QStringLiteral("Gone a moment"));
     REQUIRE(wait_until([&] { return church.link.peers().empty() && laptop.link.peers().empty(); }));
 
-    seventhslide::test::UnlistableFolder members(j.second.path / "church" / "sync" / "members");
-    if (!members.unlistable()) {
-        SKIP("Permissions do not stop this user from listing a folder");
-    }
+    auto members = seventhslide::test::unlistable(j.at_church->plan(), "members/");
     // Made again: the church's library is shared over it, and the school not.
     REQUIRE(laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {}) != nullptr);
     REQUIRE(wait_until([&] { return church.link.peers().size() == 1 && church.link.peers().front()->ready(); }));
@@ -6083,7 +6069,7 @@ TEST_CASE("A library whose member list cannot be read as a connection is made is
     auto* laptop_there = church.link.peers().front();
     CHECK(laptop_there->libraries() == std::set<std::string>{church.uid});
 
-    members.restore();
+    members.end();
     // Shared over the same connection, by no word from outside, and what the
     // church writes there comes.
     REQUIRE(wait_until([&] { return laptop_there->libraries().contains(j.school); }));
@@ -6102,10 +6088,7 @@ TEST_CASE("A library whose files cannot be listed waits, and the connection goes
     const auto admin_keys = j.second.path / "church" / "sync" / "admin_keys";
     REQUIRE(std::filesystem::is_directory(admin_keys));
     {
-        seventhslide::test::UnlistableFolder unlistable(admin_keys);
-        if (!unlistable.unlistable()) {
-            SKIP("Permissions do not stop this user from listing a folder");
-        }
+        const auto unlistable = seventhslide::test::unlistable(j.at_church->plan(), "admin_keys/");
         // The school cannot say what it has; the church's library is not held
         // up by it.
         MemberLog(*j.at_church, church.me, j.school).rename("Church office");
@@ -6144,10 +6127,7 @@ TEST_CASE("A new invite offered while the member list cannot be read lets its co
     REQUIRE(raw.run_until("have"));
     const auto second = church.members().invite(Role::Editor, k_expires, founded.admin);
     {
-        seventhslide::test::UnlistableFolder members(church.root.path / "sync" / "members");
-        if (!members.unlistable()) {
-            SKIP("Permissions do not stop this user from listing a folder");
-        }
+        const auto members = seventhslide::test::unlistable(*church.faults, "members/");
         raw.send({{"type", "offer"}, {"library", church.uid}, {"join", raw.join_entry(church.uid, second, "raw-2")}});
         raw.got.clear();
         REQUIRE(raw.run_until("have"));
@@ -6169,10 +6149,7 @@ TEST_CASE("A library held back by what it cannot say waits for nothing the other
     auto& church = j.church;
     auto& laptop = j.laptop;
     auto* laptop_there = church.link.peers().front();
-    seventhslide::test::UnlistableFolder unlistable(j.second.path / "church" / "sync" / "admin_keys");
-    if (!unlistable.unlistable()) {
-        SKIP("Permissions do not stop this user from listing a folder");
-    }
+    const auto unlistable = seventhslide::test::unlistable(j.at_church->plan(), "admin_keys/");
     MemberLog(*j.at_church, church.me, j.school).rename("Church office");
     church.link.library_changed(j.school);
     // A change file the laptop has: not asked for, nor waited on (Sync Now).
@@ -6203,10 +6180,7 @@ TEST_CASE("Update settings sent to a signage machine whose member list cannot be
     auto* sign_there = church.link.peers().front();
     REQUIRE(sign_there->machine_in(church.uid) == sign.me.machine);
     {
-        seventhslide::test::UnlistableFolder members(sign.root.path / "sync" / "members");
-        if (!members.unlistable()) {
-            SKIP("Permissions do not stop this user from listing a folder");
-        }
+        const auto members = seventhslide::test::unlistable(*sign.faults, "members/");
         // Two, then a check: the newest is held, and the check.
         sign_there->send_update_settings(church.uid, {false, UpdateHours{60, 120}});
         sign_there->send_update_settings(church.uid, {true, UpdateHours{120, 180}});
@@ -6242,16 +6216,13 @@ TEST_CASE("A member list entry that comes while the list here cannot be read wai
     church.link.library_changed(church.uid);
     REQUIRE(wait_until([&] { return laptop.link.shared().fetches.claimed(church.uid, name); }));
 
-    seventhslide::test::UnlistableFolder members(laptop.root.path / "sync" / "members");
-    if (!members.unlistable()) {
-        SKIP("Permissions do not stop this user from listing a folder");
-    }
+    auto members = seventhslide::test::unlistable(*laptop.faults, "members/");
     held = false;
     // Come, and neither kept nor refused: let go of, to be asked for again.
     REQUIRE(wait_until([&] { return !laptop.link.shared().fetches.claimed(church.uid, name); }));
     CHECK(laptop.refused.empty());
 
-    members.restore();
+    members.end();
     REQUIRE(wait_until([&] {
         const auto here = laptop.store.sequences(Numbered::Members, "church");
         return !here.empty() && here.back() == n;
@@ -6260,7 +6231,6 @@ TEST_CASE("A member list entry that comes while the list here cannot be read wai
     INFO(why(church) << " / " << why(laptop));
     CHECK(laptop.closed.empty());
 }
-#endif
 
 namespace {
 
@@ -6618,10 +6588,50 @@ TEST_CASE("What a computer sends that is not to be had stays refused, however lo
     CHECK(raw.connected());
 }
 
-#if !defined(_WIN32)
-TEST_CASE("A member list entry this computer cannot write is not refused, and comes a while after", "[link]")
+
+namespace {
+
+/// What ``store`` holds of the files under ``under`` (a prefix of
+/// ``FaultRule::under``), by name, read past its plan.
+std::vector<std::string> held_under(seventhslide::sync::SyncStore& store, const std::string& under)
 {
-    namespace fs = std::filesystem;
+    std::vector<std::string> out;
+    const auto numbered = [&](Numbered kind, const std::string& machine) {
+        for (const auto n : store.sequences(kind, machine)) {
+            out.push_back(std::to_string(n));
+        }
+    };
+    if (under == "members/church/") {
+        numbered(Numbered::Members, "church");
+    } else if (under == "log/church/") {
+        numbered(Numbered::Log, "church");
+    } else if (under == "changes/church/") {
+        numbered(Numbered::Changes, "church");
+    } else if (under == "admin_keys/") {
+        out = store.admin_keys();
+    } else if (under == "snapshot_index/church/") {
+        for (const auto& name : store.snapshots()) {
+            if (name.machine == "church") {
+                out.push_back(std::to_string(name.files));
+            }
+        }
+    } else if (under == "snapshot_parts/") {
+        out = parts_in(store);
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("What this computer cannot keep is its own trouble, whatever came", "[link]")
+{
+    // A folder this computer may not write in, of each kind of file the
+    // church writes and the laptop keeps.
+    const auto under = GENERATE(std::string("members/church/"), std::string("log/church/"), std::string("admin_keys/"),
+                                std::string("changes/church/"), std::string("snapshot_index/church/"),
+                                std::string("snapshot_parts/"));
+    INFO(under);
     FakeClock clock;
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
@@ -6629,32 +6639,576 @@ TEST_CASE("A member list entry this computer cannot write is not refused, and co
     clock.use_for(laptop.link);
     laptop.link.set_keep_alive(300, 120000);
     join_in_step(church, laptop, founded);
-    // The laptop may not write where the church's entries go.
-    const auto folder = laptop.root.path / "sync" / "members" / "church";
-    fs::permissions(folder, fs::perms::owner_read | fs::perms::owner_exec);
-    const auto restore = qScopeGuard([&] { fs::permissions(folder, fs::perms::owner_all); });
-    if (std::ofstream(folder / "probe").is_open()) {
-        fs::remove(folder / "probe");
-        SKIP("Permissions do not stop this user from writing in a folder");
+    const auto in_step = [&] {
+        return held_under(laptop.store.inner(), under) == held_under(church.store.inner(), under);
+    };
+    REQUIRE(in_step());
+    const auto refused_here = laptop.faults->scoped(
+        {.ops = {StoreOp::Write, StoreOp::WriteSnapshot, StoreOp::WritePart, StoreOp::WriteAdminKey},
+         .under = under,
+         .times = 1,
+         .fault = Fault::WriteFails});
+    // One new file of that kind at the church.
+    if (under == "members/church/") {
+        church.members().set_size_limit(1000000000, founded.admin);
+    } else if (under == "log/church/") {
+        (void)seventhslide::sync::LogBook(church.store, church.me, church.uid).post_message("Service at ten");
+    } else if (under == "admin_keys/") {
+        (void)church.members().replace_admin("consider the ravens now", founded.admin, k_quick);
+    } else {
+        church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+        REQUIRE(church.engine.sync().changes_sent > 0);
+        if (under != "changes/church/") {
+            REQUIRE(church.engine.snapshot());
+        }
     }
-    church.members().set_size_limit(1000000000, founded.admin);
     church.link.library_changed(church.uid);
+    REQUIRE_FALSE(in_step());
     // Not kept, and said so; not refused, as the church sent nothing wrong.
     REQUIRE(wait_until([&] { return !laptop.link.trouble(church.uid).empty(); }));
     CHECK_FALSE(laptop.troubles.empty());
     CHECK(laptop.refused.empty());
-    // Writable again, and a later entry: asked for a while after the first
-    // could not be kept, with no word from either side.
-    fs::permissions(folder, fs::perms::owner_all);
-    church.members().set_size_limit(2000000000, founded.admin);
-    church.link.library_changed(church.uid);
+    CHECK(laptop.faults->fired(refused_here.ids().front()) == 1);
     REQUIRE(settle({&church, &laptop}));
+    // Asked for again a while after it could not be kept, with no word from
+    // either side.
     clock.advance(laptop.link.shared().unanswered_ms);
-    REQUIRE(wait_until([&] { return laptop.list().size_limit == 2000000000; }));
-    CHECK(laptop.store.sequences(Numbered::Members, "church") == church.store.sequences(Numbered::Members, "church"));
+    REQUIRE(clock.looked());
+    REQUIRE(wait_until(in_step));
+    REQUIRE(settle({&church, &laptop}));
     CHECK(laptop.link.trouble(church.uid).empty());
     CHECK(laptop.refused.empty());
     INFO(why(church) << " / " << why(laptop));
     CHECK(laptop.closed.empty());
+    CHECK(church.closed.empty());
 }
-#endif
+
+TEST_CASE("Every ask ends when what was asked cannot be read where it is", "[link]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    const auto file = [](std::int64_t n) { return "changes/church/" + std::to_string(n); };
+    // Each fault is put once the church's link has read the file for itself
+    // (``Vouches``), so what meets it is the read for the one who asked.
+    const auto vouched = [&](std::int64_t n) {
+        return wait_until([&] { return church.faults->done(StoreOp::Read, file(n)) >= 1; });
+    };
+
+    SECTION("asked by hand, each is answered missing")
+    {
+        for (int edit = 0; church.store.sequences(Numbered::Changes, "church").size() < 3; ++edit) {
+            church.db.exec("UPDATE songs SET lyrics = '[V1]\nedit " + std::to_string(edit) + "' WHERE id = 1");
+            REQUIRE(church.sync().changes_sent > 0);
+        }
+        RawPeer raw("raw");
+        join_raw(raw, church, founded);
+        REQUIRE(vouched(2));
+        REQUIRE(vouched(3));
+        const int unreadable = church.faults->add({.ops = {StoreOp::Read}, .under = file(2), .times = 1,
+                                                   .fault = Fault::Unreadable});
+        const int vanished = church.faults->add({.ops = {StoreOp::Read}, .under = file(3), .times = 1,
+                                                 .fault = Fault::Vanished});
+        raw.got.clear();
+        raw.send({{"type", "want"},
+                  {"library", church.uid},
+                  {"changes", nlohmann::json::array({nlohmann::json::array({"church", 2}),
+                                                      nlohmann::json::array({"church", 3})})}});
+        REQUIRE(run_until(raw, church, [&] {
+            return got_of(raw, "missing", "church", 2) == 1 && got_of(raw, "missing", "church", 3) == 1;
+        }));
+        CHECK(got_of(raw, "change", "church", 2) == 0);
+        CHECK(got_of(raw, "change", "church", 3) == 0);
+        CHECK(church.faults->fired(unreadable) == 1);
+        CHECK(church.faults->fired(vanished) == 1);
+        const auto touched = church.faults->touched();
+        REQUIRE(touched.size() == 1);
+        CHECK(touched.front().path == file(3));
+        CHECK(touched.front().fault == Fault::Vanished);
+        CHECK(raw.connected());
+        CHECK(church.troubles.empty());
+    }
+    SECTION("asked by a computer, it is not refused, and comes once the store changes")
+    {
+        FakeClock clock;
+        Computer laptop{"laptop", "Laptop"};
+        clock.use_for(laptop.link);
+        join_in_step(church, laptop, founded);
+        // What the laptop asks for waits unread until the church has read
+        // the new file for itself.
+        bool held = true;
+        church.link.shared().hold_reading = [&held] { return held; };
+        const auto release = qScopeGuard([&] { church.link.shared().hold_reading = nullptr; });
+        church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+        REQUIRE(church.sync().changes_sent > 0);
+        const auto n = church.store.sequences(Numbered::Changes, "church").back();
+        REQUIRE(vouched(n));
+        const int unreadable = church.faults->add({.ops = {StoreOp::Read}, .under = file(n), .times = 1,
+                                                   .fault = Fault::Unreadable});
+        held = false;
+        REQUIRE(wait_until([&] { return church.faults->fired(unreadable) == 1; }));
+        REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
+        CHECK(laptop.refused.empty());
+        CHECK(laptop.store.sequences(Numbered::Changes, "church").back() < n);
+        church.link.library_changed(church.uid);
+        REQUIRE(wait_until([&] { return laptop.store.sequences(Numbered::Changes, "church").back() == n; }));
+        CHECK(church.faults->fired(unreadable) == 1);
+        CHECK(laptop.refused.empty());
+        INFO(why(church) << " / " << why(laptop));
+        CHECK(laptop.closed.empty());
+    }
+    SECTION("its connection closed while it is read, it is let go of, and asked for again")
+    {
+        REQUIRE(church.engine.snapshot());
+        church.link.library_changed(church.uid);
+        REQUIRE(wait_until([&] { return church.faults->done(StoreOp::ReadSnapshot) >= 1; }));
+        const int holding = church.faults->add({.ops = {StoreOp::ReadPart}, .fault = Fault::Held});
+        Computer laptop{"laptop", "Laptop"};
+        join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                     church.key(), church.port());
+        REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
+        std::string sha256;
+        for (const auto& call : church.faults->calls_made()) {
+            if (call.op == StoreOp::ReadPart && call.rule == holding && !call.over) {
+                sha256 = call.path.substr(std::string_view("snapshot_parts/").size());
+            }
+        }
+        REQUIRE_FALSE(sha256.empty());
+        // Parts are asked for on the connection that sent their index, which
+        // that connection holds meanwhile.
+        const auto index = church.store.inner().snapshots().front();
+        const auto fetched = [&] {
+            return laptop.link.shared().fetches.claimed(church.uid,
+                                                        "snapshot/" + index.machine + "/" + std::to_string(index.files));
+        };
+        CHECK(fetched());
+        CHECK(church.faults->passed(holding) == 0);
+        REQUIRE(laptop.link.peers().size() == 1);
+        const QPointer peer = laptop.link.peers().front();
+        peer->close("the church PC was switched off");
+        REQUIRE(wait_until([&] { return peer.isNull(); }));
+        REQUIRE(wait_until([&] { return !laptop.link.busy(); }));
+        CHECK_FALSE(fetched());
+        church.faults->remove(holding);
+        church.faults->let_all();
+        laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{church.uid, laptop.join_entry()}});
+        REQUIRE(wait_until([&] {
+            const auto parts = parts_in(laptop.store.inner());
+            return std::ranges::find(parts, sha256) != parts.end();
+        }));
+        REQUIRE(settle({&church, &laptop}));
+        CHECK(laptop.refused.empty());
+    }
+}
+
+namespace {
+
+/// ``f``, and once more if it throws: as a computer's own sync is made again
+/// (``LibrarySync``) when its store fails it once. Only the engine's calls,
+/// which do again what they did not finish.
+template <class F>
+decltype(auto) retried(F&& f)
+{
+    try {
+        return f();
+    } catch (const std::exception&) {
+    }
+    return f();
+}
+
+/// A call of the script's own, not the engine's, that its store failed: the
+/// run stops, and is not compared, as no sync came of the fault.
+struct ScriptStopped : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+/// ``f``, or ``ScriptStopped`` saying ``what`` and why.
+template <class F>
+decltype(auto) own_call(const char* what, F&& f)
+{
+    try {
+        return f();
+    } catch (const std::exception& e) {
+        throw ScriptStopped(std::string(what) + ": " + e.what());
+    }
+}
+
+/// What a store holds, by kind and machine: compared between two computers,
+/// and, by count where names are new each run, with a run with no fault.
+using Holding = std::map<std::string, std::vector<std::string>>;
+
+Holding holding_of(seventhslide::sync::SyncStore& store)
+{
+    Holding out;
+    for (const auto& [kind, folder] : {std::pair{Numbered::Changes, "changes/"}, std::pair{Numbered::Members, "members/"},
+                                        std::pair{Numbered::Log, "log/"}}) {
+        for (const auto& machine : store.machines(kind)) {
+            auto& numbers = out[folder + machine];
+            for (const auto n : store.sequences(kind, machine)) {
+                numbers.push_back(std::to_string(n));
+            }
+        }
+    }
+    for (const auto& name : store.snapshots()) {
+        out["snapshot_index/"].push_back(name.machine + "/" + std::to_string(name.files));
+    }
+    out["snapshot_parts/"] = parts_in(store);
+    out["admin_keys/"] = store.admin_keys();
+    for (auto& [_, names] : out) {
+        std::ranges::sort(names);
+    }
+    return out;
+}
+
+/// ``h`` as runs can be compared: admin keys counted, not named, and the
+/// parts left out. A snapshot replaced leaves its parts a while, and whether
+/// the engine wrote one before the script's own hangs on when files came.
+Holding counted(Holding h)
+{
+    h["admin_keys/"] = {std::to_string(h["admin_keys/"].size())};
+    h.erase("snapshot_parts/");
+    return h;
+}
+
+std::string described(const Holding& h)
+{
+    std::string out;
+    for (const auto& [folder, names] : h) {
+        out += folder + ":";
+        for (const auto& name : names) {
+            out += " " + name.substr(0, 12);
+        }
+        out += "; ";
+    }
+    return out;
+}
+
+/// The records ``a`` and ``b`` do not hold alike (``check_same_records``),
+/// named.
+std::string records_differing(Database& a, Database& b)
+{
+    std::string out;
+    for (const auto table : seventhslide::db::record_tables_in_order()) {
+        auto keys = seventhslide::db::record_keys(a, table);
+        auto others = seventhslide::db::record_keys(b, table);
+        std::ranges::sort(keys);
+        std::ranges::sort(others);
+        if (keys != others) {
+            out += std::string(table) + " (which), ";
+            continue;
+        }
+        for (const auto& key : keys) {
+            if (seventhslide::db::read_record(a, table, key) != seventhslide::db::read_record(b, table, key)) {
+                out += std::string(table) + " " + key + ", ";
+            }
+        }
+    }
+    return out;
+}
+
+/// One call failed, at the church or the laptop.
+struct FailedOnce {
+    bool at_church = false;
+    seventhslide::test::FaultRule rule;
+};
+
+/// What came of the script.
+struct Ending {
+    /// What was not as it should be at the end, a line each: none when
+    /// nothing.
+    std::string wrong;
+    Holding held;
+    /// The calls each plan saw after the library was put online, by op.
+    std::map<StoreOp, int> church_calls;
+    std::map<StoreOp, int> laptop_calls;
+    int fired = 0;
+    std::optional<seventhslide::test::Call> failed;
+    /// Which of the script's own calls failed (``ScriptStopped``); empty
+    /// when none.
+    std::string stopped;
+};
+
+std::map<StoreOp, int> calls_by_op(const seventhslide::test::FaultPlan& plan)
+{
+    std::map<StoreOp, int> out;
+    for (const auto op : seventhslide::test::k_store_ops) {
+        out[op] = plan.calls(op);
+    }
+    return out;
+}
+
+/// ``c``'s engine syncs, once more if its store fails it, and its link hears.
+void synced(Computer& c)
+{
+    (void)retried([&] { return c.engine.sync(); });
+    c.link.library_changed(c.uid);
+}
+
+void settled(Computer& church, Computer& laptop, const char* after)
+{
+    if (!settle({&church, &laptop})) {
+        throw std::runtime_error(std::string("still busy after ") + after);
+    }
+}
+
+/// ``c``'s own join entry, or a throw.
+std::string own_entry(Computer& c)
+{
+    const auto read = seventhslide::sync::member_list(c.store, c.uid);
+    if (read.now() == nullptr) {
+        throw std::runtime_error("the member list could not be read");
+    }
+    const auto own = seventhslide::sync::own_invite(*read.now(), c.me.machine);
+    if (!own) {
+        throw std::runtime_error("no join entry");
+    }
+    return own->entry;
+}
+
+/// The church puts its library online, the laptop joins, each edits, the
+/// church writes a snapshot, both sync; then what went unanswered is asked
+/// for again, and all is told: with ``once`` failed, if given.
+Ending run_failing(const std::optional<FailedOnce>& once)
+{
+    Ending out;
+    FakeClock church_clock;
+    FakeClock laptop_clock;
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    for (auto* c : {&church, &laptop}) {
+        c->link.set_keep_alive(300, 120000);
+    }
+    church_clock.use_for(church.link);
+    laptop_clock.use_for(laptop.link);
+    const auto founded = put_online(church);
+    auto church_before = calls_by_op(*church.faults);
+    auto laptop_before = calls_by_op(*laptop.faults);
+    auto& failing = once && once->at_church ? church : laptop;
+    int rule = -1;
+    try {
+        // Not made again: an invite or a join that failed may have written
+        // its entry all the same (an invite does, then reads what files it
+        // has), and a second would be a second entry.
+        const auto code = own_call("the church's invite",
+                                   [&] { return church.members().invite(Role::Editor, k_expires, founded.admin); });
+        laptop.share(church.uid);
+        own_call("the laptop's join", [&] { laptop.members().join(seventhslide::sync::read_invite(code)); });
+        const auto entry = own_call("the laptop's reading of its join", [&] { return own_entry(laptop); });
+        // The calls counted, and the fault put, from the first a sync makes:
+        // the script's own before it are a user's, which say so.
+        church_before = calls_by_op(*church.faults);
+        laptop_before = calls_by_op(*laptop.faults);
+        rule = once ? failing.faults->add(once->rule) : -1;
+        laptop.link.connect_to("127.0.0.1", church.port(), church.key(), {{church.uid, entry}});
+        settled(church, laptop, "the join");
+        retried([&] { laptop.engine.join(church.uid); });
+        synced(laptop);
+        settled(church, laptop, "the laptop's first sync");
+        church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+        synced(church);
+        settled(church, laptop, "the church's edit");
+        laptop.db.exec("INSERT INTO songs (title, lyrics) VALUES ('Be Thou My Vision', '[V1]\nline')");
+        synced(laptop);
+        settled(church, laptop, "the laptop's edit");
+        (void)retried([&] { return church.engine.snapshot(); });
+        church.link.library_changed(church.uid);
+        settled(church, laptop, "the snapshot");
+        synced(church);
+        synced(laptop);
+        settled(church, laptop, "both synced");
+        // The end: what went unanswered, or could not be kept, is asked
+        // for again, and each hears of all it has.
+        for (auto* clock : {&church_clock, &laptop_clock}) {
+            clock->advance(church.link.shared().unanswered_ms);
+            if (!clock->looked()) {
+                out.wrong += "a connection did not look for what went unanswered\n";
+            }
+        }
+        church.link.library_changed(church.uid);
+        laptop.link.library_changed(church.uid);
+        settled(church, laptop, "the end");
+        for (int round = 0; round < 2; ++round) {
+            synced(church);
+            synced(laptop);
+            settled(church, laptop, "the end's syncs");
+        }
+    } catch (const ScriptStopped& e) {
+        out.stopped = e.what();
+    } catch (const std::exception& e) {
+        out.wrong += std::string("the script stopped: ") + e.what() + "\n";
+    }
+    out.held = holding_of(church.store.inner());
+    if (const auto there = holding_of(laptop.store.inner()); there != out.held) {
+        out.wrong += "the stores are not in step: church " + described(out.held) + "/ laptop " + described(there)
+                     + "\n";
+    }
+    if (const auto records = records_differing(church.db, laptop.db); !records.empty()) {
+        out.wrong += "the records differ: " + records + "\n";
+    }
+    for (auto* c : {&church, &laptop}) {
+        const auto who = c->me.machine;
+        if (c->link.busy()) {
+            out.wrong += who + " is still busy\n";
+        }
+        if (const auto trouble = c->link.trouble(church.uid); !trouble.empty()) {
+            out.wrong += who + "'s trouble: " + trouble + "\n";
+        }
+        if (!c->refused.empty()) {
+            out.wrong += who + " refused: " + c->refused.front().toStdString() + "\n";
+        }
+        if (!c->closed.empty()) {
+            out.wrong += who + "'s connections closed: " + why(*c) + "\n";
+        }
+    }
+    for (const auto& [op, n] : calls_by_op(*church.faults)) {
+        out.church_calls[op] = n - church_before.at(op);
+    }
+    for (const auto& [op, n] : calls_by_op(*laptop.faults)) {
+        out.laptop_calls[op] = n - laptop_before.at(op);
+    }
+    if (rule >= 0) {
+        out.fired = failing.faults->fired(rule);
+        for (const auto& call : failing.faults->calls_made()) {
+            if (call.rule == rule) {
+                out.failed = call;
+                break;
+            }
+        }
+    }
+    return out;
+}
+
+/// The fault the folder gives ``op`` when it cannot be read or written.
+Fault natural_fault(StoreOp op)
+{
+    switch (op) {
+    case StoreOp::Machines:
+    case StoreOp::Sequences:
+    case StoreOp::Read:
+    case StoreOp::DroppedThrough:
+    case StoreOp::Snapshots:
+    case StoreOp::ReadSnapshot:
+    case StoreOp::Parts:
+    case StoreOp::KeepPart:
+    case StoreOp::ReadPart:
+    case StoreOp::AdminKeys:
+    case StoreOp::ReadAdminKey:
+        return Fault::Unreadable;
+    default:
+        return Fault::WriteFails;
+    }
+}
+
+/// Where ``call`` was made: the test's thread is the engine's and every
+/// window's, the link's handlers' too, which the plan cannot tell apart; the
+/// pools are the link's.
+std::string made_on(const std::optional<seventhslide::test::Call>& call)
+{
+    if (!call) {
+        return "nowhere";
+    }
+    return call->window_thread ? "the window's thread (the engine's or the link's)" : "a pool thread (the link's)";
+}
+
+}  // namespace
+
+TEST_CASE("Every store call failed once, the end is the same", "[link][.faults]")
+{
+    // Each op of each computer's store, failed at its first, middle and last
+    // call from the first a sync makes, as the folder fails it, once: the
+    // computers end as with no fault. A last call may not come in a run (how
+    // often a store is listed hangs on timing): it is said, not compared.
+    const auto reference = run_failing(std::nullopt);
+    INFO(reference.wrong);
+    REQUIRE(reference.wrong.empty());
+    REQUIRE(reference.stopped.empty());
+    std::vector<std::string> differing;
+    int runs = 0;
+    int stopped = 0;
+    int not_reached = 0;
+    for (const bool at_church : {true, false}) {
+        for (const auto& [op, n] : at_church ? reference.church_calls : reference.laptop_calls) {
+            if (n == 0) {
+                continue;
+            }
+            for (const int k : std::set<int>{1, (n + 1) / 2, n}) {
+                const auto name = std::string(at_church ? "church " : "laptop ") + seventhslide::test::op_name(op)
+                                  + " " + std::to_string(k) + " of " + std::to_string(n);
+                ++runs;
+                const auto run = run_failing(
+                    FailedOnce{at_church, {.ops = {op}, .skip = k - 1, .times = 1, .fault = natural_fault(op)}});
+                if (run.fired != 1) {
+                    INFO(name);
+                    if (k == 1) {
+                        CHECK(run.fired == 1);
+                    } else {
+                        std::cout << name << ": not reached\n";
+                        ++not_reached;
+                    }
+                    continue;
+                }
+                if (!run.stopped.empty()) {
+                    // Not a sync's: the script's own call failed.
+                    std::cout << name << ": the script stopped at " << run.stopped << "\n";
+                    ++stopped;
+                    continue;
+                }
+                std::string wrong = run.wrong;
+                if (counted(run.held) != counted(reference.held)) {
+                    wrong += "it ends otherwise than with no fault: " + described(counted(run.held)) + "/ "
+                             + described(counted(reference.held)) + "\n";
+                }
+                if (!wrong.empty()) {
+                    const auto line = name + " (" + (run.failed ? run.failed->path : std::string("?")) + "), made on "
+                                      + made_on(run.failed) + ":\n" + wrong;
+                    std::cout << line;
+                    differing.push_back(line);
+                }
+            }
+        }
+    }
+    const int compared = runs - not_reached - stopped;
+    std::cout << differing.size() << " of " << compared << " runs compared end otherwise; of " << runs << " runs, "
+              << not_reached << " not reached and " << stopped << " stopped at the script's own call\n";
+    CHECK(differing.empty());
+    // The fault is put after the script's own calls: none stops at one. And
+    // most runs are compared, so a change that leaves most unreached is seen.
+    CHECK(stopped == 0);
+    CHECK(not_reached * 5 <= runs);
+}
+
+TEST_CASE("Three store calls failed once, the end is the same", "[link][faults]")
+{
+    struct Case {
+        const char* what;
+        FailedOnce once;
+    };
+    const auto which = GENERATE(0, 1, 2);
+    const std::array cases{
+        // Only the link keeps the church's change files on the laptop.
+        Case{"the laptop cannot write the church's first change file",
+             {false, {.ops = {StoreOp::Write}, .under = "changes/church/", .times = 1, .fault = Fault::WriteFails}}},
+        // Only the church's Outbox reads its parts, which it wrote.
+        Case{"the church cannot read a part to send",
+             {true, {.ops = {StoreOp::ReadPart}, .times = 1, .fault = Fault::Unreadable}}},
+        // Only the link keeps parts on the laptop.
+        Case{"the laptop cannot write a part",
+             {false, {.ops = {StoreOp::WritePart}, .times = 1, .fault = Fault::WriteFails}}},
+    };
+    const auto& c = cases.at(static_cast<std::size_t>(which));
+    INFO(c.what);
+    static std::optional<Ending> reference;
+    if (!reference) {
+        reference = run_failing(std::nullopt);
+    }
+    INFO(reference->wrong);
+    REQUIRE(reference->wrong.empty());
+    const auto run = run_failing(c.once);
+    REQUIRE(run.stopped.empty());
+    REQUIRE(run.fired == 1);
+    REQUIRE(run.failed.has_value());
+    REQUIRE_FALSE(run.failed->window_thread);
+    INFO(run.wrong);
+    CHECK(run.wrong.empty());
+    INFO(described(counted(run.held)) << " / " << described(counted(reference->held)));
+    CHECK(counted(run.held) == counted(reference->held));
+}

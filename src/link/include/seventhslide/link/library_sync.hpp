@@ -76,6 +76,11 @@
 
 namespace seventhslide::link {
 
+/// Which of a computer's stores of a library a store is: the link's
+/// (``LibrarySync::store``), the library thread's, or the one ``SyncNode``
+/// reads the member list through before it holds the library.
+enum class StoreRole { Link, Library, Hold };
+
 class LibrarySync final : public QObject {
     Q_OBJECT
 public:
@@ -103,6 +108,11 @@ public:
         /// Run as ``start_over`` has written the move, before the library is
         /// taken: tests fail there by throwing. None: nothing.
         std::function<void()> after_move;
+        /// What the library's files are read and written through: the
+        /// folder's store unless given; tests put one in front of it that
+        /// fails as a disk can (tests/fault_store.hpp). One given must give a
+        /// store: none throws ``std::invalid_argument`` as the library is made.
+        std::function<std::shared_ptr<sync::SyncStore>(std::shared_ptr<sync::FolderStore>, StoreRole)> store;
     };
 
     /// ``root`` is the library's folder, made when it is not there. ``me`` is

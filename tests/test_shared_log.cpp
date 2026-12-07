@@ -262,102 +262,28 @@ TEST_CASE("Two threads writing this computer's entries at once each keep every o
     }
 }
 
-namespace {
-
-/// A store whose log entries fail to be written: with nothing written, or
-/// once the file is in.
-class FailingStore final : public seventhslide::sync::SyncStore {
-public:
-    explicit FailingStore(std::filesystem::path root) : folder_(std::move(root)) {}
-
-    bool fail_after_write = false;
-    int writes = 0;
-
-    std::vector<std::string> machines(Numbered kind) override { return folder_.machines(kind); }
-    std::vector<std::int64_t> sequences(Numbered kind, std::string_view machine) override
-    {
-        return folder_.sequences(kind, machine);
-    }
-    std::string read(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        return folder_.read(kind, machine, sequence);
-    }
-    void write(Numbered kind, std::string_view machine, std::int64_t sequence,
-               std::string_view contents) override
-    {
-        ++writes;
-        if (fail_after_write) {
-            folder_.write(kind, machine, sequence, contents);
-        }
-        throw std::runtime_error("the disk is full");
-    }
-    void set_aside(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        folder_.set_aside(kind, machine, sequence);
-    }
-    void set_aside_snapshot(const seventhslide::sync::SnapshotName& name) override
-    {
-        folder_.set_aside_snapshot(name);
-    }
-    void drop_changes_through(std::string_view machine, std::int64_t sequence) override
-    {
-        folder_.drop_changes_through(machine, sequence);
-    }
-    std::int64_t dropped_through(std::string_view machine) override { return folder_.dropped_through(machine); }
-    std::vector<seventhslide::sync::SnapshotName> snapshots() override { return folder_.snapshots(); }
-    std::string read_snapshot(const seventhslide::sync::SnapshotName& name) override
-    {
-        return folder_.read_snapshot(name);
-    }
-    void write_snapshot(const seventhslide::sync::SnapshotName& name, std::string_view contents) override
-    {
-        folder_.write_snapshot(name, contents);
-    }
-    bool remove_snapshot(const seventhslide::sync::SnapshotName& name) override
-    {
-        return folder_.remove_snapshot(name);
-    }
-    std::vector<seventhslide::sync::PartFile> parts() override { return folder_.parts(); }
-    bool keep_part(std::string_view sha256) override { return folder_.keep_part(sha256); }
-    std::string read_part(std::string_view sha256) override { return folder_.read_part(sha256); }
-    void write_part(std::string_view sha256, std::string_view contents) override
-    {
-        folder_.write_part(sha256, contents);
-    }
-    bool remove_part(std::string_view sha256, std::filesystem::file_time_type touched_before) override
-    {
-        return folder_.remove_part(sha256, touched_before);
-    }
-    void set_aside_part(std::string_view sha256) override { folder_.set_aside_part(sha256); }
-    std::vector<std::string> admin_keys() override { return folder_.admin_keys(); }
-    std::string read_admin_key(std::string_view fingerprint) override { return folder_.read_admin_key(fingerprint); }
-    void write_admin_key(std::string_view fingerprint, std::string_view contents) override
-    {
-        folder_.write_admin_key(fingerprint, contents);
-    }
-
-private:
-    FolderStore folder_;
-};
-
-}  // namespace
-
 TEST_CASE("A log entry that fails to be written is tried once, and not again under the next number",
           "[sync][log]")
 {
+    using seventhslide::test::Fault;
+    using seventhslide::test::StoreOp;
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    FailingStore store(dir.path / "sync");
+    seventhslide::test::FaultStore store(dir.path / "sync");
+    auto& faults = store.plan();
     LogBook book(store, who("church"), k_library);
+    const auto first = dir.path / "sync" / "log" / "church" / "0000000001.json";
 
-    CHECK_THROWS_WITH(book.post_message("Hello"), ContainsSubstring("the disk is full"));
-    CHECK(store.writes == 1);
+    const int full = faults.add({.ops = {StoreOp::Write}, .under = "log/", .fault = Fault::WriteFails});
+    CHECK_THROWS_WITH(book.post_message("Hello"), "A shared log entry could not be written: " + first.string());
+    CHECK(faults.calls(StoreOp::Write) == 1);
     CHECK(store.sequences(Numbered::Log, "church").empty());
 
     // In, though the write said otherwise: it is not written again.
-    store.fail_after_write = true;
-    CHECK_THROWS(book.post_message("Hello"));
-    CHECK(store.writes == 2);
+    faults.remove(full);
+    (void)faults.add({.ops = {StoreOp::Write}, .under = "log/", .fault = Fault::LandedThenFails});
+    CHECK_THROWS_WITH(book.post_message("Hello"), "A shared log entry could not be written: " + first.string());
+    CHECK(faults.calls(StoreOp::Write) == 2);
     CHECK(store.sequences(Numbered::Log, "church") == std::vector<std::int64_t>{1});
 }
 
