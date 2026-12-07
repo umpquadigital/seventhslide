@@ -3,6 +3,13 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
+#include <seventhslide/db/search_text.hpp>
+
+#include <algorithm>
+#include <iterator>
+#include <string_view>
+#include <utility>
+
 namespace seventhslide::app {
 
 FolderLibrary::FolderLibrary(QObject* parent)
@@ -11,10 +18,34 @@ FolderLibrary::FolderLibrary(QObject* parent)
 {
 }
 
+void FolderLibrary::rebuild_browser()
+{
+    if (folders_.drop_missing()) {
+        folder_dropped();
+    }
+    if (!attached()) {
+        browser_model_.set_entries({});
+        return;
+    }
+    const db::SearchQuery query(folders_.query());
+    std::vector<model::Folder> folders = folders_.children();
+    std::erase_if(folders, [&](const model::Folder& f) {
+        return !query.matches(std::string_view(f.name));
+    });
+    auto entries = folders_.folder_entries(folders, folder_item_counts());
+    auto files = file_rows(query);
+    entries.reserve(entries.size() + files.rows.size());
+    std::ranges::move(files.rows, std::back_inserter(entries));
+    browser_model_.set_entries(std::move(entries), folders_.view());
+    if (files.then) {
+        files.then();
+    }
+}
+
 void FolderLibrary::setFolder(qint64 folder_id)
 try {
     if (folders_.enter(folder_id)) {
-        rebuild();
+        rebuild_browser();
         announce();
     }
 } catch (const std::exception& ex) {
@@ -24,7 +55,7 @@ try {
 void FolderLibrary::folderUp()
 try {
     if (folders_.up()) {
-        rebuild();
+        rebuild_browser();
         announce();
     }
 } catch (const std::exception& ex) {
@@ -43,7 +74,7 @@ qint64 FolderLibrary::createFolder(const QString& name)
 try {
     const auto id = folders_.create(name);
     if (id >= 0) {
-        rebuild();
+        rebuild_browser();
         announce();
     }
     return id;
@@ -56,7 +87,7 @@ QString FolderLibrary::renameFolder(qint64 folder_id, const QString& name)
 try {
     auto error = folders_.rename(folder_id, name);
     if (error.isEmpty()) {
-        rebuild();
+        rebuild_browser();
         announce();
     }
     return error;
@@ -99,7 +130,7 @@ try {
     if (!folders_.move(folder_id, new_parent_id)) {
         return false;
     }
-    rebuild();
+    rebuild_browser();
     announce();
     return true;
 } catch (const std::exception& ex) {
@@ -118,7 +149,7 @@ try {
     }
     auto error = move_items(items, dest);
     if (error.isEmpty()) {
-        rebuild();
+        rebuild_browser();
         announce();
     }
     return error;
@@ -135,7 +166,7 @@ try {
     if (!ids || !reorder_items(optional_id(folder_id), *ids)) {
         return false;
     }
-    rebuild();
+    rebuild_browser();
     announce();
     return true;
 } catch (const std::exception& ex) {
@@ -148,7 +179,7 @@ try {
     if (!folders_.reorder(parent_id, ordered_folder_ids)) {
         return false;
     }
-    rebuild();
+    rebuild_browser();
     announce();
     return true;
 } catch (const std::exception& ex) {
@@ -167,7 +198,7 @@ try {
 void FolderLibrary::setSearch(const QString& query)
 try {
     if (folders_.set_search(query)) {
-        rebuild();
+        rebuild_browser();
         announce();
     }
 } catch (const std::exception& ex) {

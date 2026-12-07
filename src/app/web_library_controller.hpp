@@ -81,12 +81,13 @@ public:
     /// Page ``page_id`` (deleteItems).
     QString delete_item(qint64 page_id);
 
-    void rebuild_browser();
-
 protected:
     // --- FolderLibrary: pages keyed by id ---
     [[nodiscard]] bool attached() const override { return repo_ != nullptr; }
-    void rebuild() override { rebuild_browser(); }
+    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts() override;
+    /// The folder's pages, found by name or address; then the thumbnails of
+    /// those without one are asked for.
+    [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
     QString move_items(const QVariantList& items, std::optional<std::int64_t> folder) override;
     bool reorder_items(std::optional<std::int64_t> folder,

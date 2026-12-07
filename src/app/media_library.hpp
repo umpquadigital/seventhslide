@@ -35,7 +35,13 @@ public:
 
 protected:
     [[nodiscard]] bool attached() const override;
-    void rebuild() override;
+    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts() override;
+    /// The folder's files, as ``MediaController::media_file_rows`` lists
+    /// them.
+    [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;
+    /// Every caller announces ``session.media``'s ``changed`` after the
+    /// rebuild.
+    void folder_dropped() override {}
     /// Through ``session.media``, so what binds to it hears too.
     void announce() override;
     /// ``items`` are filenames; folders go with the files in them, as

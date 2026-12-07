@@ -30,9 +30,14 @@ bool MediaLibrary::attached() const
     return media_.attached();
 }
 
-void MediaLibrary::rebuild()
+std::unordered_map<std::int64_t, int> MediaLibrary::folder_item_counts()
 {
-    media_.rebuild_media_browser(kind_);
+    return media_.media_repo_->folder_item_counts(kind_);
+}
+
+FolderLibrary::FileRows MediaLibrary::file_rows(const db::SearchQuery& /*query*/)
+{
+    return media_.media_file_rows(kind_);
 }
 
 void MediaLibrary::announce()
