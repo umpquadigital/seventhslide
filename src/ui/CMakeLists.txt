@@ -220,6 +220,7 @@ qt_add_qml_module(seventhslide_ui
         controls/ArrivalMark.qml
         controls/PicturePlaceholder.qml
         controls/ProgressRing.qml
+        controls/QrImage.qml
         controls/ScrollPage.qml
         controls/SearchFilterField.qml
         controls/SegmentedControl.qml

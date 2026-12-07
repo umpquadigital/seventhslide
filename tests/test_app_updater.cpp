@@ -365,6 +365,24 @@ TEST_CASE("A download that cannot be fetched says so", "[app-updater]")
     CHECK(fs::is_empty(f.tmp.path / "updates"));
 }
 
+TEST_CASE("Installing says what happens when it closes the app, and only then",
+          "[app-updater]")
+{
+    {
+        Fixture f("1.3.0", "SeventhSlide-1.3.0-macos.dmg");
+        CHECK(f.updater.installCloses());
+        CHECK(f.updater.installNote().contains(QStringLiteral("disk image")));
+    }
+    {
+        Fixture f("1.3.0", "SeventhSlide-1.3.0-windows-setup.exe");
+        CHECK(f.updater.installCloses());
+        CHECK(f.updater.installNote().contains(QStringLiteral("installer opens")));
+    }
+    Fixture f;
+    CHECK_FALSE(f.updater.installCloses());
+    CHECK(f.updater.installNote().isEmpty());
+}
+
 TEST_CASE("A build that was not packaged offers the release page, not a download",
           "[app-updater]")
 {

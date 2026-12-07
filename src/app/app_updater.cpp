@@ -279,6 +279,23 @@ bool AppUpdater::installCloses() const noexcept
     return kind == update::Installer::windows_setup || kind == update::Installer::disk_image;
 }
 
+QString AppUpdater::installNote() const
+{
+    switch (update::installer_for(package_file_)) {
+    case update::Installer::disk_image:
+        return tr("SeventhSlide closes and the disk image opens. Drag SeventhSlide into "
+                  "Applications, replacing the copy there, then open it again.");
+    case update::Installer::windows_setup:
+        return tr("SeventhSlide closes and the installer opens. Open SeventhSlide again once it "
+                  "has finished.");
+    case update::Installer::none:
+    case update::Installer::deb:
+    case update::Installer::rpm:
+        break;
+    }
+    return {};
+}
+
 bool AppUpdater::downloaded() const
 {
     std::error_code ec;

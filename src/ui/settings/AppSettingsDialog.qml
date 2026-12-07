@@ -378,15 +378,7 @@ ModalWindow {
             sourceComponent: SettingsToolsPanel {
                 anchors.fill: parent
                 session: root.session
-                onInstallAsked: installConfirm.ask(root.session.updates.installCloses
-                                                   && Qt.platform.os === "osx"
-                                                   ? qsTr("SeventhSlide closes and the disk image "
-                                                          + "opens. Drag SeventhSlide into "
-                                                          + "Applications, replacing the copy there, "
-                                                          + "then open it again.")
-                                                   : qsTr("SeventhSlide closes and the installer "
-                                                          + "opens. Open SeventhSlide again once it "
-                                                          + "has finished."))
+                onInstallAsked: installConfirm.ask(root.session.updates.installNote)
             }
         }
 
@@ -740,16 +732,13 @@ ModalWindow {
         }
         RowLayout {
             Layout.fillWidth: true
-            Image {
+            QrImage {
                 id: codeQr
                 visible: codeDialog.qr && codeDialog.code.length > 0
-                readonly property int modules: codeQr.visible ? QrCode.extent(codeDialog.code) : 1
-                readonly property int side: codeQr.modules * Math.max(2, Math.floor(200 / Math.max(1, codeQr.modules)))
+                text: codeDialog.qr ? codeDialog.code : ""
+                maxSide: 200
                 Layout.preferredWidth: codeQr.visible ? codeQr.side : 0
                 Layout.preferredHeight: codeQr.visible ? codeQr.side : 0
-                source: codeQr.visible ? QrCode.url(codeDialog.code) : ""
-                sourceSize: Qt.size(codeQr.side, codeQr.side)
-                smooth: false
             }
             Item { Layout.fillWidth: true }
             AppButton {

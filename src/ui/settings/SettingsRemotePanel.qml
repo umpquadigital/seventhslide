@@ -75,48 +75,16 @@ ScrollPage {
                 spacing: 6
                 // The address, or a choice of them on a computer on more
                 // than one network.
-                Rectangle {
+                DropdownField {
                     id: addressField
                     readonly property bool several: panel.dialog.addresses.length > 1
                     width: Style.fieldLongW
-                    height: Style.controlH
-                    radius: Style.radiusSmall
-                    color: Style.fieldFace
-                    border.color: addressMenu.visible ? Style.focusEdge
-                                : (addressArea.containsMouse && addressField.several
-                                   ? Style.controlEdgeHover : Style.controlEdge)
-                    Text {
-                        anchors.left: parent.left
-                        anchors.right: addressCaret.visible ? addressCaret.left : parent.right
-                        anchors.leftMargin: 9
-                        anchors.rightMargin: 9
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: panel.dialog.address
-                        color: Style.linkInk
-                        font.pixelSize: Style.fontBody
-                        font.family: Platform.monoFamily
-                        elide: Text.ElideRight
-                    }
-                    Image {
-                        id: addressCaret
-                        visible: addressField.several
-                        anchors.right: parent.right
-                        anchors.rightMargin: 9
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 10
-                        height: 10
-                        rotation: addressMenu.visible ? 180 : 0
-                        source: Icons.url("chevronDown", Style.chevronInk, 2.5)
-                        sourceSize: Qt.size(10, 10)
-                    }
-                    MouseArea {
-                        id: addressArea
-                        anchors.fill: parent
-                        enabled: addressField.several
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: addressMenu.visible ? addressMenu.close() : addressMenu.openAt()
-                    }
+                    text: panel.dialog.address
+                    textColor: Style.linkInk
+                    mono: true
+                    pickable: addressField.several
+                    open: addressMenu.visible
+                    onClicked: addressMenu.visible ? addressMenu.close() : addressMenu.openAt()
                     AppMenu {
                         id: addressMenu
                         anchorItem: addressField
@@ -154,18 +122,14 @@ ScrollPage {
                 color: Style.text
                 font.pixelSize: Style.fontBody
             }
-            // A whole number of pixels per module keeps the code sharp.
-            Image {
+            QrImage {
                 id: qr
-                readonly property int modules: QrCode.extent(panel.dialog.address)
-                readonly property int side: qr.modules * Math.max(2, Math.floor(112 / Math.max(1, qr.modules)))
+                text: panel.dialog.address
+                maxSide: 112
                 Layout.preferredWidth: qr.side
                 Layout.preferredHeight: qr.side
                 Layout.topMargin: 2
                 Layout.bottomMargin: 2
-                source: QrCode.url(panel.dialog.address)
-                sourceSize: Qt.size(qr.side, qr.side)
-                smooth: false
             }
         }
 

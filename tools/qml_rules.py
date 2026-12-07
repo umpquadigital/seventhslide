@@ -93,10 +93,16 @@ RULES = [
          # A kind listed with its words, an encoder's name read, or a hex name skipped.
          re.compile(r'\{\s*type:\s*"(?:display|window|ndi|srt|bmd|vcam)"|startsWith\("lib"\)'
                     r'|\^0x\[')),
+    Rule("a QR code's size",
+         "controls/QrImage.qml",
+         ("src/ui",),
+         # The code's modules counted to size it.
+         re.compile(r"\bQrCode\.extent\(")),
 ]
 
 # (rule name, file): why it may write the pattern.
 ALLOWED: dict[tuple[str, str], str] = {
+    ("a QR code's size", "src/ui/controls/QrImage.qml"): "the control that sizes them",
 }
 
 

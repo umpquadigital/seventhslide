@@ -7,7 +7,8 @@ import SeventhSlide
 // field in focus blue and turns the chevron. Switched off, it fades and
 // ignores the pointer. With ``placeholder`` the text is a stand-in ("Nothing",
 // "Select service…") and drawn as one. A ``detail`` is said quietly at the
-// right, as a menu item's shortcut is (a size beside its name).
+// right, as a menu item's shortcut is (a size beside its name). Not
+// ``pickable``, there is nothing to choose: it only shows its text.
 Rectangle {
     id: field
 
@@ -21,6 +22,13 @@ Rectangle {
     property bool placeholder: false
     /// The choice's size (the ribbon's is larger).
     property int fontSize: Style.fontBody
+    /// The choice's ink, and whether it is set in the fixed-width face (an
+    /// address).
+    property color textColor: field.placeholder ? Style.fieldPlaceholder : Style.text
+    property bool mono: false
+    /// There is a choice to make: the chevron shows, and the field takes
+    /// the pointer.
+    property bool pickable: true
     /// Its menu is showing.
     property bool open: false
     signal pressed()
@@ -46,13 +54,15 @@ Rectangle {
     }
     Text {
         anchors.left: glyph.visible ? glyph.right : parent.left
-        anchors.right: detailText.visible ? detailText.left : chevron.left
+        anchors.right: detailText.visible ? detailText.left
+                       : chevron.visible ? chevron.left : parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: glyph.visible ? 6 : 9
-        anchors.rightMargin: detailText.visible ? 8 : 6
+        anchors.rightMargin: detailText.visible ? 8 : chevron.visible ? 6 : 9
         text: field.text
-        color: field.placeholder ? Style.fieldPlaceholder : Style.text
+        color: field.textColor
         font.pixelSize: field.fontSize
+        font.family: field.mono ? Platform.monoFamily : Application.font.family
         elide: Text.ElideRight
     }
     Text {
@@ -67,6 +77,7 @@ Rectangle {
     }
     Image {
         id: chevron
+        visible: field.pickable
         anchors.right: parent.right
         anchors.rightMargin: 9
         anchors.verticalCenter: parent.verticalCenter
@@ -79,6 +90,7 @@ Rectangle {
     MouseArea {
         id: hover
         anchors.fill: parent
+        enabled: field.pickable
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onPressed: field.pressed()

@@ -109,6 +109,10 @@ class AppUpdater : public QObject {
     /// Installing opens an installer and closes SeventhSlide (Windows,
     /// macOS), rather than installing beside it (a deb or an rpm).
     Q_PROPERTY(bool installCloses READ installCloses CONSTANT)
+    /// What happens once installing closes SeventhSlide, for the operator
+    /// to agree to first: the disk image to drag into Applications, or the
+    /// installer to finish. Empty where installing does not close it.
+    Q_PROPERTY(QString installNote READ installNote CONSTANT)
 
     /// A check, a download or an install is under way.
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
@@ -196,6 +200,7 @@ public:
     [[nodiscard]] QVariantList notes() const { return notes_; }
     [[nodiscard]] bool canDownload() const;
     [[nodiscard]] bool installCloses() const noexcept;
+    [[nodiscard]] QString installNote() const;
     [[nodiscard]] bool busy() const noexcept
     {
         return check_.has_value() || reply_ != nullptr || download_ != nullptr

@@ -102,9 +102,8 @@ QtObject {
     function load(d) {
         state.organizationName = d.organizationName || ""
         state.ccli = d.ccliLicenceNumber || ""
-        const p = d.themePriority
-        state.priority = (p && p.length === 3) ? [p[0], p[1], p[2]]
-                                               : ["content", "service", "global"]
+        // Always all three, in the order kept (AppSettings normalises it).
+        state.priority = Array.from(d.themePriority)
         state.tabOrder = LibraryTabs.arranged(state.session.libraryTabLayout.tabOrder)
         state.hiddenTabs = LibraryTabs.hidden(state.session.libraryTabLayout.hiddenTabs)
         state.tabsShown = Math.min(state.session.libraryTabLayout.tabsShown, state.tabOrder.length)

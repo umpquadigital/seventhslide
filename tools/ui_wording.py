@@ -60,7 +60,7 @@ NAMES = sorted([
     "Riverside Community", "SeventhSlide Main",
 ], key=len, reverse=True)
 PROPER = {
-    "Applications", "Bible", "Bibles", "Blackmagic", "Christmas", "Freeform",
+    "Bible", "Bibles", "Blackmagic", "Christmas", "Freeform",
     "Thanksgiving", "Vizrt", "Zefania",
     # Units.
     "Mb",
