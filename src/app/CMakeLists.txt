@@ -53,6 +53,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     freeform_library_controller.cpp
     freeform_slide_render.cpp
     session_facade_freeform_convert.cpp
+    media_arrivals.cpp
     media_controller.cpp
     font_store.cpp
     font_controller.cpp

@@ -15,6 +15,7 @@
 
 #include "library_models.hpp"
 #include "file_importer.hpp"
+#include "media_arrivals.hpp"
 #include "media_kind_qml.hpp"
 #include "media_library.hpp"
 #include "media_thumb_cache.hpp"
@@ -52,28 +53,6 @@
 #include <vector>
 
 namespace seventhslide::app {
-
-/// What sync knows of a file of the open library that is not here yet.
-struct FileArrival {
-    enum class State {
-        /// Its bytes are coming: ``bytes`` of ``size`` so far.
-        Downloading,
-        /// Asked for, or to be, of a computer connected.
-        Queued,
-        /// No computer that shares the library is connected.
-        Waiting,
-        /// Every computer connected said it has not got it.
-        Nowhere,
-        /// Not here, and a computer connected is itself getting it (``via``).
-        Elsewhere,
-    };
-    State state = State::Queued;
-    std::int64_t bytes = 0;
-    std::int64_t size = 0;
-    /// ``Elsewhere``: the name of the computer it is on its way to.
-    std::string via = {};
-    bool operator==(const FileArrival&) const = default;
-};
 
 class MediaController : public QObject {
     Q_OBJECT
@@ -190,7 +169,7 @@ public:
     /// binding to follow.
     Q_INVOKABLE QVariantMap arrival(seventhslide::app::MediaKindQml::Kind kind, const QString& filename,
                                     int revision = 0) const;
-    [[nodiscard]] int arrivalsRevision() const noexcept { return arrivals_revision_; }
+    [[nodiscard]] int arrivalsRevision() const noexcept { return arrivals_.revision(); }
     /// What a delete confirm adds when some of files ``filenames`` and folders
     /// ``folder_ids`` (the files in them, however deep) of ``kind`` are on
     /// their way (``on_its_way``): that deleting them deletes them everywhere,
@@ -200,18 +179,25 @@ public:
                                            const QVariantList& folder_ids) const;
     /// What sync knows of the open library's files not here, by path under the
     /// media folder ("images/<name>"). From SyncController; empty without it.
-    void set_arrivals(std::map<std::string, FileArrival> arrivals);
+    void set_arrivals(std::map<std::string, FileArrival> arrivals)
+    {
+        arrivals_.set(std::move(arrivals));
+    }
     /// ``arrival`` for the file at ``path`` ("<folder>/<name>").
-    [[nodiscard]] QVariantMap arrival_at(const std::string& path) const;
-    [[nodiscard]] bool syncPaused() const noexcept { return sync_paused_; }
+    [[nodiscard]] QVariantMap arrival_at(const std::string& path) const
+    {
+        return arrivals_.at(path);
+    }
+    [[nodiscard]] bool syncPaused() const noexcept { return arrivals_.paused(); }
     /// Whether sync knows of any file of the open library not here.
     [[nodiscard]] bool has_arrivals() const noexcept { return !arrivals_.empty(); }
     /// From SyncController: what is on its way is held while something is live.
-    void set_sync_paused(bool paused);
-    /// Whether sync says library file ``path`` ("<folder>/<name>") is not here
-    /// but coming: from a computer connected, or one that is not yet. Not one
-    /// every computer connected said it has not got.
-    [[nodiscard]] bool on_its_way(const std::string& path) const;
+    void set_sync_paused(bool paused) { arrivals_.set_paused(paused); }
+    /// ``MediaArrivals::on_its_way``.
+    [[nodiscard]] bool on_its_way(const std::string& path) const
+    {
+        return arrivals_.on_its_way(path);
+    }
 
     /// Resolve ``images|videos`` + basename under the media folder. Safe from
     /// any thread: the thumb provider calls it on Qt's pixmap reader.
@@ -498,9 +484,8 @@ private:
     /// library cannot be served from the previous one's caches.
     int library_revision_ = 0;
     int files_revision_ = 0;
-    std::map<std::string, FileArrival> arrivals_;
-    bool sync_paused_ = false;
-    int arrivals_revision_ = 0;
+    /// What sync knows of the files not here (``arrivalsChanged`` follows it).
+    MediaArrivals arrivals_;
     /// Thumbnail warming runs here, one job at a time. Each job holds the
     /// cancel flag of the batch it was queued in by shared_ptr, so the flag
     /// outlives this object for as long as any job can read it.
