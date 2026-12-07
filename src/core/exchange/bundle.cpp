@@ -56,15 +56,7 @@ public:
             ok_ = false;
             return {};
         }
-        std::string text = v->get<std::string>();
-        if (text.size() > max) {
-            std::size_t cut = max;
-            while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0u) == 0x80u) {
-                --cut;  // not inside a character
-            }
-            text.resize(cut);
-        }
-        return text;
+        return std::string(util::utf8_prefix(v->get_ref<const std::string&>(), max));
     }
 
     std::vector<std::string> labels(const char* key, std::size_t max = 200)
@@ -75,15 +67,7 @@ public:
                 ok_ = false;
                 return {};
             }
-            std::string text = v.get<std::string>();
-            if (text.size() > max) {
-                std::size_t cut = max;
-                while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0u) == 0x80u) {
-                    --cut;
-                }
-                text.resize(cut);
-            }
-            out.push_back(std::move(text));
+            out.emplace_back(util::utf8_prefix(v.get_ref<const std::string&>(), max));
         }
         return out;
     }

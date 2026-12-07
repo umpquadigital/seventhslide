@@ -17,17 +17,6 @@ namespace {
     return it == outputs.end() ? nullptr : &*it;
 }
 
-void repoint(freeform::Document& doc, const std::map<std::string, std::string, std::less<>>& files)
-{
-    freeform::visit_document_media(doc, [&files](std::string& path, canvas::MediaRefKind) {
-        if (path.empty()) {
-            return;
-        }
-        const auto it = files.find(path);
-        path = it == files.end() ? std::string() : it->second;
-    });
-}
-
 }  // namespace
 
 bool keep_decks_of(freeform::Document& doc, const std::set<std::string, std::less<>>& output_ids)
@@ -121,7 +110,13 @@ std::set<std::string> entries_named(const freeform::Document& doc)
 
 void point_at_entries(freeform::Document& doc, const std::map<std::string, std::string, std::less<>>& files)
 {
-    repoint(doc, files);
+    freeform::visit_document_media(doc, [&files](std::string& path, canvas::MediaRefKind) {
+        if (path.empty()) {
+            return;
+        }
+        const auto it = files.find(path);
+        path = it == files.end() ? std::string() : it->second;
+    });
 }
 
 Adapted adapt_document(freeform::Document doc, const std::vector<BundleOutput>& file,
@@ -154,7 +149,7 @@ Adapted adapt_document(freeform::Document doc, const std::vector<BundleOutput>& 
         return out;
     }
     doc.decks = std::move(decks);
-    repoint(doc, files);
+    point_at_entries(doc, files);
     freeform::normalize(doc);
     const auto stored = doc.to_json();
     if (const auto why = freeform::document_refusal(stored); !why.empty()) {

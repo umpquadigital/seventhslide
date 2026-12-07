@@ -11,6 +11,25 @@ namespace {
     return layout::wrapped_row_count(words, {0, words.size()}, measure, width);
 }
 
+/// The least width in ``[lo, hi]``, to half a pixel, that ``fits``, for a
+/// ``fits`` that holds at ``hi`` and keeps holding as the width grows.
+template <class Fits>
+[[nodiscard]] double bisect_min_width(double lo, double hi, Fits fits)
+{
+    for (int iter = 0; iter < 32; ++iter) {
+        if (hi - lo <= 0.5) {
+            break;
+        }
+        const double mid = (lo + hi) / 2.0;
+        if (fits(mid)) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    return hi;
+}
+
 }  // namespace
 
 double min_even_width(const layout::StyledWords& words, const layout::RunMeasurer& measure, double box_w)
@@ -24,19 +43,7 @@ double min_even_width(const layout::StyledWords& words, const layout::RunMeasure
     for (std::size_t i = 0; i < words.size(); ++i) {
         lo = std::max(lo, words.width(i, i + 1, measure));
     }
-    double hi = box_w;
-    for (int iter = 0; iter < 32; ++iter) {
-        if (hi - lo <= 0.5) {
-            break;
-        }
-        const double mid = (lo + hi) / 2.0;
-        if (rows_at(words, measure, mid) <= n) {
-            hi = mid;
-        } else {
-            lo = mid;
-        }
-    }
-    return hi;
+    return bisect_min_width(lo, box_w, [&](double width) { return rows_at(words, measure, width) <= n; });
 }
 
 double topheavy_even_width(const layout::StyledWords& words, const layout::RunMeasurer& measure, double box_w)
@@ -83,20 +90,7 @@ double search_even_target(
     if (slide_height(ideal) <= cap) {
         return ideal;
     }
-    double lo = ideal;
-    double hi = box_w;
-    for (int iter = 0; iter < 32; ++iter) {
-        if (hi - lo <= 0.5) {
-            break;
-        }
-        const double mid = (lo + hi) / 2.0;
-        if (slide_height(mid) <= cap) {
-            hi = mid;
-        } else {
-            lo = mid;
-        }
-    }
-    return hi;
+    return bisect_min_width(ideal, box_w, [&](double width) { return slide_height(width) <= cap; });
 }
 
 double balance_strength_from_percent(int percent) noexcept

@@ -16,16 +16,10 @@ namespace {
 
 [[nodiscard]] int current_verse_index(const build::OutputRuntime& rt, int slide_index)
 {
-    for (std::size_t i = 0; i < rt.line_to_slide.size(); ++i) {
-        if (rt.line_to_slide[i] != slide_index) {
-            continue;
-        }
-        if (i < rt.verse_indices.size()) {
-            return rt.verse_indices[i];
-        }
-        return -1;
-    }
-    return -1;
+    const int line = first_line_on_slide(rt.line_to_slide, slide_index);
+    return line >= 0 && static_cast<std::size_t>(line) < rt.verse_indices.size()
+               ? rt.verse_indices[static_cast<std::size_t>(line)]
+               : -1;
 }
 
 /**
