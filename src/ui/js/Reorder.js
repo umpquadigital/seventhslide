@@ -55,6 +55,22 @@ function indexAfterMove(index, from, to) {
     return index
 }
 
+/// Where the item at ``index`` is once items ``first``..``last`` have moved
+/// to slot ``insertBefore`` (as a model's ``rowsMoved`` says): the moved ones
+/// follow the move, the ones they pass shift by their number. -1 stays -1.
+function indexAfterRowsMoved(index, first, last, insertBefore) {
+    const span = last - first + 1
+    if (index < 0)
+        return index
+    if (index >= first && index <= last)
+        return insertBefore > last ? index + insertBefore - last - 1 : index - (first - insertBefore)
+    if (insertBefore > last && index > last && index < insertBefore)
+        return index - span
+    if (insertBefore < first && index >= insertBefore && index < first)
+        return index + span
+    return index
+}
+
 /// A copy of ``list`` with its item ``from`` moved to index ``to``.
 function moved(list, from, to) {
     const out = list.slice()

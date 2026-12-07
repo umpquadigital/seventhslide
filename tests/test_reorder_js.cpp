@@ -105,6 +105,33 @@ QtObject {
     CHECK_FALSE(r.value(QStringLiteral("stepNone")).toBool());
 }
 
+TEST_CASE("Reorder.js: where a row is once a run of rows moved", "[ui][reorder]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* probe = scene.create(R"(
+import QtQuick
+import "Reorder.js" as Reorder
+QtObject {
+    function run() {
+        // a b c d e f; b c to slot 5 (before f): a d e b c f.
+        const down = [0, 1, 2, 3, 4, 5].map(i => Reorder.indexAfterRowsMoved(i, 1, 2, 5))
+        // a b c d e f; d e to slot 1 (before b): a d e b c f.
+        const up = [0, 1, 2, 3, 4, 5].map(i => Reorder.indexAfterRowsMoved(i, 3, 4, 1))
+        return {
+            down: down.join(","),
+            up: up.join(","),
+            none: Reorder.indexAfterRowsMoved(-1, 1, 2, 5)
+        }
+    }
+}
+)",
+                                  probe_url());
+    const QVariantMap r = run(probe);
+    CHECK(r.value(QStringLiteral("down")).toString() == QStringLiteral("0,3,4,1,2,5"));
+    CHECK(r.value(QStringLiteral("up")).toString() == QStringLiteral("0,3,4,1,2,5"));
+    CHECK(r.value(QStringLiteral("none")).toInt() == -1);
+}
+
 TEST_CASE("Reorder.js: the slot under the pointer in a spaced list", "[ui][reorder]")
 {
     seventhslide::test::QmlScene scene;

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
+import "../../js/Reorder.js" as Reorder
 
 // The slide editor's view-model: what the window shows beside the document
 // (session.slideEdit), which is the ribbon tab, the sidebar, the zoom, a
@@ -94,22 +95,21 @@ QtObject {
     readonly property ReorderDrag buildDrag: ReorderDrag {
         count: (state.animationList || []).length
         rowHeight: Style.groupRowH + 12
-        onMoved: function (from, to) {
-            if (!state.edit)
-                return
-            const error = state.edit.animations.move(from, to)
-            state.report(error)
-            // An animation's order is its place in the slide's list: the
-            // one picked keeps its pick at its new place.
-            const pick = state.selectedAnimation
-            if (pick && !error.length) {
-                const at = pick.order - 1
-                const now = at === from ? to
-                          : from < at && at <= to ? at - 1
-                          : to <= at && at < from ? at + 1
-                          : at
-                state.selectedAnimation = { objectId: pick.objectId, order: now + 1 }
-            }
+        onMoved: function (from, to) { state.moveAnimation(from, to) }
+    }
+    /// The animation at ``from`` in the slide's order to ``to``, by the Build
+    /// pane's drag or the Animations tab's arrows.
+    function moveAnimation(from, to) {
+        if (!state.edit)
+            return
+        const error = state.edit.animations.move(from, to)
+        state.report(error)
+        // An animation's order is its place in the slide's list: the one
+        // picked keeps its pick at its new place.
+        const pick = state.selectedAnimation
+        if (pick && !error.length) {
+            state.selectedAnimation = { objectId: pick.objectId,
+                                        order: Reorder.indexAfterMove(pick.order - 1, from, to) + 1 }
         }
     }
     function setAnimationField(field, value) {

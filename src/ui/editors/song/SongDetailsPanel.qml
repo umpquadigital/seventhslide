@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
+import "../../js/Reorder.js" as Reorder
 
 // Details page of the song editor (library songs only): two tables in dark
 // wells laid out as Settings > Bibles and Stacks are, with Remove and Add
@@ -65,21 +66,6 @@ ScrollPage {
     function wellHeight(well, head, list, rows) {
         return 2 * well.edge + head.implicitHeight + list.topMargin + list.bottomMargin
                 + rows * Style.groupRowH + (rows - 1) * list.spacing
-    }
-
-    /// Where row ``index`` is after rows ``first``..``last`` moved to before
-    /// row ``to`` (as a model's ``rowsMoved`` says), or -1 for -1.
-    function movedRow(index, first, last, to) {
-        const span = last - first + 1
-        if (index < 0)
-            return index
-        if (index >= first && index <= last)
-            return to > last ? index + to - last - 1 : index - (first - to)
-        if (to > last && index > last && index < to)
-            return index - span
-        if (to < first && index >= to && index < first)
-            return index + span
-        return index
     }
 
     /// Open author ``index``'s name. Picking it can let go of a row above it
@@ -160,7 +146,7 @@ ScrollPage {
     Connections {
         target: panel.dialog.authorModel
         function onRowsMoved(parent, first, last, destination, row) {
-            panel.editingIndex = panel.movedRow(panel.editingIndex, first, last, row)
+            panel.editingIndex = Reorder.indexAfterRowsMoved(panel.editingIndex, first, last, row)
         }
         function onRowsRemoved(parent, first, last) {
             if (panel.editingIndex > last)
