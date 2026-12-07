@@ -3,7 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// A row of the controller options menu: a title and hint, and a switch.
+// A row of the controller options menu: a title and hint, and a switch. A
+// click anywhere on it flips the switch; ``toggled`` asks for the new state.
 Item {
     id: optRow
     property string label: ""
@@ -12,15 +13,15 @@ Item {
     signal toggled(bool on)
 
     // The menu's width; as wide as the label and the switch ask, so the menu
-    // grows to fit its longest label (AppMenu).
+    // grows to fit its longest label (AppMenu). Inset as MenuHeading is.
     width: parent ? parent.width : implicitWidth
-    implicitWidth: 12 + labelText.implicitWidth + 8 + switchTrack.width + 12
+    implicitWidth: 10 + labelText.implicitWidth + 8 + toggle.width + 10
     height: hint.length ? 48 : 32
 
     Column {
         anchors.left: parent.left
-        anchors.leftMargin: 12
-        anchors.right: switchTrack.left
+        anchors.leftMargin: 10
+        anchors.right: toggle.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
@@ -43,38 +44,18 @@ Item {
         }
     }
 
-    Rectangle {
-        id: switchTrack
-        anchors.right: parent.right
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
-        width: 34
-        height: 18
-        radius: height / 2
-        color: optRow.checked ? Style.accent : Style.toggleOff
-        border.color: optRow.checked ? Style.sliderKnobEdge : Style.edgeIdle
-
-        Rectangle {
-            width: 14
-            height: 14
-            radius: height / 2
-            anchors.verticalCenter: parent.verticalCenter
-            x: optRow.checked ? parent.width - width - 2 : 2
-            color: Style.knob
-            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: optRow.toggled(!optRow.checked)
-        }
-    }
-
     MouseArea {
         anchors.fill: parent
-        anchors.rightMargin: switchTrack.width + 16
         cursorShape: Qt.PointingHandCursor
         onClicked: optRow.toggled(!optRow.checked)
+    }
+
+    ToggleSwitch {
+        id: toggle
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        checked: optRow.checked
+        onToggled: optRow.toggled(!optRow.checked)
     }
 }

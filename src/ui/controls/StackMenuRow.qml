@@ -19,21 +19,6 @@ Rectangle {
     readonly property color glyphInk: row.chosen ? Style.textOnAccent : Style.iconIdle
     signal clicked()
 
-    component StatusTag: Rectangle {
-        property alias text: tagText.text
-        property color ink: Style.text
-        implicitWidth: tagText.implicitWidth + 10
-        implicitHeight: 15
-        radius: 2
-
-        Text {
-            id: tagText
-            anchors.centerIn: parent
-            color: parent.ink
-            font.pixelSize: Style.fontCaption
-        }
-    }
-
     width: parent ? parent.width : 180
     height: 28
     radius: Style.radiusSmall
@@ -62,29 +47,25 @@ Rectangle {
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight
         }
-        StatusTag {
+        StatusBadge {
             visible: row.advancing
             text: qsTr("Auto")
-            color: row.chosen ? Style.statusTagChosenBg : Style.statusTagBg
-            ink: row.chosen ? Style.statusTagChosenInk : Style.statusTagInk
+            tone: row.chosen ? "chosen" : "blue"
         }
-        StatusTag {
+        StatusBadge {
             visible: row.cued
             text: qsTr("Cued")
-            color: row.chosen ? Style.statusTagChosenBg : Style.statusTagBg
-            ink: row.chosen ? Style.statusTagChosenInk : Style.statusTagInk
+            tone: row.chosen ? "chosen" : "blue"
         }
-        StatusTag {
+        StatusBadge {
             visible: row.blank
             text: qsTr("Blank")
-            color: Style.btnDangerHover
-            ink: Style.btnDangerInkHover
+            tone: "danger"
         }
-        StatusTag {
+        StatusBadge {
             visible: row.frozen
             text: qsTr("Frozen")
-            color: Style.btnFreezeOnBot
-            ink: Style.textOnAccent
+            tone: "freeze"
         }
         Image {
             visible: row.chosen

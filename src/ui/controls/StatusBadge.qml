@@ -4,8 +4,9 @@ import SeventhSlide
 // Something the app reports about a row - TODAY, IN USE, HIGHEST, OFF, KJV:
 // small bold capitals on a quiet fill. ``tone``: "grey" (the default),
 // "blue" (in use), "accent" (solid blue: a theme that is the song or Bible
-// default), "ghost" (over a picture: one it could be), "warn" (missing) or
-// "off" (switched off).
+// default), "ghost" (over a picture: one it could be), "warn" (missing),
+// "off" (switched off), "chosen" (on a chosen row's blue), "danger" (a
+// stack blanked) or "freeze" (a stack frozen).
 // (Words people type are TagChips.)
 Rectangle {
     id: badge
@@ -19,6 +20,9 @@ Rectangle {
     radius: 2
     color: badge.tone === "blue" ? Style.badgeBlueBg
          : badge.tone === "accent" ? Style.accent
+         : badge.tone === "chosen" ? Style.statusTagChosenBg
+         : badge.tone === "danger" ? Style.btnDangerHover
+         : badge.tone === "freeze" ? Style.btnFreezeOnBot
          : badge.tone === "off" ? Style.chipBg
          : badge.tone === "ghost" ? Style.badgeGhostBg
          : Style.badgeBg
@@ -30,7 +34,9 @@ Rectangle {
         anchors.centerIn: parent
         text: badge.capitals ? badge.text.toUpperCase() : badge.text
         color: badge.tone === "blue" ? Style.badgeBlueInk
-             : badge.tone === "accent" ? Style.textOnAccent
+             : badge.tone === "accent" || badge.tone === "freeze" ? Style.textOnAccent
+             : badge.tone === "chosen" ? Style.statusTagChosenInk
+             : badge.tone === "danger" ? Style.btnDangerInkHover
              : badge.tone === "warn" ? Style.textWarning
              : badge.tone === "off" ? Style.textFaint
              : badge.tone === "ghost" ? Style.badgeGhostInk

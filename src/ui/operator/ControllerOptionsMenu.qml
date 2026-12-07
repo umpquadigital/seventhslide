@@ -48,7 +48,7 @@ AppMenu {
             height: 32
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: 12
+                anchors.leftMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Interval")
                 color: Style.menuInk
@@ -56,7 +56,7 @@ AppMenu {
             }
             Row {
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
                 DialogField {
@@ -112,9 +112,10 @@ AppMenu {
             text: qsTr("Stacks")
         }
 
-        ControllerMenuDangerRow {
+        MenuItemRow {
             label: qsTr("Clear stack")
-            onActivated: {
+            danger: true
+            onTriggered: {
                 ctrlMenu.close()
                 // The stack the Controller shows, and no other.
                 if (ctrlMenu.column.show && ctrlMenu.column.focusedEntry)
@@ -122,9 +123,10 @@ AppMenu {
             }
         }
 
-        ControllerMenuDangerRow {
+        MenuItemRow {
             label: qsTr("Clear all stacks")
-            onActivated: {
+            danger: true
+            onTriggered: {
                 ctrlMenu.close()
                 if (ctrlMenu.column.show)
                     ctrlMenu.column.show.stacks.clearAllStacks()
