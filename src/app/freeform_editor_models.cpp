@@ -7,6 +7,7 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
+#include <seventhslide/freeform/tokens.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/music/chord.hpp>
@@ -307,8 +308,7 @@ QVariant FreeformFieldListModel::data(const QModelIndex& index, int role) const
     case HideRole:
         return row.hide;
     case TokenRole:
-        return row.hide ? QStringLiteral("{-%1}").arg(row.name)
-                        : QStringLiteral("{%1}").arg(row.name);
+        return QString::fromStdString(freeform::field_token(row.name.toStdString(), row.hide));
     default:
         return {};
     }

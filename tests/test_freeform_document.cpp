@@ -867,6 +867,17 @@ TEST_CASE("rewrite_field_token renames or strips every occurrence", "[freeform][
             == before.decks[0].slides[0].objects[0].text);
 }
 
+TEST_CASE("A field's token, and a name no field has yet", "[freeform][tokens]")
+{
+    using seventhslide::freeform::field_token;
+    using seventhslide::freeform::fresh_field_name;
+    REQUIRE(field_token("title", false) == "{title}");
+    REQUIRE(field_token("title", true) == "{-title}");
+    REQUIRE(fresh_field_name({}) == "field-1");
+    REQUIRE(fresh_field_name({"field-1", "title", "field-3"}) == "field-2");
+    REQUIRE(fresh_field_name({"field-2", "field-1"}) == "field-3");
+}
+
 TEST_CASE("prune_invalid_fields keeps unused but legal names", "[freeform][tokens]")
 {
     auto doc = doc_with_text("Hello {title}");

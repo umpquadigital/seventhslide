@@ -81,6 +81,11 @@ RULES = [
          # A format or codec named in a string.
          re.compile(r'"(?:aac|alac|av1|flac|h26[45]|jpg|m4a|mkv|mov|mp[34]|ogg|opus|pcm|png'
                     r'|prores|vorbis|vp9|wav|webm|webp)"')),
+    Rule("a field's token and a new field's name",
+         "the fields session's tokenFor and freshName (freeform/tokens.hpp)",
+         ("src/ui/editors",),
+         # A token's braces put round a name, or a name made of field- and a number.
+         re.compile(r'(["\'])\{-\1|(["\'])\{\2\s*\+|(["\'])field-\3')),
 ]
 
 # (rule name, file): why it may write the pattern.

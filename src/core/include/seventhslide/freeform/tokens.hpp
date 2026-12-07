@@ -20,6 +20,13 @@ inline constexpr int k_max_field_name = 28;
 /// Lowercase, spaces to ``_``, drop illegal chars, max 28. Empty if not valid.
 [[nodiscard]] std::string sanitize_field_name(std::string_view raw);
 
+/// The token that shows field ``name``: ``{name}``, or with ``hide``
+/// ``{-name}``, which hides its line while the field is empty.
+[[nodiscard]] std::string field_token(std::string_view name, bool hide);
+
+/// A name none of ``taken`` has: ``field-1``, else the next number free.
+[[nodiscard]] std::string fresh_field_name(const std::vector<std::string>& taken);
+
 struct TokenHit {
     std::string name;
     bool hide_line_if_empty = false;

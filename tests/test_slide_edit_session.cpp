@@ -793,6 +793,23 @@ TEST_CASE("The slide editor's ribbon takes its effects and limits from the sessi
     CHECK_FALSE(list.at(1).toMap().value(QStringLiteral("sided")).toBool());
 }
 
+TEST_CASE("The Fields window's new names and tokens come from the session",
+          "[app][slide-edit][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    auto* fields = edit->fields();
+    CHECK(fields->freshName() == QStringLiteral("field-1"));
+    REQUIRE(fields->add(QStringLiteral("field-1")).isEmpty());
+    CHECK(fields->freshName() == QStringLiteral("field-2"));
+    CHECK(fields->tokenFor(QStringLiteral("title")) == QStringLiteral("{title}"));
+    CHECK(fields->tokenFor(QStringLiteral("title"), true) == QStringLiteral("{-title}"));
+}
+
 TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-edit][freeform]")
 {
     seventhslide::test::ensure_qt_application();

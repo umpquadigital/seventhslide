@@ -35,20 +35,12 @@ Item {
             errorTimer.restart()
         return root.errorText.length === 0
     }
-    /// A name no field has yet.
-    function freshName() {
-        const names = root.edit ? (root.edit.fields.names() || []) : []
-        let n = 1
-        while (names.indexOf("field-" + n) >= 0)
-            ++n
-        return "field-" + n
-    }
     /// ``{name}`` at the caret of the box being typed into; ``hide`` makes it
     /// ``{-name}``, the form that hides its line when the field is empty.
     function insertToken(name, hide) {
         if (!root.typing)
             return
-        root.stage.insertAtCaret((hide ? "{-" : "{") + name + "}")
+        root.stage.insertAtCaret(root.edit.fields.tokenFor(name, hide))
     }
     readonly property bool typing: root.dialog.textEditing
     readonly property bool hasTextSelection: root.typing && root.stage
@@ -63,7 +55,8 @@ Item {
         const names = root.edit.fields.tokenNames(songs ? songs.songbookNames() : []) || []
         const rows = []
         for (let i = 0; i < names.length; ++i)
-            rows.push({ name: names[i], value: "", unused: false, token: "{" + names[i] + "}" })
+            rows.push({ name: names[i], value: "", unused: false,
+                        token: root.edit.fields.tokenFor(names[i]) })
         return rows
     }
 
@@ -115,8 +108,8 @@ Item {
                     // the field's edits reload the box's words from the
                     // draft, which then carries it. (A fresh name is always
                     // taken.)
-                    const name = root.freshName()
-                    root.stage.replaceSelection("{" + name + "}")
+                    const name = root.edit.fields.freshName()
+                    root.stage.replaceSelection(root.edit.fields.tokenFor(name))
                     if (!root.report(root.edit.fields.add(name)))
                         return
                     root.report(root.edit.fields.set(name, text))
@@ -145,7 +138,7 @@ Item {
                 iconSource: Icons.url("plus", newField.ink, 2)
                 label: qsTr("New")
                 onClicked: {
-                    const name = root.freshName()
+                    const name = root.edit.fields.freshName()
                     if (root.report(root.edit.fields.add(name)))
                         root.selectedName = name
                 }

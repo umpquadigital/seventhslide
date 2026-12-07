@@ -2,6 +2,7 @@
 
 #include "seventhslide/util/strings.hpp"
 
+#include <algorithm>
 #include <concepts>
 #include <unordered_set>
 #include <utility>
@@ -112,6 +113,24 @@ std::string sanitize_field_name(std::string_view raw)
         return {};
     }
     return out;
+}
+
+std::string field_token(std::string_view name, bool hide)
+{
+    std::string out = hide ? "{-" : "{";
+    out.append(name);
+    out.push_back('}');
+    return out;
+}
+
+std::string fresh_field_name(const std::vector<std::string>& taken)
+{
+    for (int n = 1;; ++n) {
+        std::string name = "field-" + std::to_string(n);
+        if (std::ranges::find(taken, name) == taken.end()) {
+            return name;
+        }
+    }
 }
 
 std::string substitute_fields(std::string_view text,
@@ -243,16 +262,8 @@ int rewrite_field_token(Document& doc, std::string_view old_name, std::string_vi
         });
         // Back to front, so the offsets ahead of each edit stay valid.
         for (auto it = hits.rbegin(); it != hits.rend(); ++it) {
-            std::string replacement;
-            if (!erase) {
-                replacement.push_back('{');
-                if (it->hide) {
-                    replacement.push_back('-');
-                }
-                replacement.append(new_name);
-                replacement.push_back('}');
-            }
-            text.replace(it->start, it->end - it->start, replacement);
+            text.replace(it->start, it->end - it->start,
+                         erase ? std::string{} : field_token(new_name, it->hide));
             ++changed;
         }
     });

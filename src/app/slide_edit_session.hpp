@@ -510,6 +510,11 @@ public:
     /// characters dropped; empty when nothing legal is left.
     Q_INVOKABLE QString sanitize(const QString& raw) const;
     Q_INVOKABLE QStringList names() const;
+    /// A name no field has yet: ``field-1``, else the next number free.
+    Q_INVOKABLE QString freshName() const;
+    /// The token that shows field ``name``: ``{name}``, or with ``hide``
+    /// ``{-name}``, which hides its line while the field is empty.
+    Q_INVOKABLE [[nodiscard]] static QString tokenFor(const QString& name, bool hide = false);
     /// How many places use ``{name}`` or ``{-name}``.
     Q_INVOKABLE int usage(const QString& name) const;
     /// A text theme's tokens: what a service fills in (``song-title``,

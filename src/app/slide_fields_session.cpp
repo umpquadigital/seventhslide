@@ -94,6 +94,22 @@ QStringList SlideFieldsSession::names() const
     return out;
 }
 
+QString SlideFieldsSession::freshName() const
+{
+    std::vector<std::string> taken;
+    if (owner_.freeform_mode()) {
+        for (const auto& row : owner_.freeform_.field_rows()) {
+            taken.push_back(row.name);
+        }
+    }
+    return QString::fromStdString(freeform::fresh_field_name(taken));
+}
+
+QString SlideFieldsSession::tokenFor(const QString& name, bool hide)
+{
+    return QString::fromStdString(freeform::field_token(name.toStdString(), hide));
+}
+
 int SlideFieldsSession::usage(const QString& name) const
 {
     if (!owner_.freeform_mode()) {
