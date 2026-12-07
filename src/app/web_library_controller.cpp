@@ -95,23 +95,17 @@ void WebLibraryController::detach()
     emit changed();
 }
 
-void WebLibraryController::rebuild_browser()
+std::unordered_map<std::int64_t, int> WebLibraryController::folder_item_counts()
 {
-    // Not every caller announces a change, and folderId moves with this.
-    if (folders_.drop_missing()) {
-        emit changed();
-    }
-    if (!repo_) {
-        browser_model_.set_entries({});
-        return;
-    }
-    const db::SearchQuery query(folders_.query());
+    return repo_->folder_item_counts();
+}
+
+FolderLibrary::FileRows WebLibraryController::file_rows(const db::SearchQuery& query)
+{
     const auto matches = [&](const std::string& text) {
         return query.matches(std::string_view(text));
     };
-    std::vector<model::Folder> folders = folders_.children();
-    std::erase_if(folders, [&](const model::Folder& f) { return !matches(f.name); });
-    auto entries = folders_.folder_entries(folders, repo_->folder_item_counts());
+    std::vector<MediaBrowserEntry> entries;
     std::vector<model::WebPage> unthumbed;
     for (const auto& page : repo_->list_items_in_folder(folders_.folder())) {
         if (!page.id) {
@@ -131,8 +125,8 @@ void WebLibraryController::rebuild_browser()
         }
         entries.push_back(std::move(e));
     }
-    browser_model_.set_entries(std::move(entries), folders_.view());
-    thumbs_.want(unthumbed);
+    return {.rows = std::move(entries),
+            .then = [this, pages = std::move(unthumbed)] { thumbs_.want(pages); }};
 }
 
 QVariantMap WebLibraryController::page(qint64 page_id)

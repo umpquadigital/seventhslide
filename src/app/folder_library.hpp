@@ -5,10 +5,11 @@
 // pages), so MediaBrowser asks whichever library it shows without asking
 // which one it is.
 //
-// The folder half is written once here, over a FolderBrowser. Each library
-// says what is its own: how its browser is built, how its items are keyed
-// (media files by name, Freeform items and web pages by id) and moved, and
-// what deleting a folder does to what is in it.
+// The folder half is written once here, over a FolderBrowser, and so is the
+// browser's build: the shown folder's folders that match the search, then
+// the library's own rows. Each library says what is its own: its rows, how
+// its items are keyed (media files by name, Freeform items and web pages by
+// id) and moved, and what deleting a folder does to what is in it.
 //
 // Ids arrive as QML sends them, where -1 (any negative) means none: the root.
 
@@ -22,8 +23,14 @@
 #include <QVariantList>
 
 #include <cstdint>
+#include <functional>
 #include <optional>
+#include <unordered_map>
 #include <vector>
+
+namespace seventhslide::db {
+class SearchQuery;
+}
 
 namespace seventhslide::app {
 
@@ -36,11 +43,25 @@ class FolderLibrary : public QObject {
     Q_PROPERTY(qint64 folderId READ folderId NOTIFY changed)
 
 public:
+    /// A library's own rows of the shown folder, after its folders.
+    struct FileRows {
+        std::vector<MediaBrowserEntry> rows;
+        /// Run once the browser shows them (thumbnails asked for); may be
+        /// empty.
+        std::function<void()> then;
+    };
+
     [[nodiscard]] MediaBrowserModel* browser() noexcept { return &browser_model_; }
     [[nodiscard]] qint64 folderId() const noexcept { return qml_id(folders_.folder()); }
     /// The folder shown and the search, for the library's own code.
     [[nodiscard]] FolderBrowser& folder_browser() noexcept { return folders_; }
     [[nodiscard]] const FolderBrowser& folder_browser() const noexcept { return folders_; }
+
+    /// Build the browser again for the folder shown, the search and the rows:
+    /// the shown folder's folders that match the search, with their item
+    /// counts, then ``file_rows``; empty with no library open. A shown folder
+    /// that has gone is left for its parent first (``folder_dropped``).
+    void rebuild_browser();
 
     /// Show ``folder_id`` (-1: the root).
     Q_INVOKABLE void setFolder(qint64 folder_id);
@@ -84,8 +105,13 @@ protected:
 
     /// A library is open to browse.
     [[nodiscard]] virtual bool attached() const = 0;
-    /// Build the browser again for the folder shown, the search and the rows.
-    virtual void rebuild() = 0;
+    /// The number of items in each folder, by folder id.
+    [[nodiscard]] virtual std::unordered_map<std::int64_t, int> folder_item_counts() = 0;
+    /// The shown folder's own rows that match ``query``.
+    [[nodiscard]] virtual FileRows file_rows(const db::SearchQuery& query) = 0;
+    /// The shown folder went from under the browser, so ``folderId`` moved:
+    /// say so, as not every caller of ``rebuild_browser`` announces a change.
+    virtual void folder_dropped() { emit changed(); }
     /// Say that ``folderId`` or the rows may have moved.
     virtual void announce() { emit changed(); }
     /// Delete ``items`` and ``folders`` (ids >= 0), each folder with the

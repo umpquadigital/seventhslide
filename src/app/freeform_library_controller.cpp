@@ -407,27 +407,18 @@ QString FreeformLibraryController::delete_item(qint64 freeform_id)
     return deleteItems({freeform_id}, {});
 }
 
-void FreeformLibraryController::rebuild_freeform_browser()
+std::unordered_map<std::int64_t, int> FreeformLibraryController::folder_item_counts()
+{
+    return repo_->folder_item_counts();
+}
+
+FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQuery& query)
 {
     ++browser_builds_;
-    // Not every caller announces a change, and folderId moves with this.
-    if (folders_.drop_missing()) {
-        emit changed();
-    }
-    if (!repo_) {
-        browser_model_.set_entries({});
-        return;
-    }
-
-    const db::SearchQuery query(folders_.query());
     const auto name_matches = [&](const std::string& name) {
         return query.matches(std::string_view(name));
     };
-
-    std::vector<model::Folder> folders = folders_.children();
-    std::erase_if(folders, [&](const model::Folder& f) { return !name_matches(f.name); });
-    auto entries = folders_.folder_entries(folders, repo_->folder_item_counts());
-
+    std::vector<MediaBrowserEntry> entries;
     const auto themes = theme_identity(show_);
     for (const auto& item : repo_->list_browser_rows(folders_.folder())) {
         if (!name_matches(item.name)) {
@@ -444,8 +435,7 @@ void FreeformLibraryController::rebuild_freeform_browser()
                           .toStdString();
         entries.push_back(std::move(e));
     }
-
-    browser_model_.set_entries(std::move(entries), folders_.view());
+    return {.rows = std::move(entries), .then = {}};
 }
 
 QString FreeformLibraryController::delete_items(const QVariantList& items,

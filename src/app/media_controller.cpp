@@ -657,23 +657,19 @@ void MediaController::rebuild_media_browsers()
 
 void MediaController::rebuild_media_browser(db::MediaKind kind)
 {
-    auto& lib = library_for(kind);
-    auto& browser = lib.folder_browser();
-    auto& model = *lib.browser();
-    // Every caller announces ``changed`` after the rebuild.
-    (void)browser.drop_missing();
-    if (!media_repo_) {
-        model.set_entries({});
-        return;
-    }
+    library_for(kind).rebuild_browser();
+}
 
+FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
+{
+    const auto& browser = library_for(kind).folder_browser();
     // Sound has no thumbnails; its tiles show a glyph.
     const bool thumbs = has_thumbs(kind);
     const auto listing =
         db::list_media(*media_repo_, kind, browser.folder(), browser.query().toStdString());
 
-    auto entries = browser.folder_entries(listing.folders, media_repo_->folder_item_counts(kind));
-    entries.reserve(entries.size() + listing.files.size());
+    std::vector<MediaBrowserEntry> entries;
+    entries.reserve(listing.files.size());
 
     std::vector<std::string> warm_filenames;
     // What is not known since the registry was last read is looked at, its
@@ -701,12 +697,15 @@ void MediaController::rebuild_media_browser(db::MediaKind kind)
         }
         entries.push_back(std::move(e));
     }
-
-    model.set_entries(std::move(entries), browser.view());
-    if (thumbs) {
-        probe_files(kind, std::move(probe));
-        schedule_warm_media_thumbs(kind, std::move(warm_filenames));
+    if (!thumbs) {
+        return {.rows = std::move(entries), .then = {}};
     }
+    return {.rows = std::move(entries),
+            .then = [this, kind, unknown = std::move(probe),
+                     warm = std::move(warm_filenames)]() mutable {
+                probe_files(kind, std::move(unknown));
+                schedule_warm_media_thumbs(kind, std::move(warm));
+            }};
 }
 
 void MediaController::schedule_warm_media_thumbs(db::MediaKind kind,

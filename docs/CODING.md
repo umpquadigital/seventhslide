@@ -620,8 +620,10 @@ go on from their own rows.
 Every library tab (images, videos, audio, Freeform, web pages) is a
 `FolderLibrary`. It gives QML the same folder calls (`setFolder`,
 `createFolder`, `moveItems`, ...), written once over a `FolderBrowser`, which
-tracks the folder shown and the search. Each library still decides what a
-folder holds, how its rows are keyed and what deleting a folder does to them.
+tracks the folder shown and the search. Its `rebuild_browser` builds every
+tab's browser the same way: the matching folders, then the library's own
+`file_rows`. Each library still decides what a folder holds, how its rows are
+keyed and what deleting a folder does to them.
 
 Every library search, whether in the app, in QML (`SearchText`) or in the web
 remote, matches with `db::SearchQuery` (`db/search_text.hpp`). Lists of names

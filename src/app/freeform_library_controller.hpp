@@ -84,8 +84,9 @@ public:
     /// thread; elsewhere it only reads what is on disk.
     [[nodiscard]] PreviewJob prepare_library_thumb(qint64 freeform_id, const QSize& size);
 
-    void rebuild_freeform_browser();
-    /// Times the browser has been built (tests).
+    /// ``rebuild_browser``.
+    void rebuild_freeform_browser() { rebuild_browser(); }
+    /// Times the browser has been built with a library open (tests).
     [[nodiscard]] std::uint64_t browser_builds() const noexcept { return browser_builds_; }
 
     [[nodiscard]] db::FreeformRepository* repo() noexcept { return repo_.get(); }
@@ -132,7 +133,9 @@ signals:
 
 protected:
     // --- FolderLibrary: items keyed by id ---
-    void rebuild() override { rebuild_freeform_browser(); }
+    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts() override;
+    /// The folder's items found by name, each with its thumbnail's URL.
+    [[nodiscard]] FileRows file_rows(const db::SearchQuery& query) override;
     /// Items and folders with the items in them, their thumbnails and their
     /// own files.
     QString delete_items(const QVariantList& items, const std::vector<std::int64_t>& folders) override;
