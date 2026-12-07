@@ -4006,48 +4006,6 @@ TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
     CHECK(gaps[1].toInt() == 30);
 }
 
-// The text being edited holds the spaces between cues that run on; chords are
-// counted within each cue.
-TEST_CASE("Chords stay on their words where edited cues run on", "[ui][freeform][chords]")
-{
-    seventhslide::test::ensure_qt_application();
-    const seventhslide::test::TempDir dir;
-    SessionFacade facade;
-    REQUIRE(facade.open_database(dir.path / "library.db"));
-    OperatorUi ui(facade);
-    QObject* editor = qml_object(ui.find_component("SlideEditorWindow"), "SlideEditState");
-    REQUIRE(editor != nullptr);
-
-    editor->setProperty("textEditDraft", QStringLiteral("Ab Cd"));
-    editor->setProperty("editCues",
-                        QVariantList{QVariantMap{{QStringLiteral("length"), 2}, {QStringLiteral("before"), 0}},
-                                     QVariantMap{{QStringLiteral("length"), 2}, {QStringLiteral("before"), 1}}});
-    const auto place = [&](int cue, int at) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(editor, "chordDraftPos", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, cue), Q_ARG(QVariant, at)));
-        return out.toInt();
-    };
-    CHECK(place(0, 0) == 0);
-    CHECK(place(0, 2) == 2);
-    CHECK(place(1, 0) == 3);
-    CHECK(place(1, 1) == 4);
-
-    const auto slot = [&](int pos) {
-        QVariant out;
-        REQUIRE(QMetaObject::invokeMethod(editor, "chordSlotAt", Q_RETURN_ARG(QVariant, out),
-                                          Q_ARG(QVariant, pos), Q_ARG(QVariant, pos + 1)));
-        const auto map = out.value<QJSValue>().toVariant().toMap();
-        return std::pair{map.value(QStringLiteral("cue")).toInt(),
-                         map.value(QStringLiteral("at")).toInt()};
-    };
-    CHECK(slot(0) == std::pair{0, 0});
-    CHECK(slot(3) == std::pair{1, 0});
-    CHECK(slot(4) == std::pair{1, 1});
-    // The space between them goes with the end of the first.
-    CHECK(slot(2) == std::pair{0, 2});
-}
-
 // A song saved as Freeform owns its background theme: each
 // slide has the theme's colour and fade, and a picture the theme owns as the
 // library's own copy, the item saved once that is in.

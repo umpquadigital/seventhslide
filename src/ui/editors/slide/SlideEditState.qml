@@ -367,122 +367,30 @@ QtObject {
     }
 
     // ---- chords in a linked box being edited -----------------------------
-    // Offsets are a cue's ``at``: a place in its text as shown, line breaks
-    // not counted. The text edit holds the cues one after another, with line
-    // breaks between (and any the operator added).
-    function editCueStart(i) {
-        let start = 0
-        for (let k = 0; k < i && k < state.editCues.length; ++k) {
-            start += (Number(state.editCues[k].length) || 0)
-                     + (Number(state.editCues[k + 1] && state.editCues[k + 1].before) || 0)
-        }
-        return start
-    }
-    function draftPosOfChar(n) {
-        const d = state.textEditDraft
-        let seen = 0
-        for (let i = 0; i < d.length; ++i) {
-            if (d[i] === "\n" || d[i] === "\r")
-                continue
-            if (seen === n)
-                return i
-            ++seen
-        }
-        return d.length
-    }
-    function charsBefore(pos) {
-        const d = state.textEditDraft
-        let n = 0
-        for (let i = 0; i < pos && i < d.length; ++i) {
-            if (d[i] !== "\n" && d[i] !== "\r")
-                ++n
-        }
-        return n
-    }
-    function chordDraftPos(i, at) {
-        const len = Number(state.editCues[i].length) || 0
-        const g = state.editCueStart(i) + at
-        if (at >= len && len > 0)
-            return state.draftPosOfChar(g - 1) + 1
-        return state.draftPosOfChar(g)
-    }
+    // Where each chord sits, and which one the caret is on, are the cues
+    // session's (linked_chords.hpp).
     function editChordPlaces() {
         // Read as values, as caretStyle's tick: the places follow the chords
         // moved and the text typed.
-        if (state.editChordsRev < 0 || state.textEditDraft.length < 0)
+        if (state.editChordsRev < 0 || state.textEditDraft.length < 0 || !state.edit)
             return []
-        const out = []
-        for (let i = 0; i < state.editCues.length; ++i) {
-            const chords = state.editCues[i].chords || []
-            for (let k = 0; k < chords.length; ++k)
-                out.push({ pos: state.chordDraftPos(i, Number(chords[k].at) || 0),
-                           chord: String(chords[k].chord) })
-        }
-        return out
-    }
-    function chordSlotAt(selStart, selEnd) {
-        const d = state.textEditDraft
-        const pos = Math.max(0, Math.min(selStart, selEnd, d.length))
-        const g = state.charsBefore(pos)
-        const lineEnd = pos >= d.length || d[pos] === "\n" || d[pos] === "\r"
-        let start = 0
-        for (let i = 0; i < state.editCues.length; ++i) {
-            const len = Number(state.editCues[i].length) || 0
-            const before = Number(state.editCues[i].before) || 0
-            if (i > 0 && g < start + before)
-                return { cue: i - 1, at: Number(state.editCues[i - 1].length) || 0 }
-            start += before
-            if (g < start + len || (lineEnd && g === start + len)) {
-                const at = g - start
-                if (selEnd !== selStart || at >= len)
-                    return { cue: i, at: at }
-                let w = pos
-                while (w > 0 && !/\s/.test(d[w - 1]))
-                    --w
-                let slot = Math.max(0, state.charsBefore(w) - start)
-                const chords = state.editCues[i].chords || []
-                for (let k = 0; k < chords.length; ++k) {
-                    const c = Number(chords[k].at)
-                    if (c >= slot && c <= at)
-                        slot = c
-                }
-                return { cue: i, at: slot }
-            }
-            start += len
-        }
-        return null
-    }
-    function chordAtSlot(slot) {
-        if (!slot)
-            return ""
-        const chords = state.editCues[slot.cue].chords || []
-        for (let k = 0; k < chords.length; ++k) {
-            if (Number(chords[k].at) === slot.at)
-                return String(chords[k].chord)
-        }
-        return ""
+        return state.edit.cues.chordPlaces(state.editCues, state.textEditDraft)
     }
     readonly property string caretChord: {
         // Read as values, as caretStyle's tick.
         if (!state.editingChords || state.editChordsRev < 0 || state.editSelTick < 0)
             return ""
-        return state.chordAtSlot(state.chordSlotAt(state.editSelStart, state.editSelEnd))
+        return state.edit.cues.chordAt(state.editCues, state.textEditDraft,
+                                       state.editSelStart, state.editSelEnd)
     }
     function setCaretChord(name) {
         if (!state.editingChords)
             return
-        const slot = state.chordSlotAt(state.editSelStart, state.editSelEnd)
-        if (!slot)
+        const cues = state.edit.cues.withChordAt(state.editCues, state.textEditDraft,
+                                                 state.editSelStart, state.editSelEnd,
+                                                 String(name || ""))
+        if (!cues.length)
             return
-        const chord = String(name || "").replace(/[\[\]]/g, "").trim()
-        const cues = JSON.parse(JSON.stringify(state.editCues))
-        const kept = (cues[slot.cue].chords || []).filter(function (c) {
-            return Number(c.at) !== slot.at
-        })
-        if (chord.length)
-            kept.push({ at: slot.at, chord: chord })
-        kept.sort(function (a, b) { return Number(a.at) - Number(b.at) })
-        cues[slot.cue].chords = kept
         state.editCues = cues
         state.editChordsRev = state.editChordsRev + 1
     }

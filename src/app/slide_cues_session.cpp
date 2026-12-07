@@ -8,6 +8,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "freeform_slide_render.hpp"
+#include "linked_chords.hpp"
 #include "media_controller.hpp"
 #include "qvariant_json.hpp"
 #include "requested_size.hpp"
@@ -235,6 +236,25 @@ QString SlideCuesSession::setLinkedEdit(const QString& markup, int upcoming,
     }
     return owner_.apply(
         owner_.freeform_.set_linked_edit(markup.toStdString(), upcoming, std::move(chords)));
+}
+
+QVariantList SlideCuesSession::chordPlaces(const QVariantList& cues, const QString& draft)
+{
+    return linked_chords::places(cues, draft);
+}
+
+QString SlideCuesSession::chordAt(const QVariantList& cues, const QString& draft, int selStart,
+                                  int selEnd)
+{
+    const auto slot = linked_chords::slot_at(cues, draft, selStart, selEnd);
+    return slot ? linked_chords::chord_at(cues, *slot) : QString();
+}
+
+QVariantList SlideCuesSession::withChordAt(const QVariantList& cues, const QString& draft,
+                                           int selStart, int selEnd, const QString& name)
+{
+    const auto slot = linked_chords::slot_at(cues, draft, selStart, selEnd);
+    return slot ? linked_chords::with_chord(cues, *slot, name) : QVariantList();
 }
 
 bool SlideCuesSession::linkedEditAllowed(const QString& plain, int upcoming) const

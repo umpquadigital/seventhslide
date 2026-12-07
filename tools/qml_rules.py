@@ -48,6 +48,11 @@ RULES = [
          ("src/ui",),
          # An id made of "a" and a number; a role's stored key.
          re.compile(r'(["\'])a\1\s*\+|(["\'])(?:words|music|translation|arrangement)\2')),
+    Rule("where a linked cue's chord sits",
+         "the cues session's chordPlaces, chordAt and withChordAt (linked_chords.hpp)",
+         ("src/ui",),
+         # A chord name's brackets stripped, or a JSON copy of the cues.
+         re.compile(r"/\[\\\[\\\]\]/|JSON\.parse\(JSON\.stringify\(\w+\.editCues")),
 ]
 
 # (rule name, file): why it may write the pattern.

@@ -394,6 +394,24 @@ public:
     Q_INVOKABLE QVariantMap linkedEditInfo() const;
     Q_INVOKABLE QString setLinkedEdit(const QString& markup, int upcoming, const QVariantList& cues);
     Q_INVOKABLE bool linkedEditAllowed(const QString& plain, int upcoming) const;
+    // The chords of the linked box being edited (linked_chords.hpp):
+    // ``cues`` as linkedEditInfo gave them, with the chords the edit has
+    // moved; ``draft`` the text being edited.
+    /// Each chord's place in ``draft``: ``[{pos, chord}]``.
+    Q_INVOKABLE [[nodiscard]] static QVariantList chordPlaces(const QVariantList& cues,
+                                                              const QString& draft);
+    /// The chord where the selection stands; empty for none.
+    Q_INVOKABLE [[nodiscard]] static QString chordAt(const QVariantList& cues,
+                                                     const QString& draft,
+                                                     int selStart,
+                                                     int selEnd);
+    /// ``cues`` with the chord where the selection stands made ``name``
+    /// (none for an empty one); empty when the selection is past every cue.
+    Q_INVOKABLE [[nodiscard]] static QVariantList withChordAt(const QVariantList& cues,
+                                                              const QString& draft,
+                                                              int selStart,
+                                                              int selEnd,
+                                                              const QString& name);
     Q_INVOKABLE QString setShowUpcoming(bool on);
 
     [[nodiscard]] bool lineControl() const;
