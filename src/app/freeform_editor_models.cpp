@@ -120,6 +120,8 @@ QVariant FreeformSlideListModel::data(const QModelIndex& index, int role) const
         return row.cue_indicator;
     case CueChordsRole:
         return row.cue_chords;
+    case CuePlainRole:
+        return row.cue_plain;
     case PreviewKeyRole:
         return row.preview_key;
     case ThumbUrlRole:
@@ -143,6 +145,7 @@ QHash<int, QByteArray> FreeformSlideListModel::roleNames() const
         {CueSelectedRole, "cueSelected"},
         {CueIndicatorRole, "cueIndicator"},
         {CueChordsRole, "cueChords"},
+        {CuePlainRole, "cuePlain"},
         {PreviewKeyRole, "previewKey"},
         {ThumbUrlRole, "thumbUrl"},
     };
@@ -185,6 +188,7 @@ bool FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
                     row.cue_text = QString::fromStdString(taken.markup);
                     const QByteArray plain = QByteArray::fromStdString(model::plain_text_lines(
                         model::parse_markup_lines(taken.markup)));
+                    row.cue_plain = QString::fromUtf8(plain);
                     for (const auto& mark : taken.marks) {
                         row.cue_chords.push_back(QVariantMap{
                             {QStringLiteral("at"), utf16_offset(plain, mark.at)},

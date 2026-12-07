@@ -58,6 +58,11 @@ RULES = [
          ("src/ui",),
          # A label kept clear of the one before it on its line.
          re.compile(r"\b(?:freeAt|labelsFreeAt|free)\s*=\s*\w+\s*\+\s*\w+\.advanceWidth\(")),
+    Rule("a cue's words without their markup",
+         "the slide list's cuePlain (model::plain_text_lines)",
+         VIEWS,
+         # Tags stripped, or entities decoded, by a regular expression.
+         re.compile(r"\.replace\(/<|/&(?:lt|gt|amp|quot|#\w+);/")),
 ]
 
 # (rule name, file): why it may write the pattern.

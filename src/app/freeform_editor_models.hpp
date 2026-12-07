@@ -39,9 +39,11 @@ public:
         CueSelectedRole,
         CueIndicatorRole,
         /// The cue's chords over its row's text: ``[{at, label}]``, ``at`` a
-        /// QML string index into the text without its tags, ``label`` the
-        /// chord with sharps and flats. Empty when it has none.
+        /// QML string index into CuePlainRole's text, ``label`` the chord with
+        /// sharps and flats. Empty when it has none.
         CueChordsRole,
+        /// The cue's words as its row shows them: tags read, entities decoded.
+        CuePlainRole,
         PreviewKeyRole,
         ThumbUrlRole,
     };
@@ -78,6 +80,7 @@ private:
         int cue_index = -1;
         QString cue_id;
         QString cue_text;
+        QString cue_plain;
         QVariantList cue_chords;
         QString cue_indicator;
         bool cue_selected = false;

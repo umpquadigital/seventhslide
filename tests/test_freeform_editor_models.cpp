@@ -5,6 +5,7 @@
 #include "test_qt_app.hpp"
 
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/freeform/document.hpp>
 #include <seventhslide/freeform/editor.hpp>
 
 #include <QAbstractItemModel>
@@ -218,6 +219,38 @@ TEST_CASE("FreeformSlideListModel exposes cue verse indicators", "[freeform][edi
             continue;
         REQUIRE(model.data(idx, FreeformSlideListModel::CueIndicatorRole).toString()
                 == QStringLiteral("V1"));
+        found = true;
+    }
+    REQUIRE(found);
+}
+
+TEST_CASE("FreeformSlideListModel gives a cue's words as its row shows them, under its chords",
+          "[freeform][editor][models]")
+{
+    seventhslide::test::ensure_qt_application();
+    auto doc = make_document("Deck", {"out-main"});
+    doc.line_control = true;
+    // Tags read and every entity decoded; a '<' that opens no tag is text.
+    doc.cues = {seventhslide::freeform::Cue{
+        .id = "c1", .text = "<b>Tom</b> &amp; 1 < 2 &gt; [G]s&lt;e"}};
+    seventhslide::freeform::normalize(doc);
+    Editor ed;
+    ed.load(doc, "out-main");
+
+    FreeformSlideListModel model;
+    model.reload(ed);
+    bool found = false;
+    for (int i = 0; i < model.rowCount(); ++i) {
+        const auto idx = model.index(i);
+        if (model.data(idx, FreeformSlideListModel::KindRole).toString() != QStringLiteral("cue"))
+            continue;
+        const QString plain = model.data(idx, FreeformSlideListModel::CuePlainRole).toString();
+        CHECK(plain == QStringLiteral("Tom & 1 < 2 > s<e"));
+        const QVariantList chords =
+            model.data(idx, FreeformSlideListModel::CueChordsRole).toList();
+        REQUIRE(chords.size() == 1);
+        const int at = chords.front().toMap().value(QStringLiteral("at")).toInt();
+        CHECK(plain.mid(at) == QStringLiteral("s<e"));
         found = true;
     }
     REQUIRE(found);

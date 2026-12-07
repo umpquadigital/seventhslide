@@ -269,7 +269,9 @@ Rectangle {
                 required property string kind
                 required property int cueIndex
                 required property string cueText
-                /// The cue's chords: ``[{at, label}]`` over ``cueText``'s characters.
+                /// The cue's words as the row shows them, without tags.
+                required property string cuePlain
+                /// The cue's chords: ``[{at, label}]`` over ``cuePlain``'s characters.
                 required property var cueChords
                 required property bool cueSelected
                 required property string cueIndicator
@@ -393,12 +395,9 @@ Rectangle {
                                     model: {
                                         if (!sortRow.hasChords)
                                             return []
-                                        // The words as the row shows them, tags read.
-                                        const words = sortRow.cueText.replace(/<[^>]*>/g, "")
-                                            .replace(/&lt;/g, "<").replace(/&amp;/g, "&")
                                         const marks = sortRow.cueChords.map(function (c) {
                                             return {
-                                                x: cueWordMetrics.advanceWidth(words.slice(0, Number(c.at) || 0)),
+                                                x: cueWordMetrics.advanceWidth(sortRow.cuePlain.slice(0, Number(c.at) || 0)),
                                                 y: 0,
                                                 width: cueChordMetrics.advanceWidth(String(c.label))
                                             }
