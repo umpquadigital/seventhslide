@@ -202,7 +202,6 @@ LibraryTab {
     readonly property bool atRoot: root.currentFolderId < 0
     readonly property bool iconsMode: root.session && root.session.media.mediaViewMode === "icons"
 
-    readonly property int listGap: 3
     readonly property int rowHeight: Style.listRowH
     readonly property int listThumbW: 40
     readonly property int listThumbH: 22
@@ -1490,7 +1489,7 @@ LibraryTab {
             visible: !root.iconsMode
             clip: true
             model: root.browserModel
-            spacing: root.listGap
+            spacing: Style.listGap
             focus: true
             interactive: !root.dragging && !root.marqueeActive
             boundsBehavior: Flickable.StopAtBounds

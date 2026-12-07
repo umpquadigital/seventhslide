@@ -53,7 +53,6 @@ LibraryTab {
     property string selectedSongTitle: ""
 
     // Row rhythm.
-    readonly property int rowGap: 3
     readonly property int rowPadH: 10
     readonly property int rowPadV: 18
 
@@ -176,7 +175,7 @@ LibraryTab {
         anchors.fill: parent
         clip: true
         model: tab.session ? tab.session.library.songs : null
-        spacing: tab.rowGap
+        spacing: Style.listGap
         boundsBehavior: Flickable.StopAtBounds
         interactive: !tab.songSelection.marqueeActive && !tab.libDragging
         ScrollBar.vertical: AppScrollBar {}

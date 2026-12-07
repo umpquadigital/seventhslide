@@ -41,7 +41,7 @@ AppDialog {
 
     title: root.oldUrl.length ? qsTr("Edit stream") : qsTr("New stream")
     blurb: qsTr("A live stream to show on the outputs.")
-    cardWidth: 500
+    cardWidth: Style.modalWideW
     acceptLabel: root.oldUrl.length ? qsTr("Save") : qsTr("Add")
     acceptEnabled: root.savedUrl.length > 0
     onAccepted: root.saved(root.session.liveLibrary.saveStream(root.oldUrl, root.name, root.url))

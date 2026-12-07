@@ -33,9 +33,6 @@ Item {
         }
     }
 
-    /// Padding round each tab's contents.
-    readonly property int listPad: 6
-
     /// The tab showing, as an index into ``tabs``, which has them in their
     /// default order; Settings arranges the strip (``shownTabIds``).
     property int tabIndex: 0
@@ -472,8 +469,8 @@ Item {
                 id: songsTab
                 tabId: "songs"
                 anchors.fill: parent
-                anchors.margins: root.listPad
-                marqueeBleed: root.listPad
+                anchors.margins: Style.wellPad
+                marqueeBleed: Style.wellPad
                 current: root.activeTab === songsTab
                 session: root.session
                 show: root.show
@@ -488,8 +485,8 @@ Item {
                 id: freeformBrowser
                 tabId: "freeform"
                 anchors.fill: parent
-                anchors.margins: root.listPad
-                marqueeBleed: root.listPad
+                anchors.margins: Style.wellPad
+                marqueeBleed: Style.wellPad
                 current: root.activeTab === freeformBrowser
                 session: root.session
                 show: root.show
@@ -502,8 +499,8 @@ Item {
                 id: biblesTab
                 tabId: "bibles"
                 anchors.fill: parent
-                anchors.margins: root.listPad
-                marqueeBleed: root.listPad
+                anchors.margins: Style.wellPad
+                marqueeBleed: Style.wellPad
                 current: root.activeTab === biblesTab
                 session: root.session
                 show: root.show
@@ -519,8 +516,8 @@ Item {
                 id: videoBrowser
                 tabId: "videos"
                 anchors.fill: parent
-                anchors.margins: root.listPad
-                marqueeBleed: root.listPad
+                anchors.margins: Style.wellPad
+                marqueeBleed: Style.wellPad
                 current: root.activeTab === videoBrowser
                 session: root.session
                 show: root.show
@@ -533,8 +530,8 @@ Item {
                 id: imageBrowser
                 tabId: "images"
                 anchors.fill: parent
-                anchors.margins: root.listPad
-                marqueeBleed: root.listPad
+                anchors.margins: Style.wellPad
+                marqueeBleed: Style.wellPad
                 current: root.activeTab === imageBrowser
                 session: root.session
                 show: root.show
@@ -547,8 +544,8 @@ Item {
                 id: audioBrowser
                 tabId: "audio"
                 anchors.fill: parent
-                anchors.margins: root.listPad
-                marqueeBleed: root.listPad
+                anchors.margins: Style.wellPad
+                marqueeBleed: Style.wellPad
                 current: root.activeTab === audioBrowser
                 session: root.session
                 show: root.show
@@ -561,8 +558,8 @@ Item {
                 id: browserTab
                 tabId: "browser"
                 anchors.fill: parent
-                anchors.margins: root.listPad
-                marqueeBleed: root.listPad
+                anchors.margins: Style.wellPad
+                marqueeBleed: Style.wellPad
                 current: root.activeTab === browserTab
                 session: root.session
                 show: root.show
@@ -574,7 +571,7 @@ Item {
             LiveSourcesTab {
                 id: liveTab
                 anchors.fill: parent
-                anchors.margins: root.listPad
+                anchors.margins: Style.wellPad
                 current: root.activeTab === liveTab
                 session: root.session
                 show: root.show
@@ -594,8 +591,10 @@ Item {
     }
 
     // A library toolbar button. Pressing one ends a search-field edit.
+    // Drawn as the Service toolbar's buttons beside it are.
     component LibToolBtn: IconToolButton {
         size: "control"
+        strokeWidth: 2
         onPressed: root.clearFieldFocus()
     }
 

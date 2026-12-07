@@ -1023,6 +1023,10 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   that destroys something (delete, remove, discard, turn off) sets
   `danger: true`, and none sets `danger: false`, the default
   (`tools/footer_buttons.py`, which CI runs).
+- A window's size and a card's width are Style's: a window's own pair
+  (`settingsWindowW`, `pickerWindowW`, …) and a card's `modalWidth`,
+  `modalWideW` or `modalWidestW` (`tools/modal_windows.py`). A list's rows
+  are `Style.listGap` apart and a well pads its list by `Style.wellPad`.
 - A `ToggleSwitch` or `SegmentedControl` that is off fades itself, and its
   caller sets no opacity; inside something that is off, fading is that one's.
 - Fields, and the buttons beside them, are `Style.controlH` high.

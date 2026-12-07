@@ -346,7 +346,7 @@ AppDialog {
             return many > 1 ? qsTr("Convert %1 audio files").arg(many) : qsTr("Convert audio")
         return many > 1 ? qsTr("Convert %1 images").arg(many) : qsTr("Convert image")
     }
-    cardWidth: 480
+    cardWidth: Style.modalWideW
     acceptLabel: qsTr("Convert")
     acceptEnabled: root.settled && !root.probeError.length && !root.refusal.length
                    && root.choiceOffered && root.extension.length > 0
@@ -582,7 +582,7 @@ AppDialog {
                 spacing: 6
                 DialogField {
                     visible: root.single
-                    implicitWidth: 64
+                    implicitWidth: Style.fieldTinyW
                     text: String(root.customWidth)
                     onEdited: v => root.setCustomWidth(parseInt(v, 10))
                     onSubmitted: root.submit()
@@ -594,7 +594,7 @@ AppDialog {
                     font.pixelSize: Style.fontBody
                 }
                 DialogField {
-                    implicitWidth: 64
+                    implicitWidth: Style.fieldTinyW
                     text: String(root.customHeight)
                     onEdited: v => root.setCustomHeight(parseInt(v, 10))
                     onSubmitted: root.submit()

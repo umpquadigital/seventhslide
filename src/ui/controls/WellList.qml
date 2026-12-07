@@ -15,11 +15,11 @@ ListView {
     Layout.fillWidth: true
     Layout.fillHeight: true
     Layout.rightMargin: Style.scrollGap
-    topMargin: 6
-    bottomMargin: 6
-    leftMargin: 6
+    topMargin: Style.wellPad
+    bottomMargin: Style.wellPad
+    leftMargin: Style.wellPad
     rightMargin: Style.scrollGutter(list)
-    spacing: 3
+    spacing: Style.listGap
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: AppScrollBar {}

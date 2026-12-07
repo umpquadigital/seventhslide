@@ -97,8 +97,8 @@ ModalWindow {
     WindowShell {
         id: modalBox
         anchors.centerIn: parent
-        width: Math.min(1000, parent.width - 40)
-        height: Math.min(700, parent.height - 40)
+        width: Math.min(Style.songWindowW, parent.width - 40)
+        height: Math.min(Style.songWindowH, parent.height - 40)
         title: qsTr("Song")
         pages: songEditState.libraryMode
                ? [{ id: "lyrics", label: qsTr("Lyrics"), icon: "song" },

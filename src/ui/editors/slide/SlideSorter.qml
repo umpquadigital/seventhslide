@@ -25,10 +25,10 @@ Rectangle {
     property int sorterDropLastCue: -1
     property int sorterHoverIndex: -1
 
-    /// Inset around the sorter ListView (LibraryPanel.listPad). Lives on the
+    /// Inset around the sorter ListView (Style.wellPad). Lives on the
     /// layout, not Flickable left/rightMargin, so the scrollbar sits in the
     /// usual content->gap->bar rhythm instead of a stacked dead column.
-    readonly property int sorterListPad: 6
+    readonly property int sorterListPad: Style.wellPad
 
     /// How tall a row of the sorter is: ``row`` gives its ``kind`` and
     /// ``hasChords``. The rows' delegate takes its height from here.

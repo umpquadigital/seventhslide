@@ -10,7 +10,10 @@ opens inside it. This fails on, in src/ui's QML:
 - a file with a ``WindowShell`` whose root is not a ``ModalWindow``;
 - an item put on the window's own content item
   (``Window.window.contentItem``) outside ModalWindow.qml, unless ALLOWED
-  names its file with a reason.
+  names its file with a reason;
+- a window's width or height, or a card's ``cardWidth`` in a file with an
+  AppDialog, written as a number: Style's sizes keep windows and cards to a
+  few widths.
 
 ALLOWED entries that match nothing fail too. Comments are not read.
 
@@ -33,6 +36,9 @@ ALLOWED = {
 SHELL = re.compile(r"(?<![\w.])WindowShell\s*\{")
 ROOT = re.compile(r"^\s*([A-Z]\w*)\s*\{", re.M)
 COVER = re.compile(r"Window\.window\.contentItem")
+WINDOW_SIZE = re.compile(r"^\s*(?:width|height)\s*:\s*Math\.min\(\s*\d", re.M)
+CARD = re.compile(r"(?<![\w.])App(?:Prompt)?Dialog\s*\{")
+CARD_WIDTH = re.compile(r"^\s*cardWidth\s*:\s*\d", re.M)
 
 
 def main() -> int:
@@ -50,6 +56,12 @@ def main() -> int:
                 continue
             n = line_of(text, m.start())
             problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (covers the window: a ModalWindow)")
+        sizes = list(WINDOW_SIZE.finditer(code)) if SHELL.search(code) else []
+        if CARD.search(code):
+            sizes += CARD_WIDTH.finditer(code)
+        for m in sizes:
+            n = line_of(text, m.start())
+            problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (a size: take Style's)")
     problems += unused("modal_windows.py", sorted(set(ALLOWED) - used))
     return report("modal windows", problems)
 

@@ -447,7 +447,7 @@ ModalWindow {
         }
         title: qsTr("Add fonts")
         acknowledge: true
-        cardWidth: 520
+        cardWidth: Style.modalWideW
         onClosed: fontResults.results = []
 
         ListView {
@@ -716,7 +716,7 @@ ModalWindow {
             codeDialog.open = true
         }
         acknowledge: true
-        cardWidth: 520
+        cardWidth: Style.modalWideW
         onClosed: codeDialog.code = ""
 
         Rectangle {

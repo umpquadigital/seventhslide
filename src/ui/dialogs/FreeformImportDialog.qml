@@ -130,7 +130,7 @@ AppDialog {
     }
 
     title: root.service ? qsTr("Import service") : qsTr("Import Freeform")
-    cardWidth: 560
+    cardWidth: Style.modalWidestW
     maxCardHeight: Math.min(720, root.height - 80)
     closeOnScrim: false
     acceptLabel: qsTr("Import")

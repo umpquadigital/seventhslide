@@ -137,6 +137,12 @@ QtObject {
     /// machine's destinations table.
     readonly property int machineWindowW: 840
     readonly property int machineWindowH: 584
+    /// The theme picker, over a window or the slide editor.
+    readonly property int pickerWindowW: 820
+    readonly property int pickerWindowH: 640
+    /// The song editor.
+    readonly property int songWindowW: 1000
+    readonly property int songWindowH: 700
 
     /// Settings-dialog surfaces (Output / App Settings / Song / Services).
     /// Lifted a few steps above the #0d0d0d dimmer so the sheet reads as a card.
@@ -206,7 +212,11 @@ QtObject {
     readonly property int modalPad: 14
     readonly property int modalGap: 10
     readonly property int modalRadius: radiusLarge
+    /// A card's width: a question or a name (modalWidth), a form
+    /// (modalWideW), or a table or a list beside its settings (modalWidestW).
     readonly property int modalWidth: 420
+    readonly property int modalWideW: 500
+    readonly property int modalWidestW: 640
     /// The shadow round a window or dialog stacked over another (ModalShadow):
     /// how soft it is and how dark it is at the surface's edge (its colour is
     /// ``shadow``). It is what sets the window apart from the one below, since
@@ -556,9 +566,15 @@ QtObject {
     readonly property real inheritedOpacity: 0.45
     /// A pick-list row with a second line; one line is listRowH.
     readonly property int listRowTallH: 44
+    /// A row led by a picture or a live source's frame.
+    readonly property int listRowThumbH: 48
+    /// The gap between a list's rows, and the padding round a well's list.
+    readonly property int listGap: 3
+    readonly property int wellPad: 6
     /// The narrowest a window's or a dialog's footer button is (FooterButtons).
     readonly property int footerButtonW: 88
     /// Field widths, so right edges line up down a form.
+    readonly property int fieldTinyW: 64
     readonly property int fieldShortW: 90
     readonly property int fieldMediumW: 180
     readonly property int fieldLongW: 260

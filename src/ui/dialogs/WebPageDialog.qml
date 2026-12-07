@@ -84,7 +84,7 @@ AppDialog {
 
     title: root.pageId >= 0 ? qsTr("Edit web page") : qsTr("New web page")
     blurb: qsTr("A web page to show on the outputs. It is drawn at the size below, and fitted to wherever it shows.")
-    cardWidth: 500
+    cardWidth: Style.modalWideW
     acceptLabel: root.pageId >= 0 ? qsTr("Save") : qsTr("Add")
     acceptEnabled: root.savedUrl.length > 0 && root.sizeOk
     onAccepted: root.saved(root.session.webLibrary.savePage(root.pageId, {
@@ -143,7 +143,7 @@ AppDialog {
             RowLayout {
                 spacing: 6
                 DialogField {
-                    implicitWidth: 64
+                    implicitWidth: Style.fieldTinyW
                     text: String(root.pageWidth)
                     onEdited: v => root.pageWidth = parseInt(v, 10) || 0
                 }
@@ -153,7 +153,7 @@ AppDialog {
                     font.pixelSize: Style.fontBody
                 }
                 DialogField {
-                    implicitWidth: 64
+                    implicitWidth: Style.fieldTinyW
                     text: String(root.pageHeight)
                     onEdited: v => root.pageHeight = parseInt(v, 10) || 0
                 }

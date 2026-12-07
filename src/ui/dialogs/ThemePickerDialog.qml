@@ -90,8 +90,8 @@ ModalWindow {
     WindowShell {
         id: box
         anchors.centerIn: parent
-        width: Math.min(820, parent.width - 40)
-        height: Math.min(640, parent.height - 40)
+        width: Math.min(Style.pickerWindowW, parent.width - 40)
+        height: Math.min(Style.pickerWindowH, parent.height - 40)
         title: root.resolvedTitle
         acceptLabel: qsTr("Select")
         onCanceled: root.cancel()

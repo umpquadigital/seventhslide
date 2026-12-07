@@ -78,7 +78,6 @@ LibraryTab {
     }
 
     // Row rhythm.
-    readonly property int rowGap: 3
     readonly property int rowPadV: 10
 
     function enter() {
@@ -321,7 +320,7 @@ LibraryTab {
         id: verseList
         anchors.fill: parent
         clip: true
-        spacing: tab.rowGap
+        spacing: Style.listGap
         boundsBehavior: Flickable.StopAtBounds
         interactive: !tab.verseSelection.marqueeActive && !tab.libDragging
         ScrollBar.vertical: AppScrollBar {}

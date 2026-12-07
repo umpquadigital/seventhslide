@@ -24,10 +24,10 @@ ListView {
     /// What follows the pointer while a row is dragged.
     required property Item ghost
         anchors.fill: parent
-        anchors.margins: 6
+        anchors.margins: Style.wellPad
         clip: true
         model: itemList.panel.show ? itemList.panel.show.rundown.items : null
-        spacing: 3
+        spacing: Style.listGap
         boundsBehavior: Flickable.StopAtBounds
         interactive: !itemList.panel.itemSelection.marqueeActive && !itemList.dragActive
         // The current row is only the one a press holds: a view keeps its

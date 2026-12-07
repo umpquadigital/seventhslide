@@ -46,7 +46,7 @@ AppDialog {
     }
 
     title: qsTr("Import songs")
-    cardWidth: 470
+    cardWidth: Style.modalWideW
     maxCardHeight: Math.min(500, root.height - 80)
     closeOnScrim: false
     acceptLabel: qsTr("Import songs")

@@ -198,7 +198,7 @@ LibraryTab {
         objectName: "liveSourceList"
         anchors.fill: parent
         clip: true
-        spacing: 3
+        spacing: Style.listGap
         model: root.session ? root.session.liveLibrary.rows : null
         interactive: !root.libDragging
         boundsBehavior: Flickable.StopAtBounds
@@ -218,7 +218,7 @@ LibraryTab {
             required property string signal
             readonly property bool selected: root.selection.contains(row.key)
             width: ListView.view.width - Style.scrollGutter(ListView.view)
-            height: 48
+            height: Style.listRowThumbH
             radius: Style.radiusSmall
             color: Style.panelRowBg(row.selected, hover.containsMouse)
 

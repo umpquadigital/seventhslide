@@ -34,7 +34,7 @@ AppDialog {
 
     blurb: qsTr("How audio fades on this screen while the service is open. Anything "
                 + "left empty follows the screen’s own.")
-    cardWidth: 460
+    cardWidth: Style.modalWideW
     acceptLabel: qsTr("Done")
     onAccepted: root.fades.setFades(root.outputId, root.typed)
 

@@ -93,7 +93,7 @@ Item {
         id: card
         title: qsTr("Fields")
         acknowledge: true
-        cardWidth: 640
+        cardWidth: Style.modalWidestW
         maxCardHeight: 520
 
         RowLayout {

@@ -25,7 +25,7 @@ Rectangle {
     color: Style.panelRow
     border.width: 1
     border.color: Style.controlEdge
-    radius: 4
+    radius: Style.radius
 
     Column {
         id: lines
