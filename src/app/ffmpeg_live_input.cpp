@@ -241,11 +241,37 @@ private:
 constexpr std::size_t k_spare_pictures = 2;
 
 /// A real-time input is paced this much faster than its stamps, so a delay
-/// it has built (a burst after a stall) drains: 1 s in about 64 s.
+/// it holds drains: 1 s in about 64 s.
 constexpr double k_real_time_speed = 1.0 + 1.0 / 64.0;
 
-/// Stamps further ahead than this are a jump, not a wait.
+/// The most a real-time input's late packets move its clock at once, in
+/// seconds: what comes bunched within it is evened out.
+constexpr double k_real_time_slack = 0.1;
+
+/// How much the slack refills per second that passes: twice what the speed
+/// above takes back, so a sender a little slower than ours stays paced.
+constexpr double k_real_time_slack_refill = 2.0 * (k_real_time_speed - 1.0);
+
+/// A real-time input whose reader has not waited for a packet over this
+/// much of its stamps, in seconds, is behind (or its stamps jumped).
+constexpr double k_real_time_behind = 1.0;
+
+/// The most of a real-time input's stamps, in seconds, handed on at once
+/// ahead of the time that took, before its clock has run as long without
+/// stopping: more was sent faster than real time, not held up.
+constexpr double k_real_time_backlog = 10.0;
+
+/// How long a real-time input's packets the reader waited for may come later
+/// than the slack before their stamps are taken as running late.
+constexpr std::chrono::milliseconds k_real_time_late{1000};
+
+/// An input read as fast as it can be: stamps further ahead than this are a
+/// jump, not a wait. A real-time input: stamps that start again further below
+/// the latest start its clock again.
 constexpr std::chrono::milliseconds k_stamp_jump{5000};
+
+/// A read that took this long waited for its packet to come.
+constexpr std::chrono::milliseconds k_read_waited{2};
 
 } // namespace
 
@@ -267,33 +293,118 @@ bool arrives_in_real_time(std::string_view url)
     return false;
 }
 
-std::chrono::milliseconds StampPacer::wait(double stamp, Clock::time_point now) noexcept
+StampPacer::Clock::time_point StampPacer::due(double stamp) const noexcept
 {
-    const auto restart = [&] {
-        wall_start_ = now;
-        stamp_start_ = stamp;
-        highest_ = stamp;
-        return std::chrono::milliseconds(0);
-    };
-    if (!started_) {
-        started_ = true;
-        return restart();
-    }
-    const double jump_sec = std::chrono::duration<double>(k_stamp_jump).count();
-    if (real_time_ && stamp < highest_ - jump_sec) {
-        return restart();  // the stamps started again lower
-    }
     const double speed = real_time_ ? k_real_time_speed : 1.0;
-    const auto due = wall_start_ + std::chrono::duration_cast<Clock::duration>(
-                                       std::chrono::duration<double>((stamp - stamp_start_) / speed));
-    const auto ahead = std::chrono::duration_cast<std::chrono::milliseconds>(due - now);
-    // Only the latest stamp so far moves the clock: one stamped before it
-    // (a B-frame, sound sent ahead of its picture's stamp) is late by design.
-    if (ahead > k_stamp_jump || (real_time_ && ahead.count() <= 0 && stamp >= highest_)) {
-        return restart();
+    return wall_start_ + std::chrono::duration_cast<Clock::duration>(
+                             std::chrono::duration<double>((stamp - stamp_start_) / speed));
+}
+
+void StampPacer::start(double stamp, Clock::time_point now) noexcept
+{
+    started_ = true;
+    wall_start_ = now;
+    stamp_start_ = stamp;
+    slack_ = k_real_time_slack;
+    slack_at_ = now;
+    late_ = false;
+}
+
+void StampPacer::stop(Clock::time_point now) noexcept
+{
+    if (highest_ - stamp_start_ > k_real_time_backlog) {
+        caught_up_ = 0.0;
     }
-    highest_ = std::max(highest_, stamp);
-    return std::max(ahead, std::chrono::milliseconds(0));
+    started_ = false;
+    stopped_at_ = now;
+    stopped_stamp_ = highest_;
+}
+
+std::chrono::milliseconds StampPacer::wait(double stamp, Clock::time_point now,
+                                           bool waited) noexcept
+{
+    using std::chrono::milliseconds;
+    using Seconds = std::chrono::duration<double>;
+    if (!real_time_) {
+        if (started_) {
+            const auto ahead = std::chrono::duration_cast<milliseconds>(due(stamp) - now);
+            if (ahead <= k_stamp_jump) {
+                return std::max(ahead, milliseconds(0));
+            }
+        }
+        start(stamp, now);
+        return milliseconds(0);
+    }
+
+    if (seen_ && stamp < highest_ - Seconds(k_stamp_jump).count()) {
+        seen_ = false;  // the stamps started again lower
+        started_ = false;
+    }
+    // Only the latest stamp so far tells the sender's time: one stamped
+    // before it (a B-frame, sound sent behind its picture) is late by design.
+    const bool latest = !seen_ || stamp >= highest_;
+    if (latest) {
+        if (!seen_) {
+            waited_stamp_ = stamp;
+            stopped_at_ = now;
+            stopped_stamp_ = stamp;
+            caught_up_ = 0.0;
+        }
+        highest_ = stamp;
+        seen_ = true;
+    }
+    if (started_ && !sent_ahead_ && highest_ - waited_stamp_ > k_real_time_behind) {
+        stop(now);  // behind, or the stamps jumped ahead
+    }
+    if (waited) {
+        waited_stamp_ = highest_;
+    }
+    if (!started_) {
+        if (latest) {
+            const double caught_up =
+                caught_up_ + (highest_ - stopped_stamp_) - Seconds(now - stopped_at_).count();
+            if (caught_up > k_real_time_backlog) {
+                sent_ahead_ = true;
+                start(stamp, now);
+            } else if (waited) {
+                caught_up_ = std::max(caught_up, 0.0);
+                start(stamp, now);
+            }
+        }
+        return milliseconds(0);
+    }
+    if (now > slack_at_) {
+        slack_ = std::min(k_real_time_slack,
+                          slack_ + Seconds(now - slack_at_).count() * k_real_time_slack_refill);
+        slack_at_ = now;
+    }
+    const auto gap = due(stamp) - now;
+    if (gap > Clock::duration::zero()) {
+        if (waited && latest) {
+            late_ = false;
+        }
+        return std::chrono::duration_cast<milliseconds>(gap);
+    }
+    // Late. Only a packet that came late moves the clock: one that was there
+    // already is late because the reader is behind, and catches up.
+    if (waited && latest) {
+        const auto slack = std::chrono::duration_cast<Clock::duration>(Seconds(slack_));
+        if (-gap <= slack) {
+            wall_start_ -= gap;
+            slack_ -= Seconds(-gap).count();
+            late_ = false;
+        } else {
+            wall_start_ += slack;
+            slack_ = 0.0;
+            if (!late_) {
+                late_ = true;
+                late_since_ = now;
+            } else if (now - late_since_ >= k_real_time_late) {
+                start(stamp, now);  // stamped late by the sender: paced from here
+            }
+        }
+    }
+    return milliseconds(0);
 }
 
 const char* capture_input_format()
@@ -674,21 +785,37 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     }
 
     // Paced by the input's own clock: a packet stamped ahead of the wall
-    // clock waits for it.
+    // clock waits for it. For one that arrives in real time, the pacer is
+    // told whether the read waited for each packet (see StampPacer).
     StampPacer pacer(spec_.real_time);
     std::vector<QImage> spares;
+    // A read that waited for a packet not paced (another stream's, one with
+    // no stamp): the next one paced came after the wait.
+    bool waited_before = false;
 
     while (!stop_) {
+        const auto asked = StampPacer::Clock::now();
         const int read = av_read_frame(input.get(), packet.get());
+        const bool waited =
+            waited_before || StampPacer::Clock::now() - asked >= k_read_waited;
         if (read < 0) {
             set_problem(read == AVERROR_EOF ? std::string("It stopped sending.")
                                             : "It stopped: " + av_error(read));
             return;
         }
+        // Only what is shown or heard is paced: another stream's stamps
+        // (data, subtitles) say nothing of when the picture is due.
+        if (packet->stream_index != video_index
+            && (!sound || packet->stream_index != audio_index)) {
+            waited_before = waited;
+            av_packet_unref(packet.get());
+            continue;
+        }
+        waited_before = waited && packet->pts == AV_NOPTS_VALUE;
         const AVStream* stream = input->streams[packet->stream_index];
         if (packet->pts != AV_NOPTS_VALUE) {
             const double stamp = static_cast<double>(packet->pts) * av_q2d(stream->time_base);
-            const auto ahead = pacer.wait(stamp, StampPacer::Clock::now());
+            const auto ahead = pacer.wait(stamp, StampPacer::Clock::now(), waited);
             if (ahead.count() > 0 && !wait(static_cast<int>(ahead.count()))) {
                 av_packet_unref(packet.get());
                 return;

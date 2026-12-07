@@ -83,14 +83,37 @@ using CaptureDeviceLister = std::function<std::vector<CaptureDevice>()>;
 /// How long to hold each packet so they are handed on at the pace their
 /// stamps give.
 ///
-/// The first packet starts the clock. A packet stamped more than five seconds
-/// ahead of it is a jump in the stamps, and starts it again. An input that
-/// arrives in real time is paced a little faster than its stamps (1/64), and
-/// a packet with the latest stamp so far that is not ahead starts the clock
-/// again, as do stamps that start again more than five seconds lower: so a
-/// sender whose clock runs fast builds no delay, packets stamped out of order
-/// (B-frames, sound and picture) build none either, and packets that come in
-/// a burst are drawn level with the time they arrive.
+/// An input read as fast as it can be (a file, HLS) starts the clock at its
+/// first packet; a packet stamped more than five seconds ahead of it is a
+/// jump in the stamps, and starts it again.
+///
+/// An input that arrives in real time (a device, a network stream) is handed
+/// on as it comes, and paced only to even out what comes bunched:
+/// - Its clock starts at a packet the reader waited for that has the latest
+///   stamp so far. Until then each packet is handed on at once: one that was
+///   there already when asked for (read ahead as the input opened, or queued
+///   while the reader was held up) is behind, and is caught up. A stream
+///   whose latest stamps never come to a reader waiting for them is not
+///   paced.
+/// - When the reader has not waited for a packet over a second of the
+///   stamps, it is behind, or the stamps jumped ahead: the clock stops, and
+///   starts again as at first. So it does when the stamps start again more
+///   than five seconds below the latest.
+/// - It is paced a little faster than its stamps (1/64), so a delay it holds
+///   drains.
+/// - A late packet the reader waited for, with the latest stamp so far, moves
+///   the clock later by as much, within a slack: at most 100 ms at once,
+///   refilled by 1/32 of the time that passes. So a sender whose clock runs
+///   slow or fast builds no delay, and one that stalls and then sends what it
+///   held adds little more than the slack. Packets waited for that stay later
+///   than the slack for a second were stamped late by their sender (it
+///   paused, and its stamps went on where they were): the clock starts again.
+/// - A late packet the reader did not wait for, or stamped before the latest
+///   (B-frames, sound and picture), is handed on at once and moves nothing.
+/// - Stamps handed on at once that get more than ten seconds ahead of the
+///   time that took, before the clock has run ten seconds of them without
+///   stopping, were sent faster than real time: the clock starts, and the
+///   input is not judged behind again.
 class StampPacer {
 public:
     using Clock = std::chrono::steady_clock;
@@ -101,16 +124,42 @@ public:
     }
 
     /// How long to wait at ``now`` before handing on a packet stamped
-    /// ``stamp`` seconds.
-    [[nodiscard]] std::chrono::milliseconds wait(double stamp, Clock::time_point now) noexcept;
+    /// ``stamp`` seconds. ``waited``: the reader waited for it to come (it
+    /// was not there already when asked for).
+    [[nodiscard]] std::chrono::milliseconds wait(double stamp, Clock::time_point now,
+                                                 bool waited) noexcept;
 
 private:
+    [[nodiscard]] Clock::time_point due(double stamp) const noexcept;
+    void start(double stamp, Clock::time_point now) noexcept;
+    void stop(Clock::time_point now) noexcept;
+
     bool real_time_;
     bool started_ = false;
     Clock::time_point wall_start_;
     double stamp_start_ = 0.0;
-    /// The latest stamp since the clock started.
+    /// A packet has come since the stamps last started again, and the latest
+    /// stamp among them.
+    bool seen_ = false;
     double highest_ = 0.0;
+    /// The latest stamp when the reader last waited for a packet.
+    double waited_stamp_ = 0.0;
+    /// When the clock last stopped, and the latest stamp then.
+    Clock::time_point stopped_at_;
+    double stopped_stamp_ = 0.0;
+    /// How far the stamps handed on at once got ahead of the time that took,
+    /// in seconds, since the clock last ran ten seconds without stopping.
+    double caught_up_ = 0.0;
+    /// It was sent faster than real time: it is not judged behind.
+    bool sent_ahead_ = false;
+    /// How much later a late packet may still move the clock, in seconds, as
+    /// of ``slack_at_``.
+    double slack_ = 0.0;
+    Clock::time_point slack_at_;
+    /// Packets waited for have come later than the slack since
+    /// ``late_since_``.
+    bool late_ = false;
+    Clock::time_point late_since_;
 };
 
 class FfmpegLiveInput {

@@ -28,6 +28,7 @@
 
 #include <QCoreApplication>
 #include <QDeadlineTimer>
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QThread>
 #include <QProcess>
@@ -1380,10 +1381,19 @@ TEST_CASE("A stream on this machine plays live on the outputs", "[app][live][ffm
 
     // It stops sending: lost, its last picture kept on the outputs.
     QSignalSpy state(facade.library_show().live_sources(), &seventhslide::app::LiveSources::stateChanged);
+    // When the last picture came after the sender was stopped: one that came
+    // late was held behind its time by the reader.
+    QElapsedTimer stopped;
+    stopped.start();
+    qint64 last_picture_ms = -1;
+    QObject pictures;
+    QObject::connect(receiver, &seventhslide::app::LiveReceiver::frameChanged, &pictures,
+                     [&] { last_picture_ms = stopped.elapsed(); });
     sender.kill();
     sender.waitForFinished(3000);
     deadline.setRemainingTime(seventhslide::app::k_live_lost_ms + 3000);
     while (!receiver->lost()) {
+        INFO("the last picture came " << last_picture_ms << " ms after the sender was stopped");
         REQUIRE_FALSE(deadline.hasExpired());
         QTest::qWait(50);
     }
