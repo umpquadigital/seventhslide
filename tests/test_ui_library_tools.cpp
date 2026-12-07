@@ -1119,7 +1119,7 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
               == QStringLiteral("Search browser…"));
         CHECK(active_tab(panel)->property("offersCreate").toBool());
         CHECK_FALSE(panel->property("canAdd").toBool());
-        CHECK(facade.library()->shownTab() == QStringLiteral("browser"));
+        CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("browser"));
 
         // Back turns the page and leaves the tab open.
         auto* back = strip->findChild<QQuickItem*>(QStringLiteral("moreTabsBack"));
@@ -1134,20 +1134,20 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         click(w, centre_of(songs));
         QTest::qWait(50);
         CHECK(panel->property("tabIndex").toInt() == 0);
-        CHECK(facade.library()->shownTab() == QStringLiteral("songs"));
+        CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("songs"));
 
         // The page follows a tab opened another way.
         REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 7)));
         CHECK(turned_to(1));
         CHECK(strip->property("page").toInt() == 1);
-        CHECK(facade.library()->shownTab() == QStringLiteral("live"));
+        CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("live"));
         CHECK(ui.warnings().empty());
     }
 
     // Kept on this computer, so a new session reads it.
     {
         SessionFacade again;
-        CHECK(again.library()->shownTab() == QStringLiteral("live"));
+        CHECK(again.libraryTabLayout()->shownTab() == QStringLiteral("live"));
     }
 
     // The window opens on the tab remembered, on its page.
@@ -1348,7 +1348,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(titles()
               == QStringList{"Live", "Bibles", "Freeform", "Videos", "Images", "Audio", "Browser"});
         CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Live"));
-        CHECK(facade.library()->shownTab() == QStringLiteral("live"));
+        CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("live"));
         CHECK(strip->property("currentIndex").toInt() == 0);
 
         // A click on the strip opens the tab it shows, wherever that sits.
@@ -1411,7 +1411,7 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         CHECK(strip->property("pageLimit").toInt() == 6);
         REQUIRE(QMetaObject::invokeMethod(dialog, "save"));
         QTest::qWait(30);
-        CHECK(facade.library()->tabsShown() == 3);
+        CHECK(facade.libraryTabLayout()->tabsShown() == 3);
         CHECK(strip->property("pageLimit").toInt() == 3);
         strip->setWidth(500);
         {
@@ -1455,23 +1455,23 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
     // Kept on this computer, and read by a new session.
     {
         SessionFacade again;
-        CHECK(again.library()->hiddenTabs().size() == 7);
-        CHECK(again.library()->tabOrder().first() == QStringLiteral("live"));
-        CHECK(again.library()->tabsShown() == 8);
+        CHECK(again.libraryTabLayout()->hiddenTabs().size() == 7);
+        CHECK(again.libraryTabLayout()->tabOrder().first() == QStringLiteral("live"));
+        CHECK(again.libraryTabLayout()->tabsShown() == 8);
     }
 
     // Nonsense kept for how many show at once is the default.
     QSettings().setValue(QStringLiteral("library/tabsShown"), 0);
     {
         SessionFacade again;
-        CHECK(again.library()->tabsShown() == 6);
+        CHECK(again.libraryTabLayout()->tabsShown() == 6);
     }
 
     // A tab it no longer knows is dropped; one it does not yet is added at the
     // end; all hidden shows them all. The window opens on the first if the one
     // remembered is hidden.
-    facade.library()->setTabOrder({"gone", "audio"});
-    facade.library()->setHiddenTabs({"songs"});
+    facade.libraryTabLayout()->setTabOrder({"gone", "audio"});
+    facade.libraryTabLayout()->setHiddenTabs({"songs"});
     {
         OperatorUi ui(facade, QStringLiteral("songs"));
         QObject* panel = ui.find_component("LibraryPanel");
@@ -1488,9 +1488,9 @@ TEST_CASE("Settings arrange the Library's tabs: hide, reorder, and a hidden tab 
         QObject* panel = ui.find_component("LibraryPanel");
         REQUIRE(panel != nullptr);
         CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Bibles"));
-        CHECK(facade.library()->shownTab() == QStringLiteral("bibles"));
+        CHECK(facade.libraryTabLayout()->shownTab() == QStringLiteral("bibles"));
     }
-    facade.library()->setHiddenTabs({"songs", "freeform", "bibles", "videos", "images", "audio",
+    facade.libraryTabLayout()->setHiddenTabs({"songs", "freeform", "bibles", "videos", "images", "audio",
                                      "browser", "live"});
     {
         OperatorUi ui(facade);

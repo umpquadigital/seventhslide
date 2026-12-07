@@ -83,19 +83,19 @@ QtObject {
 
     /// Whether the Library tabs differ from what the panel has.
     function tabsChanged() {
-        const library = state.session.library
-        const stored = LibraryTabs.arranged(library.tabOrder)
+        const layout = state.session.libraryTabLayout
+        const stored = LibraryTabs.arranged(layout.tabOrder)
         return JSON.stringify([state.tabOrder, state.hiddenTabs, state.tabsShown])
-            !== JSON.stringify([stored, LibraryTabs.hidden(library.hiddenTabs),
-                                Math.min(library.tabsShown, stored.length)])
+            !== JSON.stringify([stored, LibraryTabs.hidden(layout.hiddenTabs),
+                                Math.min(layout.tabsShown, stored.length)])
     }
 
     /// Hand the Library tabs to the panel. Not app settings: they are kept on
-    /// this computer (LibraryController).
+    /// this computer (LibraryTabLayout).
     function saveTabs() {
-        state.session.library.tabOrder = state.tabOrder
-        state.session.library.hiddenTabs = state.hiddenTabs
-        state.session.library.tabsShown = state.tabsShown
+        state.session.libraryTabLayout.tabOrder = state.tabOrder
+        state.session.libraryTabLayout.hiddenTabs = state.hiddenTabs
+        state.session.libraryTabLayout.tabsShown = state.tabsShown
     }
 
     /// Take the stored values from app settings ``d``.
@@ -105,8 +105,8 @@ QtObject {
         const p = d.themePriority
         state.priority = (p && p.length === 3) ? [p[0], p[1], p[2]]
                                                : ["content", "service", "global"]
-        state.tabOrder = LibraryTabs.arranged(state.session.library.tabOrder)
-        state.hiddenTabs = LibraryTabs.hidden(state.session.library.hiddenTabs)
-        state.tabsShown = Math.min(state.session.library.tabsShown, state.tabOrder.length)
+        state.tabOrder = LibraryTabs.arranged(state.session.libraryTabLayout.tabOrder)
+        state.hiddenTabs = LibraryTabs.hidden(state.session.libraryTabLayout.hiddenTabs)
+        state.tabsShown = Math.min(state.session.libraryTabLayout.tabsShown, state.tabOrder.length)
     }
 }

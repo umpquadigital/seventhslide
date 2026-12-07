@@ -64,17 +64,6 @@ class LibraryController : public QObject {
                    NOTIFY bibleBrowseChanged)
     Q_PROPERTY(QString selectedBibleBook READ selectedBibleBook NOTIFY bibleBrowseChanged)
     Q_PROPERTY(int selectedBibleChapter READ selectedBibleChapter NOTIFY bibleBrowseChanged)
-    /// The Library panel's tab showing (its id: ``songs``, ``browser``, ...).
-    /// Kept per computer, like the Audio Mixer's: it is how this operator
-    /// works at this screen, not part of the library.
-    Q_PROPERTY(QString shownTab READ shownTab WRITE setShownTab NOTIFY shownTabChanged)
-    /// The Library panel's tabs as Settings arranged them (their ids), kept
-    /// per computer for the same reason. See LibraryTabs.js for what is made
-    /// of ids that are missing or no longer exist.
-    Q_PROPERTY(QStringList tabOrder READ tabOrder WRITE setTabOrder NOTIFY tabLayoutChanged)
-    Q_PROPERTY(QStringList hiddenTabs READ hiddenTabs WRITE setHiddenTabs NOTIFY tabLayoutChanged)
-    /// The most tabs its strip shows at once; a narrow panel shows fewer.
-    Q_PROPERTY(int tabsShown READ tabsShown WRITE setTabsShown NOTIFY tabLayoutChanged)
 
 public:
     explicit LibraryController(QObject* parent = nullptr);
@@ -266,14 +255,6 @@ public:
     }
     [[nodiscard]] QString selectedBibleBook() const { return selected_bible_book_; }
     [[nodiscard]] int selectedBibleChapter() const noexcept { return selected_bible_chapter_; }
-    [[nodiscard]] QString shownTab() const { return shown_tab_; }
-    void setShownTab(const QString& tab);
-    [[nodiscard]] QStringList tabOrder() const { return tab_order_; }
-    void setTabOrder(const QStringList& order);
-    [[nodiscard]] QStringList hiddenTabs() const { return hidden_tabs_; }
-    void setHiddenTabs(const QStringList& hidden);
-    [[nodiscard]] int tabsShown() const noexcept { return tabs_shown_; }
-    void setTabsShown(int count);
 
     /// Song ``song_id``; nullopt without a library or such a song.
     [[nodiscard]] std::optional<model::Song> song(qint64 song_id) const;
@@ -305,8 +286,6 @@ signals:
     void serviceDeleted(qint64 serviceId);
     /// The Bible browse selection moved.
     void bibleBrowseChanged();
-    void shownTabChanged();
-    void tabLayoutChanged();
     /// An entry point failed and has no return value to carry the reason:
     /// the shell shows ``message`` to the operator (see entry_error.hpp).
     void errorOccurred(const QString& message);
@@ -351,10 +330,6 @@ private:
     BibleListModel enabled_bible_model_;
     BibleVerseListModel bible_verses_model_;
     ServiceListModel services_model_;
-    QString shown_tab_;
-    QStringList tab_order_;
-    QStringList hidden_tabs_;
-    int tabs_shown_;
 
     std::optional<std::int64_t> selected_bible_id_;
     QString selected_bible_name_;

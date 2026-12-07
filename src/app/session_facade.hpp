@@ -65,6 +65,7 @@ Q_MOC_INCLUDE("font_controller.hpp")
 Q_MOC_INCLUDE("freeform_library_controller.hpp")
 Q_MOC_INCLUDE("library_controller.hpp")
 Q_MOC_INCLUDE("library_registry_controller.hpp")
+Q_MOC_INCLUDE("library_tab_layout.hpp")
 Q_MOC_INCLUDE("media_controller.hpp")
 Q_MOC_INCLUDE("tools_controller.hpp")
 Q_MOC_INCLUDE("app_updater.hpp")
@@ -112,6 +113,7 @@ class SlideEditSession;
 class FreeformLibraryController;
 class LibraryController;
 class LibraryRegistryController;
+class LibraryTabLayout;
 class MediaController;
 class ServiceThumbs;
 class ToolsController;
@@ -177,6 +179,9 @@ class SessionFacade : public QObject,
     Q_PROPERTY(seventhslide::app::SlideEditSession* slideEdit READ slideEdit CONSTANT)
     /// The song, Bible and service library (see library_controller.hpp).
     Q_PROPERTY(seventhslide::app::LibraryController* library READ library CONSTANT)
+    /// How the Library panel's tabs are laid out on this computer (see
+    /// library_tab_layout.hpp).
+    Q_PROPERTY(seventhslide::app::LibraryTabLayout* libraryTabLayout READ libraryTabLayout CONSTANT)
     /// The image, video and audio library (see media_controller.hpp).
     Q_PROPERTY(seventhslide::app::MediaController* media READ media CONSTANT)
     /// The open library's fonts.
@@ -366,6 +371,7 @@ public:
     [[nodiscard]] const SlideEditSession* slideEdit() const noexcept { return slide_edit_.get(); }
     [[nodiscard]] LibraryController* library() noexcept { return library_.get(); }
     [[nodiscard]] const LibraryController* library() const noexcept { return library_.get(); }
+    [[nodiscard]] LibraryTabLayout* libraryTabLayout() noexcept { return library_tab_layout_.get(); }
     [[nodiscard]] MediaController* media() noexcept { return media_.get(); }
     [[nodiscard]] FreeformLibraryController* freeformLibrary() noexcept
     {
@@ -540,6 +546,7 @@ private:
     /// Freeform tiles are drawn for its outputs.
     std::unique_ptr<ShowEngine> library_engine_;
     std::unique_ptr<LibraryController> library_;
+    std::unique_ptr<LibraryTabLayout> library_tab_layout_;
     std::unique_ptr<MediaController> media_;
     /// Copies background themes into Freeform slides.
     std::unique_ptr<BackgroundThemeCopier> bg_copier_;
