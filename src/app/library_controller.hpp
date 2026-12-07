@@ -114,6 +114,11 @@ public:
     /// writes it; ``audioFades`` by output id, only the fields each sets).
     /// Empty when it is gone.
     Q_INVOKABLE QVariantMap serviceDetails(qint64 service_id);
+    /// ``tags`` with ``tag`` added, as a save stores them
+    /// (model::normalize_service_tags): tidied, a repeat in any case left
+    /// out, no more than a service may have.
+    Q_INVOKABLE [[nodiscard]] static QStringList withServiceTag(const QStringList& tags,
+                                                                const QString& tag);
 
     /// How many items service ``service_id`` holds, its dividers aside (the
     /// Services window's line under each name); 0 when it is gone.

@@ -576,6 +576,21 @@ try {
     return app::report_entry_error(__func__, ex);
 }
 
+QStringList LibraryController::withServiceTag(const QStringList& tags, const QString& tag)
+{
+    std::vector<std::string> list;
+    list.reserve(static_cast<std::size_t>(tags.size()) + 1);
+    for (const auto& t : tags) {
+        list.push_back(t.toStdString());
+    }
+    list.push_back(tag.toStdString());
+    QStringList out;
+    for (const auto& t : model::normalize_service_tags(list)) {
+        out.push_back(QString::fromStdString(t));
+    }
+    return out;
+}
+
 QVariantMap LibraryController::serviceDetails(qint64 service_id)
 try {
     if (!service_repo_ || service_id < 0) {

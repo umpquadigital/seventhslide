@@ -2103,3 +2103,12 @@ TEST_CASE("Freeform items and web pages are deleted with folders in one step",
     CHECK(web->listFoldersFlat().isEmpty());
     CHECK(web->deleteItems({id(one)}, {}) == refusal::web_page_gone());
 }
+
+TEST_CASE("A service tag added is tidied and kept once, in any case", "[app][services]")
+{
+    const QStringList tags{QStringLiteral("Sunday")};
+    CHECK(LibraryController::withServiceTag(tags, QStringLiteral("  Easter   Vigil "))
+          == QStringList{QStringLiteral("Sunday"), QStringLiteral("Easter Vigil")});
+    CHECK(LibraryController::withServiceTag(tags, QStringLiteral("SUNDAY")) == tags);
+    CHECK(LibraryController::withServiceTag(tags, QStringLiteral("   ")) == tags);
+}

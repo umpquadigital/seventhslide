@@ -7,6 +7,8 @@ import SeventhSlide
 QtObject {
     id: state
 
+    /// Where a tag added is tidied (LibraryController.withServiceTag).
+    property SessionFacade session
     /// The service as it was opened ({name, date, time, timeLabel, tags}:
     /// LibraryController.serviceDetails).
     property var saved: ({})
@@ -69,13 +71,11 @@ QtObject {
 
     /// Add tag ``text``, tidied, unless the service has it in any case.
     function addTag(text) {
-        const tag = String(text || "").trim().replace(/\s+/g, " ")
-        if (!tag.length)
+        if (!state.session)
             return
-        const lower = tag.toLowerCase()
-        if (state.draftTags.some(function (t) { return String(t).toLowerCase() === lower }))
-            return
-        state.draftTags = state.draftTags.concat([tag])
+        const next = state.session.library.withServiceTag(state.draftTags, String(text || ""))
+        if (JSON.stringify(next) !== JSON.stringify(state.draftTags))
+            state.draftTags = next
     }
 
     function removeTag(index) {

@@ -116,6 +116,7 @@ ModalWindow {
     /// General's drafts: the title, date, time and tags, kept on Save.
     ServiceGeneralState {
         id: general
+        session: root.session
     }
 
     /// Themes' audio fades, each output's, kept on Save.
