@@ -2147,3 +2147,19 @@ TEST_CASE("Bridge: a Preview's slide thumb is of the Preview", "[app][remote][br
     CHECK(slide_of("preview", -1) == slide_of("preview", 1));
     CHECK(slide_of("preview", -1) != slide_of("preview", 0));
 }
+
+TEST_CASE("Bridge: each book offered for a reference comes with the reference it makes",
+          "[app][remote][bridge]")
+{
+    SampleFixture fx;
+    const auto result = fx.bridge.invoke(Command::SuggestBibleBooks,
+                                         {{"reference", " Jo 3:16"}, {"bibleId", fx.lib.bible}});
+    REQUIRE(result.ok);
+    REQUIRE(result.data.at("books")
+            == nlohmann::json::array({{{"name", "John"}, {"reference", "John 3:16"}}}));
+    // The book typed in full is offered no more.
+    const auto typed = fx.bridge.invoke(Command::SuggestBibleBooks,
+                                        {{"reference", "john 3"}, {"bibleId", fx.lib.bible}});
+    REQUIRE(typed.ok);
+    REQUIRE(typed.data.at("books").empty());
+}

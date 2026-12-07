@@ -195,7 +195,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote][R3]")
     {
         const auto out = protocol::dispatch(
             bridge, "suggestBibleBooks",
-            {{"prefix", "Reve"}, {"bibleId", 2}}, bridge.view);
+            {{"reference", "Reve 3"}, {"bibleId", 2}}, bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
         REQUIRE(bridge.calls[0].name == "suggestBibleBooks");

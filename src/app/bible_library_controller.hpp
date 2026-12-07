@@ -104,8 +104,12 @@ public:
     /// ``errorOccurred``.
     Q_INVOKABLE QVariantMap resolveBibleRef(const QString& reference);
 
-    /// Prefix/alias book suggestions for the selected bible (max 12).
-    Q_INVOKABLE QStringList suggestBibleBooks(const QString& prefix);
+    /// The books of the selected bible to offer for the reference being
+    /// typed (bible_book_suggestions).
+    Q_INVOKABLE QStringList suggestBibleBooks(const QString& text);
+    /// ``text`` with ``book`` in place of the book typed, keeping the chapter
+    /// and verse (with_bible_book).
+    Q_INVOKABLE [[nodiscard]] static QString withBibleBook(const QString& text, const QString& book);
 
     /// Rename a bible translation. Empty return = ok.
     Q_INVOKABLE QString renameBible(qint64 bible_id, const QString& name);

@@ -24,7 +24,7 @@ namespace seventhslide::remote::protocol {
 
 /// Wire format version. Bumped when a client would misread an older server;
 /// docs/REMOTE_PROTOCOL.md describes the current one.
-inline constexpr int k_protocol_version = 6;
+inline constexpr int k_protocol_version = 7;
 
 enum class ArgType { Int, Number, Bool, String, IntArray };
 

@@ -17,7 +17,9 @@ const bible = {
   list: [],
   verses: [],
   selected: 0,
+  // Each {name, reference}: the reference picking it makes of suggestedFor.
   suggestions: [],
+  suggestedFor: '',
   suggestIndex: 0,
   resolved: false,
   reason: '',
@@ -80,13 +82,6 @@ function paintBibleSelection() {
   }
 }
 
-function bibleBookToken(raw) {
-  let s = String(raw || '').trim();
-  s = s.replace(/[:.\-\s]+$/g, '');
-  const m = s.match(/^(.*?)(?:\s+\d[\d\s:.-]*)$/);
-  return (m ? m[1] : s).trim();
-}
-
 let bibleSearchGen = 0;
 
 export async function liveBibleSearch() {
@@ -134,22 +129,22 @@ export async function liveBibleSearch() {
   }
 }
 
+/** The books to offer for ``reference`` as typed; [] for none. */
+async function bibleBooksFor(reference) {
+  const ack = await send('suggestBibleBooks', { reference, bibleId: bible.current.id });
+  return (ack && ack.data && ack.data.books) || [];
+}
+
 async function refreshBibleSuggestions() {
-  const token = bibleBookToken(bible.search);
-  if (!token || bible.current.id < 0) {
+  if (!bible.search.trim() || bible.current.id < 0) {
     bible.suggestions = [];
     closeBibleSuggest();
     return;
   }
   try {
-    const ack = await send('suggestBibleBooks', { prefix: token, bibleId: bible.current.id });
-    const books = (ack && ack.data && ack.data.books) || [];
-    if (books.length === 1 && String(books[0]).toLowerCase() === token.toLowerCase()) {
-      bible.suggestions = [];
-      closeBibleSuggest();
-      return;
-    }
-    bible.suggestions = books;
+    const reference = bible.search;
+    bible.suggestions = await bibleBooksFor(reference);
+    bible.suggestedFor = reference;
     bible.suggestIndex = 0;
     renderBibleSuggest();
   } catch {
@@ -165,13 +160,13 @@ function renderBibleSuggest() {
     closeBibleSuggest();
     return;
   }
-  bible.suggestions.forEach((name, i) => {
+  bible.suggestions.forEach((book, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'menu-item' + (i === bible.suggestIndex ? ' is-current' : '');
     btn.setAttribute('role', 'option');
     btn.setAttribute('aria-selected', String(i === bible.suggestIndex));
-    btn.textContent = name;
+    btn.textContent = book.name;
     btn.onmouseenter = () => {
       bible.suggestIndex = i;
       for (const option of box.querySelectorAll('.menu-item')) option.classList.remove('is-current');
@@ -179,7 +174,7 @@ function renderBibleSuggest() {
     };
     btn.onclick = (e) => {
       e.preventDefault();
-      acceptBibleSuggestion(name);
+      acceptBibleSuggestion(book);
     };
     box.appendChild(btn);
   });
@@ -187,18 +182,29 @@ function renderBibleSuggest() {
   box.classList.add('open');
 }
 
-function acceptBibleSuggestion(name) {
-  if (!name) return;
-  const raw = bible.search;
-  const token = bibleBookToken(raw);
-  let rest = '';
-  if (token) {
-    const idx = raw.toLowerCase().indexOf(token.toLowerCase());
-    if (idx >= 0) rest = raw.slice(idx + token.length).replace(/^[:.\-\s]+/, '').trim();
+async function acceptBibleSuggestion(book) {
+  if (!book) return;
+  let picked = book;
+  // Typed on since the books came: the book goes into the reference as it
+  // reads now, asked again until nothing more is typed while asking. A
+  // book it no longer offers is typed in full already, and the reference
+  // stays as it is.
+  while (picked && bible.suggestedFor !== bible.search) {
+    const reference = bible.search;
+    let books;
+    try {
+      books = await bibleBooksFor(reference);
+    } catch {
+      return;
+    }
+    bible.suggestedFor = reference;
+    picked = books.find((b) => b.name === book.name);
   }
-  bible.search = rest ? `${name} ${rest}` : `${name} `;
   const input = $('bibleQuickRef');
-  input.value = bible.search;
+  if (picked) {
+    bible.search = picked.reference;
+    input.value = bible.search;
+  }
   input.focus();
   $('bibleSearchClear').hidden = !bible.search;
   bible.suggestions = [];

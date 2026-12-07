@@ -216,14 +216,6 @@ LibraryTab {
         tab.liveSearch()
     }
 
-    /// The book part of a typed reference (``1 Cor 13:4`` -> ``1 Cor``).
-    function bookToken(raw) {
-        let s = String(raw || "").trim()
-        s = s.replace(/[:.\-\s]+$/g, "")
-        const m = s.match(/^(.*?)(?:\s+\d[\d\s:.\-]*)$/)
-        return (m ? m[1] : s).trim()
-    }
-
     /// Resolve the typed reference as it changes; suggest books while it
     /// does not resolve.
     function liveSearch() {
@@ -253,32 +245,14 @@ LibraryTab {
             tab.suggestions = []
             return
         }
-        const token = tab.bookToken(tab.search)
-        if (!token.length) {
-            tab.suggestions = []
-            return
-        }
-        const hits = tab.session.bibles.suggestBibleBooks(token) || []
-        if (hits.length === 1 && String(hits[0]).toLowerCase() === token.toLowerCase()) {
-            tab.suggestions = []
-            return
-        }
-        tab.suggestions = hits
+        tab.suggestions = tab.session.bibles.suggestBibleBooks(tab.search)
     }
 
     /// Put the book ``name`` in place of the typed one, keeping the rest.
     function acceptSuggestion(name) {
-        if (!name || !name.length)
+        if (!name || !name.length || !tab.session)
             return
-        const raw = tab.search
-        const token = tab.bookToken(raw)
-        let rest = ""
-        if (token.length) {
-            const idx = raw.toLowerCase().indexOf(token.toLowerCase())
-            if (idx >= 0)
-                rest = raw.slice(idx + token.length).replace(/^[:.\-\s]+/, "").trim()
-        }
-        tab.search = rest.length ? (name + " " + rest) : (name + " ")
+        tab.search = tab.session.bibles.withBibleBook(tab.search, name)
         tab.suggestions = []
     }
 

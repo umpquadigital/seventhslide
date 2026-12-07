@@ -2,6 +2,7 @@
 
 #include "bible_library_controller.hpp"
 
+#include "bible_reference.hpp"
 #include "entry_error.hpp"
 #include "local_file_path.hpp"
 #include "refusals.hpp"
@@ -259,29 +260,20 @@ try {
     return {{QStringLiteral("success"), false}};
 }
 
-QStringList BibleLibraryController::suggestBibleBooks(const QString& prefix)
+QStringList BibleLibraryController::suggestBibleBooks(const QString& text)
 try {
-    QStringList out;
-    if (!bible_repo_ || !selected_bible_id_) {
-        return out;
+    if (!bible_repo_ || !selected_bible_id_ || text.trimmed().isEmpty()) {
+        return {};
     }
-    const QString trimmed = prefix.trimmed();
-    if (trimmed.isEmpty()) {
-        return out;
-    }
-    const auto books = bible_repo_->list_books(*selected_bible_id_);
-    const auto hits = parse::suggest_bible_books(books, trimmed.toStdString());
-    out.reserve(static_cast<qsizetype>(std::min<std::size_t>(hits.size(), 12)));
-    for (const auto& book : hits) {
-        out.push_back(QString::fromStdString(book));
-        if (out.size() >= 12) {
-            break;
-        }
-    }
-    return out;
+    return bible_book_suggestions(bible_repo_->list_books(*selected_bible_id_), text);
 } catch (const std::exception& ex) {
     emit errorOccurred(app::report_entry_error(__func__, ex));
     return {};
+}
+
+QString BibleLibraryController::withBibleBook(const QString& text, const QString& book)
+{
+    return with_bible_book(text, book);
 }
 
 QString BibleLibraryController::renameBible(qint64 bible_id, const QString& name)

@@ -371,6 +371,10 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
     REQUIRE(suggested.size() == 1);
     REQUIRE(suggested.front() == QStringLiteral("Revelation"));
     REQUIRE(facade.bibles()->suggestBibleBooks(QStringLiteral("")).isEmpty());
+    REQUIRE(facade.bibles()->suggestBibleBooks(QStringLiteral("Reve 2:1")) == suggested);
+    REQUIRE(facade.bibles()->suggestBibleBooks(QStringLiteral("revelation 2")).isEmpty());
+    REQUIRE(facade.bibles()->withBibleBook(QStringLiteral("Reve 2:1"), QStringLiteral("Revelation"))
+            == QStringLiteral("Revelation 2:1"));
 
     // Single-chapter book: bare number is the verse.
     auto jude = facade.bibles()->resolveBibleRef(QStringLiteral("Jude 2"));

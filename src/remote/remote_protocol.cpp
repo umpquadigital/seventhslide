@@ -197,7 +197,7 @@ std::vector<CommandSpec> build_table()
          {{"reference", ArgType::String, true}, {"bibleId", ArgType::Int, false}},
          {}},
         {C::SuggestBibleBooks, "suggestBibleBooks",
-         {{"prefix", ArgType::String, true}, {"bibleId", ArgType::Int, false}},
+         {{"reference", ArgType::String, true}, {"bibleId", ArgType::Int, false}},
          {}},
     };
 }

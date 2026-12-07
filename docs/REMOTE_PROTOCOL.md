@@ -11,7 +11,7 @@ machines, are never reached through it.
 
 ## Overview
 
-The current protocol version is **6**. The server reports it in the
+The current protocol version is **7**. The server reports it in the
 `protocol` field of the WebSocket `hello` message and of `GET /api/hello`.
 
 The `caps` array in the `hello` message names the capabilities the server
@@ -153,7 +153,7 @@ when a PIN is set.
 Needs no token. It answers:
 
 ```
-{"protocol": 6, "needsPin": bool, "authed": bool}
+{"protocol": 7, "needsPin": bool, "authed": bool}
 ```
 
 | Field | Meaning |
@@ -287,7 +287,7 @@ The server then sends two messages, in this order:
 1. `hello`:
 
    ```
-   {"type": "hello", "protocol": 6, "boot": "<token>", "tick": 10, "caps": [...]}
+   {"type": "hello", "protocol": 7, "boot": "<token>", "tick": 10, "caps": [...]}
    ```
 
    `boot` identifies this run of the server. See [Thumbnails](#thumbnails)
@@ -753,7 +753,7 @@ Nothing in the library can be changed from the remote.
 | `playWebPage` | `pageId` int | session, lines, stacks, service, images, advance, preview, previewLines, previewImages |
 | `playLiveSource` | `kind` string, `name` string (for a stream, its address, as the `url` field of a `live` row gives it) | session, lines, stacks, service, images, advance, preview, previewLines, previewImages |
 | `resolveBibleRef` | `reference` string, `bibleId` int | none |
-| `suggestBibleBooks` | `prefix` string, `bibleId` int | none |
+| `suggestBibleBooks` | `reference` string, `bibleId` int | none |
 
 `resolveBibleRef` returns this in `data` when the reference resolves:
 
@@ -764,8 +764,11 @@ Nothing in the library can be changed from the remote.
 
 When it does not resolve, `data` is `{"success": false, "message": "..."}`.
 
-`suggestBibleBooks` returns `{"books": [...]}` in `data`, with at most 12
-books.
+`suggestBibleBooks` returns `{"books": [{"name": ..., "reference": ...}]}`
+in `data`: the books to offer for the reference being typed, at most 12, read
+from its book part (`1 Cor` in `1 Cor 13:4`), each with the reference as
+picking it makes it (`1 Corinthians 13:4`). None when the only one is the book
+already typed in full.
 
 The argument check accepts either command without a `bibleId`, but the
 command itself then refuses it.

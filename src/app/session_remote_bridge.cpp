@@ -1,5 +1,6 @@
 #include "session_remote_bridge.hpp"
 
+#include "bible_reference.hpp"
 #include "freeform_library_controller.hpp"
 #include "library_controller.hpp"
 #include "library_models.hpp"
@@ -36,7 +37,6 @@
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
-#include <seventhslide/parse/bible.hpp>
 #include <seventhslide/util/strings.hpp>
 
 #include <QBuffer>
@@ -864,16 +864,16 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         if (bible_id < 0 || !facade_.bible_repo()) {
             return refused(refusal::no_bible_chosen());
         }
-        const auto books = facade_.bible_repo()->list_books(bible_id);
-        const auto hits = parse::suggest_bible_books(books, qs(a, "prefix").toStdString());
-        nlohmann::json arr = nlohmann::json::array();
-        for (const auto& book : hits) {
-            arr.push_back(book);
-            if (arr.size() >= 12) {
-                break;
-            }
+        // Each with the reference as picking it makes it, so the phone
+        // takes a pick at once, whatever it types meanwhile.
+        const QString typed = qs(a, "reference");
+        nlohmann::json books = nlohmann::json::array();
+        for (const auto& name :
+             bible_book_suggestions(facade_.bible_repo()->list_books(bible_id), typed)) {
+            books.push_back({{"name", name.toStdString()},
+                             {"reference", with_bible_book(typed, name).toStdString()}});
         }
-        return CommandResult::good(nlohmann::json{{"books", std::move(arr)}});
+        return CommandResult::good(nlohmann::json{{"books", std::move(books)}});
     }
     }
     return refused(tr("SeventhSlide does not know that command."));
