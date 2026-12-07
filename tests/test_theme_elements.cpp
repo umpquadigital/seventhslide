@@ -3,6 +3,7 @@
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/theme/element_properties.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
+#include <seventhslide/theme/theme_kind.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
 #include <nlohmann/json.hpp>
@@ -566,4 +567,57 @@ TEST_CASE("A stored theme's elements past the most a context holds are not read"
     }
     const auto set = ElementSet::from_json({{"song", song}});
     CHECK(set.song.size() == seventhslide::theme::k_max_elements);
+}
+
+namespace {
+
+/// Every enumerator of ``E`` from its first to ``last``, by its underlying value.
+template <class E>
+[[nodiscard]] std::vector<E> every(E last)
+{
+    std::vector<E> out;
+    for (int i = 0; i <= static_cast<int>(last); ++i) {
+        out.push_back(static_cast<E>(i));
+    }
+    return out;
+}
+
+/// Each of ``values`` named, and read back from its name; no two named alike.
+template <class E, class To, class From>
+void check_names(const std::vector<E>& values, To to, From from)
+{
+    std::vector<std::string> names;
+    for (const E e : values) {
+        const auto name = std::string(to(e));
+        INFO("enumerator " << static_cast<int>(e) << " named " << name);
+        CHECK(from(name) == e);
+        CHECK(std::find(names.begin(), names.end(), name) == names.end());
+        names.push_back(name);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]")
+{
+    namespace th = seventhslide::theme;
+    check_names(every(ElementContext::Titles), [](ElementContext e) { return th::to_string(e); },
+                [](const std::string& s) { return th::element_context_from_string(s); });
+    check_names(every(ElementBinding::WebArea), [](ElementBinding e) { return th::to_string(e); },
+                [](const std::string& s) { return th::element_binding_from_string(s); });
+    check_names(every(SlideRule::ExceptLast), [](SlideRule e) { return th::to_string(e); },
+                [](const std::string& s) { return th::slide_rule_from_string(s); });
+    check_names(every(ShowWhen::SongCopyrightOn), [](ShowWhen e) { return th::to_string(e); },
+                [](const std::string& s) { return th::show_when_from_string(s); });
+    check_names(every(th::ChordShapes::Capo), [](th::ChordShapes e) { return th::to_string(e); },
+                [](const std::string& s) { return th::chord_shapes_from_string(s); });
+    check_names(every(th::ThemeKind::Bg), [](th::ThemeKind e) { return th::to_string(e); },
+                [](const std::string& s) { return th::parse_theme_kind(s).value_or(th::ThemeKind::Song); });
+    // An unknown name reads as the default.
+    CHECK(th::element_context_from_string("nope") == ElementContext::Song);
+    CHECK(th::element_binding_from_string("nope") == ElementBinding::Static);
+    CHECK(th::slide_rule_from_string("nope") == SlideRule::All);
+    CHECK(th::show_when_from_string("nope") == ShowWhen::Always);
+    CHECK(th::chord_shapes_from_string("nope") == th::ChordShapes::Sounding);
+    CHECK_FALSE(th::parse_theme_kind("nope").has_value());
 }

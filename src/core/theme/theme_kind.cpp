@@ -1,6 +1,9 @@
 #include "seventhslide/theme/theme_kind.hpp"
 
 #include "seventhslide/model/theme_keys.hpp"
+#include "seventhslide/util/enum_names.hpp"
+
+#include <iterator>
 
 namespace seventhslide::theme {
 namespace {
@@ -14,31 +17,24 @@ constexpr ElementContext k_media_contexts[] = {
     ElementContext::Live,
 };
 
+constexpr util::Named<ThemeKind> k_kind_names[] = {
+    {ThemeKind::Song, "song"},
+    {ThemeKind::Bible, "bible"},
+    {ThemeKind::Media, "media"},
+    {ThemeKind::Bg, "bg"},
+};
+static_assert(std::size(k_kind_names) == std::size(k_theme_kinds));
+
 }  // namespace
 
 std::string_view to_string(ThemeKind kind) noexcept
 {
-    switch (kind) {
-    case ThemeKind::Song:
-        return "song";
-    case ThemeKind::Bible:
-        return "bible";
-    case ThemeKind::Media:
-        return "media";
-    case ThemeKind::Bg:
-        return "bg";
-    }
-    return {};
+    return util::name_of(k_kind_names, kind);
 }
 
 std::optional<ThemeKind> parse_theme_kind(std::string_view raw) noexcept
 {
-    for (const auto kind : k_theme_kinds) {
-        if (raw == to_string(kind)) {
-            return kind;
-        }
-    }
-    return std::nullopt;
+    return util::find_value(k_kind_names, raw);
 }
 
 std::span<const ElementContext> contexts_of(ThemeKind kind) noexcept
