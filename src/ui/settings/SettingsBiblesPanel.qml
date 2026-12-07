@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // Bibles page of Settings: one dark well holding a table of the translations,
@@ -135,22 +134,9 @@ Item {
                     }
                 }
 
-                ListView {
+                WellList {
                     id: bibleList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    // The bar a gap in from the well's edge, as the Library's is.
-                    Layout.rightMargin: Style.scrollGap
-                    // Inset and apart, as the Libraries & Profiles wells' rows are.
-                    topMargin: 6
-                    bottomMargin: 6
-                    leftMargin: 6
-                    rightMargin: Style.scrollGutter(bibleList)
-                    spacing: 3
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     model: panel.dialog.bibleRows
-                    ScrollBar.vertical: AppScrollBar {}
 
                     delegate: BibleTableRow {
                         id: bibleRow

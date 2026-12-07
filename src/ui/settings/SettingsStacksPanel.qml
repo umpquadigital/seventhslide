@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // Stacks page of Settings, laid out as Bibles is: a dark well holding a table
@@ -23,7 +22,7 @@ Item {
     property string editingId: ""
     /// The columns but Order and Name, header and rows alike, padding and all.
     readonly property int receivesW: 175
-    /// The icon picker with a little room either side, as Outputs' icons.
+    /// The icon picker, a button and its caret, with a little room either side.
     readonly property int iconW: 58
     readonly property int previewW: 72
     readonly property int loopW: 72
@@ -146,21 +145,9 @@ Item {
                     }
                 }
 
-                ListView {
+                WellList {
                     id: stackList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    // The bar a gap in from the well's edge, as the Library's is.
-                    Layout.rightMargin: Style.scrollGap
-                    topMargin: 6
-                    bottomMargin: 6
-                    leftMargin: 6
-                    rightMargin: Style.scrollGutter(stackList)
-                    spacing: 3
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     model: panel.dialog.stackRows
-                    ScrollBar.vertical: AppScrollBar {}
 
                     delegate: TableRow {
                         id: stack

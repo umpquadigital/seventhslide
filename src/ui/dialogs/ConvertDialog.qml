@@ -576,49 +576,43 @@ AppDialog {
         }
         // The exact size: one side typed in, the other following the
         // picture's shape. Several files keep their own shapes: height only.
-        GroupRow {
+        SettingRow {
             visible: !root.makesAudio && root.customSize && !root.keepsPicture
-            FormRow {
-                Layout.fillWidth: true
-                label: root.single ? qsTr("Width & Height") : qsTr("Height")
-                RowLayout {
-                    spacing: 6
-                    DialogField {
-                        visible: root.single
-                        implicitWidth: 64
-                        text: String(root.customWidth)
-                        onEdited: v => root.setCustomWidth(parseInt(v, 10))
-                    }
-                    Text {
-                        visible: root.single
-                        text: "×"
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontBody
-                    }
-                    DialogField {
-                        implicitWidth: 64
-                        text: String(root.customHeight)
-                        onEdited: v => root.setCustomHeight(parseInt(v, 10))
-                    }
-                    Text {
-                        text: qsTr("px")
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontSmall
-                    }
+            label: root.single ? qsTr("Width & Height") : qsTr("Height")
+            RowLayout {
+                spacing: 6
+                DialogField {
+                    visible: root.single
+                    implicitWidth: 64
+                    text: String(root.customWidth)
+                    onEdited: v => root.setCustomWidth(parseInt(v, 10))
+                }
+                Text {
+                    visible: root.single
+                    text: "×"
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontBody
+                }
+                DialogField {
+                    implicitWidth: 64
+                    text: String(root.customHeight)
+                    onEdited: v => root.setCustomHeight(parseInt(v, 10))
+                }
+                Text {
+                    text: qsTr("px")
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontSmall
                 }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Format")
-                hint: root.automaticNote
-                OptionField {
-                    enabled: !root.refusal.length
-                    options: root.formatOptions()
-                    value: root.format
-                    onPicked: v => root.setFormat(v)
-                }
+        SettingRow {
+            label: qsTr("Format")
+            hint: root.automaticNote
+            OptionField {
+                enabled: !root.refusal.length
+                options: root.formatOptions()
+                value: root.format
+                onPicked: v => root.setFormat(v)
             }
         }
         SettingRow {
@@ -727,28 +721,25 @@ AppDialog {
         Layout.topMargin: 4
 
         // One file's new name; several are each named for what changed.
-        GroupRow {
+        SettingRow {
             visible: root.single
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                hint: root.sizeText.length ? qsTr("About %1").arg(root.sizeText) : ""
-                RowLayout {
-                    spacing: 4
-                    DialogField {
-                        implicitWidth: Style.fieldLongW - 40
-                        text: root.shownName
-                        onEdited: function (v) {
-                            root.name = v
-                            root.nameEdited = true
-                        }
+            label: qsTr("Name")
+            hint: root.sizeText.length ? qsTr("About %1").arg(root.sizeText) : ""
+            RowLayout {
+                spacing: 4
+                DialogField {
+                    implicitWidth: Style.fieldLongW - 40
+                    text: root.shownName
+                    onEdited: function (v) {
+                        root.name = v
+                        root.nameEdited = true
                     }
-                    Text {
-                        Layout.preferredWidth: 36
-                        text: root.extension
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontBody
-                    }
+                }
+                Text {
+                    Layout.preferredWidth: 36
+                    text: root.extension
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontBody
                 }
             }
         }

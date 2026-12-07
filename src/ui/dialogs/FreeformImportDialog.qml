@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import SeventhSlide
@@ -243,21 +242,10 @@ AppDialog {
             Layout.fillHeight: true
             showHeader: false
 
-            ListView {
+            WellList {
                 id: itemList
                 objectName: "freeformImportItems"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.rightMargin: Style.scrollGap
-                topMargin: 6
-                bottomMargin: 6
-                leftMargin: 6
-                rightMargin: Style.scrollGutter(itemList)
-                spacing: 3
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
                 model: root.items
-                ScrollBar.vertical: AppScrollBar {}
 
                 delegate: PickRow {
                     id: itemRow

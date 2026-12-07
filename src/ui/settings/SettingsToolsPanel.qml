@@ -71,35 +71,29 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Version")
-                hint: panel.updates.checks
-                      ? ""
-                      : qsTr("This copy of SeventhSlide gets its updates from wherever it was "
-                             + "installed from.")
-                Text {
-                    text: panel.updates.version
-                    color: Style.textStrong
-                    font.pixelSize: Style.fontBody
-                }
+        SettingRow {
+            label: qsTr("Version")
+            hint: panel.updates.checks
+                  ? ""
+                  : qsTr("This copy of SeventhSlide gets its updates from wherever it was "
+                         + "installed from.")
+            Text {
+                text: panel.updates.version
+                color: Style.textStrong
+                font.pixelSize: Style.fontBody
             }
         }
-        GroupRow {
+        SettingRow {
             visible: panel.updates.checks
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Check for updates")
-                hint: panel.updateState
-                hintInk: panel.updates.failed && !panel.updates.busy ? Style.textWarning
-                                                                     : Style.textHint
-                AppButton {
-                    size: "control"
-                    label: qsTr("Check Now")
-                    enabled: !panel.updates.busy
-                    onClicked: panel.updates.checkNow()
-                }
+            label: qsTr("Check for updates")
+            hint: panel.updateState
+            hintInk: panel.updates.failed && !panel.updates.busy ? Style.textWarning
+                                                                 : Style.textHint
+            AppButton {
+                size: "control"
+                label: qsTr("Check Now")
+                enabled: !panel.updates.busy
+                onClicked: panel.updates.checkNow()
             }
         }
         SettingRow {
@@ -305,35 +299,32 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Dedicated binary")
-                // A check's progress alone; else whether it is installed, then
-                // the last outcome on a line of its own.
-                hint: panel.ytdlp.busy ? panel.ytdlp.status
-                    : panel.ytdlp.status.length ? panel.ytdlpState + "\n" + panel.ytdlp.status
-                    : panel.ytdlpState
-                hintInk: panel.ytdlp.failed && !panel.ytdlp.busy ? Style.textWarning
-                                                                 : Style.textHint
-                Row {
-                    spacing: 6
-                    // Not while a version is read: Windows will not delete a
-                    // program that is running.
-                    AppButton {
-                        visible: panel.ytdlp.installed
-                        size: "control"
-                        label: qsTr("Uninstall")
-                        enabled: !panel.ytdlp.busy && !panel.tools.probing
-                        // Its refusal, if any, shows in the hint (status).
-                        onClicked: panel.ytdlp.uninstall()
-                    }
-                    AppButton {
-                        size: "control"
-                        label: panel.ytdlp.installed ? qsTr("Check for Updates") : qsTr("Install")
-                        enabled: !panel.ytdlp.busy
-                        onClicked: panel.ytdlp.update()
-                    }
+        SettingRow {
+            label: qsTr("Dedicated binary")
+            // A check's progress alone; else whether it is installed, then
+            // the last outcome on a line of its own.
+            hint: panel.ytdlp.busy ? panel.ytdlp.status
+                : panel.ytdlp.status.length ? panel.ytdlpState + "\n" + panel.ytdlp.status
+                : panel.ytdlpState
+            hintInk: panel.ytdlp.failed && !panel.ytdlp.busy ? Style.textWarning
+                                                             : Style.textHint
+            Row {
+                spacing: 6
+                // Not while a version is read: Windows will not delete a
+                // program that is running.
+                AppButton {
+                    visible: panel.ytdlp.installed
+                    size: "control"
+                    label: qsTr("Uninstall")
+                    enabled: !panel.ytdlp.busy && !panel.tools.probing
+                    // Its refusal, if any, shows in the hint (status).
+                    onClicked: panel.ytdlp.uninstall()
+                }
+                AppButton {
+                    size: "control"
+                    label: panel.ytdlp.installed ? qsTr("Check for Updates") : qsTr("Install")
+                    enabled: !panel.ytdlp.busy
+                    onClicked: panel.ytdlp.update()
                 }
             }
         }

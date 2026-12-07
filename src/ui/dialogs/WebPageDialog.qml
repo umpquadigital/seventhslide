@@ -99,31 +99,25 @@ AppDialog {
     GroupList {
         Layout.fillWidth: true
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Address")
-                DialogField {
-                    objectName: "webPageUrl"
-                    implicitWidth: Style.fieldLongW
-                    text: root.url
-                    placeholder: qsTr("https://")
-                    onEdited: v => root.url = v
-                    onSubmitted: root.submit()
-                }
+        SettingRow {
+            label: qsTr("Address")
+            DialogField {
+                objectName: "webPageUrl"
+                implicitWidth: Style.fieldLongW
+                text: root.url
+                placeholder: qsTr("https://")
+                onEdited: v => root.url = v
+                onSubmitted: root.submit()
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                DialogField {
-                    objectName: "webPageName"
-                    implicitWidth: Style.fieldLongW
-                    text: root.name
-                    onEdited: v => root.name = v
-                    onSubmitted: root.submit()
-                }
+        SettingRow {
+            label: qsTr("Name")
+            DialogField {
+                objectName: "webPageName"
+                implicitWidth: Style.fieldLongW
+                text: root.name
+                onEdited: v => root.name = v
+                onSubmitted: root.submit()
             }
         }
         SettingRow {
@@ -143,34 +137,31 @@ AppDialog {
                 }
             }
         }
-        GroupRow {
+        SettingRow {
             visible: root.customSize
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Width & Height")
-                hint: root.sizeOk ? "" : qsTr("Each from %1 to %2.").arg(root.minSide).arg(root.maxSide)
-                RowLayout {
-                    spacing: 6
-                    DialogField {
-                        implicitWidth: 64
-                        text: String(root.pageWidth)
-                        onEdited: v => root.pageWidth = parseInt(v, 10) || 0
-                    }
-                    Text {
-                        text: "×"
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontBody
-                    }
-                    DialogField {
-                        implicitWidth: 64
-                        text: String(root.pageHeight)
-                        onEdited: v => root.pageHeight = parseInt(v, 10) || 0
-                    }
-                    Text {
-                        text: qsTr("px")
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontSmall
-                    }
+            label: qsTr("Width & Height")
+            hint: root.sizeOk ? "" : qsTr("Each from %1 to %2.").arg(root.minSide).arg(root.maxSide)
+            RowLayout {
+                spacing: 6
+                DialogField {
+                    implicitWidth: 64
+                    text: String(root.pageWidth)
+                    onEdited: v => root.pageWidth = parseInt(v, 10) || 0
+                }
+                Text {
+                    text: "×"
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontBody
+                }
+                DialogField {
+                    implicitWidth: 64
+                    text: String(root.pageHeight)
+                    onEdited: v => root.pageHeight = parseInt(v, 10) || 0
+                }
+                Text {
+                    text: qsTr("px")
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontSmall
                 }
             }
         }

@@ -973,6 +973,10 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
 `GroupList` / `GroupRow`, `FormRow`, `ListWell`, `AppMenu`, `DropdownField`,
 ...).
 
+- A grouped row that is a label and its control is a `SettingRow`, never a
+  `GroupRow` holding a `FormRow` (`tools/setting_rows.py`, which CI runs). A
+  list in a well is a `WellList`. The row a list's up and down arrows move is
+  `Reorder.shownIndex`'s: the one picked, or the first.
 - A menu keeps track of whether it is open. `AppMenu` closes on Escape and
   when the item it hangs from is hidden. A state keeps no menu's open flag,
   and does not keep what a menu is open for or hangs from either

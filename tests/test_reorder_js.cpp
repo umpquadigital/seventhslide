@@ -59,7 +59,15 @@ QtObject {
             // a b c d, d moved to 1: a d b c.
             followsLeft: Reorder.indexAfterMove(3, 3, 1),
             betweenLeft: Reorder.indexAfterMove(1, 3, 1),
-            beforeLeft: Reorder.indexAfterMove(0, 3, 1)
+            beforeLeft: Reorder.indexAfterMove(0, 3, 1),
+            shownPicked: Reorder.shownIndex(["a", "b", "c"], "b"),
+            shownNonePicked: Reorder.shownIndex(["a", "b", "c"], ""),
+            shownGone: Reorder.shownIndex(["a", "b", "c"], "x"),
+            shownEmpty: Reorder.shownIndex([], ""),
+            stepUpFirst: Reorder.canStep(0, 3, -1),
+            stepDownFirst: Reorder.canStep(0, 3, 1),
+            stepDownLast: Reorder.canStep(2, 3, 1),
+            stepNone: Reorder.canStep(-1, 0, 1)
         }
     }
 }
@@ -86,6 +94,15 @@ QtObject {
     CHECK(num("followsLeft") == 1);
     CHECK(num("betweenLeft") == 2);
     CHECK(num("beforeLeft") == 0);
+    // The row the arrows act on: the picked one, else the first.
+    CHECK(num("shownPicked") == 1);
+    CHECK(num("shownNonePicked") == 0);
+    CHECK(num("shownGone") == 0);
+    CHECK(num("shownEmpty") == -1);
+    CHECK_FALSE(r.value(QStringLiteral("stepUpFirst")).toBool());
+    CHECK(r.value(QStringLiteral("stepDownFirst")).toBool());
+    CHECK_FALSE(r.value(QStringLiteral("stepDownLast")).toBool());
+    CHECK_FALSE(r.value(QStringLiteral("stepNone")).toBool());
 }
 
 TEST_CASE("Reorder.js: the slot under the pointer in a spaced list", "[ui][reorder]")

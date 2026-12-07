@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // Outputs page of Settings, laid out as Bibles is: a dark well holding a table
@@ -127,21 +126,9 @@ Item {
                     }
                 }
 
-                ListView {
+                WellList {
                     id: outputList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    // The bar a gap in from the well's edge, as the Library's is.
-                    Layout.rightMargin: Style.scrollGap
-                    topMargin: 6
-                    bottomMargin: 6
-                    leftMargin: 6
-                    rightMargin: Style.scrollGutter(outputList)
-                    spacing: 3
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     model: panel.dialog.outputs
-                    ScrollBar.vertical: AppScrollBar {}
 
                     delegate: TableRow {
                         id: output

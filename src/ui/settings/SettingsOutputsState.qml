@@ -18,7 +18,7 @@ QtObject {
     /// while none is.
     property string selectedId: ""
     readonly property var ids: state.outputs ? state.outputs.ids : []
-    readonly property int shownIndex: state.ids.length ? Math.max(0, state.ids.indexOf(state.selectedId)) : -1
+    readonly property int shownIndex: Reorder.shownIndex(state.ids, state.selectedId)
     readonly property string shownId: state.shownIndex >= 0 ? state.ids[state.shownIndex] : ""
     readonly property string shownName: state.shownIndex >= 0 ? state.outputs.names[state.shownIndex] : ""
 
@@ -76,8 +76,7 @@ QtObject {
 
     /// Whether the output picked can move ``step`` rows (-1 up, 1 down).
     function canMoveShown(step) {
-        const to = state.shownIndex + step
-        return state.shownIndex >= 0 && to >= 0 && to < state.ids.length
+        return Reorder.canStep(state.shownIndex, state.ids.length, step)
     }
 
     /// Move the output picked ``step`` rows (-1 up, 1 down).

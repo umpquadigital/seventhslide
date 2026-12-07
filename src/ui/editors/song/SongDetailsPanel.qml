@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // Details page of the song editor (library songs only): two tables in dark
@@ -279,20 +278,9 @@ ScrollPage {
                 }
             }
 
-            ListView {
+            WellList {
                 id: authorList
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                // The bar a gap in from the well's edge, as the Library's is.
-                Layout.rightMargin: Style.scrollGap
                 // Inset and apart, as the settings tables' rows are.
-                topMargin: 6
-                bottomMargin: 6
-                leftMargin: 6
-                rightMargin: Style.scrollGutter(authorList)
-                spacing: 3
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
                 // The page scrolls past a table that fits.
                 interactive: contentHeight > height
                 // No current item of the view's own: it would build a second
@@ -300,7 +288,6 @@ ScrollPage {
                 // keyboard from the first.
                 currentIndex: -1
                 model: panel.dialog.authorModel
-                ScrollBar.vertical: AppScrollBar {}
 
                 delegate: TableRow {
                     id: author
@@ -383,151 +370,133 @@ ScrollPage {
         // The key the chords are written in. Text that names no key is
         // kept, with a word on what that means; a blank one offers the key
         // the chords suggest.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Key")
-                hint: panel.keyHint
-                hintInk: panel.dialog.keyView.readable || !panel.dialog.keyText.trim().length
-                         ? Style.textHint : Style.textWarning
-                Row {
-                    spacing: 6
-                    AppButton {
-                        objectName: "useSuggestedKey"
-                        size: "control"
-                        visible: panel.dialog.keyView.suggested.length > 0
-                        label: qsTr("Use %1").arg(panel.dialog.keyView.suggestedLabel)
-                        onClicked: panel.dialog.useSuggestedKey()
-                    }
-                    DialogField {
-                        implicitWidth: Style.fieldShortW
-                        escapeClearsFocus: true
-                        text: panel.dialog.keyText
-                        // None beside a suggestion, which it would read as.
-                        placeholder: panel.dialog.keyView.suggested.length ? "" : qsTr("G")
-                        onEdited: function (v) { panel.dialog.keyText = v }
-                    }
+        SettingRow {
+            label: qsTr("Key")
+            hint: panel.keyHint
+            hintInk: panel.dialog.keyView.readable || !panel.dialog.keyText.trim().length
+                     ? Style.textHint : Style.textWarning
+            Row {
+                spacing: 6
+                AppButton {
+                    objectName: "useSuggestedKey"
+                    size: "control"
+                    visible: panel.dialog.keyView.suggested.length > 0
+                    label: qsTr("Use %1").arg(panel.dialog.keyView.suggestedLabel)
+                    onClicked: panel.dialog.useSuggestedKey()
+                }
+                DialogField {
+                    implicitWidth: Style.fieldShortW
+                    escapeClearsFocus: true
+                    text: panel.dialog.keyText
+                    // None beside a suggestion, which it would read as.
+                    placeholder: panel.dialog.keyView.suggested.length ? "" : qsTr("G")
+                    onEdited: function (v) { panel.dialog.keyText = v }
                 }
             }
         }
         // The key it is played in, a semitone a step from how the chords
         // are written; the chords in the lyrics stay as written.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Play in")
-                hint: panel.dialog.playHint
-                Row {
-                    spacing: 6
-                    AppButton {
-                        objectName: "playReset"
-                        size: "control"
-                        visible: panel.dialog.keyView.moved
-                        label: qsTr("As written")
-                        onClicked: panel.dialog.resetTranspose()
-                    }
-                    AppButton {
-                        objectName: "playDown"
-                        hint: qsTr("Key down")
-                        size: "control"
-                        iconSource: Icons.url("down", ink)
-                        onClicked: panel.dialog.stepTranspose(-1)
-                    }
-                    Text {
-                        objectName: "playKey"
-                        // Room for the widest key, "F♯m", or a move, "+11".
-                        width: 44
-                        height: Style.controlH
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: panel.dialog.keyView.playing.length
-                              ? panel.dialog.keyView.playing
-                              : panel.dialog.offsetText(panel.dialog.keyView.offset)
-                        color: Style.textBright
-                        font.pixelSize: Style.fontBody
-                        font.bold: true
-                        elide: Text.ElideRight
-                    }
-                    AppButton {
-                        objectName: "playUp"
-                        hint: qsTr("Key up")
-                        size: "control"
-                        iconSource: Icons.url("up", ink)
-                        onClicked: panel.dialog.stepTranspose(1)
-                    }
+        SettingRow {
+            label: qsTr("Play in")
+            hint: panel.dialog.playHint
+            Row {
+                spacing: 6
+                AppButton {
+                    objectName: "playReset"
+                    size: "control"
+                    visible: panel.dialog.keyView.moved
+                    label: qsTr("As written")
+                    onClicked: panel.dialog.resetTranspose()
+                }
+                AppButton {
+                    objectName: "playDown"
+                    hint: qsTr("Key down")
+                    size: "control"
+                    iconSource: Icons.url("down", ink)
+                    onClicked: panel.dialog.stepTranspose(-1)
+                }
+                Text {
+                    objectName: "playKey"
+                    // Room for the widest key, "F♯m", or a move, "+11".
+                    width: 44
+                    height: Style.controlH
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: panel.dialog.keyView.playing.length
+                          ? panel.dialog.keyView.playing
+                          : panel.dialog.offsetText(panel.dialog.keyView.offset)
+                    color: Style.textBright
+                    font.pixelSize: Style.fontBody
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                AppButton {
+                    objectName: "playUp"
+                    hint: qsTr("Key up")
+                    size: "control"
+                    iconSource: Icons.url("up", ink)
+                    onClicked: panel.dialog.stepTranspose(1)
                 }
             }
         }
         // Only for a key with two names, such as F♯ and G♭.
-        GroupRow {
+        SettingRow {
             visible: panel.dialog.keyView.spellings.length > 0
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name the key")
-                SegmentedControl {
-                    objectName: "playSpelling"
-                    // As wide as the Key field over it, the names sharing it.
-                    width: Style.fieldShortW
-                    stretch: true
-                    options: panel.dialog.keyView.spellings.map(choice => choice.label)
-                    current: Math.max(0, panel.dialog.keyView.spellings.findIndex(
-                                          choice => choice.label === panel.dialog.keyView.playing))
-                    onChosen: function (index) {
-                        panel.dialog.playSpelling = panel.dialog.keyView.spellings[index].value
-                    }
+            label: qsTr("Name the key")
+            SegmentedControl {
+                objectName: "playSpelling"
+                // As wide as the Key field over it, the names sharing it.
+                width: Style.fieldShortW
+                stretch: true
+                options: panel.dialog.keyView.spellings.map(choice => choice.label)
+                current: Math.max(0, panel.dialog.keyView.spellings.findIndex(
+                                      choice => choice.label === panel.dialog.keyView.playing))
+                onChosen: function (index) {
+                    panel.dialog.playSpelling = panel.dialog.keyView.spellings[index].value
                 }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Capo")
-                hint: panel.dialog.capoHint
-                NumberField {
-                    objectName: "capoField"
-                    compact: true
-                    height: Style.controlH
-                    fieldWidth: Style.fieldShortW
-                    minValue: 0
-                    maxValue: SongKeys.maxCapo
-                    live: true
-                    tabFocus: true
-                    value: panel.dialog.capoFret
-                    onCommit: function (n) { panel.dialog.capoFret = n }
-                }
+        SettingRow {
+            label: qsTr("Capo")
+            hint: panel.dialog.capoHint
+            NumberField {
+                objectName: "capoField"
+                compact: true
+                height: Style.controlH
+                fieldWidth: Style.fieldShortW
+                minValue: 0
+                maxValue: SongKeys.maxCapo
+                live: true
+                tabFocus: true
+                value: panel.dialog.capoFret
+                onCommit: function (n) { panel.dialog.capoFret = n }
             }
         }
         // Replaces the chords as written with the chords as played, so the
         // song is no longer moved; once saved, the written ones are gone.
         // Asked first.
-        GroupRow {
+        SettingRow {
             visible: panel.dialog.keyView.moved
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Replace base chords")
-                hint: panel.dialog.keyView.readable
-                      ? qsTr("Overwrite the chords as written with those played in %1")
-                            .arg(panel.dialog.keyView.playing)
-                      : qsTr("Overwrite the chords as written with those played")
-                AppButton {
-                    objectName: "rewriteChords"
-                    size: "control"
-                    label: qsTr("Rewrite…")
-                    onClicked: panel.dialog.askChordRewrite()
-                }
+            label: qsTr("Replace base chords")
+            hint: panel.dialog.keyView.readable
+                  ? qsTr("Overwrite the chords as written with those played in %1")
+                        .arg(panel.dialog.keyView.playing)
+                  : qsTr("Overwrite the chords as written with those played")
+            AppButton {
+                objectName: "rewriteChords"
+                size: "control"
+                label: qsTr("Rewrite…")
+                onClicked: panel.dialog.askChordRewrite()
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Meter")
-                DialogField {
-                    implicitWidth: Style.fieldMediumW
-                    escapeClearsFocus: true
-                    text: panel.dialog.meterText
-                    placeholder: qsTr("8.7.8.7 D")
-                    onEdited: function (v) { panel.dialog.meterText = v }
-                }
+        SettingRow {
+            label: qsTr("Meter")
+            DialogField {
+                implicitWidth: Style.fieldMediumW
+                escapeClearsFocus: true
+                text: panel.dialog.meterText
+                placeholder: qsTr("8.7.8.7 D")
+                onEdited: function (v) { panel.dialog.meterText = v }
             }
         }
     }
@@ -585,23 +554,12 @@ ScrollPage {
                 }
             }
 
-            ListView {
+            WellList {
                 id: songbookList
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.rightMargin: Style.scrollGap
-                topMargin: 6
-                bottomMargin: 6
-                leftMargin: 6
-                rightMargin: Style.scrollGutter(songbookList)
-                spacing: 3
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
                 interactive: contentHeight > height
                 // As the authors' list: a new row is built once.
                 currentIndex: -1
                 model: panel.dialog.songbookModel
-                ScrollBar.vertical: AppScrollBar {}
 
                 delegate: TableRow {
                     id: book
@@ -682,40 +640,31 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Copyright")
-                DialogField {
-                    implicitWidth: Style.fieldLongW
-                    escapeClearsFocus: true
-                    text: panel.dialog.copyrightText
-                    placeholder: qsTr("Public domain")
-                    onEdited: function (v) { panel.dialog.copyrightText = v }
-                }
+        SettingRow {
+            label: qsTr("Copyright")
+            DialogField {
+                implicitWidth: Style.fieldLongW
+                escapeClearsFocus: true
+                text: panel.dialog.copyrightText
+                placeholder: qsTr("Public domain")
+                onEdited: function (v) { panel.dialog.copyrightText = v }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("CCLI song number")
-                DialogField {
-                    implicitWidth: Style.fieldShortW
-                    escapeClearsFocus: true
-                    text: panel.dialog.ccliSongNumber
-                    placeholder: qsTr("7201044")
-                    onEdited: function (v) { panel.dialog.ccliSongNumber = v }
-                }
+        SettingRow {
+            label: qsTr("CCLI song number")
+            DialogField {
+                implicitWidth: Style.fieldShortW
+                escapeClearsFocus: true
+                text: panel.dialog.ccliSongNumber
+                placeholder: qsTr("7201044")
+                onEdited: function (v) { panel.dialog.ccliSongNumber = v }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Show on screen via token")
-                ToggleSwitch {
-                    checked: panel.dialog.showCopyright
-                    onToggled: panel.dialog.showCopyright = !panel.dialog.showCopyright
-                }
+        SettingRow {
+            label: qsTr("Show on screen via token")
+            ToggleSwitch {
+                checked: panel.dialog.showCopyright
+                onToggled: panel.dialog.showCopyright = !panel.dialog.showCopyright
             }
         }
     }

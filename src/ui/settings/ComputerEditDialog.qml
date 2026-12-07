@@ -237,40 +237,34 @@ FocusScope {
                 visible: !card.invite
                 width: page.columnWidth
 
-                GroupRow {
-                    FormRow {
-                        Layout.fillWidth: true
-                        label: qsTr("Role")
-                        // A signage machine is one for good, and no other
-                        // computer becomes one.
-                        SegmentedControl {
-                            visible: card.row.role !== "signage"
-                            enabled: card.canAdmin
-                            opacity: enabled ? 1 : Style.offOpacity
-                            options: [qsTr("Editor"), qsTr("Viewer")]
-                            current: card.role === "viewer" ? 1 : 0
-                            onChosen: function (index) { card.role = index === 1 ? "viewer" : "editor" }
-                        }
-                        Text {
-                            visible: card.row.role === "signage"
-                            text: qsTr("Signage machine")
-                            color: Style.textSoft
-                            font.pixelSize: Style.fontBody
-                        }
+                SettingRow {
+                    label: qsTr("Role")
+                    // A signage machine is one for good, and no other
+                    // computer becomes one.
+                    SegmentedControl {
+                        visible: card.row.role !== "signage"
+                        enabled: card.canAdmin
+                        opacity: enabled ? 1 : Style.offOpacity
+                        options: [qsTr("Editor"), qsTr("Viewer")]
+                        current: card.role === "viewer" ? 1 : 0
+                        onChosen: function (index) { card.role = index === 1 ? "viewer" : "editor" }
+                    }
+                    Text {
+                        visible: card.row.role === "signage"
+                        text: qsTr("Signage machine")
+                        color: Style.textSoft
+                        font.pixelSize: Style.fontBody
                     }
                 }
                 // An editor always holds it.
-                GroupRow {
+                SettingRow {
                     visible: card.role === "viewer"
-                    FormRow {
-                        Layout.fillWidth: true
-                        label: qsTr("Holds the admin key")
-                        ToggleSwitch {
-                            enabled: card.canAdmin
-                            opacity: enabled ? 1 : Style.offOpacity
-                            checked: card.holds
-                            onToggled: card.holds = !card.holds
-                        }
+                    label: qsTr("Holds the admin key")
+                    ToggleSwitch {
+                        enabled: card.canAdmin
+                        opacity: enabled ? 1 : Style.offOpacity
+                        checked: card.holds
+                        onToggled: card.holds = !card.holds
                     }
                 }
             }

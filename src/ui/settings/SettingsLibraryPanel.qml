@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // Libraries & Profiles page of Settings: one well split into a column of
@@ -227,22 +226,10 @@ Item {
 
         titleInk: column.focused ? Style.textSoft : Style.textCaption
 
-        ListView {
+        WellList {
             id: list
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            // The bar a gap in from the well's edge, as the Library's is.
-            Layout.rightMargin: Style.scrollGap
-            topMargin: 6
-            bottomMargin: 6
-            leftMargin: 6
-            rightMargin: Style.scrollGutter(list)
-            spacing: 3
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
             model: column.model
             delegate: column.delegate
-            ScrollBar.vertical: AppScrollBar {}
 
             Text {
                 visible: list.count === 0 && column.emptyText.length > 0

@@ -27,14 +27,11 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Enabled")
-                ToggleSwitch {
-                    checked: panel.dialog.remoteOn
-                    onToggled: panel.dialog.remoteOn = !panel.dialog.remoteOn
-                }
+        SettingRow {
+            label: qsTr("Enabled")
+            ToggleSwitch {
+                checked: panel.dialog.remoteOn
+                onToggled: panel.dialog.remoteOn = !panel.dialog.remoteOn
             }
         }
 
@@ -71,83 +68,80 @@ ScrollPage {
             }
         }
 
-        GroupRow {
+        SettingRow {
             visible: panel.running
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Address")
-                Row {
-                    spacing: 6
-                    // The address, or a choice of them on a computer on more
-                    // than one network.
-                    Rectangle {
-                        id: addressField
-                        readonly property bool several: panel.dialog.addresses.length > 1
-                        width: Style.fieldLongW
-                        height: Style.controlH
-                        radius: Style.radiusSmall
-                        color: Style.fieldFace
-                        border.color: addressMenu.visible ? Style.focusEdge
-                                    : (addressArea.containsMouse && addressField.several
-                                       ? Style.controlEdgeHover : Style.controlEdge)
-                        Text {
-                            anchors.left: parent.left
-                            anchors.right: addressCaret.visible ? addressCaret.left : parent.right
-                            anchors.leftMargin: 9
-                            anchors.rightMargin: 9
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: panel.dialog.address
-                            color: Style.linkInk
-                            font.pixelSize: Style.fontBody
-                            font.family: Platform.monoFamily
-                            elide: Text.ElideRight
-                        }
-                        Image {
-                            id: addressCaret
-                            visible: addressField.several
-                            anchors.right: parent.right
-                            anchors.rightMargin: 9
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 10
-                            height: 10
-                            rotation: addressMenu.visible ? 180 : 0
-                            source: Icons.url("chevronDown", Style.chevronInk, 2.5)
-                            sourceSize: Qt.size(10, 10)
-                        }
-                        MouseArea {
-                            id: addressArea
-                            anchors.fill: parent
-                            enabled: addressField.several
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: addressMenu.visible ? addressMenu.close() : addressMenu.openAt()
-                        }
-                        AppMenu {
-                            id: addressMenu
-                            anchorItem: addressField
-                            minWidth: addressField.width
-                            Repeater {
-                                model: panel.dialog.addresses
-                                delegate: MenuItemRow {
-                                    required property string modelData
-                                    required property int index
-                                    checkable: true
-                                    checked: modelData === panel.dialog.address
-                                    label: modelData
-                                    onTriggered: {
-                                        panel.dialog.addressIndex = index
-                                        addressMenu.close()
-                                    }
+            label: qsTr("Address")
+            Row {
+                spacing: 6
+                // The address, or a choice of them on a computer on more
+                // than one network.
+                Rectangle {
+                    id: addressField
+                    readonly property bool several: panel.dialog.addresses.length > 1
+                    width: Style.fieldLongW
+                    height: Style.controlH
+                    radius: Style.radiusSmall
+                    color: Style.fieldFace
+                    border.color: addressMenu.visible ? Style.focusEdge
+                                : (addressArea.containsMouse && addressField.several
+                                   ? Style.controlEdgeHover : Style.controlEdge)
+                    Text {
+                        anchors.left: parent.left
+                        anchors.right: addressCaret.visible ? addressCaret.left : parent.right
+                        anchors.leftMargin: 9
+                        anchors.rightMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: panel.dialog.address
+                        color: Style.linkInk
+                        font.pixelSize: Style.fontBody
+                        font.family: Platform.monoFamily
+                        elide: Text.ElideRight
+                    }
+                    Image {
+                        id: addressCaret
+                        visible: addressField.several
+                        anchors.right: parent.right
+                        anchors.rightMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 10
+                        height: 10
+                        rotation: addressMenu.visible ? 180 : 0
+                        source: Icons.url("chevronDown", Style.chevronInk, 2.5)
+                        sourceSize: Qt.size(10, 10)
+                    }
+                    MouseArea {
+                        id: addressArea
+                        anchors.fill: parent
+                        enabled: addressField.several
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: addressMenu.visible ? addressMenu.close() : addressMenu.openAt()
+                    }
+                    AppMenu {
+                        id: addressMenu
+                        anchorItem: addressField
+                        minWidth: addressField.width
+                        Repeater {
+                            model: panel.dialog.addresses
+                            delegate: MenuItemRow {
+                                required property string modelData
+                                required property int index
+                                checkable: true
+                                checked: modelData === panel.dialog.address
+                                label: modelData
+                                onTriggered: {
+                                    panel.dialog.addressIndex = index
+                                    addressMenu.close()
                                 }
                             }
                         }
                     }
-                    IconToolButton {
-                        hint: qsTr("Copy the address")
-                        size: "control"
-                        icon: "copy"
-                        onClicked: Clipboard.setText(panel.dialog.address)
-                    }
+                }
+                IconToolButton {
+                    hint: qsTr("Copy the address")
+                    size: "control"
+                    icon: "copy"
+                    onClicked: Clipboard.setText(panel.dialog.address)
                 }
             }
         }
@@ -196,30 +190,24 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("PIN")
-                hint: qsTr("Leave blank for none.")
-                DialogField {
-                    implicitWidth: Style.fieldShortW
-                    text: panel.dialog.remotePin
-                    password: true
-                    onEdited: function (v) { panel.dialog.remotePin = v }
-                }
+        SettingRow {
+            label: qsTr("PIN")
+            hint: qsTr("Leave blank for none.")
+            DialogField {
+                implicitWidth: Style.fieldShortW
+                text: panel.dialog.remotePin
+                password: true
+                onEdited: function (v) { panel.dialog.remotePin = v }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Port")
-                DialogField {
-                    implicitWidth: Style.fieldShortW
-                    text: String(panel.dialog.remotePort)
-                    onEdited: function (v) {
-                        // Out of range (or not a number) is the default, as saving makes it.
-                        panel.dialog.remotePort = panel.dialog.session.normalizeRemotePort(parseInt(v, 10) || 0)
-                    }
+        SettingRow {
+            label: qsTr("Port")
+            DialogField {
+                implicitWidth: Style.fieldShortW
+                text: String(panel.dialog.remotePort)
+                onEdited: function (v) {
+                    // Out of range (or not a number) is the default, as saving makes it.
+                    panel.dialog.remotePort = panel.dialog.session.normalizeRemotePort(parseInt(v, 10) || 0)
                 }
             }
         }

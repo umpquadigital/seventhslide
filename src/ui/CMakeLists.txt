@@ -195,6 +195,7 @@ qt_add_qml_module(seventhslide_ui
         controls/Avatar.qml
         controls/BadgeText.qml
         controls/ListWell.qml
+        controls/WellList.qml
         controls/ReleaseNotesWell.qml
         controls/MenuHeading.qml
         controls/MenuItemRow.qml

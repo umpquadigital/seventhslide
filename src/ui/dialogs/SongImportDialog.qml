@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import SeventhSlide
 
@@ -120,22 +119,10 @@ AppDialog {
             Layout.fillHeight: true
             showHeader: false
 
-            ListView {
+            WellList {
                 id: rowList
                 objectName: "songImportList"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                // The bar a gap in from the well's edge, as the Library's is.
-                Layout.rightMargin: Style.scrollGap
-                topMargin: 6
-                bottomMargin: 6
-                leftMargin: 6
-                rightMargin: Style.scrollGutter(rowList)
-                spacing: 3
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
                 model: root.rows
-                ScrollBar.vertical: AppScrollBar {}
 
                 delegate: PickRow {
                     id: songRow

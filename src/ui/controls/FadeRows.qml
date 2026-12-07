@@ -1,11 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // An audio fade set's lengths in a form: Fade in, Fade out and Overlap, a
-// GroupRow each with a FadeField, in the GroupList it is declared in (a
+// SettingRow each with a FadeField, in the GroupList it is declared in (a
 // Repeater, its rows go where it is). ``typed`` is the set as js/Fades.js
 // types it; ``edited(key, text)`` hands one back as typed.
 //
@@ -30,20 +29,17 @@ Repeater {
         { key: "fade_out_ms", label: qsTr("Fade out") },
         { key: "overlap_ms", label: qsTr("Overlap") }
     ]
-    delegate: GroupRow {
+    delegate: SettingRow {
         id: fadeRow
         required property var modelData
-        FormRow {
-            Layout.fillWidth: true
-            label: fadeRow.modelData.label
-            FadeField {
-                objectName: rows.namePrefix + fadeRow.modelData.key
-                ms: rows.typed[fadeRow.modelData.key]
-                placeholder: rows.placeholder
-                allowEmpty: rows.allowEmpty
-                onEdited: function (v) { rows.edited(fadeRow.modelData.key, v) }
-                onSubmitted: rows.submitted()
-            }
+        label: fadeRow.modelData.label
+        FadeField {
+            objectName: rows.namePrefix + fadeRow.modelData.key
+            ms: rows.typed[fadeRow.modelData.key]
+            placeholder: rows.placeholder
+            allowEmpty: rows.allowEmpty
+            onEdited: function (v) { rows.edited(fadeRow.modelData.key, v) }
+            onSubmitted: rows.submitted()
         }
     }
 }

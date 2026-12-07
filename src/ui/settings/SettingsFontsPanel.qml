@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // Fonts page of Settings: one well split into the families and the faces of the
@@ -126,22 +125,10 @@ Item {
                 Layout.fillHeight: true
                 title: qsTr("Families")
 
-                ListView {
+                WellList {
                     id: familyList
                     objectName: "fontFamilies"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    // The bar a gap in from the well's edge, as the Library's is.
-                    Layout.rightMargin: Style.scrollGap
-                    topMargin: 6
-                    bottomMargin: 6
-                    leftMargin: 6
-                    rightMargin: Style.scrollGutter(familyList)
-                    spacing: 3
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     model: panel.dialog.familyRows
-                    ScrollBar.vertical: AppScrollBar {}
 
                     // The missing, then the library's, headed only to tell them
                     // apart. The view shows every section's item whatever its
@@ -199,21 +186,10 @@ Item {
                 ruleLeft: true
                 title: panel.family ? String(panel.family.name) : ""
 
-                ListView {
+                WellList {
                     id: faceList
                     objectName: "fontFaces"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.rightMargin: Style.scrollGap
-                    topMargin: 6
-                    bottomMargin: 6
-                    leftMargin: 6
-                    rightMargin: Style.scrollGutter(faceList)
-                    spacing: 3
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     model: panel.dialog.shownFaces
-                    ScrollBar.vertical: AppScrollBar {}
 
                     // Filled and barred as a PickRow is, drawn in the face itself.
                     delegate: Rectangle {

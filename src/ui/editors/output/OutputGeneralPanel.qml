@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // General page of the Output window: the output's name, canvas and icon,
@@ -27,123 +26,111 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                DialogField {
-                    implicitWidth: Style.fieldLongW
-                    text: panel.dialog.editName
-                    placeholder: qsTr("Output name")
-                    onEdited: function (v) { panel.dialog.editName = v }
-                }
+        SettingRow {
+            label: qsTr("Name")
+            DialogField {
+                implicitWidth: Style.fieldLongW
+                text: panel.dialog.editName
+                placeholder: qsTr("Output name")
+                onEdited: function (v) { panel.dialog.editName = v }
             }
         }
         // The canvas by name ("Custom" for a size no preset is), and its size
         // as fields under it.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Canvas")
-                DropdownField {
-                    id: canvasField
-                    // As wide as its widest name needs ("1080p Vertical").
-                    implicitWidth: 140
-                    text: panel.dialog.canvasInfo.preset || qsTr("Custom")
-                    // The fields under it say the size; a custom one's shape
-                    // is said here.
-                    detail: panel.dialog.canvasInfo.preset ? "" : panel.dialog.canvasInfo.aspect
-                    open: canvasMenu.visible
-                    onClicked: canvasMenu.visible ? canvasMenu.close() : canvasMenu.openAt()
+        SettingRow {
+            label: qsTr("Canvas")
+            DropdownField {
+                id: canvasField
+                // As wide as its widest name needs ("1080p Vertical").
+                implicitWidth: 140
+                text: panel.dialog.canvasInfo.preset || qsTr("Custom")
+                // The fields under it say the size; a custom one's shape
+                // is said here.
+                detail: panel.dialog.canvasInfo.preset ? "" : panel.dialog.canvasInfo.aspect
+                open: canvasMenu.visible
+                onClicked: canvasMenu.visible ? canvasMenu.close() : canvasMenu.openAt()
 
-                    AppMenu {
-                        id: canvasMenu
-                        anchorItem: canvasField
-                        minWidth: canvasField.width
-                        Repeater {
-                            model: panel.dialog.canvasPresetGroups
-                            delegate: MenuSection {
-                                id: shapeSection
-                                required property var modelData
-                                title: modelData.heading
-                                Repeater {
-                                    model: shapeSection.modelData.presets
-                                    delegate: MenuItemRow {
-                                        required property var modelData
-                                        checkable: true
-                                        checkSlot: false
-                                        checked: modelData.title === panel.dialog.canvasInfo.preset
-                                        label: modelData.name
-                                        onTriggered: {
-                                            panel.dialog.pickCanvasPreset(modelData.width,
-                                                                          modelData.height)
-                                            canvasMenu.close()
-                                        }
+                AppMenu {
+                    id: canvasMenu
+                    anchorItem: canvasField
+                    minWidth: canvasField.width
+                    Repeater {
+                        model: panel.dialog.canvasPresetGroups
+                        delegate: MenuSection {
+                            id: shapeSection
+                            required property var modelData
+                            title: modelData.heading
+                            Repeater {
+                                model: shapeSection.modelData.presets
+                                delegate: MenuItemRow {
+                                    required property var modelData
+                                    checkable: true
+                                    checkSlot: false
+                                    checked: modelData.title === panel.dialog.canvasInfo.preset
+                                    label: modelData.name
+                                    onTriggered: {
+                                        panel.dialog.pickCanvasPreset(modelData.width,
+                                                                      modelData.height)
+                                        canvasMenu.close()
                                     }
                                 }
                             }
                         }
-                        MenuRule {}
-                        MenuItemRow {
-                            checkable: true
-                            checkSlot: false
-                            checked: !panel.dialog.canvasInfo.preset
-                            label: qsTr("Custom…")
-                            onTriggered: {
-                                canvasMenu.close()
-                                widthField.focusInput()
-                            }
+                    }
+                    MenuRule {}
+                    MenuItemRow {
+                        checkable: true
+                        checkSlot: false
+                        checked: !panel.dialog.canvasInfo.preset
+                        label: qsTr("Custom…")
+                        onTriggered: {
+                            canvasMenu.close()
+                            widthField.focusInput()
                         }
                     }
                 }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Size")
-                hint: panel.dialog.canvasInfo.problem
-                hintInk: Style.textWarning
-                Row {
-                    spacing: 8
-                    DialogField {
-                        id: widthField
-                        width: 70
-                        text: panel.dialog.canvasW
-                        placeholder: qsTr("Width")
-                        onEdited: function (v) { panel.dialog.canvasW = v }
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "×"
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontBody
-                    }
-                    DialogField {
-                        width: 70
-                        text: panel.dialog.canvasH
-                        placeholder: qsTr("Height")
-                        onEdited: function (v) { panel.dialog.canvasH = v }
-                    }
-                    IconToolButton {
-                        objectName: "canvasSwapSides"
-                        hint: qsTr("Swap width and height")
-                        size: "control"
-                        icon: "swap"
-                        onClicked: panel.dialog.swapCanvasSides()
-                    }
+        SettingRow {
+            label: qsTr("Size")
+            hint: panel.dialog.canvasInfo.problem
+            hintInk: Style.textWarning
+            Row {
+                spacing: 8
+                DialogField {
+                    id: widthField
+                    width: 70
+                    text: panel.dialog.canvasW
+                    placeholder: qsTr("Width")
+                    onEdited: function (v) { panel.dialog.canvasW = v }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "×"
+                    color: Style.textCaption
+                    font.pixelSize: Style.fontBody
+                }
+                DialogField {
+                    width: 70
+                    text: panel.dialog.canvasH
+                    placeholder: qsTr("Height")
+                    onEdited: function (v) { panel.dialog.canvasH = v }
+                }
+                IconToolButton {
+                    objectName: "canvasSwapSides"
+                    hint: qsTr("Swap width and height")
+                    size: "control"
+                    icon: "swap"
+                    onClicked: panel.dialog.swapCanvasSides()
                 }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Icon")
-                IconPickerButton {
-                    icons: panel.dialog.show ? panel.dialog.show.outputSettings.iconIds() : []
-                    current: panel.dialog.editIcon
-                    onPicked: function (id) { panel.dialog.editIcon = id }
-                }
+        SettingRow {
+            label: qsTr("Icon")
+            IconPickerButton {
+                icons: panel.dialog.show ? panel.dialog.show.outputSettings.iconIds() : []
+                current: panel.dialog.editIcon
+                onPicked: function (id) { panel.dialog.editIcon = id }
             }
         }
     }
@@ -199,15 +186,12 @@ ScrollPage {
             namePrefix: "outputAudio_"
             onEdited: (key, v) => panel.dialog.setAudioFade(key, v)
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Fades apply to play/pause")
-                ToggleSwitch {
-                    objectName: "outputAudio_on_play_pause"
-                    checked: panel.dialog.audioFadesOnPlayPause
-                    onToggled: panel.dialog.audioFadesOnPlayPause = !panel.dialog.audioFadesOnPlayPause
-                }
+        SettingRow {
+            label: qsTr("Fades apply to play/pause")
+            ToggleSwitch {
+                objectName: "outputAudio_on_play_pause"
+                checked: panel.dialog.audioFadesOnPlayPause
+                onToggled: panel.dialog.audioFadesOnPlayPause = !panel.dialog.audioFadesOnPlayPause
             }
         }
     }
@@ -218,24 +202,18 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Ignore global Blank")
-                ToggleSwitch {
-                    checked: panel.dialog.exemptBlank
-                    onToggled: panel.dialog.exemptBlank = !panel.dialog.exemptBlank
-                }
+        SettingRow {
+            label: qsTr("Ignore global Blank")
+            ToggleSwitch {
+                checked: panel.dialog.exemptBlank
+                onToggled: panel.dialog.exemptBlank = !panel.dialog.exemptBlank
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Ignore global Freeze")
-                ToggleSwitch {
-                    checked: panel.dialog.exemptFreeze
-                    onToggled: panel.dialog.exemptFreeze = !panel.dialog.exemptFreeze
-                }
+        SettingRow {
+            label: qsTr("Ignore global Freeze")
+            ToggleSwitch {
+                checked: panel.dialog.exemptFreeze
+                onToggled: panel.dialog.exemptFreeze = !panel.dialog.exemptFreeze
             }
         }
     }

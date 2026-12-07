@@ -48,25 +48,22 @@ AppDialog {
     GroupList {
         Layout.fillWidth: true
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                RowLayout {
-                    spacing: 4
-                    DialogField {
-                        objectName: "audioFileName"
-                        implicitWidth: Style.fieldLongW
-                        text: root.stem
-                        onEdited: v => root.stem = v
-                        onSubmitted: root.submit()
-                    }
-                    Text {
-                        visible: root.extension.length > 0
-                        text: root.extension
-                        color: Style.textMuted
-                        font.pixelSize: Style.fontBody
-                    }
+        SettingRow {
+            label: qsTr("Name")
+            RowLayout {
+                spacing: 4
+                DialogField {
+                    objectName: "audioFileName"
+                    implicitWidth: Style.fieldLongW
+                    text: root.stem
+                    onEdited: v => root.stem = v
+                    onSubmitted: root.submit()
+                }
+                Text {
+                    visible: root.extension.length > 0
+                    text: root.extension
+                    color: Style.textMuted
+                    font.pixelSize: Style.fontBody
                 }
             }
         }

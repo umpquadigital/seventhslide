@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Window
 import SeventhSlide
 
@@ -146,17 +145,14 @@ Item {
                         onPicked: function (zone) { root.draftZone = zone }
                     }
                 }
-                GroupRow {
-                    FormRow {
-                        Layout.fillWidth: true
-                        label: qsTr("Automatically send changes")
-                        hint: qsTr("An edit made on any computer goes to every signage machine playing "
-                                   + "this program.")
-                        ToggleSwitch {
-                            objectName: "programAutoSendSwitch"
-                            checked: root.draftAutoSend
-                            onToggled: root.draftAutoSend = !root.draftAutoSend
-                        }
+                SettingRow {
+                    label: qsTr("Automatically send changes")
+                    hint: qsTr("An edit made on any computer goes to every signage machine playing "
+                               + "this program.")
+                    ToggleSwitch {
+                        objectName: "programAutoSendSwitch"
+                        checked: root.draftAutoSend
+                        onToggled: root.draftAutoSend = !root.draftAutoSend
                     }
                 }
             }

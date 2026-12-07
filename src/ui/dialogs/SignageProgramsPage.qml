@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // The Signage page of Configure Programs: the library's signage programs in a
@@ -283,21 +282,10 @@ ColumnLayout {
                 }
             }
 
-            ListView {
+            WellList {
                 id: programList
                 objectName: "programList"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.rightMargin: Style.scrollGap
-                topMargin: 6
-                bottomMargin: 6
-                leftMargin: 6
-                rightMargin: Style.scrollGutter(programList)
-                spacing: 3
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
                 model: page.shownPrograms
-                ScrollBar.vertical: AppScrollBar {}
 
                 delegate: TableRow {
                     id: row

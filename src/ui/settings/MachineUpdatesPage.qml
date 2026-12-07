@@ -27,45 +27,36 @@ ScrollPage {
     GroupList {
         width: page.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Version")
-                Text {
-                    objectName: "machineVersion"
-                    text: page.dialog.version.length ? page.dialog.version : qsTr("Not known")
-                    color: Style.textStrong
-                    font.pixelSize: Style.fontBody
-                }
+        SettingRow {
+            label: qsTr("Version")
+            Text {
+                objectName: "machineVersion"
+                text: page.dialog.version.length ? page.dialog.version : qsTr("Not known")
+                color: Style.textStrong
+                font.pixelSize: Style.fontBody
             }
         }
-        GroupRow {
-            FormRow {
-                objectName: "machineCheckRow"
-                Layout.fillWidth: true
-                label: qsTr("Check for updates")
-                hint: page.dialog.checkState
-                hintInk: page.dialog.checkFailed ? Style.textWarning : Style.textHint
-                AppButton {
-                    objectName: "machineCheckButton"
-                    size: "control"
-                    label: qsTr("Check Now")
-                    enabled: page.dialog.canCheck
-                    onClicked: page.dialog.checkNow()
-                }
+        SettingRow {
+            objectName: "machineCheckRow"
+            label: qsTr("Check for updates")
+            hint: page.dialog.checkState
+            hintInk: page.dialog.checkFailed ? Style.textWarning : Style.textHint
+            AppButton {
+                objectName: "machineCheckButton"
+                size: "control"
+                label: qsTr("Check Now")
+                enabled: page.dialog.canCheck
+                onClicked: page.dialog.checkNow()
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Update automatically")
-                hint: page.dialog.found ? "" : qsTr("Set from a computer connected to the machine.")
-                ToggleSwitch {
-                    objectName: "machineAutoUpdateSwitch"
-                    enabled: page.dialog.found && page.dialog.editable
-                    checked: page.dialog.automatic
-                    onToggled: page.dialog.setAutomatic(!page.dialog.automatic)
-                }
+        SettingRow {
+            label: qsTr("Update automatically")
+            hint: page.dialog.found ? "" : qsTr("Set from a computer connected to the machine.")
+            ToggleSwitch {
+                objectName: "machineAutoUpdateSwitch"
+                enabled: page.dialog.found && page.dialog.editable
+                checked: page.dialog.automatic
+                onToggled: page.dialog.setAutomatic(!page.dialog.automatic)
             }
         }
         SettingRow {

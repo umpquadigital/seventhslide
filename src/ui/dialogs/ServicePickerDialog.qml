@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import QtQuick.Window
 import SeventhSlide
 
@@ -290,22 +289,10 @@ Item {
                         }
                     }
 
-                    ListView {
+                    WellList {
                         id: serviceList
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        // The bar a gap in from the well's edge, as the Library's is.
-                        Layout.rightMargin: Style.scrollGap
                         // Inset and apart, as Settings' tables' rows are.
-                        topMargin: 6
-                        bottomMargin: 6
-                        leftMargin: 6
-                        rightMargin: Style.scrollGutter(serviceList)
-                        spacing: 3
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
                         model: services.browser
-                        ScrollBar.vertical: AppScrollBar {}
                         ListInsertGuard {
                             view: serviceList
                         }

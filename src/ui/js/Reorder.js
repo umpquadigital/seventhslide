@@ -62,3 +62,16 @@ function moved(list, from, to) {
     out.splice(to, 0, item)
     return out
 }
+
+/// The row a list's up and down arrows act on: ``picked``'s place in
+/// ``keys``, or the first row's while none is picked; -1 in an empty list.
+function shownIndex(keys, picked) {
+    return keys.length ? Math.max(0, keys.indexOf(picked)) : -1
+}
+
+/// Whether row ``index`` of ``count`` can move ``step`` rows (-1 up, 1 down)
+/// and stay in the list.
+function canStep(index, count, step) {
+    const to = index + step
+    return index >= 0 && to >= 0 && to < count
+}

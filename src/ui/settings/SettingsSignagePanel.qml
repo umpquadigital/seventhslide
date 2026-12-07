@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // Signage page of Settings: the open library's signage machines in a dark
@@ -91,21 +90,10 @@ Item {
                     }
                 }
 
-                ListView {
+                WellList {
                     id: machineList
                     objectName: "machineList"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.rightMargin: Style.scrollGap
-                    topMargin: 6
-                    bottomMargin: 6
-                    leftMargin: 6
-                    rightMargin: Style.scrollGutter(machineList)
-                    spacing: 3
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
                     model: panel.dialog.machineRows
-                    ScrollBar.vertical: AppScrollBar {}
 
                     delegate: TableRow {
                         id: machineRow

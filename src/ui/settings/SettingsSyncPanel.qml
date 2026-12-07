@@ -61,47 +61,35 @@ ScrollPage {
 
         // What the others show beside what it says and changes, in their
         // Collaboration windows.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Picture")
-                PicturePickerButton {
-                    picture: panel.dialog.available ? panel.dialog.sync.computerPicture : ({})
-                    name: panel.dialog.available ? panel.dialog.sync.computerName : ""
-                    onPicked: function (glyph, colour) { panel.dialog.setPicture(glyph, colour) }
-                    onFileAsked: panel.dialog.askPictureFile()
-                }
+        SettingRow {
+            label: qsTr("Picture")
+            PicturePickerButton {
+                picture: panel.dialog.available ? panel.dialog.sync.computerPicture : ({})
+                name: panel.dialog.available ? panel.dialog.sync.computerName : ""
+                onPicked: function (glyph, colour) { panel.dialog.setPicture(glyph, colour) }
+                onFileAsked: panel.dialog.askPictureFile()
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                DialogField {
-                    implicitWidth: Style.fieldLongW
-                    text: panel.dialog.nameText
-                    onCommitted: function (v) { panel.dialog.setName(v) }
-                }
+        SettingRow {
+            label: qsTr("Name")
+            DialogField {
+                implicitWidth: Style.fieldLongW
+                text: panel.dialog.nameText
+                onCommitted: function (v) { panel.dialog.setName(v) }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Pause during services")
-                ToggleSwitch {
-                    checked: panel.dialog.available && panel.dialog.sync.pauseDuringServices
-                    onToggled: panel.dialog.setPause(!panel.dialog.sync.pauseDuringServices)
-                }
+        SettingRow {
+            label: qsTr("Pause during services")
+            ToggleSwitch {
+                checked: panel.dialog.available && panel.dialog.sync.pauseDuringServices
+                onToggled: panel.dialog.setPause(!panel.dialog.sync.pauseDuringServices)
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Sync automatically")
-                ToggleSwitch {
-                    checked: panel.dialog.available && panel.dialog.sync.syncAutomatically
-                    onToggled: panel.dialog.setAutomatic(!panel.dialog.sync.syncAutomatically)
-                }
+        SettingRow {
+            label: qsTr("Sync automatically")
+            ToggleSwitch {
+                checked: panel.dialog.available && panel.dialog.sync.syncAutomatically
+                onToggled: panel.dialog.setAutomatic(!panel.dialog.sync.syncAutomatically)
             }
         }
     }
@@ -116,18 +104,15 @@ ScrollPage {
 
         // The port it takes connections on, set to match a forward on its
         // router when there is one.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Port")
-                hint: panel.dialog.available && panel.dialog.sync.portPending
-                      ? qsTr("Takes effect when SeventhSlide next starts") : ""
-                DialogField {
-                    implicitWidth: Style.fieldShortW
-                    placeholder: "8766"
-                    text: panel.dialog.portText
-                    onCommitted: function (v) { panel.dialog.setChosenPort(v) }
-                }
+        SettingRow {
+            label: qsTr("Port")
+            hint: panel.dialog.available && panel.dialog.sync.portPending
+                  ? qsTr("Takes effect when SeventhSlide next starts") : ""
+            DialogField {
+                implicitWidth: Style.fieldShortW
+                placeholder: "8766"
+                text: panel.dialog.portText
+                onCommitted: function (v) { panel.dialog.setChosenPort(v) }
             }
         }
         GroupRow {
@@ -142,43 +127,34 @@ ScrollPage {
         }
         // Names or addresses others reach it at, for a computer with a port
         // forwarded on its router.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Routable address")
-                DialogField {
-                    implicitWidth: Style.fieldLongW
-                    placeholder: qsTr("None")
-                    text: panel.dialog.addressesText
-                    onCommitted: function (v) { panel.dialog.setReachAddresses(v) }
-                }
+        SettingRow {
+            label: qsTr("Routable address")
+            DialogField {
+                implicitWidth: Style.fieldLongW
+                placeholder: qsTr("None")
+                text: panel.dialog.addressesText
+                onCommitted: function (v) { panel.dialog.setReachAddresses(v) }
             }
         }
         // Off, it asks for no introductions, and is seen only by the computers
         // it connects to or that reach it. Not anonymity.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Share this computer’s address")
-                ToggleSwitch {
-                    checked: panel.dialog.available && panel.dialog.sync.shareAddress
-                    onToggled: panel.dialog.setShareAddress(!panel.dialog.sync.shareAddress)
-                }
+        SettingRow {
+            label: qsTr("Share this computer’s address")
+            ToggleSwitch {
+                checked: panel.dialog.available && panel.dialog.sync.shareAddress
+                onToggled: panel.dialog.setShareAddress(!panel.dialog.sync.shareAddress)
             }
         }
         // For a church whose uplink also carries its livestream: computers on
         // this network are not held to it.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Upload speed cap")
-                hint: qsTr("Megabits per second")
-                DialogField {
-                    implicitWidth: Style.fieldShortW
-                    placeholder: qsTr("None")
-                    text: panel.dialog.uploadCapText
-                    onCommitted: function (v) { panel.dialog.setUploadCap(v) }
-                }
+        SettingRow {
+            label: qsTr("Upload speed cap")
+            hint: qsTr("Megabits per second")
+            DialogField {
+                implicitWidth: Style.fieldShortW
+                placeholder: qsTr("None")
+                text: panel.dialog.uploadCapText
+                onCommitted: function (v) { panel.dialog.setUploadCap(v) }
             }
         }
     }
@@ -194,17 +170,14 @@ ScrollPage {
         // On puts it online (a new admin password first); off stops syncing
         // (after a confirm). The switch follows the library, so a card
         // cancelled leaves it as it was.
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Enabled")
-                ToggleSwitch {
-                    checked: panel.dialog.synced
-                    enabled: !panel.dialog.working
-                             && (panel.dialog.synced || (!!panel.dialog.session && panel.dialog.session.ready))
-                    opacity: enabled ? 1 : 0.5
-                    onToggled: panel.dialog.synced ? panel.dialog.askStopSyncing() : panel.dialog.putOnline()
-                }
+        SettingRow {
+            label: qsTr("Enabled")
+            ToggleSwitch {
+                checked: panel.dialog.synced
+                enabled: !panel.dialog.working
+                         && (panel.dialog.synced || (!!panel.dialog.session && panel.dialog.session.ready))
+                opacity: enabled ? 1 : 0.5
+                onToggled: panel.dialog.synced ? panel.dialog.askStopSyncing() : panel.dialog.putOnline()
             }
         }
 
@@ -289,18 +262,15 @@ ScrollPage {
             }
         }
 
-        GroupRow {
+        SettingRow {
             visible: panel.dialog.synced
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Sync with the other computers")
-                AppButton {
-                    size: "control"
-                    enabled: !panel.dialog.syncing
-                    label: qsTr("Sync Now")
-                    iconSource: Icons.url("sync", Style.textSoft, 2)
-                    onClicked: panel.dialog.syncNow()
-                }
+            label: qsTr("Sync with the other computers")
+            AppButton {
+                size: "control"
+                enabled: !panel.dialog.syncing
+                label: qsTr("Sync Now")
+                iconSource: Icons.url("sync", Style.textSoft, 2)
+                onClicked: panel.dialog.syncNow()
             }
         }
     }
@@ -478,84 +448,75 @@ ScrollPage {
         visible: panel.dialog.canAdmin
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Size limit")
-                Row {
-                    spacing: 6
-                    DialogField {
-                        id: limitField
-                        implicitWidth: Style.fieldShortW
-                        placeholder: qsTr("GB")
-                        onEdited: function (v) { limitField.text = v }
-                    }
-                    AppButton {
-                        size: "control"
-                        label: qsTr("Set…")
-                        enabled: !panel.dialog.working && limitField.text.trim().length > 0
-                        onClicked: panel.dialog.setLimit(limitField.text)
-                    }
+        SettingRow {
+            label: qsTr("Size limit")
+            Row {
+                spacing: 6
+                DialogField {
+                    id: limitField
+                    implicitWidth: Style.fieldShortW
+                    placeholder: qsTr("GB")
+                    onEdited: function (v) { limitField.text = v }
                 }
-            }
-        }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Utilization")
-                Text {
-                    text: panel.library.sizeLimit > 0
-                          ? qsTr("%1 of %2 GB used")
-                            .arg(((panel.library.sizeUsed || 0) / 1e9).toLocaleString(Qt.locale(), "f", 1))
-                            .arg((panel.library.sizeLimit / 1e9).toLocaleString(Qt.locale(), "f", 1))
-                          : qsTr("%1 GB used, no limit")
-                            .arg(((panel.library.sizeUsed || 0) / 1e9).toLocaleString(Qt.locale(), "f", 1))
-                    color: Style.textStrong
-                    font.pixelSize: Style.fontBody
-                }
-            }
-        }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Admin password")
                 AppButton {
-                    id: passwordButton
                     size: "control"
-                    label: qsTr("Manage")
-                    splitMenu: true
-                    menuOpen: passwordMenu.visible
-                    enabled: !panel.dialog.working
-                    onClicked: passwordMenu.visible ? passwordMenu.close() : passwordMenu.openAt()
-                    onMenuClicked: passwordMenu.visible ? passwordMenu.close() : passwordMenu.openAt()
+                    label: qsTr("Set…")
+                    enabled: !panel.dialog.working && limitField.text.trim().length > 0
+                    onClicked: panel.dialog.setLimit(limitField.text)
+                }
+            }
+        }
+        SettingRow {
+            label: qsTr("Utilization")
+            Text {
+                text: panel.library.sizeLimit > 0
+                      ? qsTr("%1 of %2 GB used")
+                        .arg(((panel.library.sizeUsed || 0) / 1e9).toLocaleString(Qt.locale(), "f", 1))
+                        .arg((panel.library.sizeLimit / 1e9).toLocaleString(Qt.locale(), "f", 1))
+                      : qsTr("%1 GB used, no limit")
+                        .arg(((panel.library.sizeUsed || 0) / 1e9).toLocaleString(Qt.locale(), "f", 1))
+                color: Style.textStrong
+                font.pixelSize: Style.fontBody
+            }
+        }
+        SettingRow {
+            label: qsTr("Admin password")
+            AppButton {
+                id: passwordButton
+                size: "control"
+                label: qsTr("Manage")
+                splitMenu: true
+                menuOpen: passwordMenu.visible
+                enabled: !panel.dialog.working
+                onClicked: passwordMenu.visible ? passwordMenu.close() : passwordMenu.openAt()
+                onMenuClicked: passwordMenu.visible ? passwordMenu.close() : passwordMenu.openAt()
 
-                    AppMenu {
-                        id: passwordMenu
-                        anchorItem: passwordButton
-                        alignRight: true
-                        minWidth: 260
-                        MenuItemRow {
-                            label: qsTr("Change Password…")
-                            onTriggered: {
-                                passwordMenu.close()
-                                panel.dialog.changePassword()
-                            }
+                AppMenu {
+                    id: passwordMenu
+                    anchorItem: passwordButton
+                    alignRight: true
+                    minWidth: 260
+                    MenuItemRow {
+                        label: qsTr("Change Password…")
+                        onTriggered: {
+                            passwordMenu.close()
+                            panel.dialog.changePassword()
                         }
-                        MenuItemRow {
-                            label: qsTr("Forgotten Password…")
-                            detail: qsTr("Set a new one with the recovery code")
-                            onTriggered: {
-                                passwordMenu.close()
-                                panel.dialog.recoverPassword()
-                            }
+                    }
+                    MenuItemRow {
+                        label: qsTr("Forgotten Password…")
+                        detail: qsTr("Set a new one with the recovery code")
+                        onTriggered: {
+                            passwordMenu.close()
+                            panel.dialog.recoverPassword()
                         }
-                        MenuItemRow {
-                            label: qsTr("New Recovery Code…")
-                            detail: qsTr("The old code stops working")
-                            onTriggered: {
-                                passwordMenu.close()
-                                panel.dialog.newRecoveryCode()
-                            }
+                    }
+                    MenuItemRow {
+                        label: qsTr("New Recovery Code…")
+                        detail: qsTr("The old code stops working")
+                        onTriggered: {
+                            passwordMenu.close()
+                            panel.dialog.newRecoveryCode()
                         }
                     }
                 }

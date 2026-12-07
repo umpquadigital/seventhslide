@@ -31,28 +31,22 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Organization name")
-                DialogField {
-                    implicitWidth: Style.fieldLongW
-                    text: panel.dialog.organizationName
-                    placeholder: qsTr("Riverside Community")
-                    onEdited: function (v) { panel.dialog.organizationName = v }
-                }
+        SettingRow {
+            label: qsTr("Organization name")
+            DialogField {
+                implicitWidth: Style.fieldLongW
+                text: panel.dialog.organizationName
+                placeholder: qsTr("Riverside Community")
+                onEdited: function (v) { panel.dialog.organizationName = v }
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("CCLI license number")
-                DialogField {
-                    implicitWidth: Style.fieldMediumW
-                    text: panel.dialog.ccli
-                    placeholder: qsTr("123456")
-                    onEdited: function (v) { panel.dialog.ccli = v }
-                }
+        SettingRow {
+            label: qsTr("CCLI license number")
+            DialogField {
+                implicitWidth: Style.fieldMediumW
+                text: panel.dialog.ccli
+                placeholder: qsTr("123456")
+                onEdited: function (v) { panel.dialog.ccli = v }
             }
         }
     }
@@ -162,17 +156,14 @@ ScrollPage {
     GroupList {
         width: panel.columnWidth
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Tabs shown at once")
-                OptionField {
-                    objectName: "libraryTabsShown"
-                    implicitWidth: Style.fieldShortW
-                    options: panel.dialog.tabsShownOptions
-                    value: panel.dialog.tabsShown
-                    onPicked: function (v) { panel.dialog.tabsShown = v }
-                }
+        SettingRow {
+            label: qsTr("Tabs shown at once")
+            OptionField {
+                objectName: "libraryTabsShown"
+                implicitWidth: Style.fieldShortW
+                options: panel.dialog.tabsShownOptions
+                value: panel.dialog.tabsShown
+                onPicked: function (v) { panel.dialog.tabsShown = v }
             }
         }
     }

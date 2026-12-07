@@ -50,32 +50,26 @@ AppDialog {
     GroupList {
         Layout.fillWidth: true
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Address")
-                DialogField {
-                    objectName: "streamUrl"
-                    implicitWidth: Style.fieldLongW
-                    text: root.url
-                    placeholder: qsTr("srt://host:9000")
-                    onEdited: v => root.url = v
-                    onSubmitted: root.submit()
-                }
+        SettingRow {
+            label: qsTr("Address")
+            DialogField {
+                objectName: "streamUrl"
+                implicitWidth: Style.fieldLongW
+                text: root.url
+                placeholder: qsTr("srt://host:9000")
+                onEdited: v => root.url = v
+                onSubmitted: root.submit()
             }
         }
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                hint: qsTr("The address when left empty.")
-                DialogField {
-                    objectName: "streamName"
-                    implicitWidth: Style.fieldLongW
-                    text: root.name
-                    onEdited: v => root.name = v
-                    onSubmitted: root.submit()
-                }
+        SettingRow {
+            label: qsTr("Name")
+            hint: qsTr("The address when left empty.")
+            DialogField {
+                objectName: "streamName"
+                implicitWidth: Style.fieldLongW
+                text: root.name
+                onEdited: v => root.name = v
+                onSubmitted: root.submit()
             }
         }
     }

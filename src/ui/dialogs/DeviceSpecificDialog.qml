@@ -38,18 +38,15 @@ AppDialog {
     GroupList {
         Layout.fillWidth: true
 
-        GroupRow {
-            FormRow {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                DialogField {
-                    objectName: "deviceSpecificName"
-                    implicitWidth: Style.fieldLongW
-                    text: root.name
-                    placeholder: qsTr("Stage camera")
-                    onEdited: v => root.name = v
-                    onSubmitted: root.submit()
-                }
+        SettingRow {
+            label: qsTr("Name")
+            DialogField {
+                objectName: "deviceSpecificName"
+                implicitWidth: Style.fieldLongW
+                text: root.name
+                placeholder: qsTr("Stage camera")
+                onEdited: v => root.name = v
+                onSubmitted: root.submit()
             }
         }
     }

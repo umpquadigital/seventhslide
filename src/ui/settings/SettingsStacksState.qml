@@ -46,12 +46,8 @@ QtObject {
     readonly property string fallbackId: state.show ? state.show.stacks.fallbackId : ""
 
     readonly property string shownStackId: {
-        const rows = state.stackRows
-        for (let i = 0; i < rows.length; ++i) {
-            if (rows[i].id === state.selectedStackId)
-                return rows[i].id
-        }
-        return rows.length ? rows[0].id : ""
+        const at = Reorder.shownIndex(state.stackRows.map(row => row.id), state.selectedStackId)
+        return at >= 0 ? state.stackRows[at].id : ""
     }
 
     function stackDisplayIndex(id) {
@@ -192,9 +188,7 @@ QtObject {
     /// Whether stack ``id`` can move ``step`` rows (-1 up, toward the front;
     /// 1 down) and stay in the list.
     function canMoveStack(id, step) {
-        const from = state.stackDisplayIndex(id)
-        const to = from + step
-        return from >= 0 && to >= 0 && to < state.stackRows.length
+        return Reorder.canStep(state.stackDisplayIndex(id), state.stackRows.length, step)
     }
 
     /// Move stack ``id`` ``step`` rows (-1 up, 1 down). Core wants the
