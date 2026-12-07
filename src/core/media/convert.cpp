@@ -627,9 +627,7 @@ std::string_view title_stem(std::string_view title)
         return title;
     }
     for (const char c : ext) {
-        const bool alnum = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')
-                           || (c >= 'A' && c <= 'Z');
-        if (!alnum) {
+        if (!util::is_alnum(c)) {
             return title;
         }
     }
@@ -951,13 +949,7 @@ std::string codec_display_name(std::string_view ffmpeg_name)
     if (ffmpeg_name.starts_with("pcm_")) {
         return "PCM";
     }
-    std::string out{ffmpeg_name};
-    for (char& ch : out) {
-        if (ch >= 'a' && ch <= 'z') {
-            ch = static_cast<char>(ch - 'a' + 'A');
-        }
-    }
-    return out;
+    return util::to_upper(ffmpeg_name);
 }
 
 std::string format_display_name(std::string_view extension)
@@ -981,13 +973,7 @@ std::string format_display_name(std::string_view extension)
     if (e == "jpg" || e == "jpeg") {
         return "JPEG";
     }
-    std::string out = e;
-    for (char& ch : out) {
-        if (ch >= 'a' && ch <= 'z') {
-            ch = static_cast<char>(ch - 'a' + 'A');
-        }
-    }
-    return out;
+    return util::to_upper(e);
 }
 
 std::vector<std::string> frame_args(const fs::path& source,

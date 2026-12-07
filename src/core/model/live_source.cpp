@@ -11,13 +11,8 @@ namespace seventhslide::model {
 
 std::optional<std::string> stream_url_from_text(std::string_view text)
 {
-    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front()))) {
-        text.remove_prefix(1);
-    }
-    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) {
-        text.remove_suffix(1);
-    }
-    if (text.empty() || std::ranges::any_of(text, [](unsigned char c) { return std::isspace(c); })) {
+    text = util::trim_view(text);
+    if (text.empty() || std::ranges::any_of(text, util::is_space)) {
         return std::nullopt;
     }
     const auto sep = text.find("://");

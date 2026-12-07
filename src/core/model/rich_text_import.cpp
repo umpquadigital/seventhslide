@@ -148,14 +148,9 @@ namespace {
     return out;
 }
 
-[[nodiscard]] constexpr bool is_ascii_alpha(char c) noexcept
-{
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-}
-
 [[nodiscard]] constexpr bool is_attr_name_char(char c) noexcept
 {
-    return is_ascii_alpha(c) || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == ':';
+    return util::is_alnum(c) || c == '_' || c == '-' || c == ':';
 }
 
 /// A formatting element as an imported song file may spell it, with
@@ -179,7 +174,7 @@ struct HtmlStyleTag {
         ++i;
     }
     const std::size_t name_start = i;
-    while (i < s.size() && is_ascii_alpha(s[i])) {
+    while (i < s.size() && util::is_alpha(s[i])) {
         ++i;
     }
     std::string name = canonical_style_name(s.substr(name_start, i - name_start));

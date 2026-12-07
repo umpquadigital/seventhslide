@@ -22,11 +22,6 @@
 namespace seventhslide::model {
 namespace {
 
-[[nodiscard]] bool is_hex_digit(char c) noexcept
-{
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-}
-
 /// ``<color=#RGB>`` / ``#RRGGBB`` / ``#RGBA`` / ``#RRGGBBAA``.
 [[nodiscard]] std::optional<std::string> match_color_open(std::string_view raw_tag)
 {
@@ -42,7 +37,7 @@ namespace {
         return std::nullopt;
     }
     std::size_t i = hex_start;
-    while (i < lower.size() - 1 && is_hex_digit(lower[i])) {
+    while (i < lower.size() - 1 && util::is_hex_digit(lower[i])) {
         ++i;
     }
     const std::size_t digits = i - hex_start;

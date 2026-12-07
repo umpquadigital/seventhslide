@@ -5,6 +5,7 @@
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/render/deinterlace.hpp>
 #include <seventhslide/util/error_text.hpp>
+#include <seventhslide/util/strings.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -25,7 +26,6 @@ extern "C" {
 #include <QtGlobal>
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -281,9 +281,7 @@ bool arrives_in_real_time(std::string_view url)
     if (colon == std::string_view::npos) {
         return false;
     }
-    std::string scheme(url.substr(0, colon));
-    std::transform(scheme.begin(), scheme.end(), scheme.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const std::string scheme = util::to_lower(url.substr(0, colon));
     for (const char* live : {"srt", "rtmp", "rtmps", "rtmpt", "rtmpe", "rtsp", "rtsps", "udp",
                              "rtp", "tcp"}) {
         if (scheme == live) {

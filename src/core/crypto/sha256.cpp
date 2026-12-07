@@ -52,10 +52,7 @@ std::map<std::string, std::string> parse_sha256sums(std::string_view text)
             line.remove_suffix(1);
         }
         const auto parts = util::split_ws(line);
-        const auto is_hex = [](char c) {
-            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-        };
-        if (parts.size() == 2 && parts[0].size() == 64 && std::ranges::all_of(parts[0], is_hex)) {
+        if (parts.size() == 2 && parts[0].size() == 64 && std::ranges::all_of(parts[0], util::is_hex_digit)) {
             std::string name{parts[1]};
             // "*name" marks a binary file in sha256sum's own output.
             if (!name.empty() && name.front() == '*') {

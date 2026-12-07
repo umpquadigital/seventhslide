@@ -181,15 +181,7 @@ private:
 
 [[nodiscard]] bool is_sha256_hex(std::string_view s) noexcept
 {
-    return s.size() == 64 && std::all_of(s.begin(), s.end(), [](char c) {
-               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-           });
-}
-
-/// ASCII letters and digits only: whatever the locale says a letter is.
-[[nodiscard]] constexpr bool ascii_alnum(char c) noexcept
-{
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    return s.size() == 64 && std::all_of(s.begin(), s.end(), util::is_lower_hex_digit);
 }
 
 /// ``ext`` lower-cased when it is one an entry name may end in: a dot and one
@@ -198,7 +190,7 @@ private:
 [[nodiscard]] std::string entry_extension(std::string_view ext)
 {
     if (ext.size() < 2 || ext.size() > 11 || ext.front() != '.'
-        || !std::all_of(ext.begin() + 1, ext.end(), ascii_alnum)) {
+        || !std::all_of(ext.begin() + 1, ext.end(), util::is_alnum)) {
         return {};
     }
     return util::to_lower(ext);
@@ -245,7 +237,7 @@ bool is_entry_in(std::string_view name, std::string_view dir)
         return false;
     }
     return std::all_of(leaf.begin(), leaf.end(), [](char c) {
-        return ascii_alnum(c) || c == '.' || c == '-' || c == '_';
+        return util::is_alnum(c) || c == '.' || c == '-' || c == '_';
     });
 }
 

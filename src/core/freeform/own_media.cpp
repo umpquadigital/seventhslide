@@ -4,6 +4,7 @@
 #include "seventhslide/library/library.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/util/random_id.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <map>
@@ -23,30 +24,9 @@ constexpr std::size_t k_title_bytes = 80;
     return "/static/" + std::string(model::k_freeform_media_subdir) + "/";
 }
 
-/// ASCII only, whatever the locale: a name must read the same on every
-/// computer, and ``std::isalnum`` takes Latin-1 bytes for letters in some.
-[[nodiscard]] constexpr bool is_ascii_alnum(char c) noexcept
-{
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-}
-
-[[nodiscard]] constexpr bool is_ascii_hex(char c) noexcept
-{
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-}
-
 [[nodiscard]] bool is_part_char(char c) noexcept
 {
-    return is_ascii_alnum(c) || c == '.' || c == '_' || c == '-';
-}
-
-[[nodiscard]] std::string lower(std::string_view s)
-{
-    std::string out(s);
-    std::ranges::transform(out, out.begin(), [](char c) {
-        return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-    });
-    return out;
+    return util::is_alnum(c) || c == '.' || c == '_' || c == '-';
 }
 
 /// ``extension`` as a name ends: lower case, with its dot, safe; empty for
@@ -56,10 +36,10 @@ constexpr std::size_t k_title_bytes = 80;
     if (extension.starts_with('.')) {
         extension.remove_prefix(1);
     }
-    if (extension.empty() || !std::ranges::all_of(extension, is_ascii_alnum)) {
+    if (extension.empty() || !std::ranges::all_of(extension, util::is_alnum)) {
         return {};
     }
-    return "." + lower(extension);
+    return "." + util::to_lower(extension);
 }
 
 /// A file still being written: an import's staging copy, a write's temp
@@ -125,7 +105,7 @@ std::string new_own_media_name(std::string_view title, std::string_view extensio
     const auto ext = clean_extension(extension);
     // The title without its own extension, when it has the file's.
     if (!ext.empty() && title.size() > ext.size()
-        && lower(title.substr(title.size() - ext.size())) == ext) {
+        && util::to_lower(title.substr(title.size() - ext.size())) == ext) {
         title.remove_suffix(ext.size());
     }
     std::string safe;
@@ -133,7 +113,7 @@ std::string new_own_media_name(std::string_view title, std::string_view extensio
         if (safe.size() >= k_title_bytes) {
             break;
         }
-        const bool keep = is_ascii_alnum(c) || c == '-';
+        const bool keep = util::is_alnum(c) || c == '-';
         // Anything else is a gap, one however many there are in a row.
         if (keep) {
             safe.push_back(c);
@@ -157,7 +137,7 @@ std::string own_media_title(std::string_view name)
     // shown as it is.
     if (name.size() <= k_tag_digits
         || !std::all_of(name.begin(), name.begin() + k_tag_digits,
-                        is_ascii_hex)) {
+                        util::is_hex_digit)) {
         return std::string(name);
     }
     auto rest = name.substr(k_tag_digits);
