@@ -1,21 +1,22 @@
 #include "seventhslide/theme/theme_picks.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <iterator>
 #include <ranges>
+#include <string>
 #include <utility>
 
 namespace seventhslide::theme {
 namespace {
 
 /// Each field and its name in stored JSON.
-struct FieldName {
-    ThemeField field;
-    const char* name;
-};
-constexpr FieldName k_fields[] = {{ThemeField::Theme, "theme"}, {ThemeField::Bg, "bg"}};
+constexpr util::Named<ThemeField> k_fields[] = {{ThemeField::Theme, "theme"}, {ThemeField::Bg, "bg"}};
+static_assert(std::size(k_fields) == static_cast<std::size_t>(ThemeField::Bg) + 1);
 
 [[nodiscard]] constexpr std::size_t index_of(ThemeCategory category) noexcept
 {
@@ -26,22 +27,12 @@ constexpr FieldName k_fields[] = {{ThemeField::Theme, "theme"}, {ThemeField::Bg,
 
 std::string_view to_string(ThemeField field) noexcept
 {
-    for (const auto& f : k_fields) {
-        if (f.field == field) {
-            return f.name;
-        }
-    }
-    return {};
+    return util::name_of(k_fields, field);
 }
 
 std::optional<ThemeField> theme_field_from_string(std::string_view name) noexcept
 {
-    for (const auto& f : k_fields) {
-        if (name == f.name) {
-            return f.field;
-        }
-    }
-    return std::nullopt;
+    return util::find_value(k_fields, name);
 }
 
 const std::string& ThemePick::id(ThemeField field) const noexcept
@@ -66,11 +57,11 @@ ThemePicks ThemePicks::from_json(const nlohmann::json& j, CategorySet allowed, A
             continue;
         }
         for (const auto& f : k_fields) {
-            auto id = util::trim(json::str_or(*raw, f.name));
+            auto id = util::trim(json::str_or(*raw, std::string(f.name).c_str()));
             if (above == AboveMarks::Drop && id == k_inherit_above) {
                 continue;
             }
-            (void)picks.set(category, f.field, std::move(id));
+            (void)picks.set(category, f.value, std::move(id));
         }
     }
     return picks;
@@ -86,8 +77,8 @@ nlohmann::json ThemePicks::to_json() const
         }
         nlohmann::json entry = nlohmann::json::object();
         for (const auto& f : k_fields) {
-            if (const auto& id = pick.id(f.field); !id.empty()) {
-                entry[f.name] = id;
+            if (const auto& id = pick.id(f.value); !id.empty()) {
+                entry[std::string(f.name)] = id;
             }
         }
         out[std::string(to_string(category))] = std::move(entry);
@@ -119,11 +110,11 @@ ThemePicks ThemePicks::following(const ThemePicks& previous) const
     ThemePicks out = previous;
     for (const auto category : k_theme_categories) {
         for (const auto& f : k_fields) {
-            const auto& id = of(category).id(f.field);
+            const auto& id = of(category).id(f.value);
             if (id == k_inherit_above) {
-                (void)out.set(category, f.field, {});
+                (void)out.set(category, f.value, {});
             } else if (!id.empty()) {
-                (void)out.set(category, f.field, id);
+                (void)out.set(category, f.value, id);
             }
         }
     }

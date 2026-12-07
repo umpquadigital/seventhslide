@@ -1,10 +1,13 @@
 #include "seventhslide/canvas/interact.hpp"
 
+#include "named.hpp"
 #include "rotate_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -52,70 +55,24 @@ struct HandleSides {
     return std::isfinite(v);
 }
 
+/// Each handle's name; None, the first, is no name and what an unknown one reads as.
+constexpr Named<Handle> k_handle_names[] = {
+    {Handle::None, ""},  {Handle::Pending, "pending"}, {Handle::Move, "move"}, {Handle::N, "n"},
+    {Handle::NE, "ne"},  {Handle::E, "e"},             {Handle::SE, "se"},     {Handle::S, "s"},
+    {Handle::SW, "sw"},  {Handle::W, "w"},             {Handle::NW, "nw"},
+};
+static_assert(std::size(k_handle_names) == static_cast<std::size_t>(Handle::NW) + 1);
+
 } // namespace
 
 std::string_view to_string(Handle handle) noexcept
 {
-    switch (handle) {
-    case Handle::Pending:
-        return "pending";
-    case Handle::Move:
-        return "move";
-    case Handle::N:
-        return "n";
-    case Handle::NE:
-        return "ne";
-    case Handle::E:
-        return "e";
-    case Handle::SE:
-        return "se";
-    case Handle::S:
-        return "s";
-    case Handle::SW:
-        return "sw";
-    case Handle::W:
-        return "w";
-    case Handle::NW:
-        return "nw";
-    case Handle::None:
-        break;
-    }
-    return "";
+    return name_of(k_handle_names, handle);
 }
 
 Handle handle_from_string(std::string_view s) noexcept
 {
-    if (s == "pending") {
-        return Handle::Pending;
-    }
-    if (s == "move") {
-        return Handle::Move;
-    }
-    if (s == "n") {
-        return Handle::N;
-    }
-    if (s == "ne") {
-        return Handle::NE;
-    }
-    if (s == "e") {
-        return Handle::E;
-    }
-    if (s == "se") {
-        return Handle::SE;
-    }
-    if (s == "s") {
-        return Handle::S;
-    }
-    if (s == "sw") {
-        return Handle::SW;
-    }
-    if (s == "w") {
-        return Handle::W;
-    }
-    if (s == "nw") {
-        return Handle::NW;
-    }
-    return Handle::None;
+    return value_of(k_handle_names, s);
 }
 
 bool point_in_rect(double cx, double cy, const Rect& rect) noexcept

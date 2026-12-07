@@ -5,9 +5,12 @@
 #include "seventhslide/layout/overlay_layout.hpp"
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
+#include "seventhslide/util/enum_names.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <iterator>
 #include <utility>
 
 namespace seventhslide::freeform {
@@ -34,35 +37,25 @@ template <class T>
     }
     return out;
 }
+
+/// A slide background's stored kinds; an unknown one is none.
+constexpr util::Named<SlideBackgroundKind> k_background_kinds[] = {
+    {SlideBackgroundKind::None, "none"},
+    {SlideBackgroundKind::Color, "color"},
+    {SlideBackgroundKind::Image, "image"},
+    {SlideBackgroundKind::Video, "video"},
+};
+static_assert(std::size(k_background_kinds) == static_cast<std::size_t>(SlideBackgroundKind::Video) + 1);
 } // namespace
 
 std::string_view to_string(SlideBackgroundKind kind) noexcept
 {
-    switch (kind) {
-    case SlideBackgroundKind::Color:
-        return "color";
-    case SlideBackgroundKind::Image:
-        return "image";
-    case SlideBackgroundKind::Video:
-        return "video";
-    case SlideBackgroundKind::None:
-        break;
-    }
-    return "none";
+    return util::name_of(k_background_kinds, kind);
 }
 
 SlideBackgroundKind slide_background_kind_from_string(std::string_view s) noexcept
 {
-    if (s == "color") {
-        return SlideBackgroundKind::Color;
-    }
-    if (s == "image") {
-        return SlideBackgroundKind::Image;
-    }
-    if (s == "video") {
-        return SlideBackgroundKind::Video;
-    }
-    return SlideBackgroundKind::None;
+    return util::value_of(k_background_kinds, s);
 }
 
 std::optional<parse::VerseRef> cue_verse_ref(const Cue& cue)

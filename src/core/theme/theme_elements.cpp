@@ -7,11 +7,14 @@
 #include "seventhslide/layout/overlays.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/transition.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/random_id.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <iterator>
 #include <limits>
 #include <utility>
 
@@ -36,86 +39,63 @@ int size_or(const nlohmann::json& style, const char* key, int fallback)
 constexpr double k_chrome_width_per_pt = 3.2;
 constexpr double k_chrome_height_pad = 10.0;
 
+/// Each enum's stored names; the first row is what an unknown name reads as.
+constexpr util::Named<ElementContext> k_context_names[] = {
+    {ElementContext::Song, "song"},   {ElementContext::Bible, "bible"}, {ElementContext::Image, "image"},
+    {ElementContext::Video, "video"}, {ElementContext::Web, "web"},     {ElementContext::Live, "live"},
+    {ElementContext::Titles, "titles"},
+};
+constexpr util::Named<ElementBinding> k_binding_names[] = {
+    {ElementBinding::Static, "static"},
+    {ElementBinding::Lyrics, "lyrics"},
+    {ElementBinding::BibleText, "bible_text"},
+    {ElementBinding::Indicator, "indicator"},
+    {ElementBinding::Countdown, "countdown"},
+    {ElementBinding::VideoArea, "video_area"},
+    {ElementBinding::ImageArea, "image_area"},
+    {ElementBinding::WebArea, "web_area"},
+};
+constexpr util::Named<SlideRule> k_slide_rule_names[] = {
+    {SlideRule::All, "all"},
+    {SlideRule::First, "first"},
+    {SlideRule::Last, "last"},
+    {SlideRule::ExceptFirst, "except_first"},
+    {SlideRule::ExceptLast, "except_last"},
+};
+constexpr util::Named<ShowWhen> k_show_when_names[] = {
+    {ShowWhen::Always, "always"},
+    {ShowWhen::SongCopyrightOn, "song_copyright"},
+};
+constexpr util::Named<ChordShapes> k_chord_shapes_names[] = {
+    {ChordShapes::Sounding, "sounding"},
+    {ChordShapes::Capo, "capo"},
+};
+static_assert(std::size(k_context_names) == static_cast<std::size_t>(ElementContext::Titles) + 1);
+static_assert(std::size(k_binding_names) == static_cast<std::size_t>(ElementBinding::WebArea) + 1);
+static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRule::ExceptLast) + 1);
+static_assert(std::size(k_show_when_names) == static_cast<std::size_t>(ShowWhen::SongCopyrightOn) + 1);
+static_assert(std::size(k_chord_shapes_names) == static_cast<std::size_t>(ChordShapes::Capo) + 1);
+
 }  // namespace
 
 std::string_view to_string(ElementContext ctx) noexcept
 {
-    switch (ctx) {
-    case ElementContext::Bible:
-        return "bible";
-    case ElementContext::Image:
-        return "image";
-    case ElementContext::Video:
-        return "video";
-    case ElementContext::Web:
-        return "web";
-    case ElementContext::Live:
-        return "live";
-    case ElementContext::Titles:
-        return "titles";
-    case ElementContext::Song:
-        break;
-    }
-    return "song";
+    return util::name_of(k_context_names, ctx);
 }
 
 ElementContext element_context_from_string(std::string_view s) noexcept
 {
-    for (const auto ctx : k_element_contexts) {
-        if (s == to_string(ctx)) {
-            return ctx;
-        }
-    }
-    return ElementContext::Song;
+    return util::value_of(k_context_names, s);
 }
 
 std::string_view to_string(ElementBinding binding) noexcept
 {
-    switch (binding) {
-    case ElementBinding::Lyrics:
-        return "lyrics";
-    case ElementBinding::BibleText:
-        return "bible_text";
-    case ElementBinding::Indicator:
-        return "indicator";
-    case ElementBinding::Countdown:
-        return "countdown";
-    case ElementBinding::VideoArea:
-        return "video_area";
-    case ElementBinding::ImageArea:
-        return "image_area";
-    case ElementBinding::WebArea:
-        return "web_area";
-    case ElementBinding::Static:
-        break;
-    }
-    return "static";
+    return util::name_of(k_binding_names, binding);
 }
 
 ElementBinding element_binding_from_string(std::string_view s) noexcept
 {
-    if (s == "lyrics") {
-        return ElementBinding::Lyrics;
-    }
-    if (s == "bible_text") {
-        return ElementBinding::BibleText;
-    }
-    if (s == "indicator") {
-        return ElementBinding::Indicator;
-    }
-    if (s == "countdown") {
-        return ElementBinding::Countdown;
-    }
-    if (s == "video_area") {
-        return ElementBinding::VideoArea;
-    }
-    if (s == "image_area") {
-        return ElementBinding::ImageArea;
-    }
-    if (s == "web_area") {
-        return ElementBinding::WebArea;
-    }
-    return ElementBinding::Static;
+    return util::value_of(k_binding_names, s);
 }
 
 bool binding_is_exclusive(ElementBinding binding) noexcept
@@ -189,36 +169,12 @@ ObjectControls object_controls(freeform::ObjectType type, ElementBinding binding
 
 std::string_view to_string(SlideRule rule) noexcept
 {
-    switch (rule) {
-    case SlideRule::First:
-        return "first";
-    case SlideRule::Last:
-        return "last";
-    case SlideRule::ExceptFirst:
-        return "except_first";
-    case SlideRule::ExceptLast:
-        return "except_last";
-    case SlideRule::All:
-        break;
-    }
-    return "all";
+    return util::name_of(k_slide_rule_names, rule);
 }
 
 SlideRule slide_rule_from_string(std::string_view s) noexcept
 {
-    if (s == "first") {
-        return SlideRule::First;
-    }
-    if (s == "last") {
-        return SlideRule::Last;
-    }
-    if (s == "except_first") {
-        return SlideRule::ExceptFirst;
-    }
-    if (s == "except_last") {
-        return SlideRule::ExceptLast;
-    }
-    return SlideRule::All;
+    return util::value_of(k_slide_rule_names, s);
 }
 
 bool rule_covers_slide(const ElementVisibility& vis, int slide_index, int slide_count) noexcept
@@ -249,40 +205,22 @@ bool rule_covers_slide(const ElementVisibility& vis, int slide_index, int slide_
 
 std::string_view to_string(ShowWhen when) noexcept
 {
-    switch (when) {
-    case ShowWhen::SongCopyrightOn:
-        return "song_copyright";
-    case ShowWhen::Always:
-        break;
-    }
-    return "always";
+    return util::name_of(k_show_when_names, when);
 }
 
 ShowWhen show_when_from_string(std::string_view s) noexcept
 {
-    if (s == "song_copyright") {
-        return ShowWhen::SongCopyrightOn;
-    }
-    return ShowWhen::Always;
+    return util::value_of(k_show_when_names, s);
 }
 
 std::string_view to_string(ChordShapes shapes) noexcept
 {
-    switch (shapes) {
-    case ChordShapes::Capo:
-        return "capo";
-    case ChordShapes::Sounding:
-        break;
-    }
-    return "sounding";
+    return util::name_of(k_chord_shapes_names, shapes);
 }
 
 ChordShapes chord_shapes_from_string(std::string_view s) noexcept
 {
-    if (s == "capo") {
-        return ChordShapes::Capo;
-    }
-    return ChordShapes::Sounding;
+    return util::value_of(k_chord_shapes_names, s);
 }
 
 bool condition_met(ShowWhen when, const ElementConditions& cond) noexcept

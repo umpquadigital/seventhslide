@@ -129,6 +129,14 @@ Only these parts of core use Qt:
 
 Only `crypto` includes OpenSSL.
 
+### Enum names
+
+An enum stored or sent by name has one table of `util::Named` rows
+(`util/enum_names.hpp`), and its `to_string` and `..._from_string` read that
+table (`name_of`, `value_of`, or `find_value` where an unknown name is
+refused). The first row is what an unknown name reads as. A
+`static_assert` beside the table checks it has a row for every enumerator.
+
 ### Reading text from outside
 
 Song files, Bibles, lyrics and cue text that came from another computer,

@@ -9,12 +9,14 @@
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
 #include "seventhslide/theme/resolved_theme.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <iterator>
 #include <map>
 #include <string>
@@ -183,34 +185,15 @@ void append_plain_line(SceneTextContent& content,
 
 std::optional<DraftContext> draft_context_from_string(std::string_view context) noexcept
 {
-    if (context == "song") {
-        return DraftContext::Song;
-    }
-    if (context == "bible") {
-        return DraftContext::Bible;
-    }
-    if (context == "image") {
-        return DraftContext::Image;
-    }
-    if (context == "video") {
-        return DraftContext::Video;
-    }
-    if (context == "web") {
-        return DraftContext::Web;
-    }
-    if (context == "live") {
-        return DraftContext::Live;
-    }
-    if (context == "behavior") {
-        return DraftContext::Behavior;
-    }
-    if (context == "titles") {
-        return DraftContext::Titles;
-    }
-    if (context == "bg") {
-        return DraftContext::Background;
-    }
-    return std::nullopt;
+    static constexpr util::Named<DraftContext> k_names[] = {
+        {DraftContext::Song, "song"},         {DraftContext::Bible, "bible"},
+        {DraftContext::Image, "image"},       {DraftContext::Video, "video"},
+        {DraftContext::Web, "web"},           {DraftContext::Live, "live"},
+        {DraftContext::Behavior, "behavior"}, {DraftContext::Titles, "titles"},
+        {DraftContext::Background, "bg"},
+    };
+    static_assert(std::size(k_names) == static_cast<std::size_t>(DraftContext::Background) + 1);
+    return util::find_value(k_names, context);
 }
 
 nlohmann::json isolate_text_preview_style(nlohmann::json text_style)
