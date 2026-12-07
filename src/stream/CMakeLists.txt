@@ -7,12 +7,10 @@
 add_library(seventhslide_stream STATIC
     audio_encoder.cpp
     encoder_catalog.cpp
-    ffmpeg_util.cpp
     srt_streamer.cpp
     stream_settings.cpp
     video_encoder.cpp
     audio_encoder.hpp
-    ffmpeg_util.hpp
     video_encoder.hpp
     include/seventhslide/stream/encoder_catalog.hpp
     include/seventhslide/stream/srt_streamer.hpp

@@ -1,7 +1,8 @@
 #include "seventhslide/stream/encoder_catalog.hpp"
 
-#include "ffmpeg_util.hpp"
 #include "video_encoder.hpp"
+
+#include <seventhslide/audio/ffmpeg.hpp>
 
 extern "C" {
 #include <libavformat/avio.h>
@@ -91,7 +92,7 @@ std::vector<EncoderInfo> usable_encoders(VideoCodec codec)
     if (auto known = known_encoders(codec)) {
         return std::move(*known);  // found while this caller waited
     }
-    quiet_ffmpeg();
+    audio::quiet_ffmpeg();
     std::vector<EncoderInfo> usable;
     // Small, so a software encoder opens quickly too.
     VideoEncoder::Config probe;

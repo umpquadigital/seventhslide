@@ -1,6 +1,6 @@
 #include "video_encoder.hpp"
 
-#include "ffmpeg_util.hpp"
+#include <seventhslide/audio/ffmpeg.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -123,7 +123,7 @@ void VideoEncoder::close()
 bool VideoEncoder::open(const std::string& name, const Config& config, std::string& error)
 {
     close();
-    quiet_ffmpeg();
+    audio::quiet_ffmpeg();
     const AVCodec* codec = avcodec_find_encoder_by_name(name.c_str());
     if (codec == nullptr) {
         error = "This build of FFmpeg has no " + name + " encoder.";
@@ -168,7 +168,7 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
         int ret = av_hwdevice_ctx_create(&hw_device_, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0);
         AVBufferRef* frames = ret >= 0 ? av_hwframe_ctx_alloc(hw_device_) : nullptr;
         if (frames == nullptr) {
-            error = "No VAAPI device to encode on: " + av_error_text(ret);
+            error = "No VAAPI device to encode on: " + audio::av_error_text(ret);
             close();
             return false;
         }
@@ -181,7 +181,7 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
         ret = av_hwframe_ctx_init(frames);
         if (ret < 0) {
             av_buffer_unref(&frames);
-            error = "Could not set up VAAPI pictures: " + av_error_text(ret);
+            error = "Could not set up VAAPI pictures: " + audio::av_error_text(ret);
             close();
             return false;
         }
@@ -193,7 +193,7 @@ bool VideoEncoder::open(const std::string& name, const Config& config, std::stri
 
     const int ret = avcodec_open2(ctx_, codec, nullptr);
     if (ret < 0) {
-        error = "Could not open the " + name + " encoder: " + av_error_text(ret);
+        error = "Could not open the " + name + " encoder: " + audio::av_error_text(ret);
         close();
         return false;
     }

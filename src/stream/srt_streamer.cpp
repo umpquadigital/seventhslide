@@ -1,11 +1,11 @@
 #include "seventhslide/stream/srt_streamer.hpp"
 
 #include "audio_encoder.hpp"
-#include "ffmpeg_util.hpp"
 #include "video_encoder.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
+#include <seventhslide/audio/ffmpeg.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -274,7 +274,7 @@ std::string SrtStreamer::Impl::session()
     mux->flags |= AVFMT_FLAG_FLUSH_PACKETS;
     if (const int ret = avformat_write_header(mux, nullptr); ret < 0) {
         close_all();
-        return "Could not start the stream: " + av_error_text(ret);
+        return "Could not start the stream: " + audio::av_error_text(ret);
     }
 
     update([&](StreamStatus& s) {
@@ -346,9 +346,9 @@ AVIOContext* SrtStreamer::Impl::open_connection(std::string& why)
         why.clear();
         if (!stopping) {
             why = listener_mode ? "Could not wait for a receiver on port "
-                                      + std::to_string(settings.port) + ": " + av_error_text(ret)
+                                      + std::to_string(settings.port) + ": " + audio::av_error_text(ret)
                                 : "Could not reach " + address_text(settings) + ": "
-                                      + av_error_text(ret);
+                                      + audio::av_error_text(ret);
         }
         return nullptr;
     }

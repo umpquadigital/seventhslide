@@ -1,10 +1,11 @@
 #include "video_frame.hpp"
 
+#include <seventhslide/audio/ffmpeg.hpp>
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
-#include <libavutil/log.h>
 #include <libswscale/swscale.h>
 }
 
@@ -13,7 +14,6 @@ extern "C" {
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <mutex>
 
 namespace seventhslide::app {
 namespace {
@@ -25,29 +25,7 @@ constexpr int k_max_frames = 240;
 /// The latest the frame is taken from, in seconds.
 constexpr double k_max_at_s = 10.0;
 
-void quiet_ffmpeg()
-{
-    static std::once_flag once;
-    std::call_once(once, [] { av_log_set_level(AV_LOG_ERROR); });
-}
-
-struct FormatClose {
-    void operator()(AVFormatContext* f) const { avformat_close_input(&f); }
-};
-struct CodecFree {
-    void operator()(AVCodecContext* c) const { avcodec_free_context(&c); }
-};
-struct FrameFree {
-    void operator()(AVFrame* f) const { av_frame_free(&f); }
-};
-struct PacketFree {
-    void operator()(AVPacket* p) const { av_packet_free(&p); }
-};
-struct ScaleFree {
-    void operator()(SwsContext* s) const { sws_freeContext(s); }
-};
-
-using FramePtr = std::unique_ptr<AVFrame, FrameFree>;
+using audio::FramePtr;
 
 /// Degrees clockwise the picture is turned to stand upright: 0, 90, 180 or 270.
 int upright_turn(const AVStream& stream)
@@ -89,7 +67,7 @@ QImage to_image(const AVFrame& frame, AVRational sample_aspect, int max_edge)
     const int out_w = std::max(1, static_cast<int>(std::lround(w * scale)));
     const int out_h = std::max(1, static_cast<int>(std::lround(h * scale)));
 
-    std::unique_ptr<SwsContext, ScaleFree> sws(sws_getContext(
+    audio::SwsPtr sws(sws_getContext(
         frame.width, frame.height, static_cast<AVPixelFormat>(frame.format), out_w, out_h,
         AV_PIX_FMT_RGB24, SWS_BICUBIC, nullptr, nullptr, nullptr));
     if (!sws) {
@@ -115,13 +93,13 @@ QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
     if (path.empty() || max_edge <= 0) {
         return {};
     }
-    quiet_ffmpeg();
+    audio::quiet_ffmpeg();
 
     AVFormatContext* opened = nullptr;
     if (avformat_open_input(&opened, path.string().c_str(), nullptr, nullptr) < 0) {
         return {};
     }
-    const std::unique_ptr<AVFormatContext, FormatClose> format(opened);
+    const audio::FormatPtr format(opened);
     if (avformat_find_stream_info(format.get(), nullptr) < 0) {
         return {};
     }
@@ -132,7 +110,7 @@ QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
     }
     AVStream* const stream = format->streams[index];
 
-    const std::unique_ptr<AVCodecContext, CodecFree> decoder(avcodec_alloc_context3(codec));
+    const audio::CodecPtr decoder(avcodec_alloc_context3(codec));
     if (!decoder || avcodec_parameters_to_context(decoder.get(), stream->codecpar) < 0) {
         return {};
     }
@@ -159,7 +137,7 @@ QImage grab_video_frame(const std::filesystem::path& path, int max_edge)
         }
     }
 
-    const std::unique_ptr<AVPacket, PacketFree> packet(av_packet_alloc());
+    const audio::PacketPtr packet(av_packet_alloc());
     const FramePtr decoded(av_frame_alloc());
     FramePtr kept;
     if (!packet || !decoded) {
