@@ -6,9 +6,6 @@
 
 #include "live_frame_item.hpp"
 
-#include "side_view.hpp"
-
-#include <QPointer>
 #include <QtQml/qqmlregistration.h>
 
 namespace seventhslide::app {
@@ -17,26 +14,15 @@ namespace seventhslide::app {
 class LiveSourceItem : public LiveFrameItem {
     Q_OBJECT
     QML_ELEMENT
-    /// The side whose source it shows.
-    Q_PROPERTY(seventhslide::app::SideView* view READ view WRITE setView NOTIFY viewChanged)
 
 public:
     explicit LiveSourceItem(QQuickItem* parent = nullptr);
 
-    [[nodiscard]] SideView* view() const { return view_; }
-    void setView(SideView* view);
-
-signals:
-    void viewChanged();
-
 protected:
     void connect_show(ShowConsole& show) override;
-    void show_changed() override { take_frame(); }
 
 private:
-    void take_frame();
-
-    QPointer<SideView> view_;
+    void take_frame() override;
 };
 
 } // namespace seventhslide::app
