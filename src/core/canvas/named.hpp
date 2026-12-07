@@ -1,48 +1,24 @@
 #pragma once
 
-// A name for each enumerator and back, for the canvas's stored forms.
-// Internal to src/core/canvas.
+// A name for each enumerator and back (util/enum_names.hpp), and an enum read
+// from the canvas's stored forms. Internal to src/core/canvas.
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/util/enum_names.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
 #include <string>
-#include <string_view>
 
 namespace seventhslide::canvas {
 
-/// A name for each enumerator and back. The first row is the default, and
-/// what an unknown name reads as.
-template <class E>
-struct Named {
-    E value;
-    std::string_view name;
-};
+using util::Named;
+using util::name_of;
+using util::value_of;
 
-template <class E, std::size_t N>
-[[nodiscard]] std::string_view name_of(const Named<E> (&table)[N], E value) noexcept
-{
-    for (const auto& row : table) {
-        if (row.value == value) {
-            return row.name;
-        }
-    }
-    return table[0].name;
-}
-
-template <class E, std::size_t N>
-[[nodiscard]] E value_of(const Named<E> (&table)[N], std::string_view name) noexcept
-{
-    for (const auto& row : table) {
-        if (row.name == name) {
-            return row.value;
-        }
-    }
-    return table[0].value;
-}
-
+/// The enumerator ``j[key]`` names in ``table``; ``fallback`` when it is not
+/// a string, and the table's first row when it names none.
 template <class E, std::size_t N>
 [[nodiscard]] E enum_or(const nlohmann::json& j, const char* key, const Named<E> (&table)[N],
                         E fallback)
