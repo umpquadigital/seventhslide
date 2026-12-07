@@ -1027,12 +1027,11 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     const auto [cw, ch] = model::output_canvas(*oc);
     const QSize want = size_or(size, QSize(320, std::max(1, 320 * ch / std::max(1, cw))));
 
-    const QString cache_key =
+    const QString cache_key = sized_key(
         output_name + QLatin1Char('\n') + kind + QLatin1Char('\n') + shown + QLatin1Char('\n')
-        + QString::number(static_cast<int>(context)) + QLatin1Char('\n') + QString::number(cw)
-        + QLatin1Char('x')
-        + QString::number(ch) + QLatin1Char('@') + QString::number(want.width())
-        + QLatin1Char('x') + QString::number(want.height());
+            + QString::number(static_cast<int>(context)) + QLatin1Char('\n') + QString::number(cw)
+            + QLatin1Char('x') + QString::number(ch),
+        want);
     if (QImage hit = preview_cache_->get(cache_key); !hit.isNull()) {
         return {.image = std::move(hit)};
     }

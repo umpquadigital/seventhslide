@@ -76,7 +76,6 @@ set(SEVENTHSLIDE_APP_SOURCES
     service_list_model.cpp
     service_browser.cpp
     service_thumbs.cpp
-    service_thumb_provider.cpp
     dock_layout.cpp
     glyphs.cpp
     song_list_model.cpp
@@ -86,7 +85,6 @@ set(SEVENTHSLIDE_APP_SOURCES
     display_list_model.cpp
     output_preview_item.cpp
     build_preview_item.cpp
-    output_preview_provider.cpp
     session_bound_item.cpp
     show_bound_item.cpp
     frame_picture.cpp
@@ -96,7 +94,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     live_web_item.cpp
     live_source_item.cpp
     live_thumb_item.cpp
-    theme_preview_provider.cpp
+    function_image_provider.cpp
     media_thumb_provider.cpp
     media_thumb_cache.cpp
     video_frame.cpp
