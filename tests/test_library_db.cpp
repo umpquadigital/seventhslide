@@ -3,7 +3,9 @@
 
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/bible_repository.hpp>
+#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
+#include <seventhslide/db/list_order.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
@@ -17,6 +19,7 @@
 #include <QSqlQuery>
 
 #include <optional>
+#include <unordered_set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -491,4 +494,134 @@ TEST_CASE("StyleProfileRepository CRUD", "[db][library][style]")
 
     REQUIRE(profiles.remove(id));
     REQUIRE_FALSE(profiles.get(id));
+}
+
+namespace {
+
+/// How many statements ``run`` prepares on ``db``.
+template <class Run>
+std::int64_t statements_for(Database& db, Run&& run)
+{
+    const auto before = db.statements_prepared();
+    run();
+    return db.statements_prepared() - before;
+}
+
+}  // namespace
+
+TEST_CASE("Moving rows into a folder prepares each statement once, however many move",
+          "[db][library][folders]")
+{
+    const auto moved = [](int rows) {
+        Database db = open_library_db();
+        FreeformRepository freeforms(db);
+        std::vector<std::int64_t> ids;
+        for (int i = 0; i < rows; ++i) {
+            FreeformItem item;
+            item.name = "Promo " + std::to_string(i);
+            item.document = make_document("Promo", {"Main"}).to_json();
+            ids.push_back(freeforms.create_item(item));
+        }
+        const auto folder = freeforms.folders().create("Kept");
+        const auto prepared =
+            statements_for(db, [&] { CHECK(freeforms.move_items(ids, folder) == rows); });
+        // Each at the folder's end in turn, as moving them one by one puts them.
+        const auto listed = freeforms.list_items_in_folder(folder);
+        REQUIRE(listed.size() == ids.size());
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            CHECK(listed[i].id == ids[i]);
+            CHECK(listed[i].sort_order == static_cast<std::int64_t>(i) * seventhslide::db::k_order_gap);
+        }
+        return prepared;
+    };
+    CHECK(moved(1) == moved(6));
+}
+
+TEST_CASE("Moving media files into a folder prepares each statement once, however many move",
+          "[db][library][media]")
+{
+    const auto moved = [](int files) {
+        Database db = open_library_db();
+        MediaRepository media(db);
+        const auto from = media.folders(MediaKind::Image).create("From");
+        const auto to = media.folders(MediaKind::Image).create("To");
+        std::vector<std::string> names;
+        for (int i = 0; i < files; ++i) {
+            names.push_back("p" + std::to_string(i) + ".png");
+            (void)media.add_folder_item(MediaKind::Image, from, names.back());
+        }
+        const auto prepared = statements_for(
+            db, [&] { media.move_filenames_to_folder(MediaKind::Image, names, to); });
+        CHECK(media.list_folder_items(MediaKind::Image, from).empty());
+        const auto listed = media.list_folder_items(MediaKind::Image, to);
+        REQUIRE(listed.size() == names.size());
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            CHECK(listed[i].filename == names[i]);
+        }
+        // Out of every folder, into none.
+        media.move_filenames_to_folder(MediaKind::Image, names, std::nullopt);
+        CHECK(media.list_folder_items(MediaKind::Image, to).empty());
+        return prepared;
+    };
+    CHECK(moved(1) == moved(6));
+}
+
+TEST_CASE("Saving settings prepares the statement once, however many there are",
+          "[db][library][settings]")
+{
+    const auto saved = [](int keys) {
+        Database db = open_library_db();
+        seventhslide::db::ConfigRepository config(db);
+        auto settings = nlohmann::json::object();
+        for (int i = 0; i < keys; ++i) {
+            settings["key" + std::to_string(i)] = i;
+        }
+        const auto prepared = statements_for(db, [&] { config.save_settings(settings); });
+        CHECK(config.load_settings() == settings);
+        return prepared;
+    };
+    CHECK(saved(1) == saved(6));
+}
+
+TEST_CASE("unlist_files removes the files, hides those kept, and prepares each statement once",
+          "[db][library][media]")
+{
+    const auto unlisted = [](int files) {
+        Database db = open_library_db();
+        MediaRepository media(db);
+        const auto folder = media.folders(MediaKind::Image).create("F");
+        std::vector<std::string> names;
+        std::unordered_set<std::string> kept;
+        for (int i = 0; i < files; ++i) {
+            const auto name = "p" + std::to_string(i) + ".png";
+            names.push_back(name);
+            media.upsert_file(MediaKind::Image, name, "Shown " + name);
+            (void)media.add_folder_item(MediaKind::Image, folder, name);
+        }
+        // Kept: one registered, one in a folder only.
+        kept.insert("p0.png");
+        (void)media.add_folder_item(MediaKind::Image, folder, "loose.png");
+        names.push_back("loose.png");
+        kept.insert("loose.png");
+
+        std::vector<std::string> removed;
+        const auto prepared = statements_for(
+            db, [&] { removed = media.unlist_files(MediaKind::Image, names, kept); });
+        std::vector<std::string> expected(names.begin() + 1, names.end() - 1);
+        CHECK(removed == expected);
+        CHECK(media.list_folder_items(MediaKind::Image, folder).empty());
+        for (const auto& name : expected) {
+            CHECK_FALSE(media.get_file(MediaKind::Image, name));
+        }
+        const auto p0 = media.get_file(MediaKind::Image, "p0.png");
+        REQUIRE(p0);
+        CHECK_FALSE(p0->library_visible);
+        CHECK(p0->display_name == "Shown p0.png");
+        const auto loose = media.get_file(MediaKind::Image, "loose.png");
+        REQUIRE(loose);
+        CHECK_FALSE(loose->library_visible);
+        CHECK(loose->display_name == "loose.png");
+        return prepared;
+    };
+    CHECK(unlisted(1) == unlisted(6));
 }

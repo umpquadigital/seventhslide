@@ -18,6 +18,8 @@
 
 #include "seventhslide/db/database.hpp"
 
+#include <QSqlQuery>
+
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -53,6 +55,20 @@ struct OrderedList {
 /// The number that puts a new row last in ``list``: a gap past the largest,
 /// or 0 for the first.
 [[nodiscard]] std::int64_t next_order(Database& db, const OrderedList& list);
+
+/// ``next_order`` for one list, asked again for each row a loop adds to it:
+/// its statement is prepared once.
+class NextOrder {
+public:
+    NextOrder(Database& db, const OrderedList& list);
+
+    /// ``next_order(db, list)`` as the list is now.
+    [[nodiscard]] std::int64_t operator()();
+
+private:
+    QSqlQuery query_;
+    std::optional<std::int64_t> parent_;
+};
 
 /// Put ``list``'s rows ``ids`` (every one of them) in that order, writing only
 /// the rows that move. An id not in the list is ignored.

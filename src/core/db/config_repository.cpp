@@ -11,6 +11,13 @@
 #include <QVariant>
 
 namespace seventhslide::db {
+namespace {
+
+const QString k_set_setting = QStringLiteral(
+    "INSERT INTO app_settings(key, value) VALUES (?, ?) "
+    "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+
+}  // namespace
 
 nlohmann::json ConfigRepository::load_settings()
 {
@@ -29,11 +36,11 @@ void ConfigRepository::save_settings(const nlohmann::json& settings_object)
         throw std::invalid_argument("save_settings expects a JSON object");
     }
     Transaction tx(db_);
+    auto set = prepare(db_, k_set_setting, "set setting");
     for (auto it = settings_object.begin(); it != settings_object.end(); ++it) {
-        set_setting(it.key(), it.value());
+        exec(set, {sql_text(it.key()), json_to_qstring(it.value())}, "set setting");
     }
     tx.commit();
-
 }
 
 std::optional<nlohmann::json> ConfigRepository::get_setting(std::string_view key)
@@ -48,10 +55,7 @@ std::optional<nlohmann::json> ConfigRepository::get_setting(std::string_view key
 
 void ConfigRepository::set_setting(std::string_view key, const nlohmann::json& value)
 {
-    const auto sql = QStringLiteral(
-        "INSERT INTO app_settings(key, value) VALUES (?, ?) "
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-    exec(db_, sql, {sql_text(key), json_to_qstring(value)}, "set setting");
+    exec(db_, k_set_setting, {sql_text(key), json_to_qstring(value)}, "set setting");
 }
 
 std::vector<model::OutputConfig> ConfigRepository::load_outputs()

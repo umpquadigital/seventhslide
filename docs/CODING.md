@@ -227,7 +227,13 @@ library's: written over whatever they hold.
 - Run a statement as a single call:
   `exec(db, sql, {binds...}, "what it does")` (see `db/query.hpp`). A
   statement that runs in a loop is `prepare`d once and `exec`uted once per
-  row.
+  row; a loop that adds rows to a list takes their numbers from one
+  `NextOrder` (`db/list_order.hpp`). `tools/db_loop_statements.py`, which CI
+  runs, fails on a statement prepared inside a loop's body in src/core/db
+  (`prepare`, the one-statement `exec(db, ...)`, `next_order`), unless the
+  loop is over tables or the check's `ALLOWED` names it. It sees only the
+  calls written in the loop: a test of a loop's `statements_prepared()` count
+  holds the rest.
 - `schema.cpp` builds the whole schema in one step, at `k_schema_version`.
   The schema is checked in as `fixtures/schema/library.txt`, so any change to
   the schema also changes that file. To update it, run the schema tests with

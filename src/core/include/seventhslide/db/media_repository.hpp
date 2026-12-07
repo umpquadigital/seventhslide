@@ -38,6 +38,13 @@ public:
     void set_file_visible(MediaKind kind, std::string_view filename, bool visible);
     /// Hard-delete the registry row. Returns true if a row was removed.
     bool remove_file(MediaKind kind, std::string_view filename);
+    /// Take each of ``filenames`` out of ``kind``'s library, all or none: out
+    /// of every folder, and its registry row removed; but a name in ``kept``
+    /// stays registered (registered now, if it was not) and is hidden.
+    /// Returns the names not kept, in order.
+    [[nodiscard]] std::vector<std::string> unlist_files(
+        MediaKind kind, const std::vector<std::string>& filenames,
+        const std::unordered_set<std::string>& kept);
     /// Retitle; the file on disk keeps its name.
     void set_display_name(MediaKind kind, std::string_view filename,
                           std::string_view display_name);

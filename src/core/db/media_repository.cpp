@@ -207,6 +207,50 @@ bool MediaRepository::remove_file(MediaKind kind, std::string_view filename)
     return q.numRowsAffected() > 0;
 }
 
+std::vector<std::string> MediaRepository::unlist_files(
+    MediaKind kind, const std::vector<std::string>& filenames,
+    const std::unordered_set<std::string>& kept)
+{
+    std::vector<std::string> removed;
+    if (filenames.empty()) {
+        return removed;
+    }
+    Transaction tx(db_);
+    auto unlink_links = prepare(db_,
+                                QStringLiteral("DELETE FROM %1 WHERE filename = ?")
+                                    .arg(QLatin1String(media_tables(kind).items)),
+                                "unlink filename");
+    auto registered = prepare(db_, in_files(kind, "SELECT 1 FROM %1 WHERE filename = ?"),
+                              "get media file");
+    auto add = prepare(db_,
+                       in_files(kind, "INSERT INTO %1 (filename, display_name, library_visible) "
+                                      "VALUES (?, ?, 1) ON CONFLICT(filename) DO UPDATE SET "
+                                      "display_name = excluded.display_name"),
+                       "register media file");
+    auto hide = prepare(db_, in_files(kind, "UPDATE %1 SET library_visible = 0 WHERE filename = ?"),
+                        "set media file visible");
+    auto drop = prepare(db_, in_files(kind, "DELETE FROM %1 WHERE filename = ?"),
+                        "remove media file");
+    for (const auto& name : filenames) {
+        const auto text = sql_text(name);
+        exec(unlink_links, {text}, "unlink filename");
+        if (!kept.contains(name)) {
+            exec(drop, {text}, "remove media file");
+            removed.push_back(name);
+            continue;
+        }
+        exec(registered, {text}, "get media file");
+        const bool known = registered.next();
+        registered.finish();
+        if (!known) {
+            exec(add, {text, text}, "register media file");
+        }
+        exec(hide, {text}, "set media file visible");
+    }
+    tx.commit();
+    return removed;
+}
+
 std::unordered_set<std::string> MediaRepository::referenced_images(
     const std::vector<std::string>& filenames)
 {
@@ -444,9 +488,35 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
                                                const std::vector<std::string>& filenames,
                                                std::optional<std::int64_t> folder_id)
 {
+    const auto t = media_tables(kind);
     Transaction tx(db_);
+    auto unlink_links = prepare(
+        db_, QStringLiteral("DELETE FROM %1 WHERE filename = ?").arg(QLatin1String(t.items)),
+        "unlink filename");
+    // Into a folder: each at its end in turn.
+    struct Adding {
+        qint64 folder;
+        NextOrder next;
+        QSqlQuery add;
+    };
+    std::optional<Adding> adding;
+    if (folder_id) {
+        adding.emplace(Adding{
+            static_cast<qint64>(*folder_id),
+            NextOrder(db_, {t.items, "sort_order", "folder_id", folder_id}),
+            prepare(db_,
+                    QStringLiteral("INSERT INTO %1 (folder_id, filename, sort_order) "
+                                   "VALUES (?, ?, ?)")
+                        .arg(QLatin1String(t.items)),
+                    "add folder item")});
+    }
     for (const auto& filename : filenames) {
-        move_filename_to_folder(kind, filename, folder_id);
+        exec(unlink_links, {sql_text(filename)}, "unlink filename");
+        if (adding) {
+            exec(adding->add,
+                 {adding->folder, sql_text(filename), static_cast<qint64>(adding->next())},
+                 "add folder item");
+        }
     }
     tx.commit();
 }
