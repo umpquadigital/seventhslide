@@ -85,7 +85,6 @@ AppDialog {
     title: root.pageId >= 0 ? qsTr("Edit web page") : qsTr("New web page")
     blurb: qsTr("A web page to show on the outputs. It is drawn at the size below, and fitted to wherever it shows.")
     cardWidth: 500
-    danger: false
     acceptLabel: root.pageId >= 0 ? qsTr("Save") : qsTr("Add")
     acceptEnabled: root.savedUrl.length > 0 && root.sizeOk
     onAccepted: root.saved(root.session.webLibrary.savePage(root.pageId, {

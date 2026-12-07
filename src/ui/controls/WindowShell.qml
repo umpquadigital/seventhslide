@@ -316,25 +316,13 @@ Rectangle {
                     font.pixelSize: Style.fontBody
                     elide: Text.ElideRight
                 }
-                AppButton {
-                    visible: !shell.closeOnly
-                    label: shell.cancelLabel
-                    minWidth: 76
-                    onClicked: shell.canceled()
-                }
-                AppButton {
-                    visible: !shell.closeOnly
-                    label: shell.acceptLabel
-                    primary: true
-                    minWidth: 76
-                    enabled: shell.acceptEnabled
-                    onClicked: shell.accept()
-                }
-                AppButton {
-                    visible: shell.closeOnly
-                    label: qsTr("Close")
-                    minWidth: 76
-                    onClicked: shell.canceled()
+                FooterButtons {
+                    acceptLabel: shell.acceptLabel
+                    cancelLabel: shell.cancelLabel
+                    acceptEnabled: shell.acceptEnabled
+                    closeOnly: shell.closeOnly
+                    onAccepted: shell.accept()
+                    onCanceled: shell.canceled()
                 }
             }
         }

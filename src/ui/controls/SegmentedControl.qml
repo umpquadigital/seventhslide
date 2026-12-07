@@ -4,7 +4,7 @@ import SeventhSlide
 
 // Two or three choices in one outlined strip (Guided / XML). ``options`` are
 // the labels, ``current`` the chosen index; ``chosen(index)`` asks for a
-// change.
+// change. Off (``enabled`` false), it fades as a switched-off control does.
 Rectangle {
     id: seg
     property var options: []
@@ -19,6 +19,8 @@ Rectangle {
     radius: Style.radiusSmall
     color: "transparent"
     border.color: Style.btnEdge
+    // Faded while it alone is off; inside something off, fading is that one's.
+    opacity: enabled || !parent || !parent.enabled ? 1 : Style.offOpacity
     clip: true
 
     Row {

@@ -213,7 +213,6 @@ FocusScope {
         blurb: qsTr("Every chord is written as it is played now, and the song is then played "
                     + "as written. Cancel in the song editor still leaves the song as it was.")
         acceptLabel: qsTr("Rewrite")
-        danger: false
         onOpenChanged: if (!open && root.open) root.forceActiveFocus()
         onAccepted: songEditState.rewriteChordsAsPlayed()
     }

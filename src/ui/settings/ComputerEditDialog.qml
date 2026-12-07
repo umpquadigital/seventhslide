@@ -244,7 +244,6 @@ FocusScope {
                     SegmentedControl {
                         visible: card.row.role !== "signage"
                         enabled: card.canAdmin
-                        opacity: enabled ? 1 : Style.offOpacity
                         options: [qsTr("Editor"), qsTr("Viewer")]
                         current: card.role === "viewer" ? 1 : 0
                         onChosen: function (index) { card.role = index === 1 ? "viewer" : "editor" }
@@ -262,7 +261,6 @@ FocusScope {
                     label: qsTr("Holds the admin key")
                     ToggleSwitch {
                         enabled: card.canAdmin
-                        opacity: enabled ? 1 : Style.offOpacity
                         checked: card.holds
                         onToggled: card.holds = !card.holds
                     }

@@ -373,6 +373,7 @@ Item {
         property var serviceId: -1
         title: qsTr("Delete service")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: services.performDelete(deleteConfirm.serviceId)
     }
 
@@ -391,6 +392,7 @@ Item {
         property var programId: -1
         title: qsTr("Delete program")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: root.signagePage.performDelete(programDeleteConfirm.programId)
     }
 

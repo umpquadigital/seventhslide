@@ -347,7 +347,6 @@ AppDialog {
         return many > 1 ? qsTr("Convert %1 images").arg(many) : qsTr("Convert image")
     }
     cardWidth: 480
-    danger: false
     acceptLabel: qsTr("Convert")
     acceptEnabled: root.settled && !root.probeError.length && !root.refusal.length
                    && root.choiceOffered && root.extension.length > 0
@@ -620,7 +619,6 @@ AppDialog {
             label: qsTr("Quality")
             SegmentedControl {
                 enabled: !root.keepsPicture
-                opacity: enabled ? 1 : 0.4
                 options: [qsTr("Smaller"), qsTr("Balanced"), qsTr("Better")]
                 current: ["smaller", "balanced", "better"].indexOf(root.quality)
                 onChosen: i => root.quality = ["smaller", "balanced", "better"][i]

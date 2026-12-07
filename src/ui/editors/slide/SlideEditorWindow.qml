@@ -530,19 +530,12 @@ Item {
                         font.pixelSize: Style.fontSmall
                         elide: Text.ElideRight
                     }
-                    AppButton {
-                        objectName: "slideEditorCancel"
-                        label: qsTr("Cancel")
-                        minWidth: 76
-                        onClicked: root.requestCancel()
-                    }
-                    AppButton {
-                        objectName: "slideEditorSave"
-                        primary: true
-                        label: qsTr("Save")
-                        minWidth: 76
-                        enabled: dialog.editorDirty
-                        onClicked: root.saveEditor()
+                    FooterButtons {
+                        cancelName: "slideEditorCancel"
+                        acceptName: "slideEditorSave"
+                        acceptEnabled: dialog.editorDirty
+                        onAccepted: root.saveEditor()
+                        onCanceled: root.requestCancel()
                     }
                 }
             }
@@ -624,7 +617,6 @@ Item {
         title: qsTr("Turn off Line control?")
         blurb: qsTr("Outputs have different slide counts. Flattening keeps this output’s count and pads or truncates the others.")
         acceptLabel: qsTr("Flatten")
-        danger: false
         onAccepted: dialog.report(root.edit.cues.setLineControl(false, true))
     }
     DiscardConfirm {

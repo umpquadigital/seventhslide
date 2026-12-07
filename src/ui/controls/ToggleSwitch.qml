@@ -3,7 +3,8 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Bare on/off switch: the knob only, for rows that carry their own label.
-// Emits ``toggled``; the caller flips ``checked``.
+// Emits ``toggled``; the caller flips ``checked``. Off (``enabled`` false),
+// it fades as a switched-off control does.
 Item {
     id: sw
 
@@ -15,6 +16,8 @@ Item {
     Layout.preferredWidth: 36
     Layout.preferredHeight: 18
     Layout.alignment: Qt.AlignVCenter
+    // Faded while it alone is off; inside something off, fading is that one's.
+    opacity: enabled || !parent || !parent.enabled ? 1 : Style.offOpacity
 
     Rectangle {
         anchors.fill: parent

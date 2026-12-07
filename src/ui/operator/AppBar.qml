@@ -262,6 +262,7 @@ Rectangle {
         objectName: "liveOffConfirm"
         title: qsTr("Turn Live off?")
         acceptLabel: qsTr("Turn Off")
+        danger: true
         onAccepted: bar.libraryShow.destinations.setLiveOn(false)
     }
 

@@ -40,7 +40,6 @@ AppDialog {
 
     title: qsTr("Edit audio file")
     cardWidth: 460
-    danger: false
     acceptLabel: qsTr("Save")
     acceptEnabled: root.stem.trim().length > 0
     onAccepted: root.saved(root.stem.trim(), Fades.stored(root.fades))

@@ -24,7 +24,6 @@ AppDialog {
 
     title: qsTr("Export as images")
     acceptLabel: qsTr("Export…")
-    danger: false
 
     /// Ask, saying what will be exported (``what``) and naming the file for
     /// ``fileTitle``.

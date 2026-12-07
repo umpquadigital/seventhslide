@@ -7,4 +7,5 @@ AppDialog {
     title: qsTr("Discard your changes?")
     blurb: qsTr("Closing the editor now loses what you have not saved.")
     acceptLabel: qsTr("Discard")
+    danger: true
 }

@@ -13,6 +13,8 @@ import SeventhSlide
 //   AppDialog {
 //       title: qsTr("Delete output")
 //       blurb: qsTr("Delete this output? Themes on it will be removed.")
+//       acceptLabel: qsTr("Delete")
+//       danger: true
 //       onAccepted: root.confirmRemoveOutput()
 //   }
 Item {
@@ -31,7 +33,7 @@ Item {
     /// neither, so the nested card could not be dismissed.
     property bool escapeEnabled: true
 
-    property string acceptLabel: qsTr("Delete")
+    property string acceptLabel: qsTr("OK")
     property string cancelLabel: qsTr("Cancel")
     /// A second way to accept, beside Cancel: shown when it has a label.
     property string otherLabel: ""
@@ -39,8 +41,9 @@ Item {
     /// Accepting closes it; off, for one that stays until what it asked for is
     /// done, which closes it then.
     property bool closeOnAccept: true
-    /// Destructive accept (delete / remove). Primary chrome when false.
-    property bool danger: true
+    /// The accept destroys something (delete, remove, discard, turn off):
+    /// drawn red. Every card that destroys says so; the rest are primary.
+    property bool danger: false
     /// Message-only: a single Close button and no accept.
     property bool acknowledge: false
 
@@ -204,33 +207,19 @@ Item {
 
                         Item { Layout.fillWidth: true }
 
-                        AppButton {
-                            visible: !root.acknowledge && root.otherLabel.length > 0
-                            label: root.otherLabel
-                            ghost: true
-                            minWidth: 88
-                            onClicked: {
+                        FooterButtons {
+                            acceptLabel: root.acceptLabel
+                            cancelLabel: root.cancelLabel
+                            otherLabel: root.otherLabel
+                            acceptEnabled: root.acceptEnabled
+                            danger: root.danger
+                            closeOnly: root.acknowledge
+                            onAccepted: root.submit()
+                            onCanceled: root.close()
+                            onOtherChosen: {
                                 root.open = false
                                 root.otherChosen()
                             }
-                        }
-
-                        AppButton {
-                            label: root.acknowledge ? qsTr("Close") : root.cancelLabel
-                            // Sole action on a message box, so it is not ghosted.
-                            ghost: !root.acknowledge
-                            minWidth: 88
-                            onClicked: root.close()
-                        }
-
-                        AppButton {
-                            visible: !root.acknowledge
-                            label: root.acceptLabel
-                            danger: root.danger
-                            primary: !root.danger
-                            enabled: root.acceptEnabled
-                            minWidth: 88
-                            onClicked: root.submit()
                         }
                     }
                 }

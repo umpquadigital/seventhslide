@@ -453,6 +453,7 @@ FocusScope {
         property string outputName: ""
         title: qsTr("Delete output")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: outputsState.performDeleteOutput(deleteOutputConfirm.outputName)
     }
 
@@ -460,6 +461,7 @@ FocusScope {
         id: deleteBibleConfirm
         title: qsTr("Delete translation")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: bibleState.performDeleteBible(bibleState.selectedBibleId)
     }
 
@@ -467,6 +469,7 @@ FocusScope {
         id: removeFontConfirm
         title: qsTr("Remove font")
         acceptLabel: qsTr("Remove")
+        danger: true
         onAccepted: fontState.performRemove()
     }
 
@@ -529,6 +532,7 @@ FocusScope {
         id: deleteStackConfirm
         title: qsTr("Delete stack")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: stackState.performDeleteStack(stackState.selectedStackId)
     }
 
@@ -536,6 +540,7 @@ FocusScope {
         id: previewOffConfirm
         title: qsTr("Turn Preview off")
         acceptLabel: qsTr("Turn Off")
+        danger: true
         onAccepted: stackState.performPreviewOff(stackState.selectedStackId)
     }
 
@@ -545,6 +550,7 @@ FocusScope {
         title: qsTr("Remove library")
         blurb: libraryState.deleteFolder ? libraryState.deleteFolderMessage : removeLibraryConfirm.asked
         acceptLabel: libraryState.deleteFolder ? qsTr("Delete Library") : qsTr("Remove")
+        danger: true
         acceptEnabled: libraryState.canConfirmRemove
         onAccepted: libraryState.performRemoveLibrary(libraryState.selectedLibraryId)
 
@@ -596,6 +602,7 @@ FocusScope {
         id: deleteProfileConfirm
         title: qsTr("Delete profile")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: libraryState.performDeleteProfile(libraryState.selectedProfileId)
     }
 
@@ -626,6 +633,7 @@ FocusScope {
     AppDialog {
         id: syncConfirm
         property string action: ""
+        danger: true
         onAccepted: syncState.confirmed(syncConfirm.action)
     }
 
@@ -667,7 +675,6 @@ FocusScope {
                     : ""
             newPasswordDialog.open = true
         }
-        danger: false
         acceptLabel: newPasswordDialog.mode === "online" ? qsTr("Put Online") : qsTr("Change")
         acceptEnabled: newPasswordDialog.problem.length === 0 && newPasswordField.text.length > 0
                        && againField.text === newPasswordField.text
@@ -819,7 +826,6 @@ FocusScope {
         readonly property var info: libraryState.inviteInfo
         title: qsTr("Join a synced library")
         blurb: qsTr("Paste the invite another computer of the library made.")
-        danger: false
         acceptLabel: qsTr("Join")
         acceptEnabled: !!joinDialog.info.text && !(root.sync && root.sync.working)
         onAccepted: libraryState.joinLibrary()

@@ -129,7 +129,6 @@ AppDialog {
     title: qsTr("Download from the internet")
     blurb: qsTr("Paste a link to a video or song from a supported site, then look it up.")
     cardWidth: 500
-    danger: false
     acceptLabel: qsTr("Download")
     acceptEnabled: !!root.info && !root.looking && !root.installing
     onAccepted: {

@@ -223,7 +223,6 @@ ScrollPage {
                     objectName: "libraryTabToggle"
                     checked: tabRow.shown
                     enabled: panel.dialog.tabToggleable(tabRow.modelData)
-                    opacity: enabled ? 1 : 0.5
                     onToggled: panel.dialog.toggleTab(tabRow.modelData)
                 }
             }

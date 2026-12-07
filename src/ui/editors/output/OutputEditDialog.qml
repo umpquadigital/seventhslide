@@ -53,6 +53,7 @@ FocusScope {
         id: themeDeleteConfirm
         title: qsTr("Delete theme")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: outputEditState.confirmDeleteTheme()
     }
 

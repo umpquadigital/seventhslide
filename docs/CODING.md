@@ -995,6 +995,13 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
 - Every window is a `WindowShell`: a title bar, a rail of pages, the page area
   and a Cancel / Save bar. The window itself keeps its scrim, keys and
   confirmations.
+- A window's or a card's footer is `FooterButtons`: Cancel and the accept,
+  each at least `Style.footerButtonW` wide. A card's accept is primary; one
+  that destroys something (delete, remove, discard, turn off) sets
+  `danger: true`, and none sets `danger: false`, the default
+  (`tools/footer_buttons.py`, which CI runs).
+- A `ToggleSwitch` or `SegmentedControl` that is off fades itself, and its
+  caller sets no opacity; inside something that is off, fading is that one's.
 - Fields, and the buttons beside them, are `Style.controlH` high.
 - A window, page or dialog is created the first time it is asked for, behind a
   `LazyLoader`, so the operator window starts with only what it shows.

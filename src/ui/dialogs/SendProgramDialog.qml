@@ -84,7 +84,6 @@ AppDialog {
         const text = qsTr("Pick the output each of the machine’s destinations shows.")
         return replaced.length ? text + " " + replaced : text
     }
-    danger: false
     acceptLabel: qsTr("Send")
     acceptEnabled: root.anyRouted
     onAccepted: {

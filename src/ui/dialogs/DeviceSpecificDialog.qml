@@ -30,7 +30,6 @@ AppDialog {
     blurb: qsTr("A live source each signage machine shows with a device of its own, such as a "
                 + "camera or capture card plugged into it. Which one is picked as the program is sent.")
     cardWidth: 500
-    danger: false
     acceptLabel: qsTr("Add")
     acceptEnabled: root.name.trim().length > 0 && !root.taken
     onAccepted: root.saved(root.session.liveLibrary.addDeviceSpecific(root.name))

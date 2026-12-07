@@ -150,7 +150,6 @@ AppDialog {
     cardWidth: 560
     maxCardHeight: Math.min(720, root.height - 80)
     closeOnScrim: false
-    danger: false
     acceptLabel: qsTr("Import")
     // Items need an output to land on; a service's other rows need none.
     acceptEnabled: (root.addItems || root.addService)

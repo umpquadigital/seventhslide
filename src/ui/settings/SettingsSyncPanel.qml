@@ -176,7 +176,6 @@ ScrollPage {
                 checked: panel.dialog.synced
                 enabled: !panel.dialog.working
                          && (panel.dialog.synced || (!!panel.dialog.session && panel.dialog.session.ready))
-                opacity: enabled ? 1 : 0.5
                 onToggled: panel.dialog.synced ? panel.dialog.askStopSyncing() : panel.dialog.putOnline()
             }
         }

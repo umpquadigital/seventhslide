@@ -179,6 +179,7 @@ qt_add_qml_module(seventhslide_ui
         controls/ChecklistField.qml
         controls/FadeField.qml
         controls/FadeRows.qml
+        controls/FooterButtons.qml
         controls/NumberField.qml
         controls/FormRow.qml
         controls/GroupHeading.qml

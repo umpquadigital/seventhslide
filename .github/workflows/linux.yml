@@ -101,8 +101,8 @@ jobs:
       # What a view leaves to others: which menu is open is the menu's, not
       # an editor state's; a text field is the control kit's; a file
       # chooser's media formats are C++'s; an audio fade set is typed in one
-      # place; a setting's row is a SettingRow. And what it owes the
-      # operator: an icon-only button says what it does.
+      # place; a setting's row is a SettingRow; a footer is FooterButtons.
+      # And what it owes the operator: an icon-only button says what it does.
       - name: Views
         run: |
           python3 tools/menu_state.py
@@ -111,6 +111,7 @@ jobs:
           python3 tools/fade_keys.py
           python3 tools/setting_rows.py
           python3 tools/button_hints.py
+          python3 tools/footer_buttons.py
 
       # Colours from Style.qml in the views, a string view made a QString as
       # docs/CODING.md spells it, a failure shown in words for people, a

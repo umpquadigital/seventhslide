@@ -504,24 +504,14 @@ Item {
                             width: parent.width
                             height: 28
 
-                            AppButton {
-                                anchors.right: selectBtn.left
-                                anchors.rightMargin: 8
-                                label: qsTr("Cancel")
-                                ghost: true
-                                minWidth: 88
-                                onClicked: sheet.open = false
-                            }
-                            AppButton {
-                                id: selectBtn
+                            FooterButtons {
                                 anchors.right: parent.right
-                                label: qsTr("Select")
-                                primary: true
-                                minWidth: 88
-                                onClicked: {
+                                acceptLabel: qsTr("Select")
+                                onAccepted: {
                                     root.commitHex(sheet.liveColor)
                                     sheet.open = false
                                 }
+                                onCanceled: sheet.open = false
                             }
                         }
                     }

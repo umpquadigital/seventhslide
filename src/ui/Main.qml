@@ -462,7 +462,6 @@ Window {
         acceptLabel: qsTr("Copy, then refresh")
         otherLabel: qsTr("Refresh")
         cancelLabel: qsTr("Not now")
-        danger: false
         onAccepted: root.refreshApart(true)
         onOtherChosen: root.refreshApart(false)
     }

@@ -556,6 +556,8 @@ QtObject {
     readonly property real inheritedOpacity: 0.45
     /// A pick-list row with a second line; one line is listRowH.
     readonly property int listRowTallH: 44
+    /// The narrowest a window's or a dialog's footer button is (FooterButtons).
+    readonly property int footerButtonW: 88
     /// Field widths, so right edges line up down a form.
     readonly property int fieldShortW: 90
     readonly property int fieldMediumW: 180

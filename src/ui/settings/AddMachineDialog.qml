@@ -45,7 +45,6 @@ AppDialog {
     title: qsTr("Add a signage machine")
     blurb: qsTr("Signage machines on this network that belong to no library. Pick one: it shows a code. "
                 + "Type the code here, with the library’s admin password.")
-    danger: false
     closeOnAccept: false
     acceptLabel: dialog.adding ? qsTr("Adding…") : qsTr("Add")
     acceptEnabled: dialog.showing && !dialog.adding && dialog.code.length > 0 && dialog.password.length > 0

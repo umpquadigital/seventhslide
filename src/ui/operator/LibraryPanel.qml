@@ -603,6 +603,7 @@ Item {
         id: deleteConfirm
         title: qsTr("Delete")
         acceptLabel: qsTr("Delete")
+        danger: true
         onAccepted: root.performDelete()
     }
 

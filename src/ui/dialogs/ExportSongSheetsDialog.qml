@@ -58,7 +58,6 @@ AppDialog {
 
     title: qsTr("Export as sheets to print")
     acceptLabel: qsTr("Export…")
-    danger: false
 
     /// Ask, saying what will be exported (``what``), for ``count`` songs that
     /// offer ``choices``, naming the file for ``fileTitle``.
@@ -100,7 +99,6 @@ AppDialog {
             objectName: "sheetChords"
             checked: root.offersChords && root.chords
             enabled: root.offersChords
-            opacity: enabled ? 1 : Style.offOpacity
             onToggled: root.chords = !root.chords
         }
     }

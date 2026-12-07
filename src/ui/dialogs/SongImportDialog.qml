@@ -69,7 +69,6 @@ AppDialog {
     cardWidth: 470
     maxCardHeight: Math.min(500, root.height - 80)
     closeOnScrim: false
-    danger: false
     acceptLabel: qsTr("Import Songs")
     acceptEnabled: root.chosen.length > 0
     onAccepted: root.imported(root.session.library.importReadSongs(root.chosen))

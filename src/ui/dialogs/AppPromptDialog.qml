@@ -65,7 +65,6 @@ AppDialog {
         field.selectAll()
     }
 
-    danger: false
     acceptLabel: qsTr("OK")
     acceptEnabled: !root.requireValue || root.trimmedValue.length > 0
     cardWidth: root.autoSize && !root.password
