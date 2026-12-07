@@ -178,6 +178,7 @@ qt_add_qml_module(seventhslide_ui
         controls/AppMenu.qml
         controls/ChecklistField.qml
         controls/FadeField.qml
+        controls/FadeRows.qml
         controls/NumberField.qml
         controls/FormRow.qml
         controls/GroupHeading.qml
@@ -260,6 +261,7 @@ qt_add_qml_module(seventhslide_ui
         editors/song/SongThemeChangeList.qml
         editors/song/SongThemeScreens.qml
         js/Reorder.js
+        js/Fades.js
         js/LibraryTabs.js
         js/ThemeGallery.js
         js/ThemeMap.js

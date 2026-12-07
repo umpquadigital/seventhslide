@@ -1,5 +1,6 @@
 import QtQuick
 import SeventhSlide
+import "../../js/Fades.js" as Fades
 
 // The Output editor's view-model: the output's settings and destinations and
 // its theme gallery. A theme is designed in the slide editor
@@ -75,9 +76,9 @@ QtObject {
     property var disabledContentTypes: []
     property bool exemptBlank: false
     property bool exemptFreeze: false
-    /// How an audio item's sound comes and goes on this output, in ms, as
-    /// typed: {fade_in_ms, fade_out_ms, overlap_ms}. 0 is a cut.
-    property var audioFades: ({ fade_in_ms: "0", fade_out_ms: "0", overlap_ms: "0" })
+    /// How an audio item's sound comes and goes on this output: its fade
+    /// lengths as typed (js/Fades.js). 0 is a cut.
+    property var audioFades: Fades.outputTyped(null)
     /// Whether the transport's Play and Pause fade too.
     property bool audioFadesOnPlayPause: false
     /// The output's glyph (one of outputSettings.iconIds()).
@@ -137,11 +138,7 @@ QtObject {
         state.exemptBlank = !!d.exemptFromGlobalBlank
         state.exemptFreeze = !!d.exemptFromGlobalFreeze
         const fades = d.audioFades || {}
-        state.audioFades = {
-            fade_in_ms: String(fades.fade_in_ms || 0),
-            fade_out_ms: String(fades.fade_out_ms || 0),
-            overlap_ms: String(fades.overlap_ms || 0)
-        }
+        state.audioFades = Fades.outputTyped(fades)
         state.audioFadesOnPlayPause = !!fades.on_play_pause
         state.editIcon = d.icon
         state.outputName = d.name
@@ -190,9 +187,7 @@ QtObject {
 
     /// One of the audio fades, as typed.
     function setAudioFade(key, text) {
-        const next = Object.assign({}, state.audioFades)
-        next[key] = text
-        state.audioFades = next
+        state.audioFades = Fades.withField(state.audioFades, key, text)
     }
 
     function contentTypeIsEnabled(key) {
@@ -218,12 +213,8 @@ QtObject {
             exemptFromGlobalFreeze: state.exemptFreeze,
             icon: state.editIcon,
             // Not a number is a cut; the range is the output's to keep.
-            audioFades: {
-                fade_in_ms: parseInt(state.audioFades.fade_in_ms, 10) || 0,
-                fade_out_ms: parseInt(state.audioFades.fade_out_ms, 10) || 0,
-                overlap_ms: parseInt(state.audioFades.overlap_ms, 10) || 0,
-                on_play_pause: state.audioFadesOnPlayPause
-            }
+            audioFades: Object.assign(Fades.outputStored(state.audioFades),
+                                      { on_play_pause: state.audioFadesOnPlayPause })
         })
         if (result && result.error) {
             state.errorText = result.error

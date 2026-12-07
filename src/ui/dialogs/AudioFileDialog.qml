@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
+import "../js/Fades.js" as Fades
 
 // An audio file in the Library, edited: its name (the extension kept) and
 // the fades it sets for itself wherever it plays. A fade left empty follows
@@ -16,10 +17,8 @@ AppDialog {
     /// Its title without the extension, as typed, and the extension kept.
     property string stem: ""
     property string extension: ""
-    /// As typed: {fade_in_ms, fade_out_ms, overlap_ms}, each "" for none of
-    /// its own, and on_play_pause "on", "off" or "" (none of its own).
-    property var fades: ({ fade_in_ms: "", fade_out_ms: "", overlap_ms: "",
-                           on_play_pause: "" })
+    /// Its own fades, as typed (js/Fades.js): each "" for none of its own.
+    property var fades: Fades.typed(null)
 
     /// Save: the title typed (without the extension), and the fades typed
     /// as numbers, only those set.
@@ -31,33 +30,12 @@ AppDialog {
         root.filename = filename
         root.stem = stem
         root.extension = extension
-        const shown = function (key) {
-            return own && own[key] !== undefined ? String(own[key]) : ""
-        }
-        const onPlayPause = own && own.on_play_pause !== undefined
-                            ? (own.on_play_pause ? "on" : "off") : ""
-        root.fades = { fade_in_ms: shown("fade_in_ms"), fade_out_ms: shown("fade_out_ms"),
-                       overlap_ms: shown("overlap_ms"), on_play_pause: onPlayPause }
+        root.fades = Fades.typed(own)
         root.open = true
     }
 
     function setFade(key, text) {
-        const next = Object.assign({}, root.fades)
-        next[key] = text
-        root.fades = next
-    }
-
-    /// The fades typed, as numbers: only those set.
-    function typed() {
-        const out = {}
-        for (const key of ["fade_in_ms", "fade_out_ms", "overlap_ms"]) {
-            const n = parseInt(root.fades[key], 10)
-            if (!isNaN(n))
-                out[key] = n
-        }
-        if (root.fades.on_play_pause.length)
-            out.on_play_pause = root.fades.on_play_pause === "on"
-        return out
+        root.fades = Fades.withField(root.fades, key, text)
     }
 
     title: qsTr("Edit audio file")
@@ -65,7 +43,7 @@ AppDialog {
     danger: false
     acceptLabel: qsTr("Save")
     acceptEnabled: root.stem.trim().length > 0
-    onAccepted: root.saved(root.stem.trim(), root.typed())
+    onAccepted: root.saved(root.stem.trim(), Fades.stored(root.fades))
 
     GroupList {
         Layout.fillWidth: true
@@ -92,27 +70,12 @@ AppDialog {
                 }
             }
         }
-        Repeater {
-            model: [
-                { key: "fade_in_ms", label: qsTr("Fade in") },
-                { key: "fade_out_ms", label: qsTr("Fade out") },
-                { key: "overlap_ms", label: qsTr("Overlap") }
-            ]
-            delegate: GroupRow {
-                id: fadeRow
-                required property var modelData
-                FormRow {
-                    Layout.fillWidth: true
-                    label: fadeRow.modelData.label
-                    FadeField {
-                        objectName: "audioFile_" + fadeRow.modelData.key
-                        ms: root.fades[fadeRow.modelData.key]
-                        placeholder: qsTr("Default")
-                        onEdited: function (v) { root.setFade(fadeRow.modelData.key, v) }
-                        onSubmitted: root.submit()
-                    }
-                }
-            }
+        FadeRows {
+            typed: root.fades
+            placeholder: qsTr("Default")
+            namePrefix: "audioFile_"
+            onEdited: (key, v) => root.setFade(key, v)
+            onSubmitted: root.submit()
         }
         SettingRow {
             label: qsTr("Fades apply to play/pause")

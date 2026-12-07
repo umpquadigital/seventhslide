@@ -981,6 +981,9 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   `tools/text_fields.py`, which CI runs, lists the few fields that a view
   defines itself, and why.
 - `AppPromptDialog` is the only name prompt.
+- An audio fade set is typed in one place: `js/Fades.js` turns a stored set
+  into what a form types and back, and `FadeRows` lays out its lengths
+  (`tools/fade_keys.py`, which CI runs).
 - A button says what it does in words. An `AppButton` with a glyph and no
   label gives a `hint`, which is the tip it shows while the pointer rests on
   it (`HintTip`) and its name for accessibility tools

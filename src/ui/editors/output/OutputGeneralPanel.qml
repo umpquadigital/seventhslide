@@ -193,26 +193,11 @@ ScrollPage {
         // How an audio item's sound comes and goes here, unless the service
         // or the audio file says otherwise. A video's sound goes with its
         // picture instead, over this output's Media theme's Video transition.
-        Repeater {
-            model: [
-                { key: "fade_in_ms", label: qsTr("Fade in") },
-                { key: "fade_out_ms", label: qsTr("Fade out") },
-                { key: "overlap_ms", label: qsTr("Overlap") }
-            ]
-            delegate: GroupRow {
-                id: fadeRow
-                required property var modelData
-                FormRow {
-                    Layout.fillWidth: true
-                    label: fadeRow.modelData.label
-                    FadeField {
-                        objectName: "outputAudio_" + fadeRow.modelData.key
-                        ms: panel.dialog.audioFades[fadeRow.modelData.key]
-                        allowEmpty: false
-                        onEdited: function (v) { panel.dialog.setAudioFade(fadeRow.modelData.key, v) }
-                    }
-                }
-            }
+        FadeRows {
+            typed: panel.dialog.audioFades
+            allowEmpty: false
+            namePrefix: "outputAudio_"
+            onEdited: (key, v) => panel.dialog.setAudioFade(key, v)
         }
         GroupRow {
             FormRow {
