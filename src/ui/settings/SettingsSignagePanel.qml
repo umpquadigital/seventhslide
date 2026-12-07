@@ -48,7 +48,7 @@ Item {
             AppButton {
                 objectName: "machineStopButton"
                 size: "control"
-                Accessible.name: qsTr("Stop Program")
+                hint: qsTr("Stop program")
                 iconSource: Icons.url("displayOff", ink)
                 enabled: panel.dialog.canStop
                 onClicked: panel.dialog.stop()
@@ -56,7 +56,7 @@ Item {
             AppButton {
                 objectName: "machineEditButton"
                 size: "control"
-                Accessible.name: qsTr("Edit")
+                hint: qsTr("Edit")
                 iconSource: Icons.url("edit", ink)
                 enabled: panel.dialog.editable && panel.dialog.machine !== null
                 onClicked: panel.dialog.edit()

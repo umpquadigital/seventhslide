@@ -280,6 +280,7 @@ FocusScope {
                 text: qsTr("Routes")
                 tools: [
                     AppButton {
+                        hint: qsTr("Remove")
                         size: "control"
                         iconSource: Icons.url("trash", ink)
                         enabled: card.canRemoveSelected

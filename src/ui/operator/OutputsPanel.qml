@@ -333,16 +333,19 @@ Rectangle {
                             z: 2
 
                             PreviewCtrlBtn {
+                                hint: qsTr("Freeze")
                                 icon: "freeze"
                                 active: cardShell.isFrozen
                                 onClicked: root.show.live.toggleOutputFreeze(cardShell.outputId)
                             }
                             PreviewCtrlBtn {
+                                hint: qsTr("Blank")
                                 icon: "blank"
                                 active: cardShell.isBlank
                                 onClicked: root.show.live.toggleOutputBlank(cardShell.outputId)
                             }
                             PreviewCtrlBtn {
+                                hint: qsTr("Output settings")
                                 icon: "settings"
                                 active: false
                                 onClicked: root.outputSettingsRequested(cardShell.name)

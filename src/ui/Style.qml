@@ -223,6 +223,10 @@ QtObject {
     readonly property int editorZ: 1100
     readonly property int pickerZ: 1200
     readonly property int modalZ: 1400
+    /// A control's tip (HintTip), over the menus on the window's overlay.
+    readonly property int hintZ: 1600
+    /// How long the pointer rests on a control before its tip shows, in ms.
+    readonly property int hintDelay: 600
 
     // ---------------------------------------------------------------- roles --
     // Every colour the UI draws with has a role below or above. A literal colour

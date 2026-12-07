@@ -145,6 +145,7 @@ Item {
                 tools: [
                     AppButton {
                         objectName: "sideBuildPlay"
+                        hint: side.dialog.edit && side.dialog.edit.animations.playing ? qsTr("Stop") : qsTr("Play")
                         size: "compact"
                         ghost: true
                         enabled: buildPane.list.length > 0

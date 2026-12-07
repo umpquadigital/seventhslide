@@ -59,6 +59,7 @@ LibraryTab {
     canDelete: root.selectedEntryCount > 0
     // Files only: a folder is not one thing to convert.
     canConvert: !root.isItemLibrary && root.selectedFilenames.length > 0
+    convertHint: qsTr("Convert")
                 && root.selectedFolderIds.length === 0
 
     // What the list or the icon view says with nothing to show.

@@ -67,6 +67,7 @@ Item {
 
             AppButton {
                 objectName: "stackMoveUp"
+                hint: qsTr("Move up")
                 size: "control"
                 iconSource: Icons.url("up", ink)
                 enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, -1)
@@ -74,6 +75,7 @@ Item {
             }
             AppButton {
                 objectName: "stackMoveDown"
+                hint: qsTr("Move down")
                 size: "control"
                 iconSource: Icons.url("down", ink)
                 enabled: panel.dialog.canMoveStack(panel.dialog.shownStackId, 1)
@@ -81,6 +83,7 @@ Item {
             }
             Item { Layout.fillWidth: true }
             AppButton {
+                hint: qsTr("Delete")
                 size: "control"
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dialog.stackRows.length > 1 && panel.dialog.shownStackId.length > 0

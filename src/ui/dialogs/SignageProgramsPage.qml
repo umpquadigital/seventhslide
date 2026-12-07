@@ -181,7 +181,7 @@ ColumnLayout {
         AppButton {
             objectName: "programSettingsButton"
             size: "control"
-            Accessible.name: qsTr("Settings")
+            hint: qsTr("Settings")
             iconSource: Icons.url("settings", ink)
             enabled: page.selected !== null && page.editable
             onClicked: page.settingsAsked(page.selectedId, false)
@@ -189,7 +189,7 @@ ColumnLayout {
         AppButton {
             objectName: "programDuplicateButton"
             size: "control"
-            Accessible.name: qsTr("Duplicate")
+            hint: qsTr("Duplicate")
             iconSource: Icons.url("copy", ink)
             enabled: page.selected !== null && page.editable
             onClicked: page.duplicateSelected()
@@ -197,7 +197,7 @@ ColumnLayout {
         AppButton {
             objectName: "programDeleteButton"
             size: "control"
-            Accessible.name: qsTr("Delete")
+            hint: qsTr("Delete")
             iconSource: Icons.url("trash", ink)
             enabled: page.selected !== null && page.editable
             onClicked: page.beginDelete()
@@ -206,7 +206,7 @@ ColumnLayout {
             id: sendButton
             objectName: "programSendButton"
             size: "control"
-            Accessible.name: qsTr("Send")
+            hint: qsTr("Send")
             iconSource: Icons.url("sendTo", ink)
             visible: page.editable
             enabled: page.selected !== null && page.canSend

@@ -28,6 +28,7 @@ qt_add_qml_module(seventhslide_ui
         ContentTypes.qml
         TransitionKinds.qml
         controls/AppButton.qml
+        controls/HintTip.qml
         controls/AppScrollBar.qml
         dialogs/AppDialog.qml
         dialogs/AppPromptDialog.qml

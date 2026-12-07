@@ -63,6 +63,7 @@ ScrollPage {
         tools: [
             AppButton {
                 objectName: "priorityMoveUp"
+                hint: qsTr("Move up")
                 size: "control"
                 iconSource: Icons.url("up", ink)
                 enabled: panel.dialog.canMovePriority(-1)
@@ -70,6 +71,7 @@ ScrollPage {
             },
             AppButton {
                 objectName: "priorityMoveDown"
+                hint: qsTr("Move down")
                 size: "control"
                 iconSource: Icons.url("down", ink)
                 enabled: panel.dialog.canMovePriority(1)

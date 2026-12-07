@@ -127,6 +127,7 @@ ScrollPage {
                     }
                     IconToolButton {
                         objectName: "canvasSwapSides"
+                        hint: qsTr("Swap width and height")
                         size: "control"
                         icon: "swap"
                         onClicked: panel.dialog.swapCanvasSides()

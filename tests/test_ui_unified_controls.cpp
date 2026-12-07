@@ -3,6 +3,7 @@
 
 #include "glyphs.hpp"
 #include "test_qml.hpp"
+#include "test_wait.hpp"
 #include "ui_test_helpers.hpp"
 
 #include <seventhslide/model/output_config.hpp>
@@ -23,6 +24,7 @@ using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::QmlScene;
 using seventhslide::test::visible_text_under;
+using seventhslide::test::visible_items_of;
 
 QQuickWindow* show(QmlScene& scene, const char* qml)
 {
@@ -517,6 +519,79 @@ TEST_CASE("Every output icon the core stores has a glyph", "[ui][unified]")
         INFO(icon);
         CHECK(seventhslide::app::glyphs::find(icon) != nullptr);
     }
+}
+
+TEST_CASE("An icon-only button shows its hint as a tip while the pointer rests on it until pressed, and is named by it",
+          "[ui][unified]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    width: 300; height: 200
+    property alias button: button
+    readonly property string buttonName: button.Accessible.name
+    readonly property string labelledName: labelled.Accessible.name
+    readonly property string labelledDescription: labelled.Accessible.description
+    // Clipped, as a panel is: the tip is drawn over it all the same.
+    Item {
+        x: 20; y: 20; width: 40; height: 30
+        clip: true
+        Ui.IconToolButton { id: button; icon: "trash"; hint: "Delete slide" }
+    }
+    Ui.AppButton { id: labelled; x: 20; y: 120; label: "Save"; hint: "Save the song" }
+}
+)QML");
+    CHECK(window->property("buttonName").toString() == QStringLiteral("Delete slide"));
+    // A button with a label is named by it; its hint describes it.
+    CHECK(window->property("labelledName").toString() == QStringLiteral("Save"));
+    CHECK(window->property("labelledDescription").toString() == QStringLiteral("Save the song"));
+
+    auto* button = window->property("button").value<QQuickItem*>();
+    REQUIRE(button != nullptr);
+    // The tip's words, drawn on the overlay: a Text, not the HintTip that
+    // carries them.
+    const auto tip = [window]() -> QQuickItem* {
+        for (QQuickItem* item : visible_items_of(window->contentItem(), "QQuickText")) {
+            if (item->property("text").toString() == QStringLiteral("Delete slide"))
+                return item;
+        }
+        return nullptr;
+    };
+    CHECK(tip() == nullptr);
+    QTest::mouseMove(window, centre_of(button));
+    REQUIRE(seventhslide::test::wait_until([&] { return tip() != nullptr; }, 3000));
+    // Under the button, whole: not cut by the item that clips the button.
+    const QRectF at = tip()->mapRectToScene(QRectF(0, 0, tip()->width(), tip()->height()));
+    CHECK(at.top() > button->mapToScene(QPointF(0, button->height())).y());
+    // The tip takes no pointer: moving on the button keeps it hovered, and
+    // the tip with it.
+    QTest::mouseMove(window, centre_of(button) + QPoint(2, 0));
+    CHECK(button->property("hovered").toBool());
+    CHECK(tip() != nullptr);
+
+    // A press puts it away, and it is not made again while the pointer stays.
+    QObject* hint = nullptr;
+    for (QObject* o : button->findChildren<QObject*>()) {
+        if (QByteArray(o->metaObject()->className()).startsWith("HintTip_QMLTYPE_"))
+            hint = o;
+    }
+    REQUIRE(hint != nullptr);
+    QTest::mousePress(window, Qt::LeftButton, {}, centre_of(button));
+    CHECK_FALSE(hint->property("active").toBool());
+    QTest::mouseRelease(window, Qt::LeftButton, {}, centre_of(button));
+    QTest::mouseMove(window, centre_of(button) + QPoint(-2, 0));
+    CHECK_FALSE(hint->property("active").toBool());
+    CHECK(seventhslide::test::wait_until([&] { return tip() == nullptr; }, 3000));
+
+    // Away, and back: it comes again.
+    QTest::mouseMove(window, QPoint(250, 180));
+    CHECK_FALSE(hint->property("active").toBool());
+    QTest::mouseMove(window, centre_of(button));
+    CHECK(hint->property("active").toBool());
+    QTest::mouseMove(window, QPoint(250, 180));
+    CHECK(seventhslide::test::wait_until([&] { return tip() == nullptr; }, 3000));
 }
 
 TEST_CASE("A search field shows the owner's value after typing, when the owner clears it",

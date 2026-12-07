@@ -9,8 +9,6 @@ AppButton {
     property string icon: ""
     property bool on: false
     property bool menu: false
-    /// A tooltip; the label when there is none.
-    property string hint: ""
 
     size: "ribbon"
     iconSource: button.icon.length ? Icons.url(button.icon, button.ink, 2) : ""

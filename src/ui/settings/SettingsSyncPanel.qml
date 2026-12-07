@@ -315,12 +315,14 @@ ScrollPage {
         text: qsTr("Computers")
         tools: [
             AppButton {
+                hint: qsTr("Edit")
                 size: "control"
                 iconSource: Icons.url("edit", ink)
                 enabled: panel.dialog.canEditSelected && !panel.dialog.working
                 onClicked: panel.dialog.editSelected()
             },
             AppButton {
+                hint: qsTr("Remove")
                 visible: panel.dialog.canAdmin
                 size: "control"
                 iconSource: Icons.url("trash", ink)

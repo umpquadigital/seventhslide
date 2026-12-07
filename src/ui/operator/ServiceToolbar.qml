@@ -51,23 +51,23 @@ Rectangle {
         ServiceToolButton {
             panel: svcToolbar.panel
             icon: "pen"
-            Accessible.name: qsTr("Edit")
+            hint: qsTr("Edit")
             enabled: svcToolbar.panel.canEditItem
             onClicked: svcToolbar.panel.toolEditItem()
         }
         ServiceToolButton {
             panel: svcToolbar.panel
             icon: "trash"
-            Accessible.name: qsTr("Delete")
+            hint: qsTr("Delete")
             enabled: svcToolbar.panel.hasItemSelection
             onClicked: svcToolbar.panel.toolDeleteItem()
         }
         ServiceToolButton {
             id: svcStackBtn
             objectName: "itemStackButton"
+            hint: qsTr("Stack")
             panel: svcToolbar.panel
             icon: "layers"
-            Accessible.name: qsTr("Stack")
             visible: svcToolbar.panel.itemStacksShown
             enabled: svcToolbar.panel.canSetItemStack
             onClicked: {
@@ -80,10 +80,10 @@ Rectangle {
         // A schedule's: the selected item's settings, and Exit.
         ServiceToolButton {
             objectName: "entrySettingsButton"
+            hint: qsTr("Item settings")
             visible: svcToolbar.panel.scheduleShown
             panel: svcToolbar.panel
             icon: "clock"
-            Accessible.name: qsTr("Item Settings")
             enabled: svcToolbar.panel.canSetEntry
             onClicked: svcToolbar.panel.toolEntrySettings()
         }
@@ -92,14 +92,14 @@ Rectangle {
             visible: svcToolbar.panel.scheduleShown
             panel: svcToolbar.panel
             icon: "exit"
-            Accessible.name: qsTr("Close the program")
+            hint: qsTr("Close the program")
             onClicked: svcToolbar.panel.session.closeProgram()
         }
         ServiceToolButton {
+            hint: qsTr("Service settings")
             visible: !svcToolbar.panel.scheduleShown
             panel: svcToolbar.panel
             icon: "settings"
-            Accessible.name: qsTr("Service Settings")
             enabled: svcToolbar.panel.serviceOpen && svcToolbar.panel.servicesHere
             onClicked: svcToolbar.panel.serviceSettings().openDialog()
         }
@@ -108,7 +108,7 @@ Rectangle {
             visible: !svcToolbar.panel.scheduleShown
             panel: svcToolbar.panel
             icon: "more"
-            Accessible.name: qsTr("More")
+            hint: qsTr("More")
             enabled: svcToolbar.panel.serviceOpen
             onClicked: svcAddMenu.visible ? svcAddMenu.close() : svcAddMenu.openAt()
 

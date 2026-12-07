@@ -31,6 +31,9 @@ Rectangle {
                 id: cell
                 required property var modelData
                 readonly property bool on: !!cell.modelData.on
+                readonly property string hint: cell.modelData.hint ? String(cell.modelData.hint) : ""
+                Accessible.role: Accessible.Button
+                Accessible.name: cell.hint
                 width: palette.cellSize
                 height: (palette.height - 2) / 2
                 color: cell.on ? Style.onTint : (hover.containsMouse ? Style.btnGhostHover : "transparent")
@@ -40,6 +43,11 @@ Rectangle {
                     height: palette.glyph
                     source: Icons.url(String(cell.modelData.icon), cell.on ? Style.onInk : Style.text, 2)
                     sourceSize: Qt.size(palette.glyph, palette.glyph)
+                }
+                HintTip {
+                    text: cell.hint
+                    shown: hover.containsMouse
+                    down: hover.pressed
                 }
                 MouseArea {
                     id: hover

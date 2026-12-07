@@ -143,6 +143,7 @@ ScrollPage {
                         }
                     }
                     IconToolButton {
+                        hint: qsTr("Copy the address")
                         size: "control"
                         icon: "copy"
                         onClicked: Clipboard.setText(panel.dialog.address)

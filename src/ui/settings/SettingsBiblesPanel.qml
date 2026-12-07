@@ -79,6 +79,7 @@ Item {
             }
             Item { Layout.fillWidth: true }
             AppButton {
+                hint: qsTr("Delete")
                 size: "control"
                 iconSource: Icons.url("trash", ink)
                 enabled: !!panel.bible

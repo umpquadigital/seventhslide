@@ -334,6 +334,7 @@ GroupList {
         // A title or theme change, added at the end of the order.
         AppButton {
             id: addChipBtn
+            hint: qsTr("Add a change")
             Layout.alignment: Qt.AlignTop
             visible: group.dialog.lyricsMode === "guided"
             size: "control"
@@ -382,6 +383,7 @@ GroupList {
         }
         AppButton {
             objectName: "itemPlayDown"
+            hint: qsTr("Key down")
             size: "control"
             iconSource: Icons.url("down", ink)
             onClicked: group.dialog.stepTranspose(-1)
@@ -401,6 +403,7 @@ GroupList {
         }
         AppButton {
             objectName: "itemPlayUp"
+            hint: qsTr("Key up")
             size: "control"
             iconSource: Icons.url("up", ink)
             onClicked: group.dialog.stepTranspose(1)

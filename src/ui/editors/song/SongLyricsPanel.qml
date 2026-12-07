@@ -374,17 +374,20 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 AppButton {
+                    hint: qsTr("New verse")
                     size: "control"
                     iconSource: Icons.url("plus", ink)
                     onClicked: panel.dialog.addVerse()
                 }
                 AppButton {
+                    hint: qsTr("Duplicate verse")
                     size: "control"
                     iconSource: Icons.url("copy", ink)
                     enabled: panel.dialog.hasVerseSelection
                     onClicked: panel.dialog.duplicateSelectedVerse()
                 }
                 AppButton {
+                    hint: qsTr("Delete verse")
                     size: "control"
                     iconSource: Icons.url("trash", ink)
                     enabled: panel.dialog.hasVerseSelection

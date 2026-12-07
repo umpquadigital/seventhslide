@@ -23,6 +23,7 @@ Item {
 
     AppButton {
         id: btn
+        hint: root.armedStack ? qsTr("Send to %1").arg(Stacks.displayName(root.armedStack)) : qsTr("Send to")
         size: "compact"
         toggled: root.armedId.length > 0
         iconSource: {

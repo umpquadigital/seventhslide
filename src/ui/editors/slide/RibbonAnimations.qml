@@ -173,12 +173,14 @@ Row {
         row1: [
             RibbonButton {
                 objectName: "ribbonAnimationUp"
+                hint: qsTr("Move up")
                 icon: "up"
                 enabled: tab.currentIndex > 0
                 onClicked: tab.dialog.buildDrag.moved(tab.currentIndex, tab.currentIndex - 1)
             },
             RibbonButton {
                 objectName: "ribbonAnimationDown"
+                hint: qsTr("Move down")
                 icon: "down"
                 enabled: tab.currentIndex >= 0 && tab.currentIndex < (tab.dialog.animationList || []).length - 1
                 onClicked: tab.dialog.buildDrag.moved(tab.currentIndex, tab.currentIndex + 1)

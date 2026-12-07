@@ -40,6 +40,9 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property bool on: !!cell.modelData.on
+                readonly property string hint: cell.modelData.hint ? String(cell.modelData.hint) : ""
+                Accessible.role: Accessible.Button
+                Accessible.name: cell.modelData.label ? String(cell.modelData.label) : cell.hint
                 width: strip.cellH
                 height: strip.cellH - 2
                 color: cell.on ? Style.onTint : (hover.containsMouse ? Style.btnNeutralHoverTop : "transparent")
@@ -68,6 +71,11 @@ Rectangle {
                     font.italic: !!cell.modelData.italic
                     font.underline: !!cell.modelData.underline
                     font.strikeout: !!cell.modelData.strike
+                }
+                HintTip {
+                    text: cell.hint
+                    shown: hover.containsMouse
+                    down: hover.pressed
                 }
                 MouseArea {
                     id: hover

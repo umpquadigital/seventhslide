@@ -59,9 +59,9 @@ SidebarSection {
             compact: true
             objectName: "side" + sec.tag + "Style"
             items: [
-                { id: "bold", label: "B", bold: true, on: sec.flag("bold") },
-                { id: "italic", label: "I", italic: true, on: sec.flag("italic") },
-                { id: "underline", label: "U", underline: true, on: sec.flag("underline") }
+                { id: "bold", label: "B", bold: true, hint: qsTr("Bold"), on: sec.flag("bold") },
+                { id: "italic", label: "I", italic: true, hint: qsTr("Italic"), on: sec.flag("italic") },
+                { id: "underline", label: "U", underline: true, hint: qsTr("Underline"), on: sec.flag("underline") }
             ]
             onClicked: function (id) { sec.side.setProp(sec.line + "_" + id, !sec.flag(id)) }
         }

@@ -219,6 +219,7 @@ Item {
                     AppButton {
                         id: undoButton
                         objectName: "slideEditorUndo"
+                        hint: qsTr("Undo")
                         size: "compact"
                         iconSource: Icons.url("undo", undoButton.ink, 2)
                         enabled: !!root.edit && root.edit.canUndo
@@ -227,6 +228,7 @@ Item {
                     AppButton {
                         id: redoButton
                         objectName: "slideEditorRedo"
+                        hint: qsTr("Redo")
                         size: "compact"
                         iconSource: Icons.url("redo", redoButton.ink, 2)
                         enabled: !!root.edit && root.edit.canRedo
@@ -381,6 +383,7 @@ Item {
                     AppButton {
                         id: sidebarToggle
                         objectName: "slideEditorSidebarToggle"
+                        hint: qsTr("Sidebar")
                         visible: dialog.mode !== "bg"
                         Layout.alignment: Qt.AlignVCenter
                         size: "compact"
@@ -445,6 +448,7 @@ Item {
                     AppButton {
                         id: fitButton
                         objectName: "slideEditorZoomFit"
+                        hint: qsTr("Fit to window")
                         size: "compact"
                         iconSource: Icons.url("fit", fitButton.ink, 2)
                         onClicked: dialog.zoom = 0

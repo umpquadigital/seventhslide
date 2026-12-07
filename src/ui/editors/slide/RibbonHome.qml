@@ -66,10 +66,11 @@ Row {
             RibbonStrip {
                 objectName: "ribbonTypeStrip"
                 items: [
-                    { id: "bold", label: "B", bold: true, on: tab.dialog.flagOn("bold") },
-                    { id: "italic", label: "I", italic: true, on: tab.dialog.flagOn("italic") },
-                    { id: "underline", label: "U", underline: true, on: tab.dialog.flagOn("underline") },
-                    { id: "super", label: "x²", on: tab.dialog.superOn() }
+                    { id: "bold", label: "B", bold: true, hint: qsTr("Bold"), on: tab.dialog.flagOn("bold") },
+                    { id: "italic", label: "I", italic: true, hint: qsTr("Italic"), on: tab.dialog.flagOn("italic") },
+                    { id: "underline", label: "U", underline: true, hint: qsTr("Underline"),
+                      on: tab.dialog.flagOn("underline") },
+                    { id: "super", label: "x²", hint: qsTr("Superscript"), on: tab.dialog.superOn() }
                 ]
                 onClicked: function (id) {
                     if (id === "super")
@@ -108,15 +109,16 @@ Row {
                 objectName: "ribbonAlignStrip"
                 readonly property string align: String(tab.dialog.paragraphValue("align", tab.dialog.sel.align))
                 items: [
-                    { id: "left", icon: "textLeft", on: align === "left" },
-                    { id: "center", icon: "textCenter", on: align === "center" },
-                    { id: "right", icon: "textRight", on: align === "right" }
+                    { id: "left", icon: "textLeft", hint: qsTr("Align left"), on: align === "left" },
+                    { id: "center", icon: "textCenter", hint: qsTr("Center"), on: align === "center" },
+                    { id: "right", icon: "textRight", hint: qsTr("Align right"), on: align === "right" }
                 ]
                 onClicked: function (id) { tab.dialog.setParagraphProp("align", id) }
             },
             // Bullets: a mark before each line; the one that is on, picked, goes off.
             RibbonChoice {
                 objectName: "ribbonBullets"
+                hint: qsTr("Bullets")
                 icon: "bullets"
                 enabled: tab.runs
                 value: String(tab.dialog.sel.bullets)
@@ -132,14 +134,18 @@ Row {
             RibbonStrip {
                 objectName: "ribbonValignStrip"
                 items: [
-                    { id: "top", icon: "textTop", on: tab.dialog.sel.valign === "top" },
-                    { id: "middle", icon: "textMiddle", on: tab.dialog.sel.valign === "middle" },
-                    { id: "bottom", icon: "textBottom", on: tab.dialog.sel.valign === "bottom" }
+                    { id: "top", icon: "textTop", hint: qsTr("Align top"),
+                      on: tab.dialog.sel.valign === "top" },
+                    { id: "middle", icon: "textMiddle", hint: qsTr("Align middle"),
+                      on: tab.dialog.sel.valign === "middle" },
+                    { id: "bottom", icon: "textBottom", hint: qsTr("Align bottom"),
+                      on: tab.dialog.sel.valign === "bottom" }
                 ]
                 onClicked: function (id) { tab.dialog.setProp("valign", id) }
             },
             RibbonChoice {
                 objectName: "ribbonLineHeight"
+                hint: qsTr("Line spacing")
                 icon: "lineSpacing"
                 enabled: tab.runs
                 value: Number(tab.dialog.paragraphValue("line_height", tab.dialog.sel.line_height))
@@ -154,6 +160,7 @@ Row {
             // Columns: the sidebar's Text options set the gap.
             RibbonChoice {
                 objectName: "ribbonColumns"
+                hint: qsTr("Columns")
                 icon: "columns"
                 enabled: tab.dialog.selType === "text" && tab.dialog.selBinding === "static" && !tab.dialog.sel.cue_linked
                 value: Number(tab.dialog.sel.columns)

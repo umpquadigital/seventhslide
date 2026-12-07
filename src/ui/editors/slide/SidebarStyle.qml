@@ -12,11 +12,14 @@ RibbonStrip {
     property var parts: ["bold", "italic", "underline"]
 
     readonly property var glyphs: ({ bold: "B", italic: "I", underline: "U" })
+    readonly property var hints: ({ bold: qsTr("Bold"), italic: qsTr("Italic"),
+                                    underline: qsTr("Underline") })
 
     compact: true
     items: strip.parts.map(part => ({
         id: part,
         label: strip.glyphs[part],
+        hint: strip.hints[part],
         bold: part === "bold",
         italic: part === "italic",
         underline: part === "underline",

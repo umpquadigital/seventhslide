@@ -65,6 +65,8 @@ Item {
     property int addableSelectionCount: 0
     property bool canEdit: false
     property bool canConvert: false
+    /// What the convert button does on this tab, in words (its tip).
+    property string convertHint: qsTr("Save as Freeform")
     property bool canDuplicate: false
     property bool canDelete: false
     /// Something is selected that can be exported.

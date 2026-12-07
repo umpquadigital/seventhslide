@@ -127,6 +127,7 @@ Item {
             AppButton {
                 id: deleteField
                 objectName: "fieldsDelete"
+                hint: qsTr("Delete field")
                 size: "compact"
                 iconSource: Icons.url("trash", deleteField.ink, 2)
                 enabled: root.selectedName.length > 0
@@ -288,6 +289,7 @@ Item {
                         AppButton {
                             id: insertButton
                             objectName: "fieldInsert"
+                            hint: qsTr("Insert")
                             anchors.verticalCenter: parent.verticalCenter
                             size: "compact"
                             splitMenu: true

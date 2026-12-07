@@ -213,12 +213,14 @@ Item {
                 Item { Layout.fillWidth: true }
                 AppButton {
                     objectName: "serviceSettingsButton"
+                    hint: qsTr("Service settings")
                     size: "control"
                     iconSource: Icons.url("settings", ink)
                     enabled: services.selected !== null
                     onClicked: root.settingsAsked(services.selectedId, false)
                 }
                 AppButton {
+                    hint: qsTr("Delete")
                     size: "control"
                     iconSource: Icons.url("trash", ink)
                     enabled: services.selected !== null
@@ -226,6 +228,7 @@ Item {
                 }
                 AppButton {
                     objectName: "serviceImportButton"
+                    hint: qsTr("Import")
                     size: "control"
                     iconSource: Icons.url("import", ink)
                     enabled: !!root.session && root.session.ready

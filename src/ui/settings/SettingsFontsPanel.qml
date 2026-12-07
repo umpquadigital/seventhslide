@@ -99,6 +99,7 @@ Item {
             Item { Layout.fillWidth: true }
             AppButton {
                 objectName: "removeFonts"
+                hint: qsTr("Remove")
                 size: "control"
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dialog.canRemove

@@ -203,6 +203,7 @@ ScrollPage {
         tools: [
             AppButton {
                 objectName: "authorUp"
+                hint: qsTr("Move up")
                 size: "control"
                 takesFocus: true
                 iconSource: Icons.url("up", ink)
@@ -211,6 +212,7 @@ ScrollPage {
             },
             AppButton {
                 objectName: "authorDown"
+                hint: qsTr("Move down")
                 size: "control"
                 takesFocus: true
                 iconSource: Icons.url("down", ink)
@@ -219,6 +221,7 @@ ScrollPage {
             },
             AppButton {
                 objectName: "authorRemove"
+                hint: qsTr("Remove author")
                 size: "control"
                 takesFocus: true
                 iconSource: Icons.url("trash", ink)
@@ -425,6 +428,7 @@ ScrollPage {
                     }
                     AppButton {
                         objectName: "playDown"
+                        hint: qsTr("Key down")
                         size: "control"
                         iconSource: Icons.url("down", ink)
                         onClicked: panel.dialog.stepTranspose(-1)
@@ -446,6 +450,7 @@ ScrollPage {
                     }
                     AppButton {
                         objectName: "playUp"
+                        hint: qsTr("Key up")
                         size: "control"
                         iconSource: Icons.url("up", ink)
                         onClicked: panel.dialog.stepTranspose(1)
@@ -532,6 +537,7 @@ ScrollPage {
         tools: [
             AppButton {
                 objectName: "songbookRemove"
+                hint: qsTr("Remove songbook")
                 size: "control"
                 takesFocus: true
                 iconSource: Icons.url("trash", ink)

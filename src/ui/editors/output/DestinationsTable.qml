@@ -77,7 +77,7 @@ Item {
             AppButton {
                 objectName: "destinationMoveUp"
                 size: "control"
-                Accessible.name: qsTr("Move up")
+                hint: qsTr("Move up")
                 iconSource: Icons.url("up", ink)
                 enabled: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, -1)
                 onClicked: panel.moveSelected(-1)
@@ -85,7 +85,7 @@ Item {
             AppButton {
                 objectName: "destinationMoveDown"
                 size: "control"
-                Accessible.name: qsTr("Move down")
+                hint: qsTr("Move down")
                 iconSource: Icons.url("down", ink)
                 enabled: panel.dialog.canMoveDestination(panel.dialog.selectedDestId, 1)
                 onClicked: panel.moveSelected(1)
@@ -93,7 +93,7 @@ Item {
             Item { Layout.fillWidth: true }
             AppButton {
                 size: "control"
-                Accessible.name: qsTr("Remove")
+                hint: qsTr("Remove")
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dest !== null
                 onClicked: panel.dialog.removeDestination(panel.dest.id)

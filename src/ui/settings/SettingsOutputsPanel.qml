@@ -47,6 +47,7 @@ Item {
 
             AppButton {
                 objectName: "outputMoveUp"
+                hint: qsTr("Move up")
                 size: "control"
                 iconSource: Icons.url("up", ink)
                 enabled: panel.dialog.canMoveShown(-1)
@@ -54,6 +55,7 @@ Item {
             }
             AppButton {
                 objectName: "outputMoveDown"
+                hint: qsTr("Move down")
                 size: "control"
                 iconSource: Icons.url("down", ink)
                 enabled: panel.dialog.canMoveShown(1)
@@ -61,12 +63,14 @@ Item {
             }
             Item { Layout.fillWidth: true }
             AppButton {
+                hint: qsTr("Edit")
                 size: "control"
                 iconSource: Icons.url("edit", ink)
                 enabled: panel.dialog.shownId.length > 0
                 onClicked: panel.dialog.openShown()
             }
             AppButton {
+                hint: qsTr("Delete")
                 size: "control"
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dialog.shownId.length > 0

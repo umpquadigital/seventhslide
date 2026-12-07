@@ -142,6 +142,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             spacing: 4
             IconToolButton {
+                hint: strip.muted ? qsTr("Unmute") : qsTr("Mute")
                 size: "compact"
                 icon: strip.muted ? "speakerMuted" : "audio"
                 danger: strip.muted
@@ -149,6 +150,7 @@ Item {
                                                              !strip.muted))
             }
             IconToolButton {
+                hint: qsTr("Listen")
                 size: "compact"
                 icon: "headphones"
                 toggled: strip.listen

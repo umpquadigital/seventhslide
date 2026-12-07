@@ -15,6 +15,7 @@ AppButton {
         return Icons.url(id, ink, 2)
     }
 
+    hint: qsTr("Icon")
     size: "control"
     splitMenu: true
     menuOpen: grid.visible

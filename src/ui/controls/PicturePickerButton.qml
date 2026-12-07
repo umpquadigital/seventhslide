@@ -25,6 +25,7 @@ AppButton {
     readonly property int choiceSize: 20
     readonly property int swatchSize: 14
 
+    hint: qsTr("Picture")
     size: "control"
     splitMenu: true
     menuOpen: menu.visible
@@ -58,6 +59,7 @@ AppButton {
 
             // Initials: no picture.
             AppButton {
+                hint: qsTr("Initials")
                 size: "standard"
                 ghost: true
                 toggled: !button.glyph.length && !button.hasImage

@@ -12,6 +12,11 @@ Rectangle {
 
     property string label: ""
     property string iconSource: ""
+    /// What the button does, in words: shown in a tip while the pointer rests
+    /// on it. For accessibility tools it is the button's name when there is
+    /// no label, and describes it when there is. An icon-only button needs one
+    /// (tools/button_hints.py).
+    property string hint: ""
     /// The icon after the label rather than before it ("Next ▶").
     property bool iconAfter: false
 
@@ -211,6 +216,14 @@ Rectangle {
         return Math.max(root._h, root.minWidth, root.contentWidth) + split
     }
 
+    Accessible.role: Accessible.Button
+    Accessible.name: root.label.length ? root.label : root.hint
+    Accessible.description: root.label.length ? root.hint : ""
+    Accessible.onPressAction: {
+        if (root.enabled)
+            root.clicked()
+    }
+
     radius: Style.btnRadius
     border.width: 1
     border.color: root._face.edge
@@ -231,6 +244,12 @@ Rectangle {
         visible: root._face.sheen > 0
         color: Style.sheen
         opacity: root._face.sheen
+    }
+
+    HintTip {
+        text: root.hint
+        shown: pressArea.containsMouse || splitArea.containsMouse
+        down: root.down || root.menuOpen
     }
 
     Item {

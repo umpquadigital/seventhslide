@@ -47,9 +47,11 @@ RowLayout {
         enabled: verseTools.dialog.hasVerseSelection
         opacity: enabled ? 1 : 0.4
         items: [
-            { id: "b", label: "B", bold: true, on: verseTools.panel.verseFmtBold },
-            { id: "i", label: "I", bold: true, italic: true, on: verseTools.panel.verseFmtItalic },
-            { id: "u", label: "U", bold: true, underline: true, on: verseTools.panel.verseFmtUnderline }
+            { id: "b", label: "B", bold: true, hint: qsTr("Bold"), on: verseTools.panel.verseFmtBold },
+            { id: "i", label: "I", bold: true, italic: true, hint: qsTr("Italic"),
+              on: verseTools.panel.verseFmtItalic },
+            { id: "u", label: "U", bold: true, underline: true, hint: qsTr("Underline"),
+              on: verseTools.panel.verseFmtUnderline }
         ]
         onClicked: function (id) { verseTools.panel.applyLyricFormat(id) }
     }
@@ -71,6 +73,7 @@ RowLayout {
         onEscaped: verseTools.panel.revertVerseChord()
     }
     AppButton {
+        hint: qsTr("Line break")
         size: "control"
         iconSource: Icons.url("break", ink)
         enabled: verseTools.dialog.hasVerseSelection

@@ -239,7 +239,7 @@ Rectangle {
                 visible: root.scheduled
                 size: "compact"
                 label: qsTr("Run")
-                Accessible.name: qsTr("Run schedule")
+                hint: qsTr("Run schedule")
                 iconSource: Icons.url("play", ink, 2)
                 toggled: root.scheduled && root.show.schedule.running
                 toggledKind: "on"
@@ -260,6 +260,7 @@ Rectangle {
             // Options menu: follow live line and auto-advance timing.
             AppButton {
                 id: optsBtn
+                hint: qsTr("Options")
                 size: "compact"
                 z: 20
                 Layout.alignment: Qt.AlignVCenter

@@ -212,6 +212,7 @@ Item {
 
                     LibToolBtn {
                         id: createButton
+                        hint: qsTr("New")
                         visible: root.activeTab.offersCreate
                         icon: root.activeTab.createIcon
                         enabled: root.sessionReady
@@ -262,6 +263,7 @@ Item {
                     }
                     LibToolBtn {
                         id: exportButton
+                        hint: qsTr("Export")
                         visible: root.activeTab.offersExport
                         icon: "export"
                         enabled: root.sessionReady && root.activeTab.canExport
@@ -296,30 +298,35 @@ Item {
                         }
                     }
                     LibToolBtn {
+                        hint: qsTr("Edit")
                         visible: root.activeTab.offersEdit
                         icon: "pen"
                         enabled: root.canEdit
                         onClicked: root.activeTab.editSelected()
                     }
                     LibToolBtn {
+                        hint: root.activeTab.convertHint
                         visible: root.activeTab.offersConvert
                         icon: "hammer"
                         enabled: root.canConvert
                         onClicked: root.activeTab.convertSelected()
                     }
                     LibToolBtn {
+                        hint: qsTr("Duplicate")
                         visible: root.activeTab.offersDuplicate
                         icon: "copy"
                         enabled: root.canDuplicate
                         onClicked: root.activeTab.duplicateSelected()
                     }
                     LibToolBtn {
+                        hint: qsTr("Delete")
                         visible: root.activeTab.offersDelete
                         icon: "trash"
                         enabled: root.canDelete
                         onClicked: root.toolDelete()
                     }
                     LibToolBtn {
+                        hint: root.mediaIconsMode ? qsTr("Show as a list") : qsTr("Show as icons")
                         visible: root.activeTab.offersViewToggle
                         icon: root.mediaIconsMode ? "list" : "grid"
                         enabled: root.sessionReady

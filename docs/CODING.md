@@ -981,6 +981,10 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   `tools/text_fields.py`, which CI runs, lists the few fields that a view
   defines itself, and why.
 - `AppPromptDialog` is the only name prompt.
+- A button says what it does in words. An `AppButton` with a glyph and no
+  label gives a `hint`, which is the tip it shows while the pointer rests on
+  it (`HintTip`) and its name for accessibility tools
+  (`tools/button_hints.py`, which CI runs).
 - Every window is a `WindowShell`: a title bar, a rail of pages, the page area
   and a Cancel / Save bar. The window itself keeps its scrim, keys and
   confirmations.

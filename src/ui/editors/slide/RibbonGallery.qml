@@ -134,6 +134,7 @@ Row {
             model: [-1, 1]
             delegate: AppButton {
                 id: pager
+                hint: pager.modelData < 0 ? qsTr("Previous page") : qsTr("Next page")
                 required property int modelData
                 size: "compact"
                 width: 18
