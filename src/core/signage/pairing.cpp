@@ -3,6 +3,7 @@
 #include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/crypto/random.hpp"
 #include "seventhslide/crypto/sha256.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -22,9 +23,7 @@ std::string new_pairing_nonce()
 
 bool is_pairing_nonce(std::string_view nonce)
 {
-    return nonce.size() == 64 && std::ranges::all_of(nonce, [](char c) {
-               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-           });
+    return nonce.size() == 64 && std::ranges::all_of(nonce, util::is_lower_hex_digit);
 }
 
 std::string pairing_commitment(std::string_view nonce)

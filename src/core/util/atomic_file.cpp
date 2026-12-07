@@ -1,5 +1,7 @@
 #include "seventhslide/util/atomic_file.hpp"
 
+#include "seventhslide/util/strings.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -359,7 +361,7 @@ void sync_folder_of(const std::filesystem::path& path)
     const auto tag = name.substr(dot + 1);
     const auto dash = tag.find('-');
     const auto digits = [](std::string_view s) {
-        return !s.empty() && std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; });
+        return !s.empty() && std::ranges::all_of(s, is_digit);
     };
     if (dash == std::string_view::npos || !digits(tag.substr(0, dash))
         || !digits(tag.substr(dash + 1))) {

@@ -19,6 +19,7 @@
 #include "seventhslide/util/atomic_file.hpp"
 #include "seventhslide/util/error_text.hpp"
 #include "seventhslide/util/read_file.hpp"
+#include "seventhslide/util/strings.hpp"
 #include "seventhslide/version.hpp"
 
 #include <QCoreApplication>
@@ -27,7 +28,6 @@
 #include <QTimer>
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <system_error>
 #include <utility>
@@ -66,16 +66,6 @@ bool write_json_file(const fs::path& path, const json& j)
         return false;
     }
     return true;
-}
-
-[[nodiscard]] std::string trimmed(std::string s)
-{
-    const auto space = [](unsigned char c) { return std::isspace(c) != 0; };
-    s.erase(s.begin(), std::ranges::find_if_not(s, space));
-    while (!s.empty() && space(static_cast<unsigned char>(s.back()))) {
-        s.pop_back();
-    }
-    return s;
 }
 
 [[nodiscard]] json failure(const std::string& why)
@@ -193,9 +183,7 @@ std::optional<Playing> Playing::from_json(const json& j)
     Playing out{text("library"),     text("edition"), text("program"), text("name"), text("from"),
                 text("from_name"),   text("received_at"), text("send"), text("sent_at")};
     // The edition names a folder here: 64 lower-case hex digits, nothing else.
-    const bool hex = out.edition.size() == 64 && std::ranges::all_of(out.edition, [](char c) {
-        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-    });
+    const bool hex = out.edition.size() == 64 && std::ranges::all_of(out.edition, util::is_lower_hex_digit);
     if (!sync::is_library_uid(out.library) || !hex) {
         return std::nullopt;
     }
@@ -238,8 +226,8 @@ Machine::Machine(MachineOptions options, QObject* parent)
     // Named as it was last named; the name it is started with is its first.
     auto settings = link::SyncSettings::load(options_.data);
     auto name = settings.computer_name;
-    if (name.empty() && !trimmed(options_.name).empty()) {
-        name = trimmed(options_.name);
+    if (name.empty() && !util::trim(options_.name).empty()) {
+        name = util::trim(options_.name);
         settings.computer_name = name;
         if (!settings.save(options_.data)) {
             qCWarning(lc_machine).noquote() << "Its name could not be written in" << q(shown);
@@ -539,7 +527,7 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
 {
     sync::SignedInvite invite;
     try {
-        invite = sync::read_invite(trimmed(code));
+        invite = sync::read_invite(util::trim(code));
     } catch (const std::exception& ex) {
         done(failure(util::message_for_people(ex)));
         return;
@@ -577,7 +565,7 @@ void Machine::join(const std::string& code, std::function<void(json)> done)
         return;
     }
     lib->run(
-        [uid, code = trimmed(code)](sync::SyncStore& store, const sync::Identity& me) {
+        [uid, code = util::trim(code)](sync::SyncStore& store, const sync::Identity& me) {
             sync::MemberLog(store, me, uid).join(sync::read_invite(code));
             return json{{"ok", true}, {"wrote", true}};
         },
@@ -648,7 +636,7 @@ json Machine::leave()
 
 std::string Machine::rename(const std::string& name)
 {
-    const auto clean = trimmed(name);
+    const auto clean = util::trim(name);
     if (clean.empty()) {
         return "Give the machine a name.";
     }
@@ -690,7 +678,7 @@ bool Machine::check_pin(const std::string& pin) const
 
 std::string Machine::set_pin(const std::string& next)
 {
-    if (next.size() < k_shortest_pin || !std::ranges::all_of(next, [](unsigned char c) { return std::isdigit(c); })) {
+    if (next.size() < k_shortest_pin || !std::ranges::all_of(next, util::is_digit)) {
         return "A PIN is " + std::to_string(k_shortest_pin) + " digits or more.";
     }
     // Kept as a box only it opens, which no other user of this computer reads:

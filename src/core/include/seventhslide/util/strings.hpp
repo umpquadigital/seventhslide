@@ -49,6 +49,18 @@ namespace seventhslide::util {
     return is_alpha(c) || is_digit(c);
 }
 
+/// 0-9, a-f or A-F.
+[[nodiscard]] constexpr bool is_hex_digit(char c) noexcept
+{
+    return is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+/// 0-9 or a-f: a digit of a hash or an id written in lower case.
+[[nodiscard]] constexpr bool is_lower_hex_digit(char c) noexcept
+{
+    return is_digit(c) || (c >= 'a' && c <= 'f');
+}
+
 [[nodiscard]] constexpr char to_lower(char c) noexcept
 {
     return is_upper(c) ? static_cast<char>(c - 'A' + 'a') : c;
@@ -91,6 +103,20 @@ namespace seventhslide::util {
     std::string out(s);
     for (char& c : out) {
         c = to_upper(c);
+    }
+    return out;
+}
+
+/// ``s``'s ASCII letters and digits only, lower-cased: "Words & Music",
+/// "words_music" and "wordsMusic" are all "wordsmusic".
+[[nodiscard]] inline std::string fold_alnum(std::string_view s)
+{
+    std::string out;
+    out.reserve(s.size());
+    for (const char c : s) {
+        if (is_alnum(c)) {
+            out.push_back(to_lower(c));
+        }
     }
     return out;
 }

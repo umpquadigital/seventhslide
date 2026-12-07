@@ -254,9 +254,7 @@ struct Sfnt {
         if (c == ' ' || c == '-' || c == '_') {
             end_word();
         } else {
-            const auto is_lower = [](char x) { return x >= 'a' && x <= 'z'; };
-            const auto is_upper = [](char x) { return x >= 'A' && x <= 'Z'; };
-            if (is_lower(before) && is_upper(c)) {
+            if (util::is_lower(before) && util::is_upper(c)) {
                 end_word();
             }
             word.push_back(c);

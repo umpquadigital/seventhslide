@@ -38,7 +38,7 @@ bool is_absolute_dir(std::string_view entry, std::string_view platform_id)
     }
     const auto is_slash = [](char c) { return c == '\\' || c == '/'; };
     const bool drive = entry.size() >= 3
-                       && ((entry[0] >= 'A' && entry[0] <= 'Z') || (entry[0] >= 'a' && entry[0] <= 'z'))
+                       && util::is_alpha(entry[0])
                        && entry[1] == ':' && is_slash(entry[2]);
     const bool share = entry.size() >= 3 && entry[0] == '\\' && entry[1] == '\\'
                        && !is_slash(entry[2]);

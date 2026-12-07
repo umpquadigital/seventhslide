@@ -88,6 +88,11 @@ jobs:
       - name: Store files
         run: python3 tools/store_files.py
 
+      # ASCII text tested by util/strings.hpp, never by <cctype>, whose tests
+      # follow the locale.
+      - name: ASCII text
+        run: python3 tools/cctype_calls.py
+
       # What a view leaves to others: which menu is open is the menu's, not
       # an editor state's; a text field is the control kit's; a file
       # chooser's media formats are C++'s.

@@ -28,6 +28,42 @@ TEST_CASE("util case folding leaves non-ASCII bytes untouched", "[util][strings]
     REQUIRE(util::to_upper(accented) == "\xC3\x89GLISE");
 }
 
+TEST_CASE("util's hex digits are ASCII, in either case or in lower case only", "[util][strings]")
+{
+    for (const char c : std::string_view("0123456789abcdefABCDEF")) {
+        CHECK(util::is_hex_digit(c));
+    }
+    for (const char c : std::string_view("0123456789abcdef")) {
+        CHECK(util::is_lower_hex_digit(c));
+    }
+    for (const char c : std::string_view("gG-x \xC3\xA0")) {
+        CHECK_FALSE(util::is_hex_digit(c));
+    }
+    CHECK_FALSE(util::is_lower_hex_digit('A'));
+}
+
+TEST_CASE("A byte past ASCII is no letter, digit or space whatever the locale", "[util][strings]")
+{
+    for (int b = 0x80; b <= 0xFF; ++b) {
+        const auto c = static_cast<char>(b);
+        INFO(b);
+        CHECK_FALSE(util::is_alnum(c));
+        CHECK_FALSE(util::is_space(c));
+        CHECK_FALSE(util::is_hex_digit(c));
+    }
+    // "à" ends in 0xA0, a space in Latin-1: trimmed, it stays whole.
+    CHECK(util::trim_view("x\xC3\xA0") == "x\xC3\xA0");
+}
+
+TEST_CASE("util::fold_alnum keeps ASCII letters and digits, lower-cased", "[util][strings]")
+{
+    CHECK(util::fold_alnum("Words & Music") == "wordsmusic");
+    CHECK(util::fold_alnum("words_music") == "wordsmusic");
+    CHECK(util::fold_alnum("1 Kings") == "1kings");
+    CHECK(util::fold_alnum("\xC3\x89glise") == "glise");
+    CHECK(util::fold_alnum("").empty());
+}
+
 TEST_CASE("util::iequals and contains_ci", "[util][strings]")
 {
     REQUIRE(util::iequals("CHORD", "chord"));

@@ -10,6 +10,7 @@
 
 #include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/util/strings.hpp>
 
 #include <QDir>
 #include <QDirIterator>
@@ -27,7 +28,6 @@
 #include <QtLogging>
 
 #include <algorithm>
-#include <cctype>
 #include <exception>
 #include <functional>
 #include <memory>
@@ -66,7 +66,7 @@ void add_security_headers(const QHttpServerRequest& request, QHttpServerResponse
 {
     QByteArray authority = request.url().authority(QUrl::FullyEncoded).toLatin1();
     authority.removeIf([](char c) {
-        return !(std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '.' || c == ':'
+        return !(util::is_alnum(c) || c == '.' || c == ':'
                  || c == '-' || c == '[' || c == ']');
     });
     QHttpHeaders headers = response.headers();

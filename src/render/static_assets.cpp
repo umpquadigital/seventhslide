@@ -12,7 +12,7 @@ namespace {
 {
     // Allow spaces and () - common in imported media filenames. Still reject
     // quotes / path tricks that could break out of a URL.
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+    return util::is_alnum(c)
         || c == '.' || c == '_' || c == '~' || c == '/' || c == '-' || c == ' ' || c == '(' || c == ')' || c == '[' || c == ']'
         || c == '+' || c == ',' || c == '=' || c == '@' || c == '!';
 }

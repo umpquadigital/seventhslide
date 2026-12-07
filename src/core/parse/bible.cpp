@@ -239,14 +239,7 @@ const std::regex k_book_num_prefix_re(
         }
         s = num + " " + s.substr(static_cast<std::size_t>(m.length()));
     }
-    std::string out;
-    out.reserve(s.size());
-    for (const char c : s) {
-        if (util::is_alnum(c)) {
-            out.push_back(util::to_lower(c));
-        }
-    }
-    return out;
+    return util::fold_alnum(s);
 }
 
 // Trailing chapter:verse[-verse] (en-dash normalized to '-' before match).

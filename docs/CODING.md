@@ -147,6 +147,24 @@ made to be slow to read.
   rules, and fails one that is slow to read it or crashes. A new reader is
   added there.
 
+### ASCII text
+
+Names, keys, tags, ids and the parts of addresses the code reads are ASCII,
+and are tested a byte at a time with `util/strings.hpp`: `is_space`,
+`is_alpha`, `is_alnum`, `is_digit`, `is_hex_digit`, `is_lower_hex_digit`,
+`to_lower`, `to_upper`, `trim_view` and `fold_alnum`. A byte past ASCII is
+none of these, so UTF-8 text passes through whole.
+
+- Do not use `<cctype>`. Its tests follow the locale Qt sets from the
+  environment: in a single-byte locale a UTF-8 continuation byte is a space
+  or a letter, and in a Turkish one `std::tolower('I')` is not `'i'`.
+- Do not write the tests out by hand (`c >= 'a' && c <= 'z'`) where a helper
+  says it.
+- `tools/cctype_calls.py`, which CI runs, fails on `<cctype>` and its
+  functions in `src/`, called or passed by name (`::tolower`). The sync
+  thread's own files (`src/core/sync`, `src/core/db/sync_*`, `src/link`) keep
+  theirs, and the check names those that use `<cctype>`.
+
 ### This computer's own files
 
 The files the app keeps for this computer in its data folder, outside every

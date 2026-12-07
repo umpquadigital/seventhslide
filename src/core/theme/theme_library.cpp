@@ -64,8 +64,7 @@ std::string theme_bg_key(std::string_view theme_id)
 {
     bool safe = !theme_id.empty();
     for (char c : theme_id) {
-        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
-                        || c == '_' || c == '-';
+        const bool ok = util::is_alnum(c) || c == '_' || c == '-';
         if (!ok) {
             safe = false;
             break;

@@ -1,6 +1,7 @@
 #include "seventhslide/model/signage_program.hpp"
 
 #include "seventhslide/util/random_id.hpp"
+#include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 
@@ -14,9 +15,7 @@ bool stack_loops(const SignageProgram& program, std::string_view stack_id)
 
 bool is_program_output_id(std::string_view id) noexcept
 {
-    return id.size() == 32 && std::ranges::all_of(id, [](char c) {
-               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-           });
+    return id.size() == 32 && std::ranges::all_of(id, util::is_lower_hex_digit);
 }
 
 std::string new_program_output_id()

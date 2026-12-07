@@ -1,8 +1,9 @@
 #include "seventhslide/update/update_hours.hpp"
 
+#include "seventhslide/util/strings.hpp"
+
 #include <nlohmann/json.hpp>
 
-#include <cctype>
 
 namespace seventhslide::update {
 
@@ -46,7 +47,7 @@ std::optional<int> clock_minute(std::string_view text)
         return std::nullopt;
     }
     for (const std::size_t at : {0U, 1U, 3U, 4U}) {
-        if (std::isdigit(static_cast<unsigned char>(text[at])) == 0) {
+        if (!util::is_digit(text[at])) {
             return std::nullopt;
         }
     }

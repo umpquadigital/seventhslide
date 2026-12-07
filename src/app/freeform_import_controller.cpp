@@ -195,7 +195,7 @@ void remove_quietly(const fs::path& path)
     const auto space = title.find(' ');
     if (space != std::string::npos && space > 0
         && std::all_of(title.begin(), title.begin() + static_cast<std::ptrdiff_t>(space),
-                       [](char c) { return c >= '0' && c <= '9'; })) {
+                       util::is_digit)) {
         title = title.substr(space + 1);
     }
     return title;

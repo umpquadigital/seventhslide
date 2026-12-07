@@ -32,20 +32,17 @@ bool names_scheme(std::string_view text)
 {
     const auto colon = text.find(':');
     if (colon == std::string_view::npos || colon == 0
-        || !std::isalpha(static_cast<unsigned char>(text.front()))) {
+        || !util::is_alpha(text.front())) {
         return false;
     }
     const auto scheme = text.substr(0, colon);
-    if (!std::ranges::all_of(scheme, [](unsigned char c) {
-            return std::isalnum(c) || c == '+' || c == '-' || c == '.';
-        })) {
+    if (!std::ranges::all_of(scheme,
+                             [](char c) { return util::is_alnum(c) || c == '+' || c == '-' || c == '.'; })) {
         return false;
     }
     auto rest = text.substr(colon + 1);
     const auto port = rest.substr(0, rest.find_first_of("/?#"));
-    const bool is_port = !port.empty() && std::ranges::all_of(port, [](unsigned char c) {
-        return std::isdigit(c) != 0;
-    });
+    const bool is_port = !port.empty() && std::ranges::all_of(port, util::is_digit);
     return !is_port;
 }
 
@@ -74,7 +71,7 @@ std::string url_path(std::string_view path)
 std::string windows_path(std::string_view t)
 {
     std::string out;
-    if (t.size() >= 3 && std::isalpha(static_cast<unsigned char>(t[0])) != 0 && t[1] == ':'
+    if (t.size() >= 3 && util::is_alpha(t[0]) && t[1] == ':'
         && (t[2] == '\\' || t[2] == '/')) {
         out = "/" + std::string(t);
     } else if (t.size() >= 3 && t.starts_with("\\\\") && t[2] != '\\' && t[2] != '/') {
@@ -92,9 +89,8 @@ std::optional<std::string> web_url_from_text(std::string_view text)
     const auto windows = windows_path(t);
     // Words are not an address; a path may have spaces in it (not tabs or lines).
     const bool path = (!t.empty() && t.front() == '/') || !windows.empty();
-    if (t.empty() || std::ranges::any_of(t, [path](unsigned char c) {
-            return std::isspace(c) != 0 && !(path && c == ' ');
-        })) {
+    if (t.empty()
+        || std::ranges::any_of(t, [path](char c) { return util::is_space(c) && !(path && c == ' '); })) {
         return std::nullopt;
     }
     std::string url;

@@ -504,9 +504,8 @@ std::vector<std::string> install_command(Installer installer,
                                          std::string_view path,
                                          std::string_view sha256)
 {
-    const bool digest = sha256.size() == 64 && std::all_of(sha256.begin(), sha256.end(), [](char c) {
-                            return util::is_digit(c) || (c >= 'a' && c <= 'f');
-                        });
+    const bool digest =
+        sha256.size() == 64 && std::all_of(sha256.begin(), sha256.end(), util::is_lower_hex_digit);
     if (!path.starts_with('/') || !digest) {
         return {};
     }

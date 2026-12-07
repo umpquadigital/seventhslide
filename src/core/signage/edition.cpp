@@ -44,7 +44,7 @@ constexpr int k_part_depth = jr::k_max_depth + 8;
 [[nodiscard]] bool is_hex(std::string_view s, std::size_t length)
 {
     return s.size() == length
-           && std::ranges::all_of(s, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+           && std::ranges::all_of(s, util::is_lower_hex_digit);
 }
 
 [[nodiscard]] const json& member(const json& j, const char* key)

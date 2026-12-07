@@ -8,20 +8,6 @@
 namespace seventhslide::model {
 namespace {
 
-/// Lower-case, letters and digits only - so "Words & Music", "words_music" and
-/// "wordsMusic" all fold to the same key.
-[[nodiscard]] std::string fold(std::string_view raw)
-{
-    std::string out;
-    out.reserve(raw.size());
-    for (const char c : raw) {
-        if (util::is_alnum(c)) {
-            out.push_back(util::to_lower(c));
-        }
-    }
-    return out;
-}
-
 [[nodiscard]] std::string str_field(const nlohmann::json& j, const char* key)
 {
     if (!j.contains(key) || !j[key].is_string()) {
@@ -50,7 +36,7 @@ void Author::add_role(AuthorRole role)
 
 std::string normalize_author_role_type(std::string_view raw)
 {
-    const auto key = fold(raw);
+    const auto key = util::fold_alnum(raw);
     if (key.empty()) {
         return {};
     }
@@ -76,7 +62,7 @@ std::string normalize_author_role_type(std::string_view raw)
 
 std::vector<AuthorRole> author_roles_from_type_string(std::string_view raw)
 {
-    const auto key = fold(raw);
+    const auto key = util::fold_alnum(raw);
     if (key.empty()) {
         return {};
     }

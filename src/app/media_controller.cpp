@@ -32,7 +32,6 @@
 #include <QVariant>
 
 #include <algorithm>
-#include <cctype>
 #include <filesystem>
 #include <map>
 #include <optional>
