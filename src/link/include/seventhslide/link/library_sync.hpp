@@ -102,6 +102,9 @@ public:
         std::function<std::chrono::steady_clock::time_point()> clock;
         /// How often old files go (``sync/housekeeping.hpp``), after a sync.
         qint64 prune_every_ms = 60LL * 60 * 1000;
+        /// How many change files come before a snapshot is due
+        /// (``sync::k_snapshot_after``; tests write one sooner).
+        std::int64_t snapshot_after = sync::k_snapshot_after;
         /// Shared by the libraries of this computer: how many sync at once.
         /// None: each syncs when it will.
         std::shared_ptr<SyncTurns> turns;

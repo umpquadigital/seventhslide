@@ -427,12 +427,14 @@ seventhslide_add_tests(sync
         test_shared_log.cpp
         test_snapshot_parts.cpp
         sync_order.cpp
+        sync_world.cpp
         test_sync_engine.cpp
         test_sync_members.cpp
         test_sync_order.cpp
         test_sync_outbox.cpp
         test_sync_records.cpp
         test_sync_tables.cpp
+        test_sync_world.cpp
 )
 # test_server_config.cpp drives the settings' form (FTXUI); its headers are
 # not held to this project's warnings.

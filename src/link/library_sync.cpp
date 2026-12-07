@@ -340,6 +340,7 @@ struct LibrarySync::Work {
             auto& database = db.emplace(std::move(opened));
             engine.emplace(database, store, library::media_root(root), me);
             engine->set_piece_hashes(piece_hashes_folder(root));
+            engine->set_snapshot_after(options.snapshot_after);
             members_read = sync::member_list(store, uid);
             if (const auto* now = members_read.now()) {
                 read_list(*now);

@@ -226,40 +226,6 @@ struct RawPeer {
     }
 };
 
-/// The time a link's connections go by (``PeerShared::clock``), moved on
-/// only by hand.
-struct FakeClock {
-    std::chrono::steady_clock::time_point at = std::chrono::steady_clock::now();
-    Link* link = nullptr;
-
-    /// ``on``'s connections go by this clock; it outlives them.
-    void use_for(Link& on)
-    {
-        link = &on;
-        on.shared().clock = [this] { return at; };
-    }
-    void advance(int ms) { at += std::chrono::milliseconds(ms); }
-    /// Run the event loop until each connection ready now has looked twice
-    /// more for what went unanswered (``Peer::sweeps``), or is gone: once at
-    /// least since now, whole.
-    bool looked()
-    {
-        std::map<const seventhslide::link::Peer*, std::uint64_t> before;
-        for (const auto* peer : link->peers()) {
-            if (peer->ready()) {
-                before.emplace(peer, peer->sweeps());
-            }
-        }
-        return seventhslide::test::wait_until([&] {
-            const auto now = link->peers();
-            return std::ranges::all_of(before, [&](const auto& looked_before) {
-                const auto it = std::ranges::find(now, looked_before.first);
-                return it == now.end() || (*it)->sweeps() >= looked_before.second + 2;
-            });
-        });
-    }
-};
-
 /// A video of ``size`` bytes, no two megabytes alike.
 std::string big_video(std::size_t size)
 {

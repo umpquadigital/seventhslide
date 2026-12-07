@@ -15,8 +15,9 @@
 // Not in the plan: what a library's thread asks of the folder itself
 // (``FolderStore::remove_old_temps``, which can put back a part a stopped
 // remove left as ``.going``, and ``remove_old_snapshots``), and the
-// ``FolderStore``s no ``LibrarySync::Options::store`` reaches: ``SyncNode``'s
-// hold check, the server's leave path and the app's ``synced_as``.
+// ``FolderStore``s no ``LibrarySync::Options::store`` reaches: the server's
+// leave path and the app's ``synced_as``. ``SyncNode``'s hold check is
+// reached, as ``StoreRole::Hold``.
 //
 // Permissions are compared with these faults by the fault store's own tests
 // alone, on POSIX and not as root (tests/test_fault_store.cpp).
@@ -249,6 +250,10 @@ private:
     FaultPlan* plan_;
     std::vector<int> ids_;
 };
+
+/// SplitMix64's step: what a plan draws its chances from, and what a test
+/// that needs a seed of its own from one seed may draw it from.
+[[nodiscard]] std::uint64_t splitmix(std::uint64_t x);
 
 /// Whether ``path`` is ``under`` (``FaultRule::under``).
 [[nodiscard]] bool under_path(std::string_view path, std::string_view under);

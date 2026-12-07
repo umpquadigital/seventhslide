@@ -12,6 +12,7 @@
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/link/link.hpp>
+#include <seventhslide/link/peer.hpp>
 #include <seventhslide/sync/identity.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/sync_engine.hpp>
@@ -31,11 +32,15 @@
 #include <QThread>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -180,6 +185,63 @@ struct Computer {
 
 using seventhslide::test::run_events_for;
 using seventhslide::test::settle_while;
+
+/// A time tests move on by hand: what a link's connections go by
+/// (``PeerShared::clock``, ``use_for``), or a library's join wait
+/// (``LibrarySync::Options::clock``, ``reader``). Read on any thread; each
+/// read is counted (``reads``), so a test sees when the code looked.
+class FakeClock {
+public:
+    /// From now on it goes as the steady clock does, plus what it was moved
+    /// on by hand: the code's other clocks and this one keep together.
+    void follow_real_time() { real_.store(true); }
+    void advance(int ms) { moved_ += static_cast<std::int64_t>(ms) * 1'000'000; }
+    [[nodiscard]] std::chrono::steady_clock::time_point now() const
+    {
+        reads_.fetch_add(1);
+        const auto base = real_.load() ? std::chrono::steady_clock::now() : start_;
+        return base + std::chrono::nanoseconds(moved_.load());
+    }
+    /// How many times it was read.
+    [[nodiscard]] int reads() const { return reads_.load(); }
+    /// The clock as an option takes it; this outlives what reads it.
+    [[nodiscard]] std::function<std::chrono::steady_clock::time_point()> reader()
+    {
+        return [this] { return now(); };
+    }
+    /// ``on``'s connections go by this clock; it outlives them.
+    void use_for(Link& on)
+    {
+        link_ = &on;
+        on.shared().clock = reader();
+    }
+    /// Run the event loop until each connection ready now has looked twice
+    /// more for what went unanswered (``Peer::sweeps``), or is gone: once at
+    /// least since now, whole. Within ``ms``.
+    bool looked(int ms = 20000)
+    {
+        std::map<const seventhslide::link::Peer*, std::uint64_t> before;
+        for (const auto* peer : link_->peers()) {
+            if (peer->ready()) {
+                before.emplace(peer, peer->sweeps());
+            }
+        }
+        return seventhslide::test::wait_until([&] {
+            const auto now = link_->peers();
+            return std::ranges::all_of(before, [&](const auto& looked_before) {
+                const auto it = std::ranges::find(now, looked_before.first);
+                return it == now.end() || (*it)->sweeps() >= looked_before.second + 2;
+            });
+        }, ms);
+    }
+
+private:
+    const std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now();
+    std::atomic<std::int64_t> moved_ = 0;
+    std::atomic<bool> real_ = false;
+    mutable std::atomic<int> reads_ = 0;
+    Link* link_ = nullptr;
+};
 
 /// ``settle_while`` any of ``computers``' links has anything on its way.
 inline bool settle(std::initializer_list<Computer*> computers, int ms = 20000)
