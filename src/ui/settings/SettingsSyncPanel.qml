@@ -154,19 +154,6 @@ ScrollPage {
                 }
             }
         }
-        // Said once it matters: most computers never fill the row above in.
-        GroupRow {
-            visible: panel.dialog.available && panel.dialog.sync.reachAddresses.length > 0
-            Text {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: qsTr("Anyone on the internet can now try to connect. An editor’s key can "
-                           + "change a library if it is stolen, so a computer that faces the "
-                           + "internet is safer as a viewer.")
-                color: Style.textHint
-                font.pixelSize: Style.fontSmall
-            }
-        }
         // Off, it asks for no introductions, and is seen only by the computers
         // it connects to or that reach it. Not anonymity.
         GroupRow {
