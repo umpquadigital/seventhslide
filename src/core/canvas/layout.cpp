@@ -200,14 +200,14 @@ SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode, const Axis
     const auto snapped = snap_rect(origin, mode, targets, canvas, enabled, limits);
     out.v_guide = snapped.v_guide;
     out.h_guide = snapped.h_guide;
-    out.rects = geometry_from_drag_many(mode, rects, snapped.rect.x - origin.x,
-                                        snapped.rect.y - origin.y, canvas, limits);
     Handle effective = mode;
     if (effective == Handle::Pending || effective == Handle::None) {
         effective = Handle::Move;
     }
-    if (effective != Handle::Move && origin.w > 0.0 && origin.h > 0.0) {
-        out.rects.clear();
+    if (effective == Handle::Move || !(origin.w > 0.0 && origin.h > 0.0)) {
+        out.rects = geometry_from_drag_many(mode, rects, snapped.rect.x - origin.x,
+                                            snapped.rect.y - origin.y, canvas, limits);
+    } else {
         const double sx = snapped.rect.w / origin.w;
         const double sy = snapped.rect.h / origin.h;
         for (const Rect& r : rects) {
@@ -263,50 +263,32 @@ std::vector<Rect> distribute_rects(std::vector<Rect> rects, Distribute dist)
     if (rects.size() < 3 || any_locked(rects)) {
         return rects;
     }
+    // The axis the boxes are spread along: a place and a length on it.
+    const bool across = dist == Distribute::Horizontal;
+    double Rect::*const at = across ? &Rect::x : &Rect::y;
+    double Rect::*const length = across ? &Rect::w : &Rect::h;
     std::vector<std::size_t> order(rects.size());
     for (std::size_t i = 0; i < order.size(); ++i) {
         order[i] = i;
     }
-    if (dist == Distribute::Horizontal) {
-        std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-            return aabb(rects[a]).x < aabb(rects[b]).x;
-        });
-        const Rect first = aabb(rects[order.front()]);
-        const Rect last = aabb(rects[order.back()]);
-        double span = 0;
-        for (std::size_t i = 1; i + 1 < order.size(); ++i) {
-            span += aabb(rects[order[i]]).w;
-        }
-        const double gap_run = (last.x) - (first.x + first.w);
-        const double gap =
-            (order.size() > 1) ? (gap_run - span) / static_cast<double>(order.size() - 1) : 0;
-        double cursor = first.x + first.w + gap;
-        for (std::size_t i = 1; i + 1 < order.size(); ++i) {
-            Rect& r = rects[order[i]];
-            const Rect box = aabb(r);
-            r.x += cursor - box.x;
-            cursor += box.w + gap;
-        }
-    } else {
-        std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-            return aabb(rects[a]).y < aabb(rects[b]).y;
-        });
-        const Rect first = aabb(rects[order.front()]);
-        const Rect last = aabb(rects[order.back()]);
-        double span = 0;
-        for (std::size_t i = 1; i + 1 < order.size(); ++i) {
-            span += aabb(rects[order[i]]).h;
-        }
-        const double gap_run = (last.y) - (first.y + first.h);
-        const double gap =
-            (order.size() > 1) ? (gap_run - span) / static_cast<double>(order.size() - 1) : 0;
-        double cursor = first.y + first.h + gap;
-        for (std::size_t i = 1; i + 1 < order.size(); ++i) {
-            Rect& r = rects[order[i]];
-            const Rect box = aabb(r);
-            r.y += cursor - box.y;
-            cursor += box.h + gap;
-        }
+    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        return aabb(rects[a]).*at < aabb(rects[b]).*at;
+    });
+    const Rect first = aabb(rects[order.front()]);
+    const Rect last = aabb(rects[order.back()]);
+    double span = 0;
+    for (std::size_t i = 1; i + 1 < order.size(); ++i) {
+        span += aabb(rects[order[i]]).*length;
+    }
+    const double gap_run = (last.*at) - (first.*at + first.*length);
+    const double gap =
+        (order.size() > 1) ? (gap_run - span) / static_cast<double>(order.size() - 1) : 0;
+    double cursor = first.*at + first.*length + gap;
+    for (std::size_t i = 1; i + 1 < order.size(); ++i) {
+        Rect& r = rects[order[i]];
+        const Rect box = aabb(r);
+        r.*at += cursor - box.*at;
+        cursor += box.*length + gap;
     }
     return rects;
 }
