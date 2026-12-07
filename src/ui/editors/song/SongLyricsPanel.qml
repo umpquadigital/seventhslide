@@ -6,6 +6,7 @@ import QtQuick.Controls
 import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
 import "../../js/Reorder.js" as Reorder
+import "../../js/ChordLabels.js" as ChordLabels
 
 // Lyrics page of the song editor: Guided / XML on the title line; the title
 // and play order as one form group; then one well split into the verses and
@@ -75,11 +76,7 @@ Item {
     function refreshVerseEditorChrome() {
         const raw = VerseEditor.chordMarks(verseEditorPane.textEdit) || []
         const painted = []
-        // Labels are wider than many words: on each line a label starts no
-        // sooner than a small gap after the one before it. Marks come in
-        // document order, so a line's labels come left to right.
-        let lineY = NaN
-        let labelsFreeAt = 0
+        // Marks come in document order, so a line's labels come left to right.
         for (let i = 0; i < raw.length; ++i) {
             const m = raw[i]
             const pos = Number(m.position) || 0
@@ -91,23 +88,22 @@ Item {
             const w = sameLine ? (b.x - a.x) : Math.max(a.width, 8)
             const h = Math.max(12, Math.min(a.height, 16))
             const label = String(m.label || m.chord || "")
-            if (!(Math.abs(a.y - lineY) < 1.5)) {
-                lineY = a.y
-                labelsFreeAt = a.x
-            }
-            const labelX = Math.max(a.x, labelsFreeAt)
-            labelsFreeAt = labelX + chordLabelMetrics.advanceWidth(label) + 4
             painted.push({
                 label: label,
                 color: m.color,
                 bare: Boolean(m.bare),
                 x: a.x,
-                labelX: labelX,
                 y: a.y,
                 width: Math.max(6, w),
-                height: h
+                height: h,
+                labelWidth: chordLabelMetrics.advanceWidth(label)
             })
         }
+        const labelXs = ChordLabels.place(painted.map(function (p) {
+            return { x: p.x, y: p.y, width: p.labelWidth }
+        }), 4)
+        for (let i = 0; i < painted.length; ++i)
+            painted[i].labelX = labelXs[i]
         panel.verseChordMarks = painted
         panel.verseFmtBold = VerseEditor.hasFormat(verseEditorPane.textEdit, "b")
         panel.verseFmtItalic = VerseEditor.hasFormat(verseEditorPane.textEdit, "i")

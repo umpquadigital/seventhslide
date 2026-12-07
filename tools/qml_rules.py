@@ -53,6 +53,11 @@ RULES = [
          ("src/ui",),
          # A chord name's brackets stripped, or a JSON copy of the cues.
          re.compile(r"/\[\\\[\\\]\]/|JSON\.parse\(JSON\.stringify\(\w+\.editCues")),
+    Rule("where chord labels go over their words",
+         "js/ChordLabels.js place()",
+         ("src/ui",),
+         # A label kept clear of the one before it on its line.
+         re.compile(r"\b(?:freeAt|labelsFreeAt|free)\s*=\s*\w+\s*\+\s*\w+\.advanceWidth\(")),
 ]
 
 # (rule name, file): why it may write the pattern.

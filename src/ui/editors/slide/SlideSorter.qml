@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
+import "../../js/ChordLabels.js" as ChordLabels
 
 // The slide editor's sorter: the deck's slides (and cues, under line
 // control) as thumbnails, picked, renamed and dragged into a new order. Shift
@@ -395,17 +396,17 @@ Rectangle {
                                         // The words as the row shows them, tags read.
                                         const words = sortRow.cueText.replace(/<[^>]*>/g, "")
                                             .replace(/&lt;/g, "<").replace(/&amp;/g, "&")
-                                        const placed = []
-                                        let free = 0
-                                        for (let i = 0; i < sortRow.cueChords.length; ++i) {
-                                            const c = sortRow.cueChords[i]
-                                            const x = Math.max(
-                                                cueWordMetrics.advanceWidth(words.slice(0, Number(c.at) || 0)),
-                                                free)
-                                            free = x + cueChordMetrics.advanceWidth(String(c.label)) + 5
-                                            placed.push({ x: x, label: String(c.label) })
-                                        }
-                                        return placed
+                                        const marks = sortRow.cueChords.map(function (c) {
+                                            return {
+                                                x: cueWordMetrics.advanceWidth(words.slice(0, Number(c.at) || 0)),
+                                                y: 0,
+                                                width: cueChordMetrics.advanceWidth(String(c.label))
+                                            }
+                                        })
+                                        const xs = ChordLabels.place(marks, 5)
+                                        return sortRow.cueChords.map(function (c, i) {
+                                            return { x: xs[i], label: String(c.label) }
+                                        })
                                     }
                                     delegate: Text {
                                         required property var modelData

@@ -455,6 +455,7 @@ seventhslide_add_tests(ui QML
     LIBS SeventhSlide::signage seventhslide_signageplugin SeventhSlide::server seventhslide_fault_store Qt6::Network
     SOURCES
         test_already_running.cpp
+        test_chord_labels_js.cpp
         test_color_picker.cpp
         test_convert_dialog.cpp
         test_dialog_field.cpp

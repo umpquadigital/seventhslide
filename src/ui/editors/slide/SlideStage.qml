@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
+import "../../js/ChordLabels.js" as ChordLabels
 
 // The stage: the slide in its output's shape, in a well, with its objects
 // drawn as the output draws them and picked, moved and typed into. A theme
@@ -766,21 +767,15 @@ Rectangle {
                             || stageEdit.topPadding < 0)
                         return []
                     const raw = stage.dialog.editChordPlaces()
-                    const out = []
-                    let lineY = NaN
-                    let freeAt = 0
+                    const marks = []
                     for (let i = 0; i < raw.length; ++i) {
                         const r = stageEdit.positionToRectangle(raw[i].pos)
                         const label = SongText.chordLabel(String(raw[i].chord))
-                        if (!(Math.abs(r.y - lineY) < 1.5)) {
-                            lineY = r.y
-                            freeAt = r.x
-                        }
-                        const x = Math.max(r.x, freeAt)
-                        freeAt = x + chordLabelMetrics.advanceWidth(label) + 4
-                        out.push({ x: x, y: r.y, label: label })
+                        marks.push({ x: r.x, y: r.y, width: chordLabelMetrics.advanceWidth(label),
+                                     label: label })
                     }
-                    return out
+                    const xs = ChordLabels.place(marks, 4)
+                    return marks.map(function (m, i) { return { x: xs[i], y: m.y, label: m.label } })
                 }
                 FontMetrics {
                     id: chordLabelMetrics
