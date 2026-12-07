@@ -12,7 +12,10 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <string>
+#include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::freeform {
 namespace {
@@ -20,15 +23,30 @@ namespace {
 namespace pv = property_value;
 using json = nlohmann::json;
 
-using Apply = EditResult (*)(Object&, const json&);
 using canvas::Range;
 
-/// One property: its name, its writer and, for a number held to a span, the
-/// span its writer clamps to.
+struct Property;
+
+/// What a property's reader is given: the object, what it paints with, and
+/// its shape's adjustments held in its kind's window.
+struct Seen {
+    const Object& obj;
+    const canvas::BoxType& type;
+    const geom::ShapeAdjust& adjust;
+};
+
+using Apply = EditResult (*)(const Property& row, Object&, const json&);
+using Read = json (*)(const Seen&);
+
+/// One property: its name, its writer, its reader and, for a number held to a
+/// span, the span its writer clamps to and gives the editors. ``message`` is
+/// what a refused value is told, for the rows the makers below build.
 struct Property {
     std::string_view name;
     Apply apply;
+    Read read;
     std::optional<Range> range = std::nullopt;
+    std::string_view message = {};
 };
 
 // The spans the writers below clamp to, by what they hold.
@@ -116,17 +134,6 @@ constexpr Range k_chord_gap_range{0, layout::k_max_chord_gap_pct};
     return EditResult::success();
 }
 
-/// A crop fraction: 0 to k_max_crop of the picture off one edge.
-[[nodiscard]] EditResult set_crop_field(double& field, const json& v)
-{
-    const auto n = pv::number(v);
-    if (!n) {
-        return EditResult::fail("expected a crop");
-    }
-    field = k_crop_range.clamp(*n);
-    return EditResult::success();
-}
-
 /// A setting made on the whole box: ``clear`` takes it off each paragraph
 /// that had its own, so the box's holds for all of them.
 template <class Clear>
@@ -144,17 +151,6 @@ void clear_line_formats(Object& o, Clear clear)
     o.text = model::format_markup_lines(lines);
 }
 
-/// A share of a box: 0 to 1.
-[[nodiscard]] EditResult set_share_field(double& field, const json& v)
-{
-    const auto n = pv::number(v);
-    if (!n) {
-        return EditResult::fail("expected a share");
-    }
-    field = k_share_range.clamp(*n);
-    return EditResult::success();
-}
-
 /// An angle in degrees, brought into one turn.
 [[nodiscard]] EditResult set_angle_field(double& field, const json& v)
 {
@@ -163,19 +159,6 @@ void clear_line_formats(Object& o, Clear clear)
         return EditResult::fail("expected an angle");
     }
     field = normalized_rotation(*n);
-    return EditResult::success();
-}
-
-/// An open outline's end: none, an arrow or a dot.
-[[nodiscard]] EditResult set_line_end(canvas::LineEnd& field, const json& v)
-{
-    const auto end = pv::named(
-        v, [](std::string_view s) { return canvas::line_end_from_string(s); },
-        [](canvas::LineEnd e) { return canvas::to_string(e); });
-    if (!end) {
-        return EditResult::fail("invalid line end");
-    }
-    field = *end;
     return EditResult::success();
 }
 
@@ -241,41 +224,240 @@ template <class Write>
     return EditResult::success();
 }
 
+/// A drawn shape's points as the sidebar and the stage read them: each
+/// [x, y, smooth], shares of the box.
+[[nodiscard]] json drawn_points(const geom::ShapeAdjust& adjust)
+{
+    auto out = json::array();
+    for (const auto& pt : adjust.path) {
+        out.push_back(json::array({pt.x, pt.y, pt.smooth ? 1 : 0}));
+    }
+    return out;
+}
+
+/// The field ``Path`` names in ``o``: each member of the one before
+/// (``&Object::fill, &canvas::Fill::color``).
+template <auto... Path, class T>
+[[nodiscard]] constexpr auto& member(T& o) noexcept
+{
+    return (o .* ... .* Path);
+}
+
+/// Reads the field ``Path`` names, as it is stored.
+template <auto... Path>
+[[nodiscard]] json read_member(const Seen& s)
+{
+    return member<Path...>(s.obj);
+}
+
+/// Reads the enum field ``Path`` names by its stored name.
+template <auto... Path>
+[[nodiscard]] json read_name(const Seen& s)
+{
+    return std::string(to_string(member<Path...>(s.obj)));
+}
+
+/// ``row`` read by ``read`` instead: a field the box paints with its type's
+/// value, or that reads another way than it is stored.
+[[nodiscard]] constexpr Property reading(Property row, Read read)
+{
+    row.read = read;
+    return row;
+}
+
+/// On or off.
+template <auto... Path>
+[[nodiscard]] constexpr Property flag_row(std::string_view name)
+{
+    return {name, [](const Property&, Object& o, const json& v) {
+                return set_flag_field(member<Path...>(o), v);
+            },
+            read_member<Path...>};
+}
+
+/// A colour that must be given.
+template <auto... Path>
+[[nodiscard]] constexpr Property color_row(std::string_view name)
+{
+    return {name, [](const Property&, Object& o, const json& v) {
+                return set_color_field(member<Path...>(o), v);
+            },
+            read_member<Path...>};
+}
+
+/// A colour where empty is none.
+template <auto... Path>
+[[nodiscard]] constexpr Property optional_color_row(std::string_view name)
+{
+    return {name, [](const Property&, Object& o, const json& v) {
+                return set_optional_color(member<Path...>(o), v);
+            },
+            read_member<Path...>};
+}
+
+/// An angle in degrees, brought into one turn.
+template <auto... Path>
+[[nodiscard]] constexpr Property angle_row(std::string_view name)
+{
+    return {name, [](const Property&, Object& o, const json& v) {
+                return set_angle_field(member<Path...>(o), v);
+            },
+            read_member<Path...>};
+}
+
+/// A number held to ``range``; ``message`` when it is not a number.
+template <auto... Path>
+[[nodiscard]] constexpr Property number_row(std::string_view name, std::string_view message,
+                                            Range range)
+{
+    return {name,
+            [](const Property& row, Object& o, const json& v) {
+                const auto n = pv::number(v);
+                if (!n || !row.range) {
+                    return EditResult::fail(std::string(row.message));
+                }
+                member<Path...>(o) = row.range->clamp(*n);
+                return EditResult::success();
+            },
+            read_member<Path...>, range, message};
+}
+
+/// A whole number held to ``range``; ``message`` when it is not a number.
+template <auto... Path>
+[[nodiscard]] constexpr Property whole_row(std::string_view name, std::string_view message,
+                                           Range range)
+{
+    return {name,
+            [](const Property& row, Object& o, const json& v) {
+                const auto n = pv::whole(v);
+                if (!n || !row.range) {
+                    return EditResult::fail(std::string(row.message));
+                }
+                member<Path...>(o) = row.range->clamp(*n);
+                return EditResult::success();
+            },
+            read_member<Path...>, range, message};
+}
+
+/// A size in canvas pixels (a blur, a distance, a width): 0 or more, and no
+/// wider than an outline can be.
+template <auto... Path>
+[[nodiscard]] constexpr Property size_row(std::string_view name)
+{
+    return number_row<Path...>(name, "expected a size", k_size_range);
+}
+
+/// One of an enum's stored names, read by ``Parse``; ``message`` for any
+/// other.
+template <auto Parse, auto... Path>
+[[nodiscard]] constexpr Property enum_row(std::string_view name, std::string_view message)
+{
+    return {name,
+            [](const Property& row, Object& o, const json& v) {
+                auto& field = member<Path...>(o);
+                using Enum = std::remove_cvref_t<decltype(field)>;
+                const auto value = pv::named(v, Parse, [](Enum e) { return to_string(e); });
+                if (!value) {
+                    return EditResult::fail(std::string(row.message));
+                }
+                field = *value;
+                return EditResult::success();
+            },
+            read_name<Path...>, std::nullopt, message};
+}
+
+/// A text that must be given; ``message`` when it is empty.
+template <auto... Path>
+[[nodiscard]] constexpr Property required_text_row(std::string_view name, std::string_view message)
+{
+    return {name,
+            [](const Property& row, Object& o, const json& v) {
+                auto s = pv::text(v);
+                if (!s || s->empty()) {
+                    return EditResult::fail(std::string(row.message));
+                }
+                member<Path...>(o) = std::move(*s);
+                return EditResult::success();
+            },
+            read_member<Path...>, std::nullopt, message};
+}
+
+/// How a picture fits its box.
+template <auto... Path>
+[[nodiscard]] constexpr Property fit_row(std::string_view name)
+{
+    return {name, [](const Property&, Object& o, const json& v) {
+                auto s = pv::text(v);
+                if (!s || !one_of(*s, {"contain", "cover", "fill"})) {
+                    return EditResult::fail("invalid object-fit");
+                }
+                member<Path...>(o) = std::move(*s);
+                return EditResult::success();
+            },
+            read_member<Path...>};
+}
+
+/// A paragraph setting made on the whole box in pixels, which takes the
+/// lines' own (``Line``) off once it is taken.
+template <auto Field, auto Line>
+[[nodiscard]] constexpr Property paragraph_size_row(std::string_view name)
+{
+    return {name,
+            [](const Property&, Object& o, const json& v) {
+                auto set = set_size_field(o.paragraph.*Field, v);
+                if (set) {
+                    clear_line_formats(o, [](model::LineFormat& f) { f.*Line = -1; });
+                }
+                return set;
+            },
+            read_member<&Object::paragraph, Field>, k_size_range};
+}
+
+/// One of the shape's adjustment knobs, read in the kind's window.
+template <auto Field>
+[[nodiscard]] constexpr Property adjust_row(std::string_view name, Range range)
+{
+    return {name,
+            [](const Property&, Object& o, const json& v) {
+                return set_adjust(o, v, [](geom::ShapeAdjust& a, double n) { a.*Field = n; });
+            },
+            [](const Seen& s) -> json { return s.adjust.*Field; }, range};
+}
+
+/// A follow cue's bold, italic or underline: its own, or the box's.
+template <auto Field, auto Box>
+[[nodiscard]] constexpr Property upcoming_flag_row(std::string_view name)
+{
+    return {name,
+            [](const Property&, Object& o, const json& v) {
+                return set_upcoming_flag(o.*Field, o.*Box, v);
+            },
+            [](const Seen& s) -> json { return (s.obj.*Field).value_or(s.obj.*Box); }};
+}
+
+/// Bold, italic or underline on the whole box (``set_box_flag``).
+template <auto Field, auto Style>
+[[nodiscard]] constexpr Property box_flag_row(std::string_view name)
+{
+    return {name,
+            [](const Property&, Object& o, const json& v) {
+                return set_box_flag(o, o.*Field, Style, v);
+            },
+            read_member<Field>};
+}
+
 constexpr std::array k_properties = {
-    Property{"font_family",
-             [](Object& o, const json& v) {
-                 auto s = pv::text(v);
-                 if (!s || s->empty()) {
-                     return EditResult::fail("font required");
-                 }
-                 o.font_family = std::move(*s);
-                 return EditResult::success();
-             }},
-    Property{"font_size",
-             [](Object& o, const json& v) {
-                 const auto n = pv::whole(v);
-                 if (!n) {
-                     return EditResult::fail("expected a font size");
-                 }
-                 o.font_size = k_font_size_range.clamp(*n);
-                 return EditResult::success();
-             },
-             k_font_size_range},
-    Property{"font_color", [](Object& o, const json& v) { return set_color_field(o.font_color, v); }},
-    Property{"bold",
-             [](Object& o, const json& v) {
-                 return set_box_flag(o, o.bold, &model::TextStyle::bold, v);
-             }},
-    Property{"italic",
-             [](Object& o, const json& v) {
-                 return set_box_flag(o, o.italic, &model::TextStyle::italic, v);
-             }},
-    Property{"underline",
-             [](Object& o, const json& v) {
-                 return set_box_flag(o, o.underline, &model::TextStyle::underline, v);
-             }},
+    reading(required_text_row<&Object::font_family>("font_family", "font required"),
+            [](const Seen& s) -> json { return s.type.font_family; }),
+    reading(whole_row<&Object::font_size>("font_size", "expected a font size", k_font_size_range),
+            [](const Seen& s) -> json { return s.type.font_size; }),
+    reading(color_row<&Object::font_color>("font_color"),
+            [](const Seen& s) -> json { return s.type.font_color; }),
+    box_flag_row<&Object::bold, &model::TextStyle::bold>("bold"),
+    box_flag_row<&Object::italic, &model::TextStyle::italic>("italic"),
+    box_flag_row<&Object::underline, &model::TextStyle::underline>("underline"),
     Property{"align",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  auto s = pv::text(v);
                  if (!s || !one_of(*s, {"left", "center", "right"})) {
                      return EditResult::fail("invalid align");
@@ -283,18 +465,20 @@ constexpr std::array k_properties = {
                  o.text_align = std::move(*s);
                  clear_line_formats(o, [](model::LineFormat& f) { f.align.clear(); });
                  return EditResult::success();
-             }},
+             },
+             [](const Seen& s) -> json { return s.type.text_align; }},
     Property{"valign",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  auto s = pv::text(v);
                  if (!s || !one_of(*s, {"top", "middle", "bottom"})) {
                      return EditResult::fail("invalid valign");
                  }
                  o.vertical_align = std::move(*s);
                  return EditResult::success();
-             }},
+             },
+             [](const Seen& s) -> json { return s.type.vertical_align; }},
     Property{"line_height",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const auto n = pv::number(v);
                  if (!n) {
                      return EditResult::fail("expected a line height");
@@ -303,9 +487,9 @@ constexpr std::array k_properties = {
                  clear_line_formats(o, [](model::LineFormat& f) { f.line_pct = 0; });
                  return EditResult::success();
              },
-             k_line_height_range},
+             [](const Seen& s) -> json { return s.type.line_height; }, k_line_height_range},
     Property{"line_gap",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const auto n = pv::whole(v);
                  if (!n) {
                      return EditResult::fail("expected a line gap");
@@ -313,9 +497,9 @@ constexpr std::array k_properties = {
                  o.line_gap = layout::clamp_overlay_line_gap(*n);
                  return EditResult::success();
              },
-             k_line_gap_range},
+             read_member<&Object::line_gap>, k_line_gap_range},
     Property{"letter_spacing",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const auto n = pv::number(v);
                  if (!n) {
                      return EditResult::fail("expected a letter spacing");
@@ -323,38 +507,14 @@ constexpr std::array k_properties = {
                  o.letter_spacing = layout::clamp_overlay_letter_spacing(*n);
                  return EditResult::success();
              },
-             k_letter_spacing_range},
-    Property{"opacity",
-             [](Object& o, const json& v) {
-                 const auto n = pv::number(v);
-                 if (!n) {
-                     return EditResult::fail("expected an opacity");
-                 }
-                 o.opacity = k_share_range.clamp(*n);
-                 return EditResult::success();
-             },
-             k_share_range},
-    Property{"object_fit",
-             [](Object& o, const json& v) {
-                 auto s = pv::text(v);
-                 if (!s || !one_of(*s, {"contain", "cover", "fill"})) {
-                     return EditResult::fail("invalid object-fit");
-                 }
-                 o.object_fit = std::move(*s);
-                 return EditResult::success();
-             }},
-    Property{"filename",
-             [](Object& o, const json& v) {
-                 auto s = pv::text(v);
-                 if (!s || s->empty()) {
-                     return EditResult::fail("image filename required");
-                 }
-                 o.filename = std::move(*s);
-                 return EditResult::success();
-             }},
-    Property{"fill", [](Object& o, const json& v) { return set_optional_color(o.fill.color, v); }},
+             read_member<&Object::letter_spacing>, k_letter_spacing_range},
+    number_row<&Object::opacity>("opacity", "expected an opacity", k_share_range),
+    reading(fit_row<&Object::object_fit>("object_fit"),
+            [](const Seen& s) -> json { return painted_object_fit(s.obj); }),
+    required_text_row<&Object::filename>("filename", "image filename required"),
+    optional_color_row<&Object::fill, &canvas::Fill::color>("fill"),
     Property{"fill_kind",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const auto kind = pv::named(
                      v, [](std::string_view s) { return canvas::fill_kind_from_string(s); },
                      [](canvas::FillKind k) { return canvas::to_string(k); });
@@ -376,34 +536,42 @@ constexpr std::array k_properties = {
                      o.fill.gradient.stops = {{0.0, from}, {1.0, "#000000"}};
                  }
                  return EditResult::success();
+             },
+             // What paints: a solid fill with no colour reads as none; a
+             // picture fill reads as one even before its picture is chosen.
+             [](const Seen& s) -> json {
+                 const auto& fill = s.obj.fill;
+                 return fill.kind == canvas::FillKind::Picture || canvas::fill_paints(fill)
+                            ? std::string(canvas::to_string(fill.kind))
+                            : std::string("none");
              }},
     // A gradient's: its kind, its direction, and the colours at its ends
     // (the first stop and the last; any between are kept).
-    Property{"gradient_kind",
-             [](Object& o, const json& v) {
-                 const auto kind = pv::named(
-                     v, [](std::string_view s) { return canvas::gradient_kind_from_string(s); },
-                     [](canvas::GradientKind k) { return canvas::to_string(k); });
-                 if (!kind) {
-                     return EditResult::fail("invalid gradient");
-                 }
-                 o.fill.gradient.kind = *kind;
-                 return EditResult::success();
-             }},
-    Property{"gradient_angle",
-             [](Object& o, const json& v) { return set_angle_field(o.fill.gradient.angle, v); }},
-    Property{"gradient_center_x",
-             [](Object& o, const json& v) { return set_share_field(o.fill.gradient.center_x, v); },
-             k_share_range},
-    Property{"gradient_center_y",
-             [](Object& o, const json& v) { return set_share_field(o.fill.gradient.center_y, v); },
-             k_share_range},
+    enum_row<&canvas::gradient_kind_from_string, &Object::fill, &canvas::Fill::gradient,
+             &canvas::Gradient::kind>("gradient_kind", "invalid gradient"),
+    angle_row<&Object::fill, &canvas::Fill::gradient, &canvas::Gradient::angle>("gradient_angle"),
+    number_row<&Object::fill, &canvas::Fill::gradient, &canvas::Gradient::center_x>(
+        "gradient_center_x", "expected a share", k_share_range),
+    number_row<&Object::fill, &canvas::Fill::gradient, &canvas::Gradient::center_y>(
+        "gradient_center_y", "expected a share", k_share_range),
     Property{"gradient_from",
-             [](Object& o, const json& v) { return set_gradient_end(o.fill.gradient, true, v); }},
+             [](const Property&, Object& o, const json& v) {
+                 return set_gradient_end(o.fill.gradient, true, v);
+             },
+             [](const Seen& s) -> json {
+                 const auto& stops = s.obj.fill.gradient.stops;
+                 return stops.empty() ? std::string() : stops.front().color;
+             }},
     Property{"gradient_to",
-             [](Object& o, const json& v) { return set_gradient_end(o.fill.gradient, false, v); }},
+             [](const Property&, Object& o, const json& v) {
+                 return set_gradient_end(o.fill.gradient, false, v);
+             },
+             [](const Seen& s) -> json {
+                 const auto& stops = s.obj.fill.gradient.stops;
+                 return stops.size() < 2 ? std::string() : stops.back().color;
+             }},
     Property{"fill_picture_file",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  auto s = pv::text(v);
                  if (!s || s->empty()) {
                      return EditResult::fail("picture filename required");
@@ -411,223 +579,91 @@ constexpr std::array k_properties = {
                  o.fill.picture.file = std::move(*s);
                  o.fill.kind = canvas::FillKind::Picture;
                  return EditResult::success();
-             }},
-    Property{"fill_picture_fit",
-             [](Object& o, const json& v) {
-                 auto s = pv::text(v);
-                 if (!s || !one_of(*s, {"contain", "cover", "fill"})) {
-                     return EditResult::fail("invalid object-fit");
-                 }
-                 o.fill.picture.fit = std::move(*s);
-                 return EditResult::success();
-             }},
-    Property{"stroke", [](Object& o, const json& v) { return set_optional_color(o.line.color, v); }},
-    Property{"line_dash",
-             [](Object& o, const json& v) {
-                 const auto dash = pv::named(
-                     v, [](std::string_view s) { return canvas::line_dash_from_string(s); },
-                     [](canvas::LineDash d) { return canvas::to_string(d); });
-                 if (!dash) {
-                     return EditResult::fail("invalid line dash");
-                 }
-                 o.line.dash = *dash;
-                 return EditResult::success();
-             }},
-    Property{"stroke_width",
-             [](Object& o, const json& v) {
-                 const auto n = pv::number(v);
-                 if (!n) {
-                     return EditResult::fail("invalid border width");
-                 }
-                 o.line.width = k_size_range.clamp(*n);
-                 return EditResult::success();
              },
-             k_size_range},
+             read_member<&Object::fill, &canvas::Fill::picture, &canvas::PictureFill::file>},
+    fit_row<&Object::fill, &canvas::Fill::picture, &canvas::PictureFill::fit>("fill_picture_fit"),
+    optional_color_row<&Object::line, &canvas::Line::color>("stroke"),
+    enum_row<&canvas::line_dash_from_string, &Object::line, &canvas::Line::dash>(
+        "line_dash", "invalid line dash"),
+    number_row<&Object::line, &canvas::Line::width>("stroke_width", "invalid border width",
+                                                    k_size_range),
     // Effects: each field by its own name, so a toggle or a field writes one.
-    Property{"shadow_on", [](Object& o, const json& v) { return set_flag_field(o.effects.shadow.on, v); }},
-    Property{"shadow_color",
-             [](Object& o, const json& v) { return set_color_field(o.effects.shadow.color, v); }},
-    Property{"shadow_blur",
-             [](Object& o, const json& v) { return set_size_field(o.effects.shadow.blur, v); },
-             k_size_range},
-    Property{"shadow_distance",
-             [](Object& o, const json& v) { return set_size_field(o.effects.shadow.distance, v); },
-             k_size_range},
-    Property{"shadow_angle",
-             [](Object& o, const json& v) { return set_angle_field(o.effects.shadow.angle, v); }},
-    Property{"glow_on", [](Object& o, const json& v) { return set_flag_field(o.effects.glow.on, v); }},
-    Property{"glow_color",
-             [](Object& o, const json& v) { return set_color_field(o.effects.glow.color, v); }},
-    Property{"glow_size",
-             [](Object& o, const json& v) { return set_size_field(o.effects.glow.size, v); },
-             k_size_range},
-    Property{"soft_edge", [](Object& o, const json& v) { return set_size_field(o.effects.soft_edge, v); },
-             k_size_range},
-    Property{"text_outline_color",
-             [](Object& o, const json& v) {
-                 return set_color_field(o.effects.text_outline.color, v);
-             }},
-    Property{"text_outline_width",
-             [](Object& o, const json& v) {
-                 return set_size_field(o.effects.text_outline.width, v);
-             },
-             k_size_range},
-    Property{"text_shadow_on",
-             [](Object& o, const json& v) { return set_flag_field(o.effects.text_shadow.on, v); }},
-    Property{"text_shadow_color",
-             [](Object& o, const json& v) {
-                 return set_color_field(o.effects.text_shadow.color, v);
-             }},
-    Property{"text_shadow_blur",
-             [](Object& o, const json& v) { return set_size_field(o.effects.text_shadow.blur, v); },
-             k_size_range},
-    Property{"text_shadow_distance",
-             [](Object& o, const json& v) {
-                 return set_size_field(o.effects.text_shadow.distance, v);
-             },
-             k_size_range},
-    Property{"text_shadow_angle",
-             [](Object& o, const json& v) {
-                 return set_angle_field(o.effects.text_shadow.angle, v);
-             }},
+    flag_row<&Object::effects, &canvas::Effects::shadow, &canvas::Shadow::on>("shadow_on"),
+    color_row<&Object::effects, &canvas::Effects::shadow, &canvas::Shadow::color>("shadow_color"),
+    size_row<&Object::effects, &canvas::Effects::shadow, &canvas::Shadow::blur>("shadow_blur"),
+    size_row<&Object::effects, &canvas::Effects::shadow, &canvas::Shadow::distance>(
+        "shadow_distance"),
+    angle_row<&Object::effects, &canvas::Effects::shadow, &canvas::Shadow::angle>("shadow_angle"),
+    flag_row<&Object::effects, &canvas::Effects::glow, &canvas::Glow::on>("glow_on"),
+    color_row<&Object::effects, &canvas::Effects::glow, &canvas::Glow::color>("glow_color"),
+    size_row<&Object::effects, &canvas::Effects::glow, &canvas::Glow::size>("glow_size"),
+    size_row<&Object::effects, &canvas::Effects::soft_edge>("soft_edge"),
+    color_row<&Object::effects, &canvas::Effects::text_outline, &canvas::TextOutline::color>(
+        "text_outline_color"),
+    size_row<&Object::effects, &canvas::Effects::text_outline, &canvas::TextOutline::width>(
+        "text_outline_width"),
+    flag_row<&Object::effects, &canvas::Effects::text_shadow, &canvas::Shadow::on>(
+        "text_shadow_on"),
+    color_row<&Object::effects, &canvas::Effects::text_shadow, &canvas::Shadow::color>(
+        "text_shadow_color"),
+    size_row<&Object::effects, &canvas::Effects::text_shadow, &canvas::Shadow::blur>(
+        "text_shadow_blur"),
+    size_row<&Object::effects, &canvas::Effects::text_shadow, &canvas::Shadow::distance>(
+        "text_shadow_distance"),
+    angle_row<&Object::effects, &canvas::Effects::text_shadow, &canvas::Shadow::angle>(
+        "text_shadow_angle"),
     // A picture's adjustments.
-    Property{"crop_left", [](Object& o, const json& v) { return set_crop_field(o.picture.crop.left, v); },
-             k_crop_range},
-    Property{"crop_top", [](Object& o, const json& v) { return set_crop_field(o.picture.crop.top, v); },
-             k_crop_range},
-    Property{"crop_right",
-             [](Object& o, const json& v) { return set_crop_field(o.picture.crop.right, v); },
-             k_crop_range},
-    Property{"crop_bottom",
-             [](Object& o, const json& v) { return set_crop_field(o.picture.crop.bottom, v); },
-             k_crop_range},
-    Property{"recolor",
-             [](Object& o, const json& v) {
-                 const auto recolor = pv::named(
-                     v, [](std::string_view s) { return canvas::recolor_from_string(s); },
-                     [](canvas::Recolor r) { return canvas::to_string(r); });
-                 if (!recolor) {
-                     return EditResult::fail("invalid recolor");
-                 }
-                 o.picture.recolor = *recolor;
-                 return EditResult::success();
-             }},
-    Property{"tint", [](Object& o, const json& v) { return set_color_field(o.picture.tint, v); }},
-    Property{"picture_transparency",
-             [](Object& o, const json& v) {
-                 const auto n = pv::number(v);
-                 if (!n) {
-                     return EditResult::fail("expected a transparency");
-                 }
-                 o.picture.transparency = k_share_range.clamp(*n);
-                 return EditResult::success();
-             },
-             k_share_range},
+    number_row<&Object::picture, &canvas::Picture::crop, &canvas::Crop::left>(
+        "crop_left", "expected a crop", k_crop_range),
+    number_row<&Object::picture, &canvas::Picture::crop, &canvas::Crop::top>(
+        "crop_top", "expected a crop", k_crop_range),
+    number_row<&Object::picture, &canvas::Picture::crop, &canvas::Crop::right>(
+        "crop_right", "expected a crop", k_crop_range),
+    number_row<&Object::picture, &canvas::Picture::crop, &canvas::Crop::bottom>(
+        "crop_bottom", "expected a crop", k_crop_range),
+    enum_row<&canvas::recolor_from_string, &Object::picture, &canvas::Picture::recolor>(
+        "recolor", "invalid recolor"),
+    color_row<&Object::picture, &canvas::Picture::tint>("tint"),
+    number_row<&Object::picture, &canvas::Picture::transparency>(
+        "picture_transparency", "expected a transparency", k_share_range),
     // A video's.
-    Property{"video_start",
-             [](Object& o, const json& v) {
-                 const auto start = pv::named(
-                     v, [](std::string_view s) { return canvas::video_start_from_string(s); },
-                     [](canvas::VideoStart s) { return canvas::to_string(s); });
-                 if (!start) {
-                     return EditResult::fail("invalid video start");
-                 }
-                 o.video.start = *start;
-                 return EditResult::success();
-             }},
-    Property{"video_loop", [](Object& o, const json& v) { return set_flag_field(o.video.loop, v); }},
-    Property{"video_mute", [](Object& o, const json& v) { return set_flag_field(o.video.mute, v); }},
+    enum_row<&canvas::video_start_from_string, &Object::video, &canvas::Video::start>(
+        "video_start", "invalid video start"),
+    flag_row<&Object::video, &canvas::Video::loop>("video_loop"),
+    flag_row<&Object::video, &canvas::Video::mute>("video_mute"),
     Property{"video_poster",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  auto s = pv::text(v);
                  if (!s) {
                      return EditResult::fail("expected a picture");
                  }
                  o.video.poster = std::move(*s);
                  return EditResult::success();
-             }},
+             },
+             read_member<&Object::video, &canvas::Video::poster>},
     // Paragraphs.
-    Property{"bullets",
-             [](Object& o, const json& v) {
-                 const auto bullets = pv::named(
-                     v, [](std::string_view s) { return canvas::bullets_from_string(s); },
-                     [](canvas::Bullets b) { return canvas::to_string(b); });
-                 if (!bullets) {
-                     return EditResult::fail("invalid bullets");
-                 }
-                 o.paragraph.bullets = *bullets;
-                 return EditResult::success();
-             }},
-    Property{"space_before",
-             [](Object& o, const json& v) {
-                 // The lines' own value goes only once the box's is taken.
-                 auto set = set_size_field(o.paragraph.space_before, v);
-                 if (set) {
-                     clear_line_formats(o, [](model::LineFormat& f) { f.before_pct = -1; });
-                 }
-                 return set;
-             },
-             k_size_range},
-    Property{"space_after",
-             [](Object& o, const json& v) {
-                 // The lines' own value goes only once the box's is taken.
-                 auto set = set_size_field(o.paragraph.space_after, v);
-                 if (set) {
-                     clear_line_formats(o, [](model::LineFormat& f) { f.after_pct = -1; });
-                 }
-                 return set;
-             },
-             k_size_range},
-    Property{"indent",
-             [](Object& o, const json& v) {
-                 // The lines' own value goes only once the box's is taken.
-                 auto set = set_size_field(o.paragraph.indent, v);
-                 if (set) {
-                     clear_line_formats(o, [](model::LineFormat& f) { f.indent_pct = -1; });
-                 }
-                 return set;
-             },
-             k_size_range},
-    Property{"autofit",
-             [](Object& o, const json& v) {
-                 const auto autofit = pv::named(
-                     v, [](std::string_view s) { return canvas::autofit_from_string(s); },
-                     [](canvas::Autofit a) { return canvas::to_string(a); });
-                 if (!autofit) {
-                     return EditResult::fail("invalid autofit");
-                 }
-                 o.paragraph.autofit = *autofit;
-                 return EditResult::success();
-             }},
-    Property{"columns",
-             [](Object& o, const json& v) {
-                 const auto n = pv::whole(v);
-                 if (!n) {
-                     return EditResult::fail("expected a number of columns");
-                 }
-                 o.paragraph.columns = k_columns_range.clamp(*n);
-                 return EditResult::success();
-             },
-             k_columns_range},
-    Property{"column_gap",
-             [](Object& o, const json& v) { return set_size_field(o.paragraph.column_gap, v); },
-             k_size_range},
-    Property{"margin_left",
-             [](Object& o, const json& v) { return set_size_field(o.paragraph.margins.left, v); },
-             k_size_range},
-    Property{"margin_top",
-             [](Object& o, const json& v) { return set_size_field(o.paragraph.margins.top, v); },
-             k_size_range},
-    Property{"margin_right",
-             [](Object& o, const json& v) { return set_size_field(o.paragraph.margins.right, v); },
-             k_size_range},
-    Property{"margin_bottom",
-             [](Object& o, const json& v) {
-                 return set_size_field(o.paragraph.margins.bottom, v);
-             },
-             k_size_range},
+    enum_row<&canvas::bullets_from_string, &Object::paragraph, &canvas::Paragraph::bullets>(
+        "bullets", "invalid bullets"),
+    paragraph_size_row<&canvas::Paragraph::space_before, &model::LineFormat::before_pct>(
+        "space_before"),
+    paragraph_size_row<&canvas::Paragraph::space_after, &model::LineFormat::after_pct>(
+        "space_after"),
+    paragraph_size_row<&canvas::Paragraph::indent, &model::LineFormat::indent_pct>("indent"),
+    enum_row<&canvas::autofit_from_string, &Object::paragraph, &canvas::Paragraph::autofit>(
+        "autofit", "invalid autofit"),
+    whole_row<&Object::paragraph, &canvas::Paragraph::columns>(
+        "columns", "expected a number of columns", k_columns_range),
+    size_row<&Object::paragraph, &canvas::Paragraph::column_gap>("column_gap"),
+    size_row<&Object::paragraph, &canvas::Paragraph::margins, &canvas::Margins::left>(
+        "margin_left"),
+    size_row<&Object::paragraph, &canvas::Paragraph::margins, &canvas::Margins::top>(
+        "margin_top"),
+    size_row<&Object::paragraph, &canvas::Paragraph::margins, &canvas::Margins::right>(
+        "margin_right"),
+    size_row<&Object::paragraph, &canvas::Paragraph::margins, &canvas::Margins::bottom>(
+        "margin_bottom"),
     Property{"shape_kind",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const auto kind = pv::named(
                      v, [](std::string_view s) { return geom::shape_kind_from_string(s); },
                      [](geom::ShapeKind k) { return geom::to_string(k); });
@@ -638,14 +674,11 @@ constexpr std::array k_properties = {
                  o.shape_kind = *kind;
                  o.shape_adjust = geom::clamp_adjust(o.shape_kind, o.shape_adjust);
                  return EditResult::success();
-             }},
-    Property{"shape_corner",
-             [](Object& o, const json& v) {
-                 return set_adjust(o, v, [](geom::ShapeAdjust& a, double n) { a.corner = n; });
              },
-             k_corner_range},
+             read_name<&Object::shape_kind>},
+    adjust_row<&geom::ShapeAdjust::corner>("shape_corner", k_corner_range),
     Property{"shape_points",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const auto n = pv::whole(v);
                  if (!n) {
                      return EditResult::fail("expected a number of points");
@@ -655,45 +688,28 @@ constexpr std::array k_properties = {
                  o.shape_adjust = geom::clamp_adjust(o.shape_kind, adjust);
                  return EditResult::success();
              },
-             k_points_range},
-    Property{"shape_inner",
-             [](Object& o, const json& v) {
-                 return set_adjust(o, v, [](geom::ShapeAdjust& a, double n) { a.inner = n; });
-             },
-             k_inner_range},
-    Property{"shape_head",
-             [](Object& o, const json& v) {
-                 return set_adjust(o, v, [](geom::ShapeAdjust& a, double n) { a.head = n; });
-             },
-             k_head_range},
-    Property{"shape_thickness",
-             [](Object& o, const json& v) {
-                 return set_adjust(o, v, [](geom::ShapeAdjust& a, double n) { a.thickness = n; });
-             },
-             k_thickness_range},
+             [](const Seen& s) -> json { return s.adjust.points; }, k_points_range},
+    adjust_row<&geom::ShapeAdjust::inner>("shape_inner", k_inner_range),
+    adjust_row<&geom::ShapeAdjust::head>("shape_head", k_head_range),
+    adjust_row<&geom::ShapeAdjust::thickness>("shape_thickness", k_thickness_range),
     // A table's.
     Property{"table_rows",
-             [](Object& o, const json& v) { return set_table_size(o.table, true, v); },
-             k_table_side_range},
-    Property{"table_columns",
-             [](Object& o, const json& v) { return set_table_size(o.table, false, v); },
-             k_table_side_range},
-    Property{"table_header", [](Object& o, const json& v) { return set_flag_field(o.table.header, v); }},
-    Property{"table_banding", [](Object& o, const json& v) { return set_flag_field(o.table.banding, v); }},
-    Property{"table_border_color",
-             [](Object& o, const json& v) { return set_color_field(o.table.border_color, v); }},
-    Property{"table_border_width",
-             [](Object& o, const json& v) {
-                 const auto n = pv::number(v);
-                 if (!n) {
-                     return EditResult::fail("expected a width");
-                 }
-                 o.table.border_width = k_table_border_range.clamp(*n);
-                 return EditResult::success();
+             [](const Property&, Object& o, const json& v) {
+                 return set_table_size(o.table, true, v);
              },
-             k_table_border_range},
+             read_member<&Object::table, &canvas::Table::rows>, k_table_side_range},
+    Property{"table_columns",
+             [](const Property&, Object& o, const json& v) {
+                 return set_table_size(o.table, false, v);
+             },
+             read_member<&Object::table, &canvas::Table::columns>, k_table_side_range},
+    flag_row<&Object::table, &canvas::Table::header>("table_header"),
+    flag_row<&Object::table, &canvas::Table::banding>("table_banding"),
+    color_row<&Object::table, &canvas::Table::border_color>("table_border_color"),
+    number_row<&Object::table, &canvas::Table::border_width>(
+        "table_border_width", "expected a width", k_table_border_range),
     Property{"table_cells",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  if (!v.is_array()) {
                      return EditResult::fail("expected the cells");
                  }
@@ -706,9 +722,10 @@ constexpr std::array k_properties = {
                  }
                  o.table.cells = std::move(cells);
                  return EditResult::success();
-             }},
+             },
+             read_member<&Object::table, &canvas::Table::cells>},
     Property{"shape_path",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  if (!v.is_array()) {
                      return EditResult::fail("expected points");
                  }
@@ -724,9 +741,10 @@ constexpr std::array k_properties = {
                  }
                  o.shape_adjust.path = std::move(path);
                  return EditResult::success();
-             }},
+             },
+             [](const Seen& s) -> json { return drawn_points(s.adjust); }},
     Property{"shape_closed",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const bool was = o.shape_adjust.closed;
                  auto result = set_flag_field(o.shape_adjust.closed, v);
                  if (result && o.shape_adjust.closed != was) {
@@ -734,61 +752,32 @@ constexpr std::array k_properties = {
                      fit_drawn_box(o);
                  }
                  return result;
-             }},
-    // An open outline's ends.
-    Property{"line_start", [](Object& o, const json& v) { return set_line_end(o.line.start, v); }},
-    Property{"line_end", [](Object& o, const json& v) { return set_line_end(o.line.end, v); }},
-    Property{"indicator_fallback",
-             [](Object& o, const json& v) {
-                 const auto fallback = pv::named(
-                     v, [](std::string_view s) { return indicator_fallback_from_string(s); },
-                     [](IndicatorFallback f) { return to_string(f); });
-                 if (!fallback) {
-                     return EditResult::fail("invalid indicator fallback");
-                 }
-                 o.indicator_fallback = *fallback;
-                 return EditResult::success();
-             }},
-    Property{"indicator_gap",
-             [](Object& o, const json& v) {
-                 const auto n = pv::number(v);
-                 if (!n) {
-                     return EditResult::fail("expected an indicator gap");
-                 }
-                 o.indicator_gap = clamp_indicator_gap(*n);
-                 return EditResult::success();
              },
-             k_indicator_gap_range},
-    Property{"clock_24h", [](Object& o, const json& v) { return set_flag_field(o.clock_24h, v); }},
-    Property{"clock_seconds",
-             [](Object& o, const json& v) { return set_flag_field(o.clock_seconds, v); }},
-    Property{"upcoming_color",
-             [](Object& o, const json& v) { return set_color_field(o.upcoming_color, v); }},
-    Property{"show_chords", [](Object& o, const json& v) { return set_flag_field(o.show_chords, v); }},
-    Property{"chord_size_pct",
-             [](Object& o, const json& v) {
-                 const auto n = pv::whole(v);
-                 if (!n) {
-                     return EditResult::fail("expected a chord size");
-                 }
-                 o.chords.size_pct = k_chord_size_range.clamp(*n);
-                 return EditResult::success();
-             },
-             k_chord_size_range},
-    Property{"chord_gap_pct",
-             [](Object& o, const json& v) {
-                 const auto n = pv::whole(v);
-                 if (!n) {
-                     return EditResult::fail("expected a chord gap");
-                 }
-                 o.chords.gap_pct = k_chord_gap_range.clamp(*n);
-                 return EditResult::success();
-             },
-             k_chord_gap_range},
-    Property{"chord_color",
-             [](Object& o, const json& v) { return set_color_field(o.chords.color, v); }},
+             [](const Seen& s) -> json { return s.adjust.closed; }},
+    // An open outline's ends: none, an arrow or a dot.
+    enum_row<&canvas::line_end_from_string, &Object::line, &canvas::Line::start>(
+        "line_start", "invalid line end"),
+    enum_row<&canvas::line_end_from_string, &Object::line, &canvas::Line::end>(
+        "line_end", "invalid line end"),
+    enum_row<&indicator_fallback_from_string, &Object::indicator_fallback>(
+        "indicator_fallback", "invalid indicator fallback"),
+    number_row<&Object::indicator_gap>("indicator_gap", "expected an indicator gap",
+                                       k_indicator_gap_range),
+    flag_row<&Object::clock_24h>("clock_24h"),
+    flag_row<&Object::clock_seconds>("clock_seconds"),
+    reading(color_row<&Object::upcoming_color>("upcoming_color"),
+            [](const Seen& s) -> json {
+                return s.obj.upcoming_color.empty() ? std::string(k_default_upcoming_color)
+                                                    : s.obj.upcoming_color;
+            }),
+    flag_row<&Object::show_chords>("show_chords"),
+    whole_row<&Object::chords, &layout::ChordStyle::size_pct>(
+        "chord_size_pct", "expected a chord size", k_chord_size_range),
+    whole_row<&Object::chords, &layout::ChordStyle::gap_pct>(
+        "chord_gap_pct", "expected a chord gap", k_chord_gap_range),
+    color_row<&Object::chords, &layout::ChordStyle::color>("chord_color"),
     Property{"upcoming_font_size",
-             [](Object& o, const json& v) {
+             [](const Property&, Object& o, const json& v) {
                  const auto n = pv::whole(v);
                  if (!n) {
                      return EditResult::fail("expected a font size");
@@ -797,35 +786,14 @@ constexpr std::array k_properties = {
                  o.upcoming_font_size = *n <= 0 ? 0 : k_font_size_range.clamp(*n);
                  return EditResult::success();
              },
+             [](const Seen& s) -> json {
+                 return s.obj.upcoming_font_size > 0 ? s.obj.upcoming_font_size : s.type.font_size;
+             },
              k_font_size_range},
-    Property{"upcoming_bold",
-             [](Object& o, const json& v) {
-                 return set_upcoming_flag(o.upcoming_bold, o.bold, v);
-             }},
-    Property{"upcoming_italic",
-             [](Object& o, const json& v) {
-                 return set_upcoming_flag(o.upcoming_italic, o.italic, v);
-             }},
-    Property{"upcoming_underline",
-             [](Object& o, const json& v) {
-                 return set_upcoming_flag(o.upcoming_underline, o.underline, v);
-             }},
+    upcoming_flag_row<&Object::upcoming_bold, &Object::bold>("upcoming_bold"),
+    upcoming_flag_row<&Object::upcoming_italic, &Object::italic>("upcoming_italic"),
+    upcoming_flag_row<&Object::upcoming_underline, &Object::underline>("upcoming_underline"),
 };
-
-}  // namespace
-
-namespace {
-
-/// A drawn shape's points as the sidebar and the stage read them: each
-/// [x, y, smooth], shares of the box.
-[[nodiscard]] json drawn_points(const geom::ShapeAdjust& adjust)
-{
-    auto out = json::array();
-    for (const auto& pt : adjust.path) {
-        out.push_back(json::array({pt.x, pt.y, pt.smooth ? 1 : 0}));
-    }
-    return out;
-}
 
 }  // namespace
 
@@ -853,7 +821,7 @@ EditResult set_object_property(Object& obj, std::string_view name, const nlohman
 {
     for (const auto& property : k_properties) {
         if (property.name == name) {
-            return property.apply(obj, value);
+            return property.apply(property, obj, value);
         }
     }
     return EditResult::fail("unknown property " + std::string(name));
@@ -880,114 +848,18 @@ json object_property_values(const Object& obj)
     const geom::ShapeAdjust adjust = geom::clamp_adjust(obj.shape_kind, obj.shape_adjust);
     // Halves round up, as the ribbon's own Math.round did.
     const auto px = [](double v) { return static_cast<int>(std::floor(v + 0.5)); };
-    return {
+    json out = {
         {"x", px(obj.x)},
         {"y", px(obj.y)},
         {"width", px(obj.w)},
         {"height", px(obj.h)},
         {"rotation", obj.rotation},
-        {"font_family", type.font_family},
-        {"font_size", type.font_size},
-        {"font_color", type.font_color},
-        {"bold", obj.bold},
-        {"italic", obj.italic},
-        {"underline", obj.underline},
-        {"align", type.text_align},
-        {"valign", type.vertical_align},
-        {"line_height", type.line_height},
-        {"line_gap", obj.line_gap},
-        {"letter_spacing", obj.letter_spacing},
-        {"opacity", obj.opacity},
-        {"object_fit", painted_object_fit(obj)},
-        {"filename", obj.filename},
-        {"fill", obj.fill.color},
-        // What paints: a solid fill with no colour reads as none; a picture
-        // fill reads as one even before its picture is chosen.
-        {"fill_kind", obj.fill.kind == canvas::FillKind::Picture || canvas::fill_paints(obj.fill)
-                          ? std::string(canvas::to_string(obj.fill.kind))
-                          : std::string("none")},
-        {"gradient_kind", std::string(canvas::to_string(obj.fill.gradient.kind))},
-        {"gradient_angle", obj.fill.gradient.angle},
-        {"gradient_center_x", obj.fill.gradient.center_x},
-        {"gradient_center_y", obj.fill.gradient.center_y},
-        {"gradient_from", obj.fill.gradient.stops.empty() ? std::string() : obj.fill.gradient.stops.front().color},
-        {"gradient_to", obj.fill.gradient.stops.size() < 2 ? std::string() : obj.fill.gradient.stops.back().color},
-        {"fill_picture_file", obj.fill.picture.file},
-        {"fill_picture_fit", obj.fill.picture.fit},
-        {"crop_left", obj.picture.crop.left},
-        {"crop_top", obj.picture.crop.top},
-        {"crop_right", obj.picture.crop.right},
-        {"crop_bottom", obj.picture.crop.bottom},
-        {"recolor", std::string(canvas::to_string(obj.picture.recolor))},
-        {"tint", obj.picture.tint},
-        {"picture_transparency", obj.picture.transparency},
-        {"video_start", std::string(canvas::to_string(obj.video.start))},
-        {"video_loop", obj.video.loop},
-        {"video_mute", obj.video.mute},
-        {"video_poster", obj.video.poster},
-        {"stroke", obj.line.color},
-        {"stroke_width", obj.line.width},
-        {"line_dash", std::string(canvas::to_string(obj.line.dash))},
-        {"shadow_on", obj.effects.shadow.on},
-        {"shadow_color", obj.effects.shadow.color},
-        {"shadow_blur", obj.effects.shadow.blur},
-        {"shadow_distance", obj.effects.shadow.distance},
-        {"shadow_angle", obj.effects.shadow.angle},
-        {"glow_on", obj.effects.glow.on},
-        {"glow_color", obj.effects.glow.color},
-        {"glow_size", obj.effects.glow.size},
-        {"soft_edge", obj.effects.soft_edge},
-        {"text_outline_color", obj.effects.text_outline.color},
-        {"text_outline_width", obj.effects.text_outline.width},
-        {"text_shadow_on", obj.effects.text_shadow.on},
-        {"text_shadow_color", obj.effects.text_shadow.color},
-        {"text_shadow_blur", obj.effects.text_shadow.blur},
-        {"text_shadow_distance", obj.effects.text_shadow.distance},
-        {"text_shadow_angle", obj.effects.text_shadow.angle},
-        {"bullets", std::string(canvas::to_string(obj.paragraph.bullets))},
-        {"space_before", obj.paragraph.space_before},
-        {"space_after", obj.paragraph.space_after},
-        {"indent", obj.paragraph.indent},
-        {"autofit", std::string(canvas::to_string(obj.paragraph.autofit))},
-        {"columns", obj.paragraph.columns},
-        {"column_gap", obj.paragraph.column_gap},
-        {"margin_left", obj.paragraph.margins.left},
-        {"margin_top", obj.paragraph.margins.top},
-        {"margin_right", obj.paragraph.margins.right},
-        {"margin_bottom", obj.paragraph.margins.bottom},
-        {"shape_kind", std::string(geom::to_string(obj.shape_kind))},
-        {"shape_corner", adjust.corner},
-        {"shape_points", adjust.points},
-        {"shape_inner", adjust.inner},
-        {"shape_head", adjust.head},
-        {"shape_thickness", adjust.thickness},
-        {"table_rows", obj.table.rows},
-        {"table_columns", obj.table.columns},
-        {"table_header", obj.table.header},
-        {"table_banding", obj.table.banding},
-        {"table_border_color", obj.table.border_color},
-        {"table_border_width", obj.table.border_width},
-        {"table_cells", obj.table.cells},
-        {"shape_path", drawn_points(adjust)},
-        {"shape_closed", adjust.closed},
-        {"line_start", std::string(canvas::to_string(obj.line.start))},
-        {"line_end", std::string(canvas::to_string(obj.line.end))},
-        {"indicator_fallback", std::string(to_string(obj.indicator_fallback))},
-        {"indicator_gap", obj.indicator_gap},
-        {"clock_24h", obj.clock_24h},
-        {"clock_seconds", obj.clock_seconds},
-        {"upcoming_color", obj.upcoming_color.empty() ? std::string(k_default_upcoming_color)
-                                                      : obj.upcoming_color},
-        {"upcoming_font_size",
-         obj.upcoming_font_size > 0 ? obj.upcoming_font_size : type.font_size},
-        {"upcoming_bold", obj.upcoming_bold.value_or(obj.bold)},
-        {"upcoming_italic", obj.upcoming_italic.value_or(obj.italic)},
-        {"upcoming_underline", obj.upcoming_underline.value_or(obj.underline)},
-        {"show_chords", obj.show_chords},
-        {"chord_size_pct", obj.chords.size_pct},
-        {"chord_gap_pct", obj.chords.gap_pct},
-        {"chord_color", obj.chords.color},
     };
+    const Seen seen{obj, type, adjust};
+    for (const auto& property : k_properties) {
+        out[std::string(property.name)] = property.read(seen);
+    }
+    return out;
 }
 
 }  // namespace seventhslide::freeform
