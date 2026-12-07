@@ -9,6 +9,7 @@
 #include "operator_ui.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -202,8 +203,7 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
         QQuickItem* grabber = ui.window()->mouseGrabberItem();
         REQUIRE(grabber != nullptr);
         grabber->ungrabMouse();
-        QTest::qWait(10);
-        CHECK_FALSE(list->property("dragActive").toBool());
+        CHECK(seventhslide::test::wait_until([&] { return !list->property("dragActive").toBool(); }, 5000));
         QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, top_of(row_of(list, 0)));
         QTest::qWait(30);
         CHECK(id_at(count - 1) == last);
@@ -211,7 +211,10 @@ TEST_CASE("A rundown row dragged far from where it was still lands", "[ui][drag]
     SECTION("taken out of the service, it ends the drag")
     {
         REQUIRE(rundown->removeItems({QVariant::fromValue(last)}).isEmpty());
-        QTest::qWait(30);
+        // The drag ends once the list has taken the row out.
+        CHECK(seventhslide::test::wait_until(
+            [&] { return !list->property("dragActive").toBool() && list->property("interactive").toBool(); },
+            5000));
         CHECK_FALSE(list->property("dragActive").toBool());
         CHECK(list->property("interactive").toBool());
         QTest::mouseRelease(ui.window(), Qt::LeftButton, {}, top_of(row_of(list, 0)));
