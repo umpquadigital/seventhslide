@@ -5,17 +5,17 @@
 // FreeformLibraryController). Disk JPEGs under ``media/thumbs/freeform/`` keep
 // cold browse cheap.
 
+#include "function_image_provider.hpp"
 #include "image_lru_cache.hpp"
 
 #include <QImage>
-#include <QQuickImageProvider>
 #include <QString>
 
 #include <functional>
 
 namespace seventhslide::app {
 
-class FreeformThumbProvider final : public QQuickImageProvider {
+class FreeformThumbProvider final : public FunctionImageProvider {
 public:
     /// ``key`` and ``themes`` are the URL's ``k`` and ``t``, decoded.
     using RequestFn = std::function<QImage(qint64 freeform_id, const QSize& requested,
@@ -23,11 +23,11 @@ public:
 
     explicit FreeformThumbProvider(RequestFn request, int max_cached = 160);
 
-    [[nodiscard]] QImage requestImage(const QString& id,
-                                      QSize* size,
-                                      const QSize& requestedSize) override;
-
 private:
+    /// The item's tile at the size asked for (clamped), from the cache or
+    /// ``request``; null for an id that names none.
+    [[nodiscard]] QImage draw(const ImageRequest& request);
+
     RequestFn request_;
     ImageLruCache cache_;
 };

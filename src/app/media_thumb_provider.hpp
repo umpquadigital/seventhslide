@@ -5,10 +5,10 @@
 // ``image://mediathumb/videos/...`` (a frame of the video).
 // Prefers persistent disk thumbs under ``media/thumbs/`` when available.
 
+#include "function_image_provider.hpp"
 #include "image_lru_cache.hpp"
 
 #include <QImage>
-#include <QQuickImageProvider>
 #include <QString>
 
 #include <filesystem>
@@ -20,21 +20,21 @@ namespace seventhslide::app {
  * Decodes library image thumbs at the requested tile size (capped) with an
  * in-memory LRU. Disk JPEG pyramids (import-time / lazy) keep cold browse cheap.
  */
-class MediaThumbProvider final : public QQuickImageProvider {
+class MediaThumbProvider final : public FunctionImageProvider {
 public:
     using ResolveFn = std::function<std::filesystem::path(const QString& subdir,
                                                           const QString& filename)>;
     using MediaDirFn = std::function<std::filesystem::path()>;
 
+    /// A thumb that cannot be made is a null image: a tile shows its glyph.
     explicit MediaThumbProvider(ResolveFn resolve,
                                 MediaDirFn media_dir = {},
                                 int max_cached = 160);
 
-    [[nodiscard]] QImage requestImage(const QString& id,
-                                      QSize* size,
-                                      const QSize& requestedSize) override;
-
 private:
+    /// The thumb ``request`` names (``images/<name>``, ``videos/<name>``), at
+    /// the size asked for (clamped); null when there is none.
+    [[nodiscard]] QImage draw(const ImageRequest& request);
     [[nodiscard]] QImage load_scaled(const std::filesystem::path& path,
                                      const QSize& requested) const;
 

@@ -50,12 +50,6 @@ namespace {
     return false;
 }
 
-[[nodiscard]] QString cache_key(const QString& key, const QSize& size)
-{
-    return key + QLatin1Char('@') + QString::number(size.width()) + QLatin1Char('x')
-           + QString::number(size.height());
-}
-
 }  // namespace
 
 ServiceThumbs::ServiceThumbs(const session::Session& session,
@@ -195,7 +189,7 @@ try {
 
 QImage ServiceThumbs::cached(const QString& key, const QSize& size)
 {
-    return key.isEmpty() ? QImage() : cache_.get(cache_key(key, size));
+    return key.isEmpty() ? QImage() : cache_.get(sized_key(key, size));
 }
 
 PreviewJob ServiceThumbs::prepare(qint64 id, const QSize& size)
@@ -223,7 +217,7 @@ PreviewJob ServiceThumbs::prepare_from(std::optional<Source> src, const QSize& s
     // meanwhile, or a picture the slide shows was still missing as it painted
     // (it is drawn again once that arrives).
     return {
-        .store = [this, key = cache_key(src->key, box),
+        .store = [this, key = sized_key(src->key, box),
                   generation = cache_.generation()](const std::function<QImage()>& paint) {
             if (QImage hit = cache_.get(key); !hit.isNull()) {
                 return hit;

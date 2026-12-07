@@ -845,6 +845,15 @@ qmllint checks what is bound to it. The item connects to whatever it follows
 in `connect_show` or `connect_session`, and the base class drops those
 connections when what it holds changes.
 
+Every `image://` scheme but the icons is a `FunctionImageProvider`
+(`function_image_provider.hpp`), registered with its function in
+`image_providers.cpp`. The provider reads the request's path (decoded) and
+query once, paints the placeholder the scheme names where the function draws
+nothing, in the colour of the Style well it sits in (`k_thumb_well`,
+`k_thumb_well_dark`), and keeps an exception from Qt's pixmap reader. A
+provider with a cache of its own derives from it. A picture cached at many
+sizes is keyed by `sized_key` (`requested_size.hpp`).
+
 An image provider URL that draws from a show names it with `show=` and the
 show's `id` (`library` for the library show). The provider asks that show,
 and draws nothing for one that has closed.

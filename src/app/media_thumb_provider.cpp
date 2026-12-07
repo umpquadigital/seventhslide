@@ -1,8 +1,7 @@
 #include "media_thumb_provider.hpp"
 
-#include "entry_error.hpp"
-
 #include "media_thumb_cache.hpp"
+#include "requested_size.hpp"
 
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/model/static_media.hpp>
@@ -35,7 +34,7 @@ QSize fit_inside(const QSize& orig, const QSize& box)
 MediaThumbProvider::MediaThumbProvider(ResolveFn resolve,
                                        MediaDirFn media_dir,
                                        int max_cached)
-    : QQuickImageProvider(QQuickImageProvider::Image)
+    : FunctionImageProvider([this](const ImageRequest& r) { return draw(r); })
     , resolve_(std::move(resolve))
     , media_dir_(std::move(media_dir))
     , cache_(max_cached)
@@ -64,24 +63,20 @@ QImage MediaThumbProvider::load_scaled(const std::filesystem::path& path,
     return reader.read();
 }
 
-QImage MediaThumbProvider::requestImage(const QString& id,
-                                        QSize* size,
-                                        const QSize& requestedSize)
-try {
-    // id: "images/<filename>" or "images/<url-encoded>"
-    QString path_id = id;
-    const int q = path_id.indexOf(QLatin1Char('?'));
-    if (q >= 0) {
-        path_id = path_id.left(q);
-    }
-    const int slash = path_id.indexOf(QLatin1Char('/'));
-    if (slash <= 0 || slash >= path_id.size() - 1) {
+QImage MediaThumbProvider::draw(const ImageRequest& request)
+{
+    // id: "images/<filename>" or "images/<url-encoded>"; the folder is as
+    // written, the name decoded.
+    const auto q = request.id.indexOf(QLatin1Char('?'));
+    const QString path = q >= 0 ? request.id.left(q) : request.id;
+    const auto slash = path.indexOf(QLatin1Char('/'));
+    if (slash <= 0 || slash >= path.size() - 1) {
         return {};
     }
-    const QString subdir = path_id.left(slash);
+    const QString subdir = path.left(slash);
     // A library file by its leaf; a Freeform's own file by its whole URL,
     // which says whose it is.
-    const auto ref = QUrl::fromPercentEncoding(path_id.mid(slash + 1).toUtf8()).toStdString();
+    const auto ref = QUrl::fromPercentEncoding(path.mid(slash + 1).toUtf8()).toStdString();
     const auto own = freeform::own_media_of(ref);
     const QString filename = QString::fromStdString(own ? ref : util::leaf_filename(ref));
     if (filename.isEmpty()) {
@@ -90,17 +85,12 @@ try {
     // The thumbnails on the disk go by the file's own name.
     const std::string fn = own ? own->name : filename.toStdString();
 
-    const QSize box = clamp_thumb_request(requestedSize);
+    const QSize box = clamp_thumb_request(request.requested);
     // The query is a cache-busting token (library revision), so it belongs in the
     // key - stripping it here would serve another library's thumb.
-    const QString token = q >= 0 ? id.mid(q) : QString();
-    const QString cache_key =
-        subdir + QLatin1Char('/') + filename + token + QLatin1Char('@')
-        + QString::number(box.width()) + QLatin1Char('x') + QString::number(box.height());
+    const QString token = q >= 0 ? request.id.mid(q) : QString();
+    const QString cache_key = sized_key(subdir + QLatin1Char('/') + filename + token, box);
     if (QImage hit = cache_.get(cache_key); !hit.isNull()) {
-        if (size) {
-            *size = hit.size();
-        }
         return hit;
     }
 
@@ -128,9 +118,6 @@ try {
             return {};
         }
         cache_.put(cache_key, img);
-        if (size) {
-            *size = img.size();
-        }
         return img;
     }
 
@@ -146,9 +133,6 @@ try {
                 QImage img = load_scaled(thumb, box);
                 if (!img.isNull()) {
                     cache_.put(cache_key, img);
-                    if (size) {
-                        *size = img.size();
-                    }
                     return img;
                 }
             }
@@ -161,15 +145,7 @@ try {
         return {};
     }
     cache_.put(cache_key, img);
-    if (size) {
-        *size = img.size();
-    }
     return img;
-} catch (const std::exception& ex) {
-    // Qt's pixmap loader cannot take an exception; a failed thumbnail is left
-    // blank (and logged) rather than ending the process.
-    (void)report_entry_error(__func__, ex);
-    return {};
 }
 
 } // namespace seventhslide::app

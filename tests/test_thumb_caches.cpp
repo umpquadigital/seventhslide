@@ -16,19 +16,23 @@
 
 #include "freeform_thumb_cache.hpp"
 #include "freeform_thumb_provider.hpp"
+#include "function_image_provider.hpp"
 #include "media_thumb_cache.hpp"
+#include "requested_size.hpp"
 #include "theme_thumb_cache.hpp"
 #include "video_frame.hpp"
 
 #include <QColor>
 #include <QImage>
 #include <QString>
+#include <QUrl>
 
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -700,4 +704,77 @@ TEST_CASE("A thumb's picture is decoded just large enough to cover it", "[app][t
     // Never enlarged.
     CHECK(decoded(64, 64) == QSize(64, 64));
     CHECK(decode_theme_thumb_picture(tmp.path / "gone.png", paint).isNull());
+}
+
+TEST_CASE("An image provider hands its function the request read once", "[app][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    ImageRequest got;
+    FunctionImageProvider provider([&](const ImageRequest& request) {
+        got = request;
+        QImage img(request.requested, QImage::Format_RGB32);
+        img.fill(Qt::white);
+        return img;
+    });
+    QSize size;
+    const QString id = QStringLiteral("out%20main?slide=2&show=a%26b");
+    const QImage img = provider.requestImage(id, &size, QSize(64, 36));
+    REQUIRE_FALSE(img.isNull());
+    CHECK(size == QSize(64, 36));
+    CHECK(got.path == QStringLiteral("out main"));
+    CHECK(got.query.queryItemValue(QStringLiteral("slide")) == QStringLiteral("2"));
+    CHECK(got.query.queryItemValue(QStringLiteral("show"), QUrl::FullyDecoded)
+          == QStringLiteral("a&b"));
+    CHECK(got.id == id);
+    CHECK(got.requested == QSize(64, 36));
+
+    (void)provider.requestImage(QStringLiteral("plain"), &size, QSize());
+    CHECK(got.path == QStringLiteral("plain"));
+    CHECK(got.query.isEmpty());
+}
+
+TEST_CASE("An image provider paints its placeholder where nothing is drawn", "[app][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    const auto nothing = [](const ImageRequest&) { return QImage(); };
+
+    SECTION("in its size and its well's colour")
+    {
+        FunctionImageProvider provider(
+            nothing, FunctionImageProvider::Placeholder{
+                         .size = [](const QSize& requested) { return requested * 2; },
+                         .colour = k_thumb_well_dark});
+        QSize size;
+        const QImage img = provider.requestImage(QStringLiteral("1"), &size, QSize(8, 4));
+        REQUIRE(img.size() == QSize(16, 8));
+        CHECK(size == QSize(16, 8));
+        CHECK(img.pixel(0, 0) == k_thumb_well_dark);
+        CHECK(img.pixel(15, 7) == k_thumb_well_dark);
+    }
+
+    SECTION("and a null image without one, leaving the size it was given")
+    {
+        FunctionImageProvider provider(nothing);
+        QSize size(-1, -1);
+        CHECK(provider.requestImage(QStringLiteral("1"), &size, QSize(8, 4)).isNull());
+        CHECK(size == QSize(-1, -1));
+    }
+
+    SECTION("and a null image for a function that throws")
+    {
+        FunctionImageProvider provider(
+            [](const ImageRequest&) -> QImage { throw std::runtime_error("no picture"); },
+            FunctionImageProvider::Placeholder{
+                .size = [](const QSize& requested) { return requested; },
+                .colour = k_thumb_well});
+        QSize size;
+        CHECK(provider.requestImage(QStringLiteral("1"), &size, QSize(8, 4)).isNull());
+    }
+}
+
+TEST_CASE("A picture cached at many sizes is keyed by its size", "[app][thumbs]")
+{
+    CHECK(sized_key(QStringLiteral("deck"), QSize(320, 180)) == QStringLiteral("deck@320x180"));
+    CHECK(sized_key(QStringLiteral("deck"), QSize(320, 180))
+          != sized_key(QStringLiteral("deck"), QSize(180, 320)));
 }
