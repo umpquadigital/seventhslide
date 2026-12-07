@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import SeventhSlide
-import "../js/DateText.js" as DateText
 
 // A schedule entry's settings (Item Settings), in a WindowShell over the main window: the
 // stack it plays on, its speed, and when it starts and ends, as its program's
@@ -99,22 +98,22 @@ ModalWindow {
     /// a time (``yyyy-MM-ddTHH:mm:ss``); null for what is not a date and time.
     function timeOf(day, month, year, time) {
         const date = DateText.dateOf(day, month, year)
-        const at = DateText.parseTime(time, Qt.locale())
+        const at = DateText.parseTime(time)
         return date && at ? date + "T" + at + ":00" : null
     }
 
     /// Why ``day``, ``month``, ``year`` and ``time`` are not when it
     /// ``starts`` (or ends); empty when they are.
     function whenRefusal(day, month, year, time, starts) {
-        const order = DateText.orderOf(Qt.locale().dateFormat(Locale.ShortFormat))
-        const separator = DateText.separatorOf(Qt.locale().dateFormat(Locale.ShortFormat))
+        const order = DateText.dateOrder
+        const separator = DateText.dateSeparator
         const date = DateText.dateOf(day, month, year)
         if (date === "")
             return starts ? qsTr("Say what day it starts.") : qsTr("Say what day it ends.")
         if (date === null)
             return qsTr("“%1” is not a date.").arg(DateText.typedDate(day, month, year, order,
                                                                       separator))
-        const at = DateText.parseTime(time, Qt.locale())
+        const at = DateText.parseTime(time)
         if (at === "")
             return starts ? qsTr("Say what time it starts, such as %1.").arg(root.example(true))
                           : qsTr("Say what time it ends, such as %1.").arg(root.example(false))
@@ -126,7 +125,7 @@ ModalWindow {
     /// A time for a field's example: nine in the morning for a start, five
     /// in the afternoon for an end, as this computer writes them.
     function example(starts) {
-        return DateText.timeExample(starts ? 9 : 17, 0, Qt.locale())
+        return DateText.timeExample(starts ? 9 : 17, 0)
     }
 
     /// Set when it starts (``starts``) or ends to ``at`` as kept: "" for Now
@@ -134,7 +133,7 @@ ModalWindow {
     function loadWhen(at, starts) {
         const kept = String(at || "")
         const parts = DateText.partsOf(kept.slice(0, 10))
-        const time = DateText.timeText(kept.slice(11, 16), Qt.locale())
+        const time = DateText.timeText(kept.slice(11, 16))
         if (starts) {
             root.startsSet = kept.length > 0
             root.startsDay = parts.D

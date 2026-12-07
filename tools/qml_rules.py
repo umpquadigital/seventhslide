@@ -37,6 +37,12 @@ RULES = [
          VIEWS,
          # The reference's numbers after its book: \s+\d[\d\s:.-]
          re.compile(r"\\s\+\\d\[\\d\\s:")),
+    Rule("a typed date or time read",
+         "DateText (dateOf, parseTime, tidyPart, partsOf)",
+         VIEWS,
+         # Read through JavaScript's Date: parsed, or checked by its parts.
+         re.compile(r"\bfromLocale(?:Date|Time)?String\b|\bDate\.parse\b"
+                    r"|\.get(?:FullYear|Month|Date|Hours|Minutes)\(")),
 ]
 
 # (rule name, file): why it may write the pattern.

@@ -274,7 +274,6 @@ qt_add_qml_module(seventhslide_ui
         js/ThemeMap.js
         js/MultiSelect.js
         js/Stacks.js
-        js/DateText.js
 )
 
 target_link_libraries(seventhslide_ui

@@ -71,6 +71,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     tool_jobs.cpp
     tools_controller.cpp
     convert_text.cpp
+    date_text.cpp
     convert_controller.cpp
     export_bundle.cpp
     export_controller.cpp

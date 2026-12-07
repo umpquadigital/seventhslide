@@ -365,6 +365,7 @@ seventhslide_add_tests(app APP
         test_song_keys.cpp
         test_song_text.cpp
         test_bible_reference.cpp
+        test_date_text.cpp
         test_songbook_list_model.cpp
         test_srt_destination.cpp
         test_startup_check.cpp
@@ -459,7 +460,6 @@ seventhslide_add_tests(ui QML
         test_icon_provider.cpp
         test_modal_scrim.cpp
         test_reorder_js.cpp
-        test_date_text_js.cpp
         test_rich_edit_bridge.cpp
         test_signage_machine.cpp
         test_signage_pairing.cpp

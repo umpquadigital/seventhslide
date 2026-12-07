@@ -953,6 +953,9 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   picked book takes its place, is `src/app/bible_reference.hpp`, which
   `BibleLibraryController.suggestBibleBooks` / `withBibleBook` and the
   remote's `suggestBibleBooks` call.
+- A date or time typed into a field is read by `DateText`: the order of the
+  date's fields, a date from them (`dateOf`), a time as the locale or people
+  write one (`parseTime`), and a time's example in the locale's words.
 - `tools/qml_rules.py`, which CI runs, fails on a pattern that only a copy of
   a rule that has moved would write, in src/ui and the web remote. A rule
   moved into C++ adds its pattern there.

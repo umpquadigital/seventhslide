@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import SeventhSlide
-import "../js/DateText.js" as DateText
 
 // A date typed in day, month and year fields of their own, in the locale's
 // order (en_US: MM / DD / YYYY). A full field, or a separator typed ("/",
@@ -22,8 +21,8 @@ Row {
     property string namePrefix: ""
     /// The order of the fields, "MDY", "DMY" or "YMD", and what shows
     /// between them: the app's locale's short date.
-    readonly property string order: DateText.orderOf(Qt.locale().dateFormat(Locale.ShortFormat))
-    readonly property string separator: DateText.separatorOf(Qt.locale().dateFormat(Locale.ShortFormat))
+    readonly property string order: DateText.dateOrder
+    readonly property string separator: DateText.dateSeparator
 
     /// Part ``part`` ("D", "M" or "Y") is now ``text``.
     signal partEdited(string part, string text)

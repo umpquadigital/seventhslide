@@ -1,6 +1,5 @@
 import QtQuick
 import SeventhSlide
-import "../js/DateText.js" as DateText
 
 // The Updates page of a signage machine's Edit window (MachineEditDialog): the
 // SeventhSlide the machine runs, its checks for a newer one, whether it
@@ -80,7 +79,7 @@ QtObject {
         case "waiting":
             return update.why.length
                     ? qsTr("Downloaded. %1").arg(update.why)
-                    : qsTr("Downloaded. Installs at %1.").arg(DateText.timeText(update.from, Qt.locale()))
+                    : qsTr("Downloaded. Installs at %1.").arg(DateText.timeText(update.from))
         case "installing":
             return qsTr("Installing…")
         case "failed":
@@ -141,9 +140,9 @@ QtObject {
     /// starts as 2 to 5 in the morning.
     function showHours() {
         if (!state.fromTyped)
-            state.draftFrom = DateText.timeText(state.hours ? state.hours.from : "02:00", Qt.locale())
+            state.draftFrom = DateText.timeText(state.hours ? state.hours.from : "02:00")
         if (!state.toTyped)
-            state.draftTo = DateText.timeText(state.hours ? state.hours.to : "05:00", Qt.locale())
+            state.draftTo = DateText.timeText(state.hours ? state.hours.to : "05:00")
     }
     /// Nothing typed, and nothing asked.
     function resetHours() {
@@ -174,12 +173,12 @@ QtObject {
     function keepHours() {
         if (!state.machine)
             return
-        const from = DateText.parseTime(state.draftFrom, Qt.locale())
-        const to = DateText.parseTime(state.draftTo, Qt.locale())
+        const from = DateText.parseTime(state.draftFrom)
+        const to = DateText.parseTime(state.draftTo)
         if (!from || !to) {
             const typed = from ? state.draftTo : state.draftFrom
             state.reported(qsTr("“%1” is not a time. Try %2.").arg(typed.trim())
-                                                              .arg(DateText.timeExample(2, 0, Qt.locale())))
+                                                              .arg(DateText.timeExample(2, 0)))
             return
         }
         state.fromTyped = false

@@ -1,6 +1,5 @@
 import QtQuick
 import SeventhSlide
-import "../js/DateText.js" as DateText
 
 // Service Settings' General page as it stands: the service's title, date,
 // time and tags as typed, against what they were when the window opened.
@@ -24,8 +23,8 @@ QtObject {
     readonly property bool dateTyped: (state.draftDay + state.draftMonth + state.draftYear).trim().length > 0
     /// The order of the date's fields, "MDY", "DMY" or "YMD", and what shows
     /// between them: the app's locale's short date (en_US: MM / DD / YYYY).
-    readonly property string dateOrder: DateText.orderOf(Qt.locale().dateFormat(Locale.ShortFormat))
-    readonly property string dateSeparator: DateText.separatorOf(Qt.locale().dateFormat(Locale.ShortFormat))
+    readonly property string dateOrder: DateText.dateOrder
+    readonly property string dateSeparator: DateText.dateSeparator
     /// The time as typed: "7:30 PM", "1930"...
     property string draftTimeText: ""
     property var draftTags: []
@@ -51,7 +50,7 @@ QtObject {
     }
 
     /// A time's example, as the locale writes one.
-    function timeExample(h, min) { return DateText.timeExample(h, min, Qt.locale()) }
+    function timeExample(h, min) { return DateText.timeExample(h, min) }
 
     function setDatePart(part, text) {
         if (part === "D")
@@ -102,10 +101,10 @@ QtObject {
         // The time as it opened is the locale's label of the stored one, which
         // the parser need not read ("오전 11:00"): left as it was, it is that.
         const time = state.draftTimeText === state.saved.timeLabel ? (state.saved.time || "")
-                                                                   : DateText.parseTime(state.draftTimeText, Qt.locale())
+                                                                   : DateText.parseTime(state.draftTimeText)
         if (state.draftDate.length && time === null)
             return { error: qsTr("“%1” is not a time. Try %2.").arg(state.draftTimeText.trim())
-                                                               .arg(DateText.timeExample(19, 0, Qt.locale())) }
+                                                               .arg(DateText.timeExample(19, 0)) }
         const out = {}
         if (state.draftName.trim() !== state.saved.name)
             out.name = state.draftName
