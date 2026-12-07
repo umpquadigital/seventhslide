@@ -173,33 +173,22 @@ QtObject {
         return null
     }
 
+    /// What ``dest`` is called (its name, as the registry gives it), else
+    /// where it shows.
     function destTitle(dest) {
         if (!dest)
             return ""
         const n = dest.name ? String(dest.name).trim() : ""
-        // Skip Wayland-style hex ids ("0x40a0"); C++ also rewrites these.
-        if (n.length && !/^0x[0-9a-f]+$/i.test(n))
-            return n
-        return state.destScreenLabel(dest)
+        return n.length ? n : state.destScreenLabel(dest)
     }
 
-    /// The destAddTypes() row for ``type``, or null for a type it does not list.
-    function destTypeRow(type) {
-        const types = state.destAddTypes()
-        for (let i = 0; i < types.length; ++i) {
-            if (types[i].type === type)
-                return types[i]
-        }
-        return null
-    }
-
-    /// An unknown type is named and drawn as a display (the first row).
+    /// An unknown type is named and drawn as a display.
     function destTypeLabel(type) {
-        return (state.destTypeRow(type) || state.destAddTypes()[0]).label
+        return String(DestinationText.kind(type).label)
     }
 
     function destTypeIcon(type) {
-        return (state.destTypeRow(type) || state.destAddTypes()[0]).icon
+        return String(DestinationText.kind(type).icon)
     }
 
     function destTypeAvailable(type) {
@@ -207,7 +196,8 @@ QtObject {
         return info ? !!info.available : type === "display"
     }
 
-    /// The C++ row for ``type`` from editor.types(), or null.
+    /// The row for ``type`` from editor.types() ({type, label, hint, icon,
+    /// available, built, unavailable}), or null.
     function destTypeInfo(type) {
         const raw = state.destTypes
         for (let i = 0; i < raw.length; ++i) {
@@ -225,24 +215,12 @@ QtObject {
             state.destTypes = next
     }
 
-    /// The types the "add destination" menu offers: those this system can
-    /// have at all (no virtual camera off Linux).
+    /// The types the "add destination" menu offers, in its order: those
+    /// this system can have at all (no virtual camera off Linux), or every
+    /// kind until the editor has said.
     function destAddChoices() {
-        return state.destAddTypes().filter(t => {
-            const info = state.destTypeInfo(t.type)
-            return !info || info.built !== false
-        })
-    }
-
-    function destAddTypes() {
-        return [
-            { type: "display", label: qsTr("Display"), hint: qsTr("A connected monitor"), icon: "display" },
-            { type: "window", label: qsTr("Window"), hint: qsTr("A window to move and resize on the desktop"), icon: "window" },
-            { type: "ndi", label: qsTr("NDI"), hint: qsTr("Send over the network"), icon: "ndi" },
-            { type: "srt", label: qsTr("SRT"), hint: qsTr("Stream over a network or the internet"), icon: "cast" },
-            { type: "bmd", label: qsTr("Blackmagic"), hint: qsTr("DeckLink / Intensity card"), icon: "bmd" },
-            { type: "vcam", label: qsTr("Virtual camera"), hint: qsTr("Zoom, Teams, and other apps"), icon: "video" }
-        ]
+        const types = state.destTypes.length ? state.destTypes : DestinationText.kinds()
+        return types.filter(t => t.built !== false)
     }
 
     function addDestination(type) {
@@ -531,17 +509,6 @@ QtObject {
         return out
     }
 
-    /// What encoder ``row`` (a destination's) streams with, for its note.
-    function streamEncoderText(dest) {
-        const name = (dest && dest.encoder) || ""
-        const apis = { vaapi: "VAAPI", nvenc: "NVENC", qsv: "Quick Sync",
-                       videotoolbox: "VideoToolbox" }
-        if (name.startsWith("lib"))
-            return qsTr("software (%1)").arg(name.substring(3))
-        const api = name.substring(name.lastIndexOf("_") + 1)
-        return qsTr("hardware (%1)").arg(apis[api] || api)
-    }
-
     /// The line under an SRT destination saying where its stream is, or ""
     /// while it is not running.
     function streamStatusText(dest) {
@@ -563,7 +530,7 @@ QtObject {
             return qsTr("Sending %1 at %2 Mb/s, %3 encoder.")
                     .arg(codec)
                     .arg((dest.bitrateKbps / 1000).toLocaleString(Qt.locale(), "f", 1))
-                    .arg(state.streamEncoderText(dest))
+                    .arg(dest.encoderText || "")
         case "retrying":
             return qsTr("%1 Trying again.").arg(dest.streamError)
         case "failed":

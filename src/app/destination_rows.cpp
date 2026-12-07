@@ -11,6 +11,7 @@
 #include <seventhslide/render/virtual_camera.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 
+#include <QCoreApplication>
 #include <QHash>
 #include <QRegularExpression>
 #include <QSet>
@@ -141,16 +142,84 @@ QVariantMap stream_bitrate_row(const stream::StreamSettings& s, QSize size)
             {QStringLiteral("latencyMs"), stream::latency_ms(s.preset)}};
 }
 
+QVariantMap destination_kind_row(render::DestinationKind kind)
+{
+    const auto words = [](const char* text) {
+        return QCoreApplication::translate("DestinationRows", text);
+    };
+    QString label;
+    QString hint;
+    QString icon;
+    switch (kind) {
+    case render::DestinationKind::Display:
+        label = words("Display");
+        hint = words("A connected monitor");
+        icon = QStringLiteral("display");
+        break;
+    case render::DestinationKind::Window:
+        label = words("Window");
+        hint = words("A window to move and resize on the desktop");
+        icon = QStringLiteral("window");
+        break;
+    case render::DestinationKind::Ndi:
+        label = words("NDI");
+        hint = words("Send over the network");
+        icon = QStringLiteral("ndi");
+        break;
+    case render::DestinationKind::Srt:
+        label = words("SRT");
+        hint = words("Stream over a network or the internet");
+        icon = QStringLiteral("cast");
+        break;
+    case render::DestinationKind::Bmd:
+        label = words("Blackmagic");
+        hint = words("DeckLink / Intensity card");
+        icon = QStringLiteral("bmd");
+        break;
+    case render::DestinationKind::Vcam:
+        label = words("Virtual camera");
+        hint = words("Zoom, Teams, and other apps");
+        icon = QStringLiteral("video");
+        break;
+    }
+    return {{QStringLiteral("type"), render::destination_kind_name(kind)},
+            {QStringLiteral("label"), label},
+            {QStringLiteral("hint"), hint},
+            {QStringLiteral("icon"), icon}};
+}
+
+QString stream_encoder_text(const QString& encoder)
+{
+    if (encoder.startsWith(QLatin1String("lib"))) {
+        return QCoreApplication::translate("DestinationRows", "software (%1)").arg(encoder.mid(3));
+    }
+    // A hardware encoder is named for its codec and then its API: hevc_vaapi.
+    const QString api = encoder.mid(encoder.lastIndexOf(QLatin1Char('_')) + 1);
+    static const QHash<QString, QString> k_api_names{
+        {QStringLiteral("vaapi"), QStringLiteral("VAAPI")},
+        {QStringLiteral("nvenc"), QStringLiteral("NVENC")},
+        {QStringLiteral("qsv"), QStringLiteral("Quick Sync")},
+        {QStringLiteral("videotoolbox"), QStringLiteral("VideoToolbox")},
+    };
+    return QCoreApplication::translate("DestinationRows", "hardware (%1)")
+        .arg(k_api_names.value(api, api));
+}
+
 QVariantList destination_type_rows()
 {
     QVariantList out;
-    for (const auto kind : render::k_destination_kinds) {
-        QVariantMap row{{QStringLiteral("type"), render::destination_kind_name(kind)},
-                        {QStringLiteral("available"), render::destination_kind_available(kind)},
-                        {QStringLiteral("built"), render::destination_kind_built(kind)}};
+    for (const auto kind : k_destination_menu_kinds) {
+        QVariantMap row = destination_kind_row(kind);
+        const bool available = render::destination_kind_available(kind);
+        row.insert(QStringLiteral("available"), available);
+        row.insert(QStringLiteral("built"), render::destination_kind_built(kind));
         // What to do when there is no device, in this system's own terms.
         if (kind == render::DestinationKind::Vcam) {
-            row.insert(QStringLiteral("message"), render::virtual_camera_missing_message());
+            const QString message = render::virtual_camera_missing_message();
+            row.insert(QStringLiteral("message"), message);
+            if (!available) {
+                row.insert(QStringLiteral("unavailable"), message);
+            }
         }
         out.push_back(row);
     }
@@ -234,6 +303,7 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
             m.insert(QStringLiteral("streamState"),
                      status.stream_state.isEmpty() ? QStringLiteral("stopped") : status.stream_state);
             m.insert(QStringLiteral("encoder"), status.encoder);
+            m.insert(QStringLiteral("encoderText"), stream_encoder_text(status.encoder));
             m.insert(QStringLiteral("hardwareEncoder"), status.hardware_encoder);
             m.insert(QStringLiteral("bitrateKbps"), status.bitrate_kbps);
             m.insert(QStringLiteral("streamError"), status.error);

@@ -312,6 +312,7 @@ seventhslide_add_tests(app APP
         test_author_list_model.cpp
         test_convert_controller.cpp
         test_destination_format.cpp
+        test_destination_rows.cpp
         test_dock_layout.cpp
         test_download_controller.cpp
         test_error_text.cpp

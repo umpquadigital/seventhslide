@@ -39,6 +39,7 @@
 #include "qvariant_json.hpp"
 #include "tools_controller.hpp"
 #include "convert_controller.hpp"
+#include "destination_rows.hpp"
 #include "download_controller.hpp"
 #include "live_library_controller.hpp"
 #include "live_receiver.hpp"
@@ -2457,6 +2458,9 @@ std::vector<Scene> scenes()
                                            {QStringLiteral("stream"), stream},
                                            {QStringLiteral("streamState"), QStringLiteral("sending")},
                                            {QStringLiteral("encoder"), QStringLiteral("hevc_vaapi")},
+                                           {QStringLiteral("encoderText"),
+                                            seventhslide::app::stream_encoder_text(
+                                                QStringLiteral("hevc_vaapi"))},
                                            {QStringLiteral("hardwareEncoder"), true},
                                            {QStringLiteral("bitrateKbps"), 10000}};
                      set(dests, "streamCodecs",

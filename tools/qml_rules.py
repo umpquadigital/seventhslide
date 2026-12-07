@@ -86,6 +86,13 @@ RULES = [
          ("src/ui/editors",),
          # A token's braces put round a name, or a name made of field- and a number.
          re.compile(r'(["\'])\{-\1|(["\'])\{\2\s*\+|(["\'])field-\3')),
+    Rule("the destination kinds and how they and a stream's encoder are named",
+         "DestinationText, the destinations editor's types() rows and a stream row's encoderText "
+         "(destination_rows.hpp)",
+         ("src/ui",),
+         # A kind listed with its words, an encoder's name read, or a hex name skipped.
+         re.compile(r'\{\s*type:\s*"(?:display|window|ndi|srt|bmd|vcam)"|startsWith\("lib"\)'
+                    r'|\^0x\[')),
 ]
 
 # (rule name, file): why it may write the pattern.

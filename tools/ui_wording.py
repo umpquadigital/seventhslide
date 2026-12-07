@@ -61,7 +61,7 @@ NAMES = sorted([
 ], key=len, reverse=True)
 PROPER = {
     "Applications", "Bible", "Bibles", "Blackmagic", "Christmas", "Freeform",
-    "Teams", "Thanksgiving", "Vizrt", "Zefania",
+    "Thanksgiving", "Vizrt", "Zefania",
     # Units.
     "Mb",
     # The app's states and places.

@@ -332,13 +332,12 @@ QVariantList MachineDestinations::types() const
 {
     const bool decks = !machine_.isEmpty() && !machines_.hardware(machine_.toStdString()).decklink.empty();
     QVariantList out;
-    for (const auto kind : {DestinationKind::Display, DestinationKind::Window, DestinationKind::Ndi,
-                            DestinationKind::Srt, DestinationKind::Bmd, DestinationKind::Vcam}) {
+    for (const auto kind : k_destination_menu_kinds) {
         const bool shown =
             kind == DestinationKind::Display || kind == DestinationKind::Ndi || kind == DestinationKind::Bmd;
-        QVariantMap row{{QStringLiteral("type"), render::destination_kind_name(kind)},
-                        {QStringLiteral("built"), shown},
-                        {QStringLiteral("available"), shown && (kind != DestinationKind::Bmd || decks)}};
+        QVariantMap row = destination_kind_row(kind);
+        row.insert(QStringLiteral("built"), shown);
+        row.insert(QStringLiteral("available"), shown && (kind != DestinationKind::Bmd || decks));
         if (kind == DestinationKind::Bmd && !decks) {
             row.insert(QStringLiteral("unavailable"), tr("The machine has no DeckLink device."));
         }

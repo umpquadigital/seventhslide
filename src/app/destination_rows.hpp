@@ -5,6 +5,7 @@
 // be added, and what the NDI and Blackmagic probes found. Each row is a
 // QVariantMap with QML's field names; render answers in its own types.
 
+#include <seventhslide/render/destination.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
 #include <QSize>
@@ -12,6 +13,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <array>
 #include <optional>
 #include <vector>
 
@@ -46,9 +48,24 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 /// Automatic picks, kb/s), latencyMs}.
 [[nodiscard]] QVariantMap stream_bitrate_row(const stream::StreamSettings& settings, QSize size);
 
-/// The "add destination" menu: each row is {type, available, built}; built
-/// false is a kind this system cannot have at all (``destination_kind_built``).
-/// A virtual camera's also has the {message} for when it has no device.
+/// Every kind, in the order the "add destination" menu lists them.
+inline constexpr std::array<render::DestinationKind, 6> k_destination_menu_kinds{
+    render::DestinationKind::Display, render::DestinationKind::Window, render::DestinationKind::Ndi,
+    render::DestinationKind::Srt,     render::DestinationKind::Bmd,    render::DestinationKind::Vcam};
+
+/// How the menu and the list show ``kind``: {type, label, hint (what it is
+/// for), icon (Icons' name)}.
+[[nodiscard]] QVariantMap destination_kind_row(render::DestinationKind kind);
+/// What an SRT stream's encoder is, by FFmpeg's name for it (``libx264``,
+/// ``hevc_vaapi``), as its status line says it: "software (x264)",
+/// "hardware (VAAPI)".
+[[nodiscard]] QString stream_encoder_text(const QString& encoder);
+
+/// The "add destination" menu, in its order: each row is
+/// ``destination_kind_row``'s, with {available, built}; built false is a kind
+/// this system cannot have at all (``destination_kind_built``). A virtual
+/// camera's also has the {message} for when it has no device, which is its
+/// {unavailable} reason while it cannot be added.
 [[nodiscard]] QVariantList destination_type_rows();
 /// What destination ``d`` of ``registry`` is set to do, as a row, called
 /// ``title`` (``registry.titles()``): {id, output, type, enabled, ignoreLive,

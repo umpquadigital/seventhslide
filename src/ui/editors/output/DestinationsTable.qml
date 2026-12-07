@@ -51,8 +51,6 @@ Item {
                    : qsTr("Install Blackmagic Desktop Video to use a DeckLink card.")
         if (type === "ndi")
             return qsTr("Install the NDI® runtime to send over the network.")
-        if (type === "vcam")
-            return qsTr("Needs v4l2loopback. Load it, then reopen this window.")
         if (type === "srt")
             return qsTr("This build's FFmpeg was made without SRT (libsrt).")
         return qsTr("Not available on this computer.")
