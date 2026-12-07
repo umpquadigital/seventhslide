@@ -120,8 +120,9 @@ jobs:
 
       # Colours from Style.qml in the views, a string view made a QString as
       # docs/CODING.md spells it, a failure shown in words for people, a
-      # number read from outside made an integer only where it fits, and a
-      # statement a loop runs prepared once.
+      # number read from outside made an integer only where it fits, a
+      # statement a loop runs prepared once, and a staging name made in the
+      # one place the sweep reads.
       - name: Conventions
         run: |
           python3 tools/colour_literals.py
@@ -129,6 +130,7 @@ jobs:
           python3 tools/entry_errors.py
           python3 tools/json_int_casts.py
           python3 tools/db_loop_statements.py
+          python3 tools/staging_names.py
 
       # The system packages and Qt 6.8, as the sanitizer job below has them.
       - name: Install the dependencies

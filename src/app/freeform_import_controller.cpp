@@ -41,7 +41,6 @@
 #include <QLoggingCategory>
 #include <QMetaObject>
 #include <QTemporaryDir>
-#include <QUuid>
 
 #include <algorithm>
 #include <chrono>
@@ -125,14 +124,6 @@ constexpr auto k_progress_interval = std::chrono::milliseconds(100);
         return std::nullopt;
     }
     return sha.finish_hex();
-}
-
-/// A staging name in ``dir``, which the media folders' sweep clears after a crash.
-[[nodiscard]] fs::path staging_in(const fs::path& dir)
-{
-    return dir
-           / (std::string(library::k_staging_prefix) + QUuid::createUuid().toString(QUuid::Id128).toStdString()
-              + std::string(library::k_staging_suffix));
 }
 
 void remove_quietly(const fs::path& path)
@@ -327,7 +318,7 @@ bool stage_copies(Extracted& plan, const std::atomic<bool>& cancelled)
             continue;
         }
         for (int k = 1; k < items; ++k) {
-            const auto copy = staging_in(got.staged.parent_path());
+            const auto copy = library::staging_path(got.staged.parent_path());
             std::error_code ec;
             if (plan.link_copies) {
                 fs::create_hard_link(got.staged, copy, ec);
@@ -420,7 +411,7 @@ void extract_files(Extracted& plan, const std::atomic<bool>& cancelled, const st
             return;
         }
         Got got;
-        got.staged = staging_in(dir);
+        got.staged = library::staging_path(dir);
         std::string why;
         const auto copied = zip->extract(*entry, got.staged, progress, why);
         if (copied == util::CopyOutcome::Stopped) {

@@ -58,14 +58,23 @@ fs::path sync_root(const fs::path& root)
     return root / std::string{k_sync_dirname};
 }
 
+fs::path staging_path(const fs::path& dir)
+{
+    return dir / (std::string(k_staging_prefix) + util::random_hex_id(2) + std::string(k_staging_suffix));
+}
+
+bool is_staging_name(std::string_view name) noexcept
+{
+    return name.size() > k_staging_prefix.size() + k_staging_suffix.size() && name.starts_with(k_staging_prefix)
+           && name.ends_with(k_staging_suffix);
+}
+
 bool is_local_only(const fs::path& relative)
 {
     const auto path = relative.lexically_normal();
     const auto leaf = path.filename().string();
     // Anywhere: a write's temp file, a file an import is still copying.
-    if (leaf.ends_with(".tmp")
-        || (leaf.size() > k_staging_prefix.size() + k_staging_suffix.size()
-            && leaf.starts_with(k_staging_prefix) && leaf.ends_with(k_staging_suffix))) {
+    if (leaf.ends_with(".tmp") || is_staging_name(leaf)) {
         return true;
     }
     auto part = path.begin();
@@ -91,8 +100,7 @@ bool link_or_copy(const fs::path& from, const fs::path& to)
     if (!ec) {
         return true;
     }
-    const auto staging = to.parent_path()
-                         / (std::string(k_staging_prefix) + util::random_hex_id(1) + std::string(k_staging_suffix));
+    const auto staging = staging_path(to.parent_path());
     if (util::copy_file_chunked(from, staging, [](std::uintmax_t) { return true; }) != util::CopyOutcome::Copied) {
         fs::remove(staging, ec);
         return false;

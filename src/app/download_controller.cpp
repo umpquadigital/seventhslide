@@ -14,7 +14,6 @@
 
 #include <QMetaObject>
 #include <QPointer>
-#include <QUuid>
 
 #include <algorithm>
 #include <sstream>
@@ -247,10 +246,7 @@ qint64 DownloadController::downloadUrl(const QString& url,
     download->media_root = library_.media_root();
     // A staging name, as an import's: hidden, listed by nothing, and swept
     // when a library opens after a crash.
-    download->staging = download->media_root / db::media_subdir(download->kind)
-                        / (std::string(library::k_staging_prefix)
-                           + QUuid::createUuid().toString(QUuid::Id128).toStdString()
-                           + std::string(library::k_staging_suffix));
+    download->staging = library::staging_path(download->media_root / db::media_subdir(download->kind));
     const qint64 id = download->id;
     (void)downloads_.add(std::move(download));
     emit jobsChanged();

@@ -44,6 +44,25 @@ TEST_CASE("Library layout has one spelling", "[library]")
     REQUIRE(media_root(root) == root / "media");
 }
 
+TEST_CASE("A staging name is one the sweep and sync both know", "[library]")
+{
+    using seventhslide::library::is_local_only;
+    using seventhslide::library::is_staging_name;
+    using seventhslide::library::staging_path;
+    const fs::path dir{"/srv/worship/media/images"};
+    const auto first = staging_path(dir);
+    const auto second = staging_path(dir);
+    CHECK(first.parent_path() == dir);
+    CHECK(first != second);
+    CHECK(is_staging_name(first.filename().string()));
+    CHECK(is_local_only(fs::path("media/images") / first.filename()));
+    // Its parts alone, or a name with only one of them, are not one.
+    CHECK_FALSE(is_staging_name(".import-.part"));
+    CHECK_FALSE(is_staging_name(".import-abc"));
+    CHECK_FALSE(is_staging_name("abc.part"));
+    CHECK_FALSE(is_staging_name("import-abc.part"));
+}
+
 TEST_CASE("slugify makes filesystem-safe ids", "[library]")
 {
     REQUIRE(slugify("Second Campus") == "second-campus");

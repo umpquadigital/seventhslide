@@ -17,7 +17,6 @@
 #include <QPointer>
 #include <QTemporaryDir>
 #include <QUrl>
-#include <QUuid>
 
 #include <algorithm>
 #include <system_error>
@@ -503,10 +502,7 @@ void ConvertController::write(qint64 conversion_id)
     // go: moving it into place is a rename, and a crash leaves only what the
     // importer's sweep removes.
     conversion->staged =
-        conversion->media_root / db::media_subdir(conversion->out_kind)
-        / (std::string(library::k_staging_prefix)
-           + QUuid::createUuid().toString(QUuid::Id128).toStdString()
-           + std::string(library::k_staging_suffix));
+        library::staging_path(conversion->media_root / db::media_subdir(conversion->out_kind));
 
     // The kind it makes may have no folder yet (a library's first sound).
     std::error_code made_dir;

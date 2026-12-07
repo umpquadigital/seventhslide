@@ -45,6 +45,12 @@ inline constexpr std::string_view k_thumbs_dirname = "thumbs";
 /// the folder it is going to (FileImporter).
 inline constexpr std::string_view k_staging_prefix = ".import-";
 inline constexpr std::string_view k_staging_suffix = ".part";
+/// A new staging name in ``dir``: hidden, with an extension no listing
+/// accepts, and what the sweep after a crash removes. Every file or folder
+/// written under a staging name is named by this.
+[[nodiscard]] std::filesystem::path staging_path(const std::filesystem::path& dir);
+/// Whether ``name``, a file's own name, is a staging name.
+[[nodiscard]] bool is_staging_name(std::string_view name) noexcept;
 
 /// ``<root>/seventhslide.db`` - the one place this path is spelled out.
 [[nodiscard]] std::filesystem::path database_file(const std::filesystem::path& root);

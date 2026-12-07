@@ -6,7 +6,6 @@
 #include <seventhslide/util/file_copy.hpp>
 
 #include <QMetaObject>
-#include <QUuid>
 
 #include <algorithm>
 #include <chrono>
@@ -17,24 +16,6 @@
 namespace seventhslide::app {
 
 namespace {
-
-using library::k_staging_prefix;
-using library::k_staging_suffix;
-
-/// Hidden, and with an extension no listing accepts.
-[[nodiscard]] std::filesystem::path staging_path(const std::filesystem::path& dir)
-{
-    return dir
-           / (std::string(k_staging_prefix)
-              + QUuid::createUuid().toString(QUuid::Id128).toStdString()
-              + std::string(k_staging_suffix));
-}
-
-[[nodiscard]] bool is_staging_name(std::string_view name)
-{
-    return name.size() > k_staging_prefix.size() + k_staging_suffix.size()
-           && name.starts_with(k_staging_prefix) && name.ends_with(k_staging_suffix);
-}
 
 /// Progress reaches the GUI thread at most this often per file.
 constexpr auto k_progress_interval = std::chrono::milliseconds(50);
@@ -116,7 +97,7 @@ void FileImporter::copy_batch(ImportBatch& batch, const CancelFlag& cancelled)
             continue;
         }
         std::filesystem::create_directories(batch.dir, ec);
-        const auto staged = staging_path(batch.dir);
+        const auto staged = library::staging_path(batch.dir);
         auto last_report = std::chrono::steady_clock::now();
         const auto outcome = util::copy_file_chunked(
             file.source, staged, [&](std::uintmax_t copied) {
@@ -202,7 +183,7 @@ void FileImporter::sweep_staging(const std::filesystem::path& dir)
     }
     std::vector<std::filesystem::path> stale;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-        if (is_staging_name(entry.path().filename().string())) {
+        if (library::is_staging_name(entry.path().filename().string())) {
             stale.push_back(entry.path());
         }
     }
