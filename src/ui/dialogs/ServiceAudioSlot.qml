@@ -6,7 +6,7 @@ import SeventhSlide
 
 // One output's audio fades in Service Settings' Themes page, beside its media
 // theme: headed Audio, a tile like a theme's (ThemeSlot) saying Timing
-// Adjusted when the service sets any of them there, Output Default when it
+// adjusted when the service sets any of them there, Output Default when it
 // sets none. Clicking it opens ServiceAudioDialog on that output.
 Column {
     id: audioSlot
@@ -66,7 +66,7 @@ Column {
                 }
                 Text {
                     width: parent.width
-                    text: audioSlot.adjusted ? qsTr("Timing Adjusted") : qsTr("Output Default")
+                    text: audioSlot.adjusted ? qsTr("Timing adjusted") : qsTr("Output Default")
                     color: audioSlot.adjusted ? Style.textBright : Style.textSoft
                     font.pixelSize: Style.fontBody
                     font.weight: Font.DemiBold

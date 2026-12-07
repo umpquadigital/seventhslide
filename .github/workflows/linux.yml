@@ -116,6 +116,7 @@ jobs:
           python3 tools/footer_buttons.py
           python3 tools/kit_fields.py
           python3 tools/modal_windows.py
+          python3 tools/ui_wording.py
 
       # Colours from Style.qml in the views, a string view made a QString as
       # docs/CODING.md spells it, a failure shown in words for people, a

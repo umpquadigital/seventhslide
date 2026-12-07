@@ -134,7 +134,7 @@ AppButton {
         MenuRule {}
         MenuItemRow {
             icon: "image"
-            label: qsTr("From a File…")
+            label: qsTr("From a file…")
             onTriggered: {
                 menu.close()
                 button.fileAsked()

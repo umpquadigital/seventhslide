@@ -5,13 +5,13 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Updates & Tools page of Settings. First SeventhSlide itself: the version
-// running, Check for updates (Check Now, and when the last check was), Query
+// running, Check for updates (Check now, and when the last check was), Query
 // automatically and the release channel (held while something is under
 // way); then, apart from them, a newer release on GitHub when there is one
 // (What's New and Download, then Install, or its page for a build that was
 // not packaged, over its notes in a well). An install that closes the app
 // is confirmed first (``installAsked``); one beside it (Linux) ends with
-// Restart Now. Then
+// Restart now. Then
 // the programs SeventhSlide runs to convert and download media - ffmpeg,
 // ffprobe and yt-dlp - where each was found and which version it is, looked
 // for when the page opens and on Check again; then SeventhSlide's dedicated
@@ -91,7 +91,7 @@ ScrollPage {
                                                                  : Style.textHint
             AppButton {
                 size: "control"
-                label: qsTr("Check Now")
+                label: qsTr("Check now")
                 enabled: !panel.updates.busy
                 onClicked: panel.updates.checkNow()
             }
@@ -152,7 +152,7 @@ ScrollPage {
                         AppButton {
                             visible: panel.updates.canDownload
                             size: "control"
-                            label: qsTr("What’s New")
+                            label: qsTr("What’s new")
                             onClicked: Qt.openUrlExternally(panel.updates.releaseUrl)
                         }
                         // A build that was not packaged gets the release's
@@ -161,7 +161,7 @@ ScrollPage {
                             visible: !panel.updates.canDownload
                             size: "control"
                             primary: true
-                            label: qsTr("Open Release Page")
+                            label: qsTr("Open release page")
                             onClicked: Qt.openUrlExternally(panel.updates.releaseUrl)
                         }
                         AppButton {
@@ -190,7 +190,7 @@ ScrollPage {
                             visible: panel.updates.installed
                             size: "control"
                             primary: true
-                            label: qsTr("Restart Now")
+                            label: qsTr("Restart now")
                             onClicked: panel.updates.restart()
                         }
                     }
@@ -322,7 +322,7 @@ ScrollPage {
                 }
                 AppButton {
                     size: "control"
-                    label: panel.ytdlp.installed ? qsTr("Check for Updates") : qsTr("Install")
+                    label: panel.ytdlp.installed ? qsTr("Check for updates") : qsTr("Install")
                     enabled: !panel.ytdlp.busy
                     onClicked: panel.ytdlp.update()
                 }

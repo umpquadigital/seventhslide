@@ -126,7 +126,7 @@ Item {
                         anchorItem: newLibraryButton
                         MenuItemRow {
                             icon: "plus"
-                            label: qsTr("Create New Library…")
+                            label: qsTr("Create new library…")
                             onTriggered: {
                                 newLibraryMenu.close()
                                 panel.dialog.askNewLibrary()
@@ -134,7 +134,7 @@ Item {
                         }
                         MenuItemRow {
                             icon: "folderPlus"
-                            label: qsTr("Add Existing Folder…")
+                            label: qsTr("Add existing folder…")
                             onTriggered: {
                                 newLibraryMenu.close()
                                 panel.dialog.openLibraryFolder()
@@ -143,7 +143,7 @@ Item {
                         MenuItemRow {
                             visible: panel.dialog.canJoin
                             icon: "sync"
-                            label: qsTr("Join a Synced Library…")
+                            label: qsTr("Join a synced library…")
                             onTriggered: {
                                 newLibraryMenu.close()
                                 panel.dialog.askJoinLibrary()

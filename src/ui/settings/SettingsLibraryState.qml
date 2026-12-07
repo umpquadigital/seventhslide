@@ -139,7 +139,7 @@ QtObject {
 
     function askNewLibrary() {
         state.pendingName = "newLibrary"
-        state.nameAsked(qsTr("New library"), qsTr("Create"), qsTr("New Library"))
+        state.nameAsked(qsTr("New library"), qsTr("Create"), qsTr("New library"))
     }
 
     function openLibraryFolder() {
@@ -252,7 +252,7 @@ QtObject {
 
     function askNewProfile() {
         state.pendingName = "newProfile"
-        state.nameAsked(qsTr("New profile"), qsTr("Create"), qsTr("New Profile"))
+        state.nameAsked(qsTr("New profile"), qsTr("Create"), qsTr("New profile"))
     }
 
     function duplicateSelectedProfile() {

@@ -142,7 +142,7 @@ AppDialog {
     GroupHeading {
         Layout.fillWidth: true
         visible: root.plan.sources.length > 0
-        text: qsTr("Device Specific Live")
+        text: qsTr("Device-specific live")
     }
     GroupList {
         Layout.fillWidth: true

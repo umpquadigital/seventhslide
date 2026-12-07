@@ -21,7 +21,7 @@ class PlatformQml : public QObject {
     /// monospace.
     Q_PROPERTY(QString monoFamily READ monoFamily CONSTANT)
     /// What a button that shows a folder in the system's file manager is
-    /// called: "Show in Finder", "Show in Explorer", "Show Folder".
+    /// called: "Show in Finder", "Show in Explorer", "Show folder".
     Q_PROPERTY(QString showFolderText READ showFolderText CONSTANT)
 
 public:

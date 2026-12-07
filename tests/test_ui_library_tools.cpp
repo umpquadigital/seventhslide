@@ -245,8 +245,8 @@ TEST_CASE("One song file imports at once, several ask which", "[ui][library-tool
     auto* w = ui.window();
     auto* window_item = qobject_cast<QQuickItem*>(window);
     REQUIRE(window_item != nullptr);
-    CHECK(window->property("title").toString() == QStringLiteral("Import Songs"));
-    CHECK(window->property("acceptLabel").toString() == QStringLiteral("Import Songs"));
+    CHECK(window->property("title").toString() == QStringLiteral("Import songs"));
+    CHECK(window->property("acceptLabel").toString() == QStringLiteral("Import songs"));
     const auto selected = [&](const char* text) {
         return visible_text_under(window_item, QString::fromLatin1(text)) != nullptr;
     };
@@ -1116,7 +1116,7 @@ TEST_CASE("Browser and Live are on the tab strip's second page; the tab showing 
         CHECK(panel->property("tabIndex").toInt() == 6);
         CHECK(active_tab(panel)->property("title").toString() == QStringLiteral("Browser"));
         CHECK(active_tab(panel)->property("searchPlaceholder").toString()
-              == QStringLiteral("Search Browser…"));
+              == QStringLiteral("Search browser…"));
         CHECK(active_tab(panel)->property("offersCreate").toBool());
         CHECK_FALSE(panel->property("canAdd").toBool());
         CHECK(facade.library()->shownTab() == QStringLiteral("browser"));

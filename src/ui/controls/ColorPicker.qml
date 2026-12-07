@@ -56,7 +56,7 @@ Item {
     property int fieldWidth: 78
     property int controlHeight: 26
     property string fallbackColor: "#ffffff"
-    property string dialogTitle: qsTr("Select Color")
+    property string dialogTitle: qsTr("Select color")
     /// What the card opens under; the picker's own swatch when unset.
     property Item anchorItem: null
     /// Offer an opacity slider. A translucent pick is written ``#aarrggbb``;

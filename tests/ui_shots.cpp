@@ -1997,7 +1997,7 @@ std::vector<Scene> scenes()
     }
 
     // Fonts: one the library names and has none for, one it holds, and what
-    // files added came to. Nothing live, as Add Fonts would refuse. The library
+    // files added came to. Nothing live, as Add fonts would refuse. The library
     // takes its copy of the shipped fonts on a worker: the page waits for it,
     // or a shot shows them or not by how the race went.
     const auto font_page = [](F& facade, OperatorUi& ui) {
@@ -2224,7 +2224,7 @@ std::vector<Scene> scenes()
                      call(drawn_component(dialog, "IconPickerButton"), "clicked");
                  }});
 
-    // A stack's Default Reception checklist, open: on the fallback stack, what it has
+    // A stack's Default reception checklist, open: on the fallback stack, what it has
     // is greyed and cannot be unticked.
     s.push_back({"settings_stacks_receives", [](F&, OperatorUi& ui, const L&) {
                      QObject* dialog = component(ui, "AppSettingsDialog");

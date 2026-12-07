@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Stacks page of Settings, laid out as Bibles is: a dark well holding a table
-// of the stacks front to back, Order, Icon, Name, Default Reception, P/P
+// of the stacks front to back, Order, Icon, Name, Default reception, P/P
 // (whether it has a Preview) and, for a signage program, Loop, and over it
 // arrows that move the picked stack up
 // and down, then Delete and New. Each row leads with its place (1 in front); a
@@ -130,7 +130,7 @@ Item {
                     TableGroove {}
                     TableColumnHead {
                         Layout.preferredWidth: panel.receivesW
-                        label: qsTr("Default Reception")
+                        label: qsTr("Default reception")
                     }
                     TableGroove {}
                     TableColumnHead {

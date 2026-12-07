@@ -241,7 +241,7 @@ QtObject {
             { type: "ndi", label: qsTr("NDI"), hint: qsTr("Send over the network"), icon: "ndi" },
             { type: "srt", label: qsTr("SRT"), hint: qsTr("Stream over a network or the internet"), icon: "cast" },
             { type: "bmd", label: qsTr("Blackmagic"), hint: qsTr("DeckLink / Intensity card"), icon: "bmd" },
-            { type: "vcam", label: qsTr("Virtual Camera"), hint: qsTr("Zoom, Teams, and other apps"), icon: "video" }
+            { type: "vcam", label: qsTr("Virtual camera"), hint: qsTr("Zoom, Teams, and other apps"), icon: "video" }
         ]
     }
 

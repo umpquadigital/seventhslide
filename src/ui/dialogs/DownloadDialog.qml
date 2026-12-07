@@ -196,7 +196,7 @@ AppDialog {
             wrapMode: Text.Wrap
         }
         AppButton {
-            label: root.missing ? qsTr("Install yt-dlp") : qsTr("Update and Try Again")
+            label: root.missing ? qsTr("Install yt-dlp") : qsTr("Update and try again")
             enabled: !!root.updater && !root.updater.busy
             onClicked: root.fixYtdlp()
         }

@@ -6,7 +6,7 @@ import SeventhSlide
 
 // Fonts page of Settings: one well split into the families and the faces of the
 // one picked, each drawn in itself. Over it, the search at the left, and at the
-// right the trash, for what is selected, and Add Fonts. Families the library names
+// right the trash, for what is selected, and Add fonts. Families the library names
 // and has no font for lead the list, and say under their faces where they are
 // used; a double click on one of those opens it.
 // Its state and actions live on SettingsFontsState; the file chooser, confirm and
@@ -82,7 +82,7 @@ Item {
             font.pixelSize: Style.fontSmall
         }
 
-        // The search, the trash and Add Fonts, over the well.
+        // The search, the trash and Add fonts, over the well.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -108,7 +108,7 @@ Item {
                 objectName: "addFonts"
                 size: "control"
                 primary: true
-                label: !!panel.fonts && panel.fonts.adding ? qsTr("Adding…") : qsTr("Add Fonts…")
+                label: !!panel.fonts && panel.fonts.adding ? qsTr("Adding…") : qsTr("Add fonts…")
                 iconSource: Icons.url("import", ink)
                 enabled: panel.dialog.canChange
                 onClicked: panel.dialog.openAdd()
@@ -282,7 +282,7 @@ Item {
                                 width: parent.width - parent.leftPadding - parent.rightPadding
                                 wrapMode: Text.WordWrap
                                 text: qsTr("Text in it shows in %1 until its font files are added with "
-                                           + "Add Fonts.").arg(panel.fonts ? panel.fonts.standIn : "")
+                                           + "Add fonts.").arg(panel.fonts ? panel.fonts.standIn : "")
                                 color: Style.textCaption
                                 font.pixelSize: Style.fontBody
                             }

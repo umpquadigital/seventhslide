@@ -7,7 +7,7 @@ import SeventhSlide
 // The Signage page of Configure Programs: the library's signage programs in a
 // dark well, in the order they were made, each with a thumbnail of its first
 // slide, how many items its schedule holds, its time zone, and a check when a
-// machine was last sent it (In Use). Over the well, the search, then
+// machine was last sent it (In use). Over the well, the search, then
 // Settings, Duplicate, Delete, Send and New for the one picked: Settings (and
 // New, for the program it makes) opens Program Settings on it, over this
 // window; Send drops down the library's signage machines, and the one picked
@@ -49,7 +49,7 @@ ColumnLayout {
     readonly property var selected: page.shownPrograms.find(p => p.id === page.selectedId) || null
     readonly property bool canOpen: page.selected !== null
     readonly property bool editable: !!page.programs && page.programs.editable
-    /// The Time zone and In Use columns' widths.
+    /// The Time zone and In use columns' widths.
     readonly property int zoneW: 170
     readonly property int inUseW: 64
     /// The thumbnails' size, as the Services page's; and the window's count
@@ -278,7 +278,7 @@ ColumnLayout {
                 TableGroove {}
                 TableColumnHead {
                     Layout.preferredWidth: page.inUseW + 6
-                    label: qsTr("In Use")
+                    label: qsTr("In use")
                 }
             }
 

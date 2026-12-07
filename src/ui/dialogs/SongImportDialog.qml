@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// Import Songs: several files picked at once, read but not yet saved. One row
+// Import songs: several files picked at once, read but not yet saved. One row
 // for each song, checked to begin with, and for each file that gave none,
 // saying why; the format each was read as on the right. Import saves what is
 // checked; Cancel saves nothing. A song's words are for the song editor, after.
@@ -45,11 +45,11 @@ AppDialog {
         root.session.library.discardReadSongs()
     }
 
-    title: qsTr("Import Songs")
+    title: qsTr("Import songs")
     cardWidth: 470
     maxCardHeight: Math.min(500, root.height - 80)
     closeOnScrim: false
-    acceptLabel: qsTr("Import Songs")
+    acceptLabel: qsTr("Import songs")
     acceptEnabled: root.chosen.length > 0
     onAccepted: root.imported(root.session.library.importReadSongs(root.chosen))
     // After ``accepted``, which closing comes before.

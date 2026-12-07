@@ -119,7 +119,7 @@ Rectangle {
 
                 MenuItemRow {
                     icon: "divider"
-                    label: qsTr("Add Divider")
+                    label: qsTr("Add divider")
                     onTriggered: {
                         svcAddMenu.close()
                         svcToolbar.panel.openDividerDialog("add")
@@ -131,7 +131,7 @@ Rectangle {
                     icon: "chain"
                     label: (svcToolbar.panel.selectionLinkableCount === 1
                             && svcToolbar.panel.selectionIsLinked)
-                           ? qsTr("Unlink") : qsTr("Play Together")
+                           ? qsTr("Unlink") : qsTr("Play together")
                     onTriggered: {
                         svcAddMenu.close()
                         svcToolbar.panel.linkSelectedItems()
@@ -140,7 +140,7 @@ Rectangle {
                 MenuRule {}
                 MenuItemRow {
                     icon: "exit"
-                    label: qsTr("Close Service")
+                    label: qsTr("Close service")
                     onTriggered: {
                         svcAddMenu.close()
                         svcToolbar.panel.closeService()

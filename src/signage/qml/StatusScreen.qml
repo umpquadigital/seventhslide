@@ -225,7 +225,7 @@ Rectangle {
             }
 
             GroupHeading {
-                text: qsTr("This Machine")
+                text: qsTr("This machine")
             }
             Row {
                 spacing: 8

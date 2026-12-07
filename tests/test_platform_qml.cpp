@@ -30,6 +30,6 @@ TEST_CASE("Platform names a fixed-width font and the file manager", "[app][platf
 #elif defined(Q_OS_WIN)
     CHECK(platform.showFolderText() == QStringLiteral("Show in Explorer"));
 #else
-    CHECK(platform.showFolderText() == QStringLiteral("Show Folder"));
+    CHECK(platform.showFolderText() == QStringLiteral("Show folder"));
 #endif
 }

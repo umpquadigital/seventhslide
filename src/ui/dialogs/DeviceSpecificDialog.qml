@@ -26,7 +26,7 @@ AppDialog {
         root.open = true
     }
 
-    title: qsTr("New device specific live")
+    title: qsTr("New device-specific live")
     blurb: qsTr("A live source each signage machine shows with a device of its own, such as a "
                 + "camera or capture card plugged into it. Which one is picked as the program is sent.")
     cardWidth: 500

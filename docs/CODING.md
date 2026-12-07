@@ -951,6 +951,20 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   in `src/link`, `src/server` and `src/signage`, and on a refusal written as a
   literal in `src/app`.
 
+### Wording
+
+- What the app says is in sentence case: a button, a menu item, a card's
+  title, a heading, a placeholder and a file chooser's filter start with a
+  capital and go on in lower case ("Check now", "Import songs", "Search
+  images…").
+- A window, a Settings page, a panel, a tab or a theme tier is a name,
+  written as it is titled ("Service Settings", "Libraries & Profiles",
+  "Output Default"), as are the app's states (Live, Preview, Blank) and a
+  control named in a sentence ("Use New to make one.").
+- `tools/ui_wording.py`, which CI runs, fails on a capitalised word after a
+  `qsTr()` string's first that is not a name, a proper noun or an acronym it
+  lists.
+
 ### Models
 
 - A view reads a model's rows by the model's role enum

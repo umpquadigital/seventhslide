@@ -221,9 +221,9 @@ ModalWindow {
                 }
             }
 
-            // -------------------------------------------------------- Routes
+            // ------------------------------------------------------ Addresses
             GroupHeading {
-                text: qsTr("Routes")
+                text: qsTr("Addresses")
                 tools: [
                     AppButton {
                         hint: qsTr("Remove")

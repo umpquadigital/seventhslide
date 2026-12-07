@@ -17,7 +17,7 @@ AppMenu {
     minWidth: 220
 
     MenuHeading {
-        text: qsTr("Line Controller")
+        text: qsTr("Line controller")
     }
 
     ControllerMenuOptionRow {
@@ -99,7 +99,7 @@ AppMenu {
         }
     }
 
-    // "Clear Stack" acts on the focused stack.
+    // "Clear stack" acts on the focused stack.
     Column {
         id: menuStacks
         width: parent.width
@@ -113,7 +113,7 @@ AppMenu {
         }
 
         ControllerMenuDangerRow {
-            label: qsTr("Clear Stack")
+            label: qsTr("Clear stack")
             onActivated: {
                 ctrlMenu.close()
                 // The stack the Controller shows, and no other.

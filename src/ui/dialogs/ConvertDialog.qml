@@ -577,7 +577,7 @@ AppDialog {
         // picture's shape. Several files keep their own shapes: height only.
         SettingRow {
             visible: !root.makesAudio && root.customSize && !root.keepsPicture
-            label: root.single ? qsTr("Width & Height") : qsTr("Height")
+            label: root.single ? qsTr("Width & height") : qsTr("Height")
             RowLayout {
                 spacing: 6
                 DialogField {

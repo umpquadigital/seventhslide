@@ -1135,9 +1135,9 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     CHECK_FALSE(confirm->property("open").toBool());
     CHECK(host.is_open(out));
 
-    // Turn Off stops it, and it stays enabled.
+    // Turn off stops it, and it stays enabled.
     press(live);
-    press(confirm_button(QStringLiteral("Turn Off")));
+    press(confirm_button(QStringLiteral("Turn off")));
     CHECK_FALSE(facade.library_show().destinations()->liveOn());
     CHECK_FALSE(host.is_open(out));
     CHECK(host.registry().find(dest)->enabled);

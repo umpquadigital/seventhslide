@@ -9,7 +9,7 @@ import SeventhSlide
 // Sync), Live (on, the enabled destinations send; off, only those that
 // ignore it), how many fonts the library is missing (opens Settings › Fonts),
 // a ring while media imports, exports, converts or downloads (opens the list
-// of them); then Layout ▾ (Edit Mode, which panels show, Reset Layout),
+// of them); then Layout ▾ (Edit mode, which panels show, Reset layout),
 // Collaboration (while the open library syncs, a dot on its icon for a
 // message not read yet), Update available (while a newer SeventhSlide is out;
 // opens Settings › Updates & Tools) and Settings.
@@ -261,7 +261,7 @@ Rectangle {
         id: liveOffConfirm
         objectName: "liveOffConfirm"
         title: qsTr("Turn Live off?")
-        acceptLabel: qsTr("Turn Off")
+        acceptLabel: qsTr("Turn off")
         danger: true
         onAccepted: bar.libraryShow.destinations.setLiveOn(false)
     }
@@ -468,7 +468,7 @@ Rectangle {
         MenuItemRow {
             checkable: true
             checked: bar.layout.editMode
-            label: qsTr("Edit Mode")
+            label: qsTr("Edit mode")
             onTriggered: {
                 layoutMenu.close()
                 bar.layout.editMode = !bar.layout.editMode
@@ -491,7 +491,7 @@ Rectangle {
         MenuRule {}
         MenuItemRow {
             icon: "reset"
-            label: qsTr("Reset Layout")
+            label: qsTr("Reset layout")
             onTriggered: {
                 layoutMenu.close()
                 bar.layout.reset()

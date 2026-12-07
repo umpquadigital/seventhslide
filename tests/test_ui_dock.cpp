@@ -113,8 +113,8 @@ TEST_CASE("Layout shows and hides panels, and resets them", "[ui][dock]")
     // The Service takes the whole column.
     CHECK(service->height() > shared);
 
-    // The menu stays open for the next panel; Reset Layout puts all back.
-    click(ui.window(), layout_menu_item(ui, QStringLiteral("Reset Layout")));
+    // The menu stays open for the next panel; Reset layout puts all back.
+    click(ui.window(), layout_menu_item(ui, QStringLiteral("Reset layout")));
     CHECK(layout->hidden().isEmpty());
     CHECK(library->isVisible());
     INFO(ui.warnings());
@@ -211,7 +211,7 @@ TEST_CASE("In Edit Mode, and only there, a panel moves by its title bar", "[ui][
     CHECK(layout->collapsed().isEmpty());
 
     open_layout_menu(ui);
-    click(ui.window(), layout_menu_item(ui, QStringLiteral("Edit Mode")));
+    click(ui.window(), layout_menu_item(ui, QStringLiteral("Edit mode")));
     REQUIRE(layout->editMode());
 
     // Dropped on the upper half of the Library: above it, in the left column.

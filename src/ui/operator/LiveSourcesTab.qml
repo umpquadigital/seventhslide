@@ -26,7 +26,7 @@ LibraryTab {
     readonly property bool signage: !!root.session && root.session.liveLibrary.signage
     createChoices: root.signage
                    ? [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" },
-                      { id: "deviceSpecific", label: qsTr("Device Specific Live…"), icon: "tv" }]
+                      { id: "deviceSpecific", label: qsTr("Device-specific live…"), icon: "tv" }]
                    : [{ id: "stream", label: qsTr("Add a stream…"), icon: "plus" }]
     offersEdit: true
     offersDelete: true
@@ -142,7 +142,7 @@ LibraryTab {
 
     function deleteText() {
         return root.deviceSpecificSelected
-                ? qsTr("Forget the device specific live source \u201c%1\u201d?").arg(root.selectedName)
+                ? qsTr("Forget the device-specific live source \u201c%1\u201d?").arg(root.selectedName)
                 : qsTr("Forget the stream \u201c%1\u201d?").arg(root.selectedName)
     }
 

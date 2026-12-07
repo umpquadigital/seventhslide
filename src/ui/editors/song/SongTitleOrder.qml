@@ -89,7 +89,7 @@ GroupList {
                 MenuRule {}
                 MenuItemRow {
                     icon: "plus"
-                    label: qsTr("New Arrangement…")
+                    label: qsTr("New arrangement…")
                     onTriggered: {
                         arrMenu.close()
                         group.dialog.beginNewArrangement()
@@ -360,7 +360,7 @@ GroupList {
                 }
                 MenuItemRow {
                     icon: "image"
-                    label: qsTr("Theme Change")
+                    label: qsTr("Theme change")
                     onTriggered: {
                         addMenu.close()
                         group.dialog.addThemeChip()

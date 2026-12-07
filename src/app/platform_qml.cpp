@@ -17,7 +17,7 @@ QString PlatformQml::showFolderText() const
 #elif defined(Q_OS_WIN)
     return tr("Show in Explorer");
 #else
-    return tr("Show Folder");
+    return tr("Show folder");
 #endif
 }
 

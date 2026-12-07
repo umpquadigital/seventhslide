@@ -206,7 +206,7 @@ std::vector<LiveSourceListModel::Row> LiveLibraryController::source_rows() const
                                      : s.kind == model::k_live_kind_device   ? tr("Capture")
                                      : s.kind == model::k_live_kind_decklink ? tr("DeckLink")
                                      : s.kind == model::k_live_kind_device_specific
-                                         ? tr("Device Specific")
+                                         ? tr("Device-specific")
                                          : tr("Stream"),
                        .name = QString::fromStdString(s.name),
                        .url = QString::fromStdString(s.url),

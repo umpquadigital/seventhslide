@@ -148,7 +148,7 @@ Item {
                 id: listPane
                 Layout.fillHeight: true
                 Layout.preferredWidth: Math.max(190, Math.floor(panel.width * 0.36))
-                title: qsTr("Sending To")
+                title: qsTr("Sending to")
 
                 // Inset in the well as the Library's lists are, the scrollbar
                 // in the inset beside the rows.

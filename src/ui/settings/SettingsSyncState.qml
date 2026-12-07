@@ -345,7 +345,7 @@ QtObject {
                                    + "computers, where Edit can say where the machine is, if it can reach none "
                                    + "of these.")
                             : qsTr("On the computer joining: Settings › Libraries & Profiles › New… › Join a "
-                                   + "Synced Library, and paste this code. It works once, for 7 days. Until "
+                                   + "synced library, and paste this code. It works once, for 7 days. Until "
                                    + "then it waits among the computers, where Edit can say where its "
                                    + "computer is, if that one can reach none of these."),
                             result.code, true)

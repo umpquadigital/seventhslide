@@ -6,7 +6,7 @@ import SeventhSlide
 
 // The Updates page of a signage machine's Edit window (MachineEditDialog):
 // SeventhSlide itself, as Settings' Updates & Tools has it. First the version
-// the machine runs, Check for updates (Check Now, and when it last checked),
+// the machine runs, Check for updates (Check now, and when it last checked),
 // Update automatically and when it may; then, apart from them, the newer
 // release it found and has not installed, over its notes. Its state and
 // actions live on MachineUpdatesState.
@@ -44,7 +44,7 @@ ScrollPage {
             AppButton {
                 objectName: "machineCheckButton"
                 size: "control"
-                label: qsTr("Check Now")
+                label: qsTr("Check now")
                 enabled: page.dialog.canCheck
                 onClicked: page.dialog.checkNow()
             }
@@ -125,7 +125,7 @@ ScrollPage {
                         spacing: 6
                         AppButton {
                             size: "control"
-                            label: qsTr("What’s New")
+                            label: qsTr("What’s new")
                             onClicked: Qt.openUrlExternally(page.dialog.releaseUrl)
                         }
                         AppButton {

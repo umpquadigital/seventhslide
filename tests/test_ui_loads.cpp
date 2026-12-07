@@ -1970,7 +1970,7 @@ TEST_CASE("The song editor's well shows a song's theme changes, ten and more",
     // Rows below the first screenful: the view scrolls to the picked card,
     // and it is named for its place.
     REQUIRE(QTest::qWaitFor([&] { return cards->property("contentY").toReal() > 0; }, 1000));
-    QQuickItem* tenth = seventhslide::test::visible_text_under(cards, QStringLiteral("Theme Change 10"));
+    QQuickItem* tenth = seventhslide::test::visible_text_under(cards, QStringLiteral("Theme change 10"));
     REQUIRE(tenth != nullptr);
     const QPointF at = tenth->mapToItem(cards, QPointF(0, 0));
     CHECK(at.y() >= 0);

@@ -346,7 +346,7 @@ TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
     CHECK(label("display") == QStringLiteral("Display"));
     CHECK(label("ndi") == QStringLiteral("NDI"));
     CHECK(label("bmd") == QStringLiteral("Blackmagic"));
-    CHECK(label("vcam") == QStringLiteral("Virtual Camera"));
+    CHECK(label("vcam") == QStringLiteral("Virtual camera"));
     CHECK(icon("display") == QStringLiteral("display"));
     CHECK(icon("ndi") == QStringLiteral("ndi"));
     CHECK(icon("bmd") == QStringLiteral("bmd"));
@@ -1744,7 +1744,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked; Dele
     CHECK(ui.warnings().empty());
 }
 
-TEST_CASE("Service panel: ⋯ Close Service closes the open service", "[ui][services]")
+TEST_CASE("Service panel: ⋯ Close service closes the open service", "[ui][services]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
@@ -1770,7 +1770,7 @@ TEST_CASE("Service panel: ⋯ Close Service closes the open service", "[ui][serv
     QTest::qWait(30);
 
     QQuickItem* overlay = ui.window()->contentItem();
-    QQuickItem* label = visible_text_under(overlay, QStringLiteral("Close Service"));
+    QQuickItem* label = visible_text_under(overlay, QStringLiteral("Close service"));
     REQUIRE(label != nullptr);
     // Exporting is Service Settings' Export page, not this menu's.
     CHECK(visible_text_under(overlay, QStringLiteral("Export service…")) == nullptr);
@@ -1779,7 +1779,7 @@ TEST_CASE("Service panel: ⋯ Close Service closes the open service", "[ui][serv
     CHECK(facade.library_show().rundown()->serviceId() < 0);
     CHECK(facade.library_show().session().occupied_stacks().empty());
     // The menu closed, and ⋯ is off with no service open.
-    CHECK(visible_text_under(overlay, QStringLiteral("Close Service")) == nullptr);
+    CHECK(visible_text_under(overlay, QStringLiteral("Close service")) == nullptr);
     CHECK_FALSE(more->isEnabled());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());

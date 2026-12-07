@@ -146,7 +146,7 @@ LibraryTab {
             serviceFolder: "freeform_folder"
         },
         web: {
-            searchPlaceholder: qsTr("Search Browser…"),
+            searchPlaceholder: qsTr("Search browser…"),
             glyph: "web",
             emptyRoot: qsTr("No web pages"),
             emptyFolder: qsTr("No web pages in this folder"),
@@ -156,10 +156,10 @@ LibraryTab {
             serviceFolder: "web_folder"
         },
         image: {
-            searchPlaceholder: qsTr("Search Images…"),
+            searchPlaceholder: qsTr("Search images…"),
             glyph: "image",
             emptyRoot: qsTr("No images"),
-            emptyFolder: qsTr("No media in this folder"),
+            emptyFolder: qsTr("No images in this folder"),
             deleteOne: qsTr("Permanently delete this image from the library?"),
             deleteFolder: qsTr("Delete this folder and all images inside it from disk?"),
             renameTitle: qsTr("Rename image"),
@@ -169,10 +169,10 @@ LibraryTab {
             serviceFolder: "image_folder"
         },
         video: {
-            searchPlaceholder: qsTr("Search Videos…"),
+            searchPlaceholder: qsTr("Search videos…"),
             glyph: "video",
             emptyRoot: qsTr("No videos"),
-            emptyFolder: qsTr("No media in this folder"),
+            emptyFolder: qsTr("No videos in this folder"),
             deleteOne: qsTr("Delete this video? The file will be removed from disk."),
             deleteFolder: qsTr("Delete this folder and all videos inside it from disk?"),
             renameTitle: qsTr("Rename video"),
@@ -182,7 +182,7 @@ LibraryTab {
             serviceFolder: "video_folder"
         },
         audio: {
-            searchPlaceholder: qsTr("Search Audio…"),
+            searchPlaceholder: qsTr("Search audio…"),
             glyph: "audio",
             emptyRoot: qsTr("No audio"),
             emptyFolder: qsTr("No audio in this folder"),
@@ -1714,7 +1714,7 @@ LibraryTab {
                          ? []
                          : ["%1 (%2)".arg(root.kindText.filterLabel)
                                     .arg(root.session.media.mediaFilePatterns(root.kind)),
-                            "All files (*)"]
+                            qsTr("All files (*)")]
             onAccepted: root.importFiles(selectedFiles.map(function (u) { return u.toString() }),
                                          root.currentFolderId)
         }

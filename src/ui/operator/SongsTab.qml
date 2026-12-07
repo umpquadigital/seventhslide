@@ -15,7 +15,7 @@ LibraryTab {
     /// Save the song ``songId`` as a new Freeform item named ``name``.
     signal saveAsFreeformRequested(int songId, string name)
 
-    searchPlaceholder: qsTr("Search Songs…")
+    searchPlaceholder: qsTr("Search songs…")
     onSearchChanged: {
         if (tab.session)
             tab.session.library.songs.filter = tab.search
@@ -292,7 +292,7 @@ LibraryTab {
 
     FileDialog {
         id: songDialog
-        title: qsTr("Import Songs")
+        title: qsTr("Import songs")
         fileMode: FileDialog.OpenFiles
         // The file says what it is; these only narrow the list. OpenSong
         // files usually have no extension, so they show under All files.

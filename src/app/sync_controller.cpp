@@ -1826,7 +1826,7 @@ void SyncController::finish_stop(const std::string& id, bool heard)
         follow_registry();
         done(QStringLiteral("stopSyncing"),
              failure(tr("The library's sync folder could not be moved aside (%1), so it still counts as "
-                        "synced here. Try Stop Syncing again.")
+                        "synced here. Try “Stop syncing” again.")
                          .arg(q(ec.message()))
                          .toStdString()));
         return;

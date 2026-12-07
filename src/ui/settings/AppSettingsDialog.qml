@@ -97,7 +97,8 @@ ModalWindow {
         onConfirmAsked: function (title, text, action) {
             syncConfirm.title = title
             syncConfirm.action = action
-            syncConfirm.acceptLabel = action === "stop" ? qsTr("Stop Syncing") : qsTr("Remove")
+            syncConfirm.acceptLabel = action === "stop" ? qsTr("Stop syncing")
+                                      : action === "withdraw" ? qsTr("Withdraw") : qsTr("Remove")
             syncConfirm.ask(text)
         }
     }
@@ -405,7 +406,7 @@ ModalWindow {
         id: installConfirm
         title: qsTr("Install SeventhSlide %1?").arg(root.session ? root.session.updates.latestVersion
                                                                  : "")
-        acceptLabel: qsTr("Close and Install")
+        acceptLabel: qsTr("Close and install")
         onAccepted: root.session.updates.install()
     }
 
@@ -500,7 +501,7 @@ ModalWindow {
     AppDialog {
         id: previewOffConfirm
         title: qsTr("Turn Preview off")
-        acceptLabel: qsTr("Turn Off")
+        acceptLabel: qsTr("Turn off")
         danger: true
         onAccepted: stackState.performPreviewOff(stackState.selectedStackId)
     }
@@ -510,7 +511,7 @@ ModalWindow {
         property string asked: ""
         title: qsTr("Remove library")
         blurb: libraryState.deleteFolder ? libraryState.deleteFolderMessage : removeLibraryConfirm.asked
-        acceptLabel: libraryState.deleteFolder ? qsTr("Delete Library") : qsTr("Remove")
+        acceptLabel: libraryState.deleteFolder ? qsTr("Delete library") : qsTr("Remove")
         danger: true
         acceptEnabled: libraryState.canConfirmRemove
         onAccepted: libraryState.performRemoveLibrary(libraryState.selectedLibraryId)
@@ -555,7 +556,7 @@ ModalWindow {
     AppDialog {
         id: cloudFolderConfirm
         title: qsTr("Folder synced to the cloud")
-        acceptLabel: qsTr("Add Anyway")
+        acceptLabel: qsTr("Add anyway")
         onAccepted: libraryState.performAttachLibrary(libraryState.pendingFolder)
     }
 
@@ -636,7 +637,7 @@ ModalWindow {
                     : ""
             newPasswordDialog.open = true
         }
-        acceptLabel: newPasswordDialog.mode === "online" ? qsTr("Put Online") : qsTr("Change")
+        acceptLabel: newPasswordDialog.mode === "online" ? qsTr("Put online") : qsTr("Change")
         acceptEnabled: newPasswordDialog.problem.length === 0 && newPasswordField.text.length > 0
                        && againField.text === newPasswordField.text
         onAccepted: syncState.submitNewPassword(newPasswordDialog.mode, firstField.text.trim(),
@@ -842,7 +843,7 @@ ModalWindow {
 
     FileDialog {
         id: bibleDialog
-        title: qsTr("Import bible")
+        title: qsTr("Import Bible")
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Bible XML (*.xml)"), qsTr("All files (*)")]
         onAccepted: bibleState.importBible(selectedFile.toString())

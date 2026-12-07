@@ -1571,12 +1571,12 @@ QVariantList SlideThemeSession::insertKinds() const
             return el.binding == binding;
         });
     };
-    out.push_back(insert_kind("text", tr("Text Box"), "textBox", "text", "static"));
+    out.push_back(insert_kind("text", tr("Text box"), "textBox", "text", "static"));
     if (ctx == theme::ElementContext::Song && !has(theme::ElementBinding::Lyrics)) {
-        out.push_back(insert_kind("lyrics", tr("Lyrics Box"), "song", "text", "lyrics"));
+        out.push_back(insert_kind("lyrics", tr("Lyrics box"), "song", "text", "lyrics"));
     }
     if (ctx == theme::ElementContext::Bible && !has(theme::ElementBinding::BibleText)) {
-        out.push_back(insert_kind("bible_text", tr("Bible Box"), "bible", "text", "bible_text"));
+        out.push_back(insert_kind("bible_text", tr("Bible box"), "bible", "text", "bible_text"));
     }
     out.push_back(insert_kind("image", tr("Picture"), "image", "image", "static"));
     out.push_back(insert_kind("shape", tr("Shape"), "shape", "shape", "static", "shape"));
@@ -1589,13 +1589,13 @@ QVariantList SlideThemeSession::insertKinds() const
     }
     if ((ctx == theme::ElementContext::Video || ctx == theme::ElementContext::Live)
         && !has(theme::ElementBinding::VideoArea)) {
-        out.push_back(insert_kind("video_area", tr("Video Area"), "video", "image", "video_area"));
+        out.push_back(insert_kind("video_area", tr("Video area"), "video", "image", "video_area"));
     }
     if (ctx == theme::ElementContext::Image && !has(theme::ElementBinding::ImageArea)) {
-        out.push_back(insert_kind("image_area", tr("Image Area"), "image", "image", "image_area"));
+        out.push_back(insert_kind("image_area", tr("Image area"), "image", "image", "image_area"));
     }
     if (ctx == theme::ElementContext::Web && !has(theme::ElementBinding::WebArea)) {
-        out.push_back(insert_kind("web_area", tr("Web Area"), "globe", "image", "web_area"));
+        out.push_back(insert_kind("web_area", tr("Web area"), "globe", "image", "web_area"));
     }
     return out;
 }

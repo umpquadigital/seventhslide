@@ -9,7 +9,7 @@ import SeventhSlide
 // page's well while a theme change is picked in the order: a card each, as
 // the theme picker's are, with a picture of a slide as the first screen plays
 // it (ThemeController.songChangeLooks), the order's Th chip on it, over its
-// name (Theme Change 1). The cards are never narrower than the longest name,
+// name (Theme change 1). The cards are never narrower than the longest name,
 // so however many there are, each is read whole. Pick one to set its themes
 // in the pane beside it (SongThemeScreens); the picked one is kept in view.
 // The order's chips and + add and remove them.
@@ -49,7 +49,7 @@ WellPane {
 
     /// The name of the ``n``th change in the order.
     function changeName(n) {
-        return qsTr("Theme Change %1").arg(n)
+        return qsTr("Theme change %1").arg(n)
     }
 
     // The longest name, the last's: the cards are made wide enough for it.

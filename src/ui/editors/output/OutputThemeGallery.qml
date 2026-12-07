@@ -38,7 +38,7 @@ ThemeGalleryView {
         switch (gallery.dialog.kind) {
         case "bg":
             return qsTr("Backgrounds sit behind the words on this screen, and can be a color, a "
-                        + "picture or a video. Mark one as the Song or Bible default to use it "
+                        + "picture or a video. Mark one as the song or Bible default to use it "
                         + "every time.")
         case "bible":
             return qsTr("Bible themes decide how verses and their references look on this screen. "

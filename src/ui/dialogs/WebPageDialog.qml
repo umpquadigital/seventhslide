@@ -138,7 +138,7 @@ AppDialog {
         }
         SettingRow {
             visible: root.customSize
-            label: qsTr("Width & Height")
+            label: qsTr("Width & height")
             hint: root.sizeOk ? "" : qsTr("Each from %1 to %2.").arg(root.minSide).arg(root.maxSide)
             RowLayout {
                 spacing: 6
