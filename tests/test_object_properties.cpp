@@ -848,6 +848,30 @@ TEST_CASE("The element table gives an object field the object table's range", "[
     CHECK(element.contains("active_line_size"));
 }
 
+TEST_CASE("Every property a box reads is one it is written by", "[freeform][properties]")
+{
+    const std::set<std::string> geometry{"x", "y", "width", "height", "rotation"};
+    for (const auto& o : one_of_each_kind()) {
+        const json values = object_property_values(o);
+        for (const auto& [name, value] : values.items()) {
+            if (geometry.contains(name)) {
+                continue;
+            }
+            INFO("property " << name);
+            auto copy = o;
+            // No property takes an object: each refuses it, by its own reason.
+            const auto result = set_object_property(copy, name, json::object());
+            CHECK_FALSE(result);
+            CHECK_FALSE(result.error.starts_with("unknown property"));
+        }
+        const json ranges = object_property_ranges(o);
+        for (const auto& [name, range] : ranges.items()) {
+            INFO("range " << name);
+            CHECK(values.contains(name));
+        }
+    }
+}
+
 TEST_CASE("Every number a box reads has a range, or is a place or a turn", "[freeform][properties]")
 {
     // Geometry is the editors' own (placed through their geometry commands);
@@ -862,6 +886,31 @@ TEST_CASE("Every number a box reads has a range, or is a place or a turn", "[fre
                 INFO("property " << name);
                 CHECK(ranges.contains(name));
             }
+        }
+    }
+}
+
+TEST_CASE("Every property takes back the value it reads, and nothing else changes", "[freeform][properties]")
+{
+    for (auto o : one_of_each_kind()) {
+        // A file and a tint read as "" while unset, which no write takes, so
+        // each has one.
+        o = with_every_part(o);
+        o.filename = "picture.png";
+        o.picture.tint = "#808080";
+        o.fill.kind = seventhslide::canvas::FillKind::Picture;
+        o.fill.picture.file = "fill.png";
+        INFO("object type " << static_cast<int>(o.type) << ", shape " << static_cast<int>(o.shape_kind));
+        const json values = object_property_values(o);
+        for (const auto& [name, value] : values.items()) {
+            if (is_geometry_property(name)) {
+                continue;
+            }
+            INFO("property " << name << " = " << value.dump());
+            auto copy = o;
+            const auto result = set_object_property(copy, name, value);
+            CHECK(result.error.empty());
+            CHECK(object_property_values(copy) == values);
         }
     }
 }
