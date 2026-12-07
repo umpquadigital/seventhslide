@@ -1,8 +1,9 @@
 #include "seventhslide/db/freeform_repository.hpp"
 
+#include "freeform_documents_internal.hpp"
+
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
-#include "seventhslide/db/sync_tables.hpp"
 
 #include "seventhslide/db/json_codec.hpp"
 #include "seventhslide/freeform/compile.hpp"
@@ -60,24 +61,8 @@ void stamp_thumb(model::FreeformItem& item)
 std::set<std::string, std::less<>> own_media_named(Database& db)
 {
     std::set<std::string, std::less<>> named;
-    auto items = exec(db, QStringLiteral("SELECT document FROM freeform_items"), {},
-                      "read freeform own media");
-    while (items.next()) {
-        freeform::note_own_media(parse_json_text(items.value(0).toString(), nlohmann::json::object()),
-                                 named);
-    }
-    for (const auto table : k_item_data_tables) {
-        auto rows = exec(db,
-                         QStringLiteral("SELECT data FROM %1 WHERE item_type = 'freeform'")
-                             .arg(QLatin1String(table.data(), static_cast<qsizetype>(table.size()))),
-                         {}, "read freeform copies' own media");
-        while (rows.next()) {
-            const auto data = parse_json_text(rows.value(0).toString(), nlohmann::json::object());
-            if (const auto* doc = json::member(data, "document")) {
-                freeform::note_own_media(*doc, named);
-            }
-        }
-    }
+    for_each_freeform_document(
+        db, [&](const nlohmann::json& doc) { freeform::note_own_media(doc, named); });
     return named;
 }
 

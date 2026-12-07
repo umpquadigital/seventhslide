@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -547,3 +548,64 @@ TEST_CASE("A slide's video background is a reference to its file", "[freeform][m
     CHECK(files == 1);
 }
 
+
+TEST_CASE("referenced_images answers many names in one pass, with the statements of one",
+          "[db][media][refs]")
+{
+    Database db = open_db();
+    MediaRepository media(db);
+    ServiceRepository services(db);
+    FreeformRepository freeforms(db);
+    const auto sid = services.create_service("S");
+    for (int i = 0; i < 5; ++i) {
+        const auto name = "p" + std::to_string(i) + ".png";
+        (void)services.add_item(sid, "image", {{"filename", name}});
+        (void)services.add_item(sid, "freeform", {{"document", doc_with_image("s" + name)}});
+        seventhslide::model::FreeformItem item;
+        item.name = "Promo";
+        item.document = doc_with_image("l" + name);
+        (void)freeforms.create_item(item);
+    }
+    std::vector<std::string> asked;
+    for (int i = 0; i < 40; ++i) {
+        for (const char* prefix : {"", "s", "l"}) {
+            asked.push_back(prefix + ("p" + std::to_string(i) + ".png"));
+        }
+    }
+
+    const auto before_one = db.statements_prepared();
+    CHECK(media.referenced_images({"sp3.png"}) == std::unordered_set<std::string>{"sp3.png"});
+    const auto for_one = db.statements_prepared() - before_one;
+    const auto before_many = db.statements_prepared();
+    const auto found = media.referenced_images(asked);
+    CHECK(db.statements_prepared() - before_many == for_one);
+    CHECK(found.size() == 15);
+    CHECK(found.contains("p4.png"));
+    CHECK(found.contains("sp0.png"));
+    CHECK(found.contains("lp2.png"));
+    CHECK_FALSE(found.contains("p5.png"));
+}
+
+TEST_CASE("own_media_named sees the files a document owns in the library and in every copy",
+          "[db][freeform][refs]")
+{
+    Database db = open_db();
+    ServiceRepository services(db);
+    FreeformRepository freeforms(db);
+    const std::string owner(32, 'a');
+    const auto own = [&](const std::string& name) {
+        return "/static/freeform_media/" + owner + "/" + name;
+    };
+    seventhslide::model::FreeformItem item;
+    item.name = "Promo";
+    item.document = doc_with_image(own("1234abcd-Library.png"));
+    (void)freeforms.create_item(item);
+    const auto sid = services.create_service("S");
+    (void)services.add_item(sid, "freeform",
+                            {{"document", doc_with_image(own("5678abcd-Copy.png"))}});
+    (void)services.add_item(sid, "image", {{"filename", own("9abcabcd-Not-a-document.png")}});
+
+    CHECK(seventhslide::db::own_media_named(db)
+          == std::set<std::string, std::less<>>{owner + "/1234abcd-Library.png",
+                                                owner + "/5678abcd-Copy.png"});
+}

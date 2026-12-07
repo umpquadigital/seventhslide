@@ -177,6 +177,7 @@ add_library(seventhslide_core STATIC
     db/folder_tree.cpp
     db/foldered_rows.cpp
     db/font_repository.cpp
+    db/freeform_documents.cpp
     db/freeform_repository.cpp
     db/list_order.cpp
     db/media_kind.cpp
