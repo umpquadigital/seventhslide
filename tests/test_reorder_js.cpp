@@ -1,6 +1,7 @@
 // Drag-to-reorder arithmetic (src/ui/js/Reorder.js): where a pointer drops a
-// row, and where the row lands. Run through a real QML engine the way the
-// lists load it.
+// row, and where the row lands; and how far a drag scrolls its list
+// (src/ui/js/MultiSelect.js). Run through a real QML engine the way the lists
+// load it.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -135,59 +136,119 @@ ListView {
     CHECK(num("farBelow") == 4);
 }
 
-// A list scrolled far lays its rows out by their sizes as it learns them, so
-// back at its start its first row need not stand at 0: above that row still
-// drops before it, and a drag's scroll stops at the content's start (its
-// origin), not at 0.
-TEST_CASE("Reorder.js: the slot above a first row that does not start at 0", "[ui][reorder]")
+// A list scrolled far places its rows by their sizes as it learns them, so
+// back at its start its first row may stand past 0 (the rundown's stood at
+// 13). Above that row drops before it, whether the row is made or only the
+// content's start (its origin) is known. A stand-in list puts the rows there:
+// Qt's estimates do not on every platform.
+TEST_CASE("Reorder.js: the slot above a first row that starts past 0", "[ui][reorder]")
 {
     seventhslide::test::QmlScene scene;
     QObject* probe = scene.create(R"(
 import QtQuick
 import "Reorder.js" as Reorder
+QtObject {
+    // 3 rows 20 tall, 4 apart, the first at 13: tops 13, 37, 61. Without
+    // ``firstMade``, the first row is not made (only the origin says where
+    // it starts). The content starts at ``origin``: before 13 when a header
+    // stands above the rows.
+    function list(firstMade, origin) {
+        const rows = [0, 1, 2].map(i => ({ y: 13 + 24 * i, height: 20 }))
+        const at = function (y) {
+            const i = rows.findIndex(r => y >= r.y && y < r.y + r.height)
+            return i === 0 && !firstMade ? -1 : i
+        }
+        return {
+            count: rows.length,
+            width: 100,
+            spacing: 4,
+            originY: origin,
+            itemAtIndex: i => (i === 0 && !firstMade) ? null : rows[i],
+            itemAt: (x, y) => at(y) < 0 ? null : rows[at(y)],
+            indexAt: (x, y) => at(y)
+        }
+    }
+    function run() {
+        const made = list(true, 13)
+        const unmade = list(false, 13)
+        return {
+            above: Reorder.slotInView(made, 12),
+            atTop: Reorder.slotInView(made, 13),
+            upperHalf: Reorder.slotInView(made, 18),
+            lowerHalf: Reorder.slotInView(made, 28),
+            firstGap: Reorder.slotInView(made, 35),
+            lastRow: Reorder.slotInView(made, 75),
+            below: Reorder.slotInView(made, 300),
+            aboveUnmade: Reorder.slotInView(unmade, 12),
+            secondUnmade: Reorder.slotInView(unmade, 40),
+            // A header 30 tall above the rows: its foot still drops before
+            // the first row.
+            aboveHeader: Reorder.slotInView(list(true, -17), 12)
+        }
+    }
+}
+)",
+                                  probe_url());
+    const QVariantMap r = run(probe);
+    const auto num = [&r](const char* key) { return r.value(QLatin1String(key)).toInt(); };
+
+    CHECK(num("above") == 0);
+    CHECK(num("atTop") == 0);
+    CHECK(num("upperHalf") == 0);
+    CHECK(num("lowerHalf") == 1);
+    CHECK(num("firstGap") == 1);
+    CHECK(num("lastRow") == 3);
+    CHECK(num("below") == 3);
+    CHECK(num("aboveUnmade") == 0);
+    CHECK(num("secondUnmade") == 1);
+    CHECK(num("aboveHeader") == 0);
+}
+
+// A drag's scroll stops at the ends of the list's content, which need not
+// start at 0 (its origin): here a header above the rows starts it at -100.
+TEST_CASE("MultiSelect.js: a drag's scroll stops at the ends of the content", "[ui][reorder]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* probe = scene.create(R"(
+import QtQuick
 import "MultiSelect.js" as MultiSelect
 ListView {
     id: view
     width: 100
     height: 200
-    // Tall rows first, short ones after: back from the short ones, the
-    // tall ones push the first row past 0.
-    model: 300
+    header: Item {
+        width: 100
+        height: 100
+    }
+    model: 30
     delegate: Rectangle {
         required property int index
         width: ListView.view.width
-        height: index < 150 ? 60 : 20
+        height: 20
     }
     function run() {
         view.forceLayout()
-        view.positionViewAtEnd()
-        view.forceLayout()
-        view.positionViewAtBeginning()
-        view.forceLayout()
-        const y0 = view.itemAtIndex(0).y
-        const out = {
-            firstY: y0,
-            origin: view.originY,
-            above: Reorder.slotInView(view, y0 - 1),
-            upperHalf: Reorder.slotInView(view, y0 + 10),
-            lowerHalf: Reorder.slotInView(view, y0 + 45)
-        }
-        view.contentY = view.originY + 40
+        const start = view.originY
+        const end = view.originY + view.contentHeight - view.height
+        view.contentY = start + 40
         for (let i = 0; i < 10; ++i)
             MultiSelect.autoScrollView(view, 0, 28, 12)
-        out.scrolledToStart = view.contentY - view.originY
-        return out
+        const top = view.contentY
+        view.contentY = end - 40
+        for (let i = 0; i < 10; ++i)
+            MultiSelect.autoScrollView(view, view.height, 28, 12)
+        return { start: start, end: end, top: top, bottom: view.contentY }
     }
 }
 )",
                                   probe_url());
     const QVariantMap r = run(probe);
     const auto real = [&r](const char* key) { return r.value(QLatin1String(key)).toReal(); };
-    INFO("first row at " << real("firstY") << ", origin " << real("origin"));
-    // The case this is about: the first row starts past 0.
-    REQUIRE(real("firstY") > 1);
-    CHECK(r.value(QStringLiteral("above")).toInt() == 0);
-    CHECK(r.value(QStringLiteral("upperHalf")).toInt() == 0);
-    CHECK(r.value(QStringLiteral("lowerHalf")).toInt() == 1);
-    CHECK(real("scrolledToStart") == 0);
+
+    INFO("content from " << real("start") << " to " << real("end"));
+    // A header 100 tall and 30 rows 20 tall, seen 200 at a time.
+    REQUIRE(real("start") == -100);
+    REQUIRE(real("end") == 400);
+    CHECK(real("top") == real("start"));
+    CHECK(real("bottom") == real("end"));
 }
