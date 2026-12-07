@@ -321,6 +321,14 @@ the URLs in `freeform_items.document` and `service_items.data`
 closes the item, when the item is deleted, and when the library is opened
 (`FreeformLibraryController::prune_own_media`).
 
+A file still being written into a library (an import, a conversion, a
+download, a Freeform file's pictures) goes under a staging name made by
+`library::staging_path`, beside where it will go, and is renamed into place
+once whole. The sweep after a crash removes what `library::is_staging_name`
+recognises, and sync never sends one (`library::is_local_only`).
+`tools/staging_names.py`, which CI runs, checks that no other code spells the
+name out.
+
 ### Fonts
 
 A library's fonts are one more registry, `font_files` (`db::FontRepository`),

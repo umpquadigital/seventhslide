@@ -47,9 +47,7 @@ constexpr std::size_t k_title_bytes = 80;
 /// names one yet, and none is the cleanup's to take.
 [[nodiscard]] bool is_in_progress(std::string_view name) noexcept
 {
-    return (name.size() > library::k_staging_prefix.size() + library::k_staging_suffix.size()
-            && name.starts_with(library::k_staging_prefix) && name.ends_with(library::k_staging_suffix))
-           || name.ends_with(".part") || name.ends_with(".tmp");
+    return library::is_staging_name(name) || name.ends_with(".part") || name.ends_with(".tmp");
 }
 
 /// ``name`` is one file's name in a folder, and nothing more: no folder in
