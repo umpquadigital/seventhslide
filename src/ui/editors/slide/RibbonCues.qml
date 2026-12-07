@@ -10,6 +10,7 @@ Row {
     readonly property SlideCuesSession cues: tab.dialog.edit ? tab.dialog.edit.cues : null
     readonly property bool lineControl: !!(tab.cues && tab.cues.lineControl)
     readonly property var cue: tab.cues ? tab.cues.current : ({})
+    readonly property var ranges: tab.cues ? tab.cues.ranges : ({})
     readonly property bool hasCue: !!(tab.cue && tab.cue.text !== undefined)
     readonly property bool textBox: tab.dialog.hasSel && tab.dialog.selType === "text"
     spacing: 0
@@ -93,8 +94,8 @@ Row {
             NumberField {
                 objectName: "ribbonCueVerseNumber"
                 fieldWidth: 56
-                minValue: 1
-                maxValue: 99
+                minValue: tab.ranges.verse_number ? tab.ranges.verse_number.min : null
+                maxValue: tab.ranges.verse_number ? tab.ranges.verse_number.max : null
                 enabled: String(tab.cue.verse_type || "").length > 0
                 value: Number(tab.cue.verse_number)
                 onCommit: function (n) { tab.dialog.report(tab.cues.setVerse(String(tab.cue.verse_type), n)) }
@@ -115,8 +116,8 @@ Row {
                 label: qsTr("Bible")
                 fieldWidth: 44
                 stepper: false
-                minValue: 0
-                maxValue: 150
+                minValue: tab.ranges.chapter ? tab.ranges.chapter.min : null
+                maxValue: tab.ranges.chapter ? tab.ranges.chapter.max : null
                 value: Number(tab.cue.chapter)
                 onCommit: function (n) { tab.dialog.report(tab.cues.setScripture(n, Number(tab.cue.verse))) }
             },
@@ -124,8 +125,8 @@ Row {
                 objectName: "ribbonCueVerseRef"
                 fieldWidth: 44
                 stepper: false
-                minValue: 0
-                maxValue: 176
+                minValue: tab.ranges.verse ? tab.ranges.verse.min : null
+                maxValue: tab.ranges.verse ? tab.ranges.verse.max : null
                 value: Number(tab.cue.verse)
                 onCommit: function (n) { tab.dialog.report(tab.cues.setScripture(Number(tab.cue.chapter), n)) }
             },

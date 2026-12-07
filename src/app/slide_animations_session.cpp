@@ -17,6 +17,8 @@
 #include "theme_controller.hpp"
 
 #include <seventhslide/canvas/layout.hpp>
+#include <seventhslide/canvas/parts.hpp>
+#include <seventhslide/canvas/property_value.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -75,6 +77,19 @@ namespace {
     return {};
 }
 
+[[nodiscard]] QString kind_name(canvas::AnimationKind kind)
+{
+    switch (kind) {
+    case canvas::AnimationKind::Exit:
+        return QStringLiteral("exit");
+    case canvas::AnimationKind::Emphasis:
+        return QStringLiteral("emphasis");
+    case canvas::AnimationKind::Entrance:
+        break;
+    }
+    return QStringLiteral("entrance");
+}
+
 [[nodiscard]] QString trigger_label(canvas::AnimationTrigger trigger)
 {
     switch (trigger) {
@@ -130,15 +145,13 @@ QVariantList SlideAnimationsSession::list() const
         if (click) {
             ++step;
         }
-        const auto kind = canvas::animation_kind(a.effect);
         out.push_back(QVariantMap{
             {QStringLiteral("objectId"), QString::fromStdString(object_id)},
             {QStringLiteral("order"), a.order},
             {QStringLiteral("index"), index++},
             {QStringLiteral("effect"), QString::fromUtf8(canvas::to_string(a.effect))},
-            {QStringLiteral("kind"), kind == canvas::AnimationKind::Exit       ? QStringLiteral("exit")
-                                     : kind == canvas::AnimationKind::Emphasis ? QStringLiteral("emphasis")
-                                                                               : QStringLiteral("entrance")},
+            {QStringLiteral("kind"), kind_name(canvas::animation_kind(a.effect))},
+            {QStringLiteral("sided"), canvas::animation_has_direction(a.effect)},
             {QStringLiteral("trigger"), QString::fromUtf8(canvas::to_string(a.trigger))},
             {QStringLiteral("direction"), QString::fromUtf8(model::to_string(a.direction))},
             {QStringLiteral("durationMs"), a.duration_ms},
@@ -152,6 +165,28 @@ QVariantList SlideAnimationsSession::list() const
         });
     }
     return out;
+}
+
+QVariantList SlideAnimationsSession::effects()
+{
+    // AnimationEffect is numbered in that order, from Appear to FloatOut.
+    QVariantList out;
+    for (int i = 0; i <= static_cast<int>(canvas::AnimationEffect::FloatOut); ++i) {
+        const auto effect = static_cast<canvas::AnimationEffect>(i);
+        out.push_back(QVariantMap{
+            {QStringLiteral("value"), QString::fromUtf8(canvas::to_string(effect))},
+            {QStringLiteral("label"), effect_label(effect)},
+            {QStringLiteral("kind"), kind_name(canvas::animation_kind(effect))},
+            {QStringLiteral("sided"), canvas::animation_has_direction(effect)},
+        });
+    }
+    return out;
+}
+
+QVariantMap SlideAnimationsSession::ranges()
+{
+    const canvas::Range ms{0, canvas::k_max_animation_ms};
+    return to_qvariant(nlohmann::json{{"duration_ms", ms}, {"delay_ms", ms}}).toMap();
 }
 
 QString SlideAnimationsSession::add(const QString& effect)

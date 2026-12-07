@@ -372,6 +372,10 @@ class SlideCuesSession final : public QObject {
     /// show_ref. Empty with none.
     Q_PROPERTY(QVariantMap current READ current NOTIFY changed)
     Q_PROPERTY(QStringList verseTypes READ verseTypes CONSTANT)
+    /// The span each of a cue's numbers is held to, as ``{min, max}``:
+    /// ``verse_number``, and its Bible ``chapter`` and ``verse`` (0 shows
+    /// none yet).
+    Q_PROPERTY(QVariantMap ranges READ ranges CONSTANT)
     Q_PROPERTY(bool canDelete READ canDelete NOTIFY changed)
     Q_PROPERTY(bool canDisableLineControl READ canDisableLineControl NOTIFY changed)
 
@@ -418,6 +422,7 @@ public:
     [[nodiscard]] int index() const;
     [[nodiscard]] QVariantMap current() const;
     [[nodiscard]] QStringList verseTypes() const;
+    [[nodiscard]] static QVariantMap ranges();
     [[nodiscard]] bool canDelete() const;
     [[nodiscard]] bool canDisableLineControl() const;
 
@@ -435,18 +440,26 @@ class SlideAnimationsSession final : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("Part of the slide editor's session: session.slideEdit")
     /// In the slide's order: {objectId, order, index, effect, kind (entrance
-    /// | emphasis | exit), trigger, direction, durationMs, delayMs, name,
-    /// step (the on-click step it starts, from 1; 0 for one that is not on a
-    /// click), summary}.
+    /// | emphasis | exit), sided (as ``effects`` has it), trigger, direction,
+    /// durationMs, delayMs, name, step (the on-click step it starts, from 1;
+    /// 0 for one that is not on a click), summary}.
     Q_PROPERTY(QVariantList list READ list NOTIFY changed)
     /// The preview is playing the slide's builds.
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
+    /// Every effect, entrances then emphasis then exits: ``{value, label,
+    /// kind, sided}``, ``sided`` when it comes from (or goes to) a side.
+    Q_PROPERTY(QVariantList effects READ effects CONSTANT)
+    /// The span ``duration_ms`` and ``delay_ms`` are each held to, as
+    /// ``{min, max}``.
+    Q_PROPERTY(QVariantMap ranges READ ranges CONSTANT)
 
 public:
     explicit SlideAnimationsSession(SlideEditSession& owner);
     ~SlideAnimationsSession() override;
 
     [[nodiscard]] QVariantList list() const;
+    [[nodiscard]] static QVariantList effects();
+    [[nodiscard]] static QVariantMap ranges();
     /// ``effect`` (fade, fly_in, ... fade_out) on each selected object.
     Q_INVOKABLE QString add(const QString& effect);
     /// ``field``: effect | trigger | direction | duration_ms | delay_ms.

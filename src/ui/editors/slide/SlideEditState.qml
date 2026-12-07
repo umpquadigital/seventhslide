@@ -426,10 +426,13 @@ QtObject {
         state.refreshEditHtml()
         return true
     }
+    /// The typed range at ``absPx``, as a share of the box's size (the rich
+    /// text holds the share to its range).
     function applySelectionFontSize(absPx) {
-        const fs = Math.max(8, Number(state.sel.font_size))
-        const scalePct = Math.max(10, Math.min(400, Math.round((Math.max(8, absPx) / fs) * 100)))
-        return state.applySelectionFormat({ scalePct: scalePct })
+        const fs = Number(state.sel.font_size)
+        if (!(fs > 0))
+            return false
+        return state.applySelectionFormat({ scalePct: Math.round((absPx / fs) * 100) })
     }
     // ---- a paragraph's own settings, while its text is open; otherwise the
     // box's. ``name`` is the box's property.
@@ -546,8 +549,10 @@ QtObject {
                                                 !!formatted.underline))
         state.edit.objects.endGesture()
     }
+    /// The size the ribbon's field commits, held to the selection's
+    /// ``font_size`` range there.
     function commitFontSize(n) {
-        const px = Math.max(8, Math.round(Number(n)))
+        const px = Math.round(Number(n))
         if (state.textEditing && state.editSelEnd > state.editSelStart) {
             state.applySelectionFontSize(px)
             return

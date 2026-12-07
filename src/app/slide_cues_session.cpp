@@ -18,6 +18,8 @@
 #include "theme_controller.hpp"
 
 #include <seventhslide/canvas/layout.hpp>
+#include <seventhslide/canvas/parts.hpp>
+#include <seventhslide/canvas/property_value.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -31,6 +33,7 @@
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/parse/bible.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -318,6 +321,17 @@ QStringList SlideCuesSession::verseTypes() const
         out.push_back(QString::fromUtf8(name));
     }
     return out;
+}
+
+QVariantMap SlideCuesSession::ranges()
+{
+    return to_qvariant(nlohmann::json{
+                           {"verse_number",
+                            canvas::Range{parse::k_min_verse_number, parse::k_max_verse_number}},
+                           {"chapter", canvas::Range{0, parse::k_max_bible_chapter}},
+                           {"verse", canvas::Range{0, parse::k_max_bible_verse}},
+                       })
+        .toMap();
 }
 
 bool SlideCuesSession::canDelete() const

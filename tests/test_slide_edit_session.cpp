@@ -15,6 +15,8 @@
 #include <QSignalSpy>
 #include <QVariantMap>
 
+#include <utility>
+
 using namespace seventhslide::test::facade;
 using seventhslide::app::SlideEditSession;
 
@@ -740,6 +742,55 @@ TEST_CASE("A theme edited, undone and redone saves exactly as the same edits mad
         CHECK(undone.style == direct.style);
         CHECK(undone == direct);
     }
+}
+
+TEST_CASE("The slide editor's ribbon takes its effects and limits from the session",
+          "[app][slide-edit][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    using seventhslide::app::SlideAnimationsSession;
+    using seventhslide::app::SlideCuesSession;
+    const auto range = [](const QVariantMap& ranges, const char* name) {
+        const QVariantMap r = ranges.value(QLatin1String(name)).toMap();
+        return std::pair{r.value(QStringLiteral("min")).toInt(), r.value(QStringLiteral("max")).toInt()};
+    };
+
+    const QVariantList effects = SlideAnimationsSession::effects();
+    REQUIRE(effects.size() == 14);
+    const auto effect = [&effects](int i, const char* key) {
+        return effects.at(i).toMap().value(QLatin1String(key));
+    };
+    CHECK(effect(0, "value").toString() == QStringLiteral("appear"));
+    CHECK(effect(0, "kind").toString() == QStringLiteral("entrance"));
+    CHECK(effect(2, "label").toString() == QStringLiteral("Fly in"));
+    CHECK(effect(2, "sided").toBool());
+    CHECK_FALSE(effect(1, "sided").toBool());
+    CHECK(effect(6, "kind").toString() == QStringLiteral("emphasis"));
+    CHECK(effect(13, "value").toString() == QStringLiteral("float_out"));
+    CHECK(effect(13, "kind").toString() == QStringLiteral("exit"));
+    CHECK(effect(11, "sided").toBool());
+    CHECK(range(SlideAnimationsSession::ranges(), "duration_ms") == std::pair{0, 60'000});
+    CHECK(range(SlideAnimationsSession::ranges(), "delay_ms") == std::pair{0, 60'000});
+
+    CHECK(range(SlideCuesSession::ranges(), "verse_number") == std::pair{1, 99});
+    CHECK(range(SlideCuesSession::ranges(), "chapter") == std::pair{0, 150});
+    CHECK(range(SlideCuesSession::ranges(), "verse") == std::pair{0, 176});
+
+    // An animation says whether it comes from a side; the font size field
+    // reads the selection's range.
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Welcome"));
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(id));
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+    CHECK(range(edit->objects()->ranges(), "font_size") == std::pair{8, 4320});
+    REQUIRE(edit->animations()->add(QStringLiteral("wipe")).isEmpty());
+    REQUIRE(edit->animations()->add(QStringLiteral("zoom")).isEmpty());
+    const QVariantList list = edit->animations()->list();
+    REQUIRE(list.size() == 2);
+    CHECK(list.at(0).toMap().value(QStringLiteral("sided")).toBool());
+    CHECK_FALSE(list.at(1).toMap().value(QStringLiteral("sided")).toBool());
 }
 
 TEST_CASE("Whole-box text style is refused outside a text theme", "[app][slide-edit][freeform]")

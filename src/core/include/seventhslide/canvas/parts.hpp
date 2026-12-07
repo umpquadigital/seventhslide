@@ -384,6 +384,10 @@ enum class AnimationTrigger {
     AfterPrevious,
 };
 
+/// The longest an animation plays, and the longest it waits before it
+/// starts: ``duration_ms`` and ``delay_ms`` are each 0 to this.
+inline constexpr int k_max_animation_ms = 60'000;
+
 /// One animation of an object. ``order`` places it among every animation on
 /// its slide (the Build pane's order); the slide's steps are its on-click
 /// animations, plus the one the slide comes in on.

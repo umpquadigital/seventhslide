@@ -537,8 +537,8 @@ void from_json(const nlohmann::json& j, Animation& v)
     v.order = int_or(j, "order", 0);
     v.effect = enum_or(j, "effect", k_animation_effects, v.effect);
     v.trigger = enum_or(j, "trigger", k_animation_triggers, v.trigger);
-    v.duration_ms = std::clamp(int_or(j, "duration_ms", v.duration_ms), 0, 60'000);
-    v.delay_ms = std::clamp(int_or(j, "delay_ms", 0), 0, 60'000);
+    v.duration_ms = std::clamp(int_or(j, "duration_ms", v.duration_ms), 0, k_max_animation_ms);
+    v.delay_ms = std::clamp(int_or(j, "delay_ms", 0), 0, k_max_animation_ms);
     v.direction = model::transition_direction_from_string(str_or(j, "direction", "left"));
 }
 

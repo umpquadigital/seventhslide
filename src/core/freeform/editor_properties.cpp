@@ -188,8 +188,8 @@ EditResult Editor::set_animation(std::string_view object_id, int order, canvas::
         for (auto& [obj, animation] : animations_in_order(*slide)) {
             if (obj->id == object_id && animation->order == order) {
                 value.order = order;
-                value.duration_ms = std::clamp(value.duration_ms, 0, 60'000);
-                value.delay_ms = std::clamp(value.delay_ms, 0, 60'000);
+                value.duration_ms = std::clamp(value.duration_ms, 0, canvas::k_max_animation_ms);
+                value.delay_ms = std::clamp(value.delay_ms, 0, canvas::k_max_animation_ms);
                 if (!canvas::animation_has_direction(value.effect)) {
                     value.direction = model::TransitionDirection::Left;
                 }

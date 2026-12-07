@@ -63,10 +63,22 @@ RULES = [
          VIEWS,
          # Tags stripped, or entities decoded, by a regular expression.
          re.compile(r"\.replace\(/<|/&(?:lt|gt|amp|quot|#\w+);/")),
+    Rule("an editor field's largest value",
+         "the range C++ gives the property: the objects' and theme's ranges, the cues' and "
+         "animations' ranges",
+         ("src/ui/editors",),
+         # A field's maximum written as a number.
+         re.compile(r"\bmaxValue:\s*\d")),
+    Rule("the animation effects and their kinds",
+         "the animations session's effects (canvas::AnimationEffect)",
+         ("src/ui",),
+         # An effect listed with its kind.
+         re.compile(r'\bkind:\s*"(?:entrance|emphasis|exit)"')),
 ]
 
 # (rule name, file): why it may write the pattern.
-ALLOWED: dict[tuple[str, str], str] = {}
+ALLOWED: dict[tuple[str, str], str] = {
+}
 
 
 def main() -> int:

@@ -10,22 +10,9 @@ Row {
     id: tab
     required property SlideEditState dialog
     readonly property var current: tab.dialog.currentAnimation
-    readonly property var effects: [
-        { value: "appear", label: qsTr("Appear"), kind: "entrance" },
-        { value: "fade", label: qsTr("Fade in"), kind: "entrance" },
-        { value: "fly_in", label: qsTr("Fly in"), kind: "entrance" },
-        { value: "wipe", label: qsTr("Wipe in"), kind: "entrance" },
-        { value: "zoom", label: qsTr("Zoom in"), kind: "entrance" },
-        { value: "float", label: qsTr("Float in"), kind: "entrance" },
-        { value: "pulse", label: qsTr("Pulse"), kind: "emphasis" },
-        { value: "grow", label: qsTr("Grow"), kind: "emphasis" },
-        { value: "disappear", label: qsTr("Disappear"), kind: "exit" },
-        { value: "fade_out", label: qsTr("Fade out"), kind: "exit" },
-        { value: "fly_out", label: qsTr("Fly out"), kind: "exit" },
-        { value: "wipe_out", label: qsTr("Wipe out"), kind: "exit" },
-        { value: "zoom_out", label: qsTr("Zoom out"), kind: "exit" },
-        { value: "float_out", label: qsTr("Float out"), kind: "exit" }
-    ]
+    readonly property SlideAnimationsSession animations: tab.dialog.edit ? tab.dialog.edit.animations : null
+    readonly property var effects: tab.animations ? tab.animations.effects : []
+    readonly property var ranges: tab.animations ? tab.animations.ranges : ({})
     readonly property var kinds: [
         { value: "entrance", label: qsTr("In") },
         { value: "emphasis", label: qsTr("Show") },
@@ -58,8 +45,7 @@ Row {
         { value: "up", label: qsTr("Top") },
         { value: "down", label: qsTr("Bottom") }
     ]
-    readonly property bool sided: !!tab.current
-                                  && ["fly_in", "fly_out", "wipe", "wipe_out"].indexOf(String(tab.current.effect)) >= 0
+    readonly property bool sided: !!tab.current && !!tab.current.sided
     spacing: 0
     height: parent ? parent.height : implicitHeight
 
@@ -139,7 +125,8 @@ Row {
         row2: [
             DurationField {
                 objectName: "ribbonAnimationMs"
-                maxValue: 60000
+                minValue: tab.ranges.duration_ms ? tab.ranges.duration_ms.min : null
+                maxValue: tab.ranges.duration_ms ? tab.ranges.duration_ms.max : null
                 enabled: !!tab.current
                 value: tab.current ? Number(tab.current.durationMs) : 500
                 onCommit: function (n) { tab.dialog.setAnimationField("duration_ms", n) }
@@ -147,7 +134,8 @@ Row {
             DurationField {
                 objectName: "ribbonAnimationDelay"
                 label: qsTr("Delay")
-                maxValue: 60000
+                minValue: tab.ranges.delay_ms ? tab.ranges.delay_ms.min : null
+                maxValue: tab.ranges.delay_ms ? tab.ranges.delay_ms.max : null
                 enabled: !!tab.current
                 value: tab.current ? Number(tab.current.delayMs) : 0
                 onCommit: function (n) { tab.dialog.setAnimationField("delay_ms", n) }
@@ -185,7 +173,7 @@ Row {
                 label: qsTr("Remove")
                 enabled: !!tab.current
                 onClicked: {
-                    tab.dialog.report(tab.dialog.edit.animations.remove(tab.current.objectId, tab.current.order))
+                    tab.dialog.report(tab.animations.remove(tab.current.objectId, tab.current.order))
                     tab.dialog.selectedAnimation = null
                 }
             }
@@ -196,9 +184,9 @@ Row {
                 icon: "play"
                 label: qsTr("Preview")
                 enabled: (tab.dialog.animationList || []).length > 0
-                on: !!(tab.dialog.edit && tab.dialog.edit.animations.playing)
-                onClicked: tab.dialog.edit.animations.playing ? tab.dialog.edit.animations.stop()
-                                                              : tab.dialog.edit.animations.play()
+                on: !!(tab.animations && tab.animations.playing)
+                onClicked: tab.animations.playing ? tab.animations.stop()
+                                                   : tab.animations.play()
             }
         ]
     }
