@@ -65,7 +65,7 @@ DropdownField {
                     id: numberField
                     Layout.preferredWidth: 44
                     horizontalAlignment: TextInput.AlignHCenter
-                    validator: IntValidator { bottom: 1; top: 99 }
+                    validator: IntValidator { bottom: 1; top: SongText.maxVerseNumber }
                     onSubmitted: function (v) {
                         const n = parseInt(v, 10)
                         if (n)

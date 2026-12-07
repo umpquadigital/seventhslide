@@ -25,6 +25,11 @@ class SongText : public QObject {
     /// What a theme change stores for a theme it leaves to the theme priority
     /// ("Above", theme::k_inherit_above). An unset one is "Previous".
     Q_PROPERTY(QString inheritAboveId READ inheritAboveId CONSTANT)
+    /// The highest number a verse of one type takes (parse::k_max_verse_number).
+    Q_PROPERTY(int maxVerseNumber READ maxVerseNumber CONSTANT)
+    /// The credits an author can be given, one column each, in column order:
+    /// ``[{key, label}]``, ``key`` as stored (model::k_author_role_types).
+    Q_PROPERTY(QVariantList authorRoles READ authorRoles CONSTANT)
 
 public:
     using QObject::QObject;
@@ -32,6 +37,8 @@ public:
     [[nodiscard]] static QStringList verseTypes();
     [[nodiscard]] static QString defaultArrangementName();
     [[nodiscard]] static QString inheritAboveId();
+    [[nodiscard]] static int maxVerseNumber();
+    [[nodiscard]] static QVariantList authorRoles();
 
     /// ``lyrics`` as ``[{label, content}]`` (parse::labelled_verses).
     Q_INVOKABLE [[nodiscard]] static QVariantList verses(const QString& lyrics);
@@ -59,17 +66,28 @@ public:
     Q_INVOKABLE [[nodiscard]] static int verseNumber(const QString& label);
     /// ``Type:N``, the number clamped to 1..99.
     Q_INVOKABLE [[nodiscard]] static QString makeVerseLabel(const QString& type, int number);
-    /// The verse that is ``type`` ``number``, ``except`` skipped; -1 for none.
-    Q_INVOKABLE [[nodiscard]] static int findVerse(const QVariantList& verses,
-                                                   const QString& type,
-                                                   int number,
-                                                   int except = -1);
     /// The first ``type`` number from ``preferred`` up that no other verse
     /// uses; -1 when all 99 are taken.
     Q_INVOKABLE [[nodiscard]] static int nextFreeVerseNumber(const QVariantList& verses,
                                                              const QString& type,
                                                              int preferred,
                                                              int except = -1);
+    /// Why no verse of ``type`` can be added: each number it may take is used.
+    Q_INVOKABLE [[nodiscard]] static QString verseNumbersTaken(const QString& type);
+    /// Verse ``index`` of ``verses`` made ``type`` ``number`` (clamped to
+    /// 1..maxVerseNumber), and the play order ``order`` (its codes) following
+    /// it: ``{changed, verses, order, orderChanged, swapped, error}``
+    /// (``orderChanged``: a code in ``order`` changed). Where another verse
+    /// of the same type has that number, the two swap numbers (``swapped``
+    /// is that verse's index, else -1); where one of another type has it, the
+    /// verse takes the next free number; ``error`` says why when none is
+    /// free. ``changed`` is false, and nothing else is set, when the label
+    /// stays as it is or ``index`` is no verse.
+    Q_INVOKABLE [[nodiscard]] static QVariantMap renumberVerse(const QVariantList& verses,
+                                                               const QStringList& order,
+                                                               int index,
+                                                               const QString& type,
+                                                               int number);
     /// The codes of a typed verse order, upper-cased: ``"v1 c1"`` -> ``V1 C1``.
     Q_INVOKABLE [[nodiscard]] static QStringList orderTokens(const QString& order);
     /// The theme chip a play order (``chips``) does not have yet: ``TH`` and
@@ -87,6 +105,20 @@ public:
     Q_INVOKABLE [[nodiscard]] static QStringList withTopic(const QStringList& topics,
                                                            const QString& topic);
 
+    /// The editor's arrangements of theme map ``themeMap`` (as a song's
+    /// ``themeMap`` comes from C++): ``{arrangements: [{id, name, order,
+    /// chips}], active}``, a name left empty read as defaultArrangementName
+    /// and the chips as ``chipMaps`` reads them. A map with no arrangements
+    /// is one, ``a1``, playing ``order``.
+    Q_INVOKABLE [[nodiscard]] static QVariantMap unpackThemeMap(const QVariantMap& themeMap,
+                                                                const QString& order);
+    /// Theme chip maps (``{TH1: {outputId: ...}}``) under their chips' ids
+    /// as stored (theme::canonical_theme_chip_id): ``th1`` is ``TH1``, and a
+    /// key that is no theme chip is left out. Each map is kept as it is.
+    Q_INVOKABLE [[nodiscard]] static QVariantMap chipMaps(const QVariantMap& maps);
+    /// The id a new arrangement takes beside ``arrangements``: ``a`` and the
+    /// lowest number none of their ids has.
+    Q_INVOKABLE [[nodiscard]] static QString nextArrangementId(const QVariantList& arrangements);
     /// The theme map the editor's ``arrangements`` store, ``active`` selected
     /// (theme::pack_song_theme_map): ``{}`` for a song with no themes of its own.
     Q_INVOKABLE [[nodiscard]] static QVariantMap packThemeMap(const QVariantList& arrangements,

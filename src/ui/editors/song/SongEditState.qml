@@ -229,16 +229,6 @@ QtObject {
                                                && state.selectedAuthorIndex < state.authorModel.count
     readonly property bool hasSongbookSelection: state.selectedSongbookIndex >= 0
                                                  && state.selectedSongbookIndex < state.songbookModel.count
-    /// The credits an author can be given, one column each, in column order.
-    /// Mirrors ``model::k_author_role_types``; core still validates what is
-    /// saved, so this list only decides what can be picked, never what is legal.
-    readonly property var authorRoleOptions: [
-        { key: "words", label: qsTr("Words") },
-        { key: "music", label: qsTr("Music") },
-        { key: "translation", label: qsTr("Translation") },
-        { key: "arrangement", label: qsTr("Arrangement") },
-        { key: "other", label: qsTr("Other") }
-    ]
 
     function verseBreakLabel() {
         return qsTr("Slide break")
@@ -381,59 +371,20 @@ QtObject {
 
     function loadThemeMap(data) {
         state.themeChipOpen = false
-        const pack = (data && data.themeMap) ? data.themeMap : {}
-        if (pack.arrangements && pack.arrangements.length) {
-            // Each has an id, an order and chips, and active is one of them
-            // (theme::SongThemeMap); a name may be empty.
-            const arrs = []
-            for (let i = 0; i < pack.arrangements.length; ++i) {
-                const a = pack.arrangements[i]
-                arrs.push({
-                    id: String(a.id),
-                    name: String(a.name || SongText.defaultArrangementName),
-                    order: String(a.order),
-                    chips: state.cloneChipMaps(a.chips)
-                })
-            }
-            state.arrangements = arrs
-            const active = String(pack.active)
-            state.activeArrangementId = active
-            const cur = state.findArrangement(active)
-            state.chipMaps = cur ? state.cloneChipMaps(cur.chips) : {}
-            if (state.orderChips.length === 0 && cur && String(cur.order || "").trim().length) {
-                state.rawOrder = String(cur.order)
-                state.orderChips = SongText.orderTokens(String(cur.order))
-            }
-            state.selectedThemeCode = ""
-            state.selectedThemeIndex = -1
-            state.themeMapEditor.themeMap = {}
-            state.ensureThemeChip()
-            return
+        const unpacked = SongText.unpackThemeMap((data && data.themeMap) || {},
+                                                 state.orderChips.join(" "))
+        state.arrangements = unpacked.arrangements
+        state.activeArrangementId = unpacked.active
+        const cur = state.findArrangement(unpacked.active)
+        state.chipMaps = cur ? SongText.chipMaps(cur.chips) : {}
+        if (state.orderChips.length === 0 && cur && String(cur.order || "").trim().length) {
+            state.rawOrder = String(cur.order)
+            state.orderChips = SongText.orderTokens(String(cur.order))
         }
-        state.arrangements = [{
-            id: "a1",
-            name: SongText.defaultArrangementName,
-            order: state.orderChips.join(" "),
-            chips: {}
-        }]
-        state.activeArrangementId = "a1"
-        state.chipMaps = {}
         state.selectedThemeCode = ""
         state.selectedThemeIndex = -1
         state.themeMapEditor.themeMap = {}
         state.ensureThemeChip()
-    }
-
-    function cloneChipMaps(src) {
-        const next = {}
-        const keys = Object.keys(src || {})
-        for (let i = 0; i < keys.length; ++i) {
-            const code = String(keys[i] || "").toUpperCase()
-            if (!SongText.isThemeCode(code))
-                continue
-            next[code] = Object.assign({}, src[keys[i]] || {})
-        }
-        return next
     }
 
     function findArrangement(id) {
@@ -467,7 +418,7 @@ QtObject {
             id: a.id,
             name: a.name,
             order: order,
-            chips: state.cloneChipMaps(state.chipMapsAsEdited())
+            chips: SongText.chipMaps(state.chipMapsAsEdited())
         })
     }
 
@@ -857,61 +808,23 @@ QtObject {
             state.verseEditorReloadRequested()
     }
 
-    function remapOrderCodes(fromCode, toCode, swap) {
-        const a = String(fromCode || "").toUpperCase()
-        const b = String(toCode || "").toUpperCase()
-        if (!a.length || a === b)
-            return
-        const next = state.orderChips.slice()
-        for (let i = 0; i < next.length; ++i) {
-            const c = String(next[i] || "").toUpperCase()
-            if (c === a)
-                next[i] = b
-            else if (swap && c === b)
-                next[i] = a
-        }
-        state.orderChips = next
-    }
-
     function applyVerseIdentity(index, typeName, number) {
         if (index < 0 || index >= state.verses.length)
             return
-        const canonType = SongText.verseTypeName(typeName)
-        let n = Math.max(1, Math.min(99, Number(number)))
         state.commitDraft()
-        const oldLabel = state.verses[index].label
-        const oldType = SongText.verseTypeName(oldLabel)
-        const oldNumber = SongText.verseNumber(oldLabel)
-        const oldCode = state.verseCodeAt(index)
-        const other = SongText.findVerse(state.verses, canonType, n, index)
-        const next = state.verses.slice()
-        if (other >= 0 && String(oldType).toLowerCase() === String(canonType).toLowerCase()) {
-            const newLabel = SongText.makeVerseLabel(canonType, n)
-            const otherLabel = SongText.makeVerseLabel(oldType, oldNumber)
-            next[index] = { label: newLabel, content: next[index].content }
-            next[other] = { label: otherLabel, content: next[other].content }
-            state.verses = next
-            state.remapOrderCodes(oldCode, SongText.baseVerseCode(SongText.labelToCode(newLabel)).toUpperCase(), true)
-            if (state.selectedVerse === index)
-                state.draftContent = next[index].content || ""
-            else if (state.selectedVerse === other)
-                state.draftContent = next[other].content || ""
+        const r = SongText.renumberVerse(state.verses, state.orderChips, index, typeName, number)
+        if (r.error) {
+            state.errorText = r.error
             return
         }
-        if (other >= 0)
-            n = SongText.nextFreeVerseNumber(state.verses, canonType, n, index)
-        if (n < 0) {
-            state.errorText = qsTr("Every %1 number up to 99 is taken.").arg(canonType)
+        if (!r.changed)
             return
-        }
-        const newLabel = SongText.makeVerseLabel(canonType, n)
-        if (String(newLabel).toLowerCase() === String(oldLabel || "").toLowerCase())
-            return
-        next[index] = { label: newLabel, content: next[index].content }
-        state.verses = next
-        state.remapOrderCodes(oldCode, SongText.baseVerseCode(SongText.labelToCode(newLabel)).toUpperCase(), false)
-        if (state.selectedVerse === index)
-            state.draftContent = next[index].content || ""
+        state.verses = r.verses
+        if (r.orderChanged)
+            state.orderChips = r.order
+        if (state.selectedVerse >= 0
+                && (state.selectedVerse === index || state.selectedVerse === r.swapped))
+            state.draftContent = r.verses[state.selectedVerse].content || ""
     }
 
     function setSelectedVerseType(typeIndex) {
@@ -938,16 +851,6 @@ QtObject {
 
     function nextThemeChipCode() {
         return SongText.nextThemeCode(state.orderChips.map(String))
-    }
-
-    function nextArrangementId() {
-        const taken = {}
-        for (let i = 0; i < state.arrangements.length; ++i)
-            taken[String(state.arrangements[i].id)] = true
-        let n = 1
-        while (taken["a" + n])
-            n += 1
-        return "a" + n
     }
 
     /// Add ``code`` at the end of the order and pick it there: a change
@@ -1199,7 +1102,7 @@ QtObject {
         const orderText = String((a && a.order) || "").trim()
         state.orderChips = SongText.orderTokens(orderText)
         state.rawOrder = state.orderChips.join(" ")
-        state.chipMaps = state.cloneChipMaps((a && a.chips) || {})
+        state.chipMaps = SongText.chipMaps((a && a.chips) || {})
         state.selectedOrderIndex = state.orderChips.length ? 0 : -1
         state.selectedThemeCode = ""
         state.selectedThemeIndex = -1
@@ -1223,13 +1126,13 @@ QtObject {
             return
         if (mode === "new") {
             state.persistActiveArrangement()
-            const id = state.nextArrangementId()
+            const id = SongText.nextArrangementId(state.arrangements)
             const next = state.arrangements.slice()
             next.push({
                 id: id,
                 name: name,
                 order: state.orderChips.join(" "),
-                chips: state.cloneChipMaps(state.chipMaps)
+                chips: SongText.chipMaps(state.chipMaps)
             })
             state.arrangements = next
             state.activeArrangementId = id
@@ -1256,13 +1159,13 @@ QtObject {
         const src = state.findArrangement(state.activeArrangementId)
         if (!src)
             return
-        const id = state.nextArrangementId()
+        const id = SongText.nextArrangementId(state.arrangements)
         const next = state.arrangements.slice()
         next.push({
             id: id,
             name: qsTr("%1 copy").arg(state.arrangementLabel(src.name)),
             order: state.orderChips.join(" "),
-            chips: state.cloneChipMaps(state.chipMaps)
+            chips: SongText.chipMaps(state.chipMaps)
         })
         state.arrangements = next
         state.activeArrangementId = id
@@ -1285,7 +1188,7 @@ QtObject {
         const orderText = String(a.order || "").trim()
         state.orderChips = SongText.orderTokens(orderText)
         state.rawOrder = state.orderChips.join(" ")
-        state.chipMaps = state.cloneChipMaps(a.chips || {})
+        state.chipMaps = SongText.chipMaps(a.chips || {})
         state.selectedOrderIndex = state.orderChips.length ? 0 : -1
         state.selectedThemeCode = ""
         state.selectedThemeIndex = -1
@@ -1298,7 +1201,7 @@ QtObject {
         state.commitDraft()
         const n = SongText.nextFreeVerseNumber(state.verses, "Verse", 1, -1)
         if (n < 0) {
-            state.errorText = qsTr("Every %1 number up to 99 is taken.").arg("Verse")
+            state.errorText = SongText.verseNumbersTaken("Verse")
             return
         }
         const label = SongText.makeVerseLabel("Verse", n)
@@ -1323,7 +1226,7 @@ QtObject {
         const type = SongText.verseTypeName(state.verses[from].label)
         const n = SongText.nextFreeVerseNumber(state.verses, type, 1, -1)
         if (n < 0) {
-            state.errorText = qsTr("Every %1 number up to 99 is taken.").arg(type)
+            state.errorText = SongText.verseNumbersTaken(type)
             return
         }
         const copy = { label: SongText.makeVerseLabel(type, n), content: state.verses[from].content }

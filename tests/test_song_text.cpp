@@ -5,11 +5,17 @@
 
 #include "song_text.hpp"
 
+#include <seventhslide/model/author.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QVariantMap>
+
+#include <cstddef>
+#include <initializer_list>
+#include <iterator>
 
 using seventhslide::app::SongText;
 
@@ -87,4 +93,143 @@ TEST_CASE("SongText: a theme change's Previous is what the change before it play
     // A place outside the order has no change before it.
     CHECK(SongText::previousThemeMap(chips, order, -1).isEmpty());
     CHECK(SongText::previousThemeMap(chips, order, 8).isEmpty());
+}
+
+namespace {
+
+QVariantMap verse(const char* label, const char* content)
+{
+    return {{QStringLiteral("label"), QString::fromUtf8(label)},
+            {QStringLiteral("content"), QString::fromUtf8(content)}};
+}
+
+QStringList labels_of(const QVariantList& verses)
+{
+    QStringList out;
+    for (const auto& v : verses) {
+        out << v.toMap().value(QStringLiteral("label")).toString();
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("SongText: a verse given another's number swaps with it, and the order follows",
+          "[app][songtext]")
+{
+    const QVariantList verses{verse("Verse:1", "one"), verse("Verse:2", "two"), verse("Chorus:1", "c")};
+    const QStringList order{QStringLiteral("V1"), QStringLiteral("C1"), QStringLiteral("v2")};
+    const auto r = SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 2);
+    REQUIRE(r.value(QStringLiteral("changed")).toBool());
+    CHECK(labels_of(r.value(QStringLiteral("verses")).toList())
+          == QStringList{QStringLiteral("Verse:2"), QStringLiteral("Verse:1"), QStringLiteral("Chorus:1")});
+    CHECK(r.value(QStringLiteral("verses")).toList().at(0).toMap().value(QStringLiteral("content"))
+          == QStringLiteral("one"));
+    CHECK(r.value(QStringLiteral("order")).toStringList()
+          == QStringList{QStringLiteral("V2"), QStringLiteral("C1"), QStringLiteral("V1")});
+    CHECK(r.value(QStringLiteral("orderChanged")).toBool());
+    CHECK(r.value(QStringLiteral("swapped")).toInt() == 1);
+}
+
+TEST_CASE("SongText: a verse given a number another type has takes the next free one",
+          "[app][songtext]")
+{
+    const QVariantList verses{verse("Verse:1", "one"), verse("Chorus:1", "c"), verse("Chorus:2", "d")};
+    const QStringList order{QStringLiteral("V1"), QStringLiteral("C1")};
+    // Verse 1 made Chorus 1: Chorus 1 and 2 are taken, so it is Chorus 3.
+    const auto r = SongText::renumberVerse(verses, order, 0, QStringLiteral("Chorus"), 1);
+    REQUIRE(r.value(QStringLiteral("changed")).toBool());
+    CHECK(labels_of(r.value(QStringLiteral("verses")).toList()).at(0) == QStringLiteral("Chorus:3"));
+    CHECK(r.value(QStringLiteral("order")).toStringList()
+          == QStringList{QStringLiteral("C3"), QStringLiteral("C1")});
+    CHECK(r.value(QStringLiteral("swapped")).toInt() == -1);
+
+    // A number past the last is the last; the same label again changes nothing.
+    CHECK(labels_of(SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 500)
+                        .value(QStringLiteral("verses"))
+                        .toList())
+              .at(0)
+          == QStringLiteral("Verse:%1").arg(SongText::maxVerseNumber()));
+    CHECK_FALSE(SongText::renumberVerse(verses, order, 0, QStringLiteral("Verse"), 1)
+                    .value(QStringLiteral("changed"))
+                    .toBool());
+    CHECK_FALSE(SongText::renumberVerse(verses, order, 7, QStringLiteral("Verse"), 2)
+                    .value(QStringLiteral("changed"))
+                    .toBool());
+}
+
+TEST_CASE("SongText: with every number of a type taken, a verse is not given that type",
+          "[app][songtext]")
+{
+    QVariantList verses{verse("Verse:1", "one")};
+    for (int n = 1; n <= SongText::maxVerseNumber(); ++n) {
+        verses.push_back(verse(QStringLiteral("Bridge:%1").arg(n).toUtf8().constData(), ""));
+    }
+    const auto r = SongText::renumberVerse(verses, {}, 0, QStringLiteral("Bridge"), 1);
+    CHECK_FALSE(r.value(QStringLiteral("changed")).toBool());
+    CHECK(r.value(QStringLiteral("error")).toString()
+          == QStringLiteral("Every Bridge number up to 99 is taken."));
+}
+
+TEST_CASE("SongText: a stored theme map is read as the editor's arrangements", "[app][songtext]")
+{
+    const QVariantMap chip{{QStringLiteral("out-1"), QVariantMap{{QStringLiteral("text"), 7}}}};
+    const QVariantMap stored{
+        {QStringLiteral("active"), QStringLiteral("a2")},
+        {QStringLiteral("arrangements"),
+         QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("a1")},
+                                  {QStringLiteral("name"), QString()},
+                                  {QStringLiteral("order"), QStringLiteral("V1 TH1 C1")},
+                                  {QStringLiteral("chips"), QVariantMap{{QStringLiteral("th1"), chip},
+                                                                        {QStringLiteral("V1"), chip}}}},
+                      QVariantMap{{QStringLiteral("id"), QStringLiteral("a2")},
+                                  {QStringLiteral("name"), QStringLiteral("Short")},
+                                  {QStringLiteral("order"), QStringLiteral("V1")},
+                                  {QStringLiteral("chips"), QVariantMap{}}}}}};
+    const auto unpacked = SongText::unpackThemeMap(stored, QStringLiteral("V1 V2"));
+    CHECK(unpacked.value(QStringLiteral("active")) == QStringLiteral("a2"));
+    const auto arrangements = unpacked.value(QStringLiteral("arrangements")).toList();
+    REQUIRE(arrangements.size() == 2);
+    const auto first = arrangements.at(0).toMap();
+    CHECK(first.value(QStringLiteral("name")) == SongText::defaultArrangementName());
+    CHECK(first.value(QStringLiteral("order")) == QStringLiteral("V1 TH1 C1"));
+    CHECK(first.value(QStringLiteral("chips")).toMap() == QVariantMap{{QStringLiteral("TH1"), chip}});
+    CHECK(arrangements.at(1).toMap().value(QStringLiteral("name")) == QStringLiteral("Short"));
+
+    // A song with no themes of its own: one arrangement playing its order.
+    const auto plain = SongText::unpackThemeMap({}, QStringLiteral("V1 V2"));
+    CHECK(plain.value(QStringLiteral("active")) == QStringLiteral("a1"));
+    const auto only = plain.value(QStringLiteral("arrangements")).toList();
+    REQUIRE(only.size() == 1);
+    CHECK(only.at(0).toMap().value(QStringLiteral("id")) == QStringLiteral("a1"));
+    CHECK(only.at(0).toMap().value(QStringLiteral("order")) == QStringLiteral("V1 V2"));
+    CHECK(only.at(0).toMap().value(QStringLiteral("name")) == SongText::defaultArrangementName());
+}
+
+TEST_CASE("SongText: a new arrangement takes the lowest id free", "[app][songtext]")
+{
+    const auto with_ids = [](std::initializer_list<const char*> ids) {
+        QVariantList out;
+        for (const char* id : ids) {
+            out.push_back(QVariantMap{{QStringLiteral("id"), QString::fromUtf8(id)}});
+        }
+        return out;
+    };
+    CHECK(SongText::nextArrangementId({}) == QStringLiteral("a1"));
+    CHECK(SongText::nextArrangementId(with_ids({"a1", "a3"})) == QStringLiteral("a2"));
+    CHECK(SongText::nextArrangementId(with_ids({"a2", "a1"})) == QStringLiteral("a3"));
+}
+
+TEST_CASE("SongText: the credits an author can be given are the stored roles, in order",
+          "[app][songtext]")
+{
+    const auto roles = SongText::authorRoles();
+    REQUIRE(roles.size() == static_cast<qsizetype>(std::size(seventhslide::model::k_author_role_types)));
+    for (qsizetype i = 0; i < roles.size(); ++i) {
+        const auto role = roles.at(i).toMap();
+        CHECK(role.value(QStringLiteral("key")).toString().toStdString()
+              == seventhslide::model::k_author_role_types[static_cast<std::size_t>(i)]);
+        CHECK_FALSE(role.value(QStringLiteral("label")).toString().isEmpty());
+    }
+    CHECK(roles.at(0).toMap().value(QStringLiteral("label")) == QStringLiteral("Words"));
 }

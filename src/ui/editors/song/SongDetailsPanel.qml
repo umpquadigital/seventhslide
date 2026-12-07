@@ -33,7 +33,7 @@ ScrollPage {
     /// check marks stay evenly spaced in any language.
     readonly property int roleW: {
         let widest = 0
-        for (const option of panel.dialog.authorRoleOptions)
+        for (const option of SongText.authorRoles)
             widest = Math.max(widest, Math.ceil(roleHeadMetrics.advanceWidth(option.label)))
         return Math.max(98, widest + 20)
     }
@@ -258,7 +258,7 @@ ScrollPage {
                     label: qsTr("Name")
                 }
                 Repeater {
-                    model: panel.dialog.authorRoleOptions
+                    model: SongText.authorRoles
                     delegate: RowLayout {
                         id: roleHead
                         required property int index
@@ -270,7 +270,7 @@ ScrollPage {
                         // rows' inset.
                         TableColumnHead {
                             Layout.preferredWidth: panel.roleW
-                                                   + (roleHead.index === panel.dialog.authorRoleOptions.length - 1 ? 6 : 0)
+                                                   + (roleHead.index === SongText.authorRoles.length - 1 ? 6 : 0)
                             label: roleHead.modelData.label
                             centered: true
                         }
@@ -315,7 +315,7 @@ ScrollPage {
                     }
                     // A check box for each credit, the whole cell its target.
                     Repeater {
-                        model: panel.dialog.authorRoleOptions
+                        model: SongText.authorRoles
                         delegate: RowLayout {
                             id: roleCell
                             required property var modelData

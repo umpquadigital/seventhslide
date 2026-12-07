@@ -43,6 +43,11 @@ RULES = [
          # Read through JavaScript's Date: parsed, or checked by its parts.
          re.compile(r"\bfromLocale(?:Date|Time)?String\b|\bDate\.parse\b"
                     r"|\.get(?:FullYear|Month|Date|Hours|Minutes)\(")),
+    Rule("a song's arrangement ids and author roles",
+         "SongText.nextArrangementId, unpackThemeMap and authorRoles",
+         ("src/ui",),
+         # An id made of "a" and a number; a role's stored key.
+         re.compile(r'(["\'])a\1\s*\+|(["\'])(?:words|music|translation|arrangement)\2')),
 ]
 
 # (rule name, file): why it may write the pattern.
