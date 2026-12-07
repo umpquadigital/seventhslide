@@ -111,7 +111,8 @@ public:
     void copy_instead_of_linking_for_test() { link_copies_ = false; }
 
     // What an import is made of, on its way between the GUI thread and the
-    // worker (the .cpp's): public only so the .cpp's helpers can name them.
+    // worker (freeform_import_internal.hpp): public only so the helpers of
+    // the two .cpp files can name them.
     struct Need;
     struct Got;
     struct Extracted;

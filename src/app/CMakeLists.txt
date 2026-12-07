@@ -66,6 +66,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     export_bundle.cpp
     export_controller.cpp
     song_sheet_pdf.cpp
+    freeform_import_commit.cpp
     freeform_import_controller.cpp
     ytdlp_updater.cpp
     app_updater.cpp
