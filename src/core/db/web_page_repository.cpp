@@ -34,21 +34,6 @@ model::WebPage page_from_row(QSqlQuery& q)
 
 }  // namespace
 
-FolderTree WebPageRepository::folders() const
-{
-    return FolderTree(db_, "web_folders");
-}
-
-FolderedRows WebPageRepository::rows() const
-{
-    return FolderedRows(db_, "web_pages", "web_folders", "web page");
-}
-
-std::vector<std::int64_t> WebPageRepository::delete_folder_tree(std::int64_t id)
-{
-    return rows().delete_folder_tree(id);
-}
-
 std::int64_t WebPageRepository::create_item(model::WebPage& page)
 {
     page = model::normalized(std::move(page));
@@ -112,33 +97,6 @@ std::vector<model::WebPage> WebPageRepository::all_items()
         out.push_back(page_from_row(q));
     }
     return out;
-}
-
-std::unordered_map<std::int64_t, int> WebPageRepository::folder_item_counts()
-{
-    return rows().counts();
-}
-
-bool WebPageRepository::move_item(std::int64_t id, std::optional<std::int64_t> folder_id)
-{
-    return rows().move(id, folder_id);
-}
-
-int WebPageRepository::move_items(const std::vector<std::int64_t>& ids,
-                                  std::optional<std::int64_t> folder_id)
-{
-    return rows().move_all(ids, folder_id);
-}
-
-void WebPageRepository::reorder_items(std::optional<std::int64_t> folder_id,
-                                      const std::vector<std::int64_t>& ordered_ids)
-{
-    rows().reorder(folder_id, ordered_ids);
-}
-
-bool WebPageRepository::remove_item(std::int64_t id)
-{
-    return rows().remove(id);
 }
 
 }  // namespace seventhslide::db

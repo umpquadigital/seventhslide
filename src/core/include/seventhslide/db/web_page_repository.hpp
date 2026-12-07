@@ -15,17 +15,14 @@
 
 namespace seventhslide::db {
 
-class WebPageRepository {
+/// Web pages, filed in folders (``FolderedRepository``).
+class WebPageRepository : public FolderedRepository {
 public:
-    explicit WebPageRepository(Database& db) : db_(db) {}
+    explicit WebPageRepository(Database& db)
+        : FolderedRepository(db, "web_pages", "web_folders", "web page")
+    {
+    }
 
-    // --- folders ---
-    [[nodiscard]] FolderTree folders() const;
-    /// Deletes the folder, its folders and every page in them. Returns the
-    /// pages' ids.
-    std::vector<std::int64_t> delete_folder_tree(std::int64_t id);
-
-    // --- pages ---
     /// Stores ``page`` (normalized) at the end of its folder; sets its id.
     std::int64_t create_item(model::WebPage& page);
     /// Writes ``page``'s name, URL, size and zoom (normalized). Its folder and
@@ -38,23 +35,6 @@ public:
         std::optional<std::int64_t> folder_id);
     /// Every page, in no particular order.
     [[nodiscard]] std::vector<model::WebPage> all_items();
-    /// Page count of every folder that has any.
-    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts();
-    /// Into ``folder_id`` (nullopt = the root), at its end.
-    bool move_item(std::int64_t id, std::optional<std::int64_t> folder_id);
-    /// Every page of ``ids`` into ``folder_id``, at its end in that order, all
-    /// or none. Returns how many there were.
-    int move_items(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> folder_id);
-    /// The pages of ``folder_id`` in this order; only those that move are written.
-    void reorder_items(std::optional<std::int64_t> folder_id,
-                       const std::vector<std::int64_t>& ordered_ids);
-    bool remove_item(std::int64_t id);
-
-private:
-    /// How pages are filed: shared with Freeform items (``FolderedRows``).
-    [[nodiscard]] FolderedRows rows() const;
-
-    Database& db_;
 };
 
 }  // namespace seventhslide::db

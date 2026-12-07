@@ -31,17 +31,14 @@ struct FreeformBrowserRow {
 /// of one (freeform/own_media.hpp). Whatever else is in those folders is no one's.
 [[nodiscard]] std::set<std::string, std::less<>> own_media_named(Database& db);
 
-class FreeformRepository {
+/// Freeform items, filed in folders (``FolderedRepository``).
+class FreeformRepository : public FolderedRepository {
 public:
-    explicit FreeformRepository(Database& db) : db_(db) {}
+    explicit FreeformRepository(Database& db)
+        : FolderedRepository(db, "freeform_items", "freeform_folders", "freeform item")
+    {
+    }
 
-    // --- folders ---
-    /// The Freeform folders. Deleting one goes through ``delete_folder_tree``.
-    [[nodiscard]] FolderTree folders() const;
-    /// Deletes folder + descendants and items in the tree. Returns deleted item ids.
-    std::vector<std::int64_t> delete_folder_tree(std::int64_t id);
-
-    // --- items ---
     /// Stores ``item`` as a new item, under ``uid`` when one is given (the
     /// owner its files were put under) and a new one otherwise; ``item.uid``
     /// is never read, so an item read back and stored again is a new one.
@@ -58,25 +55,6 @@ public:
     /// Same rows as ``list_items_in_folder``, without the document column.
     [[nodiscard]] std::vector<FreeformBrowserRow> list_browser_rows(
         std::optional<std::int64_t> folder_id);
-    /// Item count of every folder, in one query. Root items (null folder) are
-    /// omitted; they are not a folder row.
-    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts();
-    /// Move an item into ``new_folder_id`` (nullopt = library root). Appends at end.
-    bool move_item(std::int64_t id, std::optional<std::int64_t> new_folder_id);
-    /// Every item of ``ids`` into ``new_folder_id``, at its end in that order,
-    /// all or none. Returns how many there were.
-    int move_items(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> new_folder_id);
-    /// Put the items in ``folder_id`` (nullopt = root) in that order, writing
-    /// only those that move (``list_order.hpp``).
-    void reorder_items(std::optional<std::int64_t> folder_id,
-                       const std::vector<std::int64_t>& ordered_item_ids);
-    bool remove_item(std::int64_t id);
-
-private:
-    /// How items are filed: shared with the web pages (``FolderedRows``).
-    [[nodiscard]] FolderedRows rows() const;
-
-    Database& db_;
 };
 
 }  // namespace seventhslide::db

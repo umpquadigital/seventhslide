@@ -15,6 +15,7 @@
 // Qt SQL seam.
 
 #include "seventhslide/db/database.hpp"
+#include "seventhslide/db/folder_tree.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -52,6 +53,45 @@ public:
 
 private:
     Database& db_;
+    std::string table_;
+    std::string folder_table_;
+    std::string noun_;
+};
+
+/// A repository whose rows are filed so: what its controllers call to file
+/// them. The repository adds how a row is made, read and written.
+class FolderedRepository {
+public:
+    /// The folders. Deleting one goes through ``delete_folder_tree``.
+    [[nodiscard]] FolderTree folders() const;
+    /// Folder ``id``, the folders under it and every row in them, all or
+    /// none. Returns the rows' ids.
+    std::vector<std::int64_t> delete_folder_tree(std::int64_t id);
+    /// Row count of every folder that has any; the root is not a folder.
+    [[nodiscard]] std::unordered_map<std::int64_t, int> folder_item_counts();
+    /// Row ``id`` into ``folder_id`` (nullopt = the root), at its end. False
+    /// when there is no such row.
+    bool move_item(std::int64_t id, std::optional<std::int64_t> folder_id);
+    /// Every row of ``ids`` into ``folder_id``, at its end in that order, all
+    /// or none. Returns how many there were.
+    int move_items(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> folder_id);
+    /// The rows of ``folder_id`` (nullopt = the root) in this order; only
+    /// those that move are written (``list_order.hpp``).
+    void reorder_items(std::optional<std::int64_t> folder_id,
+                       const std::vector<std::int64_t>& ordered_ids);
+    /// False when there is no such row.
+    bool remove_item(std::int64_t id);
+
+protected:
+    /// As ``FolderedRows``: names from the code.
+    FolderedRepository(Database& db, std::string_view table, std::string_view folder_table,
+                       std::string_view noun);
+
+    [[nodiscard]] FolderedRows rows() const;
+
+    Database& db_;
+
+private:
     std::string table_;
     std::string folder_table_;
     std::string noun_;
