@@ -32,6 +32,9 @@ struct Range {
     [[nodiscard]] bool operator==(const Range&) const noexcept = default;
 };
 
+/// A share of something (an opacity, a gradient's centre, a transparency).
+inline constexpr Range k_share_range{0.0, 1.0};
+
 /// ``{"min": …, "max": …}``, as a view reads a range.
 inline void to_json(nlohmann::json& j, const Range& range)
 {

@@ -1008,14 +1008,19 @@ The editor is built in layers. From the document up:
     edited the same way, with no elements.
 - Each property is one row of one table (`freeform/object_properties.cpp`,
   which the theme's table builds on). A row has a name, a writer that refuses
-  values it cannot take, and a value read back as it paints. For a number
-  limited to a range, the row also has that range (`canvas::Range`). The
-  writer clamps to it, and the editors' fields take their limits from it.
+  values it cannot take, and a reader that gives the value back as it paints;
+  the values the editors read are built from the rows. For a number limited
+  to a range, the row also has that range (`canvas::Range`). The writer
+  clamps to it, and the editors' fields take their limits from it. A row of
+  a common kind (a flag, a colour, a size, a number in a range, an enum's
+  name) is made by that kind's maker from the path to its field; a lambda
+  writes only a row that does more.
   - One test writes back every value it reads, by name, and expects no
     change. Any value that can be read must therefore be writable.
   - Another test writes past each range's ends and expects the ends back.
   - A stored object (a document's or a theme's, perhaps from another
-    computer) is read within the same ranges. A length (a font size, a blur,
+    computer) is read within the same ranges, the ones canvas states
+    (`canvas::k_share_range`, `k_crop_range` and the like). A length (a font size, a blur,
     a margin) is the exception: it is scaled with its canvas when an output
     changes size, so it is read within `canvas::k_max_reach`, ten times the
     largest canvas, as places and sizes are. A test reads a stored object

@@ -49,10 +49,12 @@ struct Property {
     std::string_view message = {};
 };
 
-// The spans the writers below clamp to, by what they hold.
-constexpr Range k_size_range{0.0, k_max_stroke_width};
-constexpr Range k_crop_range{0.0, canvas::k_max_crop};
-constexpr Range k_share_range{0.0, 1.0};
+// The spans the writers below clamp to, by what they hold; a stored object
+// is read within canvas's own (canvas::k_share_range and the like).
+using canvas::k_crop_range;
+using canvas::k_indicator_gap_range;
+using canvas::k_share_range;
+constexpr Range k_size_range = canvas::k_line_width_range;
 constexpr Range k_font_size_range{8, k_max_font_size};
 constexpr Range k_line_height_range{layout::k_min_line_height, layout::k_max_line_height};
 constexpr Range k_line_gap_range{0, layout::k_max_line_gap};
@@ -67,7 +69,6 @@ constexpr Range k_inner_range{geom::k_inner_min, geom::k_inner_max};
 /// (geom::head_max), which object_property_ranges gives for one.
 constexpr Range k_head_range{geom::k_head_min, 1.0};
 constexpr Range k_thickness_range{geom::k_thickness_min, geom::k_thickness_max};
-constexpr Range k_indicator_gap_range{canvas::k_min_indicator_gap, canvas::k_max_indicator_gap};
 constexpr Range k_chord_size_range{layout::k_min_chord_size_pct, layout::k_max_chord_size_pct};
 constexpr Range k_chord_gap_range{0, layout::k_max_chord_gap_pct};
 

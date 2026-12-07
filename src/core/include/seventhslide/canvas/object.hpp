@@ -15,6 +15,7 @@
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/parts.hpp"
+#include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/geom/shape_path.hpp"
 #include "seventhslide/model/transition.hpp"
@@ -55,6 +56,8 @@ enum class IndicatorFallback {
 inline constexpr double k_default_indicator_gap = 1.0;
 inline constexpr double k_min_indicator_gap = 0.1;
 inline constexpr double k_max_indicator_gap = 4.0;
+/// What an indicator's gap is held to, stored and edited.
+inline constexpr Range k_indicator_gap_range{k_min_indicator_gap, k_max_indicator_gap};
 
 /// ``gap`` in the range an indicator takes; not-a-number reads as the default.
 [[nodiscard]] double clamp_indicator_gap(double gap) noexcept;
