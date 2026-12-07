@@ -263,6 +263,9 @@ class FolderStore final : public SyncStore {
 public:
     explicit FolderStore(std::filesystem::path root) : root_(std::move(root)) {}
 
+    /// The folder it keeps.
+    [[nodiscard]] const std::filesystem::path& root() const noexcept { return root_; }
+
     [[nodiscard]] std::vector<std::string> machines(Numbered kind) override;
     [[nodiscard]] std::vector<std::int64_t> sequences(Numbered kind,
                                                        std::string_view machine) override;

@@ -42,6 +42,7 @@
 #include <seventhslide/sync/sync_engine.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
+#include "fault_store.hpp"
 #include "random_edits.hpp"
 #include "sync_order.hpp"
 #include "sync_test_helpers.hpp"
@@ -90,6 +91,10 @@ using seventhslide::sync::Role;
 using seventhslide::sync::SnapshotName;
 using seventhslide::sync::SyncEngine;
 using seventhslide::sync::SyncStore;
+using seventhslide::test::Fault;
+using seventhslide::test::FaultPlan;
+using seventhslide::test::FaultStore;
+using seventhslide::test::StoreOp;
 using seventhslide::test::missing_media;
 
 namespace {
@@ -177,130 +182,31 @@ std::string written(const Identity& who, seventhslide::sync::ChangeFile file)
     return sealed(who, seventhslide::sync::change_file_to_json(file));
 }
 
-/// A computer's store, with what a test needs to go wrong: a write that fails
-/// before or after the file is in.
-class TestStore final : public SyncStore {
-public:
-    explicit TestStore(std::filesystem::path root) : folder_(std::move(root)) {}
+/// The number a store's path ends in (``changes/church/3``: 3).
+std::int64_t number_in(const std::string& path)
+{
+    return std::stoll(path.substr(path.rfind('/') + 1));
+}
 
-    bool fail_before_write = false;
-    bool fail_after_write = false;
-    /// Run as each change file is written, before it is in.
-    std::function<void(std::int64_t sequence)> on_write;
-    /// Run as each numbered file is read, before it is.
-    std::function<void(Numbered kind, std::string_view machine, std::int64_t sequence)> on_read;
-    /// Run as each snapshot part is read, on its bytes as read.
-    std::function<void(std::string_view sha256, std::string& bytes)> on_read_part;
-    /// How many more parts may be written before a write fails; none fails
-    /// while negative.
-    int parts_until_full = -1;
-    /// A snapshot's index that will not go.
-    bool keep_snapshots = false;
-    /// Run as each part is let go of, before it goes.
-    std::function<void(std::string_view sha256)> on_remove_part;
+/// The name a store's path of a part ends in (``snapshot_parts/<sha256>``).
+std::string part_in(const std::string& path)
+{
+    return path.substr(path.rfind('/') + 1);
+}
 
-    std::vector<std::string> machines(Numbered kind) override { return folder_.machines(kind); }
-    std::vector<std::int64_t> sequences(Numbered kind, std::string_view machine) override
-    {
-        return folder_.sequences(kind, machine);
-    }
-    std::string read(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        if (on_read) {
-            on_read(kind, machine, sequence);
-        }
-        return folder_.read(kind, machine, sequence);
-    }
-    void write(Numbered kind, std::string_view machine, std::int64_t sequence,
-               std::string_view contents) override
-    {
-        if (fail_before_write) {
-            throw std::runtime_error("the disk is full");
-        }
-        if (on_write && kind == Numbered::Changes) {
-            on_write(sequence);
-        }
-        folder_.write(kind, machine, sequence, contents);
-        if (fail_after_write) {
-            throw std::runtime_error("the disk is full");
-        }
-    }
-    void set_aside(Numbered kind, std::string_view machine, std::int64_t sequence) override
-    {
-        folder_.set_aside(kind, machine, sequence);
-    }
-    void set_aside_snapshot(const SnapshotName& name) override { folder_.set_aside_snapshot(name); }
-    void drop_changes_through(std::string_view machine, std::int64_t sequence) override
-    {
-        folder_.drop_changes_through(machine, sequence);
-    }
-    std::int64_t dropped_through(std::string_view machine) override
-    {
-        return folder_.dropped_through(machine);
-    }
-    std::vector<SnapshotName> snapshots() override { return folder_.snapshots(); }
-    std::string read_snapshot(const SnapshotName& name) override
-    {
-        ++snapshot_reads;
-        return folder_.read_snapshot(name);
-    }
-    /// How many snapshots' indexes were read.
-    int snapshot_reads = 0;
-    void write_snapshot(const SnapshotName& name, std::string_view contents) override
-    {
-        folder_.write_snapshot(name, contents);
-    }
-    bool remove_snapshot(const SnapshotName& name) override
-    {
-        return !keep_snapshots && folder_.remove_snapshot(name);
-    }
-    std::vector<seventhslide::sync::PartFile> parts() override { return folder_.parts(); }
-    bool keep_part(std::string_view sha256) override { return folder_.keep_part(sha256); }
-    std::string read_part(std::string_view sha256) override
-    {
-        auto bytes = folder_.read_part(sha256);
-        if (on_read_part) {
-            on_read_part(sha256, bytes);
-        }
-        return bytes;
-    }
-    void write_part(std::string_view sha256, std::string_view contents) override
-    {
-        if (parts_until_full == 0) {
-            throw std::runtime_error("the disk is full");
-        }
-        folder_.write_part(sha256, contents);
-        if (parts_until_full > 0) {
-            --parts_until_full;
-        }
-    }
-    bool remove_part(std::string_view sha256, std::filesystem::file_time_type touched_before) override
-    {
-        if (on_remove_part) {
-            on_remove_part(sha256);
-        }
-        return folder_.remove_part(sha256, touched_before);
-    }
-    void set_aside_part(std::string_view sha256) override { folder_.set_aside_part(sha256); }
-    std::vector<std::string> admin_keys() override { return folder_.admin_keys(); }
-    std::string read_admin_key(std::string_view fingerprint) override
-    {
-        return folder_.read_admin_key(fingerprint);
-    }
-    void write_admin_key(std::string_view fingerprint, std::string_view contents) override
-    {
-        folder_.write_admin_key(fingerprint, contents);
-    }
+/// Where ``store`` keeps ``machine``'s change file ``n`` on the disk.
+std::filesystem::path change_file_at(const FaultStore& store, const std::string& machine, std::int64_t n)
+{
+    return store.root() / "changes" / machine / seventhslide::test::numbered_file_name(n);
+}
 
-private:
-    FolderStore folder_;
-};
-
-/// A computer with a library and the sync engine on it.
+/// A computer with a library and the sync engine on it. Its store fails as
+/// ``faults`` says; with no rule, it is its folder's.
 struct Computer {
     seventhslide::test::TempDir root;
     std::filesystem::path media{root.path / "media"};
-    TestStore store{root.path / "sync"};
+    std::shared_ptr<FaultPlan> faults{std::make_shared<FaultPlan>()};
+    FaultStore store{root.path / "sync", faults};
     Identity me;
     std::string machine{me.machine};
     Database db;
@@ -317,7 +223,7 @@ struct Computer {
     Computer& operator=(const Computer&) = delete;
     Computer(Computer&&) = delete;
     Computer& operator=(Computer&&) = delete;
-    ~Computer() = default;
+    ~Computer() { faults->clear(); }
 
     std::string text(const std::string& sql)
     {
@@ -981,19 +887,20 @@ TEST_CASE("Nothing is lost when a change file cannot be sent", "[sync]")
     Shared s;
     s.church.db.exec("UPDATE songs SET key = 'D' WHERE id = 1");
 
+    const auto unwritten = change_file_at(s.church.store, "church", 2);
     SECTION("before the file is written")
     {
-        s.church.store.fail_before_write = true;
-        CHECK_THROWS_AS(s.sync(s.church), std::runtime_error);
+        auto full = s.church.faults->scoped({.ops = {StoreOp::Write}, .fault = Fault::WriteFails});
+        CHECK_THROWS_WITH(s.sync(s.church), "A sync change file could not be written: " + unwritten.string());
         CHECK_FALSE(seventhslide::db::marked_records(s.church.db).empty());
-        s.church.store.fail_before_write = false;
+        full.end();
         CHECK(s.sync(s.church).changes_sent == 1);
     }
     SECTION("after the file is written, before this computer knows")
     {
-        s.church.store.fail_after_write = true;
-        CHECK_THROWS_AS(s.sync(s.church), std::runtime_error);
-        s.church.store.fail_after_write = false;
+        auto full = s.church.faults->scoped({.ops = {StoreOp::Write}, .fault = Fault::LandedThenFails});
+        CHECK_THROWS_WITH(s.sync(s.church), "A sync change file could not be written: " + unwritten.string());
+        full.end();
         // Sent again in a file of its own; the first is not replaced.
         CHECK(s.sync(s.church).changes_sent == 1);
         CHECK(s.church.store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1, 2, 3});
@@ -1018,7 +925,7 @@ TEST_CASE("An edit in the window never waits while a library is sent, and none i
             "'[V1]\n' || substr(replace(hex(randomblob(1000)), '0', ' '), 1, 2000) FROM n");
     auto window = Database::open_file(file);
     window.exec("PRAGMA busy_timeout = 0");
-    TestStore store(dir.path / "sync");
+    FaultStore store(dir.path / "sync");
     const auto me = identity("church", "Church PC");
     SyncEngine engine(db, store, dir.path / "media", me);
     engine.share_everything();
@@ -1027,12 +934,16 @@ TEST_CASE("An edit in the window never waits while a library is sent, and none i
     // Those that file holds were read already: they stay marked, as they are
     // now; those the next files hold go as they are now.
     std::vector<std::int64_t> edited_at;
-    store.on_write = [&](std::int64_t sequence) {
-        window.exec("UPDATE songs SET key = 'K" + std::to_string(sequence) + "'");
-        edited_at.push_back(sequence);
-    };
+    const int writing = store.plan().add({.ops = {StoreOp::Write},
+                                          .under = "changes/",
+                                          .before = [&](StoreOp, const std::string& path) {
+                                              const auto sequence = number_in(path);
+                                              window.exec("UPDATE songs SET key = 'K" + std::to_string(sequence)
+                                                          + "'");
+                                              edited_at.push_back(sequence);
+                                          }});
     const auto first = engine.sync();
-    store.on_write = nullptr;
+    store.plan().remove(writing);
     const auto files = store.sequences(Numbered::Changes, "church");
     REQUIRE(files.size() >= 2);
     CHECK(edited_at == files);
@@ -1045,7 +956,7 @@ TEST_CASE("An edit in the window never waits while a library is sent, and none i
 
     // Another computer taking every file has the library as it is here.
     auto laptop_db = new_library();
-    TestStore laptop_store(dir.path / "laptop" / "sync");
+    FaultStore laptop_store(dir.path / "laptop" / "sync");
     for (const auto n : store.sequences(Numbered::Changes, "church")) {
         laptop_store.write(Numbered::Changes, "church", n, store.read(Numbered::Changes, "church", n));
     }
@@ -1171,7 +1082,7 @@ TEST_CASE("A large send never makes the window's saves wait", "[sync]")
     // lock is held.
     seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir root;
-    TestStore store{root.path / "sync"};
+    FaultStore store{root.path / "sync"};
     const auto me = identity("church", "Church PC");
     const auto file = root.path / "seventhslide.db";
     Database db = Database::open_file(file);
@@ -1191,17 +1102,19 @@ TEST_CASE("A large send never makes the window's saves wait", "[sync]")
     int saved = 0;
     // Song 0 changes as each file is written, the last time after every
     // file has read it, whichever file that was (keys are random).
-    store.on_write = [&](std::int64_t) {
-        ++saved;
-        window.exec("UPDATE songs SET copyright = 'Saved " + std::to_string(saved)
-                    + "' WHERE title = 'Song 0'");
-    };
+    const int writing = store.plan().add({.ops = {StoreOp::Write},
+                                          .under = "changes/",
+                                          .before = [&](StoreOp, const std::string&) {
+                                              ++saved;
+                                              window.exec("UPDATE songs SET copyright = 'Saved "
+                                                          + std::to_string(saved) + "' WHERE title = 'Song 0'");
+                                          }});
     const auto first = engine.sync();
     CHECK(saved >= 2);
     CHECK(first.changes_sent >= 12);
 
     // Song 0, saved after its file read it, goes in the next send.
-    store.on_write = nullptr;
+    store.plan().remove(writing);
     CHECK(engine.sync().changes_sent == 1);
     CHECK(engine.sync().changes_sent == 0);
 }
@@ -1363,14 +1276,15 @@ TEST_CASE("What the window writes between two files a sync applies is read for t
     const auto second = s.church.store.sequences(Numbered::Changes, "church").back();
     auto window = Database::open_file(s.laptop.db.path());
     bool deleted = false;
-    s.laptop.store.on_read = [&](Numbered kind, std::string_view machine, std::int64_t sequence) {
-        if (kind == Numbered::Changes && machine == "church" && sequence == second
-            && !std::exchange(deleted, true)) {
-            window.exec("DELETE FROM songs WHERE title = 'Be Still'");
-        }
-    };
+    const int reading = s.laptop.faults->add({.ops = {StoreOp::Read},
+                                              .under = "changes/church/",
+                                              .before = [&](StoreOp, const std::string& path) {
+                                                  if (number_in(path) == second && !std::exchange(deleted, true)) {
+                                                      window.exec("DELETE FROM songs WHERE title = 'Be Still'");
+                                                  }
+                                              }});
     const auto result = s.sync(s.laptop);
-    s.laptop.store.on_read = nullptr;
+    s.laptop.faults->remove(reading);
     REQUIRE(deleted);
     CHECK(result.files_applied == 2);
     CHECK(result.held.empty());
@@ -3105,22 +3019,24 @@ TEST_CASE("An edit in the window while catching up is worked out is kept, and th
     }
     std::size_t reads = 0;
     bool locked = false;
-    s.laptop.store.on_read_part = [&](std::string_view, std::string&) {
-        const auto plan = reads / parts;
-        if (reads++ % parts != parts / 2 || plan > edits) {
-            return;
-        }
-        if (plan < k_plans_unlocked) {
-            locked = locked || !lock_free();
-        }
-        if (plan < edits) {
-            const auto next = "Amazing Grace (" + std::to_string(plan + 1) + ")";
-            window.exec("UPDATE songs SET title = '" + next + "' WHERE title = '" + title + "'");
-            title = next;
-        }
-    };
+    const int reading = s.laptop.faults->add({.ops = {StoreOp::ReadPart}, .before = [&](StoreOp, const std::string&) {
+                                                  const auto plan = reads / parts;
+                                                  if (reads++ % parts != parts / 2 || plan > edits) {
+                                                      return;
+                                                  }
+                                                  if (plan < k_plans_unlocked) {
+                                                      locked = locked || !lock_free();
+                                                  }
+                                                  if (plan < edits) {
+                                                      const auto next =
+                                                          "Amazing Grace (" + std::to_string(plan + 1) + ")";
+                                                      window.exec("UPDATE songs SET title = '" + next
+                                                                  + "' WHERE title = '" + title + "'");
+                                                      title = next;
+                                                  }
+                                              }});
     CHECK(s.sync(s.laptop).caught_up);
-    s.laptop.store.on_read_part = nullptr;
+    s.laptop.faults->remove(reading);
     // Worked out again, from a new read each time, once it found an edit;
     // after three, once more under the lock.
     CHECK(reads >= (edits + 1) * parts);
@@ -3140,21 +3056,21 @@ TEST_CASE("A part changed, or not read, after catching up is worked out stops it
     const auto before = everything(s.laptop);
     const bool unread = GENERATE(false, true);
     CAPTURE(unread);
-    std::map<std::string, int> reads;
-    s.laptop.store.on_read_part = [&](std::string_view sha256, std::string& bytes) {
-        if (++reads[std::string(sha256)] == 2) {
-            if (unread) {
-                throw std::runtime_error("the file is in use");  // as a virus scanner may hold one
-            }
-            bytes += " ";  // damaged since it was read to plan
-        }
-    };
+    // The second read of each part: one a virus scanner holds, or one with a
+    // byte changed since it was read to plan, its length kept, so only its
+    // hash tells.
+    const int second_read = s.laptop.faults->add({.ops = {StoreOp::ReadPart},
+                                                  .skip = 1,
+                                                  .times = 1,
+                                                  .each_path = true,
+                                                  .fault = unread ? Fault::Unreadable : Fault::MisRead});
     const auto stopped = s.laptop.engine.sync(true, s.heard_by(s.laptop));
+    CHECK(s.laptop.faults->fired(second_read) > 0);
     CHECK_FALSE(stopped.caught_up);
     CHECK(stopped.not_applied.empty());
     CHECK(everything(s.laptop) == before);
     // Read whole again, it catches up.
-    s.laptop.store.on_read_part = nullptr;
+    s.laptop.faults->remove(second_read);
     CHECK(s.sync(s.laptop).caught_up);
     s.settle();
     seventhslide::test::check_same_records(s.laptop.db, s.church.db);
@@ -3229,14 +3145,14 @@ TEST_CASE("A record deleted here and changed there is kept, changed, after catch
     {
         away_while(s, [&] { s.church.db.exec("UPDATE songs SET key = 'C' WHERE title = 'It Is Well'"); }, 64);
         window = Database::open_file(s.laptop.db.path());
-        s.laptop.store.on_read_part = [&](std::string_view, std::string&) {
-            if (!std::exchange(deleted, true)) {
-                delete_here(*window);
-            }
-        };
+        (void)s.laptop.faults->add({.ops = {StoreOp::ReadPart}, .before = [&](StoreOp, const std::string&) {
+                                        if (!std::exchange(deleted, true)) {
+                                            delete_here(*window);
+                                        }
+                                    }});
     }
     CHECK(s.sync(s.laptop).caught_up);
-    s.laptop.store.on_read_part = nullptr;
+    s.laptop.faults->clear();
     s.settle();
     for (auto* c : {&s.church, &s.laptop}) {
         CHECK(c->text("SELECT key FROM songs WHERE title = 'It Is Well'") == "C");
@@ -3293,28 +3209,24 @@ TEST_CASE("A join that fails partway leaves the library empty", "[sync][parts]")
     const auto name = office.store.snapshots().back();
     const auto parts = seventhslide::test::read_index(office.store, name).parts.size();
     REQUIRE(parts >= 10);
-    std::size_t reads = 0;
     // Each part is read once, and written: this is partway through writing.
-    const auto partway = parts / 2;
+    const auto partway = static_cast<int>(parts / 2);
     bool set_aside = true;
     using Catch::Matchers::ContainsSubstring;
     SECTION("a part that cannot be read")
     {
-        office.store.on_read_part = [&](std::string_view, std::string&) {
-            if (reads++ == partway) {
-                throw std::runtime_error("the disk failed");
-            }
-        };
+        const int failing = office.faults->add(
+            {.ops = {StoreOp::ReadPart}, .skip = partway, .times = 1, .fault = Fault::Unreadable});
         CHECK_THROWS_WITH(office.engine.join(s.library), ContainsSubstring("damaged, and set aside"));
+        CHECK(office.faults->fired(failing) == 1);
     }
     SECTION("a part damaged")
     {
-        office.store.on_read_part = [&](std::string_view, std::string& bytes) {
-            if (reads++ == partway) {
-                bytes += " ";
-            }
-        };
+        // A byte changed, its length kept: only its hash tells.
+        const int failing = office.faults->add(
+            {.ops = {StoreOp::ReadPart}, .skip = partway, .times = 1, .fault = Fault::MisRead});
         CHECK_THROWS_WITH(office.engine.join(s.library), ContainsSubstring("damaged, and set aside"));
+        CHECK(office.faults->fired(failing) == 1);
     }
     SECTION("a record in a later part this library cannot take")
     {
@@ -3328,7 +3240,7 @@ TEST_CASE("A join that fails partway leaves the library empty", "[sync][parts]")
         CHECK_THROWS_WITH(office.engine.join(s.library), Catch::Matchers::ContainsSubstring("no_such_field"));
         set_aside = false;
     }
-    office.store.on_read_part = nullptr;
+    office.faults->clear();
     CHECK(seventhslide::db::library_uid(office.db) == library);
     for (const auto table : seventhslide::db::record_tables_in_order()) {
         if (table != "library_meta") {
@@ -3380,17 +3292,16 @@ TEST_CASE("A join that finds a part of the newest snapshot damaged takes the nex
     }
     REQUIRE(own.size() >= 2);
     const auto damaged = newer.parts[own.back()].sha256;
-    std::size_t reads = 0;
-    office.store.on_read_part = [&](std::string_view sha256, std::string& bytes) {
-        ++reads;
-        if (sha256 == damaged) {
-            bytes += " ";
-        }
-    };
+    const auto read_before = office.faults->calls(StoreOp::ReadPart);
+    // A byte of it changed as it is read, its length kept: only its hash
+    // tells.
+    const int misread = office.faults->add(
+        {.ops = {StoreOp::ReadPart}, .under = "snapshot_parts/" + damaged, .fault = Fault::MisRead});
     office.engine.join(s.library);
-    office.store.on_read_part = nullptr;
+    office.faults->remove(misread);
     // The newer's parts up to the damaged one, then the older's, each once.
-    CHECK(reads == own.back() + 1 + older.parts.size());
+    CHECK(static_cast<std::size_t>(office.faults->calls(StoreOp::ReadPart) - read_before)
+          == own.back() + 1 + older.parts.size());
     CHECK(office.store.snapshots() == std::vector<SnapshotName>{names[0]});
     // As one joining from the older alone: what the newer wrote is undone.
     // Each notes its own files, of which it has none yet, and that it sends
@@ -3442,9 +3353,10 @@ TEST_CASE("A computer back after more than 90 days, with little changed, reads a
         }
     }
     std::map<std::string, int> reads;
-    s.laptop.store.on_read_part = [&](std::string_view sha256, std::string&) { ++reads[std::string(sha256)]; };
+    const int reading = s.laptop.faults->add(
+        {.ops = {StoreOp::ReadPart}, .before = [&](StoreOp, const std::string& path) { ++reads[part_in(path)]; }});
     CHECK(s.sync(s.laptop).caught_up);
-    s.laptop.store.on_read_part = nullptr;
+    s.laptop.faults->remove(reading);
     // Every part read to work it out; only those holding what changed read
     // again, to write it.
     CHECK(reads.size() == parts);
@@ -3665,12 +3577,16 @@ TEST_CASE("A part a snapshot arriving wants as it is let go of stays", "[sync][h
                                                    counter_of(s.church), {{"laptop", {applied_by(s.laptop), now}}}, now);
     REQUIRE(old.parts == std::vector<std::string>{stray});
     // Meanwhile the link, for an index arriving that names it, keeps it.
-    s.church.store.on_remove_part = [&](std::string_view sha256) { CHECK(s.church.store.keep_part(sha256)); };
+    const int keeping = s.church.faults->add(
+        {.ops = {StoreOp::RemovePart}, .before = [&](StoreOp, const std::string& path) {
+             CHECK(s.church.store.keep_part(part_in(path)));
+         }});
     seventhslide::sync::let_go(s.church.store, old);
+    CHECK(s.church.faults->fired(keeping) == 1);
     CHECK(s.church.store.read_part(stray) == stray_text);
 
     // Not wanted again, it goes.
-    s.church.store.on_remove_part = nullptr;
+    s.church.faults->remove(keeping);
     std::filesystem::last_write_time(part_file(s.church, stray),
                                      std::filesystem::file_time_type::clock::now() - std::chrono::days(30));
     seventhslide::sync::let_go(s.church.store, old);
@@ -3716,7 +3632,7 @@ TEST_CASE("The parts of a snapshot that will not go stay with it", "[sync][house
     std::ranges::sort(going);
     REQUIRE(going == two.only_first);
 
-    s.church.store.keep_snapshots = true;
+    auto kept = s.church.faults->scoped({.ops = {StoreOp::RemoveSnapshot}, .fault = Fault::WriteFails});
     seventhslide::sync::let_go(s.church.store, old);
     CHECK(s.church.store.snapshots() == std::vector<SnapshotName>{two.first, two.second});
     for (const auto& part : seventhslide::test::read_index(s.church.store, two.first).parts) {
@@ -3726,7 +3642,7 @@ TEST_CASE("The parts of a snapshot that will not go stay with it", "[sync][house
     REQUIRE_NOTHROW(seventhslide::test::read_snapshot(s.church.store, two.first));
 
     // Once it goes, they go.
-    s.church.store.keep_snapshots = false;
+    kept.end();
     seventhslide::sync::let_go(s.church.store, old);
     CHECK(s.church.store.snapshots() == std::vector<SnapshotName>{two.second});
     for (const auto& part : two.only_first) {
@@ -4394,7 +4310,7 @@ TEST_CASE("A snapshot that cannot be written is said, and the sync it was due at
     s.church.engine.set_part_bytes(1024);
     s.church.engine.set_snapshot_after(3);
     // The disk fills partway through the snapshot's parts.
-    s.church.store.parts_until_full = 2;
+    auto full = s.church.faults->scoped({.ops = {StoreOp::WritePart}, .skip = 2, .fault = Fault::WriteFails});
     s.laptop.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
     s.sync(s.laptop);
     s.church.db.exec("UPDATE services SET name = 'Divine Service'");
@@ -4406,20 +4322,22 @@ TEST_CASE("A snapshot that cannot be written is said, and the sync it was due at
     CHECK_FALSE(result.changed.empty());
     CHECK(s.church.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "D");
     CHECK_FALSE(result.snapshot_written);
-    CHECK_THAT(result.snapshot_problem, Catch::Matchers::ContainsSubstring("the disk is full"));
+    CHECK_THAT(result.snapshot_problem,
+               Catch::Matchers::ContainsSubstring("A snapshot's part could not be written: "
+                                                  + (s.church.store.root() / "snapshot_parts").string()));
     CHECK(s.church.store.snapshots().empty());
     s.sync(s.laptop);
     CHECK(s.laptop.text("SELECT name FROM services") == "Divine Service");
 
     // Not tried again at every sync, though it would go now: once as many
     // files have come again.
-    s.church.store.parts_until_full = -1;
+    full.end();
     for (const auto* key : {"E", "F"}) {
         s.church.db.exec(std::string("UPDATE songs SET key = '") + key + "' WHERE id = 2");
         result = s.sync(s.church);
         CHECK(result.changes_sent == 1);
         CHECK_FALSE(result.snapshot_written);
-        CHECK_THAT(result.snapshot_problem, Catch::Matchers::ContainsSubstring("the disk is full"));
+        CHECK_THAT(result.snapshot_problem, Catch::Matchers::ContainsSubstring("A snapshot's part could not be written"));
     }
     s.church.db.exec("UPDATE songs SET key = 'G' WHERE id = 2");
     result = s.sync(s.church);
@@ -4723,9 +4641,9 @@ TEST_CASE("A laptop away past the time old files go, with changes of its own, is
     // Apart, each sync does nothing, and reads no snapshot again while what
     // it went by is the same.
     CHECK(off.engine.sync(true, s.heard_by(off)).apart);
-    const auto reads = off.store.snapshot_reads;
+    const auto reads = off.faults->calls(StoreOp::ReadSnapshot);
     CHECK(off.engine.sync(true, s.heard_by(off)).apart);
-    CHECK(off.store.snapshot_reads == reads);
+    CHECK(off.faults->calls(StoreOp::ReadSnapshot) == reads);
 
     // Changes made on the side apart and not sent go with what it sent: an
     // edit of a record the others have, and a record they never had.
@@ -5529,7 +5447,8 @@ TEST_CASE("A snapshot holding a version later than its counter is said, and stay
     // Said at each sync, worked out once: as written, it would fail the same
     // way again.
     int parts_read = 0;
-    s.laptop.store.on_read_part = [&](std::string_view, std::string&) { ++parts_read; };
+    const int reading = s.laptop.faults->add(
+        {.ops = {StoreOp::ReadPart}, .before = [&](StoreOp, const std::string&) { ++parts_read; }});
     for (int sync = 0; sync < 2; ++sync) {
         INFO(sync);
         const auto back = s.sync(s.laptop);
@@ -5548,7 +5467,7 @@ TEST_CASE("A snapshot holding a version later than its counter is said, and stay
             CHECK(parts_read == 0);
         }
     }
-    s.laptop.store.on_read_part = nullptr;
+    s.laptop.faults->remove(reading);
     // The engine made anew works it out again.
     SyncEngine anew(s.laptop.db, s.laptop.store, s.laptop.media, s.laptop.me);
     CHECK(anew.sync(true, s.heard_by(s.laptop)).not_applied.size() == 1);
@@ -6069,13 +5988,13 @@ TEST_CASE("What names a record deleted, changed here and not sent, is kept throu
     // In the window, once what was unsent has gone.
     auto window = Database::open_file(s.laptop.db.path());
     bool changed = false;
-    s.laptop.store.on_read_part = [&](std::string_view, std::string&) {
-        if (!std::exchange(changed, true)) {
-            named.change_namer(window);
-        }
-    };
+    const int reading = s.laptop.faults->add({.ops = {StoreOp::ReadPart}, .before = [&](StoreOp, const std::string&) {
+                                                  if (!std::exchange(changed, true)) {
+                                                      named.change_namer(window);
+                                                  }
+                                              }});
     REQUIRE(s.laptop.engine.sync(true, s.heard_by(s.laptop)).caught_up);
-    s.laptop.store.on_read_part = nullptr;
+    s.laptop.faults->remove(reading);
     REQUIRE(changed);
     s.link.all();
     s.settle();
@@ -6513,14 +6432,15 @@ TEST_CASE("A folder deleted while a send is under way goes in the next, after wh
     // deleted as the first is written.
     s.laptop.db.exec("UPDATE image_folders SET name = 'Old' WHERE uid = '" + k_first_uid + "'");
     add_lyrics(s.laptop, 5'000'000);
-    s.laptop.store.on_write = [&](std::int64_t sequence) {
-        if (sequence == 1) {
-            window.exec("UPDATE image_folders SET parent_id = NULL WHERE uid = '" + k_moved_uid + "'");
-            window.exec("DELETE FROM image_folders WHERE uid = '" + k_first_uid + "'");
-        }
-    };
+    const int writing = s.laptop.faults->add(
+        {.ops = {StoreOp::Write}, .under = "changes/", .before = [&](StoreOp, const std::string& path) {
+             if (number_in(path) == 1) {
+                 window.exec("UPDATE image_folders SET parent_id = NULL WHERE uid = '" + k_moved_uid + "'");
+                 window.exec("DELETE FROM image_folders WHERE uid = '" + k_first_uid + "'");
+             }
+         }});
     s.sync(s.laptop);
-    s.laptop.store.on_write = nullptr;
+    s.laptop.faults->remove(writing);
     CHECK(s.sync(s.laptop).changes_sent == 2);  // the move and the delete
     CHECK(s.sync(s.church).changes_sent == 0);
     s.sync(s.laptop);
@@ -6604,13 +6524,12 @@ TEST_CASE("A send cut short between the edits and the deletes goes on where it w
     move_out_and_delete(s.church, k_first_uid, "");
     const auto before = s.church.store.sequences(Numbered::Changes, "church").back();
     // The second of its two files, the deletes, cannot be written.
-    s.church.store.on_write = [&](std::int64_t sequence) {
-        if (sequence == before + 2) {
-            throw std::runtime_error("the disk is full");
-        }
-    };
-    CHECK_THROWS_WITH(s.church.engine.sync(), "the disk is full");
-    s.church.store.on_write = nullptr;
+    const int full = s.church.faults->add(
+        {.ops = {StoreOp::Write}, .under = "changes/church/", .skip = 1, .times = 1, .fault = Fault::WriteFails});
+    CHECK_THROWS_WITH(s.church.engine.sync(), "A sync change file could not be written: "
+                                                  + change_file_at(s.church.store, "church", before + 2).string());
+    REQUIRE(s.church.faults->fired(full) == 1);
+    s.church.faults->remove(full);
     s.link.all();
     CHECK(s.sync(s.laptop).changes_sent == 0);
     check_moved_whole(s.laptop, "", "none");
@@ -6668,14 +6587,15 @@ TEST_CASE("An output deleted while a send is under way goes in it, as the output
     outputs.front().name = "Sanctuary";
     config.save_outputs(outputs);
     add_lyrics(s.laptop, 5'000'000);
-    s.laptop.store.on_write = [&](std::int64_t sequence) {
-        if (sequence == 1) {
-            outputs.pop_back();
-            config.save_outputs(outputs);
-        }
-    };
+    const int writing = s.laptop.faults->add(
+        {.ops = {StoreOp::Write}, .under = "changes/", .before = [&](StoreOp, const std::string& path) {
+             if (number_in(path) == 1) {
+                 outputs.pop_back();
+                 config.save_outputs(outputs);
+             }
+         }});
     s.sync(s.laptop);
-    s.laptop.store.on_write = nullptr;
+    s.laptop.faults->remove(writing);
     s.sync(s.laptop);
     s.sync(s.church);
     CHECK(seventhslide::db::record_keys(s.church.db, "outputs") == std::vector<std::string>{"main"});
@@ -7707,14 +7627,13 @@ TEST_CASE("A record deleted on two computers is not brought back by what it belo
     changes.push_back(added);
     send_to_laptop(s, "annex", std::move(changes));
     auto window = Database::open_file(s.laptop.db.path());
-    s.laptop.store.on_read = [&](Numbered kind, std::string_view machine, std::int64_t) {
-        if (kind == Numbered::Changes && machine == "annex") {
-            (void)seventhslide::db::FreeformRepository(window).delete_folder_tree(
-                window.query_int64("SELECT id FROM freeform_folders WHERE name = 'Talks'", -1));
-        }
-    };
+    const int reading = s.laptop.faults->add(
+        {.ops = {StoreOp::Read}, .under = "changes/annex/", .before = [&](StoreOp, const std::string&) {
+             (void)seventhslide::db::FreeformRepository(window).delete_folder_tree(
+                 window.query_int64("SELECT id FROM freeform_folders WHERE name = 'Talks'", -1));
+         }});
     const auto result = s.laptop.engine.sync();
-    s.laptop.store.on_read = nullptr;
+    s.laptop.faults->remove(reading);
     CHECK(result.held.empty());
     CHECK(result.changes_sent == 0);
     CHECK(s.laptop.count("SELECT COUNT(*) FROM freeform_folders WHERE uid = '" + talks + "'") == 1);
@@ -7750,15 +7669,14 @@ TEST_CASE("A folder deleted on two computers, back alone, brings none of its ent
     }
     send_to_laptop(s, "annex", {gone, added});
     auto window = Database::open_file(s.laptop.db.path());
-    s.laptop.store.on_read = [&](Numbered kind, std::string_view machine, std::int64_t) {
-        if (kind == Numbered::Changes && machine == "annex") {
-            (void)seventhslide::db::MediaRepository(window).delete_folder_tree(
-                seventhslide::db::MediaKind::Image,
-                window.query_int64("SELECT id FROM image_folders WHERE name = 'Album'", -1));
-        }
-    };
+    const int reading = s.laptop.faults->add(
+        {.ops = {StoreOp::Read}, .under = "changes/annex/", .before = [&](StoreOp, const std::string&) {
+             (void)seventhslide::db::MediaRepository(window).delete_folder_tree(
+                 seventhslide::db::MediaKind::Image,
+                 window.query_int64("SELECT id FROM image_folders WHERE name = 'Album'", -1));
+         }});
     const auto result = s.laptop.engine.sync();
-    s.laptop.store.on_read = nullptr;
+    s.laptop.faults->remove(reading);
     CHECK(result.held.empty());
     CHECK(s.laptop.count("SELECT COUNT(*) FROM image_folders WHERE uid = '" + album + "'") == 1);
     CHECK(s.laptop.count("SELECT COUNT(*) FROM image_folder_items i JOIN image_folders f ON f.id = i.folder_id "
@@ -7938,17 +7856,19 @@ TEST_CASE("An album deleted in the window while catching up is worked out goes w
                seventhslide::sync::k_snapshot_part_bytes);
     auto window = Database::open_file(s.laptop.db.path());
     bool deleted = false;
-    s.laptop.store.on_read_part = [&](std::string_view, std::string&) {
-        if (!std::exchange(deleted, true)) {
-            REQUIRE(seventhslide::db::MediaRepository(window)
-                        .delete_folder_tree(seventhslide::db::MediaKind::Image,
-                                            window.query_int64("SELECT id FROM image_folders WHERE name = 'Album'", -1))
-                        .size()
-                    == 4);
-        }
-    };
+    const int reading = s.laptop.faults->add(
+        {.ops = {StoreOp::ReadPart}, .before = [&](StoreOp, const std::string&) {
+             if (!std::exchange(deleted, true)) {
+                 REQUIRE(seventhslide::db::MediaRepository(window)
+                             .delete_folder_tree(seventhslide::db::MediaKind::Image,
+                                                 window.query_int64("SELECT id FROM image_folders WHERE name = 'Album'",
+                                                                    -1))
+                             .size()
+                         == 4);
+             }
+         }});
     REQUIRE(s.laptop.engine.sync(true, s.heard_by(s.laptop)).caught_up);
-    s.laptop.store.on_read_part = nullptr;
+    s.laptop.faults->remove(reading);
     REQUIRE(deleted);
     s.link.all();
     sync_round(s);

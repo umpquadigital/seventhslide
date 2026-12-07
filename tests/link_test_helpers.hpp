@@ -2,7 +2,7 @@
 
 // Computers syncing a library over the link on this computer's loopback
 // address, for the link and server tests: each its library, store, engine
-// and link.
+// and link, the store failing as its plan says (fault_store.hpp).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,6 +17,7 @@
 #include <seventhslide/sync/sync_engine.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
+#include "fault_store.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -75,14 +76,18 @@ inline bool loopback_has(const QString& address)
 }
 
 /// A computer: its library, store, engine and link, listening on loopback.
+/// Its store fails as ``faults`` says, the engine's calls and the link's
+/// alike; with no rule, it is its folder's.
 struct Computer {
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir root;
     std::filesystem::path media{root.path / "media"};
     std::filesystem::path pieces{root.path / "pieces"};
+    std::shared_ptr<seventhslide::test::FaultPlan> faults{std::make_shared<seventhslide::test::FaultPlan>()};
     /// Shared with the link, which holds it while it works on it.
-    std::shared_ptr<FolderStore> shared_store{std::make_shared<FolderStore>(root.path / "sync")};
-    FolderStore& store{*shared_store};
+    std::shared_ptr<seventhslide::test::FaultStore> shared_store{std::make_shared<seventhslide::test::FaultStore>(
+        std::make_shared<FolderStore>(root.path / "sync"), faults)};
+    seventhslide::test::FaultStore& store{*shared_store};
     Identity me;
     Database db;
     SyncEngine engine;
@@ -109,6 +114,10 @@ struct Computer {
     }
     Computer(const Computer&) = delete;
     Computer& operator=(const Computer&) = delete;
+    Computer(Computer&&) = delete;
+    Computer& operator=(Computer&&) = delete;
+    /// A held call let go first: the link waits for its threads.
+    ~Computer() { faults->clear(); }
 
     /// Sync ``library`` over the link, which reads and writes its store
     /// through ``through`` when given.

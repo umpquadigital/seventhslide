@@ -19,6 +19,7 @@
 #include <seventhslide/sync/snapshot.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
+#include "fault_store.hpp"
 #include "store_file_helpers.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
@@ -268,7 +269,9 @@ TEST_CASE("Founding a library makes its first editor, its admin key and its reco
     }
 }
 
-using seventhslide::test::CountingStore;
+using seventhslide::test::Fault;
+using seventhslide::test::FaultStore;
+using seventhslide::test::StoreOp;
 
 TEST_CASE("The member list is read once, and again only for an entry that came", "[sync][members]")
 {
@@ -277,15 +280,16 @@ TEST_CASE("The member list is read once, and again only for an entry that came",
     seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir dir;
     FolderStore writer(dir.path / "sync");
-    CountingStore reader(dir.path / "sync");
+    FaultStore reader(dir.path / "sync");
+    const auto member_reads = [&] { return reader.plan().calls(StoreOp::Read, "members/"); };
     MemberLog log(writer, who("church"), k_library);
     const auto founded = log.found(k_passphrase, k_quick);
 
     CHECK(read_members(reader, k_library).founded());
-    CHECK(reader.member_reads == 1);
+    CHECK(member_reads() == 1);
     // Nothing new: no entry read again, nor its signature checked.
     CHECK(read_members(reader, k_library).founded());
-    CHECK(reader.member_reads == 1);
+    CHECK(member_reads() == 1);
 
     // A computer joins: its entry and the one saying the invite was made, alone, are read.
     MemberLog(writer, who("laptop"), k_library)
@@ -293,12 +297,12 @@ TEST_CASE("The member list is read once, and again only for an entry that came",
     const auto joined = read_members(reader, k_library);
     REQUIRE(joined.find("laptop") != nullptr);
     CHECK(joined.find("laptop")->role == Role::Editor);
-    CHECK(reader.member_reads == 3);
+    CHECK(member_reads() == 3);
 
     // One set aside is gone from the list, with nothing read.
     writer.set_aside(Numbered::Members, "laptop", 1);
     CHECK(read_members(reader, k_library).find("laptop") == nullptr);
-    CHECK(reader.member_reads == 3);
+    CHECK(member_reads() == 3);
 }
 
 // A gate asks on the window's thread; reading the files is refresh's alone,
@@ -307,54 +311,53 @@ TEST_CASE("Vouches reads the store only when refreshed, each file once", "[sync]
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir dir;
-    CountingStore store(dir.path / "sync");
+    FaultStore store(dir.path / "sync");
+    const auto change_reads = [&] { return store.plan().calls(StoreOp::Read, "changes/"); };
     seventhslide::sync::Vouches vouches(store);
     store.write(Numbered::Changes, "church", 1, "not a change file");
 
     CHECK(vouches.up_to("laptop", Members{}) == 0);
-    CHECK(store.change_reads == 0);
+    CHECK(change_reads() == 0);
     vouches.refresh();
-    CHECK(store.change_reads == 1);
+    CHECK(change_reads() == 1);
     vouches.refresh();
     CHECK(vouches.up_to("laptop", Members{}) == 0);
-    CHECK(store.change_reads == 1);
+    CHECK(change_reads() == 1);
 
     // One just stored is read alone, with no listing of the store; and not
     // again by the next refresh.
     store.write(Numbered::Changes, "church", 2, "not a change file either");
-    const int listed = store.listings;
+    const int listed = store.plan().calls(StoreOp::Machines);
     vouches.stored("church", 2);
-    CHECK(store.change_reads == 2);
-    CHECK(store.listings == listed);
+    CHECK(change_reads() == 2);
+    CHECK(store.plan().calls(StoreOp::Machines) == listed);
     vouches.refresh();
-    CHECK(store.change_reads == 2);
+    CHECK(change_reads() == 2);
 }
 
-#if !defined(_WIN32)
 // A file that could not be read is read again at the next refresh: it was
 // there all along, and may vouch for what a gate waits on.
 TEST_CASE("Vouches reads again a file it could not read", "[sync][members]")
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir dir;
-    CountingStore store(dir.path / "sync");
+    FaultStore store(dir.path / "sync");
+    const auto change_reads = [&] { return store.plan().calls(StoreOp::Read, "changes/"); };
     seventhslide::sync::Vouches vouches(store);
     store.write(Numbered::Changes, "church", 1, "not a change file");
     {
-        seventhslide::test::UnreadableFile unreadable(dir.path / "sync" / "changes" / "church" / "0000000001.json");
-        if (!unreadable.unreadable()) {
-            SKIP("Permissions do not stop this user from reading a file");
-        }
+        const auto unreadable = store.plan().scoped(
+            {.ops = {StoreOp::Read}, .under = "changes/church/1", .fault = Fault::Unreadable});
         vouches.refresh();
-        CHECK(store.change_reads == 1);
+        CHECK(change_reads() == 1);
+        CHECK(store.plan().fired(unreadable.ids().front()) == 1);
     }
     vouches.refresh();
-    CHECK(store.change_reads == 2);
+    CHECK(change_reads() == 2);
     // Read now: not again.
     vouches.refresh();
-    CHECK(store.change_reads == 2);
+    CHECK(change_reads() == 2);
 }
-#endif
 
 TEST_CASE("The admin key unlocks with the password alone", "[sync][members]")
 {

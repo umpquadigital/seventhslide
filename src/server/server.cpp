@@ -197,7 +197,7 @@ Server::Server(ServerOptions options, QObject* parent)
     node.discovery_options = options_.discovery_options;
     node.reach_options = options_.reach_options;
     node.syncs_at_once = options_.syncs_at_once;
-    node.box_params = options_.box_params;
+    node.library.box_params = options_.box_params;
     node.auto_send = options_.auto_send;
     node_ = std::make_unique<link::SyncNode>(
         sync::Identity{machines_->machine_id(), name, library::load_computer_key(options_.data)}, node);

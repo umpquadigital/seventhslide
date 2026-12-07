@@ -944,14 +944,9 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     // two threads.
     let_go(uid);
     not_held_.erase(uid);
-    LibrarySync::Options options;
-    options.box_params = options_.box_params;
-    options.watch_edits = options_.watch_edits;
-    options.join_wait_ms = options_.join_wait_ms;
-    options.clock = options_.join_clock;
+    auto options = options_.library;
     options.list_only = options_.signage;
     options.turns = turns_;
-    options.after_move = options_.after_move;
     auto me = identity();
     me.machine = std::move(machine);
     auto sync = std::make_unique<LibrarySync>(root, uid, std::move(me), [this] { return link_->busy(); }, options);

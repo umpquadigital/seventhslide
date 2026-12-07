@@ -1156,7 +1156,12 @@ Network. It never uses Qt Quick and never links `src/app`.
   (`LibrarySync::listReadable`), a connection asks for and takes back nothing
   of it (`Peer::undecided_`), and its problem is shown. A folder of one
   library that will not list holds up that library on a connection, not the
-  connection (`Peer::send_have`).
+  connection (`Peer::send_have`). Tests fail a store's calls through
+  `test::FaultStore` (tests/fault_store.hpp), as a disk or a synced folder
+  can, on every platform. Permissions are taken away (POSIX only, not as
+  root) only by `FolderStore`'s own tests, the fault store's comparison with
+  them, and three tests of the member list and the shared log kept as they
+  were.
 - No file sent between computers is larger than `sync::k_largest_store_file`
   (16 MiB). The largest record (`db::k_largest_record`) fits within that,
   along with what is sent with it.

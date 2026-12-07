@@ -57,7 +57,6 @@
 //
 // Seam: Qt Network, the link.
 
-#include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/library/machine_store.hpp"
 #include "seventhslide/link/auto_sender.hpp"
@@ -81,7 +80,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -196,18 +194,12 @@ public:
         Reach::Options reach_options;
         /// How many libraries sync at once.
         int syncs_at_once = 2;
-        /// Send what is edited in each library here (a window's); a
-        /// computer nobody edits on makes no changes of its own.
-        bool watch_edits = false;
-        /// How a new admin key is locked (tests lock quicker).
-        crypto::BoxParams box_params = crypto::k_box_params;
-        /// How long a library joining waits with none of its files coming
-        /// (``LibrarySync::Options::join_wait_ms``; tests wait less).
-        qint64 join_wait_ms = 60LL * 1000;
-        /// What that wait is counted by (``LibrarySync::Options::clock``).
-        std::function<std::chrono::steady_clock::time_point()> join_clock;
-        /// As ``LibrarySync::Options::after_move``: tests fail a refresh there.
-        std::function<void()> after_move;
+        /// How each library held here syncs: whether what is edited in it
+        /// is sent (a window's; a computer nobody edits on makes no changes
+        /// of its own), how a new admin key is locked, the join's wait, and
+        /// what tests change. ``list_only`` (from ``signage``) and ``turns``
+        /// are the node's own, whatever is given here.
+        LibrarySync::Options library;
         /// A signage machine's node: the member lists alone.
         bool signage = false;
         /// A signage machine's: where the editions it is sent are kept

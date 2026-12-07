@@ -274,6 +274,7 @@ a row in this table that lists its programs.
 | `[.remote_web]`  | `seventhslide_tests_remote_app`                                   | The library the browser tests run against   |
 | `[.fuzz]`        | `seventhslide_tests_sync`                                         | Many random edits on several computers      |
 | `[.order]`       | `seventhslide_tests_sync`                                         | The same change files in any order: one library everywhere |
+| `[.faults]`      | `seventhslide_tests_sync`                                         | Every store call failed once                |
 | `[.measure]`     | `seventhslide_tests_sync`                                         | The first sync of a large library           |
 | `[.pi]`          | `seventhslide_tests_sync`                                         | A server's workload with many libraries     |
 | `[.scanners]`    | `seventhslide_tests_sync`                                         | What a flood of connections costs the link  |

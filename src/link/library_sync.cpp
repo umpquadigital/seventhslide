@@ -77,13 +77,29 @@ constexpr int k_list_retry_first_ms = 2000;
 /// ...and twice as long each time after, up to this.
 constexpr int k_list_retry_most_ms = 60 * 1000;
 
+/// The library's files in ``folder``, read and written as ``options`` says
+/// (``Options::store``).
+std::shared_ptr<sync::SyncStore> store_for(const LibrarySync::Options& options,
+                                           std::shared_ptr<sync::FolderStore> folder, StoreRole role)
+{
+    if (!options.store) {
+        return folder;
+    }
+    auto store = options.store(std::move(folder), role);
+    if (!store) {
+        throw std::invalid_argument("A library's Options::store gave no store");
+    }
+    return store;
+}
+
 }  // namespace
 
 /// What lives on the library's thread, and is touched only there.
 struct LibrarySync::Work {
     Work(std::filesystem::path root_, std::string uid_, sync::Identity me_, Options options_)
         : root(std::move(root_)), uid(std::move(uid_)), me(std::move(me_)), options(options_),
-          store(library::sync_root(root))
+          folder(std::make_shared<sync::FolderStore>(library::sync_root(root))),
+          held(store_for(options, folder, StoreRole::Library))
     {
     }
 
@@ -91,7 +107,12 @@ struct LibrarySync::Work {
     std::string uid;
     sync::Identity me;
     Options options;
-    sync::FolderStore store;
+    /// The folder, for its own housekeeping: what a crash left, and old
+    /// formats.
+    std::shared_ptr<sync::FolderStore> folder;
+    /// Its files, as everything else here reads and writes them.
+    std::shared_ptr<sync::SyncStore> held;
+    sync::SyncStore& store{*held};
     /// Read only for a member whose files count by the member list alone no
     /// longer (``refuses``): rarely.
     sync::Vouches vouches{store};
@@ -154,7 +175,7 @@ struct LibrarySync::Work {
         db::SyncBookkeeping book(opened_db());
         sync::let_go(store, sync::old_files(store, members, me.machine, book.applied(), book.counter(), heard, now));
         // Snapshots of the format before parts, which nothing reads now.
-        if (store.remove_old_snapshots()) {
+        if (folder->remove_old_snapshots()) {
             qCInfo(lc_library_sync).noquote()
                 << "The old snapshots of library" << QString::fromStdString(uid) << "were removed";
         }
@@ -309,7 +330,7 @@ struct LibrarySync::Work {
     std::string open()
     {
         // What a crash left of a write here.
-        store.remove_old_temps();
+        folder->remove_old_temps();
         if (options.list_only) {
             return {};  // the member list alone: no library to open
         }
@@ -517,7 +538,7 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
                          std::function<bool()> link_busy, Options options, QObject* parent)
     : QObject(parent), root_(std::move(root)), uid_(std::move(uid)), machine_(me.machine),
       link_busy_(std::move(link_busy)), options_(options),
-      store_(std::make_shared<sync::FolderStore>(library::sync_root(root_))),
+      store_(store_for(options_, std::make_shared<sync::FolderStore>(library::sync_root(root_)), StoreRole::Link)),
       work_(std::make_unique<Work>(root_, uid_, std::move(me), options))
 {
     std::error_code ec;
