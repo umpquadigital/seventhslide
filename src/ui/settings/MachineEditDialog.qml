@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Window
 import SeventhSlide
 
 // Configure Signage, the Signage page's Edit window for a signage machine
@@ -13,20 +12,15 @@ import SeventhSlide
 // edited through the machine's (``signageMachines.destinationEditor``); and
 // Updates (MachineUpdatesPage), its SeventhSlide's. Each
 // change is kept as it is made; Close (or Escape, or a click outside) leaves.
-//
-// A focus scope that takes the keys while open, so Escape reaches it.
-FocusScope {
+ModalWindow {
     id: card
 
     required property SessionFacade session
     readonly property SignageMachinesController machines: card.session ? card.session.signageMachines : null
-    property bool open: false
     /// The machine it shows, by id.
     property string machineId: ""
     /// The page showing: "destinations" or "updates".
     property string page: "destinations"
-    /// Where the keys go back to on closing when what held them is gone.
-    property Item returnFocusTo: null
 
     /// The machine as ``SignageMachinesController.all`` lists it now; null
     /// once it is gone.
@@ -42,7 +36,6 @@ FocusScope {
         card.page = "destinations"
         shell.errorText = ""
         updates.resetHours()
-        card._restoreFocus = card.Window.activeFocusItem
         card.open = true
         card.forceActiveFocus()
         table.refreshRuntimes()
@@ -55,30 +48,8 @@ FocusScope {
             card.machines.destinationEditor.machine = ""
     }
 
-    /// Whatever held the keys before the window opened (in Settings), so
-    /// closing hands them back; ``returnFocusTo`` once it is gone.
-    property Item _restoreFocus: null
-    onOpenChanged: {
-        if (card.open)
-            return
-        const back = card._restoreFocus || card.returnFocusTo
-        card._restoreFocus = null
-        if (back)
-            back.forceActiveFocus()
-    }
-
-    visible: card.open
-    focus: card.open
     // Over Settings, which opens it from its Signage page.
     z: Style.sheetZ + 1
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
-
-    Keys.onEscapePressed: function (event) {
-        card.close()
-        event.accepted = true
-    }
 
     OutputDestinationsState {
         id: table
@@ -104,12 +75,6 @@ FocusScope {
         onReported: function (error) { shell.errorText = error }
     }
 
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: card.close()
-    }
-
     WindowShell {
         id: shell
         anchors.centerIn: parent
@@ -128,7 +93,7 @@ FocusScope {
             card.page = id
         }
         closeOnly: true
-        onCanceled: card.close()
+        onCanceled: card.cancel()
 
         ColumnLayout {
             anchors.fill: parent

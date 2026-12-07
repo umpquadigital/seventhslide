@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Window
 import SeventhSlide
 
 // The Sync page's Edit window for a row of the computers list
@@ -27,11 +26,10 @@ import SeventhSlide
 //
 // A focus scope that takes the keys while open, so Escape reaches it, and
 // Delete (or Backspace) takes the picked address away.
-FocusScope {
+ModalWindow {
     id: card
 
     required property SettingsSyncState syncState
-    property bool open: false
     /// The row being edited, as it was when the window opened; none before.
     property var row: ({ key: "", name: "", role: "viewer", holdsAdminKey: false, addresses: [], typedAddresses: [] })
     property bool canAdmin: false
@@ -39,9 +37,6 @@ FocusScope {
     property string role: "viewer"
     property bool holds: false
     property var typed: []
-    /// Where the keys go back to on closing when what held them is gone (a
-    /// row of the computers list, made again as sync changed it meanwhile).
-    property Item returnFocusTo: null
 
     /// The address row picked in the well, which the toolbar's trash takes away.
     property string selectedAddress: ""
@@ -81,14 +76,8 @@ FocusScope {
         card.typed = row.typedAddresses.slice()
         card.selectedAddress = ""
         page.contentY = 0
-        card._restoreFocus = card.Window.activeFocusItem
         card.open = true
         card.forceActiveFocus()
-    }
-
-    function close() {
-        discardConfirm.open = false
-        card.open = false
     }
 
     /// Whether closing now would lose anything Save would set. The admin key
@@ -97,27 +86,6 @@ FocusScope {
         return card.open && (card.role !== card.row.role
                              || (card.role === "viewer" && card.holds !== card.heldBefore)
                              || JSON.stringify(card.typed) !== JSON.stringify(card.row.typedAddresses))
-    }
-
-    /// Close as the operator asks for it (Cancel, Escape, a click outside):
-    /// unsaved changes are not lost unasked.
-    function requestCancel() {
-        if (card.hasChanges())
-            discardConfirm.open = true
-        else
-            card.close()
-    }
-
-    /// Whatever held the keys before the window opened (in Settings), so
-    /// closing hands them back; ``returnFocusTo`` once it is gone.
-    property Item _restoreFocus: null
-    onOpenChanged: {
-        if (card.open)
-            return
-        const back = card._restoreFocus || card.returnFocusTo
-        card._restoreFocus = null
-        if (back)
-            back.forceActiveFocus()
     }
 
     /// Save: what the window holds. The window closes first, so a password
@@ -147,30 +115,16 @@ FocusScope {
         card.selectedAddress = ""
     }
 
-    visible: card.open
-    focus: card.open
     // Over Settings, which opens it from its Sync page.
     z: Style.sheetZ + 1
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
+    discardName: "computerDiscardConfirm"
 
-    Keys.onEscapePressed: function (event) {
-        card.requestCancel()
-        event.accepted = true
-    }
     // Delete, or Backspace (a Mac's Delete key), takes the picked address away.
     Keys.onPressed: function (event) {
         if ((event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) && card.canRemoveSelected) {
             card.removeSelected()
             event.accepted = true
         }
-    }
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: card.requestCancel()
     }
 
     WindowShell {
@@ -182,7 +136,7 @@ FocusScope {
         title: card.invite ? qsTr("Edit Invite") : qsTr("Edit Computer")
         acceptLabel: qsTr("Save")
         note: card.invite || card.canAdmin ? "" : qsTr("Only a computer holding the admin key changes roles.")
-        onCanceled: card.requestCancel()
+        onCanceled: card.cancel()
         onAccepted: card.submit()
 
         ScrollPage {
@@ -417,13 +371,5 @@ FocusScope {
             color: Style.textWarning
             font.pixelSize: Style.fontSmall
         }
-    }
-
-    DiscardConfirm {
-        id: discardConfirm
-        objectName: "computerDiscardConfirm"
-        onOpenChanged: if (!discardConfirm.open && card.open) card.forceActiveFocus()
-        blurb: qsTr("Closing the window now loses what you have not saved.")
-        onAccepted: card.close()
     }
 }

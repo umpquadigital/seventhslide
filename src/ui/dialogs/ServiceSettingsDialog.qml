@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Window
 import SeventhSlide
 
 // A service's settings, in a WindowShell: its title, date, time and tags
@@ -9,18 +8,16 @@ import SeventhSlide
 // service saved as a package or as images (Export). The service toolbar opens
 // it on the open service, the Services window on the one picked there.
 // Nothing is kept until Save; an export runs when it is asked for.
-Item {
+ModalWindow {
     id: root
-    visible: open
     // Over the Services window, which opens it on the service picked there.
     z: Style.sheetZ + 1
-    focus: open
+    discardName: "serviceDiscardConfirm"
 
     required property SessionFacade session
     /// The library show: services open in it, and are themed for its outputs.
     readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
 
-    property bool open: false
     property string errorText: ""
     property string tab: "general" // general | themes | export
     property var serviceId: -1
@@ -81,21 +78,17 @@ Item {
             root.closed()
     }
 
-    /// Whether closing now would lose anything.
+    /// The theme picker over it, when it is up.
+    function dismissInner() {
+        if (!themePicker.open)
+            return false
+        themePicker.close()
+        return true
+    }
+
     function hasChanges() {
         return root.open && (general.hasChanges() || audio.hasChanges()
                              || JSON.stringify(root.themeMap) !== root.loadedThemeMap)
-    }
-
-    /// Close as the operator asks for it: unsaved changes are not lost unasked.
-    function requestCancel() {
-        if (themePicker.open)
-            themePicker.close()
-        audioDialog.close()
-        if (root.hasChanges())
-            discardConfirm.open = true
-        else
-            root.close()
     }
 
     /// Keep every change, in one step: a refusal keeps none of them.
@@ -142,21 +135,6 @@ Item {
         onNotesAsked: text => exportNotes.ask(text)
     }
 
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: {
-            if (themePicker.open)
-                themePicker.close()
-            else
-                root.requestCancel()
-        }
-    }
-
     WindowShell {
         id: modalBox
         anchors.centerIn: parent
@@ -171,7 +149,7 @@ Item {
         page: root.tab
         onPageActivated: function (id) { root.tab = id }
         errorText: root.errorText
-        onCanceled: root.requestCancel()
+        onCanceled: root.cancel()
         onAccepted: root.save()
 
         ServiceGeneralPage {
@@ -271,16 +249,6 @@ Item {
                            caption: qsTr("Output Default"), label: "", previous: false }]
     }
 
-    Keys.onEscapePressed: function (event) {
-        if (themePicker.open) {
-            themePicker.close()
-            event.accepted = true
-            return
-        }
-        root.requestCancel()
-        event.accepted = true
-    }
-
     // How an export ended, over the main window if this one has closed.
     AppDialog {
         id: exportError
@@ -293,13 +261,5 @@ Item {
         objectName: "serviceExportNotes"
         title: qsTr("Exported")
         acknowledge: true
-    }
-
-    DiscardConfirm {
-        id: discardConfirm
-        objectName: "serviceDiscardConfirm"
-        onOpenChanged: if (!open && root.open) root.forceActiveFocus()
-        blurb: qsTr("Closing the window now loses what you have not saved.")
-        onAccepted: root.close()
     }
 }

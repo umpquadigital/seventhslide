@@ -5,16 +5,15 @@ import SeventhSlide
 // (song editor, service settings, Freeform fill), in a WindowShell: the theme
 // gallery the Output window shows, led by its Inherit tiles, with Cancel /
 // Select.
-Item {
+ModalWindow {
     id: root
-    visible: open
     z: Style.pickerZ
-    focus: open
+    // Over the window it is picked for, and hidden with it.
+    coverWindow: false
 
     /// The show whose outputs' themes it shows.
     required property ShowConsole show
 
-    property bool open: false
     property string outputName: ""
     property string kind: "song" // one of show.themes.kinds
     property string selectedId: ""
@@ -27,7 +26,6 @@ Item {
     property var defaults: ({})
 
     signal accepted(string themeId)
-    signal cancelled()
 
     function openFor(output, themeKind, currentId) {
         root.outputName = String(output || "")
@@ -44,6 +42,14 @@ Item {
     function close() {
         root.open = false
         root.resetBrowse()
+    }
+
+    /// The gallery's menus, when one is open.
+    function dismissInner() {
+        if (!gallery.menuOpen)
+            return false
+        gallery.closeMenus()
+        return true
     }
 
     function resetBrowse() {
@@ -80,16 +86,6 @@ Item {
             return qsTr("Select Song Theme")
         }
     }
-    anchors.fill: parent
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: {
-            root.cancelled()
-            root.close()
-        }
-    }
 
     WindowShell {
         id: box
@@ -98,10 +94,7 @@ Item {
         height: Math.min(640, parent.height - 40)
         title: root.resolvedTitle
         acceptLabel: qsTr("Select")
-        onCanceled: {
-            root.cancelled()
-            root.close()
-        }
+        onCanceled: root.cancel()
         onAccepted: root.confirm()
 
         // A click on the page's own surface lets go of the search and menus.
@@ -128,23 +121,7 @@ Item {
                 root.selectedId = themeId
                 root.confirm()
             }
-            onSearchEscaped: {
-                root.cancelled()
-                root.close()
-            }
+            onSearchEscaped: root.close()
         }
-    }
-
-    Keys.onEscapePressed: function (event) {
-        if (!root.open)
-            return
-        if (gallery.menuOpen) {
-            gallery.closeMenus()
-            event.accepted = true
-            return
-        }
-        root.cancelled()
-        root.close()
-        event.accepted = true
     }
 }

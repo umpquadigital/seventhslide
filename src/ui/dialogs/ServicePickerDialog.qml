@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Window
 import SeventhSlide
 
 // Configure Programs: the library's services (Services) and its signage
@@ -17,16 +16,12 @@ import SeventhSlide
 // New, for the service it makes) opens Service Settings on it, over this
 // window. Double-click a service (or Open, or Enter) to load it. What it
 // shows and does is ServicesState; this is the window around it.
-Item {
+ModalWindow {
     id: root
-    visible: open
-    z: Style.sheetZ
-    focus: open
 
     required property SessionFacade session
     /// The library show: services open in it, and are themed for its outputs.
     readonly property ShowConsole libraryShow: root.session ? root.session.libraryShow : null
-    property bool open: false
     property string errorText: ""
     /// The page shown: "services" or "signage".
     property string page: "services"
@@ -118,16 +113,6 @@ Item {
         tagMenu.toggle()
     }
 
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: root.close()
-    }
-
     WindowShell {
         id: box
         anchors.centerIn: parent
@@ -150,7 +135,7 @@ Item {
         acceptLabel: qsTr("Open")
         acceptEnabled: root.page === "signage" ? !!root.signagePage && root.signagePage.canOpen
                                               : services.canOpen
-        onCanceled: root.close()
+        onCanceled: root.cancel()
         onAccepted: root.openSelected()
 
         LazyLoader {
@@ -404,10 +389,6 @@ Item {
             root.signagePage.openSelected()
     }
 
-    Keys.onEscapePressed: function (event) {
-        root.close()
-        event.accepted = true
-    }
     // Enter opens what is picked, as Open does (a field takes its own).
     Keys.onReturnPressed: function (event) {
         root.openSelected()

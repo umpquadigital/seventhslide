@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Window
 import SeventhSlide
 import "../js/DateText.js" as DateText
 
@@ -12,16 +11,14 @@ import "../js/DateText.js" as DateText
 // It starts Now or at a date and time, and ends Forever or at one, each typed
 // as Service Settings' date is (DateParts). A speed or a time that cannot be
 // is said as it is typed; nothing is kept until Save.
-Item {
+ModalWindow {
     id: root
-    visible: open
     z: Style.sheetZ + 1
-    focus: open
+    discardName: "entryDiscardConfirm"
 
     required property ShowConsole show
     readonly property ScheduleController schedule: root.show ? root.show.schedule : null
 
-    property bool open: false
     property string errorText: ""
     property var entryId: -1
     /// What the entry had when the window opened.
@@ -231,13 +228,6 @@ Item {
                              || root.draftEndsAt !== String(root.saved.endsAt))
     }
 
-    function requestCancel() {
-        if (root.hasChanges())
-            discardConfirm.open = true
-        else
-            root.close()
-    }
-
     function save() {
         // What cannot be kept is said already, as it is typed.
         if (!root.schedule || root.entryId < 0 || root.refusal.length)
@@ -251,16 +241,6 @@ Item {
         root.close()
     }
 
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: root.requestCancel()
-    }
-
     WindowShell {
         anchors.centerIn: parent
         width: Math.min(Style.settingsWindowW, parent.width - 40)
@@ -268,7 +248,7 @@ Item {
         title: qsTr("Item Settings")
         errorText: root.errorText.length ? root.errorText : root.refusal
         acceptEnabled: root.refusal.length === 0
-        onCanceled: root.requestCancel()
+        onCanceled: root.cancel()
         onAccepted: root.save()
 
         ScrollPage {
@@ -413,18 +393,5 @@ Item {
                 }
             }
         }
-    }
-
-    DiscardConfirm {
-        id: discardConfirm
-        objectName: "entryDiscardConfirm"
-        onOpenChanged: if (!open && root.open) root.forceActiveFocus()
-        blurb: qsTr("Closing the window now loses what you have not saved.")
-        onAccepted: root.close()
-    }
-
-    Keys.onEscapePressed: function (event) {
-        root.requestCancel()
-        event.accepted = true
     }
 }

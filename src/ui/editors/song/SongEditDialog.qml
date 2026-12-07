@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Window
 import SeventhSlide
 
 // Song editor, in a WindowShell: Lyrics (title, order, verses), Details
@@ -12,22 +11,19 @@ import SeventhSlide
 // around its panels, plus the pieces only a view has: the drag ghost, the
 // theme picker and map editor, the custom-credit and arrangement name prompts,
 // focus.
-// A focus scope: the click-away area inside takes the keys only while the
-// editor is open, never from the window behind it while it is closed.
-FocusScope {
+ModalWindow {
     id: root
 
     required property SessionFacade session
     /// The show whose outputs the song's themes are picked for, and whose
     /// rundown holds a service item's copy.
     required property ShowConsole show
-    /// Whether the editor is up.
-    readonly property alias open: songEditState.open
     /// The tab showing: "lyrics", "authors", "topics".
     property alias tab: songEditState.tab
 
-    visible: open
-    z: Style.sheetZ
+    open: songEditState.open
+    discardName: "songDiscardConfirm"
+    discardBlurb: qsTr("Closing the editor now loses what you have not saved.")
 
     SongEditState {
         id: songEditState
@@ -75,28 +71,27 @@ FocusScope {
             root.close()
     }
 
-    /// Close as the operator asks for it: unsaved changes are not lost unasked.
-    function requestCancel() {
-        root.clearFieldFocus()
-        if (songEditState.hasChanges())
-            discardConfirm.open = true
-        else
-            root.close()
+    function hasChanges() {
+        return songEditState.hasChanges()
     }
 
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: {
-            if (themePicker.open)
-                root.closeThemePicker()
-            else
-                root.requestCancel()
+    /// The theme picker over it, or a drag; with none, the field being
+    /// typed in lets go, keeping what it holds.
+    function dismissInner() {
+        if (themePicker.open) {
+            root.closeThemePicker()
+            return true
         }
+        if (songEditState.verseDragActive) {
+            songEditState.cancelVerseOrderDrag()
+            return true
+        }
+        if (songEditState.chipDragActive) {
+            songEditState.cancelChipOrderDrag()
+            return true
+        }
+        root.clearFieldFocus()
+        return false
     }
 
     WindowShell {
@@ -114,7 +109,7 @@ FocusScope {
         onPageActivated: function (id) { root.showTab(id) }
         note: songEditState.libraryMode ? "" : qsTr("Changes are saved to this service only")
         errorText: songEditState.errorText
-        onCanceled: root.requestCancel()
+        onCanceled: root.cancel()
         onAccepted: root.save()
 
         MouseArea {
@@ -196,13 +191,6 @@ FocusScope {
         onEdited: songEditState.flushSelectedChipMap()
     }
 
-    DiscardConfirm {
-        id: discardConfirm
-        objectName: "songDiscardConfirm"
-        onOpenChanged: if (!open && root.open) root.forceActiveFocus()
-        onAccepted: root.close()
-    }
-
     // Asked before the chords are written out as they are played.
     AppDialog {
         id: chordRewriteConfirm
@@ -226,26 +214,6 @@ FocusScope {
         onAccepted: songEditState.submitArrangementName(arrangementNamePrompt.mode,
                                                         arrangementNamePrompt.value)
     }
-
-    Keys.onEscapePressed: function (event) {
-        if (themePicker.open) {
-            root.closeThemePicker()
-            event.accepted = true
-            return
-        }
-        if (songEditState.verseDragActive) {
-            songEditState.cancelVerseOrderDrag()
-            event.accepted = true
-            return
-        }
-        if (songEditState.chipDragActive) {
-            songEditState.cancelChipOrderDrag()
-            event.accepted = true
-            return
-        }
-        root.requestCancel()
-    }
-    focus: open
 
     /// Switch to page ``id``, letting go of whatever the page being left had
     /// in hand: a field's focus, a drag, an open menu.

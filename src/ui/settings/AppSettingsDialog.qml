@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import QtQuick.Window
 import SeventhSlide
 
 // App-wide settings: CCLI, theme priority, Library tabs, libraries and
@@ -14,13 +13,10 @@ import SeventhSlide
 // is the sheet around them: the tabs, Save / Cancel for the fields that wait
 // for Save (General, Web Remote), and the pieces a view-model asks for that
 // draw above it - confirms, file choosers, drag ghosts.
-// A focus scope that takes the keys while open, so Escape reaches it, and
-// never holds them for the window behind it while closed.
-FocusScope {
+ModalWindow {
     id: root
-    visible: open
-    focus: open
-    z: Style.sheetZ
+    discardName: "settingsDiscardConfirm"
+    discardBlurb: qsTr("Closing Settings now loses what you have not saved.")
 
     required property SessionFacade session
     /// The show whose outputs and stacks the Outputs and Stacks pages edit.
@@ -31,7 +27,6 @@ FocusScope {
     /// This computer's sync. Null when it is off.
     property SyncController sync: null
 
-    property bool open: false
     property string errorText: ""
     /// The settings of ``show``'s output ``name`` were asked for, from the
     /// Outputs or the Fonts page; the Output window opens over this one.
@@ -251,14 +246,6 @@ FocusScope {
                              || generalState.tabsChanged())
     }
 
-    /// Close as the operator asks for it: unsaved changes are not lost unasked.
-    function requestCancel() {
-        if (root.hasChanges())
-            discardConfirm.open = true
-        else
-            root.close()
-    }
-
     function save() {
         if (!root.session)
             return
@@ -287,24 +274,6 @@ FocusScope {
         }
     }
 
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
-
-    // Same gesture as the other editor shells (Output, Freeform, Song): Escape
-    // leaves, doing exactly what Cancel and the scrim already do. Inline renames
-    // accept Escape themselves, so this only fires when none is open.
-    Keys.onEscapePressed: function (event) {
-        root.requestCancel()
-        event.accepted = true
-    }
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: root.requestCancel()
-    }
-
     WindowShell {
         id: modalBox
         anchors.centerIn: parent
@@ -326,7 +295,7 @@ FocusScope {
         page: root.tab
         onPageActivated: function (id) { root.tab = id }
         errorText: root.errorText
-        onCanceled: root.requestCancel()
+        onCanceled: root.cancel()
         onAccepted: root.save()
 
         // Each page is made the first time it shows, and kept.
@@ -428,14 +397,6 @@ FocusScope {
             iconSource: generalState.tabDrag.icon
             label: generalState.tabDrag.label
         }
-    }
-
-    DiscardConfirm {
-        id: discardConfirm
-        objectName: "settingsDiscardConfirm"
-        onOpenChanged: if (!open && root.open) root.forceActiveFocus()
-        blurb: qsTr("Closing Settings now loses what you have not saved.")
-        onAccepted: root.close()
     }
 
     // Installing closes SeventhSlide, and its outputs with it: never by

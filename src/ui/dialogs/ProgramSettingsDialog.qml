@@ -1,23 +1,20 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Window
 import SeventhSlide
 
 // A signage program's settings, in a WindowShell over Configure Programs: its
 // name, the time zone its schedule's times are in, and whether its changes are
 // sent to its machines by themselves. Nothing is kept until Save.
-Item {
+ModalWindow {
     id: root
-    visible: open
     // Over Configure Programs, which opens it on the program picked there.
     z: Style.sheetZ + 1
-    focus: open
+    discardName: "programDiscardConfirm"
 
     required property SessionFacade session
     readonly property ProgramsController programs: root.session ? root.session.programs : null
 
-    property bool open: false
     property string errorText: ""
     property var programId: -1
     property string draftName: ""
@@ -64,13 +61,6 @@ Item {
                              || root.draftAutoSend !== root.saved.autoSend)
     }
 
-    function requestCancel() {
-        if (root.hasChanges())
-            discardConfirm.open = true
-        else
-            root.close()
-    }
-
     function save() {
         if (!root.programs || root.programId < 0)
             return
@@ -88,23 +78,13 @@ Item {
         root.close()
     }
 
-    parent: Window.window ? Window.window.contentItem : parent
-    width: visible && parent ? parent.width : 0
-    height: visible && parent ? parent.height : 0
-
-    ModalScrim {
-        anchors.fill: parent
-        tint: Style.sheetScrim
-        onClicked: root.requestCancel()
-    }
-
     WindowShell {
         anchors.centerIn: parent
         width: Math.min(Style.settingsWindowW, parent.width - 40)
         height: Math.min(Style.settingsWindowH, parent.height - 40)
         title: qsTr("Program Settings")
         errorText: root.errorText
-        onCanceled: root.requestCancel()
+        onCanceled: root.cancel()
         onAccepted: root.save()
 
         ScrollPage {
@@ -157,18 +137,5 @@ Item {
                 }
             }
         }
-    }
-
-    DiscardConfirm {
-        id: discardConfirm
-        objectName: "programDiscardConfirm"
-        onOpenChanged: if (!open && root.open) root.forceActiveFocus()
-        blurb: qsTr("Closing the window now loses what you have not saved.")
-        onAccepted: root.close()
-    }
-
-    Keys.onEscapePressed: function (event) {
-        root.requestCancel()
-        event.accepted = true
     }
 }

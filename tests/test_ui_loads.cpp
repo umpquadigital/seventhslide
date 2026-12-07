@@ -1388,9 +1388,9 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
 }
 
 // A click outside, Escape or Cancel closes a window at once when nothing is
-// unsaved, and asks first when something is: in the song editor, Settings and
-// Service Settings, as in the slide editor.
-TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][settings]")
+// unsaved, and asks first when something is: in the song editor, Settings,
+// Service Settings and the output editor, as in the slide editor.
+TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][settings][output-edit]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
@@ -1504,6 +1504,140 @@ TEST_CASE("Closing an editor with unsaved changes asks first", "[ui][song-edit][
             },
             [&] { REQUIRE(general->setProperty("draftName", QStringLiteral("Sunday Evening"))); });
     }
+
+    SECTION("the output editor")
+    {
+        QObject* dialog = ui.find_component("OutputEditDialog");
+        REQUIRE(dialog != nullptr);
+        QObject* state = qml_object(dialog, "OutputEditState");
+        REQUIRE(state != nullptr);
+        const auto width = [&facade] {
+            return facade.library_show().outputSettings()->getOutputSettings(QStringLiteral("Main"))
+                .value(QStringLiteral("canvasWidth")).toInt();
+        };
+        const int width_before = width();
+        REQUIRE(width_before > 0);
+        const QString changed = QString::number(width_before + 2);
+        const auto open = [&] {
+            (void)ui.open_output(QStringLiteral("Main"), QStringLiteral("general"));
+            QTest::qWait(20);
+        };
+        check(dialog, "outputDiscardConfirm", open,
+              [&] { REQUIRE(state->setProperty("canvasW", changed)); });
+
+        // A change to General is kept to ask about from another page, whose
+        // lone Close is the shell's Cancel.
+        open();
+        REQUIRE(state->setProperty("canvasW", changed));
+        invoke(state, "switchTab", QStringLiteral("destinations"));
+        QObject* confirm = dialog->findChild<QObject*>(QStringLiteral("outputDiscardConfirm"));
+        REQUIRE(confirm != nullptr);
+        QObject* shell = own(dialog, "WindowShell_QMLTYPE_");
+        REQUIRE(shell != nullptr);
+        CHECK(shell->property("closeOnly").toBool());
+        REQUIRE(QMetaObject::invokeMethod(shell, "canceled"));
+        QTest::qWait(20);
+        CHECK(is_open(dialog));
+        CHECK(is_open(confirm));
+        invoke(confirm, "submit");
+        CHECK_FALSE(is_open(dialog));
+        // Discarded: the output is as it was.
+        CHECK(width() == width_before);
+    }
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A theme picked, or the picker cancelled, hands the keys back to the window
+// it was opened over: Escape then closes Service Settings.
+TEST_CASE("Escape closes Service Settings after its theme picker closes", "[ui][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const qint64 service_id = facade.library()->createService(QStringLiteral("Sunday"));
+    REQUIRE(service_id > 0);
+    OperatorUi ui(facade);
+    REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
+
+    QObject* dialog = ui.find_component("ServiceSettingsDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openFor",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(service_id)),
+                                      Q_ARG(QVariant, false)));
+    QTest::qWait(20);
+    REQUIRE(dialog->property("open").toBool());
+    QObject* picker = qml_object(dialog, "ThemePickerDialog");
+    REQUIRE(picker != nullptr);
+
+    for (const char* way : {"Escape", "Cancel"}) {
+        INFO(way);
+        REQUIRE(QMetaObject::invokeMethod(picker, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
+                                          Q_ARG(QVariant, QStringLiteral("song")),
+                                          Q_ARG(QVariant, QString())));
+        QTest::qWait(20);
+        REQUIRE(picker->property("open").toBool());
+        if (QByteArray(way) == "Escape") {
+            QTest::keyClick(ui.window(), Qt::Key_Escape);
+        } else {
+            REQUIRE(QMetaObject::invokeMethod(picker, "cancel"));
+        }
+        QTest::qWait(20);
+        CHECK_FALSE(picker->property("open").toBool());
+        CHECK(dialog->property("open").toBool());
+    }
+
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    QTest::qWait(20);
+    CHECK_FALSE(dialog->property("open").toBool());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A window opens holding the keys itself, not on the field it held when it
+// last closed, so Escape closes it at once.
+TEST_CASE("A window reopens with the keys on itself", "[ui][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const qint64 service_id = facade.library()->createService(QStringLiteral("Sunday"));
+    REQUIRE(service_id > 0);
+    OperatorUi ui(facade);
+    REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
+
+    auto* dialog = qobject_cast<QQuickItem*>(ui.find_component("ServiceSettingsDialog"));
+    REQUIRE(dialog != nullptr);
+    const auto open = [&] {
+        REQUIRE(QMetaObject::invokeMethod(dialog, "openFor",
+                                          Q_ARG(QVariant, QVariant::fromValue<qint64>(service_id)),
+                                          Q_ARG(QVariant, false)));
+        QTest::qWait(20);
+        REQUIRE(dialog->property("open").toBool());
+    };
+    open();
+    CHECK(ui.window()->activeFocusItem() == dialog);
+    QQuickItem* typing = nullptr;
+    for (auto* item : dialog->findChildren<QQuickItem*>()) {
+        if (item->inherits("QQuickTextInput") && item->isVisible()) {
+            typing = item;
+            break;
+        }
+    }
+    REQUIRE(typing != nullptr);
+    typing->forceActiveFocus();
+    REQUIRE(typing->hasActiveFocus());
+    REQUIRE(QMetaObject::invokeMethod(dialog, "close"));
+    QTest::qWait(20);
+    REQUIRE_FALSE(dialog->property("open").toBool());
+
+    open();
+    CHECK(ui.window()->activeFocusItem() == dialog);
+    QTest::keyClick(ui.window(), Qt::Key_Escape);
+    QTest::qWait(20);
+    CHECK_FALSE(dialog->property("open").toBool());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

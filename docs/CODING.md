@@ -995,9 +995,15 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   label gives a `hint`, which is the tip it shows while the pointer rests on
   it (`HintTip`) and its name for accessibility tools
   (`tools/button_hints.py`, which CI runs).
-- Every window is a `WindowShell`: a title bar, a rail of pages, the page area
-  and a Cancel / Save bar. The window itself keeps its scrim, keys and
-  confirmations.
+- Every window is a `ModalWindow` holding a `WindowShell`: a title bar, a
+  rail of pages, the page area and a Cancel / Save bar. The `ModalWindow` is
+  the scrim, the keys while it is open and their return when it closes, and
+  the discard confirm; Escape, the scrim and Cancel are its `cancel()`. A
+  window says what is unsaved (`hasChanges`), what it lets go of first
+  (`dismissInner`: a picker, a drag) and how it closes (`close`). Only a
+  `ModalWindow`, a card (`AppDialog`, the colour sheet), the slide editor
+  and what is dragged cover the window from inside a panel
+  (`tools/modal_windows.py`, which CI runs).
 - A window's or a card's footer is `FooterButtons`: Cancel and the accept,
   each at least `Style.footerButtonW` wide. A card's accept is primary; one
   that destroys something (delete, remove, discard, turn off) sets

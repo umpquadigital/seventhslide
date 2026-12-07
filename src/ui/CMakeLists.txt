@@ -45,6 +45,7 @@ qt_add_qml_module(seventhslide_ui
         dialogs/StreamDialog.qml
         controls/ModalScrim.qml
         controls/ModalShadow.qml
+        controls/ModalWindow.qml
         controls/OutputPickField.qml
         controls/SearchField.qml
         Modals.qml

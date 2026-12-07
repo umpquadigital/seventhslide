@@ -83,6 +83,8 @@ QtObject {
     property bool audioFadesOnPlayPause: false
     /// The output's glyph (one of outputSettings.iconIds()).
     property string editIcon: "display"
+    /// General as it was loaded (``generalForm``), to tell whether it changed.
+    property string loadedGeneral: ""
 
     // --- Themes (the gallery) ---
     property string kind: "song" // one of themeKinds (follows the tab)
@@ -128,6 +130,7 @@ QtObject {
         const d = state.show.outputSettings.getOutputSettings(state.outputName)
         if (!d || !d.name) {
             state.errorText = qsTr("Output not found")
+            state.loadedGeneral = state.generalKey()
             return
         }
         state.editName = d.name || ""
@@ -143,6 +146,7 @@ QtObject {
         state.editIcon = d.icon
         state.outputName = d.name
         state.outputId = d.id || ""
+        state.loadedGeneral = state.generalKey()
         state.show.destinations.refreshDisplays()
         state.destState.refreshRuntimes()
     }
@@ -200,10 +204,9 @@ QtObject {
                                      : state.disabledContentTypes.filter(k => k !== key)
     }
 
-    function saveGeneral() {
-        if (!state.show)
-            return
-        const result = state.show.outputSettings.updateOutputSettings(state.outputName, {
+    /// General as Save sends it.
+    function generalForm() {
+        return {
             name: state.editName,
             canvasWidth: state.canvasSize.width,
             canvasHeight: state.canvasSize.height,
@@ -215,7 +218,31 @@ QtObject {
             // Not a number is a cut; the range is the output's to keep.
             audioFades: Object.assign(Fades.outputStored(state.audioFades),
                                       { on_play_pause: state.audioFadesOnPlayPause })
-        })
+        }
+    }
+
+    /// ``generalForm`` as text, its lists in one order: the same for the same
+    /// settings, however their items were ticked.
+    function generalKey() {
+        const form = state.generalForm()
+        for (const key of ["enabledStackIds", "disabledContentTypes"]) {
+            if (Array.isArray(form[key]))
+                form[key] = form[key].slice().sort()
+        }
+        return JSON.stringify(form)
+    }
+
+    /// Whether closing now would lose a change to General: the other pages
+    /// keep each change as it is made.
+    function hasChanges() {
+        return state.open && state.generalKey() !== state.loadedGeneral
+    }
+
+    function saveGeneral() {
+        if (!state.show)
+            return
+        const result = state.show.outputSettings.updateOutputSettings(state.outputName,
+                                                                      state.generalForm())
         if (result && result.error) {
             state.errorText = result.error
             return
