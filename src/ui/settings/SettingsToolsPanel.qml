@@ -44,10 +44,8 @@ ScrollPage {
     readonly property string updateState: {
         if (panel.updates.status.length)
             return panel.updates.status
-        const last = panel.updates.lastChecked
-        return !isNaN(last.getTime())
-            ? qsTr("Last checked %1.").arg(last.toLocaleString(Qt.locale(), Locale.ShortFormat))
-            : qsTr("Not checked yet.")
+        const last = DateText.momentText(panel.updates.lastChecked)
+        return last.length ? qsTr("Last checked %1.").arg(last) : qsTr("Not checked yet.")
     }
 
     onVisibleChanged: {

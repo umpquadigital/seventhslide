@@ -3498,6 +3498,8 @@ TEST_CASE("The Sync page's address controls and Edit card do what they say", "[s
     answer(k_password);
     REQUIRE(church.await(QStringLiteral("limit")).value(QStringLiteral("ok")).toBool());
     CHECK(church.sync->openLibrary().value(QStringLiteral("sizeLimit")).toDouble() == 0.5e9);
+    CHECK(church.sync->openLibrary().value(QStringLiteral("utilization")).toString().endsWith(
+        QStringLiteral(" of %1 GB used").arg(QLocale().toString(0.5, 'f', 1))));
 
     // When each joined, for the Edit card to say.
     CHECK_FALSE(computer(machine).value(QStringLiteral("joined")).toString().isEmpty());

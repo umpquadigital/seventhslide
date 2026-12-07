@@ -72,7 +72,7 @@ AppDialog {
         const p = m.sent
         const name = p.gone ? qsTr("a program since deleted") : "“" + p.name + "”"
         const who = p.fromName.length ? p.fromName : qsTr("another computer")
-        const when = new Date(p.sentAt).toLocaleString(Qt.locale(), Locale.ShortFormat)
+        const when = DateText.momentText(p.sentAt)
         return qsTr("It plays the version of %1 that %2 sent on %3, which this replaces.")
                .arg(name).arg(who).arg(when)
     }

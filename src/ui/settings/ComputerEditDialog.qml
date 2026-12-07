@@ -51,10 +51,10 @@ ModalWindow {
     /// not a time (written by another computer).
     readonly property string subtitle: {
         if (card.invite) {
-            const expires = card.syncState.dateTimeText(card.row.expires)
+            const expires = DateText.momentText(card.row.expires)
             return expires ? qsTr("Invitation expires %1").arg(expires) : ""
         }
-        const joined = card.syncState.dateText(card.row.joined)
+        const joined = DateText.dayText(card.row.joined)
         return !joined ? ""
              : card.row.founded ? qsTr("Founded this library on %1").arg(joined)
              : qsTr("Joined this library on %1").arg(joined)

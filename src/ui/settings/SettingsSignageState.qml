@@ -69,13 +69,11 @@ QtObject {
         if (m.sent && !m.sent.stop && m.upToDate === true && m.found)
             return qsTr("Up to date")
         if (!m.found && m.heardThrough.length) {
-            return qsTr("Heard through %1, %2").arg(m.heardThrough)
-                                               .arg(new Date(m.heardAt).toLocaleString(Qt.locale(), Locale.ShortFormat))
+            return qsTr("Heard through %1, %2").arg(m.heardThrough).arg(DateText.momentText(m.heardAt))
         }
         if (!m.found) {
             return m.reportedAt.length
-                    ? qsTr("Not connected; last heard %1").arg(new Date(m.reportedAt)
-                                                                   .toLocaleDateString(Qt.locale(), Locale.ShortFormat))
+                    ? qsTr("Not connected; last heard %1").arg(DateText.dayText(m.reportedAt))
                     : qsTr("Never heard")
         }
         return qsTr("Connected")

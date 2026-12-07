@@ -1,6 +1,8 @@
 #include "date_text.hpp"
 
 #include <QDate>
+#include <QDateTime>
+#include <QTimeZone>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QStringList>
@@ -179,6 +181,59 @@ QVariant DateText::parseTime(const QString& text)
 QString DateText::timeExample(int hour, int minute)
 {
     return QLocale().toString(QTime(hour, minute), QLocale::ShortFormat);
+}
+
+namespace {
+
+/// ``when`` (see DateText) in this computer's time; invalid for what is not
+/// a time.
+[[nodiscard]] QDateTime moment_of(const QVariant& when)
+{
+    QDateTime at;
+    switch (when.typeId()) {
+    case QMetaType::QDateTime:
+        at = when.toDateTime();
+        break;
+    case QMetaType::QString:
+        at = when.toString().isEmpty()
+                 ? QDateTime()
+                 : QDateTime::fromString(when.toString().trimmed(), Qt::ISODateWithMs);
+        break;
+    case QMetaType::Double:
+    case QMetaType::Int:
+    case QMetaType::LongLong:
+    case QMetaType::UInt:
+    case QMetaType::ULongLong:
+        at = QDateTime::fromMSecsSinceEpoch(when.toLongLong(), QTimeZone::UTC);
+        break;
+    default:
+        break;
+    }
+    return at.isValid() ? at.toLocalTime() : QDateTime();
+}
+
+}  // namespace
+
+QString DateText::dayText(const QVariant& when)
+{
+    const QDateTime at = moment_of(when);
+    if (!at.isValid()) {
+        return {};
+    }
+    static const QRegularExpression k_year(QStringLiteral("y+"));
+    QString format = QLocale().dateFormat(QLocale::ShortFormat);
+    format.replace(k_year, QStringLiteral("yyyy"));
+    return QLocale().toString(at.date(), format);
+}
+
+QString DateText::momentText(const QVariant& when)
+{
+    const QDateTime at = moment_of(when);
+    if (!at.isValid()) {
+        return {};
+    }
+    return tr("%1, %2", "a date, then a time")
+        .arg(dayText(at), QLocale().toString(at.time(), QLocale::ShortFormat));
 }
 
 QString DateText::timeText(const QString& time)

@@ -105,14 +105,6 @@ AppDialog {
         return lines.concat(result.notes ?? []).join("\n")
     }
 
-    function sizeText(bytes) {
-        if (bytes >= 1024 * 1024 * 1024)
-            return qsTr("%1 GB").arg((bytes / (1024 * 1024 * 1024)).toFixed(1))
-        if (bytes >= 1024 * 1024)
-            return qsTr("%1 MB").arg(Math.round(bytes / (1024 * 1024)))
-        return qsTr("%1 KB").arg(Math.max(1, Math.round(bytes / 1024)))
-    }
-
     readonly property string addsText: {
         const parts = []
         const pictures = root.summary.pictures ?? 0
@@ -126,7 +118,7 @@ AppDialog {
             parts.push(qsTr("%n font(s)", "", fonts))
         if (parts.length === 0)
             return ""
-        return qsTr("Brings up to %1 (%2).").arg(parts.join(", ")).arg(root.sizeText(root.summary.bytes ?? 0))
+        return qsTr("Brings up to %1 (%2).").arg(parts.join(", ")).arg(root.summary.bytesText ?? "")
     }
 
     title: root.service ? qsTr("Import service") : qsTr("Import Freeform")

@@ -22,15 +22,15 @@ ScrollPage {
     /// A computer's state, in words.
     function computerStatus(c) {
         if (c.invite)
-            return qsTr("Expires %1").arg(panel.dialog.dateText(c.expires))
+            return qsTr("Expires %1").arg(DateText.dayText(c.expires))
         if (c.earlierEntry)
-            return qsTr("Earlier entry, joined %1: it joined again since").arg(panel.dialog.dateText(c.joined))
+            return qsTr("Earlier entry, joined %1: it joined again since").arg(DateText.dayText(c.joined))
         if (c.thisComputer)
             return qsTr("This computer")
         if (c.connected)
             return qsTr("Connected")
         if (c.lastHeard)
-            return qsTr("Last heard %1").arg(new Date(c.lastHeard).toLocaleString(Qt.locale(), Locale.ShortFormat))
+            return qsTr("Last heard %1").arg(DateText.momentText(c.lastHeard))
         return qsTr("Not heard from here")
     }
 
@@ -468,12 +468,7 @@ ScrollPage {
         SettingRow {
             label: qsTr("Utilization")
             Text {
-                text: panel.library.sizeLimit > 0
-                      ? qsTr("%1 of %2 GB used")
-                        .arg(((panel.library.sizeUsed || 0) / 1e9).toLocaleString(Qt.locale(), "f", 1))
-                        .arg((panel.library.sizeLimit / 1e9).toLocaleString(Qt.locale(), "f", 1))
-                      : qsTr("%1 GB used, no limit")
-                        .arg(((panel.library.sizeUsed || 0) / 1e9).toLocaleString(Qt.locale(), "f", 1))
+                text: panel.library.utilization || ""
                 color: Style.textStrong
                 font.pixelSize: Style.fontBody
             }

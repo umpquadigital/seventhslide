@@ -52,10 +52,9 @@ QtObject {
             return state.update.trouble
         if (state.update.state === "ahead")
             return qsTr("Newer than the computers on its network. Update them.")
-        const last = new Date(state.update.checked)
-        if (isNaN(last.getTime()))
+        const when = DateText.momentText(state.update.checked)
+        if (!when.length)
             return qsTr("Not checked yet.")
-        const when = last.toLocaleString(Qt.locale(), Locale.ShortFormat)
         return state.update.state === "current" ? qsTr("Up to date. Last checked %1.").arg(when)
                                                 : qsTr("Last checked %1.").arg(when)
     }

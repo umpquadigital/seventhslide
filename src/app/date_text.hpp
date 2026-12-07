@@ -72,6 +72,18 @@ public:
     Q_INVOKABLE [[nodiscard]] static QString timeExample(int hour, int minute);
     /// ``HH:mm`` as the locale writes it; "" for none.
     Q_INVOKABLE [[nodiscard]] static QString timeText(const QString& time);
+
+    // A moment the app shows (a sync entry's, a check's, a send's): ``when``
+    // is an ISO 8601 time as stored ("2026-11-27T17:05:00Z"), milliseconds
+    // since 1970, or a date and time (a JavaScript Date). Shown in this
+    // computer's time.
+
+    /// ``when``'s day as the locale's short date with the year in full:
+    /// "11/27/2026", not "11/27/26". "" for nothing, or for what is not a
+    /// time.
+    Q_INVOKABLE [[nodiscard]] static QString dayText(const QVariant& when);
+    /// ``dayText``, then the locale's short time: "11/27/2026, 9:05 AM".
+    Q_INVOKABLE [[nodiscard]] static QString momentText(const QVariant& when);
 };
 
 }  // namespace seventhslide::app

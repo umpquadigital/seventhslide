@@ -26,6 +26,7 @@
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/media/convert.hpp>
 #include <seventhslide/session/still_frames.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -253,6 +254,10 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     INFO(summary.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE_FALSE(summary.contains(QStringLiteral("error")));
     CHECK(summary.value(QStringLiteral("kind")).toString() == QStringLiteral("bundle"));
+    // Its size as Convert says one, from the same bytes.
+    CHECK(summary.value(QStringLiteral("bytesText")).toString()
+          == QString::fromStdString(seventhslide::media::format_file_size(
+              summary.value(QStringLiteral("bytes")).toLongLong())));
     const auto items = summary.value(QStringLiteral("items")).toList();
     REQUIRE(items.size() == 2);
     const auto outputs = summary.value(QStringLiteral("outputs")).toList();

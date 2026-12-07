@@ -112,8 +112,9 @@ class SyncController : public QObject {
     /// (those typed for it here), ``picture``; then a row for each invite
     /// waiting for its computer: ``key``, ``invite`` (its id), ``name``,
     /// ``role``, ``expires``, ``holdsAdminKey`` and ``addresses`` (none),
-    /// ``typedAddresses`` (where it is reached out with)) and ``sizeUsed``
-    /// (bytes of media the size limit counts).
+    /// ``typedAddresses`` (where it is reached out with)), ``sizeUsed``
+    /// (bytes of media the size limit counts) and ``utilization`` (the two
+    /// in words: "1.2 of 5.0 GB used").
     Q_PROPERTY(QVariantMap openLibrary READ openLibrary NOTIFY stateChanged)
     /// Each synced library's state by registry id: ``state`` ("starting",
     /// "uptodate", "sending", "downloading", "joining", "waiting", "paused",

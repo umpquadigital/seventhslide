@@ -5,6 +5,7 @@
 
 #include "date_text.hpp"
 
+#include <QDateTime>
 #include <QLocale>
 #include <QMetaType>
 #include <QString>
@@ -121,4 +122,29 @@ TEST_CASE("DateText: the fields' order and what is between them follow the local
     const AppLocale us(QLocale(QLocale::English, QLocale::UnitedStates));
     CHECK(DateText::dateOrder() == QStringLiteral("MDY"));
     CHECK(DateText::dateSeparator() == QStringLiteral("/"));
+}
+
+TEST_CASE("DateText: a moment as its day with the year in full, and its time", "[app][date-text]")
+{
+    const AppLocale us(QLocale(QLocale::English, QLocale::UnitedStates));
+    const QString iso = QStringLiteral("2026-11-27T17:05:00Z");
+    const QDateTime local = QDateTime::fromString(iso, Qt::ISODate).toLocalTime();
+    const QString day = QLocale().toString(local.date(), QStringLiteral("M/d/yyyy"));
+    const QString time = QLocale().toString(local.time(), QLocale::ShortFormat);
+
+    CHECK(DateText::dayText(iso) == day);
+    CHECK(DateText::dayText(iso).endsWith(QStringLiteral("/2026")));
+    CHECK(DateText::momentText(iso) == day + QStringLiteral(", ") + time);
+    // The same moment as milliseconds, or as a date and time.
+    CHECK(DateText::momentText(static_cast<double>(local.toMSecsSinceEpoch())) == day + QStringLiteral(", ") + time);
+    CHECK(DateText::momentText(QVariant(local)) == day + QStringLiteral(", ") + time);
+    // Nothing, or what is not a time.
+    CHECK(DateText::dayText(QString()).isEmpty());
+    CHECK(DateText::dayText(QStringLiteral("soon")).isEmpty());
+    CHECK(DateText::momentText(QVariant()).isEmpty());
+    CHECK(DateText::momentText(QVariant(QDateTime())).isEmpty());
+
+    // The locale's own order, the year still in full.
+    const AppLocale de(QLocale(QLocale::German, QLocale::Germany));
+    CHECK(DateText::dayText(iso).endsWith(QStringLiteral(".2026")));
 }

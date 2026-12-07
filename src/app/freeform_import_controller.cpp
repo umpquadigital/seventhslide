@@ -26,6 +26,7 @@
 #include <seventhslide/freeform/own_media.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/media/convert.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
@@ -305,7 +306,8 @@ qint64 FreeformImportController::readFile(const QString& url)
 
 /// ``{fileName, defaultFolderName, kind, items: [{index, name, folder, preview,
 /// refusal}], outputs: [{index, id, name, size, shape, choices: [{id, name,
-/// label}], suggested}], pictures, videos, bytes, fonts, notIncluded,
+/// label}], suggested}], pictures, videos, bytes (and bytesText, as people
+/// read a size: "4.8 MB"), fonts, notIncluded,
 /// service: {name, rows, notes}}``; ``service`` only for a rundown.
 QVariantMap FreeformImportController::summary() const
 {
@@ -429,15 +431,15 @@ QVariantMap FreeformImportController::summary() const
             notes.push_back(tr("%n row(s) come in without their files: they are not with this file.", "",
                                without_files));
         }
-        out.insert(QStringLiteral("bytes"), bytes + static_cast<qint64>(loose_bytes));
+        bytes += static_cast<qint64>(loose_bytes);
         out.insert(QStringLiteral("service"), QVariantMap{
                                                   {QStringLiteral("name"), q(r.name)},
                                                   {QStringLiteral("rows"), static_cast<int>(r.rows.size())},
                                                   {QStringLiteral("notes"), notes},
                                               });
-    } else {
-        out.insert(QStringLiteral("bytes"), bytes);
     }
+    out.insert(QStringLiteral("bytes"), bytes);
+    out.insert(QStringLiteral("bytesText"), QString::fromStdString(media::format_file_size(bytes)));
     return out;
 }
 

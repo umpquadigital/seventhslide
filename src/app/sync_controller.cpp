@@ -201,6 +201,17 @@ QString gigabytes(std::int64_t bytes)
     return QLocale().toString(static_cast<double>(bytes) / 1e9, 'f', 1) + QStringLiteral(" GB");
 }
 
+/// How much of its size limit a library uses: "1.2 of 5.0 GB used", or
+/// "1.2 GB used, no limit" for none.
+QString utilization_text(std::int64_t used, std::int64_t limit)
+{
+    const auto number = [](std::int64_t bytes) {
+        return QLocale().toString(static_cast<double>(bytes) / 1e9, 'f', 1);
+    };
+    return limit > 0 ? SyncController::tr("%1 of %2 GB used").arg(number(used), number(limit))
+                     : SyncController::tr("%1 GB used, no limit").arg(number(used));
+}
+
 json failure(const std::string& why)
 {
     return {{"ok", false}, {"error", why}};
@@ -1369,8 +1380,10 @@ QVariantMap SyncController::openLibrary() const
     if (const auto* self = list.find(me)) {
         out[QStringLiteral("role")] = q(std::string(sync::role_name(self->role)));
     }
+    const auto used = held->sync->report().media.used;
     out[QStringLiteral("sizeLimit")] = static_cast<double>(list.size_limit);
-    out[QStringLiteral("sizeUsed")] = static_cast<double>(held->sync->report().media.used);
+    out[QStringLiteral("sizeUsed")] = static_cast<double>(used);
+    out[QStringLiteral("utilization")] = utilization_text(used, list.size_limit);
     // The computers on the list: one off it (removed, left, or joined again
     // under another machine id) is kept there for the files it sent, and
     // shown no more.
