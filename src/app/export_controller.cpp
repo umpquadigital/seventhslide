@@ -5,6 +5,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "freeform_library_controller.hpp"
+#include "bible_library_controller.hpp"
 #include "library_controller.hpp"
 #include "local_file_path.hpp"
 #include "media_controller.hpp"
@@ -681,6 +682,7 @@ ExportController::ExportController(session::Session& session,
                                    PreviewResources& previews,
                                    OpenLibrary& open_library,
                                    LibraryController& library,
+                                   BibleLibraryController& bibles,
                                    FreeformLibraryController& freeform,
                                    MediaController& media,
                                    QObject* parent)
@@ -689,6 +691,7 @@ ExportController::ExportController(session::Session& session,
     , previews_(previews)
     , open_library_(open_library)
     , library_(library)
+    , bibles_(bibles)
     , freeform_(freeform)
     , media_(media)
 {
@@ -877,7 +880,7 @@ qint64 ExportController::exportBibleImages(const QVariantList& ranges,
                                            const QString& outputId,
                                            const QString& file)
 try {
-    const qint64 bible_id = library_.selectedBibleId();
+    const qint64 bible_id = bibles_.selectedBibleId();
     if (bible_id < 0) {
         return refuse(refusal::no_bible_chosen());
     }
@@ -889,9 +892,9 @@ try {
         const auto range = raw.toMap();
         const int start_verse = range.value(QStringLiteral("verseStart")).toInt();
         const int end_verse = range.value(QStringLiteral("verseEnd")).toInt();
-        if (auto passage = library_.bible_passage(bible_id, library_.selectedBibleBook(),
-                                                  library_.selectedBibleChapter(), start_verse,
-                                                  end_verse)) {
+        if (auto passage = bibles_.bible_passage(bible_id, bibles_.selectedBibleBook(),
+                                                 bibles_.selectedBibleChapter(), start_verse,
+                                                 end_verse)) {
             auto title = passage->ref;
             job->entries.push_back({std::move(title), std::move(*passage)});
         }

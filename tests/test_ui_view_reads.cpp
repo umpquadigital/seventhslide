@@ -2286,7 +2286,7 @@ TEST_CASE("Settings > Bibles: abbreviation, search and switching one off", "[ui]
     const auto rows = visible_qml_items_of(sheet, "BibleTableRow");
     REQUIRE(rows.size() == 1);
     CHECK_FALSE(rows.front()->property("on").toBool());
-    CHECK(facade.library()->enabledBibles()->rowCount() == 0);
+    CHECK(facade.bibles()->enabledBibles()->rowCount() == 0);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
@@ -2298,15 +2298,15 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     const auto lib = seventhslide::test::fill_sample_library(facade);
-    REQUIRE(facade.library()->setBibleAbbreviation(lib.bible, QStringLiteral("SB")).isEmpty());
+    REQUIRE(facade.bibles()->setBibleAbbreviation(lib.bible, QStringLiteral("SB")).isEmpty());
     seventhslide::model::BibleVerse verse;
     verse.book = "John";
     verse.chapter = 3;
     verse.verse_num = 16;
     verse.text = "For God so loved the world";
     const auto second = facade.bible_repo()->import_bible("Another Bible", "", {verse});
-    REQUIRE(facade.library()->setBibleAbbreviation(second, QStringLiteral("XB")).isEmpty());
-    facade.library()->refresh_bibles();
+    REQUIRE(facade.bibles()->setBibleAbbreviation(second, QStringLiteral("XB")).isEmpty());
+    facade.bibles()->refresh_bibles();
     OperatorUi ui(facade);
     auto* w = ui.window();
     QObject* settings = ui.find_component("AppSettingsDialog");
@@ -2382,7 +2382,7 @@ TEST_CASE("Settings > Bibles: a table to sort and edit in place", "[ui][settings
     const auto toggles = visible_qml_items_of(row(QStringLiteral("Another Bible")), "ToggleSwitch");
     REQUIRE(toggles.size() == 1);
     click(w, centre_of(toggles.front()));
-    CHECK(facade.library()->enabledBibles()->rowCount() == 1);
+    CHECK(facade.bibles()->enabledBibles()->rowCount() == 1);
     CHECK_FALSE(row(QStringLiteral("Another Bible"))->property("on").toBool());
     CHECK(shown() == QStringLiteral("Renamed Bible"));
 

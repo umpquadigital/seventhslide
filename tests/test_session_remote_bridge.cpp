@@ -787,7 +787,7 @@ TEST_CASE("Bridge: library_page lists only the Bibles switched on", "[app][remot
     Remote bridge{facade};
     const auto kjv = facade.bible_repo()->import_bible("King James", "", {});
     const auto web = facade.bible_repo()->import_bible("World English", "", {});
-    REQUIRE(facade.library()->setBibleEnabled(web, false).isEmpty());
+    REQUIRE(facade.bibles()->setBibleEnabled(web, false).isEmpty());
 
     seventhslide::remote::LibraryQuery q;
     q.kind = "bibles";

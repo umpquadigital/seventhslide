@@ -119,7 +119,7 @@ TEST_CASE("Selecting Bible verses in the library", "[ui][selection]")
     REQUIRE(panel->setProperty("tabIndex", 2));
     QTest::qWait(50);
     QQuickItem* list =
-        list_view_of(panel, facade.library()->property("bibleVerses").value<QObject*>());
+        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
     REQUIRE(list != nullptr);
     REQUIRE(list->property("count").toInt() == 5);
     auto* w = ui.window();

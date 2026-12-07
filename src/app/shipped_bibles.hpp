@@ -1,7 +1,7 @@
 #pragma once
 
 // The Bibles SeventhSlide ships, which a library takes a copy of once
-// (LibraryController::take_shipped_bibles), as it does the shipped fonts;
+// (BibleLibraryController::take_shipped_bibles), as it does the shipped fonts;
 // and a Bible the operator imports. Both are written off the window's
 // thread, through a connection of the worker's own.
 

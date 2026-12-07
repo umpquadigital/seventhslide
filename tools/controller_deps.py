@@ -24,14 +24,14 @@ ALLOWED = {
     # The use cases that reach across areas by what they are. What plays and
     # what a rundown row carries are made by the library tab that holds it;
     # these two play it and add it.
-    "live_controller.hpp": {"LibraryController", "FreeformLibraryController",
-                            "MediaController", "WebLibraryController",
-                            "LiveLibraryController"},
-    "rundown_controller.hpp": {"LibraryController", "FreeformLibraryController",
-                               "MediaController", "WebLibraryController",
-                               "LiveLibraryController"},
-    "export_controller.hpp": {"LibraryController", "FreeformLibraryController",
-                              "MediaController"},
+    "live_controller.hpp": {"LibraryController", "BibleLibraryController",
+                            "FreeformLibraryController", "MediaController",
+                            "WebLibraryController", "LiveLibraryController"},
+    "rundown_controller.hpp": {"LibraryController", "BibleLibraryController",
+                               "FreeformLibraryController", "MediaController",
+                               "WebLibraryController", "LiveLibraryController"},
+    "export_controller.hpp": {"LibraryController", "BibleLibraryController",
+                              "FreeformLibraryController", "MediaController"},
     # An import adds to every library a file can hold: Freeform, media,
     # fonts and services.
     "freeform_import_controller.hpp": {"FreeformLibraryController", "MediaController",
@@ -50,6 +50,11 @@ ALLOWED = {
                                 "RundownController"},
     # A service's first slide, from the rows it reads out of the library.
     "service_thumbs.hpp": {"LibraryController"},
+    # The shipped Bibles' calls the sync code makes on the library
+    # (set_may_take_shipped, recheck_taking_bibles, stop_taking_bibles) are
+    # the Bible library's; the library passes them on, as that code is
+    # another team's and calls them here.
+    "library_controller.hpp": {"BibleLibraryController"},
     # Parts of one area: they are their controller's.
     "media_library.hpp": {"MediaController"},
     "sync_admin.hpp": {"SyncController"},

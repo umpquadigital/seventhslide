@@ -61,6 +61,7 @@
 
 // The controllers are held by pointer, so this header names them only; moc
 // still needs each one to register the properties below.
+Q_MOC_INCLUDE("bible_library_controller.hpp")
 Q_MOC_INCLUDE("font_controller.hpp")
 Q_MOC_INCLUDE("freeform_library_controller.hpp")
 Q_MOC_INCLUDE("library_controller.hpp")
@@ -108,6 +109,7 @@ class OutputWindowHost;
 namespace seventhslide::app {
 
 class BackgroundThemeCopier;
+class BibleLibraryController;
 class IShowSetup;
 class SlideEditSession;
 class FreeformLibraryController;
@@ -177,8 +179,10 @@ class SessionFacade : public QObject,
     Q_PROPERTY(QString openProgramName READ openProgramName NOTIFY openProgramChanged)
     /// The slide editor: a Freeform item or a theme (see slide_edit_session.hpp).
     Q_PROPERTY(seventhslide::app::SlideEditSession* slideEdit READ slideEdit CONSTANT)
-    /// The song, Bible and service library (see library_controller.hpp).
+    /// The song and service library (see library_controller.hpp).
     Q_PROPERTY(seventhslide::app::LibraryController* library READ library CONSTANT)
+    /// The library's Bibles (see bible_library_controller.hpp).
+    Q_PROPERTY(seventhslide::app::BibleLibraryController* bibles READ bibles CONSTANT)
     /// How the Library panel's tabs are laid out on this computer (see
     /// library_tab_layout.hpp).
     Q_PROPERTY(seventhslide::app::LibraryTabLayout* libraryTabLayout READ libraryTabLayout CONSTANT)
@@ -371,6 +375,8 @@ public:
     [[nodiscard]] const SlideEditSession* slideEdit() const noexcept { return slide_edit_.get(); }
     [[nodiscard]] LibraryController* library() noexcept { return library_.get(); }
     [[nodiscard]] const LibraryController* library() const noexcept { return library_.get(); }
+    [[nodiscard]] BibleLibraryController* bibles() noexcept { return bibles_.get(); }
+    [[nodiscard]] const BibleLibraryController* bibles() const noexcept { return bibles_.get(); }
     [[nodiscard]] LibraryTabLayout* libraryTabLayout() noexcept { return library_tab_layout_.get(); }
     [[nodiscard]] MediaController* media() noexcept { return media_.get(); }
     [[nodiscard]] FreeformLibraryController* freeformLibrary() noexcept
@@ -546,6 +552,7 @@ private:
     /// Freeform tiles are drawn for its outputs.
     std::unique_ptr<ShowEngine> library_engine_;
     std::unique_ptr<LibraryController> library_;
+    std::unique_ptr<BibleLibraryController> bibles_;
     std::unique_ptr<LibraryTabLayout> library_tab_layout_;
     std::unique_ptr<MediaController> media_;
     /// Copies background themes into Freeform slides.

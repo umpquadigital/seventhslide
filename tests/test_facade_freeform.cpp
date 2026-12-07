@@ -1271,8 +1271,8 @@ TEST_CASE("A Bible passage saved as Freeform waits for its theme's font still on
     };
     const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
     facade.refresh_library();
-    REQUIRE(facade.library()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.library()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
 
     using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{path, {FileArrival::State::Queued, 0, 100}}});
@@ -1340,8 +1340,8 @@ TEST_CASE("SessionFacade saveBibleAsFreeform leaves the live item alone", "[app]
     };
     const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
     facade.refresh_library();
-    REQUIRE(facade.library()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.library()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
 
     const auto result = facade.saveBibleAsFreeform(16, 17, QStringLiteral("John 3:16-17 (edit)"));
     REQUIRE(result.value(QStringLiteral("error")).toString().isEmpty());

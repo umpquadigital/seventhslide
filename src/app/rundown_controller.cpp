@@ -4,6 +4,7 @@
 
 #include "entry_error.hpp"
 #include "freeform_library_controller.hpp"
+#include "bible_library_controller.hpp"
 #include "library_controller.hpp"
 #include "live_library_controller.hpp"
 #include "media_controller.hpp"
@@ -58,6 +59,7 @@ nlohmann::json object_of(const nlohmann::json& data)
 
 RundownController::RundownController(session::Session& session,
                                      const LibraryController& library,
+                                     const BibleLibraryController& bibles,
                                      const MediaController& media,
                                      const FreeformLibraryController& freeform,
                                      const WebLibraryController& web,
@@ -66,6 +68,7 @@ RundownController::RundownController(session::Session& session,
     : QObject(parent)
     , session_(session)
     , library_(library)
+    , bibles_(bibles)
     , media_(media)
     , freeform_(freeform)
     , web_(web)
@@ -256,11 +259,11 @@ bool RundownController::addBible(int verse_start, int verse_end, int at_index)
 {
     // The operator's browse selection, into the explicit-coordinate one the
     // remote also uses, so there is one copy of the work and its errors.
-    if (library_.selectedBibleId() < 0) {
+    if (bibles_.selectedBibleId() < 0) {
         return false;
     }
-    return add_bible_ref(library_.selectedBibleId(), library_.selectedBibleBook(),
-                         library_.selectedBibleChapter(), verse_start, verse_end, at_index);
+    return add_bible_ref(bibles_.selectedBibleId(), bibles_.selectedBibleBook(),
+                         bibles_.selectedBibleChapter(), verse_start, verse_end, at_index);
 }
 
 bool RundownController::add_bible_ref(qint64 bible_id,
@@ -271,7 +274,7 @@ bool RundownController::add_bible_ref(qint64 bible_id,
                                       int at_index)
 try {
     const auto passage =
-        library_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
+        bibles_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
     if (!passage) {
         return false;
     }

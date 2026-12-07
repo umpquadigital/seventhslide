@@ -351,8 +351,8 @@ the same font added on two computers becomes a single record.
 ### Shipped Bibles
 
 A library takes a copy of the shipped Bibles (`third_party/bibles`) in the
-same way, through `LibraryController::take_shipped_bibles`. The Bibles are in
-the program's own resources, not in applib's, so a library that a test
+same way, through `BibleLibraryController::take_shipped_bibles`. The Bibles are
+in the program's own resources, not in applib's, so a library that a test
 creates takes none.
 
 Several full Bibles take seconds to write, so the window's thread does not
@@ -365,7 +365,7 @@ library closes or switches, when it turns view only or joined here, and when
 the app quits. After that the worker commits nothing more and soon lets go of
 the file. A library that is held only in memory takes none.
 
-A Bible the operator imports (`LibraryController::importBible`) is read and
+A Bible the operator imports (`BibleLibraryController::importBible`) is read and
 written the same way (`import_bible_into`), with a `BibleWrite` of its own,
 closed when the library closes or switches, turns view only, or the app
 quits. Into a library held only in memory it is read off the window's thread
@@ -506,7 +506,8 @@ library context and the shows that play from it:
 - **The library context.** `OpenLibrary` (the open library's database,
   settings, media folder, the registry and this computer's own stores), the
   library tabs (`session.library`, `session.media`, ...), the slide editor,
-  the tools, the registry, profiles and sync.
+  the tools, the registry, profiles and sync. The Bibles are
+  `BibleLibraryController` (`session.bibles`).
 - **`PreviewResources`** (fonts, measurer, image cache and theme revision)
   and **`LibraryResources`**, the library's `IShowResources`
   (`show_resources.hpp`): what every show draws and plays with, which is no

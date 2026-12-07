@@ -9,6 +9,7 @@
 #include "session_facade.hpp"
 
 #include "background_theme_copier.hpp"
+#include "bible_library_controller.hpp"
 
 #include "font_controller.hpp"
 
@@ -117,6 +118,7 @@ SessionFacade::SessionFacade(QObject* parent)
     , library_engine_(std::make_unique<ShowEngine>(resources_, library_setup_, *audio_,
                                                    ShowEngine::Sound::Outputs, this))
     , library_(std::make_unique<LibraryController>(this))
+    , bibles_(std::make_unique<BibleLibraryController>(this))
     , library_tab_layout_(std::make_unique<LibraryTabLayout>(this))
     , media_(std::make_unique<MediaController>(open_library_, this))
     , freeform_library_(std::make_unique<FreeformLibraryController>(
@@ -126,7 +128,8 @@ SessionFacade::SessionFacade(QObject* parent)
     , live_library_(std::make_unique<LiveLibraryController>(open_library_, this))
     , library_console_(std::make_unique<ShowConsole>(
           QString::fromLatin1(ShowConsole::k_library_id), *library_engine_,
-          LibraryTabs{*library_, *freeform_library_, *media_, *web_library_, *live_library_},
+          LibraryTabs{*library_, *bibles_, *freeform_library_, *media_, *web_library_,
+                      *live_library_},
           open_library_, this))
     , slide_edit_(std::make_unique<SlideEditSession>(library_engine_->session(), previews_,
                                                      *freeform_library_,
@@ -138,14 +141,17 @@ SessionFacade::SessionFacade(QObject* parent)
     , convert_(std::make_unique<ConvertController>(*tools_, open_library_, *media_, this))
     , download_(std::make_unique<DownloadController>(*tools_, open_library_, *media_, this))
     , exporter_(std::make_unique<ExportController>(library_engine_->session(), previews_,
-                                                   open_library_, *library_, *freeform_library_,
-                                                   *media_, this))
+                                                   open_library_, *library_, *bibles_,
+                                                   *freeform_library_, *media_, this))
     , freeform_import_(std::make_unique<FreeformImportController>(
           library_engine_->session(), open_library_, *freeform_library_, *media_, *fonts_,
           *library_, this))
     , programs_(std::make_unique<ProgramsController>(open_library_, this))
     , signage_machines_(std::make_unique<SignageMachinesController>(open_library_, this))
 {
+    // The shipped Bibles' calls the sync code makes on the library reach
+    // the Bibles.
+    library_->set_bibles(bibles_.get());
     bg_copier_ = std::make_unique<BackgroundThemeCopier>(library_engine_->session(), open_library_,
                                                          *media_, this);
     slide_edit_->set_background_copier(bg_copier_.get());
@@ -188,7 +194,7 @@ db::ServiceRepository* SessionFacade::service_repo() noexcept
 
 db::BibleRepository* SessionFacade::bible_repo() noexcept
 {
-    return library_->bible_repo();
+    return bibles_->bible_repo();
 }
 
 db::FreeformRepository* SessionFacade::freeform_repo() noexcept
@@ -258,7 +264,8 @@ ShowConsole* SessionFacade::open_show(std::unique_ptr<IShowSetup> setup,
     // for the next.
     auto opening = std::make_unique<OtherShow>(
         QStringLiteral("show-%1").arg(++shows_opened_), std::move(setup), resources_, *audio_,
-        LibraryTabs{*library_, *freeform_library_, *media_, *web_library_, *live_library_},
+        LibraryTabs{*library_, *bibles_, *freeform_library_, *media_, *web_library_,
+                    *live_library_},
         open_library_);
     auto& show = opening->console;
     wire_show(show);
@@ -456,6 +463,7 @@ void SessionFacade::wire_controllers()
         connect(&controller, &Controller::errorOccurred, this, &SessionFacade::errorOccurred);
     };
     report_errors(*library_);
+    report_errors(*bibles_);
     report_errors(*media_);
     report_errors(*programs_);
     report_errors(*signage_machines_);
@@ -540,7 +548,7 @@ void SessionFacade::wire_controllers()
     // A font changing under text moves it, so that waits until nothing is
     // live in any show: fonts are the whole program's.
     fonts_->set_may_write([this] { return !open_library_.read_only(); });
-    library_->set_may_write([this] { return !open_library_.read_only(); });
+    bibles_->set_may_write([this] { return !open_library_.read_only(); });
     fonts_->set_may_reload([this] { return !anything_live_in_any_show(); });
     // Removing a font still coming says so.
     fonts_->set_on_its_way([this](const std::string& path) { return media_->on_its_way(path); });
@@ -671,6 +679,7 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     }
     fonts_->library_opened();
     library_->attach(database);
+    bibles_->attach(database);
     media_->attach(database);
     freeform_library_->attach(database);
     web_library_->attach(database);
@@ -815,7 +824,7 @@ void SessionFacade::close_library()
         return;
     }
     // Its own writes, from here on, would wait for a shipped Bible's.
-    library_->stop_taking_bibles();
+    bibles_->stop_taking_bibles();
     // A desktop window moved a moment ago is saved with this library's
     // destinations, before another's are loaded over them.
     if (auto* host = library_engine_->output_host(); host != nullptr) {
@@ -858,6 +867,7 @@ void SessionFacade::release_library()
     close_show();
     library_console_->rundown()->clear();
     open_library_.stop_profiles();
+    bibles_->detach();
     library_->detach();
     media_->detach();
     freeform_library_->detach();
@@ -874,7 +884,7 @@ void SessionFacade::release_library()
     refresh_library();
     programs_->refresh();
     signage_machines_->refresh();
-    emit library_->bibleBrowseChanged();
+    emit bibles_->bibleBrowseChanged();
     // Not ready before readOnly changes: what follows it sees no library open.
     ready_ = false;
     if (was_read_only) {
@@ -891,7 +901,7 @@ void SessionFacade::set_read_only(bool read_only)
     // Query-only is this connection's; the shipped Bibles are written through
     // another.
     if (read_only) {
-        library_->recheck_taking_bibles();
+        bibles_->recheck_taking_bibles();
     }
     if (!read_only && ready_) {
         write_open_repairs();
@@ -953,7 +963,7 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         library_->refresh_songs(changed.keys("songs"));
     }
     if (touched({"bibles", "verses"})) {
-        library_->refresh_bibles();
+        bibles_->refresh_bibles();
     }
     for (const auto kind : db::k_media_kinds) {
         const auto tables = db::media_tables(kind);
@@ -1207,7 +1217,7 @@ void SessionFacade::apply_app_settings_live(bool rebuild)
 void SessionFacade::refresh_library()
 {
     library_->refresh_songs();
-    library_->refresh_bibles();
+    bibles_->refresh_bibles();
     media_->refresh();
     freeform_library_->rebuild_freeform_browser();
     web_library_->rebuild_browser();

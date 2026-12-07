@@ -4,6 +4,7 @@
 // them. The facade's header only names the controllers; tests reach into all
 // of them.
 
+#include "bible_library_controller.hpp"
 #include "destinations_controller.hpp"
 #include "freeform_library_controller.hpp"
 #include "web_library_controller.hpp"

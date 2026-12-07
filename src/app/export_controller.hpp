@@ -55,6 +55,7 @@ class Session;
 
 namespace seventhslide::app {
 
+class BibleLibraryController;
 class FreeformLibraryController;
 class LibraryController;
 class MediaController;
@@ -103,6 +104,7 @@ public:
                      PreviewResources& previews,
                      OpenLibrary& open_library,
                      LibraryController& library,
+                     BibleLibraryController& bibles,
                      FreeformLibraryController& freeform,
                      MediaController& media,
                      QObject* parent = nullptr);
@@ -224,6 +226,7 @@ private:
     PreviewResources& previews_;
     OpenLibrary& open_library_;
     LibraryController& library_;
+    BibleLibraryController& bibles_;
     FreeformLibraryController& freeform_;
     MediaController& media_;
     qint64 last_request_id_ = 0;

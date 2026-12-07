@@ -30,6 +30,7 @@
 
 namespace seventhslide::app {
 
+class BibleLibraryController;
 class FreeformLibraryController;
 class LibraryController;
 class LiveLibraryController;
@@ -43,6 +44,7 @@ class LiveController : public QObject {
 public:
     LiveController(session::Session& session,
                    const LibraryController& library,
+                   const BibleLibraryController& bibles,
                    FreeformLibraryController& freeform_library,
                    const MediaController& media,
                    const WebLibraryController& web_library,
@@ -161,6 +163,7 @@ private:
 
     session::Session& session_;
     const LibraryController& library_;
+    const BibleLibraryController& bibles_;
     FreeformLibraryController& freeform_library_;
     /// Titles the library files played from it.
     const MediaController& media_;

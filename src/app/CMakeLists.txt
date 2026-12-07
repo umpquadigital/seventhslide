@@ -18,6 +18,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     show_console.cpp
     show_console_outputs.cpp
     library_controller.cpp
+    bible_library_controller.cpp
     library_tab_layout.cpp
     library_resources.cpp
     library_setup.cpp
