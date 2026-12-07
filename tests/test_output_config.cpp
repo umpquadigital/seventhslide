@@ -406,7 +406,7 @@ TEST_CASE("audio fades follow the theme priority, tier by tier", "[model][audio]
     const auto with = [&](std::vector<std::string> priority) {
         return resolve_audio_fades(output, service, file, priority);
     };
-    // Song / Item first: the file's, then the service's, then the output's.
+    // Item first: the file's, then the service's, then the output's.
     CHECK(with({"content", "service", "global"}) == AudioFades{300, 5000, 400, true});
     // Service first: its fade out over the file's.
     CHECK(with({"service", "content", "global"}) == AudioFades{300, 2000, 400, true});
