@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import SeventhSlide
 
 // Import Songs: several files picked at once, read but not yet saved. One row
@@ -15,11 +14,8 @@ AppDialog {
 
     /// ``LibraryController::readSongFiles``' rows.
     property var rows: []
-    /// The ``row`` of each song unchecked.
-    property var unchecked: ({})
-
-    readonly property var songs: root.rows.filter(r => r.importable)
-    readonly property var chosen: root.songs.filter(r => !root.unchecked[r.row]).map(r => r.row)
+    /// The ``row`` of each song ticked.
+    readonly property alias chosen: songTicks.chosen
 
     /// What importing the chosen songs came to: ``importReadSongs``' result.
     signal imported(var result)
@@ -39,26 +35,10 @@ AppDialog {
                 return
             root.readRequest = -1
             root.rows = rows
-            root.unchecked = ({})
+            songTicks.reset()
             // None at all is an error the library has reported.
             root.open = root.rows.length > 0
         }
-    }
-
-    function toggle(row) {
-        const next = Object.assign({}, root.unchecked)
-        if (next[row])
-            delete next[row]
-        else
-            next[row] = true
-        root.unchecked = next
-    }
-
-    function setAll(on) {
-        const next = {}
-        if (!on)
-            root.songs.forEach(r => { next[r.row] = true })
-        root.unchecked = next
     }
 
     function discardRead() {
@@ -75,80 +55,19 @@ AppDialog {
     // After ``accepted``, which closing comes before.
     onClosed: Qt.callLater(root.discardRead)
 
-    Item {
-        visible: root.songs.length > 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: 20
-
-        RowLayout {
-            anchors.fill: parent
-            spacing: 8
-
-            CheckMark {
-                checked: root.chosen.length === root.songs.length
-                partial: root.chosen.length > 0
-            }
-            Text {
-                text: qsTr("All songs")
-                color: Style.text
-                font.pixelSize: Style.fontBody
-            }
-            Item { Layout.fillWidth: true }
-            Text {
-                text: qsTr("%1 of %2 selected").arg(root.chosen.length).arg(root.songs.length)
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
-            }
-        }
-        MouseArea {
-            objectName: "songImportAll"
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.setAll(root.chosen.length !== root.songs.length)
-        }
-    }
-
-    ListWell {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredHeight: rowList.contentHeight + rowList.topMargin + rowList.bottomMargin + 2
-
-        WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
-
-            WellList {
-                id: rowList
-                objectName: "songImportList"
-                model: root.rows
-
-                delegate: PickRow {
-                    id: songRow
-                    required property var modelData
-                    readonly property bool checkedRow: songRow.modelData.importable
-                                                       && !root.unchecked[songRow.modelData.row]
-
-                    title: songRow.modelData.title
-                    subtitle: songRow.modelData.note
-                    subtitleInk: Style.textWarning
-                    dimmed: !songRow.checkedRow
-                    leading: CheckMark {
-                        enabled: songRow.modelData.importable
-                        checked: songRow.checkedRow
-                    }
-                    trailing: Text {
-                        text: songRow.modelData.format
-                        color: Style.textCaption
-                        font.pixelSize: Style.fontSmall
-                        textFormat: Text.PlainText
-                    }
-                    onClicked: {
-                        if (songRow.modelData.importable)
-                            root.toggle(songRow.modelData.row)
-                    }
-                }
-            }
-        }
+    TickList {
+        id: songTicks
+        objectName: "songImportTicks"
+        rows: root.rows
+        keyOf: row => row.row
+        tickableOf: row => row.importable
+        titleOf: row => row.title
+        subtitleOf: row => row.note
+        subtitleInkOf: row => Style.textWarning
+        noteOf: row => row.format
+        allLabel: qsTr("All songs")
+        countText: qsTr("%1 of %2 selected").arg(songTicks.chosen.length).arg(songTicks.tickable.length)
+        allName: "songImportAll"
+        listName: "songImportList"
     }
 }

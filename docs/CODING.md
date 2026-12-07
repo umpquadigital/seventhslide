@@ -985,6 +985,9 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   `tools/text_fields.py`, which CI runs, lists the few fields that a view
   defines itself, and why.
 - `AppPromptDialog` is the only name prompt.
+- A length of time kept in milliseconds and typed in seconds is a
+  `DurationField` (an audio fade's, a `FadeField`), and rows an import ticks
+  are a `TickList` (`tools/kit_fields.py`, which CI runs).
 - An audio fade set is typed in one place: `js/Fades.js` turns a stored set
   into what a form types and back, and `FadeRows` lays out its lengths
   (`tools/fade_keys.py`, which CI runs).

@@ -51,20 +51,18 @@ AppMenu {
             color: Style.menuInk
             font.pixelSize: Style.fontBody
         }
-        NumberField {
+        DurationField {
             id: fadeField
             objectName: "takeFadeLength"
+            // Named by the row's own words.
+            label: ""
             anchors.right: parent.right
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             compact: true
             fieldWidth: 76
-            unit: "s"
-            displayScale: 0.001
-            decimals: 2
             step: 100
             minValue: 100
-            maxValue: 10000
             value: menu.fadeMs
             onCommit: function (n) {
                 if (menu.column.show)

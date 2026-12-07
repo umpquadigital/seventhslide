@@ -177,6 +177,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/RibbonSwatch.qml
         controls/AppMenu.qml
         controls/ChecklistField.qml
+        controls/DurationField.qml
         controls/FadeField.qml
         controls/FadeRows.qml
         controls/FooterButtons.qml
@@ -197,6 +198,7 @@ qt_add_qml_module(seventhslide_ui
         controls/BadgeText.qml
         controls/ListWell.qml
         controls/WellList.qml
+        controls/TickList.qml
         controls/ReleaseNotesWell.qml
         controls/MenuHeading.qml
         controls/MenuItemRow.qml

@@ -365,44 +365,17 @@ Item {
                                 SettingRow {
                                     visible: panel.destType === "ndi" && panel.dialog.local
                                     label: qsTr("Transport")
-                                    DropdownField {
-                                        id: transportField
-                                        readonly property var choices: [
-                                            { key: "auto", label: qsTr("Automatic") },
-                                            { key: "rudp", label: qsTr("Reliable UDP") },
-                                            { key: "udp", label: qsTr("UDP") },
-                                            { key: "multi_tcp", label: qsTr("Multi-TCP") },
-                                            { key: "tcp", label: qsTr("Single TCP") }
-                                        ]
-                                        readonly property string current:
-                                            panel.dialog.session ? panel.dialog.session.ndiTransport : "auto"
+                                    OptionField {
                                         width: panel.controlW
-                                        text: {
-                                            const chosen = choices.find(c => c.key === current)
-                                            return chosen ? chosen.label : choices[0].label
-                                        }
-                                        open: transportMenu.visible
-                                        onClicked: transportMenu.visible ? transportMenu.close()
-                                                                         : transportMenu.openAt()
-
-                                        AppMenu {
-                                            id: transportMenu
-                                            anchorItem: transportField
-                                            minWidth: transportField.width
-                                            Repeater {
-                                                model: transportField.choices
-                                                delegate: MenuItemRow {
-                                                    required property var modelData
-                                                    checkable: true
-                                                    checked: transportField.current === modelData.key
-                                                    label: modelData.label
-                                                    onTriggered: {
-                                                        panel.dialog.setNdiTransport(modelData.key)
-                                                        transportMenu.close()
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        options: [
+                                            { value: "auto", label: qsTr("Automatic") },
+                                            { value: "rudp", label: qsTr("Reliable UDP") },
+                                            { value: "udp", label: qsTr("UDP") },
+                                            { value: "multi_tcp", label: qsTr("Multi-TCP") },
+                                            { value: "tcp", label: qsTr("Single TCP") }
+                                        ]
+                                        value: panel.dialog.session ? panel.dialog.session.ndiTransport : "auto"
+                                        onPicked: function (value) { panel.dialog.setNdiTransport(value) }
                                     }
                                 }
                                 // Sends while enabled whether the bar's Live
@@ -500,41 +473,23 @@ Item {
                                 }
                                 SettingRow {
                                     label: qsTr("Size")
-                                    DropdownField {
-                                        id: sizeField
+                                    OptionField {
                                         width: panel.controlW
                                         enabled: !panel.dialog.destMatchesOutput(panel.dest)
                                                  && !panel.dialog.destAudioOnly(panel.dest)
                                         text: panel.dialog.destSizeText(panel.dest)
-                                        open: sizeMenu.visible
-                                        onClicked: sizeMenu.visible ? sizeMenu.close() : sizeMenu.openAt()
-
-                                        AppMenu {
-                                            id: sizeMenu
-                                            anchorItem: sizeField
-                                            minWidth: sizeField.width
-                                            Repeater {
-                                                model: panel.dialog.destSizeOptions()
-                                                delegate: MenuItemRow {
-                                                    required property var modelData
-                                                    checkable: true
-                                                    checked: {
-                                                        const size = panel.dialog.destSize(panel.dest)
-                                                        return !!size && size.h === modelData.h
-                                                    }
-                                                    label: modelData.label
-                                                    // None without a width: it
-                                                    // takes its output's shape.
-                                                    shortcut: modelData.w > 0
-                                                              ? qsTr("%1 × %2").arg(modelData.w).arg(modelData.h)
-                                                              : ""
-                                                    onTriggered: {
-                                                        panel.dialog.setDestinationSize(panel.dest.id,
-                                                                                        modelData.h)
-                                                        sizeMenu.close()
-                                                    }
-                                                }
-                                            }
+                                        // An option without a width takes its output's shape.
+                                        options: panel.dialog.destSizeOptions().map(o => ({
+                                            value: o.h,
+                                            label: o.label,
+                                            note: o.w > 0 ? qsTr("%1 × %2").arg(o.w).arg(o.h) : ""
+                                        }))
+                                        value: {
+                                            const size = panel.dialog.destSize(panel.dest)
+                                            return size ? size.h : undefined
+                                        }
+                                        onPicked: function (value) {
+                                            panel.dialog.setDestinationSize(panel.dest.id, value)
                                         }
                                     }
                                 }

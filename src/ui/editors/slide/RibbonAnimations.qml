@@ -137,29 +137,16 @@ Row {
             }
         ]
         row2: [
-            NumberField {
+            DurationField {
                 objectName: "ribbonAnimationMs"
-                label: qsTr("Duration")
-                unit: "s"
-                displayScale: 0.001
-                decimals: 2
-                fieldWidth: 84
-                step: 50
-                minValue: 0
                 maxValue: 60000
                 enabled: !!tab.current
                 value: tab.current ? Number(tab.current.durationMs) : 500
                 onCommit: function (n) { tab.dialog.setAnimationField("duration_ms", n) }
             },
-            NumberField {
+            DurationField {
                 objectName: "ribbonAnimationDelay"
                 label: qsTr("Delay")
-                unit: "s"
-                displayScale: 0.001
-                decimals: 2
-                fieldWidth: 84
-                step: 50
-                minValue: 0
                 maxValue: 60000
                 enabled: !!tab.current
                 value: tab.current ? Number(tab.current.delayMs) : 0

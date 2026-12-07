@@ -19,8 +19,6 @@ AppDialog {
 
     /// ``fileRead``'s summary of the file read.
     property var summary: ({})
-    /// The ``index`` of each item unticked.
-    property var unchecked: ({})
     /// Each file output's target here, by place: an output id, or "".
     property var mapping: []
     property string folderName: ""
@@ -31,8 +29,9 @@ AppDialog {
     property int importRequest: -1
 
     readonly property var items: root.summary.items ?? []
-    readonly property var importable: root.items.filter(i => !i.refusal)
-    readonly property var chosen: root.importable.filter(i => !root.unchecked[i.index]).map(i => i.index)
+    readonly property alias importable: itemTicks.tickable
+    /// The ``index`` of each item ticked.
+    readonly property alias chosen: itemTicks.chosen
     readonly property var fileOutputs: root.summary.outputs ?? []
     readonly property var service: root.summary.service ?? null
     readonly property bool anyOutput: root.mapping.some(id => id.length > 0)
@@ -60,28 +59,12 @@ AppDialog {
 
     function show(summary) {
         root.summary = summary
-        root.unchecked = ({})
+        itemTicks.reset()
         root.mapping = (summary.outputs ?? []).map(o => o.suggested)
         root.folderName = summary.defaultFolderName ?? ""
         root.addService = !!summary.service
         root.addItems = true
         root.open = true
-    }
-
-    function toggle(index) {
-        const next = Object.assign({}, root.unchecked)
-        if (next[index])
-            delete next[index]
-        else
-            next[index] = true
-        root.unchecked = next
-    }
-
-    function setAll(on) {
-        const next = {}
-        if (!on)
-            root.importable.forEach(i => { next[i.index] = true })
-        root.unchecked = next
     }
 
     /// Output ``place`` of the file goes to ``id`` here ("": not imported).
@@ -201,82 +184,23 @@ AppDialog {
               ? qsTr("%1 of %2").arg(root.chosen.length).arg(root.importable.length) : ""
     }
 
-    Item {
-        visible: root.importable.length > 1
-        Layout.fillWidth: true
-        Layout.preferredHeight: 20
-
-        RowLayout {
-            anchors.fill: parent
-            spacing: 8
-
-            CheckMark {
-                checked: root.chosen.length === root.importable.length
-                partial: root.chosen.length > 0
-            }
-            Text {
-                text: qsTr("All items")
-                color: Style.text
-                font.pixelSize: Style.fontBody
-            }
-        }
-        MouseArea {
-            objectName: "freeformImportAll"
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.setAll(root.chosen.length !== root.importable.length)
-        }
-    }
-
-    ListWell {
-        visible: root.items.length > 0
-        Layout.fillWidth: true
+    TickList {
+        id: itemTicks
+        objectName: "freeformImportTicks"
+        rows: root.items
+        keyOf: item => item.index
+        tickableOf: item => !item.refusal
+        titleOf: item => item.name
+        subtitleOf: item => item.refusal || item.folder
+        subtitleInkOf: item => item.refusal ? Style.textWarning : Style.textCaption
+        pictureOf: item => item.preview
+        allLabel: qsTr("All items")
+        allFrom: 2
         // Takes what the card can spare, so a short window squeezes the list.
-        Layout.fillHeight: true
-        Layout.minimumHeight: 60
-        Layout.preferredHeight: Math.min(itemList.contentHeight + itemList.topMargin + itemList.bottomMargin + 2, 240)
-
-        WellPane {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            showHeader: false
-
-            WellList {
-                id: itemList
-                objectName: "freeformImportItems"
-                model: root.items
-
-                delegate: PickRow {
-                    id: itemRow
-                    required property var modelData
-                    readonly property bool importableRow: !itemRow.modelData.refusal
-                    readonly property bool checkedRow: itemRow.importableRow
-                                                       && !root.unchecked[itemRow.modelData.index]
-
-                    title: itemRow.modelData.name
-                    subtitle: itemRow.modelData.refusal || itemRow.modelData.folder
-                    subtitleInk: itemRow.modelData.refusal ? Style.textWarning : Style.textCaption
-                    dimmed: !itemRow.checkedRow
-                    leading: CheckMark {
-                        enabled: itemRow.importableRow
-                        checked: itemRow.checkedRow
-                    }
-                    trailing: Image {
-                        visible: itemRow.modelData.preview.length > 0
-                        source: itemRow.modelData.preview
-                        sourceSize.height: 36
-                        height: 36
-                        width: 64
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                    }
-                    onClicked: {
-                        if (itemRow.importableRow)
-                            root.toggle(itemRow.modelData.index)
-                    }
-                }
-            }
-        }
+        minListHeight: 60
+        maxListHeight: 240
+        allName: "freeformImportAll"
+        listName: "freeformImportItems"
     }
 
     // Outputs.

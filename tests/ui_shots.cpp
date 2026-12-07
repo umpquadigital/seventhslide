@@ -2362,7 +2362,7 @@ std::vector<Scene> scenes()
                      set(dests, "selectedDestId", id);
                      call(dests, "setDestinationSize", id, 720);
                      Shooter::settle(*ui.window());
-                     call(drawn_component(dialog, "DropdownField"), "clicked");
+                     call(drawn_component(dialog, "OptionField"), "clicked");
                  }});
     // A display's Monitor menu, open: this computer's screens, its own checked.
     s.push_back({"output_destinations_monitor_menu", [](F& facade, OperatorUi& ui, const L&) {
@@ -3311,7 +3311,9 @@ std::vector<Scene> scenes()
                          row(9, "What a Friend", "Plain text", ""),
                          row(10, "When I Survey", "SongSelect text", ""),
                      });
-                     call(dialog, "toggle", 2);
+                     QObject* ticks = dialog->findChild<QObject*>(QStringLiteral("songImportTicks"));
+                     REQUIRE(ticks != nullptr);
+                     call(ticks, "toggle", 2);
                      set(dialog, "open", true);
                  }});
     s.push_back({"prompt_dialog", [](F&, OperatorUi& ui, const L&) {

@@ -59,16 +59,8 @@ Row {
         visible: tab.dialog.isFreeform
         height: parent.height
         row1: [
-            NumberField {
+            DurationField {
                 objectName: "ribbonSlideTransitionMs"
-                label: qsTr("Duration")
-                unit: "s"
-                displayScale: 0.001
-                decimals: 2
-                fieldWidth: 84
-                step: 50
-                minValue: 0
-                maxValue: 10000
                 enabled: String(tab.bg.slide_transition_type) !== "cut"
                 value: Number(tab.bg.slide_transition_ms)
                 onCommit: function (n) {
@@ -110,16 +102,8 @@ Row {
             }
         ]
         row2: [
-            NumberField {
+            DurationField {
                 objectName: "ribbonBackgroundTransitionMs"
-                label: qsTr("Duration")
-                unit: "s"
-                displayScale: 0.001
-                decimals: 2
-                fieldWidth: 84
-                step: 50
-                minValue: 0
-                maxValue: 10000
                 enabled: String(tab.bg.transition_type) !== "cut"
                 value: Number(tab.bg.transition_ms)
                 onCommit: function (n) {
@@ -167,16 +151,8 @@ Row {
         height: parent.height
         enabled: tab.dialog.themeContext !== "titles"
         row1: [
-            NumberField {
+            DurationField {
                 objectName: "ribbonSlideChangeMs"
-                label: qsTr("Duration")
-                unit: "s"
-                displayScale: 0.001
-                decimals: 2
-                fieldWidth: 84
-                step: 50
-                minValue: 0
-                maxValue: 10000
                 enabled: tab.dialog.contextTransition.type !== "cut"
                 value: Number(tab.dialog.contextTransition.ms)
                 onCommit: function (n) {
@@ -219,16 +195,8 @@ Row {
             }
         ]
         row2: [
-            NumberField {
+            DurationField {
                 objectName: "ribbonObjectTransitionMs"
-                label: qsTr("Duration")
-                unit: "s"
-                displayScale: 0.001
-                decimals: 2
-                fieldWidth: 80
-                step: 50
-                minValue: 0
-                maxValue: 10000
                 enabled: String(tab.dialog.sel.transition_type) !== "cut"
                 value: Number(tab.dialog.sel.transition_ms)
                 onCommit: function (n) {
@@ -254,16 +222,8 @@ Row {
             }
         ]
         row2: [
-            NumberField {
+            DurationField {
                 objectName: "ribbonBgFadeMs"
-                label: qsTr("Duration")
-                unit: "s"
-                displayScale: 0.001
-                decimals: 2
-                fieldWidth: 84
-                step: 50
-                minValue: 0
-                maxValue: 10000
                 enabled: !!tab.dialog.setting("bg_enable_fade")
                 value: Number(tab.dialog.setting("bg_fade_duration"))
                 onCommit: function (n) { tab.dialog.setSetting("bg_fade_duration", n) }

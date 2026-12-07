@@ -828,11 +828,11 @@ TEST_CASE("A destination matches the output or is sent smaller or as sound alone
     const auto size_field = [&]() -> QQuickItem* {
         QQuickItem* row = visible_text_under(tab.panel, QStringLiteral("Size"));
         REQUIRE(row != nullptr);
-        while (row != nullptr && visible_qml_items_of(row, "DropdownField").isEmpty()) {
+        while (row != nullptr && visible_qml_items_of(row, "OptionField").isEmpty()) {
             row = row->parentItem();
         }
         REQUIRE(row != nullptr);
-        const auto fields = visible_qml_items_of(row, "DropdownField");
+        const auto fields = visible_qml_items_of(row, "OptionField");
         REQUIRE(fields.size() == 1);
         return into_view(fields.front());
     };
@@ -1043,11 +1043,11 @@ TEST_CASE("An NDI source picks this computer's transport, Automatic or TCP",
     const auto transport_field = [&]() -> QQuickItem* {
         QQuickItem* row = visible_text_under(tab.panel, QStringLiteral("Transport"));
         REQUIRE(row != nullptr);
-        while (row != nullptr && visible_qml_items_of(row, "DropdownField").isEmpty()) {
+        while (row != nullptr && visible_qml_items_of(row, "OptionField").isEmpty()) {
             row = row->parentItem();
         }
         REQUIRE(row != nullptr);
-        return visible_qml_items_of(row, "DropdownField").front();
+        return visible_qml_items_of(row, "OptionField").front();
     };
     CHECK(facade.ndiTransport() == QStringLiteral("auto"));
     CHECK(transport_field()->property("text").toString() == QStringLiteral("Automatic"));
