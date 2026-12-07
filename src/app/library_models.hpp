@@ -44,6 +44,8 @@ signals:
     void countChanged();
 
 private:
+    friend struct RowSteps;
+
     /// The Bible at ``row``, or null past either end.
     [[nodiscard]] const model::Bible* bible_at(int row) const;
 
@@ -66,6 +68,8 @@ public:
     void clear();
 
 private:
+    friend struct RowSteps;
+
     std::vector<model::BibleVerse> verses_;
 };
 
@@ -81,6 +85,8 @@ public:
     void set_images(std::vector<model::MediaFile> images);
 
 private:
+    friend struct RowSteps;
+
     std::vector<model::MediaFile> images_;
 };
 

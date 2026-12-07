@@ -69,6 +69,8 @@ public:
     [[nodiscard]] bool contains(std::string_view id) const;
 
 private:
+    friend struct RowSteps;
+
     std::vector<Row> rows_;
 };
 

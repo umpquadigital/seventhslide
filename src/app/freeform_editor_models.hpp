@@ -66,6 +66,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap rowAt(int row) const;
 
 private:
+    friend struct RowSteps;
+
     struct Row {
         int index = 0;
         QString slide_id;
@@ -84,10 +86,11 @@ private:
 
         [[nodiscard]] bool operator==(const Row&) const noexcept = default;
     };
+    /// What a row is kept by: its slide's or cue's id (its place, without
+    /// one).
     [[nodiscard]] static QString row_key(const Row& row);
     /// The preview keys of the slide rows, in order.
     [[nodiscard]] static std::vector<QString> slide_preview_keys(const std::vector<Row>& rows);
-    void apply_rows(std::vector<Row> next);
     std::vector<Row> rows_;
     freeform::SlidePreviewKeys preview_keys_;
 };
@@ -136,7 +139,16 @@ public:
     void apply(const QVariantList& objects);
 
 private:
-    QVariantList rows_;
+    friend struct RowSteps;
+
+    struct Row {
+        /// The object's ``id``, read once.
+        QString id;
+        QVariant object;
+
+        [[nodiscard]] bool operator==(const Row&) const = default;
+    };
+    std::vector<Row> rows_;
 };
 
 } // namespace seventhslide::app

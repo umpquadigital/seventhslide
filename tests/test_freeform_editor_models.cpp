@@ -142,6 +142,43 @@ TEST_CASE("FreeformSlideListModel insert emits insert instead of reset", "[freef
                                           << QStringLiteral("3"));
 }
 
+TEST_CASE("FreeformSlideListModel moves a slide's row when the slide moves", "[freeform][editor][models]")
+{
+    seventhslide::test::ensure_qt_application();
+    Editor ed;
+    ed.load(make_document("Deck", {"out-main"}), "out-main");
+    REQUIRE(ed.insert_slide());
+    REQUIRE(ed.insert_slide());
+    REQUIRE(ed.insert_slide());
+
+    FreeformSlideListModel model;
+    model.reload(ed);
+    const auto before = slide_ids(model);
+    REQUIRE(before.size() == 4);
+    int first_row = -1;
+    for (int i = 0; i < model.rowCount(); ++i) {
+        if (model.data(model.index(i), FreeformSlideListModel::SlideIdRole).toString() == before[0]) {
+            first_row = i;
+            break;
+        }
+    }
+    REQUIRE(first_row >= 0);
+    const QPersistentModelIndex held(model.index(first_row));
+
+    ModelSignals spy(model);
+    REQUIRE(ed.reorder_slides(0, 3));
+    model.reload(ed);
+
+    CHECK(spy.resets == 0);
+    CHECK(spy.removes == 0);
+    CHECK(spy.inserts == 0);
+    CHECK(spy.moves >= 1);
+    CHECK(slide_ids(model) == QStringList() << before[1] << before[2] << before[3] << before[0]);
+    // Its row followed it: a view keeps its thumbnail.
+    REQUIRE(held.isValid());
+    CHECK(model.data(held, FreeformSlideListModel::SlideIdRole).toString() == before[0]);
+}
+
 TEST_CASE("FreeformSlideListModel selection change does not rebuild rows", "[freeform][editor][models]")
 {
     seventhslide::test::ensure_qt_application();

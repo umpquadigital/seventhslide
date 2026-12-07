@@ -12,7 +12,6 @@
 #include <seventhslide/music/chord.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 
-#include <QSet>
 #include <QStringList>
 #include <QUrl>
 
@@ -206,7 +205,10 @@ bool FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
         }
     }
     const bool keys_changed = slide_preview_keys(rows_) != slide_preview_keys(next);
-    apply_rows(std::move(next));
+    // Kept by slide and cue id, so an insert, a delete or a move changes
+    // only its rows, and the list stays where it is scrolled; a slide that
+    // moves keeps its thumbnail.
+    RowSteps::replace(*this, rows_, std::move(next), &FreeformSlideListModel::row_key, Reordered::Carried);
     return keys_changed;
 }
 
@@ -251,90 +253,6 @@ void FreeformSlideListModel::set_current(int first, int last, int cue_index)
         row.cue_selected = cue_selected;
         const auto idx = index(static_cast<int>(i));
         emit dataChanged(idx, idx, {SelectedRole, CueSelectedRole});
-    }
-}
-
-void FreeformSlideListModel::apply_rows(std::vector<Row> next)
-{
-    // QML ListView zeros contentY on modelReset. Identify rows by stable
-    // slide/cue ids so insert/delete/reorder emit granular signals instead.
-    const auto keys_unique = [](const std::vector<Row>& rows) {
-        QSet<QString> seen;
-        seen.reserve(static_cast<int>(rows.size()));
-        for (const auto& row : rows) {
-            const auto key = row_key(row);
-            if (seen.contains(key)) {
-                return false;
-            }
-            seen.insert(key);
-        }
-        return true;
-    };
-    const auto reset = [&] {
-        beginResetModel();
-        rows_ = std::move(next);
-        endResetModel();
-    };
-    if (!keys_unique(rows_) || !keys_unique(next)) {
-        reset();
-        return;
-    }
-
-    QSet<QString> next_keys;
-    next_keys.reserve(static_cast<int>(next.size()));
-    for (const auto& row : next) {
-        next_keys.insert(row_key(row));
-    }
-    for (int i = static_cast<int>(rows_.size()) - 1; i >= 0; --i) {
-        if (next_keys.contains(row_key(rows_[static_cast<std::size_t>(i)]))) {
-            continue;
-        }
-        beginRemoveRows({}, i, i);
-        rows_.erase(rows_.begin() + i);
-        endRemoveRows();
-    }
-
-    for (int i = 0; i < static_cast<int>(next.size()); ++i) {
-        const auto key = row_key(next[static_cast<std::size_t>(i)]);
-        if (i < static_cast<int>(rows_.size())
-            && row_key(rows_[static_cast<std::size_t>(i)]) == key) {
-            continue;
-        }
-        int from = -1;
-        for (int j = i + 1; j < static_cast<int>(rows_.size()); ++j) {
-            if (row_key(rows_[static_cast<std::size_t>(j)]) == key) {
-                from = j;
-                break;
-            }
-        }
-        if (from < 0) {
-            beginInsertRows({}, i, i);
-            rows_.insert(rows_.begin() + i, next[static_cast<std::size_t>(i)]);
-            endInsertRows();
-            continue;
-        }
-        const int dest_child = from < i ? i + 1 : i;
-        if (!beginMoveRows({}, from, from, {}, dest_child)) {
-            reset();
-            return;
-        }
-        Row moved = std::move(rows_[static_cast<std::size_t>(from)]);
-        rows_.erase(rows_.begin() + from);
-        rows_.insert(rows_.begin() + i, std::move(moved));
-        endMoveRows();
-    }
-
-    if (rows_.size() != next.size()) {
-        reset();
-        return;
-    }
-    for (std::size_t i = 0; i < next.size(); ++i) {
-        if (rows_[i] == next[i]) {
-            continue;
-        }
-        rows_[i] = std::move(next[i]);
-        const auto idx = index(static_cast<int>(i));
-        emit dataChanged(idx, idx);
     }
 }
 
@@ -430,10 +348,10 @@ int CanvasObjectModel::rowCount(const QModelIndex& parent) const
 
 QVariant CanvasObjectModel::data(const QModelIndex& index, int role) const
 {
-    if (role != ObjectRole || !index.isValid() || index.row() >= rows_.size()) {
+    if (role != ObjectRole || !index.isValid() || static_cast<std::size_t>(index.row()) >= rows_.size()) {
         return {};
     }
-    return rows_.at(index.row());
+    return rows_[static_cast<std::size_t>(index.row())].object;
 }
 
 QHash<int, QByteArray> CanvasObjectModel::roleNames() const
@@ -443,68 +361,12 @@ QHash<int, QByteArray> CanvasObjectModel::roleNames() const
 
 void CanvasObjectModel::apply(const QVariantList& objects)
 {
-    const auto id_of = [](const QVariant& v) {
-        return v.toMap().value(QStringLiteral("id")).toString();
-    };
-    QStringList next_ids;
-    next_ids.reserve(objects.size());
-    for (const auto& v : objects) {
-        next_ids.push_back(id_of(v));
+    std::vector<Row> next;
+    next.reserve(static_cast<std::size_t>(objects.size()));
+    for (const auto& object : objects) {
+        next.push_back({object.toMap().value(QStringLiteral("id")).toString(), object});
     }
-    QSet<QString> next_set(next_ids.begin(), next_ids.end());
-    QSet<QString> held;
-    held.reserve(rows_.size());
-    for (const auto& v : rows_) {
-        held.insert(id_of(v));
-    }
-    if (next_set.size() != next_ids.size() || held.size() != rows_.size()) {
-        // Ids that repeat, in the rows held or the rows coming, cannot be
-        // followed.
-        beginResetModel();
-        rows_ = objects;
-        endResetModel();
-        return;
-    }
-    for (qsizetype i = rows_.size() - 1; i >= 0; --i) {
-        if (!next_set.contains(id_of(rows_.at(i)))) {
-            beginRemoveRows({}, static_cast<int>(i), static_cast<int>(i));
-            rows_.removeAt(i);
-            endRemoveRows();
-        }
-    }
-    for (qsizetype i = 0; i < objects.size(); ++i) {
-        const auto& id = next_ids.at(i);
-        if (i < rows_.size() && id_of(rows_.at(i)) == id) {
-            if (rows_.at(i) != objects.at(i)) {
-                rows_[i] = objects.at(i);
-                const auto idx = index(static_cast<int>(i));
-                emit dataChanged(idx, idx, {ObjectRole});
-            }
-            continue;
-        }
-        qsizetype from = -1;
-        for (qsizetype j = i + 1; j < rows_.size(); ++j) {
-            if (id_of(rows_.at(j)) == id) {
-                from = j;
-                break;
-            }
-        }
-        if (from < 0) {
-            beginInsertRows({}, static_cast<int>(i), static_cast<int>(i));
-            rows_.insert(i, objects.at(i));
-            endInsertRows();
-            continue;
-        }
-        // Later in the rows: up to here, then as it is now.
-        beginMoveRows({}, static_cast<int>(from), static_cast<int>(from), {}, static_cast<int>(i));
-        rows_.move(from, i);
-        endMoveRows();
-        if (rows_.at(i) != objects.at(i)) {
-            rows_[i] = objects.at(i);
-            const auto idx = index(static_cast<int>(i));
-            emit dataChanged(idx, idx, {ObjectRole});
-        }
-    }
+    RowSteps::replace(*this, rows_, std::move(next), &Row::id, Reordered::Carried);
 }
 
 } // namespace seventhslide::app

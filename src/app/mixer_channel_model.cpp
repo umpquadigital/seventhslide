@@ -64,22 +64,7 @@ QHash<int, QByteArray> MixerChannelModel::roleNames() const
 
 void MixerChannelModel::set_rows(std::vector<Row> rows)
 {
-    if (rows == rows_) {
-        return;
-    }
-    switch (classify_list_replace(rows_, rows, [](const Row& r) { return r.id; })) {
-    case ListReplace::Noop:
-        return;
-    case ListReplace::DataChanged:
-        rows_ = std::move(rows);
-        emit dataChanged(index(0), index(static_cast<int>(rows_.size()) - 1));
-        return;
-    case ListReplace::Reset:
-        beginResetModel();
-        rows_ = std::move(rows);
-        endResetModel();
-        return;
-    }
+    RowSteps::replace(*this, rows_, std::move(rows), &Row::id);
 }
 
 void MixerChannelModel::set_mix(std::string_view id, const library::ChannelMix& mix)
