@@ -2,7 +2,6 @@
 
 #include "entry_error.hpp"
 #include "refusals.hpp"
-#include "qvariant_json.hpp"
 
 namespace seventhslide::app {
 

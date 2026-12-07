@@ -5,6 +5,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 #include "local_file_path.hpp"
 #include "service_rows.hpp"

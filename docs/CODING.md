@@ -798,7 +798,8 @@ desktop for anything.
   reads up to a NUL, which a view does not guarantee. `tools/qstring_views.py`,
   which CI runs, checks this.
 - Convert a list of ids from QML to a `std::vector<std::string>` with
-  `ids_from_list` (`qml_ids.hpp`).
+  `ids_from_list`, and a list of record ids to `std::int64_t`s with
+  `parse_id_list` (both `qml_ids.hpp`).
 
 ### Exposing the session to QML
 

@@ -143,21 +143,6 @@ nlohmann::json model_rows(const QAbstractItemModel& model, std::span<const WireF
     return rows;
 }
 
-std::optional<std::vector<std::int64_t>> parse_id_list(const QVariantList& raw)
-{
-    std::vector<std::int64_t> ids;
-    ids.reserve(static_cast<std::size_t>(raw.size()));
-    for (const auto& v : raw) {
-        bool ok = false;
-        const auto id = v.toLongLong(&ok);
-        if (!ok || id < 0) {
-            return std::nullopt;
-        }
-        ids.push_back(id);
-    }
-    return ids;
-}
-
 QVariantMap to_qml_fields(const nlohmann::json& object, std::span<const QmlField> fields)
 {
     QVariantMap out;

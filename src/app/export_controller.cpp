@@ -10,6 +10,7 @@
 #include "media_controller.hpp"
 #include "open_library.hpp"
 #include "preview_resources.hpp"
+#include "qml_ids.hpp"
 #include "qvariant_json.hpp"
 #include "song_sheet_pdf.hpp"
 
