@@ -70,6 +70,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     tools_controller.cpp
     convert_text.cpp
     convert_controller.cpp
+    export_bundle.cpp
     export_controller.cpp
     song_sheet_pdf.cpp
     freeform_import_controller.cpp
