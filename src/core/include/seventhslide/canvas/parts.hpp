@@ -12,6 +12,7 @@
 //
 // Seam: plain C++20 + nlohmann/json.
 
+#include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/model/transition.hpp"
 
@@ -97,6 +98,8 @@ enum class Recolor {
 
 /// The most a crop takes off one edge: the picture keeps a tenth.
 inline constexpr double k_max_crop = 0.9;
+/// What a crop of one edge is held to, stored and edited.
+inline constexpr Range k_crop_range{0.0, k_max_crop};
 
 /// Fractions of a picture cut off each edge.
 struct Crop {
@@ -152,6 +155,8 @@ enum class LineEnd {
 
 /// Widest outline a shape takes, in canvas pixels.
 inline constexpr double k_max_line_width = 200.0;
+/// What an outline's width is held to, stored and edited.
+inline constexpr Range k_line_width_range{0.0, k_max_line_width};
 
 /// The outline of a shape or a text box, and a line's ends. ``color`` and
 /// ``width`` are stored as ``stroke`` and ``stroke_width``; an empty colour

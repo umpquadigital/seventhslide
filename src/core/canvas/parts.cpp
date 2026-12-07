@@ -199,10 +199,10 @@ void to_json(nlohmann::json& j, const Crop& v)
 void from_json(const nlohmann::json& j, Crop& v)
 {
     const Crop d;
-    v.left = std::clamp(num_or(j, "left", d.left), 0.0, k_max_crop);
-    v.top = std::clamp(num_or(j, "top", d.top), 0.0, k_max_crop);
-    v.right = std::clamp(num_or(j, "right", d.right), 0.0, k_max_crop);
-    v.bottom = std::clamp(num_or(j, "bottom", d.bottom), 0.0, k_max_crop);
+    v.left = k_crop_range.clamp(num_or(j, "left", d.left));
+    v.top = k_crop_range.clamp(num_or(j, "top", d.top));
+    v.right = k_crop_range.clamp(num_or(j, "right", d.right));
+    v.bottom = k_crop_range.clamp(num_or(j, "bottom", d.bottom));
 }
 
 void to_json(nlohmann::json& j, const Gradient& v)
@@ -224,8 +224,8 @@ void from_json(const nlohmann::json& j, Gradient& v)
     const Gradient d;
     v.kind = enum_or(j, "kind", k_gradient_kinds, d.kind);
     v.angle = num_or(j, "angle", d.angle);
-    v.center_x = std::clamp(num_or(j, "center_x", d.center_x), 0.0, 1.0);
-    v.center_y = std::clamp(num_or(j, "center_y", d.center_y), 0.0, 1.0);
+    v.center_x = k_share_range.clamp(num_or(j, "center_x", d.center_x));
+    v.center_y = k_share_range.clamp(num_or(j, "center_y", d.center_y));
     v.stops.clear();
     if (const auto* stops = json::find(j, "stops"); stops != nullptr && stops->is_array()) {
         for (const auto& s : *stops) {
@@ -395,7 +395,7 @@ void from_json(const nlohmann::json& j, Picture& v)
     }
     v.recolor = enum_or(j, "recolor", k_recolors, d.recolor);
     v.tint = str_or(j, "tint");
-    v.transparency = std::clamp(num_or(j, "transparency", d.transparency), 0.0, 1.0);
+    v.transparency = k_share_range.clamp(num_or(j, "transparency", d.transparency));
 }
 
 void to_json(nlohmann::json& j, const Video& v)

@@ -109,7 +109,7 @@ double clamp_indicator_gap(double gap) noexcept
     if (std::isnan(gap)) {
         return k_default_indicator_gap;
     }
-    return std::clamp(gap, k_min_indicator_gap, k_max_indicator_gap);
+    return k_indicator_gap_range.clamp(gap);
 }
 
 std::string read_vertical_align(std::string_view value)
@@ -515,7 +515,7 @@ void from_json(const nlohmann::json& j, Object& v)
     v.w = within_reach(num_or(j, "w", 100));
     v.h = within_reach(num_or(j, "h", 100));
     v.rotation = num_or(j, "rotation", 0);
-    v.opacity = std::clamp(num_or(j, "opacity", 1), 0.0, 1.0);
+    v.opacity = k_share_range.clamp(num_or(j, "opacity", 1));
     v.z = std::clamp(int_or(j, "z", 0), -k_max_z, k_max_z);
     v.group_id = str_or(j, "group_id");
     v.locked = bool_or(j, "locked", false);
@@ -571,7 +571,7 @@ void from_json(const nlohmann::json& j, Object& v)
     }
     v.line.color =
         str_or(j, "stroke", shape ? std::string(k_default_shape_stroke) : std::string{});
-    v.line.width = std::clamp(num_or(j, "stroke_width", default_line.width), 0.0, k_max_line_width);
+    v.line.width = k_line_width_range.clamp(num_or(j, "stroke_width", default_line.width));
     v.line.dash = line_dash_from_string(str_or(j, "line_dash", std::string(to_string(default_line.dash))));
     v.line.start = line_end_from_string(str_or(j, "line_start", std::string(to_string(default_line.start))));
     v.line.end = line_end_from_string(str_or(j, "line_end", std::string(to_string(default_line.end))));
