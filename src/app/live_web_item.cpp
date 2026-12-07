@@ -17,27 +17,10 @@ void LiveWebItem::connect_show(ShowConsole& show)
     keep(connect(&show, &ShowConsole::webFrameChanged, this, &LiveWebItem::take_frame));
 }
 
-void LiveWebItem::setView(SideView* view)
-{
-    if (view_ == view) {
-        return;
-    }
-    if (view_) {
-        disconnect(view_, nullptr, this, nullptr);
-    }
-    view_ = view;
-    if (view_) {
-        // Another page on the side, or another stack in focus.
-        connect(view_, &SideView::focusedStackChanged, this, &LiveWebItem::take_frame);
-    }
-    emit viewChanged();
-    take_frame();
-}
-
 void LiveWebItem::take_frame()
 {
     ShowConsole* console = show();
-    const QString source = console != nullptr && view_ ? view_->webSource() : QString();
+    const QString source = console != nullptr && view() != nullptr ? view()->webSource() : QString();
     QImage next = console != nullptr ? console->outputPreviews()->live_web_frame(source) : QImage();
     // Another page, or none: the one that was being worked is given back.
     if (source != source_ || next.isNull()) {
@@ -50,10 +33,10 @@ void LiveWebItem::take_frame()
 WebRenderer* LiveWebItem::renderer() const
 {
     ShowConsole* console = show();
-    if (console == nullptr || !view_ || frame().isNull()) {
+    if (console == nullptr || view() == nullptr || frame().isNull()) {
         return nullptr;
     }
-    return console->web_sources()->renderer(view_->webSource().toStdString());
+    return console->web_sources()->renderer(view()->webSource().toStdString());
 }
 
 PointerConfinement* LiveWebItem::pointer_confinement() const

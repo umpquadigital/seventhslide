@@ -602,7 +602,8 @@ rundown's rows, and every edit of them, are its `RundownController`'s
 What one well of the Controller shows of one side of the focused stack is a
 `SideView`: `show.program`, and `show.preview` for a stack with Preview on.
 The console wires both in the same way (`wire_side`), and the items that
-draw a side take the view they draw.
+draw a side take the view they draw: a `LiveFrameItem`'s `view`, whose
+picture each kind takes in its own `take_frame`.
 
 The take belongs to `StackController` (`show.stacks`).
 
