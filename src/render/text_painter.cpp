@@ -9,6 +9,7 @@
 #include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/render/video_painter.hpp>
 #include <seventhslide/media/media_player.hpp>
+#include <seventhslide/layout/box_font.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_font_faces.hpp>
 #include <seventhslide/layout/word_wrap.hpp>
@@ -540,8 +541,7 @@ void paint_text_content_live(QPainter& painter,
             // The line's type over the box's: follow-lines sets its active
             // line and other lines apart.
             const auto type = canvas::painted_type(box, line.type);
-            const auto font = make_style(type.family, static_cast<double>(type.size), type.bold,
-                                         type.italic, box.letter_spacing);
+            const auto font = layout::make_font_style(box, line.type);
             const QColor color = css_color_or(type.color, box_color);
             if (line.has_chords) {
                 draw_chord_line(p, line.chords, text.chords, m, x, y, faces, font, color, outline,

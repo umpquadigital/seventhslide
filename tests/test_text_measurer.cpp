@@ -5,6 +5,7 @@
 #include "test_qt_app.hpp"
 
 #include <seventhslide/fonts/font_registry.hpp>
+#include <seventhslide/layout/box_font.hpp>
 #include <seventhslide/layout/qt_font_faces.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -319,4 +320,38 @@ TEST_CASE("Text never takes a face of the family's name from the system", "[layo
     for (const int id : installed) {
         QFontDatabase::removeApplicationFont(id);
     }
+}
+
+TEST_CASE("A line's font is its type over its box's, with the box's spacing", "[layout][fonts]")
+{
+    seventhslide::canvas::TextBox box;
+    box.font_family = "Georgia";
+    box.font_size = 40;
+    box.bold = true;
+    box.line_height = 1.5;
+    box.letter_spacing = 2.0;
+    const auto plain = seventhslide::layout::make_font_style(box);
+    CHECK(plain.family == "Georgia");
+    CHECK(plain.size_px == 40.0);
+    CHECK(plain.bold);
+    CHECK_FALSE(plain.italic);
+    CHECK(plain.line_height == 1.5);
+    CHECK(plain.letter_spacing == 2.0);
+
+    seventhslide::canvas::LineType type;
+    type.family = "Arial";
+    type.size = 30;
+    type.bold = false;
+    type.italic = true;
+    const auto typed = seventhslide::layout::make_font_style(box, type);
+    CHECK(typed.family == "Arial");
+    CHECK(typed.size_px == 30.0);
+    CHECK_FALSE(typed.bold);
+    CHECK(typed.italic);
+    CHECK(typed.line_height == 1.5);
+    CHECK(typed.letter_spacing == 2.0);
+
+    // A box with no size still measures at a pixel.
+    box.font_size = 0;
+    CHECK(seventhslide::layout::make_font_style(box).size_px == 1.0);
 }

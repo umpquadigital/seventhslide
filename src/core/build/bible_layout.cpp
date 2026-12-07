@@ -1,5 +1,6 @@
 #include "seventhslide/build/bible_layout.hpp"
 
+#include "seventhslide/layout/box_font.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -19,15 +20,7 @@ namespace {
 
 [[nodiscard]] layout::FontStyle bible_font_style(const theme::ResolvedTheme& theme)
 {
-    const auto& bible = theme.bible;
-    layout::FontStyle st;
-    st.family = bible.font_family;
-    st.size_px = static_cast<double>(std::max(1, bible.font_size));
-    st.bold = bible.bold;
-    st.italic = bible.italic;
-    st.line_height = bible.line_height;
-    st.letter_spacing = bible.letter_spacing;
-    return st;
+    return layout::make_font_style(theme.bible);
 }
 
 /**

@@ -1,6 +1,7 @@
 #include "seventhslide/build/song_layout.hpp"
 
 #include "seventhslide/build/even_wrap.hpp"
+#include "seventhslide/layout/box_font.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
@@ -139,15 +140,7 @@ struct LineFace {
              layout::ITextMeasurer& measurer)
     {
         const auto& song = theme.song;
-        const auto painted = canvas::painted_type(song, type);
-        style = layout::FontStyle{
-            .family = painted.family,
-            .size_px = static_cast<double>(std::max(1, painted.size)),
-            .bold = painted.bold,
-            .italic = painted.italic,
-            .line_height = song.line_height,
-            .letter_spacing = song.letter_spacing,
-        };
+        style = layout::make_font_style(song, type);
         measure = layout::bind_run_measurer(measurer, style);
         line_height = measurer.line_height_px(style);
         chord_row = layout::chord_row_px(measurer, style, song.chords);

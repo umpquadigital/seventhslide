@@ -1,5 +1,6 @@
 #include "seventhslide/scene/text_metrics.hpp"
 
+#include "seventhslide/layout/box_font.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/overlay_layout.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
@@ -7,22 +8,6 @@
 #include <algorithm>
 
 namespace seventhslide::scene {
-namespace {
-
-/// The font ``line`` is set in: its type over the box's.
-[[nodiscard]] layout::FontStyle line_font(const SceneTextLine& line, const SceneTextBoxStyle& box)
-{
-    const auto type = canvas::painted_type(box, line.type);
-    layout::FontStyle font;
-    font.family = type.family;
-    font.size_px = type.size > 0 ? static_cast<double>(type.size) : 1.0;
-    font.bold = type.bold;
-    font.italic = type.italic;
-    font.letter_spacing = box.letter_spacing;
-    return font;
-}
-
-}  // namespace
 
 SceneLineMetrics measure_text_line(const SceneTextLine& line,
                                    const SceneTextBoxStyle& box,
@@ -30,7 +15,7 @@ SceneLineMetrics measure_text_line(const SceneTextLine& line,
                                    layout::ITextMeasurer& measurer)
 {
     SceneLineMetrics out;
-    const auto font = line_font(line, box);
+    const auto font = layout::make_font_style(box, line.type);
     const double size = font.size_px;
     const double factor = box.line_height > 0.0 ? box.line_height : 1.2;
     out.height = layout::line_box_height_px(size, factor);
