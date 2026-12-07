@@ -323,10 +323,14 @@ void SignageRepository::save_outputs(std::int64_t program_id,
                         Row{q.value(1).toLongLong(), q.value(2).toLongLong(), q.value(3).toString()});
         }
     }
-    for (const auto& [uid, row] : had) {
-        if (!ids.contains(uid)) {
-            exec(db_, QStringLiteral("DELETE FROM signage_outputs WHERE id = ?"),
-                 {static_cast<qint64>(row.id)}, "remove a program's output");
+    {
+        auto remove_output = prepare(
+            db_, QStringLiteral("DELETE FROM signage_outputs WHERE id = ?"),
+            "remove a program's output");
+        for (const auto& [uid, row] : had) {
+            if (!ids.contains(uid)) {
+                exec(remove_output, {static_cast<qint64>(row.id)}, "remove a program's output");
+            }
         }
     }
 
@@ -710,20 +714,27 @@ void SignageRepository::set_routes(std::int64_t program_id, std::string_view mac
                 gone.push_back(destination);
             }
         }
-        for (const auto& destination : gone) {
-            exec(db_,
-                 QStringLiteral("DELETE FROM signage_routes WHERE program_id = ? AND machine_id = ? "
-                                "AND destination = ?"),
-                 {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(destination)},
-                 "clear a program's route");
+        if (!gone.empty()) {
+            auto clear = prepare(db_,
+                                 QStringLiteral("DELETE FROM signage_routes WHERE program_id = ? "
+                                                "AND machine_id = ? AND destination = ?"),
+                                 "clear a program's route");
+            for (const auto& destination : gone) {
+                exec(clear,
+                     {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(destination)},
+                     "clear a program's route");
+            }
         }
     }
+    auto set = prepare(db_,
+                       QStringLiteral("INSERT INTO signage_routes (program_id, machine_id, "
+                                      "destination, output_id) VALUES (?, ?, ?, ?) "
+                                      "ON CONFLICT(program_id, machine_id, destination) DO UPDATE "
+                                      "SET output_id = excluded.output_id "
+                                      "WHERE output_id IS NOT excluded.output_id"),
+                       "set a program's route");
     for (const auto& [destination, output] : routes) {
-        exec(db_,
-             QStringLiteral("INSERT INTO signage_routes (program_id, machine_id, destination, output_id) "
-                            "VALUES (?, ?, ?, ?) "
-                            "ON CONFLICT(program_id, machine_id, destination) DO UPDATE SET "
-                            "output_id = excluded.output_id WHERE output_id IS NOT excluded.output_id"),
+        exec(set,
              {static_cast<qint64>(program_id), sql_text(machine_id), sql_text(destination),
               outputs.find(output)->second},
              "set a program's route");

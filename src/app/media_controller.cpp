@@ -305,26 +305,9 @@ std::vector<std::string> MediaController::unlist_library_files(
     const auto shown = db::hidden_when_in_use(kind) ? media_repo_->referenced_images(names)
                                                     : std::unordered_set<std::string>{};
 
-    std::vector<std::string> removed;
-    {
-        db::Transaction tx(*library_.database());
-        for (const auto& fn : names) {
-            media_repo_->unlink_filename_from_folders(kind, fn);
-            if (shown.contains(fn)) {
-                // Still shown by a service or a Freeform: hide it from the library
-                // but keep the file (and the operator's display name).
-                if (!media_repo_->get_file(kind, fn)) {
-                    media_repo_->upsert_file(kind, fn, fn);
-                }
-                media_repo_->set_file_visible(kind, fn, false);
-                continue;
-            }
-            media_repo_->remove_file(kind, fn);
-            removed.push_back(fn);
-        }
-        tx.commit();
-    }
-    return removed;
+    // One still shown by a service or a Freeform is hidden from the library,
+    // its file (and the operator's display name) kept.
+    return media_repo_->unlist_files(kind, names, shown);
 }
 
 void MediaController::delete_unlisted_files(db::MediaKind kind,

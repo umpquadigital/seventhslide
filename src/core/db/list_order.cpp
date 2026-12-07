@@ -114,14 +114,27 @@ std::vector<std::int64_t> reordered(const std::vector<std::int64_t>& now)
 
 std::int64_t next_order(Database& db, const OrderedList& list)
 {
-    auto q = exec(db,
-                  QStringLiteral("SELECT MAX(%1) FROM %2 WHERE %3")
-                      .arg(name(list.order_column), name(list.table), in_list(list)),
-                  {sql_id(list.parent)}, "next order");
-    if (!q.next() || q.value(0).isNull()) {
-        return 0;
-    }
-    return q.value(0).toLongLong() + k_order_gap;
+    return NextOrder(db, list)();
+}
+
+NextOrder::NextOrder(Database& db, const OrderedList& list)
+    : query_(prepare(db,
+                     QStringLiteral("SELECT MAX(%1) FROM %2 WHERE %3")
+                         .arg(name(list.order_column), name(list.table), in_list(list)),
+                     "next order"))
+    , parent_(list.parent)
+{
+}
+
+std::int64_t NextOrder::operator()()
+{
+    exec(query_, {sql_id(parent_)}, "next order");
+    const bool found = query_.next() && !query_.value(0).isNull();
+    const auto next = found ? query_.value(0).toLongLong() + k_order_gap : 0;
+    // Done with: no statement stays open over the list while the caller
+    // writes to it.
+    query_.finish();
+    return next;
 }
 
 void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::int64_t>& ids)
