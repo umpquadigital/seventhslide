@@ -301,9 +301,6 @@ table web_pages autoincrement
 index idx_audio_folder_items_filename on audio_folder_items
   CREATE INDEX idx_audio_folder_items_filename ON audio_folder_items(filename)
 
-index idx_audio_folder_items_folder on audio_folder_items
-  CREATE INDEX idx_audio_folder_items_folder ON audio_folder_items(folder_id)
-
 index idx_audio_folder_items_unique on audio_folder_items
   CREATE UNIQUE INDEX idx_audio_folder_items_unique ON audio_folder_items(folder_id, filename)
 
@@ -330,9 +327,6 @@ index idx_freeform_items_uid on freeform_items
 
 index idx_image_folder_items_filename on image_folder_items
   CREATE INDEX idx_image_folder_items_filename ON image_folder_items(filename)
-
-index idx_image_folder_items_folder on image_folder_items
-  CREATE INDEX idx_image_folder_items_folder ON image_folder_items(folder_id)
 
 index idx_image_folder_items_unique on image_folder_items
   CREATE UNIQUE INDEX idx_image_folder_items_unique ON image_folder_items(folder_id, filename)
@@ -408,9 +402,6 @@ index idx_verses_lookup on verses
 
 index idx_video_folder_items_filename on video_folder_items
   CREATE INDEX idx_video_folder_items_filename ON video_folder_items(filename)
-
-index idx_video_folder_items_folder on video_folder_items
-  CREATE INDEX idx_video_folder_items_folder ON video_folder_items(folder_id)
 
 index idx_video_folder_items_unique on video_folder_items
   CREATE UNIQUE INDEX idx_video_folder_items_unique ON video_folder_items(folder_id, filename)

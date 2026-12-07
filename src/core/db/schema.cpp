@@ -45,8 +45,8 @@ void create_media_folder_tables(Database& db, std::string_view kind)
             "    sort_order INTEGER DEFAULT 0,\n"
             "    FOREIGN KEY(folder_id) REFERENCES " + folders + "(id) ON DELETE CASCADE\n"
             ")");
-    db.exec("CREATE INDEX idx_" + items + "_folder ON " + items + "(folder_id)");
     db.exec("CREATE INDEX idx_" + items + "_filename ON " + items + "(filename)");
+    // Also what finds a folder's items, by its first column.
     db.exec("CREATE UNIQUE INDEX idx_" + items + "_unique ON " + items + "(folder_id, filename)");
 }
 

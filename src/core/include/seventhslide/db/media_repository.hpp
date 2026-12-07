@@ -22,6 +22,12 @@
 
 namespace seventhslide::db {
 
+/// A file a folder holds: the link's id and the file's registry row.
+struct FiledMediaFile {
+    std::int64_t item_id = -1;
+    model::MediaFile file;
+};
+
 class MediaRepository {
 public:
     explicit MediaRepository(Database& db) : db_(db) {}
@@ -35,6 +41,11 @@ public:
     /// By title.
     [[nodiscard]] std::vector<model::MediaFile> list_files(MediaKind kind,
                                                            bool visible_only = true);
+    /// The visible files ``folder_id`` holds, in its order.
+    [[nodiscard]] std::vector<FiledMediaFile> list_folder_files(MediaKind kind,
+                                                                std::int64_t folder_id);
+    /// The visible files no folder holds, by title.
+    [[nodiscard]] std::vector<model::MediaFile> list_unfiled_files(MediaKind kind);
     void set_file_visible(MediaKind kind, std::string_view filename, bool visible);
     /// Hard-delete the registry row. Returns true if a row was removed.
     bool remove_file(MediaKind kind, std::string_view filename);

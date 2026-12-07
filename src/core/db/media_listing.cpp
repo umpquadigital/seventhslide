@@ -3,7 +3,6 @@
 #include "seventhslide/db/search_text.hpp"
 
 #include <optional>
-#include <unordered_map>
 #include <utility>
 
 namespace seventhslide::db {
@@ -23,31 +22,18 @@ MediaListing list_media(MediaRepository& repo,
     }
 
     if (folder) {
-        // One pass over the registry instead of a lookup per folder item.
-        std::unordered_map<std::string, model::MediaFile> by_filename;
-        for (auto& file : repo.list_files(kind, false)) {
-            by_filename.emplace(file.filename, std::move(file));
-        }
-        for (const auto& item : repo.list_folder_items(kind, *folder)) {
-            const auto found = by_filename.find(item.filename);
-            if (found == by_filename.end() || !found->second.library_visible) {
-                continue;
-            }
-            const auto& file = found->second;
+        for (auto& [item_id, file] : repo.list_folder_files(kind, *folder)) {
             if (!matches(file.title()) && !matches(file.filename)) {
                 continue;
             }
-            out.files.push_back({item.id ? *item.id : -1, file.filename, file.title()});
+            auto title = file.title();
+            out.files.push_back({item_id, std::move(file.filename), std::move(title)});
         }
         return out;
     }
 
     // The root lists only unfiled files; the rest stay inside their folders.
-    const auto linked = repo.list_linked_filenames(kind);
-    for (auto& file : repo.list_files(kind, true)) {
-        if (linked.contains(file.filename)) {
-            continue;
-        }
+    for (auto& file : repo.list_unfiled_files(kind)) {
         if (!matches(file.title()) && !matches(file.filename)) {
             continue;
         }

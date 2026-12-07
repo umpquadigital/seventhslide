@@ -11,6 +11,9 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/schema.hpp>
 
+#include <QSqlQuery>
+#include <QString>
+
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -201,4 +204,50 @@ TEST_CASE("folders are filtered by the same search", "[media][listing]")
     REQUIRE(folder_names(list_media(repo, MediaKind::Image, std::nullopt, "chris"))
             == std::vector<std::string>{"Christmas"});
     REQUIRE(list_media(repo, MediaKind::Image, std::nullopt, "").folders.size() == 2);
+}
+
+TEST_CASE("a folder's and the root's files are found by index, not by reading every row",
+          "[media][listing]")
+{
+    Database db = open_db();
+    for (const std::string kind : {"image", "video", "audio"}) {
+        const auto items = kind + "_folder_items";
+        const auto files = kind + "_files";
+        const auto plan = [&](const std::string& sql) {
+            QSqlQuery q(db.handle());
+            REQUIRE(q.exec(QString::fromStdString("EXPLAIN QUERY PLAN " + sql)));
+            std::string out;
+            while (q.next()) {
+                out += q.value(3).toString().toStdString() + "\n";
+            }
+            return out;
+        };
+        // What list_folder_files and list_unfiled_files ask.
+        const auto in_folder = plan("SELECT f.filename FROM " + items + " i JOIN "
+                                    + files + " f ON f.filename = i.filename "
+                                    "WHERE i.folder_id = 1 AND f.library_visible != 0 "
+                                    "ORDER BY i.sort_order, i.filename");
+        const auto unfiled = plan("SELECT filename FROM " + files + " f WHERE library_visible != 0 "
+                                  "AND NOT EXISTS (SELECT 1 FROM " + items
+                                  + " i WHERE i.filename = f.filename)");
+        // A plan line that reads a whole table: "SCAN i" (or, from an older
+        // SQLite, "SCAN TABLE image_folder_items AS i").
+        const auto scans = [](const std::string& lines, const std::string& alias) {
+            std::size_t at = 0;
+            while ((at = lines.find("SCAN", at)) != std::string::npos) {
+                const auto end = lines.find('\n', at);
+                const auto line = lines.substr(at, end - at);
+                if (line == "SCAN " + alias || line.starts_with("SCAN " + alias + " ")
+                    || line.find(" AS " + alias) != std::string::npos) {
+                    return true;
+                }
+                at = end;
+            }
+            return false;
+        };
+        INFO(in_folder << unfiled);
+        CHECK_FALSE(scans(in_folder, "i"));
+        CHECK_FALSE(scans(in_folder, "f"));
+        CHECK_FALSE(scans(unfiled, "i"));
+    }
 }

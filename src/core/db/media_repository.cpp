@@ -194,6 +194,41 @@ std::vector<model::MediaFile> MediaRepository::list_files(MediaKind kind, bool v
     return out;
 }
 
+std::vector<FiledMediaFile> MediaRepository::list_folder_files(MediaKind kind,
+                                                               std::int64_t folder_id)
+{
+    const auto t = media_tables(kind);
+    auto q = exec(db_,
+                  QStringLiteral("SELECT f.filename, f.display_name, f.library_visible, i.id "
+                                 "FROM %1 i JOIN %2 f ON f.filename = i.filename "
+                                 "WHERE i.folder_id = ? AND f.library_visible != 0 "
+                                 "ORDER BY i.sort_order ASC, i.filename ASC")
+                      .arg(QLatin1String(t.items), QLatin1String(t.files)),
+                  {static_cast<qint64>(folder_id)}, "list a folder's files");
+    std::vector<FiledMediaFile> out;
+    while (q.next()) {
+        out.push_back({q.value(3).toLongLong(), file_from(q)});
+    }
+    return out;
+}
+
+std::vector<model::MediaFile> MediaRepository::list_unfiled_files(MediaKind kind)
+{
+    const auto t = media_tables(kind);
+    auto q = exec(db_,
+                  QStringLiteral("SELECT filename, display_name, library_visible FROM %1 f "
+                                 "WHERE library_visible != 0 AND NOT EXISTS "
+                                 "(SELECT 1 FROM %2 i WHERE i.filename = f.filename) "
+                                 "ORDER BY display_name COLLATE NOCASE ASC")
+                      .arg(QLatin1String(t.files), QLatin1String(t.items)),
+                  {}, "list unfiled media files");
+    std::vector<model::MediaFile> out;
+    while (q.next()) {
+        out.push_back(file_from(q));
+    }
+    return out;
+}
+
 void MediaRepository::set_file_visible(MediaKind kind, std::string_view filename, bool visible)
 {
     exec(db_, in_files(kind, "UPDATE %1 SET library_visible = ? WHERE filename = ?"),
