@@ -943,7 +943,19 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
 
 - Rules about content live in C++, and QML calls them. For example, `SongText`
   (over `parse::`) decides how lyrics split into verses and which code a
-  verse label plays as. There is no JavaScript copy of those rules.
+  verse label plays as. There is no JavaScript copy of those rules, in QML or
+  in the web remote.
+- The rule goes in a plain C++ function with unit tests, in core or beside
+  the controller that uses it, exposed through a controller's `Q_INVOKABLE`
+  or a `*Text` singleton (`SongText`, `ConvertText`), and through the remote
+  protocol where the web remote needs it too. The view only calls it. For
+  example, which part of a typed Bible reference is the book, and how a
+  picked book takes its place, is `src/app/bible_reference.hpp`, which
+  `BibleLibraryController.suggestBibleBooks` / `withBibleBook` and the
+  remote's `suggestBibleBooks` call.
+- `tools/qml_rules.py`, which CI runs, fails on a pattern that only a copy of
+  a rule that has moved would write, in src/ui and the web remote. A rule
+  moved into C++ adds its pattern there.
 - A file chooser offers picture, video or sound files with
   `session.media.mediaFilePatterns(kind)`, not with a list of its own
   (`tools/file_filters.py`, which CI runs).

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Check that a content rule C++ owns is not written again in QML or JavaScript.
+
+Rules about content live in C++, and the views call them (docs/CODING.md,
+"Content rules in C++"). Once a rule has moved, a second copy in a view
+drifts from the C++ one without any test noticing. Each entry of RULES names
+a rule, the C++ that owns it, the folders it is checked in, and a pattern that
+only a copy of it would write. This fails on every match in the QML and
+JavaScript of those folders, unless ALLOWED names the file for that rule, and
+on an ALLOWED entry that matches nothing. Comments are not read; strings and
+regular expressions are.
+
+    python3 tools/qml_rules.py    # exit 1 and list each one found
+"""
+from __future__ import annotations
+
+import re
+import sys
+from typing import NamedTuple
+
+from _check import blank, line_of, report, source_files, unused
+
+
+class Rule(NamedTuple):
+    name: str
+    owner: str  # what the views call instead
+    dirs: tuple[str, ...]
+    pattern: re.Pattern[str]
+
+
+VIEWS = ("src/ui", "src/remote/web/js")
+
+RULES = [
+    Rule("a Bible reference's book part",
+         "BibleLibraryController.suggestBibleBooks / withBibleBook, the remote's suggestBibleBooks "
+         "(src/app/bible_reference.hpp)",
+         VIEWS,
+         # The reference's numbers after its book: \s+\d[\d\s:.-]
+         re.compile(r"\\s\+\\d\[\\d\\s:")),
+]
+
+# (rule name, file): why it may write the pattern.
+ALLOWED: dict[tuple[str, str], str] = {}
+
+
+def main() -> int:
+    problems: list[str] = []
+    used: set[tuple[str, str]] = set()
+    for rule in RULES:
+        for rel, text in source_files(rule.dirs, {".qml", ".js"}):
+            found = sorted({line_of(text, m.start())
+                            for m in rule.pattern.finditer(blank(text, strings=False))})
+            if found and (rule.name, rel) in ALLOWED:
+                used.add((rule.name, rel))
+                continue
+            lines = text.split("\n")
+            problems += [f"{rel}:{n}: {lines[n - 1].strip()} ({rule.name}: {rule.owner})"
+                         for n in found]
+    problems += unused("qml_rules.py", [f"{name}: {f}" for name, f in ALLOWED
+                                        if (name, f) not in used])
+    return report("qml rules", problems)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

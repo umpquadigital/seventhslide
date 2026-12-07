@@ -100,11 +100,11 @@ jobs:
 
       # What a view leaves to others: which menu is open is the menu's, not
       # an editor state's; a text field is the control kit's; a file
-      # chooser's media formats are C++'s; an audio fade set is typed in one
-      # place; a setting's row is a SettingRow; a footer is FooterButtons; a
-      # time is a DurationField and rows to tick a TickList; a window is a
-      # ModalWindow. And what it owes the operator: an icon-only button says
-      # what it does.
+      # chooser's media formats, and every content rule, are C++'s; an audio
+      # fade set is typed in one place; a setting's row is a SettingRow; a
+      # footer is FooterButtons; a time is a DurationField and rows to tick a
+      # TickList; a window is a ModalWindow. And what it owes the operator: an
+      # icon-only button says what it does.
       - name: Views
         run: |
           python3 tools/menu_state.py
@@ -117,6 +117,7 @@ jobs:
           python3 tools/kit_fields.py
           python3 tools/modal_windows.py
           python3 tools/ui_wording.py
+          python3 tools/qml_rules.py
 
       # Colours from Style.qml in the views, a string view made a QString as
       # docs/CODING.md spells it, a failure shown in words for people, a
