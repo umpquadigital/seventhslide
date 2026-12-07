@@ -232,6 +232,10 @@ library's: written over whatever they hold.
   The schema is checked in as `fixtures/schema/library.txt`, so any change to
   the schema also changes that file. To update it, run the schema tests with
   `SEVENTHSLIDE_UPDATE_SCHEMA=1` and review the diff.
+- A repository whose rows are filed in folders of their own (Freeform items,
+  web pages) derives from `FolderedRepository` (`db/foldered_rows.hpp`), which
+  moves, orders and removes them. A flag the library keeps in `library_meta`
+  is read and set with `library_flag` and `set_library_flag` (`db/schema.hpp`).
 - There are no migrations or conversion scripts until a release that is not a
   beta has created a library. When the schema changes, `k_schema_version` goes
   up and a library at any other version is refused; libraries made by betas

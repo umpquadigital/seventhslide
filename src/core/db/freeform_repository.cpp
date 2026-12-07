@@ -66,21 +66,6 @@ std::set<std::string, std::less<>> own_media_named(Database& db)
     return named;
 }
 
-FolderTree FreeformRepository::folders() const
-{
-    return FolderTree(db_, "freeform_folders");
-}
-
-FolderedRows FreeformRepository::rows() const
-{
-    return FolderedRows(db_, "freeform_items", "freeform_folders", "freeform item");
-}
-
-std::vector<std::int64_t> FreeformRepository::delete_folder_tree(std::int64_t id)
-{
-    return rows().delete_folder_tree(id);
-}
-
 std::int64_t FreeformRepository::create_item(model::FreeformItem& item, std::string_view uid)
 {
     stamp_thumb(item);
@@ -190,33 +175,6 @@ std::vector<FreeformBrowserRow> FreeformRepository::list_browser_rows(
         out.push_back(std::move(row));
     }
     return out;
-}
-
-std::unordered_map<std::int64_t, int> FreeformRepository::folder_item_counts()
-{
-    return rows().counts();
-}
-
-bool FreeformRepository::move_item(std::int64_t id, std::optional<std::int64_t> new_folder_id)
-{
-    return rows().move(id, new_folder_id);
-}
-
-void FreeformRepository::reorder_items(std::optional<std::int64_t> folder_id,
-                                       const std::vector<std::int64_t>& ordered_item_ids)
-{
-    rows().reorder(folder_id, ordered_item_ids);
-}
-
-int FreeformRepository::move_items(const std::vector<std::int64_t>& ids,
-                                   std::optional<std::int64_t> new_folder_id)
-{
-    return rows().move_all(ids, new_folder_id);
-}
-
-bool FreeformRepository::remove_item(std::int64_t id)
-{
-    return rows().remove(id);
 }
 
 }  // namespace seventhslide::db

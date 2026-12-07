@@ -1,6 +1,5 @@
 #include "seventhslide/db/foldered_rows.hpp"
 
-#include "seventhslide/db/folder_tree.hpp"
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
 
@@ -88,6 +87,57 @@ std::vector<std::int64_t> FolderedRows::delete_folder_tree(std::int64_t id)
     (void)tree.remove(id);
     tx.commit();
     return ids;
+}
+
+FolderedRepository::FolderedRepository(Database& db, std::string_view table,
+                                       std::string_view folder_table, std::string_view noun)
+    : db_(db)
+    , table_(table)
+    , folder_table_(folder_table)
+    , noun_(noun)
+{
+}
+
+FolderTree FolderedRepository::folders() const
+{
+    return FolderTree(db_, folder_table_);
+}
+
+FolderedRows FolderedRepository::rows() const
+{
+    return FolderedRows(db_, table_, folder_table_, noun_);
+}
+
+std::vector<std::int64_t> FolderedRepository::delete_folder_tree(std::int64_t id)
+{
+    return rows().delete_folder_tree(id);
+}
+
+std::unordered_map<std::int64_t, int> FolderedRepository::folder_item_counts()
+{
+    return rows().counts();
+}
+
+bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> folder_id)
+{
+    return rows().move(id, folder_id);
+}
+
+int FolderedRepository::move_items(const std::vector<std::int64_t>& ids,
+                                   std::optional<std::int64_t> folder_id)
+{
+    return rows().move_all(ids, folder_id);
+}
+
+void FolderedRepository::reorder_items(std::optional<std::int64_t> folder_id,
+                                       const std::vector<std::int64_t>& ordered_ids)
+{
+    rows().reorder(folder_id, ordered_ids);
+}
+
+bool FolderedRepository::remove_item(std::int64_t id)
+{
+    return rows().remove(id);
 }
 
 }  // namespace seventhslide::db

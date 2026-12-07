@@ -391,17 +391,12 @@ std::vector<FontUse> FontRepository::uses_of(std::string_view family)
 
 bool FontRepository::bundled_taken()
 {
-    return exec(db_, QStringLiteral("SELECT 1 FROM library_meta WHERE key = ?"),
-                {sql_text(k_bundled_fonts_key)}, "read whether the shipped fonts were copied in")
-        .next();
+    return library_flag(db_, k_bundled_fonts_key);
 }
 
 void FontRepository::note_bundled_taken()
 {
-    exec(db_,
-         QStringLiteral("INSERT INTO library_meta (key, value) VALUES (?, '1') "
-                        "ON CONFLICT(key) DO NOTHING"),
-         {sql_text(k_bundled_fonts_key)}, "note that the shipped fonts were copied in");
+    set_library_flag(db_, k_bundled_fonts_key);
 }
 
 }  // namespace seventhslide::db

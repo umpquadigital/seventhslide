@@ -550,6 +550,21 @@ std::string library_uid(Database& db)
     return q.value(0).toString().toStdString();
 }
 
+bool library_flag(Database& db, std::string_view key)
+{
+    return exec(db, QStringLiteral("SELECT 1 FROM library_meta WHERE key = ?"), {sql_text(key)},
+                "read the library's " + std::string(key))
+        .next();
+}
+
+void set_library_flag(Database& db, std::string_view key)
+{
+    exec(db,
+         QStringLiteral("INSERT INTO library_meta (key, value) VALUES (?, '1') "
+                        "ON CONFLICT(key) DO NOTHING"),
+         {sql_text(key)}, "set the library's " + std::string(key));
+}
+
 void create_schema(Database& db)
 {
     Transaction tx(db);
