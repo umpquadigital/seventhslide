@@ -56,4 +56,21 @@ namespace seventhslide::app {
     return out;
 }
 
+/// Record ids handed over from QML, in order; null when any entry is not a
+/// non-negative integer.
+[[nodiscard]] inline std::optional<std::vector<std::int64_t>> parse_id_list(const QVariantList& raw)
+{
+    std::vector<std::int64_t> ids;
+    ids.reserve(static_cast<std::size_t>(raw.size()));
+    for (const auto& v : raw) {
+        bool ok = false;
+        const auto id = v.toLongLong(&ok);
+        if (!ok || id < 0) {
+            return std::nullopt;
+        }
+        ids.push_back(id);
+    }
+    return ids;
+}
+
 }  // namespace seventhslide::app

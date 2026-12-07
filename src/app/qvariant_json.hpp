@@ -14,11 +14,8 @@
 
 #include <QVariant>
 
-#include <cstdint>
-#include <optional>
 #include <span>
 #include <string_view>
-#include <vector>
 
 QT_BEGIN_NAMESPACE
 class QAbstractItemModel;
@@ -61,9 +58,5 @@ struct WireField {
 /// field the model does not answer is null rather than missing.
 [[nodiscard]] nlohmann::json model_rows(const QAbstractItemModel& model,
                                         std::span<const WireField> fields);
-
-/// Record ids handed over from QML; null when any entry is not a
-/// non-negative integer.
-[[nodiscard]] std::optional<std::vector<std::int64_t>> parse_id_list(const QVariantList& raw);
 
 } // namespace seventhslide::app

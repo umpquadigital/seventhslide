@@ -2,7 +2,6 @@
 
 #include "refusals.hpp"
 #include "qml_ids.hpp"
-#include "qvariant_json.hpp"
 
 #include <QVariantMap>
 

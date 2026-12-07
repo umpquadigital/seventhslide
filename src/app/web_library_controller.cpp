@@ -4,7 +4,6 @@
 #include "refusals.hpp"
 #include "media_thumb_cache.hpp"
 #include "open_library.hpp"
-#include "qvariant_json.hpp"
 
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/model/content.hpp>
