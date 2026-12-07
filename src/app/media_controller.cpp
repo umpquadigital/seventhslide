@@ -158,19 +158,17 @@ void MediaController::files_arrived(db::MediaKind kind, const std::vector<std::s
     // Here now: a look under way from before it came is not told.
     const auto subdir = std::string(db::media_subdir(kind)) + "/";
     const auto k = db::media_index(kind);
-    bool arrivals = false;
+    std::vector<std::string> paths;
+    paths.reserve(names.size());
     for (const auto& name : names) {
         warm_queued_.erase(name);
-        arrivals = arrivals_.erase(subdir + name) > 0 || arrivals;
+        paths.push_back(subdir + name);
         probing_[k].erase(name);
         auto& status = file_status_[k][name];
         status.present = true;
         status.generation = files_generation_[k];
     }
-    if (arrivals) {
-        ++arrivals_revision_;
-        emit arrivalsChanged();
-    }
+    arrivals_.arrived(paths);
     ++files_revision_;
     refresh_listing(kind, Reread::FoldersOnly);
     emit filesArrived();
@@ -252,6 +250,7 @@ MediaController::MediaController(OpenLibrary& library, QObject* parent)
     // CPU only competes with the UI for it.
     warm_thumbs_pool_.setMaxThreadCount(1);
     probe_pool_.setMaxThreadCount(1);
+    connect(&arrivals_, &MediaArrivals::changed, this, &MediaController::arrivalsChanged);
 }
 
 MediaLibrary* MediaController::library(MediaKindQml::Kind kind)
@@ -930,16 +929,6 @@ QString MediaController::mediaThumbUrl(MediaKindQml::Kind kind, const QString& f
     return url;
 }
 
-void MediaController::set_arrivals(std::map<std::string, FileArrival> arrivals)
-{
-    if (arrivals == arrivals_) {
-        return;
-    }
-    arrivals_ = std::move(arrivals);
-    ++arrivals_revision_;
-    emit arrivalsChanged();
-}
-
 QString MediaController::arrivingDeleteNote(MediaKindQml::Kind kind, const QStringList& filenames,
                                             const QVariantList& folder_ids) const
 try {
@@ -985,12 +974,6 @@ try {
     return {};
 }
 
-bool MediaController::on_its_way(const std::string& path) const
-{
-    const auto it = arrivals_.find(path);
-    return it != arrivals_.end() && it->second.state != FileArrival::State::Nowhere;
-}
-
 QVariantMap MediaController::arrival(MediaKindQml::Kind kind, const QString& filename,
                                      int /*revision*/) const
 {
@@ -1000,60 +983,6 @@ QVariantMap MediaController::arrival(MediaKindQml::Kind kind, const QString& fil
     }
     const auto place = place_of(*mk, filename.toStdString());
     return place ? arrival_at(place->sync_path) : QVariantMap{};
-}
-
-QVariantMap MediaController::arrival_at(const std::string& path) const
-{
-    const auto it = arrivals_.find(path);
-    if (it == arrivals_.end()) {
-        return {};
-    }
-    const auto& a = it->second;
-    QString state;
-    QString text;
-    double progress = -1;
-    switch (a.state) {
-    case FileArrival::State::Downloading:
-        state = QStringLiteral("downloading");
-        if (a.size > 0) {
-            progress = std::clamp(static_cast<double>(a.bytes) / static_cast<double>(a.size), 0.0, 1.0);
-            const auto percent = static_cast<int>(progress * 100);
-            text = sync_paused_ ? tr("Paused at %1%").arg(percent) : tr("Downloading %1%").arg(percent);
-        } else {
-            text = sync_paused_ ? tr("Paused") : tr("Downloading");
-        }
-        break;
-    case FileArrival::State::Queued:
-        state = QStringLiteral("queued");
-        text = sync_paused_ ? tr("Paused") : tr("On its way");
-        break;
-    case FileArrival::State::Waiting:
-        state = QStringLiteral("waiting");
-        text = tr("Waiting for a computer that has it");
-        break;
-    case FileArrival::State::Elsewhere:
-        state = QStringLiteral("elsewhere");
-        text = a.via.empty() ? tr("On its way to another computer")
-                             : tr("On its way to %1").arg(QString::fromStdString(a.via));
-        break;
-    case FileArrival::State::Nowhere:
-        state = QStringLiteral("missing");
-        text = tr("Missing on every computer connected");
-        break;
-    }
-    return {{QStringLiteral("state"), state},
-            {QStringLiteral("progress"), progress},
-            {QStringLiteral("text"), text}};
-}
-
-void MediaController::set_sync_paused(bool paused)
-{
-    if (paused == sync_paused_) {
-        return;
-    }
-    sync_paused_ = paused;
-    ++arrivals_revision_;
-    emit arrivalsChanged();
 }
 
 std::filesystem::path MediaController::resolve_media_path(const QString& subdir,
