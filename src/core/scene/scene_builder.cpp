@@ -4,6 +4,7 @@
 
 #include "seventhslide/freeform/builds.hpp"
 #include "seventhslide/freeform/paint.hpp"
+#include "seventhslide/layout/box_font.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/transition.hpp"
@@ -207,20 +208,6 @@ void append_visual_fragments(SceneTextContent& content,
     return std::max(1, box.width);
 }
 
-/// The font a line in ``type`` over ``box`` is measured with.
-[[nodiscard]] layout::FontStyle box_font_style(const SceneTextBoxStyle& box,
-                                               const canvas::LineType& type)
-{
-    const auto painted = canvas::painted_type(box, type);
-    layout::FontStyle st;
-    st.family = painted.family;
-    st.size_px = static_cast<double>(std::max(1, painted.size));
-    st.bold = painted.bold;
-    st.italic = painted.italic;
-    st.letter_spacing = box.letter_spacing;
-    return st;
-}
-
 void append_wrapped_text(SceneTextContent& content,
                          std::string_view text,
                          SceneLineRole role,
@@ -247,7 +234,7 @@ void append_wrapped_text(SceneTextContent& content,
         return;
     }
     append_wrapped_text(content, text, role, type, margin_top_px,
-                        layout::bind_run_measurer(*measurer, box_font_style(box, type)), box);
+                        layout::bind_run_measurer(*measurer, layout::make_font_style(box, type)), box);
 }
 
 /// ``chords`` as the rows it wraps to in ``content``'s box at the size it is
@@ -262,7 +249,7 @@ void append_chord_rows(SceneTextContent& content,
 {
     layout::ChordRows wrapped;
     if (measurer != nullptr) {
-        wrapped = layout::wrap_chord_line(chords, box_font_style(content.box, type),
+        wrapped = layout::wrap_chord_line(chords, layout::make_font_style(content.box, type),
                                           content.chords, *measurer,
                                           static_cast<double>(text_avail_w(content.box)));
     }
@@ -303,7 +290,7 @@ void append_layout_line(SceneTextContent& content,
     // Follow leftovers can also come from a later theme chip; wrap with this
     // slide's box so leftover room is filled at the current font.
     const bool type_rewrap =
-        measurer != nullptr && box_font_style(box, type) != box_font_style(box, baked);
+        measurer != nullptr && layout::make_font_style(box, type) != layout::make_font_style(box, baked);
     const bool follow_rewrap = measurer != nullptr && role == SceneLineRole::Follow;
     if (type_rewrap || follow_rewrap) {
         append_wrapped_text(content, ln.text, role, type, margin_top_px, measurer, box);
@@ -898,7 +885,7 @@ SceneTextContent build_bible_text_content(std::string_view slide_text,
     content.z = theme.bible.z;
     const auto cite = build::bible_citation_style(theme);
     const layout::WidthMeasurer measure = measurer != nullptr
-        ? build::bible_text_measurer(box_font_style(content.box, {}), cite, citations, *measurer,
+        ? build::bible_text_measurer(layout::make_font_style(content.box, {}), cite, citations, *measurer,
                                      static_cast<double>(text_avail_w(content.box)))
         : layout::WidthMeasurer{};
 

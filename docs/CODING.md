@@ -76,7 +76,9 @@ this in CI, so if you change the list, change it there and here together.
    overlays, slide grouping, background fills, and the editor's box HTML.
    `text_measurer` is the plain interface. `qt_text_measurer` and
    `qt_font_faces` are its Qt Gui adapters, which tests run on the offscreen
-   QPA plugin.
+   QPA plugin. A line of a text box is measured, wrapped and painted in
+   `make_font_style(box, line type)` (`box_font.hpp`), so layout and paint
+   agree on its font.
 8. `freeform`: Freeform documents (a canvas object plus its cue fields,
    slides, decks and cues), their editor built on `canvas::ObjectEditor`, and
    the compile step that turns them into what the scene paints.
