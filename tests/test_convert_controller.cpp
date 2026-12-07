@@ -610,6 +610,60 @@ TEST_CASE("The dialog's formats are ones a choice reads", "[app][convert]")
     CHECK(ConvertText::formats(QStringLiteral("text")).isEmpty());
 }
 
+TEST_CASE("The dialog's defaults, codec names and which sounds take a bit rate",
+          "[app][convert]")
+{
+    CHECK(ConvertText::defaultFormat(QStringLiteral("video")) == QStringLiteral("mp4"));
+    CHECK(ConvertText::defaultFormat(QStringLiteral("audio")) == QStringLiteral("mp3"));
+    CHECK(ConvertText::defaultFormat(QStringLiteral("image")) == QStringLiteral("jpg"));
+    CHECK(ConvertText::defaultFormat(QStringLiteral("text")).isEmpty());
+    for (const QString& kind :
+         {QStringLiteral("video"), QStringLiteral("audio"), QStringLiteral("image")}) {
+        CHECK(ConvertText::formats(kind).front().toMap().value(QStringLiteral("value"))
+              == ConvertText::defaultFormat(kind));
+    }
+
+    // A video's sound, and sound alone: Automatic is the format's own codec.
+    CHECK(ConvertText::soundIsLossy(QStringLiteral("mp4"), QStringLiteral("auto")));
+    CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("mov"), QStringLiteral("auto")));
+    CHECK(ConvertText::soundIsLossy(QStringLiteral("mov"), QStringLiteral("aac")));
+    CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("mkv"), QStringLiteral("copy")));
+    CHECK(ConvertText::soundIsLossy(QStringLiteral("ogg"), QStringLiteral("auto")));
+    CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("wav"), QStringLiteral("auto")));
+    CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("m4a"), QStringLiteral("alac")));
+    CHECK(ConvertText::soundIsLossy(QStringLiteral("m4a"), QStringLiteral("aac")));
+    // A codec the format cannot hold, or no format: nothing to ask a bit rate of.
+    CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("webm"), QStringLiteral("aac")));
+    CHECK_FALSE(ConvertText::soundIsLossy(QStringLiteral("jpg"), QStringLiteral("auto")));
+
+    CHECK(ConvertText::codecLabel(QStringLiteral("h265")) == QStringLiteral("H.265 (HEVC)"));
+    CHECK(ConvertText::codecLabel(QStringLiteral("pcm")) == QStringLiteral("PCM, uncompressed"));
+    CHECK(ConvertText::codecLabel(QStringLiteral("copy")) == QStringLiteral("Keep as is"));
+    CHECK(ConvertText::codecLabel(QStringLiteral("wmv3")) == QStringLiteral("wmv3"));
+    const QVariantList options = ConvertText::codecOptions(
+        {QStringLiteral("auto"), QStringLiteral("copy"), QStringLiteral("vp9")},
+        QStringLiteral("av1"));
+    REQUIRE(options.size() == 3);
+    CHECK(options.at(0).toMap().value(QStringLiteral("value")).toString() == QStringLiteral("auto"));
+    CHECK(options.at(0).toMap().value(QStringLiteral("label")).toString()
+          == QStringLiteral("Automatic (AV1)"));
+    CHECK(options.at(2).toMap().value(QStringLiteral("label")).toString() == QStringLiteral("VP9"));
+    CHECK(ConvertText::codecOptions({QStringLiteral("auto")}, QStringLiteral("auto"))
+              .front().toMap().value(QStringLiteral("label")).toString()
+          == QStringLiteral("Automatic"));
+    // Every codec a menu can list has a name of its own.
+    for (const QString& format : {QStringLiteral("mp4"), QStringLiteral("webm"),
+                                  QStringLiteral("mov"), QStringLiteral("mkv"),
+                                  QStringLiteral("mp3"), QStringLiteral("m4a"),
+                                  QStringLiteral("wav"), QStringLiteral("flac"),
+                                  QStringLiteral("ogg")}) {
+        for (const QString& key : ConvertText::videoCodecs(format) + ConvertText::audioCodecs(format)) {
+            INFO(key.toStdString());
+            CHECK(ConvertText::codecLabel(key) != key);
+        }
+    }
+}
+
 TEST_CASE("The real ffmpeg converts a library video", "[app][convert]")
 {
     seventhslide::test::ensure_qt_application();

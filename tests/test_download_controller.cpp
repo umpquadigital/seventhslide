@@ -124,6 +124,27 @@ struct Library {
 
 } // namespace
 
+TEST_CASE("The dialog offers the containers and sound formats a download takes",
+          "[app][download]")
+{
+    const auto values = [](const QVariantList& options) {
+        QStringList out;
+        for (const QVariant& option : options) {
+            out << option.toMap().value(QStringLiteral("value")).toString();
+        }
+        return out;
+    };
+    CHECK(values(DownloadController::containers())
+          == QStringList{QStringLiteral("mp4"), QStringLiteral("webm"), QStringLiteral("mkv")});
+    CHECK(values(DownloadController::audioFormats())
+          == QStringList{QStringLiteral("m4a"), QStringLiteral("mp3"), QStringLiteral("opus"),
+                         QStringLiteral("flac"), QStringLiteral("wav")});
+    CHECK(DownloadController::containers().at(1).toMap().value(QStringLiteral("label")).toString()
+          == QStringLiteral("WebM"));
+    CHECK(DownloadController::audioFormats().at(2).toMap().value(QStringLiteral("label")).toString()
+          == QStringLiteral("Opus"));
+}
+
 TEST_CASE("A link is looked up for its title and the heights it comes in", "[app][download]")
 {
     Library lib;

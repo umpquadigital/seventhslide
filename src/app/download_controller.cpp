@@ -10,6 +10,7 @@
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/media/convert.hpp>
 #include <seventhslide/platform/tools.hpp>
 
 #include <QMetaObject>
@@ -87,6 +88,21 @@ bool directly_in(const fs::path& path, const fs::path& dir)
     const fs::path a = fs::weakly_canonical(path, ec);
     const fs::path b = fs::weakly_canonical(dir, ec);
     return !ec && a.parent_path() == b;
+}
+
+/// ``formats`` as a menu's options: each as a choice names it and as
+/// people call it (``webm``, "WebM").
+template <std::size_t N>
+QVariantList format_options(const std::array<std::string_view, N>& formats)
+{
+    QVariantList out;
+    for (const std::string_view format : formats) {
+        out.push_back(QVariantMap{
+            {QStringLiteral("value"), QString::fromUtf8(format)},
+            {QStringLiteral("label"), QString::fromStdString(media::format_display_name(format))},
+        });
+    }
+    return out;
 }
 
 } // namespace
@@ -399,6 +415,16 @@ void DownloadController::cancelDownload(qint64 id)
             },
             Qt::QueuedConnection);
     }
+}
+
+QVariantList DownloadController::containers()
+{
+    return format_options(media::k_ytdlp_containers);
+}
+
+QVariantList DownloadController::audioFormats()
+{
+    return format_options(media::k_ytdlp_audio_formats);
 }
 
 QVariantList DownloadController::jobs() const

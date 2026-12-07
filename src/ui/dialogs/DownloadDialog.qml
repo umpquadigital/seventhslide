@@ -33,8 +33,12 @@ AppDialog {
     property var get: 0
     /// Advanced: a video's container, the sound's format.
     property bool advanced: false
-    property string container: "mp4"
-    property string audioFormat: "m4a"
+    property string container: root.containers.length ? root.containers[0].value : ""
+    property string audioFormat: root.audioFormats.length ? root.audioFormats[0].value : ""
+    /// What each can be: ``[{value, label}]``, the first taken unless
+    /// another is picked.
+    readonly property var containers: root.session ? root.session.download.containers : []
+    readonly property var audioFormats: root.session ? root.session.download.audioFormats : []
 
     readonly property YtdlpUpdater updater: root.session ? root.session.tools.ytdlp : null
     readonly property bool audioOnly: root.get === "audio"
@@ -55,8 +59,8 @@ AppDialog {
         root.lookupId = -1
         root.get = audio ? "audio" : 0
         root.advanced = false
-        root.container = "mp4"
-        root.audioFormat = "m4a"
+        root.container = root.containers.length ? root.containers[0].value : ""
+        root.audioFormat = root.audioFormats.length ? root.audioFormats[0].value : ""
         root.open = true
     }
 
@@ -268,9 +272,7 @@ AppDialog {
             visible: root.advanced && !root.audioOnly
             label: qsTr("Container")
             OptionField {
-                options: [{ value: "mp4", label: qsTr("MP4") },
-                          { value: "webm", label: qsTr("WebM") },
-                          { value: "mkv", label: qsTr("MKV") }]
+                options: root.containers
                 value: root.container
                 onPicked: v => root.container = v
             }
@@ -279,11 +281,7 @@ AppDialog {
             visible: root.advanced && root.audioOnly
             label: qsTr("Audio format")
             OptionField {
-                options: [{ value: "m4a", label: qsTr("M4A") },
-                          { value: "mp3", label: qsTr("MP3") },
-                          { value: "opus", label: qsTr("Opus") },
-                          { value: "flac", label: qsTr("FLAC") },
-                          { value: "wav", label: qsTr("WAV") }]
+                options: root.audioFormats
                 value: root.audioFormat
                 onPicked: v => root.audioFormat = v
             }

@@ -50,6 +50,11 @@ class DownloadController : public QObject {
     Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged)
     /// 0 to 1 across them.
     Q_PROPERTY(double progress READ progress NOTIFY jobsChanged)
+    /// What a video can come as, and sound alone, as ``[{value, label}]``
+    /// in menu order (media::k_ytdlp_containers, k_ytdlp_audio_formats); the
+    /// first of each is what ``downloadUrl`` takes when given another.
+    Q_PROPERTY(QVariantList containers READ containers CONSTANT)
+    Q_PROPERTY(QVariantList audioFormats READ audioFormats CONSTANT)
 
 public:
     DownloadController(ToolsController& tools,
@@ -89,6 +94,8 @@ public:
 
     [[nodiscard]] bool downloading() const noexcept { return !downloads_.empty(); }
     [[nodiscard]] QVariantList jobs() const;
+    [[nodiscard]] static QVariantList containers();
+    [[nodiscard]] static QVariantList audioFormats();
     [[nodiscard]] double progress() const;
 
 signals:

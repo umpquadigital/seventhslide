@@ -74,6 +74,13 @@ RULES = [
          ("src/ui",),
          # An effect listed with its kind.
          re.compile(r'\bkind:\s*"(?:entrance|emphasis|exit)"')),
+    Rule("the formats and codecs a file is converted or downloaded as",
+         "ConvertText (defaultFormat, soundIsLossy, codecLabel, codecOptions) and the download "
+         "session's containers and audioFormats",
+         ("src/ui/dialogs",),
+         # A format or codec named in a string.
+         re.compile(r'"(?:aac|alac|av1|flac|h26[45]|jpg|m4a|mkv|mov|mp[34]|ogg|opus|pcm|png'
+                    r'|prores|vorbis|vp9|wav|webm|webp)"')),
 ]
 
 # (rule name, file): why it may write the pattern.

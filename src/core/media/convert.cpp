@@ -843,6 +843,16 @@ AudioCodec made_codec(AudioFormat format, AudioCodec codec, const MissingEncoder
     return made_as(codec, facts(format).codec, first_audio_made(format, missing), missing);
 }
 
+bool sound_is_lossy(VideoFormat format, AudioCodec codec)
+{
+    return default_bitrate(resolved(format, codec)) > 0;
+}
+
+bool sound_is_lossy(AudioFormat format, AudioCodec codec)
+{
+    return default_bitrate(resolved(format, codec)) > 0;
+}
+
 ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing)
 {
     std::visit(

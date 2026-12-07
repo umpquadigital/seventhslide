@@ -226,6 +226,11 @@ using MissingEncoders = std::vector<std::string>;
                                     const MissingEncoders& missing);
 [[nodiscard]] AudioCodec made_codec(AudioFormat format, AudioCodec codec,
                                     const MissingEncoders& missing);
+/// Whether the sound ``codec`` makes in ``format`` is lossy, and so takes a
+/// bit rate: Auto as the format's own codec, Copy not (it keeps the
+/// source's).
+[[nodiscard]] bool sound_is_lossy(VideoFormat format, AudioCodec codec);
+[[nodiscard]] bool sound_is_lossy(AudioFormat format, AudioCodec codec);
 /// ``choice`` with each of its codecs as ``made_codec`` says.
 [[nodiscard]] ConvertChoice made_choice(ConvertChoice choice, const MissingEncoders& missing);
 

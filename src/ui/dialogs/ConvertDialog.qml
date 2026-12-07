@@ -38,7 +38,7 @@ AppDialog {
     property string encodersError: ""
 
     // The choice.
-    property string format: "mp4"
+    property string format: ConvertText.defaultFormat("video")
     property int targetHeight: 0
     /// An exact size typed in, instead of a preset.
     property bool customSize: false
@@ -81,25 +81,15 @@ AppDialog {
         ? ConvertText.automaticVideoCodec(root.format, root.missingEncoders) : root.videoCodec
     readonly property string madeAudioCodec: root.audioCodec === "auto"
         ? ConvertText.automaticAudioCodec(root.format, root.missingEncoders) : root.audioCodec
-    readonly property var lossy: ["aac", "mp3", "opus", "vorbis"]
     /// The sound's bit rate matters: a lossy codec, chosen or the format's
     /// own.
-    readonly property bool soundIsLossy: {
-        if (root.makesAudio) {
-            if (root.madeAudioCodec === "auto")
-                return ["mp3", "m4a", "ogg"].indexOf(root.format) >= 0
-            return root.lossy.indexOf(root.madeAudioCodec) >= 0
-        }
-        if (root.madeAudioCodec === "auto")
-            return root.format !== "mov"
-        return root.lossy.indexOf(root.madeAudioCodec) >= 0
-    }
+    readonly property bool soundIsLossy: ConvertText.soundIsLossy(root.format, root.madeAudioCodec)
 
     readonly property var choice: {
         const height = root.customSize ? root.customHeight : root.targetHeight
         if (root.kind === "image")
             return { format: root.format, height: height, exactHeight: root.customSize }
-        if (root.kind === "audio" || ["mp3", "m4a", "wav", "flac", "ogg"].indexOf(root.format) >= 0)
+        if (root.makesAudio)
             return { format: root.format, bitrate: root.soundIsLossy ? root.bitrate : 0,
                      codec: root.madeAudioCodec, sampleRate: root.sampleRate,
                      channels: root.channels }
@@ -128,11 +118,11 @@ AppDialog {
     readonly property string automaticNote: {
         const notes = []
         if (root.makesVideo && root.videoCodec === "auto" && root.madeVideoCodec !== "auto")
-            notes.push(qsTr("Video codec: %1").arg(root.codecLabels[root.madeVideoCodec]))
+            notes.push(qsTr("Video codec: %1").arg(ConvertText.codecLabel(root.madeVideoCodec)))
         if ((root.makesAudio || (root.makesVideo && !root.silent))
                 && root.audioCodec === "auto" && root.madeAudioCodec !== "auto")
             notes.push((root.makesVideo ? qsTr("Audio codec: %1") : qsTr("Codec: %1"))
-                       .arg(root.codecLabels[root.madeAudioCodec]))
+                       .arg(ConvertText.codecLabel(root.madeAudioCodec)))
         return notes.join(" · ")
     }
 
@@ -176,7 +166,7 @@ AppDialog {
         root.probe = ({})
         root.probing = true
         root.probeError = ""
-        root.format = kind === "video" ? "mp4" : kind === "audio" ? "mp3" : "jpg"
+        root.format = ConvertText.defaultFormat(kind)
         root.targetHeight = 0
         root.customSize = false
         root.customWidth = 0
@@ -321,21 +311,10 @@ AppDialog {
         return out
     }
 
-    readonly property var codecLabels: ({
-        auto: qsTr("Automatic"), copy: qsTr("Keep as is"),
-        h264: qsTr("H.264"), h265: qsTr("H.265 (HEVC)"), vp9: qsTr("VP9"), av1: qsTr("AV1"),
-        prores: qsTr("ProRes"),
-        aac: qsTr("AAC"), mp3: qsTr("MP3"), opus: qsTr("Opus"), vorbis: qsTr("Vorbis"),
-        flac: qsTr("FLAC"), pcm: qsTr("PCM, uncompressed"), alac: qsTr("ALAC, lossless")
-    })
-
-    /// ``automatic`` is what Automatic stands for, named where it is not the
-    /// format's own.
+    /// ``keys`` as a codec menu's options; ``automatic`` is what Automatic
+    /// stands for, named where it is not the format's own.
     function codecOptions(keys, automatic) {
-        return keys.map(k => ({ value: k,
-                                label: k === "auto" && automatic !== "auto"
-                                       ? qsTr("Automatic (%1)").arg(root.codecLabels[automatic])
-                                       : root.codecLabels[k] || k }))
+        return ConvertText.codecOptions(keys, automatic)
     }
 
     title: {

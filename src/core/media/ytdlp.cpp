@@ -56,17 +56,14 @@ std::vector<std::string_view> words(std::string_view line)
     return out;
 }
 
-/// ``value`` when it is one of ``allowed``, else ``fallback``: nothing
+/// ``value`` when it is one of ``allowed``, else the first of them: nothing
 /// else reaches yt-dlp's command line.
-std::string one_of(const std::string& value, std::initializer_list<const char*> allowed,
-                   const char* fallback)
+template <std::size_t N>
+std::string one_of(const std::string& value, const std::array<std::string_view, N>& allowed)
 {
-    for (const char* a : allowed) {
-        if (value == a) {
-            return value;
-        }
-    }
-    return fallback;
+    static_assert(N > 0);
+    const auto found = std::ranges::find(allowed, value);
+    return std::string{found != allowed.end() ? *found : allowed.front()};
 }
 
 } // namespace
@@ -154,8 +151,7 @@ std::vector<std::string> ytdlp_download_args(std::string_view url,
         args.push_back(ffmpeg.string());
     }
     if (choice.audio_only) {
-        const std::string format = one_of(choice.audio_format,
-                                          {"m4a", "mp3", "opus", "flac", "wav"}, "m4a");
+        const std::string format = one_of(choice.audio_format, k_ytdlp_audio_formats);
         // As it comes where the site has it so; otherwise made so.
         const std::string pick = format == "m4a"    ? "ba[ext=m4a]/ba/b"
                                  : format == "opus" ? "ba[acodec=opus]/ba/b"
@@ -165,7 +161,7 @@ std::vector<std::string> ytdlp_download_args(std::string_view url,
             args.push_back(a);
         }
     } else {
-        const std::string container = one_of(choice.container, {"mp4", "webm", "mkv"}, "mp4");
+        const std::string container = one_of(choice.container, k_ytdlp_containers);
         std::string sort =
             choice.max_height > 0 ? "res:" + std::to_string(choice.max_height) : "res";
         if (container == "mp4") {

@@ -46,6 +46,11 @@ public:
     // ConvertController::missingEncoders gives it: empty, everything is
     // offered (media::MissingEncoders).
 
+    /// The format a file of ``kind`` is made into unless another is picked:
+    /// the first its menu lists (``mp4``, ``mp3``, ``jpg``); empty for
+    /// another kind.
+    Q_INVOKABLE [[nodiscard]] static QString defaultFormat(const QString& kind);
+
     /// The formats of ``kind`` (``video``, ``audio``, ``image``) that can be
     /// made, in menu order (media::k_video_formats and the others), as
     /// ``[{value, label}]``: the format as a choice names it (``mp4``) and
@@ -117,6 +122,20 @@ public:
                                                                  const QStringList& missing);
     Q_INVOKABLE [[nodiscard]] static QString automaticAudioCodec(const QString& format,
                                                                  const QStringList& missing);
+    /// Whether the sound of ``format`` (a video format, or a sound one) made
+    /// with ``audioCodec`` (by codec_key, ``auto`` the format's own) is
+    /// lossy, and so takes a bit rate (media::sound_is_lossy). False for a
+    /// format or codec that does not read.
+    Q_INVOKABLE [[nodiscard]] static bool soundIsLossy(const QString& format,
+                                                       const QString& audioCodec);
+    /// What a codec menu calls the codec ``key`` (codec_key): ``H.265
+    /// (HEVC)``, ``Keep as is``; ``key`` itself for one it does not know.
+    Q_INVOKABLE [[nodiscard]] static QString codecLabel(const QString& key);
+    /// ``keys`` (codec_key) as a codec menu's ``[{value, label}]``; ``auto``
+    /// also names ``automatic``, what it is made as, where that is not
+    /// ``auto`` itself.
+    Q_INVOKABLE [[nodiscard]] static QVariantList codecOptions(const QStringList& keys,
+                                                               const QString& automatic);
 };
 
 } // namespace seventhslide::app

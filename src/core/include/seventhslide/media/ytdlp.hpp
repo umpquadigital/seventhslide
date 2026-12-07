@@ -12,6 +12,7 @@
 //
 // Seam: plain C++20 + nlohmann/json (no Qt).
 
+#include <array>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -56,6 +57,13 @@ struct YtdlpInfo {
 /// a description yt-dlp writes.
 [[nodiscard]] std::optional<YtdlpInfo> parse_ytdlp_info(std::string_view json_text);
 
+/// The containers a video downloads as, and the formats sound alone does, in
+/// the order a menu lists them; the first of each is the one taken unless
+/// another is asked for.
+inline constexpr std::array<std::string_view, 3> k_ytdlp_containers = {"mp4", "webm", "mkv"};
+inline constexpr std::array<std::string_view, 5> k_ytdlp_audio_formats = {"m4a", "mp3", "opus",
+                                                                          "flac", "wav"};
+
 /// What to download: the sound alone, or the picture and sound at a height.
 struct DownloadChoice {
     bool audio_only = false;
@@ -63,12 +71,12 @@ struct DownloadChoice {
     int max_height = 0;
     /// Every item of a playlist; otherwise only the one the link names.
     bool playlist = false;
-    /// A video's container: ``mp4`` (H.264 and AAC first), ``webm`` (VP9
-    /// and Opus first) or ``mkv`` (whatever is best); anything else is mp4.
-    std::string container = "mp4";
-    /// Sound alone: ``m4a``, ``mp3``, ``opus``, ``flac`` or ``wav``; anything
-    /// else is m4a.
-    std::string audio_format = "m4a";
+    /// A video's container, of ``k_ytdlp_containers``: ``mp4`` (H.264 and
+    /// AAC first), ``webm`` (VP9 and Opus first) or ``mkv`` (whatever is
+    /// best); anything else is the first.
+    std::string container{k_ytdlp_containers.front()};
+    /// Sound alone, of ``k_ytdlp_audio_formats``; anything else is the first.
+    std::string audio_format{k_ytdlp_audio_formats.front()};
 
     [[nodiscard]] bool operator==(const DownloadChoice&) const = default;
 };

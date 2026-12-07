@@ -63,6 +63,13 @@ QStringList codec_keys(const std::vector<Codec>& codecs)
     return out;
 }
 
+/// What a choice names ``format`` by: its extension without the dot.
+template <typename Format>
+QString format_key(Format format)
+{
+    return QString::fromUtf8(media::extension_of(format).substr(1));
+}
+
 template <typename Format, std::size_t N, typename Offered>
 QVariantList format_options(const std::array<Format, N>& formats, const Offered& offered)
 {
@@ -71,12 +78,44 @@ QVariantList format_options(const std::array<Format, N>& formats, const Offered&
         if (!offered(format)) {
             continue;
         }
-        // A choice names a format by its extension without the dot.
         out.push_back(QVariantMap{
-            {QStringLiteral("value"), QString::fromUtf8(media::extension_of(format).substr(1))},
+            {QStringLiteral("value"), format_key(format)},
             {QStringLiteral("label"), QString::fromUtf8(media::format_label(format))}});
     }
     return out;
+}
+
+/// What a codec menu calls ``codec``.
+QString codec_label(media::VideoCodec codec)
+{
+    using C = media::VideoCodec;
+    switch (codec) {
+    case C::Auto: return ConvertText::tr("Automatic");
+    case C::Copy: return ConvertText::tr("Keep as is");
+    case C::H264: return ConvertText::tr("H.264");
+    case C::H265: return ConvertText::tr("H.265 (HEVC)");
+    case C::Vp9: return ConvertText::tr("VP9");
+    case C::Av1: return ConvertText::tr("AV1");
+    case C::ProRes: return ConvertText::tr("ProRes");
+    }
+    return {};
+}
+
+QString codec_label(media::AudioCodec codec)
+{
+    using C = media::AudioCodec;
+    switch (codec) {
+    case C::Auto: return ConvertText::tr("Automatic");
+    case C::Copy: return ConvertText::tr("Keep as is");
+    case C::Aac: return ConvertText::tr("AAC");
+    case C::Mp3: return ConvertText::tr("MP3");
+    case C::Opus: return ConvertText::tr("Opus");
+    case C::Vorbis: return ConvertText::tr("Vorbis");
+    case C::Flac: return ConvertText::tr("FLAC");
+    case C::Pcm: return ConvertText::tr("PCM, uncompressed");
+    case C::Alac: return ConvertText::tr("ALAC, lossless");
+    }
+    return {};
 }
 
 } // namespace
@@ -270,6 +309,20 @@ QStringList ConvertText::videoCodecs(const QString& format, const QStringList& m
                : codec_keys(media::offered_video_codecs(video->format, missing_from(missing)));
 }
 
+QString ConvertText::defaultFormat(const QString& kind)
+{
+    if (kind == QLatin1String("video")) {
+        return format_key(media::k_video_formats.front());
+    }
+    if (kind == QLatin1String("audio")) {
+        return format_key(media::k_audio_formats.front());
+    }
+    if (kind == QLatin1String("image")) {
+        return format_key(media::k_image_formats.front());
+    }
+    return {};
+}
+
 QStringList ConvertText::audioCodecs(const QString& format, const QStringList& missing)
 {
     const auto choice = choice_of_format(format);
@@ -308,6 +361,56 @@ QString ConvertText::automaticAudioCodec(const QString& format, const QStringLis
         }
     }
     return QString::fromUtf8(media::codec_key(codec));
+}
+
+bool ConvertText::soundIsLossy(const QString& format, const QString& audioCodec)
+{
+    // A video format reads its sound's codec as audioCodec, a sound one as
+    // codec.
+    const auto choice = media::convert_choice_from_json(
+        "video", nlohmann::json{{"format", format.toStdString()},
+                                {"audioCodec", audioCodec.toStdString()},
+                                {"codec", audioCodec.toStdString()}});
+    if (!choice) {
+        return false;
+    }
+    if (const auto* video = std::get_if<media::VideoConvert>(&*choice)) {
+        return media::sound_is_lossy(video->format, video->audio_codec);
+    }
+    if (const auto* audio = std::get_if<media::AudioConvert>(&*choice)) {
+        return media::sound_is_lossy(audio->format, audio->codec);
+    }
+    return false;
+}
+
+QString ConvertText::codecLabel(const QString& key)
+{
+    const std::string name = key.toStdString();
+    for (const auto codec : media::k_video_codecs) {
+        if (media::codec_key(codec) == name) {
+            return codec_label(codec);
+        }
+    }
+    for (const auto codec : media::k_audio_codecs) {
+        if (media::codec_key(codec) == name) {
+            return codec_label(codec);
+        }
+    }
+    return key;
+}
+
+QVariantList ConvertText::codecOptions(const QStringList& keys, const QString& automatic)
+{
+    QVariantList out;
+    for (const QString& key : keys) {
+        const bool named = key == QLatin1String("auto") && automatic != QLatin1String("auto");
+        out.push_back(QVariantMap{
+            {QStringLiteral("value"), key},
+            {QStringLiteral("label"),
+             named ? tr("Automatic (%1)").arg(codecLabel(automatic)) : codecLabel(key)},
+        });
+    }
+    return out;
 }
 
 } // namespace seventhslide::app

@@ -540,6 +540,23 @@ TEST_CASE("A video can become a sound file, with the sound's own choices", "[con
     CHECK_FALSE(convert_choice_from_json("audio", json{{"sampleRate", 100}}).has_value());
 }
 
+TEST_CASE("A lossy sound takes a bit rate; Automatic is the format's own codec", "[convert]")
+{
+    CHECK(sound_is_lossy(VideoFormat::Mp4, AudioCodec::Auto));
+    CHECK(sound_is_lossy(VideoFormat::Webm, AudioCodec::Auto));
+    CHECK_FALSE(sound_is_lossy(VideoFormat::Mov, AudioCodec::Auto));
+    CHECK(sound_is_lossy(VideoFormat::Mov, AudioCodec::Aac));
+    CHECK_FALSE(sound_is_lossy(VideoFormat::Mp4, AudioCodec::Alac));
+    CHECK_FALSE(sound_is_lossy(VideoFormat::Mkv, AudioCodec::Copy));
+    CHECK(sound_is_lossy(VideoFormat::Mkv, AudioCodec::Vorbis));
+    CHECK(sound_is_lossy(AudioFormat::Mp3, AudioCodec::Auto));
+    CHECK(sound_is_lossy(AudioFormat::M4a, AudioCodec::Auto));
+    CHECK(sound_is_lossy(AudioFormat::Ogg, AudioCodec::Auto));
+    CHECK_FALSE(sound_is_lossy(AudioFormat::Wav, AudioCodec::Auto));
+    CHECK_FALSE(sound_is_lossy(AudioFormat::Flac, AudioCodec::Auto));
+    CHECK_FALSE(sound_is_lossy(AudioFormat::M4a, AudioCodec::Alac));
+}
+
 TEST_CASE("Codecs and containers read as people call them", "[convert]")
 {
     CHECK(codec_display_name("h264") == "H.264");
