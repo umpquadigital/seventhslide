@@ -1,29 +1,21 @@
 #include "audio_decoder.hpp"
 
 #include "seventhslide/audio/audio_format.hpp"
+#include "seventhslide/audio/ffmpeg.hpp"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
-#include <libavutil/log.h>
 #include <libswresample/swresample.h>
 }
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <mutex>
 
 namespace seventhslide::audio {
 namespace {
-
-/// FFmpeg reports to stderr; only what is really wrong, as mpv is set up.
-void quiet_ffmpeg()
-{
-    static std::once_flag once;
-    std::call_once(once, [] { av_log_set_level(AV_LOG_ERROR); });
-}
 
 /// The most silence put before a sound track that starts late (a file that
 /// says its sound starts minutes in is more likely wrong).

@@ -1,8 +1,7 @@
 #include "audio_encoder.hpp"
 
-#include "ffmpeg_util.hpp"
-
 #include <seventhslide/audio/audio_format.hpp>
+#include <seventhslide/audio/ffmpeg.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -28,7 +27,7 @@ void AudioEncoder::close()
 bool AudioEncoder::open(std::string& error)
 {
     close();
-    quiet_ffmpeg();
+    audio::quiet_ffmpeg();
     const AVCodec* codec = avcodec_find_encoder(AV_CODEC_ID_AAC);
     ctx_ = codec != nullptr ? avcodec_alloc_context3(codec) : nullptr;
     frame_ = av_frame_alloc();
@@ -45,7 +44,7 @@ bool AudioEncoder::open(std::string& error)
     ctx_->time_base = AVRational{1, audio::k_sample_rate};
     const int ret = avcodec_open2(ctx_, codec, nullptr);
     if (ret < 0) {
-        error = "Could not open the AAC encoder: " + av_error_text(ret);
+        error = "Could not open the AAC encoder: " + audio::av_error_text(ret);
         close();
         return false;
     }

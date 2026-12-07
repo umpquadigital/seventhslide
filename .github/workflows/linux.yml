@@ -41,6 +41,11 @@ jobs:
           python3 tools/core_layers.py
           python3 tools/controller_deps.py
 
+      # FFmpeg's log level, error text and frees in one place
+      # (seventhslide/audio/ffmpeg.hpp), for every module that uses it.
+      - name: FFmpeg helpers
+        run: python3 tools/ffmpeg_shared.py
+
       # Nothing kept that nothing uses: a QML type, JS file or QML class only
       # CMake names, an invokable or property QML does not use, a fixture
       # nothing reads, a name no build writes.

@@ -3,6 +3,7 @@
 #include "off_gui.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>
+#include <seventhslide/audio/ffmpeg.hpp>
 #include <seventhslide/render/deinterlace.hpp>
 #include <seventhslide/util/error_text.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -49,39 +50,13 @@ void register_devices()
     std::call_once(once, [] { avdevice_register_all(); });
 }
 
-std::string av_error(int code)
-{
-    char text[AV_ERROR_MAX_STRING_SIZE] = {};
-    av_strerror(code, text, sizeof text);
-    return text;
-}
-
-struct FormatCloser {
-    void operator()(AVFormatContext* c) const { avformat_close_input(&c); }
-};
-struct CodecCloser {
-    void operator()(AVCodecContext* c) const { avcodec_free_context(&c); }
-};
-struct FrameCloser {
-    void operator()(AVFrame* f) const { av_frame_free(&f); }
-};
-struct PacketCloser {
-    void operator()(AVPacket* p) const { av_packet_free(&p); }
-};
-struct SwsCloser {
-    void operator()(SwsContext* s) const { sws_freeContext(s); }
-};
-struct SwrCloser {
-    void operator()(SwrContext* s) const { swr_free(&s); }
-};
-
-std::unique_ptr<AVCodecContext, CodecCloser> open_decoder(const AVStream* stream)
+audio::CodecPtr open_decoder(const AVStream* stream)
 {
     const AVCodec* codec = avcodec_find_decoder(stream->codecpar->codec_id);
     if (codec == nullptr) {
         return nullptr;
     }
-    std::unique_ptr<AVCodecContext, CodecCloser> ctx(avcodec_alloc_context3(codec));
+    audio::CodecPtr ctx(avcodec_alloc_context3(codec));
     if (!ctx || avcodec_parameters_to_context(ctx.get(), stream->codecpar) < 0
         || avcodec_open2(ctx.get(), codec, nullptr) < 0) {
         return nullptr;
@@ -744,12 +719,12 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     const int opened = avformat_open_input(&raw, url.c_str(), format, &options);
     av_dict_free(&options);
     if (opened < 0) {
-        set_problem("Cannot open it: " + av_error(opened));
+        set_problem("Cannot open it: " + audio::av_error_text(opened));
         return;  // avformat_open_input freed the context
     }
-    std::unique_ptr<AVFormatContext, FormatCloser> input(raw);
+    audio::FormatPtr input(raw);
     if (const int found = avformat_find_stream_info(input.get(), nullptr); found < 0) {
-        set_problem("Cannot read it: " + av_error(found));
+        set_problem("Cannot read it: " + audio::av_error_text(found));
         return;
     }
     const int video_index = av_find_best_stream(input.get(), AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
@@ -764,17 +739,17 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
         set_problem("Its picture cannot be decoded.");
         return;
     }
-    std::unique_ptr<AVCodecContext, CodecCloser> sound;
+    audio::CodecPtr sound;
     if (audio_index >= 0) {
         sound = open_decoder(input->streams[audio_index]);
     }
     const AVRational rate = video_stream->avg_frame_rate.num > 0 ? video_stream->avg_frame_rate
                                                                  : video_stream->r_frame_rate;
 
-    std::unique_ptr<AVPacket, PacketCloser> packet(av_packet_alloc());
-    std::unique_ptr<AVFrame, FrameCloser> decoded(av_frame_alloc());
-    std::unique_ptr<SwsContext, SwsCloser> scaler;
-    std::unique_ptr<SwrContext, SwrCloser> resampler;
+    audio::PacketPtr packet(av_packet_alloc());
+    audio::FramePtr decoded(av_frame_alloc());
+    audio::SwsPtr scaler;
+    audio::SwrPtr resampler;
     std::vector<float> samples;
     std::vector<float> stereo;
     bool mono = false;
@@ -798,7 +773,7 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
             waited_before || StampPacer::Clock::now() - asked >= k_read_waited;
         if (read < 0) {
             set_problem(read == AVERROR_EOF ? std::string("It stopped sending.")
-                                            : "It stopped: " + av_error(read));
+                                            : "It stopped: " + audio::av_error_text(read));
             return;
         }
         // Only what is shown or heard is paced: another stream's stamps

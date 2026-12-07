@@ -434,6 +434,14 @@ and PipeWire provides microphones in builds where CMake found it. `render`,
   `DriftBuffer` and keeps its place in the mixer with a `MixerLink`. A sink
   must leave the mixer before it releases the memory that `push` writes to.
 - A video's picture follows its sound (`app/video_with_sound.hpp`).
+- Every user of FFmpeg (audio, stream and the app) shares
+  `seventhslide/audio/ffmpeg.hpp`: `quiet_ffmpeg`, which lowers FFmpeg's log
+  level to errors once and keeps a quieter level already set,
+  `av_error_text`, and an owner for each FFmpeg object (`FormatPtr`,
+  `CodecPtr`, `FramePtr`, `PacketPtr`, `SwsPtr`, `SwrPtr`). It names
+  FFmpeg's types without including FFmpeg's headers.
+  `tools/ffmpeg_shared.py`, which CI runs, fails on a second log-level
+  setter, error reader or FFmpeg deleter in `src/`.
 
 In the app, `SessionFacade` owns the engine, and each show's `MixerController`
 (`show.mixer`) its strips. After every change it passes the show's mixer the

@@ -9,6 +9,7 @@ add_library(seventhslide_audio STATIC
     audio_file_player.cpp
     device_sink.cpp
     drift_buffer.cpp
+    ffmpeg.cpp
     ma_devices.cpp
     mixer.cpp
     pipewire_source.cpp
@@ -21,6 +22,7 @@ add_library(seventhslide_audio STATIC
     include/seventhslide/audio/audio_source.hpp
     include/seventhslide/audio/device_sink.hpp
     include/seventhslide/audio/drift_buffer.hpp
+    include/seventhslide/audio/ffmpeg.hpp
     include/seventhslide/audio/frame_ring.hpp
     include/seventhslide/audio/mixer.hpp
     include/seventhslide/audio/mixer_link.hpp
