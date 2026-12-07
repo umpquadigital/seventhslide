@@ -1039,6 +1039,9 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   `DockPanel`s, placed where `DockLayout` says. `DockLayout` is C++ and is
   stored per computer in QSettings. `DockState::layout` turns the layout into
   rectangles, so the view only places items.
+- The Library panel's tabs (the one showing, their order, those hidden, how
+  many the strip shows) are `LibraryTabLayout` (`session.libraryTabLayout`),
+  stored per computer in QSettings, apart from the library's data.
 - Windows that the bar or several panels open (Settings, Collaboration, the
   Output window) belong to `Main.qml`. A panel asks for one with a signal.
 - Something dragged across panels draws its ghost on the window, not in the

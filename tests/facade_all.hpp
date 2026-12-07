@@ -9,6 +9,7 @@
 #include "web_library_controller.hpp"
 #include "library_controller.hpp"
 #include "library_registry_controller.hpp"
+#include "library_tab_layout.hpp"
 #include "line_map_model.hpp"
 #include "live_controller.hpp"
 #include "media_controller.hpp"
