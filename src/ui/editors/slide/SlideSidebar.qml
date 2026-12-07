@@ -252,54 +252,26 @@ Item {
                 readonly property SlideSlidesSession slides: side.dialog.edit ? side.dialog.edit.slides : null
                 slideIndex: notesPane.slides ? notesPane.slides.index : -1
 
-                Flickable {
-                    id: notesFlick
+                DialogTextArea {
+                    id: notesEdit
+                    objectName: "sideNotes"
                     anchors.fill: parent
-                    contentHeight: notesEdit.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: AppScrollBar {}
-                    TextEdit {
-                        id: notesEdit
-                        objectName: "sideNotes"
-                        width: notesFlick.width - Style.scrollGutter(notesFlick)
-                        height: Math.max(implicitHeight, notesFlick.height)
-                        padding: 8
-                        color: Style.text
-                        font.pixelSize: Style.fontBody
-                        wrapMode: TextEdit.Wrap
-                        selectByMouse: true
-                        textFormat: TextEdit.PlainText
-                        // The slide's notes, unless they are being typed: then the
-                        // typing is the truth and is written through as it goes,
-                        // one undo step for the whole sitting.
-                        readonly property string stored: notesPane.slides ? String(notesPane.slides.notes || "") : ""
-                        property bool typing: false
-                        text: stored
-                        onStoredChanged: if (!notesEdit.typing && notesEdit.text !== notesEdit.stored) notesEdit.text = notesEdit.stored
-                        onTextChanged: {
-                            if (!notesEdit.activeFocus || !notesPane.slides || notesEdit.text === notesEdit.stored)
-                                return
-                            notesEdit.typing = true
-                            side.dialog.report(notesPane.slides.setNotes(notesEdit.text))
-                            notesEdit.typing = false
-                        }
-                        onActiveFocusChanged: {
-                            if (!side.dialog.edit)
-                                return
-                            if (notesEdit.activeFocus)
-                                side.dialog.edit.objects.beginGesture()
-                            else
-                                side.dialog.edit.objects.endGesture()
-                        }
-                        Text {
-                            visible: !notesEdit.text.length && !notesEdit.activeFocus
-                            x: notesEdit.padding
-                            y: notesEdit.padding
-                            text: qsTr("Speaker notes for this slide")
-                            color: Style.textCaption
-                            font.pixelSize: Style.fontBody
-                        }
+                    anchors.margins: Style.wellPad
+                    // The slide's notes; what is typed is written through as
+                    // it goes, one undo step for the whole sitting.
+                    text: notesPane.slides ? String(notesPane.slides.notes || "") : ""
+                    placeholder: qsTr("Speaker notes for this slide")
+                    onEdited: function (value) {
+                        if (notesPane.slides)
+                            side.dialog.report(notesPane.slides.setNotes(value))
+                    }
+                    onTypingChanged: {
+                        if (!side.dialog.edit)
+                            return
+                        if (notesEdit.typing)
+                            side.dialog.edit.objects.beginGesture()
+                        else
+                            side.dialog.edit.objects.endGesture()
                     }
                 }
             }

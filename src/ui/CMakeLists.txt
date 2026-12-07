@@ -124,6 +124,7 @@ qt_add_qml_module(seventhslide_ui
         controls/TableCheckCell.qml
         controls/DateParts.qml
         controls/DialogField.qml
+        controls/DialogTextArea.qml
         controls/DropdownField.qml
         controls/SettingRow.qml
         controls/IconToggleRow.qml

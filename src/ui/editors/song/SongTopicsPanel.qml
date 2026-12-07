@@ -36,71 +36,12 @@ ScrollPage {
     GroupHeading {
         text: qsTr("Comments")
     }
-    Rectangle {
+    DialogTextArea {
         width: panel.columnWidth
         height: 150
-        radius: Style.radiusSmall
-        color: comments.activeFocus ? Style.fieldFaceFocus : Style.fieldFace
-        border.color: comments.activeFocus ? Style.focusEdge
-                    : (commentsHover.containsMouse ? Style.controlEdgeHover : Style.controlEdge)
-
-        MouseArea {
-            id: commentsHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.IBeamCursor
-            onClicked: comments.forceActiveFocus()
-        }
-
-        Flickable {
-            id: commentsFlick
-            anchors.fill: parent
-            anchors.margins: 1
-            contentWidth: width - Style.scrollGutter(commentsFlick)
-            contentHeight: comments.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
-            ScrollBar.vertical: AppScrollBar {}
-
-            TextEdit {
-                id: comments
-                width: commentsFlick.width - Style.scrollGutter(commentsFlick)
-                leftPadding: 9
-                rightPadding: 9
-                topPadding: 7
-                bottomPadding: 7
-                text: panel.dialog.commentsText
-                color: Style.text
-                font.pixelSize: Style.fontBody
-                wrapMode: TextEdit.Wrap
-                selectByMouse: true
-                onTextChanged: {
-                    if (text !== panel.dialog.commentsText)
-                        panel.dialog.commentsText = text
-                }
-                onCursorRectangleChanged: {
-                    const r = comments.cursorRectangle
-                    if (r.y < commentsFlick.contentY)
-                        commentsFlick.contentY = r.y
-                    else if (r.y + r.height > commentsFlick.contentY + commentsFlick.height)
-                        commentsFlick.contentY = r.y + r.height - commentsFlick.height
-                                                 + comments.bottomPadding
-                }
-                Keys.onEscapePressed: function (event) {
-                    comments.focus = false
-                    event.accepted = true
-                }
-
-                Text {
-                    x: comments.leftPadding
-                    y: comments.topPadding
-                    visible: !comments.text.length && !comments.activeFocus
-                    text: qsTr("Notes about this song")
-                    color: Style.fieldPlaceholder
-                    font.pixelSize: Style.fontBody
-                }
-            }
-        }
+        text: panel.dialog.commentsText
+        placeholder: qsTr("Notes about this song")
+        escapeClearsFocus: true
+        onEdited: function (value) { panel.dialog.commentsText = value }
     }
 }

@@ -696,7 +696,14 @@ TEST_CASE("The sidebar's Notes tab writes the slide's speaker notes as they are 
 
     QObject* notes = w.control("sideNotes");
     REQUIRE(QMetaObject::invokeMethod(notes, "forceActiveFocus"));
-    notes->setProperty("text", QStringLiteral("Pause here for the offering."));
+    QObject* typing = nullptr;
+    for (auto* child : notes->findChildren<QObject*>()) {
+        if (child->inherits("QQuickTextEdit")) {
+            typing = child;
+        }
+    }
+    REQUIRE(typing != nullptr);
+    typing->setProperty("text", QStringLiteral("Pause here for the offering."));
     CHECK(w.edit()->slides()->property("notes").toString()
           == QStringLiteral("Pause here for the offering."));
     // Another slide shows its own (none); back again, the words are there.

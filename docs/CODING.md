@@ -995,9 +995,9 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   when the item it hangs from is hidden. A state keeps no menu's open flag,
   and does not keep what a menu is open for or hangs from either
   (`tools/menu_state.py`, which CI runs).
-- A text field is a `DialogField`, or a kit control built on one.
-  `tools/text_fields.py`, which CI runs, lists the few fields that a view
-  defines itself, and why.
+- A text field is a `DialogField`, or a kit control built on one, and several
+  lines are a `DialogTextArea`. `tools/text_fields.py`, which CI runs, lists
+  the few fields that a view defines itself, and why.
 - `AppPromptDialog` is the only name prompt.
 - A length of time kept in milliseconds and typed in seconds is a
   `DurationField` (an audio fade's, a `FadeField`), and rows an import ticks

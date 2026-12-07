@@ -3,10 +3,11 @@
 
 A text field a window types into is a ``DialogField``, or a kit control built
 on one (src/ui/controls), so every field has one height, one face and one
-focus edge (docs/CODING.md). A view that makes its own from a bare
-``TextInput { ... }``, or from Qt Quick Controls' ``TextField`` or
-``TextArea``, is a copy of DialogField, which drifts from it. This fails on
-one of those in src/ui's QML outside src/ui/controls. ALLOWED lists the few
+focus edge (docs/CODING.md); several lines are a ``DialogTextArea``. A view
+that makes its own from a bare ``TextInput { ... }``, an editable
+``TextEdit { ... }``, or Qt Quick Controls' ``TextField`` or ``TextArea``,
+is a copy of those, which drifts from them. This fails on one of those in
+src/ui's QML outside src/ui/controls. ALLOWED lists the few
 fields, each by its file and its ``id``, that have a part of their own that
 no control has; a second field in one of those files fails, and an entry
 that matches nothing fails too. Comments are not read.
@@ -27,15 +28,22 @@ ALLOWED = {
         "the browser's address bar: its globe, a whole-address first click, a refusal's edge",
     ("src/ui/editors/slide/SlideSorter.qml", "cueRenameInput"):
         "a cue renamed in place on its row, in the row's ink, with no field face",
+    ("src/ui/editors/slide/SlideStage.qml", "stageEdit"):
+        "a box's words typed on the slide, in the box's own font and place",
+    ("src/ui/editors/song/SongVerseEditor.qml", "selectedEdit"):
+        "a verse typed in its card, chords and all, in the lyrics' own look",
+    ("src/ui/editors/song/SongLyricsPanel.qml", "rawLyricsEdit"):
+        "the song's whole text as written, in the code font, line by line",
 }
 
-FIELD = re.compile(r"\b(?:TextInput|TextField|TextArea)\s*\{")
+FIELD = re.compile(r"\b(?:TextInput|TextEdit|TextField|TextArea)\s*\{")
 ID = re.compile(r"\bid\s*:\s*(\w+)")
+READ_ONLY = re.compile(r"\breadOnly\s*:\s*true\b")
 
 
-def field_id(code: str, brace: int) -> str:
-    """The ``id`` the object whose ``{`` is at ``brace`` in ``code`` gives
-    itself, or "": read from its own lines, not its children's."""
+def own_lines(code: str, brace: int) -> str:
+    """The text of the object whose ``{`` is at ``brace`` in ``code``, its
+    children's blanked."""
     depth, own = 0, []
     for c in code[brace:]:
         if c == "{":
@@ -45,8 +53,7 @@ def field_id(code: str, brace: int) -> str:
             if depth == 0:
                 break
         own.append(c if depth == 1 else " ")
-    m = ID.search("".join(own))
-    return m.group(1) if m else ""
+    return "".join(own)
 
 
 def main() -> int:
@@ -58,7 +65,11 @@ def main() -> int:
         lines = text.split("\n")
         code = blank(text)
         for m in FIELD.finditer(code):
-            field = (rel, field_id(code, m.end() - 1))
+            own = own_lines(code, m.end() - 1)
+            if READ_ONLY.search(own):
+                continue
+            found = ID.search(own)
+            field = (rel, found.group(1) if found else "")
             if field in ALLOWED:
                 used.add(field)
                 continue
