@@ -1,5 +1,7 @@
 #include "seventhslide/canvas/layout.hpp"
 
+#include "rotate_internal.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -8,30 +10,9 @@
 namespace seventhslide::canvas {
 namespace {
 
-constexpr double k_pi = 3.14159265358979323846;
-
-[[nodiscard]] double deg_to_rad(double deg) noexcept
-{
-    return deg * (k_pi / 180.0);
-}
-
 [[nodiscard]] bool any_locked(const std::vector<Rect>& rects) noexcept
 {
     return std::any_of(rects.begin(), rects.end(), [](const Rect& r) { return r.locked; });
-}
-
-void rotate_about(double cx, double cy, double degrees, double& x, double& y) noexcept
-{
-    if (degrees == 0.0) {
-        return;
-    }
-    const double rad = deg_to_rad(degrees);
-    const double c = std::cos(rad);
-    const double s = std::sin(rad);
-    const double dx = x - cx;
-    const double dy = y - cy;
-    x = cx + dx * c - dy * s;
-    y = cy + dx * s + dy * c;
 }
 
 [[nodiscard]] Rect with_delta(Rect r, double dx, double dy) noexcept
