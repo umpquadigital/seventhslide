@@ -139,7 +139,7 @@ Rectangle {
                 }
                 MenuRule {}
                 MenuItemRow {
-                    icon: "close"
+                    icon: "exit"
                     label: qsTr("Close Service")
                     onTriggered: {
                         svcAddMenu.close()
