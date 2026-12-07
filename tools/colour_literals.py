@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check that the QML views take their colours from Style.qml.
+"""Check that the QML views take their colours from Style.qml, and their
+glyphs from src/app/glyphs.cpp.
 
 Colours come from Style.qml's role tokens (docs/CODING.md): a view that writes
 one itself is a second copy of a token, which drifts. This fails, in src/ui's
@@ -8,7 +9,9 @@ QML and JavaScript, on
   - a "#hex" colour;
   - a named colour ("black", "white", ...) given to a colour, a fill or an
     ink, not compared against (a ``tone: "blue"`` is a name, not a colour);
-  - ``Icons.url(name, "...")``: a glyph's ink written out.
+  - ``Icons.url(name, "...")``: a glyph's ink written out;
+  - ``<svg`` in a string: a picture written out, where a glyph is a row of
+    glyphs.cpp drawn with ``Icons.url``.
 
 ``transparent`` is no colour and may be written. Style.qml is where the
 colours are, and ColorPicker draws a spectrum and starts on white; both are
@@ -66,6 +69,8 @@ SETS_COLOUR = re.compile(
     r"|\bproperty\s+colou?r\s+\w+\s*:")
 # Read across lines, so a call broken over them is one; its name may be a call.
 ICON_INK = re.compile(r"""Icons\.url\((?:[^(),]|\([^()]*\))*,\s*["']""")
+# Outside comments, an SVG's tag (or its encoding in a data URL) is in a string.
+SVG = re.compile(r"<svg\b|%3Csvg\b", re.IGNORECASE)
 
 
 def check(rel: str, text: str, used: set) -> list[str]:
@@ -76,6 +81,8 @@ def check(rel: str, text: str, used: set) -> list[str]:
         if HEX.search(line) or (SETS_COLOUR.search(line) and NAMED.search(COMPARED.sub("", line))):
             hits.add(n)
     for m in ICON_INK.finditer(code):
+        hits.add(line_of(code, m.start()))
+    for m in SVG.finditer(code):
         hits.add(line_of(code, m.start()))
     problems = []
     for n in sorted(hits):

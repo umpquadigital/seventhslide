@@ -400,11 +400,6 @@ QString Icons::url(const QString& kind, const QVariant& ink, double strokeWidth)
     return svg_icon_url(glyphs::svg(kind.toStdString(), ink_name(ink), strokeWidth));
 }
 
-QString Icons::svgUrl(const QString& svg) const
-{
-    return svg_icon_url(svg);
-}
-
 QString Icons::ink_name(const QVariant& ink)
 {
     if (ink.metaType() == QMetaType::fromType<QColor>()) {

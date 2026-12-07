@@ -1003,7 +1003,19 @@ TEST_CASE("Library toolbar on Freeform imports a Freeform file", "[ui][library-t
     auto* model = facade.freeformLibrary()->property("browser").value<QAbstractItemModel*>();
     REQUIRE(model != nullptr);
     const int before = model->rowCount();
-    call(window, "submit");
+    // Enter in the folder field imports, as Import does.
+    auto* folder = window->findChild<QQuickItem*>(QStringLiteral("freeformImportFolder"));
+    REQUIRE(folder != nullptr);
+    QQuickItem* folder_input = nullptr;
+    for (auto* item : folder->findChildren<QQuickItem*>()) {
+        if (item->inherits("QQuickTextInput")) {
+            folder_input = item;
+        }
+    }
+    REQUIRE(folder_input != nullptr);
+    folder_input->forceActiveFocus();
+    REQUIRE(folder_input->hasActiveFocus());
+    QTest::keyClick(ui.window(), Qt::Key_Return);
     CHECK(QTest::qWaitFor([&] { return model->rowCount() == before + 1; }, 10000));
     CHECK_FALSE(window->property("open").toBool());
     INFO(ui.warnings());

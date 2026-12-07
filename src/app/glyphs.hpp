@@ -67,8 +67,6 @@ public:
     /// stroke glyphs.
     Q_INVOKABLE [[nodiscard]] QString url(const QString& kind, const QVariant& ink = {},
                                           double strokeWidth = 2.5) const;
-    /// A whole SVG document a view built itself, as an image URL.
-    Q_INVOKABLE [[nodiscard]] QString svgUrl(const QString& svg) const;
 
     /// ``ink`` as SVG reads it: a QML colour as #rrggbb (#aarrggbb when it is
     /// see-through), a string as it is.

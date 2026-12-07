@@ -194,6 +194,7 @@ ScrollPage {
             label: qsTr("PIN")
             hint: qsTr("Leave blank for none.")
             DialogField {
+                objectName: "remotePin"
                 implicitWidth: Style.fieldShortW
                 text: panel.dialog.remotePin
                 password: true

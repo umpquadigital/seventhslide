@@ -28,10 +28,6 @@ Item {
     /// Cap a tall body; 0 sizes the card to its content.
     property int maxCardHeight: 0
     property bool closeOnScrim: true
-    /// Turn Escape off while a child dialog is stacked on top of this card - 
-    /// two enabled window shortcuts on the same key are ambiguous and Qt fires
-    /// neither, so the nested card could not be dismissed.
-    property bool escapeEnabled: true
 
     property string acceptLabel: qsTr("OK")
     property string cancelLabel: qsTr("Cancel")
@@ -110,7 +106,7 @@ Item {
         // a plain confirm would otherwise never see the key.
         Shortcut {
             sequence: "Escape"
-            enabled: root.open && root.escapeEnabled
+            enabled: root.open
             context: Qt.WindowShortcut
             onActivated: root.close()
         },

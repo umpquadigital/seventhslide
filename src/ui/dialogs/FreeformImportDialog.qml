@@ -252,6 +252,7 @@ AppDialog {
             text: root.folderName
             placeholder: qsTr("Freeform library")
             onEdited: function (value) { root.folderName = value }
+            onSubmitted: root.submit()
         }
     }
 

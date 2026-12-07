@@ -4707,3 +4707,39 @@ TEST_CASE("The operator window builds no window until it is opened", "[ui]")
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
+
+// A secret typed in a field is dots, even while it is typed: the Web
+// Remote's PIN as the admin password.
+TEST_CASE("A PIN is shown as dots while it is typed", "[ui][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    REQUIRE(QTest::qWaitForWindowExposed(ui.window()));
+
+    QObject* settings = ui.find_component("AppSettingsDialog");
+    REQUIRE(settings != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(settings, "openDialog"));
+    REQUIRE(settings->setProperty("tab", QStringLiteral("remote")));
+    auto* pin = settings->findChild<QQuickItem*>(QStringLiteral("remotePin"));
+    REQUIRE(pin != nullptr);
+    QQuickItem* input = nullptr;
+    for (auto* item : pin->findChildren<QQuickItem*>()) {
+        if (item->inherits("QQuickTextInput")) {
+            input = item;
+        }
+    }
+    REQUIRE(input != nullptr);
+    input->forceActiveFocus();
+    REQUIRE(input->hasActiveFocus());
+    for (const char digit : {'4', '3', '2', '1'}) {
+        QTest::keyClick(ui.window(), digit);
+    }
+    CHECK(input->property("text").toString() == QStringLiteral("4321"));
+    CHECK(input->property("echoMode").toInt() == 2);  // TextInput.Password
+    CHECK_FALSE(input->property("displayText").toString().contains(QStringLiteral("4321")));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}

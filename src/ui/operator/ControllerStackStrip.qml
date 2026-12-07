@@ -302,10 +302,7 @@ Item {
                     width: 10
                     height: 10
                     sourceSize: Qt.size(10, 10)
-                    source: Icons.svgUrl(
-                                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">'
-                                + '<path d="M2.5 4.5L6 8l3.5-3.5H2.5z" fill="'
-                                + moreBtn.ink + '"/></svg>')
+                    source: Icons.url("caret", moreBtn.ink)
                 }
             }
 

@@ -24,12 +24,8 @@ AppDialog {
     /// What the field holds.
     property string value: ""
     readonly property string trimmedValue: root.value.trim()
-    /// Grow the card to fit the text, capped by maxAutoWidth and the window.
+    /// Grow the card to fit the text, from 320 to 640 wide.
     property bool autoSize: true
-    property int minAutoWidth: 320
-    property int maxAutoWidth: 640
-    /// Block accept (and Enter) while the field is empty.
-    property bool requireValue: true
     /// A password: shown as dots, even while it is typed, and the card does not
     /// grow with it.
     property bool password: false
@@ -66,11 +62,10 @@ AppDialog {
     }
 
     acceptLabel: qsTr("OK")
-    acceptEnabled: !root.requireValue || root.trimmedValue.length > 0
+    // Nothing typed is nothing to accept, by the button or by Enter.
+    acceptEnabled: root.trimmedValue.length > 0
     cardWidth: root.autoSize && !root.password
-               ? Math.round(Math.max(root.minAutoWidth,
-                                     Math.min(root.maxAutoWidth,
-                                              promptMetrics.width + 60)))
+               ? Math.round(Math.max(320, Math.min(640, promptMetrics.width + 60)))
                : Style.modalWidth
 
     TextMetrics {
@@ -98,7 +93,6 @@ AppDialog {
             text: root.value
             placeholder: root.placeholder
             password: root.password
-            echoMode: root.password ? TextInput.Password : TextInput.Normal
             onEdited: function (v) { root.value = v }
             onSubmitted: root.submit()
         }

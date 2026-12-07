@@ -185,12 +185,6 @@ Rectangle {
     signal pressed()
     signal menuClicked()
 
-    function _caretSvg(ink) {
-        return Icons.svgUrl(
-                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">'
-                    + '<path d="M2.5 4.5L6 8l3.5-3.5H2.5z" fill="' + String(ink) + '"/></svg>')
-    }
-
     implicitHeight: root._h
     /// What its face asks for with its padding: the icon, the gap and the
     /// label (whole pixels: a fractional text width would leave an edge
@@ -327,7 +321,7 @@ Rectangle {
             anchors.centerIn: parent
             width: 10
             height: 10
-            source: root._caretSvg(root.ink)
+            source: Icons.url("caret", root.ink)
             sourceSize: Qt.size(10, 10)
             smooth: true
             cache: true

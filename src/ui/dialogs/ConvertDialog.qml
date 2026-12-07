@@ -585,6 +585,7 @@ AppDialog {
                     implicitWidth: 64
                     text: String(root.customWidth)
                     onEdited: v => root.setCustomWidth(parseInt(v, 10))
+                    onSubmitted: root.submit()
                 }
                 Text {
                     visible: root.single
@@ -596,6 +597,7 @@ AppDialog {
                     implicitWidth: 64
                     text: String(root.customHeight)
                     onEdited: v => root.setCustomHeight(parseInt(v, 10))
+                    onSubmitted: root.submit()
                 }
                 Text {
                     text: qsTr("px")
@@ -732,6 +734,7 @@ AppDialog {
                         root.name = v
                         root.nameEdited = true
                     }
+                    onSubmitted: root.submit()
                 }
                 Text {
                     Layout.preferredWidth: 36

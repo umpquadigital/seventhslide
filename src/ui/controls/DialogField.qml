@@ -13,8 +13,7 @@ import SeventhSlide
 // ``committed`` fires when editing ends (Enter, or leaving the field) with the
 // text as it stands, for callers that save a name once rather than per key.
 //
-// ``password`` echoes dots once editing ends. ``echoMode: TextInput.Password``
-// keeps the dots while it is typed too, as an admin password's does.
+// ``password`` shows dots, even while it is typed.
 // ``escapeClearsFocus`` (the song editor) makes Escape
 // leave the field so the dialog shell receives the next key, where otherwise
 // Escape goes straight to the dialog. ``stepsKeys`` hands Up and Down to
@@ -31,8 +30,9 @@ Rectangle {
     property string placeholder: ""
     /// Characters the field takes; the default is TextInput's (no real limit).
     property int maximumLength: 32767
+    /// A secret: shown as dots, even while it is typed.
     property bool password: false
-    property int echoMode: field.password ? TextInput.PasswordEchoOnEdit : TextInput.Normal
+    property int echoMode: field.password ? TextInput.Password : TextInput.Normal
     property bool escapeClearsFocus: false
     /// Up and Down emit ``stepped`` rather than move the caret.
     property bool stepsKeys: false
