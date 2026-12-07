@@ -5,6 +5,7 @@
 #include "slide_edit_session.hpp"
 #include "songbook_list_model.hpp"
 #include "freeform_library_controller.hpp"
+#include "glyphs.hpp"
 #include "library_controller.hpp"
 #include "library_models.hpp"
 #include "media_controller.hpp"
@@ -1182,6 +1183,18 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     QQuickItem* down = visible_button_under(sheet, QStringLiteral("priorityMoveDown"));
     REQUIRE(up != nullptr);
     REQUIRE(down != nullptr);
+    QObject* general = qml_object(dialog, "SettingsGeneralState");
+    REQUIRE(general != nullptr);
+
+    // Each tier is named in its row, beside a glyph the app has.
+    CHECK(visible_text_under(sheet, QStringLiteral("Item")) != nullptr);
+    const QVariantMap icons = general->property("priorityIcons").toMap();
+    for (const QString& tier : general->property("priority").toStringList()) {
+        INFO("tier: " << tier.toStdString());
+        CHECK(seventhslide::app::glyphs::find(icons.value(tier).toString().toStdString())
+              != nullptr);
+    }
+
     // None picked: the first is shown picked, and can only go down.
     CHECK_FALSE(up->isEnabled());
     CHECK(down->isEnabled());
@@ -1196,8 +1209,6 @@ TEST_CASE("Settings: the arrows move the picked theme priority up and down", "[u
     QQuickItem* global = visible_text_under(sheet, QStringLiteral("Global"));
     REQUIRE(global != nullptr);
     click(ui.window(), centre_of(global));
-    QObject* general = qml_object(dialog, "SettingsGeneralState");
-    REQUIRE(general != nullptr);
     CHECK(general->property("priority").toStringList()
           == QStringList{QStringLiteral("service"), QStringLiteral("global"),
                          QStringLiteral("content")});

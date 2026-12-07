@@ -15,10 +15,17 @@ QtObject {
     property string ccli: ""
     property var priority: ["content", "service", "global"]
 
+    /// Each priority's name and glyph: one item, the service's list of them,
+    /// and every output's defaults.
     readonly property var priorityLabels: ({
-        content: qsTr("Song / Item"),
+        content: qsTr("Item"),
         service: qsTr("Service"),
         global: qsTr("Global")
+    })
+    readonly property var priorityIcons: ({
+        content: "file",
+        service: "list",
+        global: "globe"
     })
 
     /// The priority picked; ``shownPriorityIndex`` is its place, or the

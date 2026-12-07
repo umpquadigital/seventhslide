@@ -6,10 +6,10 @@ import SeventhSlide
 
 // General page of Settings: the organization's name and CCLI licence, the
 // theme priority order and the Library panel's tabs. The priorities are a
-// table in a dark well, Order and Name, as Stacks is, the one picked moved by
-// the arrows on its heading; the tabs are rows dragged by their glyphs. Its
-// state lives on SettingsGeneralState; the drag ghost is the dialog's, drawn
-// above the page.
+// table in a dark well, Order and Name (each with its glyph), as Stacks is,
+// the one picked moved by the arrows on its heading; the tabs are rows dragged
+// by their glyphs. Its state lives on SettingsGeneralState; the drag ghost is
+// the dialog's, drawn above the page.
 ScrollPage {
     id: panel
 
@@ -133,8 +133,18 @@ ScrollPage {
                         centered: true
                     }
                     TableGroove {}
+                    // Its glyph, under the Name heading with its name.
+                    Image {
+                        Layout.leftMargin: 10
+                        Layout.preferredWidth: 16
+                        Layout.preferredHeight: 16
+                        source: Icons.url(panel.dialog.priorityIcons[prioRow.modelData],
+                                          Style.textSoft, 2)
+                        sourceSize: Qt.size(16, 16)
+                    }
                     TableTextCell {
                         Layout.fillWidth: true
+                        leftInset: 8
                         text: panel.dialog.priorityLabels[prioRow.modelData] || prioRow.modelData
                         ink: Style.textBright
                         bold: true

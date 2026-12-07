@@ -136,6 +136,8 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<path d="M14 3h7v7"/><line x1="21" y1="3" x2="11" y2="13"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>)svg"},
     {"feather", Stroke, "",
      R"svg(<path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/>)svg"},
+    {"file", Stroke, "",
+     R"svg(<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>)svg"},
     {"flipH", Stroke, "",
      R"svg(<path d="M12 3v18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/>)svg"},
     {"flipV", Stroke, "",
