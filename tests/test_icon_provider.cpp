@@ -179,6 +179,7 @@ TEST_CASE("Every stack and output icon has a glyph; the remote gets them inline"
         ids.push_back(QString::fromUtf8(icon));
     }
     ids.push_back(QStringLiteral("sendTo"));
+    ids.push_back(QStringLiteral("displayOff"));
     for (const QString& id : ids) {
         INFO("icon: " << id.toStdString());
         REQUIRE(glyphs::find(id.toStdString()) != nullptr);

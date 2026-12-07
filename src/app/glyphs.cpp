@@ -115,6 +115,8 @@ constexpr Glyph k_glyphs[] = {
      R"svg(<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>)svg"},
     {"display", Stroke, "",
      R"svg(<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>)svg"},
+    {"displayOff", Stroke, "",
+     R"svg(<path d="M9 3h11a2 2 0 0 1 2 2v10"/><path d="M15 17H4a2 2 0 0 1-2-2V7"/><path d="M8 21h8M12 17v4"/><path d="m2 2 20 20"/>)svg"},
     {"window", Stroke, "",
      R"svg(<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M6 6.5h.01M8.5 6.5h.01"/>)svg"},
     {"distributeH", Stroke, "",

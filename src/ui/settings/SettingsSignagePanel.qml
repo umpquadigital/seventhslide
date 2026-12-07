@@ -48,8 +48,8 @@ Item {
             AppButton {
                 objectName: "machineStopButton"
                 size: "control"
-                Accessible.name: qsTr("Stop")
-                iconSource: Icons.url("stop", ink)
+                Accessible.name: qsTr("Stop Program")
+                iconSource: Icons.url("displayOff", ink)
                 enabled: panel.dialog.canStop
                 onClicked: panel.dialog.stop()
             }
