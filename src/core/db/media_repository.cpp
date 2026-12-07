@@ -1,5 +1,7 @@
 #include "seventhslide/db/media_repository.hpp"
 
+#include "freeform_documents_internal.hpp"
+
 #include "seventhslide/db/list_order.hpp"
 #include "seventhslide/db/query.hpp"
 #include "seventhslide/db/sync_tables.hpp"
@@ -43,14 +45,11 @@ namespace {
     return f;
 }
 
-template <class Json, class Fn>
-void visit_document_images(Json& doc, Fn&& fn);
-
 /// ``fn(path)`` for every library image a service item of ``type`` shows, in
-/// its ``data``: an image item's file, an image folder's list, a Freeform
-/// item's document (freeform::visit_document_media). ``path`` is the JSON
-/// string node, so a caller may read it or point it at another file. A
-/// malformed row is walked as far as it goes.
+/// its ``data``: an image item's file or an image folder's list (a Freeform
+/// copy's document is walked with the library's, freeform_documents). ``path``
+/// is the JSON string node, so a caller may read it or point it at another
+/// file. A malformed row is walked as far as it goes.
 template <class Json, class Fn>
 void visit_item_images(const QString& type, Json& data, Fn&& fn)
 {
@@ -65,10 +64,6 @@ void visit_item_images(const QString& type, Json& data, Fn&& fn)
                     fn(el);
                 }
             }
-        }
-    } else if (type == QLatin1String("freeform")) {
-        if (auto* doc = json::member(data, "document")) {
-            visit_document_images(*doc, fn);
         }
     }
 }
@@ -89,17 +84,6 @@ template <class Json, class Fn>
 void visit_document_images(Json& doc, Fn&& fn)
 {
     visit_document_files(doc, canvas::MediaRefKind::Picture, fn);
-}
-
-/// True when any image ``visit`` walks is ``needle``.
-template <class Visit>
-[[nodiscard]] bool shows_image(std::string_view needle, Visit&& visit)
-{
-    bool found = false;
-    visit([&](const nlohmann::json& path) {
-        found = found || model::media_basename(path.get_ref<const std::string&>()) == needle;
-    });
-    return found;
 }
 
 /// ``path`` with its leaf ``old_name`` swapped for ``new_name``, any folder
@@ -223,41 +207,6 @@ bool MediaRepository::remove_file(MediaKind kind, std::string_view filename)
     return q.numRowsAffected() > 0;
 }
 
-namespace {
-
-/// Calls ``visit(shows)`` once for every row that can show a library image,
-/// where ``shows(filename)`` says whether that row shows it. Each row's JSON is
-/// parsed once however many filenames are asked about.
-template <typename Visit>
-void visit_image_ref_rows(Database& db, Visit&& visit)
-{
-    // Service rows and program entries keep their filenames in the data JSON.
-    for (const auto table : k_item_data_tables) {
-        auto items = exec(db,
-                          in_items(table, "SELECT item_type, data FROM %1 "
-                                          "WHERE item_type IN ('image', 'image_folder', 'freeform')"),
-                          {}, "count image refs in items");
-        while (items.next()) {
-            const auto type = items.value(0).toString();
-            const auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
-            visit([&](std::string_view name) {
-                return shows_image(name, [&](auto&& fn) { visit_item_images(type, data, fn); });
-            });
-        }
-    }
-
-    auto docs = exec(db, QStringLiteral("SELECT document FROM freeform_items"),
-                     {}, "count image refs in freeform items");
-    while (docs.next()) {
-        const auto doc = parse_json_text(docs.value(0).toString(), nlohmann::json::object());
-        visit([&](std::string_view name) {
-            return shows_image(name, [&](auto&& fn) { visit_document_images(doc, fn); });
-        });
-    }
-}
-
-} // namespace
-
 std::unordered_set<std::string> MediaRepository::referenced_images(
     const std::vector<std::string>& filenames)
 {
@@ -265,13 +214,29 @@ std::unordered_set<std::string> MediaRepository::referenced_images(
     if (filenames.empty()) {
         return referenced;
     }
-    visit_image_ref_rows(db_, [&](const auto& shows) {
-        for (const auto& name : filenames) {
-            if (!referenced.contains(name) && shows(name)) {
-                referenced.insert(name);
-            }
+    // Each row is read and walked once, whatever the number of names asked
+    // about: every image it shows is looked up among them.
+    const std::unordered_set<std::string_view> wanted(filenames.begin(), filenames.end());
+    const auto note = [&](const nlohmann::json& path) {
+        const auto name = model::media_basename(path.get_ref<const std::string&>());
+        if (wanted.contains(name)) {
+            referenced.emplace(name);
         }
-    });
+    };
+    // Service rows and program entries keep their filenames in the data JSON.
+    for (const auto table : k_item_data_tables) {
+        auto items = exec(db_,
+                          in_items(table, "SELECT item_type, data FROM %1 "
+                                          "WHERE item_type IN ('image', 'image_folder')"),
+                          {}, "count image refs in items");
+        while (items.next()) {
+            const auto type = items.value(0).toString();
+            const auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
+            visit_item_images(type, data, note);
+        }
+    }
+    for_each_freeform_document(db_,
+                               [&](const nlohmann::json& doc) { visit_document_images(doc, note); });
     return referenced;
 }
 
@@ -311,28 +276,13 @@ void visit_playback_ref_rows(Database& db, MediaKind kind, Visit&& visit)
     if (kind != MediaKind::Video) {
         return;
     }
-    // A Freeform slide's video objects play their files too (4.7's 6): in the
+    // A Freeform slide's video objects play their files too: in the
     // library's items and the services' and programs' copies of them.
-    const auto each_video = [&](const nlohmann::json& doc) {
+    for_each_freeform_document(db, [&](const nlohmann::json& doc) {
         visit_document_files(doc, canvas::MediaRefKind::Video, [&](const nlohmann::json& path) {
             visit(std::string(model::media_basename(path.get_ref<const std::string&>())));
         });
-    };
-    auto docs = exec(db, QStringLiteral("SELECT document FROM freeform_items"), {},
-                     "read freeform video refs");
-    while (docs.next()) {
-        each_video(parse_json_text(docs.value(0).toString(), nlohmann::json::object()));
-    }
-    for (const auto table : k_item_data_tables) {
-        auto items = exec(db, in_items(table, "SELECT data FROM %1 WHERE item_type = 'freeform'"),
-                          {}, "read freeform copies' video refs");
-        while (items.next()) {
-            const auto data = parse_json_text(items.value(0).toString(), nlohmann::json::object());
-            if (const auto* doc = json::member(data, "document")) {
-                each_video(*doc);
-            }
-        }
-    }
+    });
 }
 
 }  // namespace
@@ -503,8 +453,9 @@ void MediaRepository::move_filenames_to_folder(MediaKind kind,
 
 namespace {
 
-/// Point every row of ``table`` (``k_item_data_tables``) that names
-/// ``old_name``, a ``kind`` file, at ``new_name``; how many changed.
+/// Point every image, video or audio row of ``table`` (``k_item_data_tables``)
+/// that names ``old_name``, a ``kind`` file, at ``new_name``; how many
+/// changed. Its Freeform copies are the walk's (edit_freeform_documents).
 std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind kind,
                                std::string_view old_name, std::string_view new_name)
 {
@@ -512,7 +463,7 @@ std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind k
     if (kind == MediaKind::Image) {
         auto items = exec(db,
                           in_items(table, "SELECT id, item_type, data FROM %1 "
-                                          "WHERE item_type IN ('image', 'image_folder', 'freeform')"),
+                                          "WHERE item_type IN ('image', 'image_folder')"),
                           {}, "read image refs to retarget");
         while (items.next()) {
             const auto type = items.value(1).toString();
@@ -532,22 +483,6 @@ std::size_t retarget_item_rows(Database& db, std::string_view table, MediaKind k
             if (file != nullptr && file->is_string()
                 && retarget_leaf(file->get_ref<std::string&>(), old_name, new_name)) {
                 rewrites.emplace_back(items.value(0).toLongLong(), std::move(data));
-            }
-        }
-        if (kind == MediaKind::Video) {
-            // A copy of a Freeform item, its video objects.
-            auto freeform = exec(db, in_items(table, "SELECT id, data FROM %1 "
-                                                     "WHERE item_type = 'freeform'"),
-                                 {}, "read freeform copies' videos to retarget");
-            while (freeform.next()) {
-                auto data = parse_json_text(freeform.value(1).toString(), nlohmann::json::object());
-                auto* doc = json::member(data, "document");
-                if (doc != nullptr
-                    && retarget_images(
-                        [&](auto&& fn) { visit_document_files(*doc, canvas::MediaRefKind::Video, fn); },
-                        old_name, new_name)) {
-                    rewrites.emplace_back(freeform.value(0).toLongLong(), std::move(data));
-                }
             }
         }
     }
@@ -593,29 +528,14 @@ std::size_t MediaRepository::retarget_file(MediaKind kind,
     }
 
     if (kind != MediaKind::Audio) {
-        // A Freeform item's pictures, or its video objects' files.
+        // A Freeform document's pictures, or its video objects' files: the
+        // library's items and every copy of one.
         const auto ref = kind == MediaKind::Image ? canvas::MediaRefKind::Picture
                                                   : canvas::MediaRefKind::Video;
-        std::vector<std::pair<qint64, nlohmann::json>> docs;
-        auto rows = exec(db_, QStringLiteral("SELECT id, document FROM freeform_items"), {},
-                         "read freeform docs to retarget");
-        while (rows.next()) {
-            auto doc = parse_json_text(rows.value(1).toString(), nlohmann::json::object());
-            if (retarget_images([&](auto&& fn) { visit_document_files(doc, ref, fn); }, old_name,
-                                new_name)) {
-                docs.emplace_back(rows.value(0).toLongLong(), std::move(doc));
-            }
-        }
-        if (!docs.empty()) {
-            auto update = prepare(db_,
-                                  QStringLiteral("UPDATE freeform_items SET document = ? WHERE id = ?"),
-                                  "retarget a freeform item");
-            for (const auto& [id, doc] : docs) {
-                exec(update, {json_to_qstring(doc), QVariant::fromValue(id)},
-                     "retarget a freeform item");
-            }
-        }
-        changed += docs.size();
+        changed += edit_freeform_documents(db_, [&](nlohmann::json& doc) {
+            return retarget_images([&](auto&& fn) { visit_document_files(doc, ref, fn); }, old_name,
+                                   new_name);
+        });
     }
     tx.commit();
     return changed;
