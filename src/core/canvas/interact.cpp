@@ -1,9 +1,10 @@
 #include "seventhslide/canvas/interact.hpp"
 
+#include "rotate_internal.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
-#include <numbers>
 #include <optional>
 #include <string>
 #include <utility>
@@ -49,20 +50,6 @@ struct HandleSides {
 [[nodiscard]] bool finite_pos(double v) noexcept
 {
     return std::isfinite(v);
-}
-
-void rotate_about(double cx, double cy, double degrees, double& x, double& y) noexcept
-{
-    if (degrees == 0.0) {
-        return;
-    }
-    const double rad = degrees * (std::numbers::pi / 180.0);
-    const double c = std::cos(rad);
-    const double s = std::sin(rad);
-    const double dx = x - cx;
-    const double dy = y - cy;
-    x = cx + dx * c - dy * s;
-    y = cy + dx * s + dy * c;
 }
 
 } // namespace
