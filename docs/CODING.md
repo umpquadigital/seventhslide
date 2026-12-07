@@ -991,6 +991,13 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   to the enum cannot shift what a view reads.
 - A model that QML reads this way is `QML_ELEMENT` + `QML_UNCREATABLE` with
   `Q_ENUM(Roles)`.
+- A list model's rows become new ones through `RowSteps::replace`
+  (`src/app/list_model_replace.hpp`), keyed by what the model names, never by
+  a diff of its own. Rows come and go by key and those that stay change in
+  place, so a view keeps its delegates and where it is scrolled; keys that
+  repeat, or a list with nothing in common, are a reset. The model says what a
+  row that changed places is (`Reordered`): read in place, gone and come back,
+  or moved.
 
 ### Shared interaction
 

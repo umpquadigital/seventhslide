@@ -1,14 +1,15 @@
 #pragma once
 
-// Replace a QAbstractListModel backing list without modelReset when row
-// identity is unchanged (rename / in-place field updates). ListView keeps
-// contentY on dataChanged; beginResetModel jumps scroll to the top.
+// The one way a list model's rows become new ones: ``RowSteps::replace``,
+// keyed by a key each model names. A view of the rows keeps its delegates
+// and where it is scrolled (ListView keeps contentY on dataChanged;
+// beginResetModel jumps scroll to the top).
 //
 // The same list with rows come and gone (an edit, another computer's sync)
-// changes by those rows alone (``RowSteps``), and stays where it is scrolled.
-// A list with nothing in common is another list: a reset, as is one whose keys
-// repeat. So is another view of the rows, as a search: the model says which.
-// Rows that can be compared are said to change only where they did.
+// changes by those rows alone, and stays where it is scrolled. A list with
+// nothing in common is another list: a reset, as is one whose keys repeat.
+// So is another view of the rows, as a search: the model says which. Rows
+// that can be compared are said to change only where they did.
 
 #include <algorithm>
 #include <concepts>
@@ -46,6 +47,8 @@ void move_element(std::vector<T>& rows, std::size_t from, std::size_t to)
     return to > from ? to + 1 : to;
 }
 
+/// What a list becoming another is, by the keys of its rows: nothing, the
+/// same rows (perhaps in another order), or another list.
 enum class ListReplace { Noop, DataChanged, Reset };
 
 template<typename Key>
@@ -62,23 +65,6 @@ ListReplace classify_identity_keys(const std::vector<Key>& dest, const std::vect
     std::sort(a.begin(), a.end());
     std::sort(b.begin(), b.end());
     return a == b ? ListReplace::DataChanged : ListReplace::Reset;
-}
-
-template<typename T, typename KeyFn>
-ListReplace classify_list_replace(const std::vector<T>& dest, const std::vector<T>& next, KeyFn key)
-{
-    using Key = std::decay_t<std::invoke_result_t<KeyFn, const T&>>;
-    std::vector<Key> dest_keys;
-    std::vector<Key> next_keys;
-    dest_keys.reserve(dest.size());
-    next_keys.reserve(next.size());
-    for (const auto& row : dest) {
-        dest_keys.push_back(key(row));
-    }
-    for (const auto& row : next) {
-        next_keys.push_back(key(row));
-    }
-    return classify_identity_keys(dest_keys, next_keys);
 }
 
 /// The rows that stay on the way from one list to another, marked in each.
@@ -141,10 +127,13 @@ std::optional<KeptRows> kept_rows(const std::vector<Key>& before, const std::vec
     return kept;
 }
 
-/// What becomes of rows that only changed places: each place reads its new
-/// row (another sort of the same rows), or a row that moved goes and comes
-/// back where it now is (a row a view may be holding, as one being typed in).
-enum class Reordered { InPlace, Moved };
+/// What becomes of rows that changed places: each place reads its new row
+/// (another sort of the same rows); a row that moved goes and comes back
+/// where it now is (a row a view may be holding, as one being typed in); or
+/// a row that moved is moved there, and a view keeps its delegate (a slide's
+/// thumbnail, an object on the stage). Rows that came or went come and go
+/// either way. Carried rows whose keys repeat are another list.
+enum class Reordered { InPlace, Moved, Carried };
 
 /// A list model's rows changed step by step, each announced as it happens. A
 /// model using this declares it a friend, for its begin and end calls.
@@ -187,7 +176,7 @@ struct RowSteps {
     /// ``rows`` becomes ``next``, as little of the view changing as may be:
     /// rows come and go by key, and the rows that stay are a ``dataChanged``,
     /// of only those that differ when ``T`` can be compared. ``reordered``
-    /// says what the same rows in another order are.
+    /// says what rows in another order are.
     template<typename Model, typename T, typename KeyFn>
     static void replace(Model& model, std::vector<T>& rows, std::vector<T> next, KeyFn key,
                         Reordered reordered = Reordered::InPlace)
@@ -206,7 +195,8 @@ struct RowSteps {
         if (kind == ListReplace::Noop) {
             return;
         }
-        if (kind == ListReplace::DataChanged && reordered == Reordered::Moved && before != after) {
+        if (kind == ListReplace::DataChanged && reordered != Reordered::InPlace
+            && (before != after || (reordered == Reordered::Carried && repeats(after)))) {
             kind = ListReplace::Reset;
         }
         const auto kept = kind == ListReplace::Reset ? kept_rows(before, after) : std::nullopt;
@@ -219,6 +209,8 @@ struct RowSteps {
                 }
             }
             rows = std::move(next);
+        } else if (kept && reordered == Reordered::Carried) {
+            carry(model, rows, next, before, after, *kept, differs);
         } else if (kept) {
             apply(
                 model, *kept,
@@ -252,6 +244,91 @@ struct RowSteps {
     }
 
 private:
+    /// Whether any of ``keys`` repeats.
+    template<typename Key>
+    [[nodiscard]] static bool repeats(const std::vector<Key>& keys)
+    {
+        auto sorted = keys;
+        std::sort(sorted.begin(), sorted.end());
+        return std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end();
+    }
+
+    /// ``replace`` for ``Reordered::Carried``: the rows only ``before`` holds
+    /// go, each row both hold that ``kept`` does not keep is moved to its new
+    /// place, then the rows only ``after`` holds come. ``differs`` is marked
+    /// for the rows that stay and read otherwise now.
+    template<typename Model, typename T, typename Key>
+    static void carry(Model& model, std::vector<T>& rows, std::vector<T>& next,
+                      const std::vector<Key>& before, const std::vector<Key>& after,
+                      const KeptRows& kept, std::vector<char>& differs)
+    {
+        // The rows both lists hold, marked in each.
+        std::map<Key, std::size_t> place;
+        for (std::size_t i = 0; i < after.size(); ++i) {
+            place.emplace(after[i], i);
+        }
+        KeptRows both{std::vector<char>(before.size()), std::vector<char>(after.size())};
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            if (const auto it = place.find(before[i]); it != place.end()) {
+                both.before[i] = 1;
+                both.after[it->second] = 1;
+            }
+        }
+        // The keys of the rows held, as they move.
+        std::vector<Key> held;
+        apply(
+            model, both,
+            [&](int first, int last) { rows.erase(rows.begin() + first, rows.begin() + last + 1); },
+            [&] {
+                for (std::size_t i = 0; i < before.size(); ++i) {
+                    if (both.before[i]) {
+                        held.push_back(before[i]);
+                    }
+                }
+                const auto at = [&](const Key& k) {
+                    return static_cast<int>(std::find(held.begin(), held.end(), k) - held.begin());
+                };
+                // Each row not kept goes just after the one before it in
+                // ``after``, which is in its place already: kept, or moved
+                // there first.
+                const Key* previous = nullptr;
+                for (std::size_t i = 0; i < after.size(); ++i) {
+                    if (!both.after[i]) {
+                        continue;
+                    }
+                    if (!kept.after[i]) {
+                        const int from = at(after[i]);
+                        const int behind = previous != nullptr ? at(*previous) : -1;
+                        const int to = from < behind ? behind : behind + 1;
+                        if (from != to) {
+                            model.beginMoveRows({}, from, from, {}, move_destination(from, to));
+                            move_element(rows, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
+                            move_element(held, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
+                            model.endMoveRows();
+                        }
+                    }
+                    previous = &after[i];
+                }
+                // What stays reads as it is now.
+                std::size_t row = 0;
+                for (std::size_t i = 0; i < next.size(); ++i) {
+                    if (both.after[i]) {
+                        if constexpr (std::equality_comparable<T>) {
+                            differs[i] = !(rows[row] == next[i]);
+                        }
+                        rows[row++] = next[i];
+                    }
+                }
+            },
+            [&](int first, int last) {
+                rows.insert(rows.begin() + first, next.begin() + first, next.begin() + last + 1);
+                if constexpr (std::equality_comparable<T>) {
+                    // Come now: read as it is made.
+                    std::fill(differs.begin() + first, differs.begin() + last + 1, 0);
+                }
+            });
+    }
+
     /// A ``dataChanged`` for each run of rows ``differs`` marks.
     template<typename Model>
     static void announce_differing(Model& model, const std::vector<char>& differs)

@@ -22,8 +22,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
-#include <set>
 #include <vector>
 
 namespace seventhslide::app {
@@ -119,31 +119,39 @@ private:
 
     friend struct RowSteps;
 
-    /// A row the view shows: a position in songs_, and the lyric line that
-    /// found it (or -1).
+    /// A song a search finds: its position in the list searched, and the
+    /// lyric line that found it (or -1).
     struct Hit {
         std::size_t entry = 0;
         int line = -1;
     };
+    /// A row the view shows: the song (shared with ``songs_``; a song read
+    /// again is another), its id (-1 for none), and the lyric line that found
+    /// it (or -1).
+    struct Row {
+        qint64 id = -1;
+        std::shared_ptr<const Entry> entry;
+        int line = -1;
 
-    [[nodiscard]] static Entry make_entry(const model::Song& song);
-    /// Show ``songs`` from now on; ``touched`` the positions in it of those
-    /// that changed, when only they did (null: any may have).
-    void replace(std::vector<Entry> songs, const std::set<std::size_t>* touched);
+        [[nodiscard]] bool operator==(const Row&) const = default;
+    };
+
+    using Entries = std::vector<std::shared_ptr<const Entry>>;
+
+    [[nodiscard]] static std::shared_ptr<const Entry> make_entry(const model::Song& song);
+    /// Show ``songs`` from now on. Only the rows whose song is another (read
+    /// again) or found by another line change.
+    void replace(Entries songs);
     [[nodiscard]] const Entry* entry_at(int row) const;
     /// The positions in ``entries`` that search ``filter`` lets through, in
     /// the order the view shows them.
-    [[nodiscard]] static std::vector<Hit> visible_rows(const std::vector<Entry>& entries,
-                                                       const QString& filter);
-    /// The song id at each of ``rows`` (-1 for a song without one): what a
-    /// refresh compares to decide whether the view can keep its place.
-    [[nodiscard]] static std::vector<qint64> row_ids(const std::vector<Entry>& entries,
-                                                     const std::vector<Hit>& rows);
+    [[nodiscard]] static std::vector<Hit> visible_rows(const Entries& entries, const QString& filter);
+    /// The rows of ``entries`` that search ``filter`` lets through.
+    [[nodiscard]] static std::vector<Row> rows_of(const Entries& entries, const QString& filter);
 
-    std::vector<Entry> songs_;
-    /// The rows the view shows. Rebuilt by visible_rows whenever songs_ or
-    /// the search changes, so it never points past songs_.
-    std::vector<Hit> visible_;
+    Entries songs_;
+    /// The rows the view shows, by song id.
+    std::vector<Row> visible_;
     QString filter_;
 };
 

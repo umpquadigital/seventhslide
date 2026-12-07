@@ -118,7 +118,7 @@ const SongListModel::Entry* SongListModel::entry_at(int row) const
     if (row < 0 || static_cast<std::size_t>(row) >= visible_.size()) {
         return nullptr;
     }
-    return &songs_[visible_[static_cast<std::size_t>(row)].entry];
+    return visible_[static_cast<std::size_t>(row)].entry.get();
 }
 
 QVariant SongListModel::data(const QModelIndex& index, int role) const
@@ -156,8 +156,7 @@ QHash<int, QByteArray> SongListModel::roleNames() const
     };
 }
 
-std::vector<SongListModel::Hit> SongListModel::visible_rows(const std::vector<Entry>& entries,
-                                                            const QString& filter)
+std::vector<SongListModel::Hit> SongListModel::visible_rows(const Entries& entries, const QString& filter)
 {
     const db::SearchQuery search(filter);
     const QString& query = search.typed();
@@ -197,7 +196,7 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const std::vector<En
     std::vector<Ranked> ranked;
     ranked.reserve(entries.size());
     for (std::size_t i = 0; i < entries.size(); ++i) {
-        const Entry& e = entries[i];
+        const Entry& e = *entries[i];
         if (key_search && same_key(e.played, searched_key)) {
             ranked.push_back({{i, -1}, -2});
             continue;
@@ -239,8 +238,8 @@ std::vector<SongListModel::Hit> SongListModel::visible_rows(const std::vector<En
         if (x.tier != y.tier) {
             return x.tier < y.tier;
         }
-        const Entry& a = entries[x.hit.entry];
-        const Entry& b = entries[y.hit.entry];
+        const Entry& a = *entries[x.hit.entry];
+        const Entry& b = *entries[y.hit.entry];
         const int t = c.compare(a.title, b.title);
         if (t != 0) {
             return t < 0;
@@ -260,7 +259,7 @@ std::vector<SongListModel::Found> SongListModel::search(const QString& query) co
 {
     std::vector<Found> found;
     for (const Hit& hit : visible_rows(songs_, query)) {
-        const Entry& e = songs_[hit.entry];
+        const Entry& e = *songs_[hit.entry];
         if (!e.id) {
             continue;
         }
@@ -270,15 +269,14 @@ std::vector<SongListModel::Found> SongListModel::search(const QString& query) co
     return found;
 }
 
-std::vector<qint64> SongListModel::row_ids(const std::vector<Entry>& entries,
-                                           const std::vector<Hit>& rows)
+std::vector<SongListModel::Row> SongListModel::rows_of(const Entries& entries, const QString& filter)
 {
-    std::vector<qint64> ids;
-    ids.reserve(rows.size());
-    for (const auto& row : rows) {
-        ids.push_back(entries[row.entry].id.value_or(-1));
+    std::vector<Row> rows;
+    for (const Hit& hit : visible_rows(entries, filter)) {
+        const auto& entry = entries[hit.entry];
+        rows.push_back({entry->id.value_or(-1), entry, hit.line});
     }
-    return ids;
+    return rows;
 }
 
 QStringList SongListModel::songbookNames() const
@@ -287,7 +285,7 @@ QStringList SongListModel::songbookNames() const
     QStringList names;
     std::unordered_set<QString> seen;
     for (const auto& entry : songs_) {
-        for (const auto& name : entry.songbook_names) {
+        for (const auto& name : entry->songbook_names) {
             if (seen.insert(name.toCaseFolded()).second) {
                 names.push_back(name);
             }
@@ -298,9 +296,10 @@ QStringList SongListModel::songbookNames() const
     return names;
 }
 
-SongListModel::Entry SongListModel::make_entry(const model::Song& song)
+std::shared_ptr<const SongListModel::Entry> SongListModel::make_entry(const model::Song& song)
 {
-    Entry entry;
+    auto made = std::make_shared<Entry>();
+    Entry& entry = *made;
     entry.id = song.id;
     entry.title = QString::fromStdString(song.title);
     entry.authors = authors_joined(song);
@@ -327,17 +326,17 @@ SongListModel::Entry SongListModel::make_entry(const model::Song& song)
         entry.line_starts.push_back(static_cast<int>(entry.lyrics_folded.size()));
         entry.lyrics_folded.append(db::search_fold(line));
     }
-    return entry;
+    return made;
 }
 
 void SongListModel::set_songs(std::vector<model::Song> song_list)
 {
-    std::vector<Entry> songs;
+    Entries songs;
     songs.reserve(song_list.size());
     for (const auto& song : song_list) {
         songs.push_back(make_entry(song));
     }
-    replace(std::move(songs), nullptr);
+    replace(std::move(songs));
 }
 
 void SongListModel::change_songs(const std::vector<model::Song>& changed,
@@ -346,35 +345,31 @@ void SongListModel::change_songs(const std::vector<model::Song>& changed,
     if (changed.empty() && gone.empty()) {
         return;
     }
-    // A copy, as the view reads songs_ until replace swaps it: its strings
-    // are shared, not copied.
+    // The songs that did not change stay the same, shared with their rows.
     auto songs = songs_;
     if (!gone.empty()) {
         const std::unordered_set<std::int64_t> going(gone.begin(), gone.end());
-        std::erase_if(songs, [&](const Entry& e) { return e.id && going.contains(*e.id); });
+        std::erase_if(songs, [&](const auto& e) { return e->id && going.contains(*e->id); });
     }
     std::unordered_map<std::int64_t, std::size_t> at;
     for (std::size_t i = 0; i < songs.size(); ++i) {
-        if (const auto& id = songs[i].id) {
+        if (const auto& id = songs[i]->id) {
             at.emplace(*id, i);
         }
     }
-    std::set<std::size_t> touched;
     for (const auto& song : changed) {
         auto entry = make_entry(song);
-        const auto it = entry.id ? at.find(*entry.id) : at.end();
+        const auto it = entry->id ? at.find(*entry->id) : at.end();
         if (it != at.end()) {
             songs[it->second] = std::move(entry);
-            touched.insert(it->second);
             continue;
         }
-        if (entry.id) {
-            at.emplace(*entry.id, songs.size());
+        if (entry->id) {
+            at.emplace(*entry->id, songs.size());
         }
-        touched.insert(songs.size());
         songs.push_back(std::move(entry));
     }
-    replace(std::move(songs), &touched);
+    replace(std::move(songs));
 }
 
 std::vector<std::int64_t> SongListModel::song_ids() const
@@ -382,71 +377,19 @@ std::vector<std::int64_t> SongListModel::song_ids() const
     std::vector<std::int64_t> ids;
     ids.reserve(songs_.size());
     for (const auto& e : songs_) {
-        if (e.id) {
-            ids.push_back(*e.id);
+        if (e->id) {
+            ids.push_back(*e->id);
         }
     }
     return ids;
 }
 
-void SongListModel::replace(std::vector<Entry> songs, const std::set<std::size_t>* touched)
+void SongListModel::replace(Entries songs)
 {
-    const auto before = row_ids(songs_, visible_);
-    auto next_visible = visible_rows(songs, filter_);
-    const auto after = row_ids(songs, next_visible);
-    const auto kind = classify_identity_keys(before, after);
-    // Some of the rows stay: a view of them stays where it is scrolled.
-    const auto kept = kind == ListReplace::Reset ? kept_rows(before, after) : std::nullopt;
-    if (kept) {
-        RowSteps::apply(
-            *this, *kept,
-            [&](int first, int last) { visible_.erase(visible_.begin() + first, visible_.begin() + last + 1); },
-            [&] {
-                songs_ = std::move(songs);
-                visible_.clear();
-                for (std::size_t i = 0; i < next_visible.size(); ++i) {
-                    if (kept->after[i]) {
-                        visible_.push_back(next_visible[i]);
-                    }
-                }
-            },
-            [&](int first, int last) {
-                visible_.insert(visible_.begin() + first, next_visible.begin() + first,
-                                next_visible.begin() + last + 1);
-            });
-        emit dataChanged(index(0), index(rowCount() - 1));
-        return;
-    }
-    if (kind == ListReplace::Reset) {
-        beginResetModel();
-    }
+    auto next = rows_of(songs, filter_);
+    // The rows hold their own songs: the view reads them, not songs_.
     songs_ = std::move(songs);
-    visible_ = std::move(next_visible);
-    if (kind == ListReplace::Reset) {
-        endResetModel();
-        return;
-    }
-    if (kind != ListReplace::DataChanged) {
-        return;
-    }
-    if (touched == nullptr || before != after) {
-        emit dataChanged(index(0), index(rowCount() - 1));
-        return;
-    }
-    // The same rows in the same order: only those that changed, in runs.
-    const int rows = rowCount();
-    for (int row = 0; row < rows;) {
-        if (!touched->contains(visible_[static_cast<std::size_t>(row)].entry)) {
-            ++row;
-            continue;
-        }
-        int last = row;
-        while (last + 1 < rows && touched->contains(visible_[static_cast<std::size_t>(last + 1)].entry)) {
-            ++last;
-        }
-        emit dataChanged(index(row), index(last));
-        row = last + 1;
-    }
+    RowSteps::replace(*this, visible_, std::move(next), &Row::id);
 }
 
 void SongListModel::setFilter(const QString& filter)
@@ -456,7 +399,7 @@ void SongListModel::setFilter(const QString& filter)
     }
     beginResetModel();
     filter_ = filter;
-    visible_ = visible_rows(songs_, filter_);
+    visible_ = rows_of(songs_, filter_);
     endResetModel();
     emit filterChanged();
 }

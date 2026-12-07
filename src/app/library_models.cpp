@@ -51,20 +51,8 @@ QHash<int, QByteArray> BibleListModel::roleNames() const
 
 void BibleListModel::set_bibles(std::vector<model::Bible> bibles)
 {
-    const auto kind = classify_list_replace(bibles_, bibles, [](const model::Bible& b) {
-        return b.id.value_or(-1);
-    });
-    if (kind == ListReplace::Noop) {
-        return;
-    }
-    if (kind == ListReplace::DataChanged) {
-        bibles_ = std::move(bibles);
-        emit dataChanged(index(0), index(rowCount() - 1));
-        return;
-    }
-    beginResetModel();
-    bibles_ = std::move(bibles);
-    endResetModel();
+    RowSteps::replace(*this, bibles_, std::move(bibles),
+                      [](const model::Bible& b) { return b.id.value_or(-1); });
 }
 
 const model::Bible* BibleListModel::bible_at(int row) const
@@ -139,20 +127,10 @@ QHash<int, QByteArray> BibleVerseListModel::roleNames() const
 
 void BibleVerseListModel::set_verses(std::vector<model::BibleVerse> verses)
 {
-    const auto kind = classify_list_replace(verses_, verses, [](const model::BibleVerse& v) {
-        return v.verse_num;
+    // Another chapter is another list.
+    RowSteps::replace(*this, verses_, std::move(verses), [](const model::BibleVerse& v) {
+        return std::tuple(v.bible_id, v.book, v.chapter, v.verse_num);
     });
-    if (kind == ListReplace::Noop) {
-        return;
-    }
-    if (kind == ListReplace::DataChanged) {
-        verses_ = std::move(verses);
-        emit dataChanged(index(0), index(rowCount() - 1));
-        return;
-    }
-    beginResetModel();
-    verses_ = std::move(verses);
-    endResetModel();
 }
 
 void BibleVerseListModel::clear()
@@ -204,20 +182,8 @@ QHash<int, QByteArray> ImageListModel::roleNames() const
 
 void ImageListModel::set_images(std::vector<model::MediaFile> images)
 {
-    const auto kind = classify_list_replace(images_, images, [](const model::MediaFile& img) {
-        return img.filename;
-    });
-    if (kind == ListReplace::Noop) {
-        return;
-    }
-    if (kind == ListReplace::DataChanged) {
-        images_ = std::move(images);
-        emit dataChanged(index(0), index(rowCount() - 1));
-        return;
-    }
-    beginResetModel();
-    images_ = std::move(images);
-    endResetModel();
+    RowSteps::replace(*this, images_, std::move(images),
+                      [](const model::MediaFile& img) { return img.filename; });
 }
 
 // --- MediaBrowserModel ---
