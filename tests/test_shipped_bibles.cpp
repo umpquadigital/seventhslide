@@ -4,7 +4,7 @@
 
 #include "facade_all.hpp"
 #include "fixture_files.hpp"
-#include "library_controller.hpp"
+#include "bible_library_controller.hpp"
 #include "shipped_bibles.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -238,7 +238,7 @@ TEST_CASE("A library takes a copy of the shipped Bibles once, and its own stay",
     // The library's own Bible of a shipped name is not touched.
     const auto own = bibles.import_bible("MS", "", {our_verse()});
 
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
     library.take_shipped_bibles();
     REQUIRE(wait_until([&] { return bibles.bundled_taken(); }));
@@ -273,7 +273,7 @@ TEST_CASE("A library only viewed here, or joined here, takes none of the shipped
     SessionFacade facade;
     REQUIRE(facade.open_database(tmp.path / "library.db"));
     BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
 
     SECTION("viewed")
@@ -298,7 +298,7 @@ TEST_CASE("Shipped Bibles read for a library that has gone are not put in the ne
     const seventhslide::test::TempDir tmp;
     SessionFacade facade;
     REQUIRE(facade.open_database(tmp.path / "first.db"));
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
     library.take_shipped_bibles();
     // Another library opens before the read is back. It takes its own copy
@@ -323,7 +323,7 @@ TEST_CASE("The shipped Bibles are copied in while the window's thread runs", "[b
     SessionFacade facade;
     REQUIRE(facade.open_database(file));
     BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
 
     // Another writer (a sync applying a change) holds the library. The copy
@@ -355,7 +355,7 @@ TEST_CASE("A library closed while the shipped Bibles wait to go in gets none", "
     const auto first = tmp.path / "first.db";
     SessionFacade facade;
     REQUIRE(facade.open_database(first));
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
     {
         WriteLock lock(first);
@@ -386,7 +386,7 @@ TEST_CASE("A library that turns view only while the shipped Bibles wait to go in
     const auto file = tmp.path / "library.db";
     SessionFacade facade;
     REQUIRE(facade.open_database(file));
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
 
     WriteLock lock(file);
@@ -418,7 +418,7 @@ TEST_CASE("A copy of the shipped Bibles under way is not started again", "[bible
     SessionFacade facade;
     REQUIRE(facade.open_database(file));
     BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
     {
         WriteLock lock(file);
@@ -448,7 +448,7 @@ TEST_CASE("The app quitting while the shipped Bibles wait to go in lets the libr
     {
         SessionFacade facade;
         REQUIRE(facade.open_database(file));
-        auto& library = *facade.library();
+        auto& library = *facade.bibles();
         library.set_shipped_bibles_dir(shipped.dir());
         lock.emplace(file);
         library.take_shipped_bibles();
@@ -468,7 +468,7 @@ TEST_CASE("A library held only in memory takes none of the shipped Bibles", "[bi
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
     BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
     // None is begun: the worker has no connection of its own to write it with.
     library.take_shipped_bibles();
@@ -593,7 +593,7 @@ TEST_CASE("Shipped Bibles waiting on a sync that brings the note are not taken",
     SessionFacade facade;
     REQUIRE(facade.open_database(file));
     BibleRepository bibles(*facade.open_library().database());
-    auto& library = *facade.library();
+    auto& library = *facade.bibles();
     library.set_shipped_bibles_dir(shipped.dir());
     {
         // Another computer of this library had its copy.

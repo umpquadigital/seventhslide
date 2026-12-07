@@ -61,8 +61,8 @@ inline Library build(SessionFacade& facade, const std::filesystem::path& dir)
         verses.push_back(v);
     }
     const auto bible = facade.bible_repo()->import_bible("Test Bible", "", verses);
-    REQUIRE(facade.library()->selectBible(bible));
-    REQUIRE(facade.library()->resolveBibleRef(QStringLiteral("John 3"))
+    REQUIRE(facade.bibles()->selectBible(bible));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3"))
                 .value(QStringLiteral("success"))
                 .toBool());
 

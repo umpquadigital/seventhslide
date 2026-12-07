@@ -8,6 +8,7 @@
 #include "session_facade.hpp"
 
 #include "background_theme_copier.hpp"
+#include "bible_library_controller.hpp"
 #include "entry_error.hpp"
 #include "refusals.hpp"
 #include "freeform_library_controller.hpp"
@@ -95,13 +96,13 @@ QVariantMap SessionFacade::saveBibleAsFreeform(int verse_start, int verse_end,
 try {
     QVariantMap out;
     out.insert(QStringLiteral("id"), static_cast<qint64>(-1));
-    const qint64 bible_id = library_->selectedBibleId();
+    const qint64 bible_id = bibles_->selectedBibleId();
     if (bible_id < 0) {
         out.insert(QStringLiteral("error"), refusal::no_bible_chosen());
         return out;
     }
-    return save_bible_ref_as_freeform(bible_id, library_->selectedBibleBook(),
-                                      library_->selectedBibleChapter(), verse_start, verse_end,
+    return save_bible_ref_as_freeform(bible_id, bibles_->selectedBibleBook(),
+                                      bibles_->selectedBibleChapter(), verse_start, verse_end,
                                       name);
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
@@ -120,7 +121,7 @@ QVariantMap SessionFacade::save_bible_ref_as_freeform(qint64 bible_id,
         out.insert(QStringLiteral("error"), refusal::no_library());
         return out;
     }
-    auto live = library_->bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
+    auto live = bibles_->bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
     if (!live) {
         out.insert(QStringLiteral("error"), refusal::passage_not_found());
         return out;

@@ -1304,9 +1304,9 @@ TEST_CASE("A failure with no return value reaches the operator", "[app][errors]"
     {
         const auto bible_id = facade.bible_repo()->import_bible(
             "KJV", "", {{.book = "John", .chapter = 3, .verse_num = 16, .text = "For God so loved"}});
-        REQUIRE(facade.library()->selectBible(static_cast<qint64>(bible_id)));
+        REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
         facade.open_library().database()->exec("DROP TABLE verses");
-        const auto found = facade.library()->resolveBibleRef(QStringLiteral("John 3:16"));
+        const auto found = facade.bibles()->resolveBibleRef(QStringLiteral("John 3:16"));
         CHECK_FALSE(found.value(QStringLiteral("success")).toBool());
         // Said once, by the shell, and not again in place.
         CHECK_FALSE(found.contains(QStringLiteral("message")));

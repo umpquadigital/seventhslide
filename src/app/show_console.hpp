@@ -56,6 +56,7 @@ class OutputWindowHost;
 
 namespace seventhslide::app {
 
+class BibleLibraryController;
 class DestinationsController;
 class FreeformLibraryController;
 class LibraryController;
@@ -78,6 +79,7 @@ class WebLibraryController;
 /// adds to its rundown.
 struct LibraryTabs {
     const LibraryController& library;
+    const BibleLibraryController& bibles;
     FreeformLibraryController& freeform;
     const MediaController& media;
     const WebLibraryController& web;

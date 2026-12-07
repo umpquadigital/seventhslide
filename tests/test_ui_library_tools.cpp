@@ -301,7 +301,7 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     REQUIRE(panel->setProperty("tabIndex", 2));
     QTest::qWait(50);
     QQuickItem* list =
-        list_view_of(panel, facade.library()->property("bibleVerses").value<QObject*>());
+        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
     REQUIRE(list != nullptr);
     auto* w = ui.window();
 
@@ -397,7 +397,7 @@ TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][li
     // The wheel over the one book moves nothing, and goes no further than
     // the popup: not to the verses under it.
     QQuickItem* verses =
-        list_view_of(panel, facade.library()->property("bibleVerses").value<QObject*>());
+        list_view_of(panel, facade.bibles()->property("bibleVerses").value<QObject*>());
     REQUIRE(verses != nullptr);
     auto* w = ui.window();
     const QPointF over = body->mapToScene(QPointF(body->width() / 2, body->height() / 2));
@@ -836,7 +836,7 @@ TEST_CASE("The Bibles tab stops saying none are imported once one is",
     verse.verse_num = 16;
     verse.text = "For God so loved the world";
     (void)facade.bible_repo()->import_bible("Test Bible", "", {verse});
-    facade.library()->refresh_bibles();
+    facade.bibles()->refresh_bibles();
     QTest::qWait(20);
     CHECK(visible_text_under(content, QStringLiteral("No Bibles imported")) == nullptr);
 }
@@ -1064,7 +1064,7 @@ TEST_CASE("Library tab strip keeps and resets each tab's search", "[ui][library-
 
     select_tab(2);
     CHECK(active_tab(panel)->property("translationLabel").toString()
-          == facade.library()->property("selectedBibleName").toString());
+          == facade.bibles()->property("selectedBibleName").toString());
     CHECK(all_songs > 1);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());

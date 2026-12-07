@@ -4,6 +4,7 @@
 
 #include "entry_error.hpp"
 #include "freeform_library_controller.hpp"
+#include "bible_library_controller.hpp"
 #include "library_controller.hpp"
 #include "live_library_controller.hpp"
 #include "media_controller.hpp"
@@ -50,6 +51,7 @@ QString mode_string(session::SessionMode mode)
 
 LiveController::LiveController(session::Session& session,
                                const LibraryController& library,
+                               const BibleLibraryController& bibles,
                                FreeformLibraryController& freeform_library,
                                const MediaController& media,
                                const WebLibraryController& web_library,
@@ -58,6 +60,7 @@ LiveController::LiveController(session::Session& session,
     : QObject(parent)
     , session_(session)
     , library_(library)
+    , bibles_(bibles)
     , freeform_library_(freeform_library)
     , media_(media)
     , web_library_(web_library)
@@ -337,11 +340,11 @@ bool LiveController::playBible(int verse_start,
     // As RundownController::addBible: the browse selection is resolved here
     // and the work happens in the explicit-coordinate overload.
     const auto stack = send_target(session_, stack_id);
-    if (!stack || library_.selectedBibleId() < 0) {
+    if (!stack || bibles_.selectedBibleId() < 0) {
         return false;
     }
-    return play_bible_ref(library_.selectedBibleId(), library_.selectedBibleBook(),
-                          library_.selectedBibleChapter(), verse_start, verse_end,
+    return play_bible_ref(bibles_.selectedBibleId(), bibles_.selectedBibleBook(),
+                          bibles_.selectedBibleChapter(), verse_start, verse_end,
                           land_of(live), *stack);
 }
 
@@ -353,7 +356,7 @@ bool LiveController::play_bible_ref(qint64 bible_id,
                                     session::Land land,
                                     std::string stack_id)
 try {
-    auto passage = library_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
+    auto passage = bibles_.bible_passage(bible_id, book_name, chapter, verse_start, verse_end);
     if (!passage) {
         return false;
     }

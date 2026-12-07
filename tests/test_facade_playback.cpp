@@ -395,8 +395,8 @@ TEST_CASE("SessionFacade playBible standalone", "[app]")
     };
     const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
     facade.refresh_library();
-    REQUIRE(facade.library()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.library()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
     REQUIRE(facade.library_show().live()->playBible(16, 17));
     REQUIRE(facade.library_show().session().focused_stack().program.bible_mode_active());
     REQUIRE(facade.library_show().live()->mode() == QStringLiteral("bible"));

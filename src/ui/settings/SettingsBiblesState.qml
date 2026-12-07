@@ -49,7 +49,7 @@ QtObject {
     /// so it follows imports and deletes (a ``rowCount()`` call in a binding
     /// would not), and ``_revision`` for edits in place.
     readonly property var bibleRows: {
-        const m = state.session ? state.session.library.bibles : null
+        const m = state.session ? state.session.bibles.bibles : null
         if (!m || state._revision < 0)
             return []
         const out = []
@@ -84,7 +84,7 @@ QtObject {
     /// The list changes in place (an edit) or whole (another library) from
     /// elsewhere too.
     readonly property Connections biblesWatch: Connections {
-        target: state.session ? state.session.library.bibles : null
+        target: state.session ? state.session.bibles.bibles : null
         function onDataChanged() { ++state._revision }
         function onModelReset() { ++state._revision }
     }
@@ -104,7 +104,7 @@ QtObject {
     }
 
     function _bibleText(id, abbreviation) {
-        const m = state.session ? state.session.library.bibles : null
+        const m = state.session ? state.session.bibles.bibles : null
         if (!m)
             return ""
         for (let i = 0; i < m.rowCount(); ++i) {
@@ -145,7 +145,7 @@ QtObject {
         const name = String(text || "").trim()
         if (!name.length || name === state.bibleName(id))
             return
-        state._changed(state.session.library.renameBible(id, name))
+        state._changed(state.session.bibles.renameBible(id, name))
     }
 
     /// Give translation ``id`` the abbreviation ``text`` ("" for none), when
@@ -156,14 +156,14 @@ QtObject {
         const abbreviation = String(text || "").trim()
         if (abbreviation === state.bibleAbbreviation(id))
             return
-        state._changed(state.session.library.setBibleAbbreviation(id, abbreviation))
+        state._changed(state.session.bibles.setBibleAbbreviation(id, abbreviation))
     }
 
     /// Offer translation ``id`` for lookup, or not.
     function setEnabled(id, on) {
         if (!state.session || id < 0)
             return
-        state._changed(state.session.library.setBibleEnabled(id, on))
+        state._changed(state.session.bibles.setBibleEnabled(id, on))
     }
 
     function beginDeleteBible(id) {
@@ -178,7 +178,7 @@ QtObject {
     function performDeleteBible(id) {
         if (!state.session || id < 0)
             return
-        const err = state.session.library.deleteBible(id)
+        const err = state.session.bibles.deleteBible(id)
         if (state.selectedBibleId === id)
             state.selectedBibleId = -1
         state._changed(err)
@@ -193,7 +193,7 @@ QtObject {
         if (!state.session || state.importing)
             return
         state.reported("")
-        state.importRequest = state.session.library.importBible(url)
+        state.importRequest = state.session.bibles.importBible(url)
     }
 
     /// What import ``requestId`` came to: shown, or why not.
@@ -211,7 +211,7 @@ QtObject {
     }
 
     readonly property Connections _imports: Connections {
-        target: state.session ? state.session.library : null
+        target: state.session ? state.session.bibles : null
         function onBibleImported(requestId, result) {
             state._bibleImported(requestId, result)
         }

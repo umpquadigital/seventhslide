@@ -1,6 +1,8 @@
-// Services, songs and Bibles through the facade (LibraryController).
+// Services, songs and Bibles through the facade (LibraryController,
+// BibleLibraryController).
 
 #include "session_facade_fixture.hpp"
+#include "bible_library_controller.hpp"
 #include "refusals.hpp"
 #include "song_text.hpp"
 #include "test_temp_dir.hpp"
@@ -23,6 +25,7 @@
 
 namespace {
 
+using seventhslide::app::BibleLibraryController;
 using seventhslide::app::LibraryController;
 
 /// ``importSongs``, waited for: what it came to.
@@ -56,10 +59,10 @@ QVariantList read_song_files(LibraryController& library, const QStringList& path
 }
 
 /// ``importBible``, waited for: what it came to.
-QVariantMap import_bible(LibraryController& library, const QString& path)
+QVariantMap import_bible(BibleLibraryController& bibles, const QString& path)
 {
-    QSignalSpy spy(&library, &LibraryController::bibleImported);
-    const auto id = library.importBible(path);
+    QSignalSpy spy(&bibles, &BibleLibraryController::bibleImported);
+    const auto id = bibles.importBible(path);
     REQUIRE(seventhslide::test::wait_until(
         [&] { return std::ranges::any_of(spy, [id](const auto& a) { return a.at(0).toLongLong() == id; }); }));
     for (const auto& args : spy) {
@@ -293,7 +296,7 @@ TEST_CASE("SessionFacade library tabs add bible / Freeform / media", "[app]")
 
     facade.refresh_library();
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
-    REQUIRE(facade.library()->bibles()->rowCount() == 1);
+    REQUIRE(facade.bibles()->bibles()->rowCount() == 1);
     REQUIRE(facade.media()->images()->rowCount() == 1);
     REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 1);
 
@@ -301,9 +304,9 @@ TEST_CASE("SessionFacade library tabs add bible / Freeform / media", "[app]")
     REQUIRE(facade.library_show().rundown()->addImage(QStringLiteral("slide.png")));
     REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
 
-    REQUIRE(facade.library()->selectBible(static_cast<qint64>(bible_id)));
-    REQUIRE(facade.library()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
-            REQUIRE(facade.library()->bibleVerses()->rowCount() == 2);
+    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
+    REQUIRE(facade.bibles()->resolveBibleRef(QStringLiteral("John 3")).value(QStringLiteral("success")).toBool());
+            REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
             REQUIRE(facade.library_show().rundown()->addBible(16, 17));
 
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 4);
@@ -329,60 +332,60 @@ TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
     };
     const auto bible_id = facade.bible_repo()->import_bible("KJV", "", verses);
     facade.refresh_library();
-    REQUIRE(facade.library()->selectBible(static_cast<qint64>(bible_id)));
+    REQUIRE(facade.bibles()->selectBible(static_cast<qint64>(bible_id)));
 
-    auto miss = facade.library()->resolveBibleRef(QStringLiteral("Nope 1:1"));
+    auto miss = facade.bibles()->resolveBibleRef(QStringLiteral("Nope 1:1"));
     REQUIRE_FALSE(miss.value(QStringLiteral("success")).toBool());
 
-    auto hit = facade.library()->resolveBibleRef(QStringLiteral("John 3:16-17"));
+    auto hit = facade.bibles()->resolveBibleRef(QStringLiteral("John 3:16-17"));
     REQUIRE(hit.value(QStringLiteral("success")).toBool());
     REQUIRE(hit.value(QStringLiteral("book")).toString() == QStringLiteral("John"));
     REQUIRE(hit.value(QStringLiteral("chapter")).toInt() == 3);
     REQUIRE(hit.value(QStringLiteral("verse_start")).toInt() == 16);
     REQUIRE(hit.value(QStringLiteral("verse_end")).toInt() == 17);
-    REQUIRE(facade.library()->bibleVerses()->rowCount() == 2);
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
     REQUIRE(facade.library_show().live()->playBible(16, 17));
     REQUIRE(facade.library_show().session().focused_stack().program.bible_mode_active());
 
-    auto chapter = facade.library()->resolveBibleRef(QStringLiteral("Revelation 1"));
+    auto chapter = facade.bibles()->resolveBibleRef(QStringLiteral("Revelation 1"));
     REQUIRE(chapter.value(QStringLiteral("success")).toBool());
-    REQUIRE(facade.library()->bibleVerses()->rowCount() == 2);
-    auto verse = facade.library()->resolveBibleRef(QStringLiteral("Revelation 1:1"));
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
+    auto verse = facade.bibles()->resolveBibleRef(QStringLiteral("Revelation 1:1"));
     REQUIRE(verse.value(QStringLiteral("success")).toBool());
-    REQUIRE(facade.library()->bibleVerses()->rowCount() == 1);
-    auto verse11 = facade.library()->resolveBibleRef(QStringLiteral("Revelation 1:11"));
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 1);
+    auto verse11 = facade.bibles()->resolveBibleRef(QStringLiteral("Revelation 1:11"));
     REQUIRE(verse11.value(QStringLiteral("success")).toBool());
     REQUIRE(verse11.value(QStringLiteral("verse_start")).toInt() == 11);
-    REQUIRE(facade.library()->bibleVerses()->rowCount() == 1);
-    auto bad_ch = facade.library()->resolveBibleRef(QStringLiteral("Revelation 99"));
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 1);
+    auto bad_ch = facade.bibles()->resolveBibleRef(QStringLiteral("Revelation 99"));
     REQUIRE_FALSE(bad_ch.value(QStringLiteral("success")).toBool());
-    REQUIRE(facade.library()->bibleVerses()->rowCount() == 0);
-    auto punct = facade.library()->resolveBibleRef(QStringLiteral("Revelation 1:"));
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 0);
+    auto punct = facade.bibles()->resolveBibleRef(QStringLiteral("Revelation 1:"));
     REQUIRE(punct.value(QStringLiteral("success")).toBool());
-    REQUIRE(facade.library()->bibleVerses()->rowCount() == 2);
-    auto empty = facade.library()->resolveBibleRef(QStringLiteral(""));
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 2);
+    auto empty = facade.bibles()->resolveBibleRef(QStringLiteral(""));
     REQUIRE_FALSE(empty.value(QStringLiteral("success")).toBool());
-    REQUIRE(facade.library()->bibleVerses()->rowCount() == 0);
+    REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 0);
 
-    auto suggested = facade.library()->suggestBibleBooks(QStringLiteral("Reve"));
+    auto suggested = facade.bibles()->suggestBibleBooks(QStringLiteral("Reve"));
     REQUIRE(suggested.size() == 1);
     REQUIRE(suggested.front() == QStringLiteral("Revelation"));
-    REQUIRE(facade.library()->suggestBibleBooks(QStringLiteral("")).isEmpty());
+    REQUIRE(facade.bibles()->suggestBibleBooks(QStringLiteral("")).isEmpty());
 
     // Single-chapter book: bare number is the verse.
-    auto jude = facade.library()->resolveBibleRef(QStringLiteral("Jude 2"));
+    auto jude = facade.bibles()->resolveBibleRef(QStringLiteral("Jude 2"));
     REQUIRE(jude.value(QStringLiteral("success")).toBool());
     REQUIRE(jude.value(QStringLiteral("chapter")).toInt() == 1);
     REQUIRE(jude.value(QStringLiteral("verse_start")).toInt() == 2);
 
-    REQUIRE(facade.library()->renameBible(static_cast<qint64>(bible_id), QStringLiteral("Authorized")).isEmpty());
-    REQUIRE(facade.library()->bibles()->data(facade.library()->bibles()->index(0),
+    REQUIRE(facade.bibles()->renameBible(static_cast<qint64>(bible_id), QStringLiteral("Authorized")).isEmpty());
+    REQUIRE(facade.bibles()->bibles()->data(facade.bibles()->bibles()->index(0),
                                    seventhslide::app::BibleListModel::NameRole)
                 .toString()
             == QStringLiteral("Authorized"));
-    REQUIRE(facade.library()->deleteBible(static_cast<qint64>(bible_id)).isEmpty());
-    REQUIRE(facade.library()->bibles()->rowCount() == 0);
-    REQUIRE(facade.library()->selectedBibleId() < 0);
+    REQUIRE(facade.bibles()->deleteBible(static_cast<qint64>(bible_id)).isEmpty());
+    REQUIRE(facade.bibles()->bibles()->rowCount() == 0);
+    REQUIRE(facade.bibles()->selectedBibleId() < 0);
 }
 
 TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[app][bible]")
@@ -390,7 +393,7 @@ TEST_CASE("Only Bibles switched on are offered, and the selection follows", "[ap
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
-    auto* library = facade.library();
+    auto* library = facade.bibles();
     const auto amp = facade.bible_repo()->import_bible("Amplified", "", {});
     const auto kjv = facade.bible_repo()->import_bible("King James", "", {});
     library->refresh_bibles();
@@ -1496,7 +1499,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
-    auto* library = facade.library();
+    auto* library = facade.bibles();
     // Let the shipped Bibles' copy (none in the tests) settle first.
     QTest::qWait(50);
     const int before = library->bibles()->rowCount();
@@ -1521,7 +1524,7 @@ TEST_CASE("A Bible is imported off the window's thread, and shows once it is in"
         }
         out << "</XMLBIBLE>\n";
     }
-    QSignalSpy told(library, &LibraryController::bibleImported);
+    QSignalSpy told(library, &BibleLibraryController::bibleImported);
     const auto id = library->importBible(QString::fromStdString(file.string()));
     // Asked: nothing in yet, and the answer comes later.
     CHECK(told.isEmpty());
@@ -1566,10 +1569,10 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     const auto bible_xml =
         std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "bibles" / "zefania_sample.xml";
     const auto bible_result =
-        import_bible(*facade.library(), QString::fromStdString(bible_xml.string()));
+        import_bible(*facade.bibles(), QString::fromStdString(bible_xml.string()));
     REQUIRE_FALSE(bible_result.contains(QStringLiteral("error")));
     REQUIRE(bible_result.value(QStringLiteral("id")).toLongLong() > 0);
-    REQUIRE(facade.library()->bibles()->rowCount() >= 1);
+    REQUIRE(facade.bibles()->bibles()->rowCount() >= 1);
 
     const auto img = tmp / "src.png";
     {
@@ -1942,7 +1945,7 @@ TEST_CASE("An entry point says what is missing, not that the database is", "[app
     REQUIRE(facade.open_memory_database());
     auto* library = facade.library();
     CHECK(library->delete_song(-1) == refusal::song_gone());
-    CHECK(library->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
+    CHECK(facade.bibles()->renameBible(-1, QStringLiteral("KJV")) == refusal::bible_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("name"), QStringLiteral("Easter")}}) == refusal::service_gone());
     CHECK(library->updateService(-1, {{QStringLiteral("tags"), QStringList{}}}) == refusal::service_gone());
     CHECK(facade.library_show().rundown()->updateSongItem(-1, {}, {}, {}, {}) == refusal::service_item_gone());

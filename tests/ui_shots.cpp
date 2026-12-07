@@ -737,13 +737,13 @@ std::vector<Scene> scenes()
                      REQUIRE(facade.library_show().program()->currentStep() == 1);
                  }});
     s.push_back({"main_bibles", [](F& facade, OperatorUi& ui, const L& lib) {
-                     REQUIRE(facade.library()->selectBible(lib.bible));
-                     (void)facade.library()->resolveBibleRef(QStringLiteral("John 3:16-17"));
+                     REQUIRE(facade.bibles()->selectBible(lib.bible));
+                     (void)facade.bibles()->resolveBibleRef(QStringLiteral("John 3:16-17"));
                      set(component(ui, "LibraryPanel"), "tabIndex", 2);
                  }});
     // The translation picker open: each Bible, its abbreviation, a check on the one in use.
     s.push_back({"main_bibles_translation_menu", [](F& facade, OperatorUi& ui, const L& lib) {
-                     REQUIRE(facade.library()->selectBible(lib.bible));
+                     REQUIRE(facade.bibles()->selectBible(lib.bible));
                      set(component(ui, "LibraryPanel"), "tabIndex", 2);
                      Shooter::settle(*ui.window());
                      QObject* menu = ui.window()->findChild<QObject*>(QStringLiteral("translationMenu"));
@@ -752,7 +752,7 @@ std::vector<Scene> scenes()
                  }});
     // A reference being typed: the books it could mean, under the search field.
     s.push_back({"main_bibles_suggestions", [](F& facade, OperatorUi& ui, const L& lib) {
-                     REQUIRE(facade.library()->selectBible(lib.bible));
+                     REQUIRE(facade.bibles()->selectBible(lib.bible));
                      set(component(ui, "LibraryPanel"), "tabIndex", 2);
                      Shooter::settle(*ui.window());
                      set(component(ui, "BiblesTab"), "suggestions",
@@ -2167,7 +2167,7 @@ std::vector<Scene> scenes()
 
     // Bibles with several translations, long names among them, one off.
     s.push_back({"settings_bibles_many", [](F& facade, OperatorUi& ui, const L& lib) {
-                     auto* library = facade.library();
+                     auto* library = facade.bibles();
                      REQUIRE(library->setBibleAbbreviation(lib.bible, QStringLiteral("SB")).isEmpty());
                      seventhslide::model::BibleVerse verse;
                      verse.book = "John";

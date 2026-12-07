@@ -14,8 +14,9 @@
 //   each plays (its stack aside) is ScheduleController's.
 //
 // Each row carries a copy of what it plays, made by the library tab that
-// holds it: a song or Bible passage (LibraryController), a picture, video,
-// sound or image folder (MediaController), a Freeform item
+// holds it: a song (LibraryController), a Bible passage
+// (BibleLibraryController), a picture, video, sound or image folder
+// (MediaController), a Freeform item
 // (FreeformLibraryController), a web page (WebLibraryController) or a live
 // source (LiveLibraryController). The rundown adds the row; the tab only
 // makes its data. Each change announces liveChanged, and the application
@@ -46,6 +47,7 @@
 
 namespace seventhslide::app {
 
+class BibleLibraryController;
 class FreeformLibraryController;
 class LibraryController;
 class LiveLibraryController;
@@ -72,6 +74,7 @@ public:
     /// made by the library tabs.
     RundownController(session::Session& session,
                       const LibraryController& library,
+                      const BibleLibraryController& bibles,
                       const MediaController& media,
                       const FreeformLibraryController& freeform,
                       const WebLibraryController& web,
@@ -228,6 +231,7 @@ private:
 
     session::Session& session_;
     const LibraryController& library_;
+    const BibleLibraryController& bibles_;
     const MediaController& media_;
     const FreeformLibraryController& freeform_;
     const WebLibraryController& web_;
