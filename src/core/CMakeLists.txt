@@ -119,6 +119,7 @@ add_library(seventhslide_core STATIC
     parse/song_usr.cpp
     parse/song_xml.cpp
     parse/song_xml_write.cpp
+    parse/verse_ref.cpp
     parse/xml_safe.cpp
     parse/xml_text.cpp
 
@@ -128,6 +129,7 @@ add_library(seventhslide_core STATIC
     canvas/parts.cpp
 
     layout/background_fill.cpp
+    layout/chord_style.cpp
     layout/chords.cpp
     layout/editor_html.cpp
     layout/overlay_layout.cpp
