@@ -2,7 +2,7 @@
 // playing its items. The remote plays a service; choosing and editing one
 // stay on the console.
 
-import { $, el, glyph, picture } from './dom.js';
+import { $, el, glyph, paintSelected, picture } from './dom.js';
 import { state } from './state.js';
 import { send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
@@ -146,8 +146,13 @@ function bindServiceRow(row, item, index) {
       () => rundown.selected === key,
       () => {
         rundown.selected = key;
-        renderService();
+        paintRundownSelection();
       },
       () => send('selectServiceItem', { index }));
   };
+}
+
+function paintRundownSelection() {
+  paintSelected($('serviceItems').querySelectorAll('.list-item[data-item-id]'),
+    (row) => row.dataset.itemId === rundown.selected);
 }

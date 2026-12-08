@@ -219,30 +219,22 @@
 .lib-thumb-box .ic-parent { color: var(--parent-glyph); }
 .list-item.playing .lib-thumb-box .ic { color: var(--text-strong); }
 
-/* A song: its title over its authors. */
-.list-item.lib-song {
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 3px;
-  padding-top: 7px;
-  padding-bottom: 7px;
-}
-.list-item.lib-song .row-title { flex: none; color: var(--text-bright); font-weight: 600; }
-.list-item.lib-song .row-sub {
-  overflow: hidden;
-  color: var(--text-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* A row of two lines: its title over its second line. */
+.lib-two-line { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib-two-line .row-title { flex: none; }
+.lib-two-line .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A song: its title over its authors, or the lyric line it was found by. */
+.list-item.lib-song { padding-top: 7px; padding-bottom: 7px; }
+.lib-song .lib-two-line { gap: 3px; }
+.list-item.lib-song .row-title { color: var(--text-bright); font-weight: 600; }
+.list-item.lib-song .row-sub { color: var(--text-caption); }
 .list-item.lib-song .row-sub.is-lyric { font-style: italic; }
 .list-item.lib-song.marquee-selected .row-title { color: var(--text-strong); }
 .list-item.lib-song.marquee-selected .row-sub { color: var(--text-soft); }
 
 /* A live source: its signal by its name, its detail under it. */
-.lib-two-line { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.lib-two-line .row-title { flex: none; display: flex; align-items: center; gap: 6px; }
-.lib-two-line .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-live .lib-two-line .row-title { display: flex; align-items: center; gap: 6px; }
 .list-item.lib-live { min-height: var(--list-row-tall-h); }
 .list-item.lib-live .lib-thumb-box { width: 64px; height: 36px; }
 .signal-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--signal-ok); }

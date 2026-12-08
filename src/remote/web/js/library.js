@@ -3,7 +3,10 @@
 // bible.js. Nothing in the library is changed from here, and nothing is
 // added to the service: the remote plays.
 
-import { $, el, emptyNote, glyph, retryPicture, toast } from './dom.js';
+import {
+  $, TYPING_PAUSE_MS, el, emptyNote, glyph, keepSessionValue, paintSelected, retryPicture,
+  sessionValue, toast,
+} from './dom.js';
 import { state } from './state.js';
 import { api, send } from './connection.js';
 import { selectOrActivate } from './gestures.js';
@@ -82,16 +85,13 @@ function tab() {
   return TABS.find((t) => t.kind === lib.kind) || TABS[0];
 }
 
-/* The tab the device showed last (sessionStorage is per browser tab), or
-   Songs. */
+/* The tab the device showed last, or Songs. */
 function savedKind() {
-  try {
-    const kind = sessionStorage.getItem('ss_lib_tab');
-    return TABS.some((t) => t.kind === kind) ? kind : 'songs';
-  } catch { return 'songs'; }
+  const kind = sessionValue('ss_lib_tab', 'songs');
+  return TABS.some((t) => t.kind === kind) ? kind : 'songs';
 }
 function saveKind(kind) {
-  try { sessionStorage.setItem('ss_lib_tab', kind); } catch { /* storage off */ }
+  keepSessionValue('ss_lib_tab', kind);
 }
 
 function showTab(kind) {
@@ -389,29 +389,32 @@ function syncMore() {
 // --- Rows ------------------------------------------------------------------------
 
 /* A row: chosen with a tap, played (or opened) with a tap on it chosen or a
-   double tap, as every list here. */
-function makeRow({ cls, thumb, title, sub, key, activate }) {
-  const row = el('div', `list-item ${cls}` + (key === lib.sel ? ' marquee-selected' : ''));
+   double tap, as every list here. ``thumb`` leads it; ``sub``, when given,
+   is a second line under ``title`` (``subCls`` its own class). It is the
+   library's chosen row unless ``isChosen`` and ``choose`` say otherwise. */
+export function makeRow({
+  cls, thumb, title, sub, subCls, key, activate,
+  isChosen = () => lib.sel === key,
+  choose = () => {
+    lib.sel = key;
+    paintSelection();
+  },
+}) {
+  const row = el('div', `list-item ${cls}` + (isChosen() ? ' marquee-selected' : ''));
   row.dataset.key = key;
   row.setAttribute('role', 'option');
-  row.setAttribute('aria-selected', String(key === lib.sel));
+  row.setAttribute('aria-selected', String(isChosen()));
   if (thumb) row.appendChild(thumb);
   const name = el('span', 'row-title', title);
   if (sub !== undefined) {
     const text = el('span', 'lib-two-line');
     text.appendChild(name);
-    if (sub) text.appendChild(el('span', 'row-sub', sub));
+    if (sub) text.appendChild(el('span', subCls ? `row-sub ${subCls}` : 'row-sub', sub));
     row.appendChild(text);
   } else {
     row.appendChild(name);
   }
-  row.onclick = (e) => selectOrActivate(e, `lib:${key}`,
-    () => lib.sel === key,
-    () => {
-      lib.sel = key;
-      paintSelection();
-    },
-    activate);
+  row.onclick = (e) => selectOrActivate(e, `lib:${key}`, isChosen, choose, activate);
   return row;
 }
 
@@ -468,13 +471,14 @@ function playable(key, play, draw) {
 
 function songRow(row) {
   const key = `song:${row.id}`;
-  return playable(key, () => send('playSong', { songId: row.id }), (r) => {
-    const song = makeRow({ ...r, cls: 'lib-song', title: row.title });
-    // Found by a lyric line, the song says which, as the console's list does.
-    if (row.matchedLine) song.appendChild(el('span', 'row-sub is-lyric', row.matchedLine));
-    else if (row.authors) song.appendChild(el('span', 'row-sub', row.authors));
-    return song;
-  });
+  // Found by a lyric line, the song says which, as the console's list does.
+  return playable(key, () => send('playSong', { songId: row.id }), (r) => makeRow({
+    ...r,
+    cls: 'lib-song',
+    title: row.title,
+    sub: row.matchedLine || row.authors || '',
+    subCls: row.matchedLine ? 'is-lyric' : '',
+  }));
 }
 
 function freeformRow(row) {
@@ -549,10 +553,7 @@ function liveRow(row) {
 function paintSelection() {
   const list = $('libList');
   if (!list) return;
-  for (const row of list.querySelectorAll('.list-item[data-key]')) {
-    row.classList.toggle('marquee-selected', row.dataset.key === lib.sel);
-    row.setAttribute('aria-selected', String(row.dataset.key === lib.sel));
-  }
+  paintSelected(list.querySelectorAll('.list-item[data-key]'), (row) => row.dataset.key === lib.sel);
 }
 
 function enterFolder(folderId, name) {
@@ -574,7 +575,7 @@ export function wireLibrary() {
     lib.queries[lib.kind] = e.target.value;
     $('libSearchClear').hidden = !e.target.value;
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => loadLibrary(true), 220);
+    searchTimer = setTimeout(() => loadLibrary(true), TYPING_PAUSE_MS);
   });
   $('libSearchClear').onclick = () => {
     lib.queries[lib.kind] = '';
