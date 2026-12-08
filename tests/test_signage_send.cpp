@@ -18,9 +18,11 @@
 #include <seventhslide/link/editions_in.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
+#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/machine/player.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/program.hpp>
 #include <seventhslide/signage/send.hpp>
@@ -88,20 +90,15 @@ std::string red_png()
     return bytes.toStdString();
 }
 
-/// A program of one entry, ``item_type`` of ``filename``, made on the server
-/// and shown on ``display`` of ``machine``: its row and its output's id.
+/// A program of one entry, ``entry``, made on the server and shown on
+/// ``display`` of ``machine``: its row and its output's id.
 std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork& net, const std::string& machine,
-                                                                       const std::string& item_type,
-                                                                       const std::string& filename,
+                                                                       const seventhslide::model::SignageEntry& entry,
                                                                        const QString& display)
 {
     auto db = net.host.database(net.uid());
     seventhslide::db::SignageRepository repo(db);
     auto made = seventhslide::signage::new_program("Lobby", "UTC");
-    seventhslide::model::SignageEntry entry;
-    entry.item_type = item_type;
-    entry.data = {{"filename", filename}, {"title", filename}};
-    entry.speed_ms = item_type == "image" ? 10000 : 0;
     made.entries = {entry};
     auto program = repo.create_program(made);
     const auto output = program.outputs.front().id;
@@ -113,6 +110,20 @@ std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork
                                             {"label", "Screen"}});
     repo.set_routes(program.id, machine, {{"d1", output}});
     return {*repo.get_program(program.id), output};
+}
+
+/// A program of one entry, ``item_type`` of ``filename``, as ``program_of``
+/// makes it.
+std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork& net, const std::string& machine,
+                                                                       const std::string& item_type,
+                                                                       const std::string& filename,
+                                                                       const QString& display)
+{
+    seventhslide::model::SignageEntry entry;
+    entry.item_type = item_type;
+    entry.data = {{"filename", filename}, {"title", filename}};
+    entry.speed_ms = item_type == "image" ? 10000 : 0;
+    return program_of(net, machine, entry, display);
 }
 
 /// The edition of ``program_id`` for ``machine`` the server would send.
@@ -364,6 +375,40 @@ TEST_CASE("A computer of the library sends a machine a program, and it plays it 
         REQUIRE(seventhslide::test::wait_until([&] { return !net.machine->playing().has_value(); }, 20000));
         CHECK(screens.player.engine() == nullptr);
     }
+}
+
+TEST_CASE("A machine shows each step of what it plays on its screens: a song's lines, one after another",
+          "[signage][machine][send]")
+{
+    seventhslide::test::ensure_qt_application();
+    Screens screens;
+    OnNetwork net(&screens.player);
+    const auto display = seventhslide::test::first_display_key(screens.host);
+    seventhslide::model::SignageEntry song;
+    song.item_type = std::string(seventhslide::model::k_item_type_song);
+    song.data = {{"title", "Notices"},
+                 {"lyrics", "---[Verse:1]---\nLine 1\n[---][---]\nLine 2\n[---][---]\nLine 3\n"},
+                 {"verse_order", "v1"}};
+    song.speed_ms = 2000;
+    const auto made = program_of(net, net.id(), song, display);
+    CHECK(send_and_wait(net, edition_for(net, made.first.id, net.id())).empty());
+
+    // What its window paints: the first line of the frame it shows.
+    const auto shown = [&]() -> std::string {
+        auto* window = screens.host.window(QString::fromStdString(made.second));
+        const auto* presenter = window != nullptr ? window->presenter() : nullptr;
+        const auto* frame = presenter != nullptr ? presenter->current_frame() : nullptr;
+        if (frame == nullptr || !frame->text || frame->text->lines.empty()) {
+            return {};
+        }
+        return seventhslide::model::plain_text(frame->text->lines.front().runs);
+    };
+    REQUIRE(seventhslide::test::wait_until([&] { return shown() == "Line 1"; }, 20000));
+    // Each step painted as the song takes it; the last runs the song out,
+    // and its turn begins again.
+    CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 2"; }, 20000));
+    CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 3"; }, 20000));
+    CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 1"; }, 20000));
 }
 
 TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of its library, for itself",

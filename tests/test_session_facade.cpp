@@ -19,6 +19,7 @@
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/machine_settings.hpp>
+#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/session/auto_advance.hpp>
 #include <seventhslide/sync/changed.hpp>
@@ -34,6 +35,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -144,7 +146,8 @@ TEST_CASE("A stack's auto-advance settings are always whole: the defaults where 
     CHECK(state.value(QStringLiteral("loop")).toBool());
 }
 
-TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from when it is set",
+TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from when it is set, and is "
+          "presented once",
           "[app][auto-advance]")
 {
     seventhslide::test::ensure_qt_application();
@@ -160,6 +163,23 @@ TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from wh
     REQUIRE(line() == 0);
     QSignalSpy moved(show.stacks(), &seventhslide::app::StackController::liveChanged);
 
+    // The passes the step asks for are all queued while it is heard: a call
+    // queued last, as it is heard, comes after each of them.
+    int presented_two = 0;
+    std::optional<int> after_step;
+    QObject here;
+    QObject::connect(&show.engine(), &seventhslide::app::ShowEngine::composed, &here, [&] {
+        const auto frames = show.session().scene_frames();
+        if (!frames.empty() && frames.front().text && !frames.front().text->lines.empty()
+            && seventhslide::model::plain_text(frames.front().text->lines.front().runs) == "Two") {
+            ++presented_two;
+        }
+    });
+    QObject::connect(&show.engine().advance(), &seventhslide::app::AdvanceTimer::stepped, &here, [&] {
+        QMetaObject::invokeMethod(
+            &here, [&] { after_step = presented_two; }, Qt::QueuedConnection);
+    });
+
     QElapsedTimer since;
     since.start();
     REQUIRE(show.stacks()->setAutoAdvance(stack, true, 1, false, false, false).isEmpty());
@@ -167,6 +187,9 @@ TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from wh
     CHECK(since.elapsed() >= 1000);
     CHECK(moved.count() == 1);
     CHECK(show.stacks()->advancingStackIds().contains(stack));
+    // The line it stepped to, presented once.
+    REQUIRE(seventhslide::test::wait_until([&] { return after_step.has_value(); }, 5000));
+    CHECK(*after_step == 1);
 }
 
 TEST_CASE("New settings, a take, a stack removed and a stack run out each set when auto-advance "
