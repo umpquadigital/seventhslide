@@ -22,7 +22,6 @@
 
 using seventhslide::app::BibleListModel;
 using seventhslide::app::BibleVerseListModel;
-using seventhslide::app::ImageListModel;
 using seventhslide::app::MediaBrowserEntry;
 using seventhslide::app::MediaBrowserModel;
 using seventhslide::app::MixerChannelModel;
@@ -331,23 +330,6 @@ TEST_CASE("Rows carried are always the rows given, by the fewest moves", "[app][
 TEST_CASE("The library's lists change by the rows that came and went", "[app][library-models]")
 {
     seventhslide::test::ensure_qt_application();
-
-    SECTION("an image added and one gone")
-    {
-        const auto image = [](std::string name) {
-            seventhslide::model::MediaFile file;
-            file.filename = std::move(name);
-            return file;
-        };
-        ImageListModel model;
-        model.set_images({image("a.png"), image("b.png")});
-        RowSignals seen(model);
-        model.set_images({image("b.png"), image("c.png")});
-        CHECK(seen.resets == 0);
-        CHECK(seen.removes == 1);
-        CHECK(seen.inserts == 1);
-        CHECK(model.rowCount() == 2);
-    }
 
     SECTION("a verse list stays while its chapter does")
     {

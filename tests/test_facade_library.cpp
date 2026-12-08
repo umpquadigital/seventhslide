@@ -301,7 +301,7 @@ TEST_CASE("SessionFacade library tabs add bible / Freeform / media", "[app]")
     facade.refresh_library();
     REQUIRE(facade.freeform_repo()->list_items_in_folder(std::nullopt).size() == 1);
     REQUIRE(facade.bibles()->bibles()->rowCount() == 1);
-    REQUIRE(facade.media()->images()->rowCount() == 1);
+    REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() == 1);
     REQUIRE(facade.media()->browser(MediaKind::Video)->rowCount() == 1);
 
     REQUIRE(facade.library_show().rundown()->addFreeform(static_cast<qint64>(freeform_id)));
@@ -1676,7 +1676,7 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     REQUIRE(img_result.value(QStringLiteral("count")).toInt() == 1);
     REQUIRE(img_result.value(QStringLiteral("filenames")).toStringList().size() == 1);
     REQUIRE_FALSE(img_result.value(QStringLiteral("filenames")).toStringList().front().isEmpty());
-    REQUIRE(facade.media()->images()->rowCount() >= 1);
+    REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() >= 1);
     REQUIRE(std::filesystem::is_directory(tmp / "images"));
 
     const auto vid = tmp / "clip.mp4";
@@ -1693,12 +1693,10 @@ TEST_CASE("SessionFacade imports songs bible images videos", "[app]")
     REQUIRE(std::filesystem::exists(tmp / "videos" / clip.toStdString()));
 
     const auto img_filename =
-        facade.media()->images()
-            ->data(facade.media()->images()->index(0), seventhslide::app::ImageListModel::FilenameRole)
-            .toString();
+        QString::fromStdString(facade.media_repo()->list_files(MediaKind::Image).front().filename);
     REQUIRE_FALSE(img_filename.isEmpty());
     REQUIRE(facade.media()->library(MediaKindQml::Image)->delete_file(img_filename).isEmpty());
-    REQUIRE(facade.media()->images()->rowCount() == 0);
+    REQUIRE(facade.media()->browser(MediaKind::Image)->rowCount() == 0);
     REQUIRE_FALSE(std::filesystem::exists(tmp / "images" / img_filename.toStdString()));
 
     REQUIRE(facade.media()->library(MediaKindQml::Video)->delete_file(clip).isEmpty());
