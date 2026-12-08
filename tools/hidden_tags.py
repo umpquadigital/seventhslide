@@ -11,11 +11,10 @@ row there, naming exactly the programs whose files use it
 """
 from __future__ import annotations
 
-import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _check import ROOT, blank, report, source_files
 
 # A test case's tags: the string after its name, in TEST_CASE("name", "[a][b]"),
 # TEMPLATE_TEST_CASE("name", "[a]", A, B) or TEST_CASE_METHOD(Fixture, "name", "[a]").
@@ -27,22 +26,23 @@ def hidden_tags() -> dict[str, set[str]]:
     """Each hidden tag, by the test files that use it. A case hidden by
     ``[.]`` alone is known by its other tags."""
     out: dict[str, set[str]] = {}
-    for path in sorted((ROOT / "tests").glob("*.cpp")):
-        for match in TAGS.finditer(path.read_text(encoding="utf-8")):
+    for rel, text in source_files(["tests"], {".cpp"}):
+        # The tags are strings: comments go, strings stay.
+        for match in TAGS.finditer(blank(text, strings=False)):
             tags = re.findall(r"\[[^\]]*\]", match.group(1))
             if "[.]" in tags:
                 hidden = [t for t in tags if t != "[.]"]
             else:
                 hidden = [t for t in tags if t.startswith("[.")]
             for tag in hidden:
-                out.setdefault(tag, set()).add(path.name)
+                out.setdefault(tag, set()).add(rel.rsplit("/", 1)[-1])
     return out
 
 
 def programs() -> dict[str, str]:
     """The program each test file is built into (tests/CMakeLists.txt)."""
     text = (ROOT / "tests" / "CMakeLists.txt").read_text(encoding="utf-8")
-    text = re.sub(r"#[^\n]*", "", text)
+    text = re.sub(r"#[^\n]*", "", text)  # CMake's comments, which blank() does not know
     out: dict[str, str] = {}
     for m in re.finditer(r"\bseventhslide_add_tests\(\s*(\w+)([^)]*)\)", text):
         for source in re.findall(r"[\w.]+\.cpp", m.group(2)):
@@ -75,20 +75,17 @@ def main() -> int:
     table = listed()
     built_in = programs()
     used = hidden_tags()
-    failed = False
+    problems = []
     for tag, files in sorted(used.items()):
         want = {built_in.get(f, f"{f} (in no program)") for f in files}
         if tag not in table:
-            failed = True
-            print(f"{tag} ({', '.join(sorted(files))}) has no row in docs/BUILDING.md's hidden tests")
+            problems.append(f"{tag} ({', '.join(sorted(files))}) has no row in docs/BUILDING.md's hidden tests")
         elif table[tag] != want:
-            failed = True
-            print(f"{tag}: docs/BUILDING.md names {', '.join(sorted(table[tag]))}; "
-                  f"its tests are in {', '.join(sorted(want))}")
+            problems.append(f"{tag}: docs/BUILDING.md names {', '.join(sorted(table[tag]))}; "
+                            f"its tests are in {', '.join(sorted(want))}")
     for tag in sorted(set(table) - set(used)):
-        failed = True
-        print(f"{tag} has a row in docs/BUILDING.md's hidden tests, and no hidden test has it")
-    return 1 if failed else 0
+        problems.append(f"{tag} has a row in docs/BUILDING.md's hidden tests, and no hidden test has it")
+    return report("hidden tags", problems)
 
 
 if __name__ == "__main__":

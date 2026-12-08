@@ -15,9 +15,10 @@ otherwise, is not seen.
 SessionFacade, the composition root, and main.cpp make them all, and a
 show's ShowEngine and ShowConsole make its own, so they are not checked.
 """
-import pathlib
 import re
 import sys
+
+from _check import blank, report, source_files
 
 # Header -> the controllers it may hold. Keep in step with docs/CODING.md.
 ALLOWED = {
@@ -67,26 +68,22 @@ ALLOWED = {
 
 SKIPPED = {"session_facade.hpp", "show_engine.hpp", "show_console.hpp"}
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "src" / "app"
 HELD = re.compile(r"\b([A-Z]\w*Controller)\s*[&*]")
 OWN = re.compile(r"^\s*class\s+(\w+)\b[^;]*$", re.MULTILINE)
-COMMENT = re.compile(r"//.*?$", re.MULTILINE)
 
 
 def main() -> int:
     problems = []
-    for header in sorted(ROOT.glob("*.hpp")):
-        if header.name in SKIPPED:
+    for rel, text in source_files(["src/app"], {".hpp"}):
+        name = rel.rsplit("/", 1)[-1]
+        if name in SKIPPED:
             continue
-        text = COMMENT.sub("", header.read_text(encoding="utf-8"))
+        text = blank(text, strings=False)
         own = set(OWN.findall(text))
-        held = {name for name in HELD.findall(text) if name not in own}
-        for name in sorted(held - ALLOWED.get(header.name, set())):
-            problems.append(f"src/app/{header.name}: holds {name}")
-    for problem in problems:
-        print(problem)
-    print(f"controller dependencies: {len(problems)} problem(s)")
-    return 1 if problems else 0
+        held = set(HELD.findall(text)) - own
+        for controller in sorted(held - ALLOWED.get(name, set())):
+            problems.append(f"{rel}: holds {controller}")
+    return report("controller dependencies", problems)
 
 
 if __name__ == "__main__":

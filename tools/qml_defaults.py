@@ -17,8 +17,9 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-EDITORS = [ROOT / "src" / "ui" / "editors"]
+from _check import ROOT, blank, report, source_files
+
+EDITORS = ["src/ui/editors"]
 # ``|| <number other than 0>`` or ``|| "<anything>"``.
 DEFAULT_RE = re.compile(r'\|\|\s*(?:(?!0\b)\d[\d.]*|"[^"]+")')
 
@@ -31,22 +32,22 @@ def shown(path: pathlib.Path) -> str:
         return os.fspath(path)
 
 
-def check(path: pathlib.Path) -> list[str]:
-    out = []
-    for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
-        if DEFAULT_RE.search(line):
-            out.append(f"{shown(path)}:{n}: {line.strip()}")
-    return out
+def check(rel: str, text: str) -> list[str]:
+    """Each line of ``text`` (the file ``rel``) that supplies a default,
+    comments left out; strings are read, as a default can be one."""
+    lines = text.split("\n")
+    return [f"{rel}:{n}: {lines[n - 1].strip()}"
+            for n, line in enumerate(blank(text, strings=False).split("\n"), 1)
+            if DEFAULT_RE.search(line)]
 
 
 def main() -> int:
-    paths = [pathlib.Path(a).resolve() for a in sys.argv[1:]] or sorted(
-        p for d in EDITORS for p in d.rglob("*.qml"))
-    problems = [p for path in paths for p in check(path)]
-    for p in problems:
-        print(p)
-    print(f"qml defaults: {len(problems)} problem(s)")
-    return 1 if problems else 0
+    files = [(shown(p), p.read_text(encoding="utf-8"))
+             for p in (pathlib.Path(a).resolve() for a in sys.argv[1:])]
+    if not files:
+        files = list(source_files(EDITORS, {".qml"}))
+    problems = [p for rel, text in files for p in check(rel, text)]
+    return report("qml defaults", problems)
 
 
 if __name__ == "__main__":

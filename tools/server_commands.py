@@ -9,13 +9,11 @@ names no command.
 
     python3 tools/server_commands.py    # exit 1 and list each one missing or unknown
 """
-import pathlib
 import re
 import sys
 
-from _check import line_of
+from _check import ROOT, blank, line_of, report
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 COMMAND_LINE = ROOT / "src" / "server" / "command_line.cpp"
 DOC = ROOT / "docs" / "SERVER.md"
 COMMAND = re.compile(r'\bword == "([^"]+)"')
@@ -34,16 +32,16 @@ def commands_section(doc: str) -> str:
 
 
 def main() -> int:
-    commands = sorted(set(COMMAND.findall(COMMAND_LINE.read_text(encoding="utf-8"))))
+    label = "server commands"
+    source = blank(COMMAND_LINE.read_text(encoding="utf-8"), strings=False)
+    commands = sorted(set(COMMAND.findall(source)))
     if not commands:
-        print(f"server commands: none found in {COMMAND_LINE.relative_to(ROOT)}; "
-              "has the parser changed?")
-        return 1
+        return report(label, [f"{COMMAND_LINE.relative_to(ROOT)}: no command found; "
+                              "has the parser changed?"])
     text = DOC.read_text(encoding="utf-8")
     doc = commands_section(text)
     if not doc:
-        print(f"server commands: {DOC.relative_to(ROOT)} has no \"{SECTION}\" section")
-        return 1
+        return report(label, [f"{DOC.relative_to(ROOT)} has no \"{SECTION}\" section"])
     problems = [f"{DOC.relative_to(ROOT)}: \"{SECTION}\" has no `seventhslide --server {c}`"
                 for c in commands
                 if not re.search(r"seventhslide --server " + re.escape(c) + r"\b", doc)]
@@ -52,10 +50,7 @@ def main() -> int:
             n = line_of(text, m.start())
             problems.append(f"{DOC.relative_to(ROOT)}:{n}: `seventhslide --server {m.group(1)}` "
                             f"is no command of {COMMAND_LINE.relative_to(ROOT)}")
-    for problem in problems:
-        print(problem)
-    print(f"server commands: {len(commands)} checked, {len(problems)} problem(s)")
-    return 1 if problems else 0
+    return report(f"{label} ({len(commands)} checked)", problems)
 
 
 if __name__ == "__main__":

@@ -1536,6 +1536,11 @@ test preset's (the hidden `ci` test preset in `CMakePresets.json`, which the
 `-ci` and `linux-asan` presets inherit). A workflow runs
 `ctest --preset <name>` and passes it nothing else.
 
+A check in `tools/` walks the tree, blanks comments and reports through
+`tools/_check.py` (`source_files`, `blank`, `line_of`, `report`), not code of
+its own; `tests/tools/test_check.py` tests those helpers. CI compiles every
+script in `tools/`, with macOS's own Python 3.9 too, so each one parses there.
+
 ## clang-tidy
 
 CI runs clang-tidy (`docs/BUILDING.md`, "CI") with the two checks that

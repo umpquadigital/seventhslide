@@ -550,6 +550,15 @@ if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
     set_tests_properties(sign_release PROPERTIES LABELS packaging SKIP_RETURN_CODE 77)
 endif()
 
+# The helpers the checks in tools/ walk, blank and report through
+# (tools/_check.py), and every other tests/tools/test_*.py.
+if(SEVENTHSLIDE_PYTHON3 AND NOT WIN32)
+    add_test(NAME tools_python
+        COMMAND ${SEVENTHSLIDE_PYTHON3} -m unittest discover
+                -s ${CMAKE_CURRENT_SOURCE_DIR}/tools -p "test_*.py")
+    set_tests_properties(tools_python PROPERTIES LABELS tools)
+endif()
+
 # DeckLink against a stand-in Desktop Video (fake_decklink), a libDeckLinkAPI.so
 # per driver it plays: current (16.6, one card), old (15.3.1), ancient
 # (10.11.2, without this build's device iterator) and silent (16.6, without

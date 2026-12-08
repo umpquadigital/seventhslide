@@ -37,6 +37,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # Every script in tools/ parses on macOS's own Python (3.9).
+      - name: Tool scripts
+        run: /usr/bin/python3 -m py_compile tools/*.py
+
       # The tool scripts run on macOS's own Python too (3.9).
       - name: Layering, unused and tests
         run: |

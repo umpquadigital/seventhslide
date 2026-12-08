@@ -12,15 +12,17 @@ from collections.abc import Iterable, Iterator
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def source_files(dirs: Iterable[str], suffixes: Iterable[str],
+def source_files(dirs: Iterable[str], suffixes: Iterable[str] | None,
                  skip: Iterable[str] = ()) -> Iterator[tuple[str, str]]:
-    """Each file under ``dirs`` (of ROOT) with one of ``suffixes``, in order:
-    its path from ROOT and its text. A file is left out when ``skip`` holds
-    its path from ROOT or the name of a folder it is in."""
-    suffixes, skip = set(suffixes), set(skip)
+    """Each file under ``dirs`` (of ROOT) with one of ``suffixes``, or any
+    file when ``suffixes`` is None, in order: its path from ROOT and its
+    text. A file is left out when ``skip`` holds its path from ROOT or the
+    name of a folder it is in."""
+    wanted = None if suffixes is None else set(suffixes)
+    skip = set(skip)
     for d in dirs:
         for path in sorted((ROOT / d).rglob("*")):
-            if path.suffix not in suffixes or not path.is_file():
+            if (wanted is not None and path.suffix not in wanted) or not path.is_file():
                 continue
             rel = path.relative_to(ROOT)
             if rel.as_posix() in skip or skip & set(rel.parts[:-1]):

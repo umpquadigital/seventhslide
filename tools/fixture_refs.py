@@ -24,7 +24,8 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from _check import ROOT, report, source_files
+
 FIXTURES = ROOT / "fixtures"
 SEARCHED = ("tests", "src", "tools")
 DOCS = {"README.md", "OFL.txt"}
@@ -44,19 +45,13 @@ MANIFESTS = {
 
 
 def sources() -> dict[str, str]:
-    """Each searched file's text, by its path from the root."""
-    paths = [p for d in SEARCHED for p in (ROOT / d).rglob("*") if p.is_file()]
-    paths += [ROOT / "CMakeLists.txt", *(ROOT / "cmake").glob("*.cmake")]
-    me = pathlib.Path(__file__).resolve()
-    out = {}
-    for p in paths:
-        if p.resolve() == me:
-            continue
-        try:
-            out[p.relative_to(ROOT).as_posix()] = p.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue  # a binary: an image, a font
-    return out
+    """Each searched file's text, by its path from the root: not this file's,
+    nor a binary's (an image, a font), read with U+FFFD for what is not
+    UTF-8."""
+    out = dict(source_files(SEARCHED, None, skip={"tools/fixture_refs.py"}))
+    out.update(source_files(["cmake"], {".cmake"}))
+    out["CMakeLists.txt"] = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+    return {rel: text for rel, text in out.items() if "\ufffd" not in text}
 
 
 def listed(texts: dict[str, str], problems: list[str]) -> set[str]:
@@ -103,10 +98,7 @@ def main() -> int:
         if path.name in DOCS or rel in vouched or named(rel, texts):
             continue
         problems.append(f"fixtures/{rel}: nothing reads it")
-    for problem in problems:
-        print(problem)
-    print(f"fixture refs: {len(problems)} problem(s)")
-    return 1 if problems else 0
+    return report("fixture refs", problems)
 
 
 if __name__ == "__main__":

@@ -12,15 +12,17 @@ Usage: check_qmllint.py <build>/seventhslide_ui_qmllint.json
 import json
 import sys
 
+from _check import report
+
 
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     with open(sys.argv[1], encoding="utf-8") as f:
-        report = json.load(f)
+        qmllint = json.load(f)
     problems = []
-    for entry in report.get("files", []):
+    for entry in qmllint.get("files", []):
         for w in entry.get("warnings", []):
             if w.get("type") in ("warning", "critical"):
                 problems.append(
@@ -29,10 +31,7 @@ def main() -> int:
                 )
         if not entry.get("success", True) and not entry.get("warnings"):
             problems.append(f'{entry.get("filename")}: qmllint failed on this file')
-    for p in problems:
-        print(p)
-    print(f"qmllint: {len(problems)} problem(s)")
-    return 1 if problems else 0
+    return report("qmllint", problems)
 
 
 if __name__ == "__main__":

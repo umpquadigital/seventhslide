@@ -29,19 +29,16 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-UI = ROOT / "src" / "ui"
-APP = ROOT / "src" / "app"
+from _check import blank, report, source_files
+
+UI = "src/ui/"
+APP = "src/app/"
 SUFFIXES = {".qml", ".js", ".cpp", ".hpp", ".mm"}
 
 # Used, though no source names them as above: the QML name. None today; each
 # needs a reason (a Loader whose source is a computed string, say).
 ALLOWED: set[str] = set()
 
-# ``//`` and ``/* */`` comments that start a line or follow a space: not a
-# URL's ``//`` nor a ``"image/*"``.
-LINE_COMMENT = re.compile(r"(?:^|(?<=\s))//.*$", re.MULTILINE)
-BLOCK_COMMENT = re.compile(r"(?:^|(?<=\s))/\*.*?\*/", re.DOTALL)
 # ``class Name;``: says a type exists, not that anything uses it.
 FORWARD = re.compile(r"^\s*(?:class|struct)\s+\w+\s*;", re.MULTILINE)
 # What makes a class or namespace a QML type, and the class or namespace it is
@@ -51,9 +48,10 @@ SCOPE = re.compile(r"^\s*(?:class|struct|namespace)\s+(?:\w+::)*(\w+)\b[^;\n]*$"
 WORD = re.compile(r"\w+")
 
 
-def code(path: pathlib.Path) -> str:
-    text = path.read_text(encoding="utf-8")
-    return FORWARD.sub("", LINE_COMMENT.sub("", BLOCK_COMMENT.sub("", text)))
+def code(text: str) -> str:
+    """``text`` without its comments and forward declarations; strings stay,
+    as a file's name or a module's type in one is a use."""
+    return FORWARD.sub("", blank(text, strings=False))
 
 
 def scope_at(text: str, at: int) -> str | None:
@@ -88,12 +86,13 @@ def cpp_use(name: str) -> re.Pattern:
     return re.compile(rf"\b{re.escape(name)}\b")
 
 
-def native_types() -> list[tuple[str, list[str], list[re.Pattern], set[pathlib.Path]]]:
-    """(label, its names, what names it, its own files) for each C++ QML type."""
+def native_types(sources: dict[str, str]) -> list[tuple[str, list[str], list[re.Pattern], set[str]]]:
+    """(label, its names, what names it, its own files) for each C++ QML type
+    of src/app, from ``sources``."""
     out = []
-    for header in sorted(APP.glob("*.hpp")):
-        text = code(header)
-        own = {header, header.with_suffix(".cpp")}
+    for header in sorted(p for p in sources if p.startswith(APP) and p.endswith(".hpp")):
+        text = sources[header]
+        own = {header, header[:-len(".hpp")] + ".cpp"}
         # C++ name -> QML name: QML_NAMED_ELEMENT's, else the C++ one.
         names: dict[str, str] = {}
         for m in QML_MACRO.finditer(text):
@@ -103,26 +102,26 @@ def native_types() -> list[tuple[str, list[str], list[re.Pattern], set[pathlib.P
                 if m.group(2):
                     names[scope] = m.group(2)
         for cpp_name, qml_name in names.items():
-            out.append((f"{header.relative_to(ROOT)}: {qml_name}", [qml_name, cpp_name],
+            out.append((f"{header}: {qml_name}", [qml_name, cpp_name],
                         [qml_use(qml_name), cpp_use(cpp_name)], own))
     return out
 
 
 def main() -> int:
-    sources = {p: code(p) for top in ("src", "tests")
-               for p in sorted((ROOT / top).rglob("*")) if p.suffix in SUFFIXES}
+    sources = {rel: code(text) for rel, text in source_files(("src", "tests"), SUFFIXES)}
     # Which sources hold each word: only those can name it.
-    holding: dict[str, set[pathlib.Path]] = {}
+    holding: dict[str, set[str]] = {}
     for path, text in sources.items():
         for word in set(WORD.findall(text)):
             holding.setdefault(word, set()).add(path)
 
     checks = []
-    for path in sorted(UI.rglob("*.qml")):
-        checks.append((str(path.relative_to(ROOT)), [path.stem], [qml_use(path.stem)], {path}))
-    for path in sorted(UI.rglob("*.js")):
-        checks.append((str(path.relative_to(ROOT)), [path.stem], [js_use(path.stem)], {path}))
-    checks += native_types()
+    ui = [pathlib.PurePosixPath(p) for p in sorted(sources) if p.startswith(UI)]
+    for suffix, use in ((".qml", qml_use), (".js", js_use)):
+        for path in ui:
+            if path.suffix == suffix:
+                checks.append((str(path), [path.stem], [use(path.stem)], {str(path)}))
+    checks += native_types(sources)
 
     problems = []
     for label, names, uses, own in checks:
@@ -131,10 +130,7 @@ def main() -> int:
         users = set().union(*(holding.get(n, set()) for n in names)) - own
         if not any(u.search(sources[path]) for path in sorted(users) for u in uses):
             problems.append(f"{label}: no source names it")
-    for problem in problems:
-        print(problem)
-    print(f"qml unused: {len(problems)} problem(s)")
-    return 1 if problems else 0
+    return report("qml unused", problems)
 
 
 if __name__ == "__main__":

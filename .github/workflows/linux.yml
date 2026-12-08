@@ -33,6 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # Every script in tools/ parses, those no step runs too.
+      - name: Tool scripts
+        run: python3 -m py_compile tools/*.py
+
       # Core is one library, so a dependency cycle between its modules still
       # builds; these keep the layering in docs/CODING.md true, and the app's
       # controllers to the dependencies it names.

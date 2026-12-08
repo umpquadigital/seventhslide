@@ -15,9 +15,10 @@ tools only).
 # The `str | None` annotations on macOS's own Python 3.9 too.
 from __future__ import annotations
 
-import pathlib
 import re
 import sys
+
+from _check import blank, report, source_files
 
 # Lowest first. Keep in step with docs/CODING.md.
 TIERS = [
@@ -36,45 +37,43 @@ TIERS = [
     ["signage"],
 ]
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "src" / "core"
+CORE = "src/core/"
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]seventhslide/(\w+)/')
 
 
-def module_of(path: pathlib.Path) -> str | None:
-    rel = path.relative_to(ROOT).parts
-    if rel[0] == "include":
-        rel = rel[2:]  # include/seventhslide/<module>/...
-    return rel[0] if len(rel) > 1 else None
+def module_of(rel: str) -> str | None:
+    """The module a file of src/core (its path from there) belongs to."""
+    parts = rel.split("/")
+    if parts[0] == "include":
+        parts = parts[2:]  # include/seventhslide/<module>/...
+    return parts[0] if len(parts) > 1 else None
 
 
 def main() -> int:
     tier = {m: i for i, names in enumerate(TIERS) for m in names}
     problems: list[str] = []
-    for path in sorted(ROOT.rglob("*")):
-        if path.suffix not in (".hpp", ".cpp"):
-            continue
-        mod = module_of(path)
+    for path, text in source_files([CORE], {".hpp", ".cpp"}):
+        rel = path[len(CORE):]
+        mod = module_of(rel)
         if mod is None:
             continue
         if mod not in tier:
-            problems.append(f"{path.relative_to(ROOT)}: module '{mod}' has no tier")
+            problems.append(f"{rel}: module '{mod}' has no tier")
             continue
-        for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        # An include's path is a string: comments go, strings stay.
+        for n, line in enumerate(blank(text, strings=False).split("\n"), 1):
             m = INCLUDE.match(line)
             if not m or m.group(1) == mod:
                 continue
             dep = m.group(1)
-            where = f"{path.relative_to(ROOT)}:{n}"
+            where = f"{rel}:{n}"
             if dep == "devsupport":
                 problems.append(f"{where}: core includes devsupport")
             elif dep not in tier:
                 problems.append(f"{where}: '{dep}' has no tier")
             elif tier[dep] >= tier[mod]:
                 problems.append(f"{where}: {mod} includes {dep}/")
-    for p in problems:
-        print(p)
-    print(f"core layers: {len(problems)} problem(s)")
-    return 1 if problems else 0
+    return report("core layers", problems)
 
 
 if __name__ == "__main__":

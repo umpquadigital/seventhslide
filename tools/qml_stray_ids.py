@@ -30,6 +30,8 @@ import re
 import subprocess
 import sys
 
+from _check import blank, line_of
+
 ID_RE = re.compile(r"^\s*id:\s*(\w+)\s*$", re.M)
 # Either severity: src/ui/.qmllint.ini sets how loud the category is, and
 # while it is "info" qmllint prints these as Info lines.
@@ -60,36 +62,6 @@ def ids_in(text: str) -> set[str]:
     return set(ID_RE.findall(text))
 
 
-def code_only(text: str) -> str:
-    """``text`` with comments and string contents blanked, keeping every
-    line and column where it was."""
-    out = []
-    i, n = 0, len(text)
-    while i < n:
-        c = text[i]
-        if text.startswith("//", i):
-            j = text.find("\n", i)
-            j = n if j < 0 else j
-            out.append(" " * (j - i))
-            i = j
-        elif text.startswith("/*", i):
-            j = text.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            out.append(re.sub(r"[^\n]", " ", text[i:j]))
-            i = j
-        elif c in "\"'`":
-            j = i + 1
-            while j < n and text[j] != c:
-                j += 2 if text[j] == "\\" else 1
-            j = min(j + 1, n)
-            out.append(c + re.sub(r"[^\n]", " ", text[i + 1:j - 1]) + text[j - 1:j])
-            i = j
-        else:
-            out.append(c)
-            i += 1
-    return "".join(out)
-
-
 def declared_in(code: str) -> set[str]:
     names = set(ID_RE.findall(code))
     for r in DECLARED_RES:
@@ -108,9 +80,7 @@ def text_uses(code: str, name: str):
         r"(?<![\w.$])" + re.escape(name) + r"\b(?=\s*\.)"
         r"|(?<=typeof )" + re.escape(name) + r"\b")
     for m in pattern.finditer(code):
-        line = code.count("\n", 0, m.start()) + 1
-        col = m.start() - code.rfind("\n", 0, m.start())
-        yield line, col
+        yield line_of(code, m.start()), m.start() - code.rfind("\n", 0, m.start())
 
 
 def main() -> int:
@@ -122,7 +92,8 @@ def main() -> int:
     inc = os.environ.get("QMLLINT_I", "build/qml")
 
     text = {f: f.read_text(encoding="utf-8") for f in files}
-    code = {f: code_only(t) for f, t in text.items()}
+    # Comments and the insides of strings blanked, every line and column kept.
+    code = {f: blank(t) for f, t in text.items()}
     ids = {f: ids_in(t) for f, t in code.items()}
     # Every id the project declares anywhere, and where.
     owners: dict[str, set[pathlib.Path]] = collections.defaultdict(set)

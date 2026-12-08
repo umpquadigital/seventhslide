@@ -18,17 +18,18 @@ phone's safe areas) are ``--remote-...`` and may not be colours.
     python3 tools/remote_tokens.py
 """
 import json
-import pathlib
 import re
 import sys
 
-TOP = pathlib.Path(__file__).resolve().parent.parent
-STYLE = TOP / "src" / "ui" / "Style.qml"
-WEB = TOP / "src" / "remote" / "web"
-TOKENS = WEB / "css" / "tokens.css"
+from _check import ROOT, blank, report, source_files
 
+STYLE = ROOT / "src" / "ui" / "Style.qml"
+WEB = "src/remote/web"
+TOKENS = f"{WEB}/css/tokens.css"
+
+# Read with comments blanked, strings kept: a colour is a string.
 PROPERTY_RE = re.compile(
-    r'^\s*readonly property (color|int|real) (\w+):\s*(.+?)\s*(?://.*)?$', re.M)
+    r'^\s*readonly property (color|int|real) (\w+):\s*(.+?)\s*$', re.M)
 TOKEN_RE = re.compile(r'^\s*--([\w-]+)\s*:\s*([^;]+);', re.M)
 COLOUR_LITERAL_RE = re.compile(r'#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(')
 
@@ -88,7 +89,8 @@ def css_colour(text: str):
 
 def style_tokens() -> dict:
     """Style.qml's colours and numbers, aliases resolved."""
-    raw = {name: (kind, value) for kind, name, value in PROPERTY_RE.findall(STYLE.read_text(encoding="utf-8"))}
+    style = blank(STYLE.read_text(encoding="utf-8"), strings=False)
+    raw = {name: (kind, value) for kind, name, value in PROPERTY_RE.findall(style)}
     out: dict = {}
 
     def resolve(name, depth=0):
@@ -124,10 +126,11 @@ def same_colour(a, b) -> bool:
 def check() -> list[str]:
     problems: list[str] = []
     style = style_tokens()
-    if not TOKENS.exists():
-        return [f"{TOKENS.relative_to(TOP)} is missing"]
+    sheets = dict(source_files([WEB], {".css"}))
+    if TOKENS not in sheets:
+        return [f"{TOKENS} is missing"]
 
-    for name, value in TOKEN_RE.findall(TOKENS.read_text(encoding="utf-8")):
+    for name, value in TOKEN_RE.findall(blank(sheets.pop(TOKENS), strings=False)):
         value = value.strip()
         where = f"tokens.css --{name}"
         if name.startswith('remote-'):
@@ -152,21 +155,17 @@ def check() -> list[str]:
         else:
             problems.append(f"{where}: Style's {key} is computed, so it cannot be copied")
 
-    sheets = sorted((WEB / "css").glob("*.css")) + sorted(WEB.glob("*.css"))
-    for sheet in sheets:
-        if sheet == TOKENS:
-            continue
-        for number_, line in enumerate(sheet.read_text(encoding="utf-8").split("\n"), 1):
-            code = re.sub(r'/\*.*?\*/', '', line)
-            if COLOUR_LITERAL_RE.search(code):
-                problems.append(f"{sheet.relative_to(TOP)}:{number_}: a colour written out; "
-                                "use a token from tokens.css")
+    for sheet, text in sheets.items():
+        for n, line in enumerate(blank(text, strings=False).split("\n"), 1):
+            if COLOUR_LITERAL_RE.search(line):
+                problems.append(f"{sheet}:{n}: a colour written out; use a token from tokens.css")
 
     page_bg = style["pageBg"][1]
-    theme = re.search(r'<meta name="theme-color" content="([^"]+)"', (WEB / "index.html").read_text(encoding="utf-8"))
+    theme = re.search(r'<meta name="theme-color" content="([^"]+)"',
+                      (ROOT / WEB / "index.html").read_text(encoding="utf-8"))
     if not theme or not same_colour(css_colour(theme.group(1)), page_bg):
         problems.append("index.html: theme-color is not Style's pageBg")
-    manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
+    manifest = json.loads((ROOT / WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
     for key in ("theme_color", "background_color"):
         if not same_colour(css_colour(manifest.get(key, "")), page_bg):
             problems.append(f"manifest.webmanifest: {key} is not Style's pageBg")
@@ -174,10 +173,7 @@ def check() -> list[str]:
 
 
 def main() -> int:
-    problems = check()
-    for p in problems:
-        print(p, file=sys.stderr)
-    return 1 if problems else 0
+    return report("remote tokens", check())
 
 
 if __name__ == "__main__":
