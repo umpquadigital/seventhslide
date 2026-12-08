@@ -68,23 +68,17 @@ SlideSlidesSession::SlideSlidesSession(SlideEditSession& owner)
 {
 }
 
-bool SlideSlidesSession::reload()
+void SlideSlidesSession::reload()
 {
     const auto [width, height] = owner_.canvas();
-    return list_.reload(owner_.freeform_, width, height, owner_.previews_.theme_revision());
+    list_.reload(owner_.freeform_, width, height, owner_.previews_.theme_revision());
 }
 
-bool SlideSlidesSession::refresh_current_slide()
+void SlideSlidesSession::refresh_current_slide()
 {
     const auto [width, height] = owner_.canvas();
-    return list_.refresh_slide(owner_.freeform_, owner_.freeform_.slide_index(), width, height,
-                               owner_.previews_.theme_revision());
-}
-
-void SlideSlidesSession::invalidate_preview()
-{
-    ++preview_revision_;
-    mark_preview_dirty();
+    list_.refresh_slide(owner_.freeform_, owner_.freeform_.slide_index(), width, height,
+                        owner_.previews_.theme_revision());
 }
 
 void SlideSlidesSession::mark_preview_dirty()
@@ -155,7 +149,6 @@ QString SlideSlidesSession::copy()
     if (!r) {
         return QString::fromStdString(r.error);
     }
-    emit owner_.clipboardChanged();
     emit owner_.objects_->clipboardChanged();
     return {};
 }
@@ -302,12 +295,6 @@ void SlideSlidesSession::ensure_preview_build() const
     preview_build_ = build_freeform_slides(owner_.freeform_.document(), owner_.session_->outputs(),
                                            owner_.session_->theme_priority(), owner_.previews_);
     preview_build_dirty_ = false;
-}
-
-QImage SlideSlidesSession::render_preview(const QString& output, int slide_index,
-                                          const QSize& size, const QString& slide_id) const
-{
-    return finish_preview(prepare_preview(output, slide_index, size, slide_id));
 }
 
 PreviewJob SlideSlidesSession::prepare_preview(const QString& output, int slide_index,

@@ -1006,11 +1006,6 @@ void ThemeController::drop_draft_lift()
     emit liftChanged();
 }
 
-QImage ThemeController::render_draft_preview(const QSize& size) const
-{
-    return finish_preview(prepare_draft_preview(size));
-}
-
 PreviewJob ThemeController::prepare_draft_preview(const QSize& size, const QString& layer) const
 {
     // The whole design, the sample body and stand-ins included, each at its
@@ -1026,11 +1021,6 @@ PreviewJob ThemeController::prepare_draft_preview(const QSize& size, const QStri
         frame = &draft_layers_.over;
     }
     return {.still = still_of(*frame, want, false, previews_)};
-}
-
-QImage ThemeController::render_preview(const QString& id, const QSize& size) const
-{
-    return finish_preview(prepare_preview(id, size));
 }
 
 PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size) const

@@ -80,10 +80,6 @@ SlideEditSession::SlideEditSession(const session::Session& session,
 {
     connect(objects_.get(), &SlideObjectsSession::documentChanged, this,
             &SlideEditSession::emit_document_changed);
-    connect(objects_.get(), &SlideObjectsSession::selectionChanged, this,
-            &SlideEditSession::selectionChanged);
-    connect(objects_.get(), &SlideObjectsSession::clipboardChanged, this,
-            &SlideEditSession::clipboardChanged);
     connect(objects_.get(), &SlideObjectsSession::errorOccurred, this,
             &SlideEditSession::errorOccurred);
     // The children's values follow the document.
@@ -127,15 +123,11 @@ void SlideEditSession::after_edit(bool geometry_only)
     if (freeform_mode()) {
         // Before the rows: a thumbnail whose URL changes can paint as they do.
         slides_->mark_preview_dirty();
-        bool thumbs_changed = false;
         if (geometry_only) {
-            thumbs_changed = slides_->refresh_current_slide();
+            slides_->refresh_current_slide();
         } else {
-            thumbs_changed = slides_->reload();
+            slides_->reload();
             fields_->list_.reload(freeform_);
-        }
-        if (thumbs_changed) {
-            ++slides_->preview_revision_;
         }
     } else if (theme_mode()) {
         theme_->repaint_draft();
@@ -295,7 +287,7 @@ try {
     objects_->rebind(freeform_commands_);
     slides_->reload();
     fields_->list_.reload(freeform_);
-    slides_->invalidate_preview();
+    slides_->mark_preview_dirty();
     objects_->emit_all();
     return true;
 } catch (const std::exception& ex) {

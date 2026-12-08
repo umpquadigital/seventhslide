@@ -21,6 +21,7 @@
 
 using namespace seventhslide::test::facade;
 using seventhslide::app::PreviewJob;
+using seventhslide::app::finish_preview;
 
 namespace {
 
@@ -28,7 +29,7 @@ namespace {
 QImage finish_elsewhere(const PreviewJob& job)
 {
     QImage out;
-    std::thread worker([&] { out = seventhslide::app::finish_preview(job); });
+    std::thread worker([&] { out = finish_preview(job); });
     worker.join();
     return out;
 }
@@ -73,7 +74,7 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
         REQUIRE(mine.lay_out);
         REQUIRE_FALSE(mine.still.has_value());
         REQUIRE(theirs.lay_out);
-        const QImage here = seventhslide::app::finish_preview(mine);
+        const QImage here = finish_preview(mine);
         REQUIRE_FALSE(here.isNull());
         CHECK(finish_elsewhere(theirs) == here);
         // Painted, it is kept: the next ask is a hit with nothing to paint.
@@ -103,7 +104,7 @@ TEST_CASE("A preview painted off the GUI thread matches one painted on it", "[ap
                               QStringLiteral("Goodbye"), false, false, false)
                     .isEmpty());
         const QImage there = finish_elsewhere(edit->slides()->prepare_preview({}, 0, size));
-        const QImage here = edit->slides()->render_preview({}, 0, size);
+        const QImage here = finish_preview(edit->slides()->prepare_preview({}, 0, size));
         REQUIRE_FALSE(here.isNull());
         CHECK(there == here);
         const QImage was = finish_elsewhere(before);
@@ -243,9 +244,9 @@ TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
         for (int i = 0; i < k_workers; ++i) {
             workers.emplace_back([&, i] {
                 theme_out[static_cast<std::size_t>(i)] =
-                    seventhslide::app::finish_preview(themes[static_cast<std::size_t>(i)]);
+                    finish_preview(themes[static_cast<std::size_t>(i)]);
                 tile_out[static_cast<std::size_t>(i)] =
-                    seventhslide::app::finish_preview(tiles[static_cast<std::size_t>(i)]);
+                    finish_preview(tiles[static_cast<std::size_t>(i)]);
             });
         }
         for (auto& w : workers) {
@@ -256,8 +257,8 @@ TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
     // Painted here too, not read back from a stored JPEG.
     auto theme_here_job = facade.library_show().themes()->prepare_preview(theme, size);
     theme_here_job.store = {};
-    const QImage theme_here = seventhslide::app::finish_preview(theme_here_job);
-    const QImage tile_here = facade.freeformLibrary()->render_freeform_library_thumb(id, size);
+    const QImage theme_here = finish_preview(theme_here_job);
+    const QImage tile_here = finish_preview(facade.freeformLibrary()->prepare_library_thumb(id, size));
     REQUIRE_FALSE(theme_here.isNull());
     REQUIRE_FALSE(tile_here.isNull());
     for (int i = 0; i < k_workers; ++i) {

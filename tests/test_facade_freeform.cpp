@@ -20,6 +20,7 @@
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::app::finish_preview;
 
 TEST_CASE("SessionFacade playFreeform plays a library Freeform item", "[app]")
 {
@@ -580,7 +581,7 @@ TEST_CASE("Freeform editor: deck slide and cue changes reload the lists and obje
         return -1;
     };
     QSignalSpy doc(&edit, &seventhslide::app::SlideEditSession::documentChanged);
-    QSignalSpy sel(&edit, &seventhslide::app::SlideEditSession::selectionChanged);
+    QSignalSpy sel(edit.objects(), &seventhslide::app::SlideObjectsSession::selectionChanged);
     // Signals since the last call, as (document, selection).
     const auto signals_since = [&]() {
         const auto out = std::pair{static_cast<int>(doc.count()), static_cast<int>(sel.count())};
@@ -709,11 +710,8 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     REQUIRE(url.contains(QStringLiteral("id=")));
     REQUIRE(url.contains(QStringLiteral("v=")));
     REQUIRE_FALSE(url.contains(QStringLiteral("slide=")));
-    const auto rev = slides->preview_revision();
-    REQUIRE(rev > 0);
-
-    const QImage img = slides->render_preview(
-        QString::fromStdString(edit->freeform_editor().output_id()), 0, QSize(160, 90));
+    const QImage img = finish_preview(slides->prepare_preview(
+        QString::fromStdString(edit->freeform_editor().output_id()), 0, QSize(160, 90)));
     REQUIRE_FALSE(img.isNull());
     REQUIRE(img.width() == 160);
     REQUIRE(img.height() == 90);
@@ -721,15 +719,12 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     const auto object_id = objects->selection().value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(object_id.isEmpty());
     objects->clearSelection();
-    REQUIRE(slides->preview_revision() == rev);
     REQUIRE(thumb(0) == url);
     objects->selectObject(object_id);
-    REQUIRE(slides->preview_revision() == rev);
     REQUIRE(thumb(0) == url);
 
     REQUIRE(edit->setName(QStringLiteral("Thumbs renamed")).isEmpty());
     REQUIRE(thumb(0) == url);
-    REQUIRE(slides->preview_revision() == rev);
 
     REQUIRE(slides->insert().isEmpty());
     slides->select(1);
@@ -754,7 +749,6 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     const auto url0_moved = thumb(0);
     REQUIRE(url0_moved != url);
     REQUIRE(thumb(1) == url1);
-    REQUIRE(slides->preview_revision() > rev);
 
     REQUIRE(objects->setText(object_id, QStringLiteral("Changed"), false, false, false).isEmpty());
     const auto url2 = thumb(0);
@@ -764,7 +758,7 @@ TEST_CASE("SessionFacade Freeform editor thumbs render the draft slide", "[app][
     REQUIRE(thumb(-1).isEmpty());
     edit->cancel();
     REQUIRE(thumb(0).isEmpty());
-    REQUIRE(slides->render_preview(QStringLiteral("Main"), 0, QSize(64, 36)).isNull());
+    REQUIRE(finish_preview(slides->prepare_preview(QStringLiteral("Main"), 0, QSize(64, 36))).isNull());
 }
 
 namespace {
@@ -815,7 +809,7 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
         edited = freeform_tile_url(facade, QStringLiteral("Card"));
         CHECK(edited != themed);
 
-        REQUIRE_FALSE(facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(160, 90))
+        REQUIRE_FALSE(finish_preview(facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90)))
                           .isNull());
     }
 
@@ -845,12 +839,14 @@ TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[
     const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Aspect Card"));
     REQUIRE(id >= 0);
 
-    const QImage landscape = facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(512, 512));
+    const QImage landscape = finish_preview(
+        facade.freeformLibrary()->prepare_library_thumb(id, QSize(512, 512)));
     REQUIRE_FALSE(landscape.isNull());
     REQUIRE(landscape.width() == 512);
     REQUIRE(landscape.height() == 288);
 
-    const QImage tile = facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(160, 90));
+    const QImage tile = finish_preview(
+        facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90)));
     REQUIRE_FALSE(tile.isNull());
     REQUIRE(tile.width() == 160);
     REQUIRE(tile.height() == 90);
@@ -863,7 +859,8 @@ TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[
             == QStringLiteral("Main"));
     facade.refresh_library();
 
-    const QImage portrait = facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(512, 512));
+    const QImage portrait = finish_preview(
+        facade.freeformLibrary()->prepare_library_thumb(id, QSize(512, 512)));
     REQUIRE_FALSE(portrait.isNull());
     REQUIRE(portrait.width() == 288);
     REQUIRE(portrait.height() == 512);
@@ -897,7 +894,7 @@ TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
     // provider's thread in the app) and stored under the URL's stamp.
     const auto job = facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90));
     REQUIRE(job.lay_out);
-    CHECK_FALSE(seventhslide::app::finish_preview(job).isNull());
+    CHECK_FALSE(finish_preview(job).isNull());
     CHECK(fresh());
 }
 
@@ -931,7 +928,8 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
             facade.previews().fonts());
     };
     const auto centre = [&] {
-        const QImage tile = facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(160, 90));
+        const QImage tile = finish_preview(
+            facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90)));
         REQUIRE_FALSE(tile.isNull());
         return tile.pixelColor(tile.width() / 2, tile.height() / 2);
     };
@@ -1011,7 +1009,7 @@ TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has
             facade.previews().fonts());
     };
     const auto tile = [&] {
-        QImage drawn = facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(320, 180));
+        QImage drawn = finish_preview(facade.freeformLibrary()->prepare_library_thumb(id, QSize(320, 180)));
         REQUIRE_FALSE(drawn.isNull());
         return drawn;
     };
@@ -1548,10 +1546,8 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     QSignalSpy object_clips(objects, &SlideObjectsSession::clipboardChanged);
     QSignalSpy stage(objects, &SlideObjectsSession::canvasObjectsChanged);
     QSignalSpy docs(edit, &SlideEditSession::documentChanged);
-    QSignalSpy edit_picks(edit, &SlideEditSession::selectionChanged);
-    QSignalSpy clips(edit, &SlideEditSession::clipboardChanged);
     const auto clear = [&] {
-        for (auto* spy : {&object_docs, &picks, &object_clips, &stage, &docs, &edit_picks, &clips}) {
+        for (auto* spy : {&object_docs, &picks, &object_clips, &stage, &docs}) {
             spy->clear();
         }
     };
@@ -1559,7 +1555,6 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     // Copying changes only what Paste would bring.
     REQUIRE(objects->copySelected().isEmpty());
     CHECK(object_clips.size() == 1);
-    CHECK(clips.size() == 1);
     CHECK(object_docs.isEmpty());
     CHECK(docs.isEmpty());
     clear();
@@ -1569,7 +1564,6 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     CHECK(object_docs.size() == 1);
     CHECK(docs.size() == 1);
     CHECK(picks.size() == 1);
-    CHECK(edit_picks.size() == 1);
     CHECK(stage.size() == 1);
     CHECK(object_clips.isEmpty());
     CHECK(objects->canvasObjects().size() == 2);
@@ -1601,7 +1595,6 @@ TEST_CASE("The slide editor's canvas commands announce what they changed",
     clear();
     REQUIRE(edit->slides()->copy().isEmpty());
     CHECK(object_clips.size() == 1);
-    CHECK_FALSE(clips.isEmpty());
     CHECK(objects->canPaste());
     edit->cancel();
     CHECK_FALSE(objects->canPaste());

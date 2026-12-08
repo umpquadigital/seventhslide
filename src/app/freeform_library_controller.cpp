@@ -434,7 +434,7 @@ FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQue
         e.id = item.id;
         e.name = item.name;
         // The URL only. The image provider renders the thumb when the browser
-        // asks for it (see render_freeform_library_thumb).
+        // asks for it (see prepare_library_thumb).
         e.thumb_url = browser_thumb_url(show_.outputs(), themes, previews_.pictures_revision(),
                                         fonts, item.id, item.thumb_output_id, item.thumb_key)
                           .toStdString();
@@ -540,11 +540,6 @@ std::vector<nlohmann::json> FreeformLibraryController::folder_items_data(qint64 
 void FreeformLibraryController::remove_freeform_library_thumbs(std::int64_t freeform_id)
 {
     remove_freeform_thumbs(library_.media_root(), freeform_id);
-}
-
-QImage FreeformLibraryController::render_freeform_library_thumb(qint64 freeform_id, const QSize& size)
-{
-    return finish_preview(prepare_library_thumb(freeform_id, size));
 }
 
 PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, const QSize& size)

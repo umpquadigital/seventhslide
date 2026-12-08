@@ -159,7 +159,6 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
         const auto other0 = seventhslide::test::slide_thumb_url(*slides, 0);
         const auto other2 = seventhslide::test::slide_thumb_url(*slides, 2);
         const auto before = seventhslide::test::slide_thumb_url(*slides, 1);
-        const auto revision = edit.slides()->preview_revision();
         ModelSignals slide_signals(slides);
         ModelSignals field_signals(fields);
         QSignalSpy changed(&edit, &SlideEditSession::documentChanged);
@@ -169,7 +168,6 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
         REQUIRE(seventhslide::test::slide_thumb_url(*slides, 1) != before);
         REQUIRE(seventhslide::test::slide_thumb_url(*slides, 0) == other0);
         REQUIRE(seventhslide::test::slide_thumb_url(*slides, 2) == other2);
-        REQUIRE(edit.slides()->preview_revision() > revision);
         REQUIRE(changed.size() == 1);
         // One row, its key and thumb, and the row list itself untouched.
         REQUIRE(slide_signals.structure_untouched());
