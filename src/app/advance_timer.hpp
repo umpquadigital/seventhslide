@@ -9,7 +9,8 @@
 // set or what a stack shows came in by other than a step, and hears every
 // step it takes (``stepped``): the operator's StackController, and a
 // schedule playing the show (signage::Runner, through IStepTimer).
-// ShowEngine owns one per show.
+// ShowEngine owns one per show, and follows and presents each step that
+// moves what is live.
 //
 // Seam: Qt Core. Call on the GUI thread.
 

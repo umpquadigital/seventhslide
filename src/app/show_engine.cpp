@@ -15,6 +15,7 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/text_painter.hpp>
+#include <seventhslide/session/advance_clock.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -25,6 +26,7 @@
 #include <algorithm>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app {
 
@@ -56,6 +58,15 @@ ShowEngine::ShowEngine(IShowResources& resources,
     clock_tick_->setInterval(1000);
     connect(clock_tick_, &QTimer::timeout, this, [this]() { on_clock_tick(); });
     connect(playback_.get(), &PlaybackController::repaintRequested, this, &ShowEngine::present);
+    // A step that moves what is live is followed and presented here, whatever
+    // works the show (or nothing at all).
+    connect(advance_.get(), &AdvanceTimer::stepped, this,
+            [this](const std::vector<session::StackAdvance>& steps) {
+                if (std::ranges::any_of(steps, [](const auto& step) { return step.tick.did_advance; })) {
+                    follow_live();
+                    queue_present();
+                }
+            });
     mixer_->sync();
 }
 

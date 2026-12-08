@@ -9,7 +9,8 @@
 // Mixer (MixerController), and its stacks' auto-advance (AdvanceTimer). It
 // composes every output and presents the frames
 // to its output host: the present pass, queued once however many changes ask
-// for it, and the clock that recomposes the outputs showing a clock.
+// for it, and the clock that recomposes the outputs showing a clock. A step of
+// its auto-advance that moves what is live is followed and presented here.
 //
 // The engine needs no operator: a show can play with nothing to work it. The
 // operator works a show through its ShowConsole (show_console.hpp).
@@ -101,7 +102,9 @@ public:
     [[nodiscard]] const PlaybackController& playback() const noexcept { return *playback_; }
     [[nodiscard]] WebSources& web_sources() noexcept { return *web_sources_; }
     [[nodiscard]] LiveSources& live_sources() noexcept { return *live_sources_; }
-    /// When its advancing stacks step; whatever works the show drives it.
+    /// When its advancing stacks step. The engine follows and presents each
+    /// step that moves what is live; whatever works the show hears the steps
+    /// and tells it what came in otherwise.
     [[nodiscard]] AdvanceTimer& advance() noexcept { return *advance_; }
     [[nodiscard]] audio::Mixer& audio_mixer() noexcept;
 
