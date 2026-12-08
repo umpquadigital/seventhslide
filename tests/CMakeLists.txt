@@ -71,14 +71,16 @@ target_link_libraries(seventhslide_test_base
 target_compile_features(seventhslide_test_base PRIVATE cxx_std_20)
 
 # What a program with the app has: the bootstrap in the app's look, and the
-# sample library (sample_library.hpp).
-add_library(seventhslide_test_support STATIC qt_app_look.cpp sample_library.cpp)
-target_link_libraries(seventhslide_test_support
-    PUBLIC SeventhSlide::applib Catch2::Catch2 Qt6::Test
-    PRIVATE seventhslide_warnings)
-target_compile_features(seventhslide_test_support PRIVATE cxx_std_20)
-target_compile_definitions(seventhslide_test_support
-    PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
+# sample library (sample_library.hpp). Only where the app is built.
+if(SEVENTHSLIDE_BUILD_APP)
+    add_library(seventhslide_test_support STATIC qt_app_look.cpp sample_library.cpp)
+    target_link_libraries(seventhslide_test_support
+        PUBLIC SeventhSlide::applib Catch2::Catch2 Qt6::Test
+        PRIVATE seventhslide_warnings)
+    target_compile_features(seventhslide_test_support PRIVATE cxx_std_20)
+    target_compile_definitions(seventhslide_test_support
+        PRIVATE SEVENTHSLIDE_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/fixtures")
+endif()
 
 # A library's store that fails as a disk can (fault_store.hpp), for the
 # programs whose tests sync computers over the link.
@@ -92,9 +94,14 @@ target_compile_features(seventhslide_fault_store PRIVATE cxx_std_20)
 # (shutdown_watchdog.hpp), and the files after
 # SOURCES, linking the libraries after LIBS. APP: it has the app (applib, and
 # the sample library). QML: it loads the QML module as the app does, and has
-# the app. DEV: built only when asked for, and not a ctest test.
+# the app. DEV: built only when asked for, and not a ctest test. An APP or QML
+# program is made only where the app is built (SEVENTHSLIDE_BUILD_APP), so
+# what is said of one after it asks whether its target is there.
 function(seventhslide_add_tests name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "APP;QML;DEV" "" "LIBS;SOURCES")
+    if((ARG_APP OR ARG_QML) AND NOT SEVENTHSLIDE_BUILD_APP)
+        return()
+    endif()
     set(target seventhslide_tests_${name})
     add_executable(${target} test_main.cpp shutdown_watchdog.cpp ${ARG_SOURCES})
     if(ARG_APP OR ARG_QML)
@@ -512,7 +519,7 @@ seventhslide_add_tests(dev QML DEV LIBS SeventhSlide::devsupport Qt6::Svg SOURCE
         ui_shots.cpp
 )
 # The view's texture benchmark goes through QRhi, in Qt's GuiPrivate.
-if(TARGET Qt6::GuiPrivate)
+if(TARGET seventhslide_tests_dev AND TARGET Qt6::GuiPrivate)
     target_link_libraries(seventhslide_tests_dev PRIVATE Qt6::GuiPrivate)
 endif()
 
@@ -597,10 +604,10 @@ endif()
 
 # The web remote in a real browser (tests/remote_web, see its README): the app
 # and seventhslide_tests_remote_app, driven by Playwright. Skipped where Node or the
-# Playwright packages are not installed. It runs its own workers, so alone;
-# `ctest -LE browser` leaves it out.
+# Playwright packages are not installed, or the app is not built. It runs its
+# own workers, so alone; `ctest -LE browser` leaves it out.
 find_program(SEVENTHSLIDE_NODE node)
-if(SEVENTHSLIDE_NODE)
+if(SEVENTHSLIDE_NODE AND TARGET seventhslide_tests_remote_app)
     # The programs by their real paths: an .exe, a macOS bundle, a
     # multi-config generator's bin/<Config>/.
     set(_ss_web_programs SEVENTHSLIDE_TESTS_BINARY=$<TARGET_FILE:seventhslide_tests_remote_app>)
@@ -617,6 +624,8 @@ if(SEVENTHSLIDE_NODE)
         RUN_SERIAL TRUE
         TIMEOUT 900
         LABELS browser)
+endif()
+if(SEVENTHSLIDE_NODE)
     # ESLint over the bundled client and the browser tests; skipped where it
     # is not installed (the same npm ci).
     add_test(NAME remote_web_lint

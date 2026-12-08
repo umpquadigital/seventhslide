@@ -155,6 +155,12 @@ jobs:
       - name: Configure
         run: cmake --preset linux-ci
 
+      # The tests without the app (SEVENTHSLIDE_BUILD_APP off): the programs
+      # that need no app are still made, those that do are left out. Only
+      # configured, in a folder of its own, as no build here uses it.
+      - name: Configure without the app
+        run: cmake --preset linux-ci -B build-noapp -DSEVENTHSLIDE_BUILD_APP=OFF
+
       - name: Build
         run: cmake --build build --parallel
 
