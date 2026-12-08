@@ -1567,8 +1567,9 @@ Item {
                         prop: "count"
                     }
                 }
+                // Ties an element to the song's "Display copyright" toggle.
                 SidebarRow {
-                    visible: side.dialog.edit && side.dialog.edit.context === "song"
+                    visible: side.dialog.songContext
                     label: qsTr("Only when")
                     SidebarChoice {
                         objectName: "sideShowWhen"
