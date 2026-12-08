@@ -830,7 +830,10 @@ TEST_CASE("The program runs as a signage machine, and ends cleanly when the syst
     REQUIRE(quit.state() == QProcess::NotRunning);
     CHECK(quit.exitCode() == 0);
     CHECK_THAT(quit.readAllStandardOutput().toStdString(), ContainsSubstring("ended"));
-    CHECK(machine.state() == QProcess::NotRunning);
+    // The machine is gone by then, but this QProcess learns so only when it
+    // next looks, which may come after the quit command's last look: on
+    // Windows it can still say Running. Gone already, it finishes at once.
+    REQUIRE((machine.state() == QProcess::NotRunning || machine.waitForFinished(5000)));
     CHECK(machine.exitStatus() == QProcess::NormalExit);
     CHECK(machine.exitCode() == 0);
 #endif
