@@ -9,7 +9,6 @@
 #include <seventhslide/render/ndi_receive.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 
-#include <QElapsedTimer>
 #include <QMetaObject>
 #include <QTimer>
 
@@ -23,22 +22,25 @@
 namespace seventhslide::app {
 namespace {
 
-/// How often a receiver looks at its source: is it lost, has what it says
-/// changed.
+/// How often a receiver with no picture yet looks again at why it has none.
 constexpr int k_watch_ms = 500;
 
 /// What the app's receivers share. Pictures arrive on a receiving thread;
 /// each is announced on the GUI thread (at most one announcement waiting at a
 /// time) and kept there, so the last stays when the source stops sending, or
-/// when the input it came from is made again. A source that has sent
-/// pictures and sends none for k_live_lost_ms is lost until it sends again.
+/// when the input it came from is made again. A receiver that has had no
+/// picture for k_live_lost_ms, since it opened or since its last, is lost
+/// until one comes. Until the first picture, why there is none is read every
+/// k_watch_ms; from then on ``problem()`` is empty and nothing polls.
 class HeldReceiver : public LiveReceiver {
 public:
     HeldReceiver()
     {
-        connect(&watch_, &QTimer::timeout, this, [this] { watch(); });
+        connect(&watch_, &QTimer::timeout, this, [this] { recheck(); });
         watch_.start(k_watch_ms);
-        since_.start();
+        lose_.setSingleShot(true);
+        connect(&lose_, &QTimer::timeout, this, [this] { set_lost(true); });
+        lose_.start(k_live_lost_ms);
     }
 
     [[nodiscard]] QImage frame() const final { return held_; }
@@ -83,19 +85,12 @@ private:
             return;  // announced by an input since made again
         }
         held_ = std::move(next);
-        since_.start();
-        // No longer lost before the new picture is announced, so an output
-        // showing clear goes straight to that picture.
+        lose_.start(k_live_lost_ms);
+        watch_.stop();
+        // Not lost before the new picture is announced, so an output showing
+        // clear goes straight to that picture.
         set_lost(false);
         emit frameChanged();
-        recheck();
-    }
-
-    void watch()
-    {
-        if (since_.hasExpired(k_live_lost_ms)) {
-            set_lost(true);
-        }
         recheck();
     }
 
@@ -108,9 +103,10 @@ private:
     }
 
     QTimer watch_;
+    /// Runs out after k_live_lost_ms with no picture.
+    QTimer lose_;
     std::atomic<bool> posted_{false};
     QImage held_;
-    QElapsedTimer since_;
     bool lost_ = false;
     QString said_;
 };
