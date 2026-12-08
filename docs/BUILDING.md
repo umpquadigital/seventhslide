@@ -257,9 +257,11 @@ skipped. To leave the browser tests out of a run, use `ctest -LE browser`.
 ### Hidden tests
 
 Hidden tests run only when you name them, each from its own program:
-`bin/<program> "[.tag]"`. The header of each test file says what its tests
-need. `tools/hidden_tags.py`, which CI runs, checks that every hidden tag has
-a row in this table that lists its programs.
+`bin/<program> "[.tag]"`. The benchmarks (`[.bench]`, `[.startup]`) in
+`seventhslide_tests_dev` and `seventhslide_tests_ui` also run each night in
+CI (`benchmarks.yml`, see [CI](#ci)). The header of each test file says what
+its tests need. `tools/hidden_tags.py`, which CI runs, checks that every
+hidden tag has a row in this table that lists its programs.
 
 | Tag              | Program                                                           | Description                                 |
 | ---------------- | ----------------------------------------------------------------- | ------------------------------------------- |
@@ -353,7 +355,7 @@ for i in 1 2 3 4 5 6 7 8 9; do sudo ifconfig lo0 alias "127.0.1.$i" up; done
 
 ## CI
 
-There are four workflows in `.github/workflows`.
+There are five workflows in `.github/workflows`.
 
 `linux.yml`, `macos.yml` and `windows.yml` run on every pull request and on
 every push to `main` or of a tag. A push to another branch runs them only
@@ -379,6 +381,13 @@ own Qt.
 - `webengine` is the only Linux job with Qt WebEngine. It builds the app and
   `seventhslide_tests_app` with it, runs clang-tidy over the WebEngine code,
   and runs the `[webengine]` tests as described in [Hidden tests](#hidden-tests).
+
+`benchmarks.yml` runs each night and when you start it by hand. It builds
+`seventhslide_tests_dev` and `seventhslide_tests_ui` with the `linux-ci`
+preset, starting from `build-and-test`'s compile cache, and runs each
+`[.bench]` and `[.startup]` test once. The timings are only printed: the
+run fails when a benchmark crashes, hangs or fails a check.
+`seventhslide_bench_sync_memory` is not run.
 
 `macos.yml` runs on macOS 26 with Homebrew's packages. It runs some of the
 Python checks and builds with the `macos-ci` preset. This is the only build

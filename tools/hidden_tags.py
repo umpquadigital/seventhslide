@@ -2,7 +2,7 @@
 """Check that every hidden Catch2 tag has its row in docs/BUILDING.md's table.
 
 A hidden test (``[.bench]``, or ``[webengine][.]``) runs only when asked for,
-so nothing notices when it stops working. docs/BUILDING.md lists each hidden tag in
+or from a workflow that names it. docs/BUILDING.md lists each hidden tag in
 a table, with the programs it runs from and what it is; each tag must have a
 row there, naming exactly the programs whose files use it
 (tests/CMakeLists.txt), and each row a tag still used.
