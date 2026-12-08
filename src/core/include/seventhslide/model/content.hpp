@@ -178,10 +178,6 @@ struct ServiceItem {
         }
         ids.push_back(id);
     };
-    if (v.is_number_integer()) {
-        push(v.get<std::int64_t>());
-        return ids;
-    }
     if (!v.is_array()) {
         return ids;
     }

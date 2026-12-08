@@ -105,7 +105,7 @@ TEST_CASE("a background theme's fade has one reading", "[layout][bg]")
 
     for (const nlohmann::json& style :
          {nlohmann::json{{"bg_enable_fade", true}, {"bg_fade_duration", 700}},
-          nlohmann::json{{"bg_enable_fade", 1}, {"bg_fade_duration", 699.6}},
+          nlohmann::json{{"bg_enable_fade", true}, {"bg_fade_duration", 699.6}},
           nlohmann::json{{"bg_enable_fade", false}, {"bg_fade_duration", "slow"}}}) {
         INFO(style.dump());
         const auto fade = background_fade_from_style(style);

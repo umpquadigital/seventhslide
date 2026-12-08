@@ -311,20 +311,16 @@ TEST_CASE("StackTypeDefaults::for_type reaches every slot", "[model][stacks]")
                                           {"live", "h"}});
     REQUIRE(StackTypeDefaults::from_json(d.to_json()) == d);
 
-    // Saved before web pages and live sources had slots: they play where
-    // videos do.
-    auto older = d.to_json();
-    older.erase("web");
-    older.erase("live");
-    REQUIRE(StackTypeDefaults::from_json(older).for_type("web") == "e");
-    REQUIRE(StackTypeDefaults::from_json(older).for_type("live") == "e");
-
-    // Settings saved before audio was a type have no entry for it: audio
-    // plays on the main stack until a default is chosen.
-    const auto saved = StackTypeDefaults::from_json(
-        {{"song", "a"}, {"bible", "b"}, {"freeform", "c"}, {"image", "d"}, {"video", "e"}});
-    REQUIRE(saved.for_type("video") == "e");
-    REQUIRE(saved.for_type("audio") == seventhslide::model::k_default_stack_id);
+    // A type missing from the stored defaults plays on the main stack.
+    auto partial = d.to_json();
+    partial.erase("audio");
+    partial.erase("web");
+    partial.erase("live");
+    const auto read = StackTypeDefaults::from_json(partial);
+    REQUIRE(read.for_type("video") == "e");
+    for (const auto* type : {"audio", "web", "live"}) {
+        REQUIRE(read.for_type(type) == seventhslide::model::k_default_stack_id);
+    }
 }
 
 TEST_CASE("a rejected stack reorder leaves the list untouched", "[model][stacks]")

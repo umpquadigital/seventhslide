@@ -140,15 +140,6 @@ StackTypeDefaults StackTypeDefaults::from_json(const nlohmann::json& j)
     for (std::size_t i = 0; i < d.ids_.size(); ++i) {
         d.ids_[i] = str_or(j, k_stack_type_keys[i].data(), k_default_stack_id);
     }
-    // Web pages came after the others: until a stack is chosen for them they
-    // play where videos do.
-    if (!j.contains("web")) {
-        d.ids_[slot_of("web")] = d.ids_[slot_of("video")];
-    }
-    // Live sources too.
-    if (!j.contains("live")) {
-        d.ids_[slot_of("live")] = d.ids_[slot_of("video")];
-    }
     return d;
 }
 

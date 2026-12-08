@@ -282,8 +282,9 @@ TEST_CASE("service item also_play helpers round-trip ids", "[model][content]")
     REQUIRE(service_item_also_play(item).empty());
     REQUIRE_FALSE(item.data.contains("also_play"));
 
+    // Only a list names companions.
     item.data["also_play"] = 7;
-    REQUIRE(service_item_also_play(item) == std::vector<std::int64_t>{7});
+    REQUIRE(service_item_also_play(item).empty());
 }
 
 TEST_CASE("ContentKind is the one content vocabulary", "[model][content]")

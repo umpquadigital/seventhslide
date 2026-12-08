@@ -8,9 +8,9 @@
 //
 // Two integer readers exist on purpose:
 //   ``int_or``       rounds (a geometry value of 47.6 means 48)
-//   ``style_int``    truncates, because that is what the painters and the
-//                    layout engine have always done with a theme's behaviour
-//                    keys, and their output is pixel-compared.
+//   ``style_int``    truncates: the painters and the layout engine read a
+//                    theme's behaviour keys that way, and their output is
+//                    pixel-compared.
 // Both give the fallback for a number no ``int`` holds, as ``num_or`` does
 // for one that is not finite (a value built in memory may be NaN).
 //
@@ -21,7 +21,6 @@
 #include <nlohmann/json.hpp>
 
 #include <cmath>
-#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -96,24 +95,8 @@ template <class Json>
     return util::int_from(v->get<double>()).value_or(fallback);
 }
 
-/// A boolean, or an integer read as C truth (a theme may store 0 / 1).
+/// A boolean; anything else is the fallback.
 [[nodiscard]] inline bool bool_or(const nlohmann::json& j, const char* key, bool fallback)
-{
-    const auto* v = find(j, key);
-    if (v == nullptr) {
-        return fallback;
-    }
-    if (v->is_boolean()) {
-        return v->get<bool>();
-    }
-    if (v->is_number_integer()) {
-        return v->get<std::int64_t>() != 0;
-    }
-    return fallback;
-}
-
-/// Booleans only: the style readers take no integer.
-[[nodiscard]] inline bool style_bool(const nlohmann::json& j, const char* key, bool fallback)
 {
     const auto* v = find(j, key);
     return v != nullptr && v->is_boolean() ? v->get<bool>() : fallback;

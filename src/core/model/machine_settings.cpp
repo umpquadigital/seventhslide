@@ -52,11 +52,11 @@ MachineSettings MachineSettings::from_json(const nlohmann::json& j)
         return s;
     }
     // The constants name string literals, so ``data()`` is NUL-terminated.
-    s.remote_enabled = json::style_bool(j, k_setting_remote_enabled.data(), false);
+    s.remote_enabled = json::bool_or(j, k_setting_remote_enabled.data(), false);
     s.remote_pin = util::trim(json::str_or(j, k_setting_remote_pin.data()));
     s.remote_port = normalize_remote_port(
         json::int_or(j, k_setting_remote_port.data(), k_default_remote_port));
-    s.sync_pause_live = json::style_bool(j, k_setting_sync_pause_live.data(), true);
+    s.sync_pause_live = json::bool_or(j, k_setting_sync_pause_live.data(), true);
     s.ndi_transport =
         ndi_transport_from_key(util::trim(json::str_or(j, k_setting_ndi_transport.data())));
     s.take_fade_ms = normalize_take_fade_ms(

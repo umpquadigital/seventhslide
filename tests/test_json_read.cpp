@@ -23,7 +23,6 @@ using seventhslide::json::object_or_empty;
 using seventhslide::json::str_or;
 using seventhslide::json::strings_in;
 using seventhslide::json::strings_or_empty;
-using seventhslide::json::style_bool;
 using seventhslide::json::style_int;
 
 TEST_CASE("readers fall back for missing keys, wrong types and non-objects", "[json][read]")
@@ -133,16 +132,16 @@ TEST_CASE("int_from says when a number does not fit the type", "[json][read]")
     CHECK_FALSE(int_from<std::int64_t>(-1e19));
 }
 
-TEST_CASE("bool_or takes 0 / 1 but style_bool does not", "[json][read]")
+TEST_CASE("bool_or reads booleans only", "[json][read]")
 {
-    // Themes written by hand (and by the old build) store some switches as
-    // integers; the painters' own keys are always real booleans.
-    const auto obj = nlohmann::json::parse(R"({"one":1,"zero":0})");
+    const auto obj = nlohmann::json::parse(R"({"yes":true,"no":false,"one":1,"zero":0,"s":"true"})");
 
-    REQUIRE(bool_or(obj, "one", false));
-    REQUIRE_FALSE(bool_or(obj, "zero", true));
-    REQUIRE(style_bool(obj, "one", false) == false);
-    REQUIRE(style_bool(obj, "zero", true) == true);
+    REQUIRE(bool_or(obj, "yes", false));
+    REQUIRE_FALSE(bool_or(obj, "no", true));
+    REQUIRE_FALSE(bool_or(obj, "one", false));
+    REQUIRE(bool_or(obj, "zero", true));
+    REQUIRE(bool_or(obj, "s", true));
+    REQUIRE(bool_or(obj, "missing", true));
 }
 
 TEST_CASE("object_or_empty and array_or_empty keep the shape", "[json][read]")
