@@ -34,6 +34,7 @@
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/library.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/output_window_host.hpp>

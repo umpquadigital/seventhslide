@@ -9,6 +9,7 @@
 #include "seventhslide/canvas/object_editor.hpp"
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/layout/chord_mark.hpp"
 
 #include <nlohmann/json.hpp>
 

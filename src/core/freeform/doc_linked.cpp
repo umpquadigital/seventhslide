@@ -2,6 +2,8 @@
 
 #include "seventhslide/freeform/doc_edit.hpp"
 
+#include "seventhslide/layout/chord_mark.hpp"
+#include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/rich_text.hpp"
 
 #include <algorithm>

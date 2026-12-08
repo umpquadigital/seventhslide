@@ -32,6 +32,7 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/library.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>

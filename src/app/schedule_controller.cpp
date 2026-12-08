@@ -13,6 +13,7 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/signage/needs.hpp>

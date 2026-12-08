@@ -5,13 +5,14 @@
 
 #include "seventhslide/canvas/object.hpp"
 #include "seventhslide/geom/canvas.hpp"
-#include "seventhslide/layout/chords.hpp"
+#include "seventhslide/layout/chord_style.hpp"
 #include "seventhslide/model/transition.hpp"
-#include "seventhslide/parse/bible.hpp"
+#include "seventhslide/parse/verse_ref.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <map>
 #include <optional>
 #include <string>

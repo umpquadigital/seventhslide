@@ -5,6 +5,7 @@
 
 #include "seventhslide/canvas/edit_result.hpp"
 #include "seventhslide/freeform/document.hpp"
+#include "seventhslide/layout/chord_mark.hpp"
 
 #include <optional>
 #include <string>

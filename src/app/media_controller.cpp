@@ -20,6 +20,7 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/platform/paths.hpp>
 #include <seventhslide/util/atomic_file.hpp>
