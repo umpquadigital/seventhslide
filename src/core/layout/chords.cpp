@@ -32,13 +32,6 @@ namespace {
 
 }  // namespace
 
-ChordStyle clamped(ChordStyle style) noexcept
-{
-    style.size_pct = std::clamp(style.size_pct, k_min_chord_size_pct, k_max_chord_size_pct);
-    style.gap_pct = std::clamp(style.gap_pct, 0, k_max_chord_gap_pct);
-    return style;
-}
-
 FontStyle chord_font(const FontStyle& lyric, const ChordStyle& style)
 {
     FontStyle font = lyric;

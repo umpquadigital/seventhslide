@@ -3,6 +3,8 @@
 // Chord-aware layout: chord lines processed into structured cells.
 // Seam: plain C++20 (no Qt).
 
+#include "seventhslide/layout/chord_mark.hpp"
+#include "seventhslide/layout/chord_style.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
 #include "seventhslide/model/rich_text.hpp"
@@ -17,28 +19,6 @@
 #include <vector>
 
 namespace seventhslide::layout {
-
-inline constexpr int k_default_chord_size_pct = 75;
-inline constexpr int k_min_chord_size_pct = 25;
-inline constexpr int k_max_chord_size_pct = 200;
-inline constexpr int k_default_chord_gap_pct = 15;
-inline constexpr int k_max_chord_gap_pct = 100;
-inline constexpr std::string_view k_default_chord_color = "#ffd400";
-
-/// How a lyrics box draws chords: a theme's Lyrics element sets it. Sizes are
-/// percents of the lyric size, so they hold at any canvas size.
-struct ChordStyle {
-    /// Chord glyph size.
-    int size_pct = k_default_chord_size_pct;
-    /// Room from the chords' baseline to the top of the capitals under them.
-    int gap_pct = k_default_chord_gap_pct;
-    std::string color{k_default_chord_color};
-
-    [[nodiscard]] bool operator==(const ChordStyle&) const noexcept = default;
-};
-
-/// ``style`` with its percents in range.
-[[nodiscard]] ChordStyle clamped(ChordStyle style) noexcept;
 
 /// The font chords are drawn in over lyrics in ``lyric``: bold, ``size_pct`` of it.
 [[nodiscard]] FontStyle chord_font(const FontStyle& lyric, const ChordStyle& style);
@@ -204,24 +184,6 @@ struct ChordRows {
 /// ends trimmed exactly as there, so stripping the chords from the result
 /// gives that lyric. Each chord stays before the character it was before.
 [[nodiscard]] std::string lyric_with_chords(std::string_view raw_line);
-
-/// A chord marker taken out of markup: the chord, and the UTF-8 byte offset
-/// in the markup's plain text (tags read, line breaks not counted) of the
-/// character it was before. An offset at the end is a chord after the text.
-struct ChordMark {
-    std::size_t at = 0;
-    std::string chord;
-
-    [[nodiscard]] bool operator==(const ChordMark&) const noexcept = default;
-};
-
-/// Markup with its chord markers taken out, and the markers.
-struct ChordMarks {
-    std::string markup;
-    std::vector<ChordMark> marks;
-
-    [[nodiscard]] bool operator==(const ChordMarks&) const noexcept = default;
-};
 
 /// ``markup``'s chord markers taken out. Markup with none comes back as it
 /// was; markup with some is rewritten (``format_markup_lines``) without them.
