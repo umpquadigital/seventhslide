@@ -31,6 +31,7 @@ namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
 namespace CanvasOrderQml = seventhslide::app::CanvasOrderQml;
 
 using namespace seventhslide::test::facade;
+using seventhslide::app::finish_preview;
 
 namespace {
 
@@ -250,8 +251,8 @@ TEST_CASE("Selecting in either editor signals only the selection", "[app][editor
         REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
         const auto id = objects->selectedIds().front();
         QSignalSpy document(edit, &seventhslide::app::SlideEditSession::documentChanged);
-        QSignalSpy selection(edit, &seventhslide::app::SlideEditSession::selectionChanged);
-        QSignalSpy clipboard(edit, &seventhslide::app::SlideEditSession::clipboardChanged);
+        QSignalSpy selection(objects, &seventhslide::app::SlideObjectsSession::selectionChanged);
+        QSignalSpy clipboard(objects, &seventhslide::app::SlideObjectsSession::clipboardChanged);
         objects->clearSelection();
         objects->selectObject(id);
         objects->selectAll();
@@ -554,9 +555,9 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
 
     const QString id = QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?c=bg&r=0");
     const QSize size(160, 90);
-    const QImage first = facade.library_show().themes()->render_preview(id, size);
+    const QImage first = finish_preview(facade.library_show().themes()->prepare_preview(id, size));
     REQUIRE_FALSE(first.isNull());
-    const QImage second = facade.library_show().themes()->render_preview(id, size);
+    const QImage second = finish_preview(facade.library_show().themes()->prepare_preview(id, size));
     REQUIRE(second.size() == first.size());
     REQUIRE(second == first);
 
@@ -576,8 +577,8 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
                 .toString()
             == QStringLiteral("#ff00aa"));
 
-    const QImage after = facade.library_show().themes()->render_preview(
-        QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?c=bg&r=1"), size);
+    const QImage after = finish_preview(facade.library_show().themes()->prepare_preview(
+        QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?c=bg&r=1"), size));
     REQUIRE_FALSE(after.isNull());
     REQUIRE(after.size() == first.size());
     REQUIRE(after != first);
@@ -599,7 +600,8 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
 
     const QString thumb = themes->themeThumbUrl(QStringLiteral("Main"), QStringLiteral("bg"), tid);
     CHECK(thumb == prefix + QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?r=") + rev + show);
-    CHECK_FALSE(themes->render_preview(thumb.mid(prefix.size()), QSize(160, 90)).isNull());
+    CHECK_FALSE(finish_preview(themes->prepare_preview(thumb.mid(prefix.size()), QSize(160, 90)))
+                    .isNull());
     CHECK(themes->themeThumbUrl(QStringLiteral("Main Hall/2"), QStringLiteral("bg"), tid)
               .startsWith(prefix + QStringLiteral("theme/Main%20Hall%2F2/bg/")));
     CHECK(themes->themeThumbUrl({}, QStringLiteral("bg"), tid).isEmpty());
@@ -613,7 +615,9 @@ TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[ap
 
     CHECK(themes->gridUrl(24) == prefix + QStringLiteral("grid?cell=24"));
     CHECK(themes->gridUrl(1) == prefix + QStringLiteral("grid?cell=4"));
-    CHECK_FALSE(themes->render_preview(themes->gridUrl(24).mid(prefix.size()), QSize(96, 54)).isNull());
+    CHECK_FALSE(
+        finish_preview(themes->prepare_preview(themes->gridUrl(24).mid(prefix.size()), QSize(96, 54)))
+            .isNull());
 }
 
 // The song editor's Changes cards: each theme change as the outputs will
@@ -681,7 +685,8 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     const auto corner = [&](int i) {
         const QString url = looks.at(i).toMap().value(QStringLiteral("url")).toString();
         REQUIRE(url.startsWith(prefix + QStringLiteral("look/Main/song?")));
-        const QImage img = themes->render_preview(url.mid(prefix.size()), QSize(160, 90));
+        const QImage img = finish_preview(
+            themes->prepare_preview(url.mid(prefix.size()), QSize(160, 90)));
         REQUIRE(img.size() == QSize(160, 90));
         return QColor(img.pixel(1, 1));
     };
@@ -696,7 +701,8 @@ TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app
     // With no background anywhere, the output's default fill, opaque: the
     // same picture painted now and loaded from the disk cache's JPEG.
     const QImage unfilled =
-        themes->render_preview(QStringLiteral("look/Main/song?theme=&bg=&r=1"), QSize(160, 90));
+        finish_preview(
+            themes->prepare_preview(QStringLiteral("look/Main/song?theme=&bg=&r=1"), QSize(160, 90)));
     REQUIRE(unfilled.size() == QSize(160, 90));
     CHECK(unfilled.pixelColor(1, 1) == QColor(Qt::black));
 
@@ -741,17 +747,17 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     const auto text_id = text_created.value(QStringLiteral("id")).toString();
 
     const QSize size(160, 90);
-    const QImage thumb = facade.library_show().themes()->render_preview(
-        QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?c=song&r=0"), size);
+    const QImage thumb = finish_preview(facade.library_show().themes()->prepare_preview(
+        QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?c=song&r=0"), size));
     REQUIRE_FALSE(thumb.isNull());
     REQUIRE(thumb.size() == size);
     // A song theme shows its own contexts only: naming none, or another
     // kind's, shows the song design.
-    CHECK(facade.library_show().themes()->render_preview(
-              QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?r=0"), size)
+    CHECK(finish_preview(facade.library_show().themes()->prepare_preview(
+              QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?r=0"), size))
           == thumb);
-    CHECK(facade.library_show().themes()->render_preview(
-              QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?c=bible&r=0"), size)
+    CHECK(finish_preview(facade.library_show().themes()->prepare_preview(
+              QStringLiteral("theme/Main/song/") + text_id + QStringLiteral("?c=bible&r=0"), size))
           == thumb);
 
     QImage grid(size, QImage::Format_ARGB32_Premultiplied);
@@ -771,7 +777,8 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
                                    QStringLiteral("song"),
                                    QStringLiteral("song"),
                                    seventhslide::app::to_json(QVariant(draft_style)));
-    const QImage draft = facade.library_show().themes()->render_draft_preview(size);
+    const QImage draft = finish_preview(
+        facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), size));
     REQUIRE_FALSE(draft.isNull());
     // Designer stage paints the checkerboard in QML at display size.
     REQUIRE(qAlpha(draft.pixel(0, 0)) == 0);
@@ -784,7 +791,8 @@ TEST_CASE("SessionFacade text theme preview ignores partner background", "[app]"
     REQUIRE(frame.text->box.font_size == 48);
     REQUIRE(draft_body_words(*facade.library_show().themes()).contains(QStringLiteral("heavens")));
     const auto& box = frame.text->box;
-    const QImage stage = facade.library_show().themes()->render_draft_preview(QSize(960, 540));
+    const QImage stage = finish_preview(
+        facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
     CHECK(pixels_in(stage, QSize(frame.canvas_width, frame.canvas_height), box.x, box.y,
                     box.width, box.height, [](QRgb px) { return qAlpha(px) > 100; })
           > 0);
@@ -850,8 +858,8 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
                 .isEmpty());
 
     const QSize size(192, 108);
-    const QImage thumb = facade.library_show().themes()->render_preview(
-        QStringLiteral("theme/Main/bg/") + bg_id + QStringLiteral("?c=bg&r=0"), size);
+    const QImage thumb = finish_preview(facade.library_show().themes()->prepare_preview(
+        QStringLiteral("theme/Main/bg/") + bg_id + QStringLiteral("?c=bg&r=0"), size));
     REQUIRE_FALSE(thumb.isNull());
     REQUIRE(thumb.size() == size);
 
@@ -869,7 +877,8 @@ TEST_CASE("SessionFacade theme preview grid uses a fixed cell size", "[app]")
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     const QSize size(160, 90);
-    const QImage grid = facade.library_show().themes()->render_preview(QStringLiteral("grid?cell=24"), size);
+    const QImage grid = finish_preview(
+        facade.library_show().themes()->prepare_preview(QStringLiteral("grid?cell=24"), size));
     REQUIRE_FALSE(grid.isNull());
     REQUIRE(grid.size() == size);
 
@@ -940,7 +949,8 @@ TEST_CASE("The designer's draft paints the lyrics at their place among the shape
         const auto& frame = facade.library_show().themes()->draft_frame();
         REQUIRE(frame.text.has_value());
         const auto& box = frame.text->box;
-        const QImage img = facade.library_show().themes()->render_draft_preview(QSize(960, 540));
+        const QImage img = finish_preview(
+            facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
         const QSize canvas(frame.canvas_width, frame.canvas_height);
         return std::pair{pixels_in(img, canvas, box.x, box.y, box.width, box.height, is_light),
                          pixels_in(img, canvas, box.x, box.y, box.width, box.height, is_red)};
@@ -984,7 +994,8 @@ TEST_CASE("The designer's draft paints a media area's stand-in at its place amon
                                               QStringLiteral("image"), style);
         const auto& frame = facade.library_show().themes()->draft_frame();
         REQUIRE(frame.media_stand_in.has_value());
-        const QImage img = facade.library_show().themes()->render_draft_preview(QSize(960, 540));
+        const QImage img = finish_preview(
+            facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
         const QSize canvas(frame.canvas_width, frame.canvas_height);
         struct Spot {
             int red_inside;
@@ -1168,7 +1179,8 @@ TEST_CASE("SessionFacade round-trips a theme's element design", "[app][elements]
     REQUIRE(facade.library_show().themes()->draft_frame().text.has_value());
     // The inserted box paints in the preview, tokens filled from the fixture
     // song - the same objects the audience frame would carry.
-    const QImage img = facade.library_show().themes()->render_draft_preview(QSize(960, 540));
+    const QImage img = finish_preview(
+        facade.library_show().themes()->prepare_preview(QStringLiteral("draft"), QSize(960, 540)));
     REQUIRE(img.width() == 960);
     int ink = 0;
     for (int y = 460; y < 520 && y < img.height(); ++y) {
@@ -1474,7 +1486,7 @@ TEST_CASE("Theme designer selection signals only while a theme is open", "[app][
     auto* te = facade.slideEdit();
     auto* objects = te->objects();
     QSignalSpy doc(te, &seventhslide::app::SlideEditSession::documentChanged);
-    QSignalSpy sel(te, &seventhslide::app::SlideEditSession::selectionChanged);
+    QSignalSpy sel(objects, &seventhslide::app::SlideObjectsSession::selectionChanged);
     const auto signals_since = [&]() {
         const auto out = std::pair{static_cast<int>(doc.count()), static_cast<int>(sel.count())};
         doc.clear();

@@ -36,7 +36,6 @@ struct Glyph {
     std::string_view body;
 };
 
-[[nodiscard]] std::span<const Glyph> all() noexcept;
 /// Glyph ``name``, or null.
 [[nodiscard]] const Glyph* find(std::string_view name) noexcept;
 /// The SVG document for glyph ``name`` in ``ink`` (a colour as SVG reads it;
@@ -50,6 +49,10 @@ struct Glyph {
 /// symbols paint in ``currentColor``, and stroke glyphs take their width
 /// from the page (``stroke-width`` on the using element), so CSS styles them.
 [[nodiscard]] QString sprite();
+
+// ---- For tests ----------------------------------------------------
+/// Every glyph in the table.
+[[nodiscard]] std::span<const Glyph> all() noexcept;
 
 }  // namespace glyphs
 

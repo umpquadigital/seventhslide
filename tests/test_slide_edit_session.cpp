@@ -173,7 +173,7 @@ TEST_CASE("SessionFacade exposes the slide editor as session.slideEdit, split fo
     REQUIRE(edit != nullptr);
     REQUIRE(edit == facade.slideEdit());
     REQUIRE(edit->parent() == &facade);
-    require_properties_notify(edit, {"documentChanged", "selectionChanged", "clipboardChanged"});
+    require_properties_notify(edit, {"documentChanged"});
     // canvasObjectsChanged follows each documentChanged, once the list is rebuilt.
     require_properties_notify(edit->objects(), {"documentChanged", "selectionChanged",
                                                 "clipboardChanged", "canvasObjectsChanged"});

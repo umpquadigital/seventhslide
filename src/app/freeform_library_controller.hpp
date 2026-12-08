@@ -77,11 +77,10 @@ public:
     /// ``item_data`` for each item directly in folder ``folder_id``, in order.
     [[nodiscard]] std::vector<nlohmann::json> folder_items_data(qint64 folder_id) const;
 
-    /// First-slide library thumb for ``image://freeformthumb/<freeformId>``.
-    [[nodiscard]] QImage render_freeform_library_thumb(qint64 freeform_id, const QSize& size);
-    /// ``render_freeform_library_thumb``, prepared here and painted (and the
-    /// thumbnail stored) by whoever finishes it (see preview_job.hpp). GUI
-    /// thread; elsewhere it only reads what is on disk.
+    /// First-slide library thumb for ``image://freeformthumb/<freeformId>``,
+    /// prepared here and painted (and the thumbnail stored) by whoever
+    /// finishes it (see preview_job.hpp). GUI thread; elsewhere it only
+    /// reads what is on disk.
     [[nodiscard]] PreviewJob prepare_library_thumb(qint64 freeform_id, const QSize& size);
 
     /// ``rebuild_browser``.

@@ -314,15 +314,11 @@ public:
     [[nodiscard]] int count() const;
     [[nodiscard]] QVariantMap background() const;
     [[nodiscard]] QString notes() const;
-    /// Bumped whenever a thumbnail or the preview may show something else.
-    /// For tests: a view's thumbs carry their own revision in their URLs.
-    [[nodiscard]] int preview_revision() const noexcept { return preview_revision_; }
 
-    /// Editor-draft thumbnail (not the live session). Empty if nothing is
-    /// open. ``output`` is an output id picking the deck (empty = the one
+    /// An editor-draft thumbnail (not the live session), prepared here and
+    /// painted by whoever finishes it (see preview_job.hpp); empty if nothing
+    /// is open. ``output`` is an output id picking the deck (empty = the one
     /// being edited); ``slide_id`` selects by stable id when set.
-    [[nodiscard]] QImage render_preview(const QString& output, int slide_index, const QSize& size,
-                                        const QString& slide_id = {}) const;
     [[nodiscard]] PreviewJob prepare_preview(const QString& output, int slide_index,
                                              const QSize& size, const QString& slide_id = {}) const;
 
@@ -332,10 +328,9 @@ signals:
 private:
     friend class SlideEditSession;
     friend class SlideAnimationsSession;
-    /// Rebuild the rows. True when a thumbnail changed.
-    bool reload();
-    bool refresh_current_slide();
-    void invalidate_preview();
+    /// Rebuild the rows.
+    void reload();
+    void refresh_current_slide();
     /// The document changed: every preview is laid out again.
     void mark_preview_dirty();
     /// All outputs laid out, on the window's thread: the animation preview.
@@ -359,7 +354,6 @@ private:
     /// changes, and each output's build of it.
     mutable std::shared_ptr<const freeform::Document> preview_document_;
     mutable std::map<std::string, std::shared_ptr<SharedPreviewBuild>> preview_builds_;
-    int preview_revision_ = 0;
 };
 
 /// Line control, the cues and cue-linked text.
@@ -730,8 +724,6 @@ public:
 
 signals:
     void documentChanged();
-    void selectionChanged();
-    void clipboardChanged();
     void errorOccurred(const QString& message);
 
 private:

@@ -237,18 +237,16 @@ public:
     [[nodiscard]] int draftRevision() const noexcept { return draft_revision_; }
     [[nodiscard]] bool draftLifted() const noexcept { return draft_lifted_; }
     [[nodiscard]] int liftRevision() const noexcept { return lift_revision_; }
-    /// The frame the designer stage paints (``render_draft_preview``): the
-    /// design with its sample body and stand-ins, as last pushed. GUI thread;
+    /// The frame the designer stage paints (``prepare_preview`` of ``draft``):
+    /// the design with its sample body and stand-ins, as last pushed. GUI thread;
     /// the next ``update_draft_preview`` replaces it.
     [[nodiscard]] const scene::SceneFrame& draft_frame() const noexcept { return draft_frame_; }
 
-    /// Thumbnail for ``image://themepreview/draft?...`` (GUI thread): the
-    /// designer stage's whole design, each element at its own place in the
-    /// stack. The stage paints the transparency grid under it, and only
-    /// chrome over it.
-    [[nodiscard]] QImage render_draft_preview(const QSize& size) const;
-    /// Gallery / draft router for ``image://themepreview/<id>``. ``id`` is
-    /// ``draft?...``, ``grid?...``,
+    /// Gallery / draft router for ``image://themepreview/<id>``, prepared here
+    /// and painted by whoever finishes it (see preview_job.hpp). GUI thread.
+    /// ``id`` is ``draft?...`` (the designer stage's whole design, each
+    /// element at its own place in the stack; the stage paints the
+    /// transparency grid under it, and only chrome over it), ``grid?...``,
     /// ``theme/<output>/<kind>/<themeId>?r=<rev>[&c=<ctx>]`` (``ctx`` one of the
     /// kind's contexts; the kind's first by default), or
     /// ``look/<output>/<kind>?theme=<id>&bg=<id>&r=<rev>[&c=<ctx>]``: text
@@ -259,9 +257,6 @@ public:
     /// LRU-cached; ``draft`` / ``grid`` are never cached. ``draft?layer=``
     /// ``under``, ``lifted`` or ``over`` is one layer of a lifted draft. Text-theme thumbs
     /// isolate typography on a checkerboard; a look has none.
-    [[nodiscard]] QImage render_preview(const QString& id, const QSize& size) const;
-    /// ``render_preview``, prepared here and painted by whoever finishes it
-    /// (see preview_job.hpp). GUI thread.
     [[nodiscard]] PreviewJob prepare_preview(const QString& id, const QSize& size) const;
 
     /// Whether library file ``path`` ("<folder>/<name>") is not here but on its
@@ -302,8 +297,8 @@ signals:
     void outputsEdited();
 
 private:
-    /// ``render_draft_preview``, prepared (see preview_job.hpp); with
-    /// ``layer`` (under, lifted, over), that layer of a lifted draft.
+    /// ``prepare_preview`` of ``draft``; with ``layer`` (under, lifted,
+    /// over), that layer of a lifted draft.
     [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size,
                                                    const QString& layer = {}) const;
     [[nodiscard]] const model::OutputConfig* find_output(const QString& name) const;
