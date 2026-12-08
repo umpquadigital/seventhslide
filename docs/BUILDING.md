@@ -173,7 +173,8 @@ tested by CI with MSYS2 (see [CI](#ci)).
 - `linux`, `macos`, `windows-msvc` and `windows-mingw`: Debug builds in
   `build`. Each has a configure, a build and a test preset.
 - `linux-ci`, `macos-ci` and `windows-ci`: Release builds with warnings
-  treated as errors, as CI builds them. Each has a test preset, which runs
+  treated as errors, as CI builds them; `linux-ci` also builds the developer
+  CLIs (`SEVENTHSLIDE_BUILD_TOOLS`). Each has a test preset, which runs
   four tests at a time (three on macOS) and gives each five minutes; the
   workflows run `ctest --preset <name>` and pass nothing else. `linux-ci`
   and `windows-ci` also have build presets. For `macos-ci`, build with
