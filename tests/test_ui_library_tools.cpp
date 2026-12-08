@@ -42,6 +42,8 @@
 
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/content.hpp>
+#include <seventhslide/model/library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
