@@ -105,21 +105,6 @@ nlohmann::json SongThemeMap::to_json() const
     return {{"active", active_}, {"arrangements", std::move(arrs)}};
 }
 
-OutputThemeMap SongThemeMap::stored_chip(std::string_view chip_id) const
-{
-    const auto canonical = canonical_theme_chip_id(chip_id);
-    if (canonical.empty()) {
-        return {};
-    }
-    // ``active_`` names an arrangement whenever there is one (from_json).
-    const auto arr = std::ranges::find(arrangements_, active_, &SongArrangement::id);
-    if (arr == arrangements_.end()) {
-        return {};
-    }
-    const auto it = arr->chips.find(canonical);
-    return it != arr->chips.end() ? it->second : OutputThemeMap{};
-}
-
 std::vector<ThemeRun> SongThemeMap::runs(std::string_view verse_order) const
 {
     // ``active_`` names an arrangement whenever there is one (from_json).

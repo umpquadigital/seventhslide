@@ -164,21 +164,6 @@ TEMPLATE_TEST_CASE("copy and paste land on top, keep groups together, and undo a
     CHECK(t.ed.selected_ids().empty());
 }
 
-TEMPLATE_TEST_CASE("duplicate offsets the copies", "[canvas_editor]", ThemeEditor,
-                   FreeformEditor)
-{
-    TestType t;
-    REQUIRE(t.add());
-    const auto id = t.ids().front();
-    t.ed.select(id);
-    REQUIRE(t.ed.duplicate_selected());
-    const auto after = t.ids();
-    REQUIRE(after.size() == 2);
-    CHECK(t.ed.selected_ids() == std::vector<std::string>{after[1]});
-    CHECK(t.object(after[1]).x == Approx(t.object(id).x + 24));
-    CHECK(t.object(after[1]).y == Approx(t.object(id).y + 24));
-}
-
 TEMPLATE_TEST_CASE("flip is one undo step, alignment included", "[canvas_editor]",
                    ThemeEditor, FreeformEditor)
 {

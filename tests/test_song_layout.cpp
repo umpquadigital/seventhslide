@@ -63,7 +63,7 @@ TEST_CASE("SlideGrouper matches the golden packing fixture", "[layout][grouper]"
                 line.at("verse").get<int>());
         }
         g.flush_buffer();
-        require_groups_match(case_j.at("groups"), g.groups());
+        require_groups_match(case_j.at("groups"), g.take_groups());
     }
 }
 
@@ -77,7 +77,7 @@ TEST_CASE("Active lines that do not fit wait for the next slide", "[layout][grou
     g.add_line(3, 10, 10, 0);
     g.flush_buffer();
 
-    const auto& groups = g.groups();
+    const auto groups = g.take_groups();
     REQUIRE(groups.size() == 3);
     CHECK(groups[0].indices == std::vector<int>{0});
     CHECK(groups[0].active_count == 1);
@@ -92,12 +92,13 @@ TEST_CASE("Active lines that do not fit wait for the next slide", "[layout][grou
     bigger.add_line(1, 30, 60, 0);
     bigger.add_line(2, 30, 60, 0);
     bigger.flush_buffer();
-    REQUIRE(bigger.groups().size() == 3);
-    CHECK(bigger.groups()[0].indices == std::vector<int>{0, 1});
-    CHECK(bigger.groups()[0].active_count == 1);
-    CHECK(bigger.groups()[1].indices == std::vector<int>{1, 2});
-    CHECK(bigger.groups()[1].active_count == 1);
-    CHECK(bigger.groups()[2].indices == std::vector<int>{2});
+    const auto bigger_groups = bigger.take_groups();
+    REQUIRE(bigger_groups.size() == 3);
+    CHECK(bigger_groups[0].indices == std::vector<int>{0, 1});
+    CHECK(bigger_groups[0].active_count == 1);
+    CHECK(bigger_groups[1].indices == std::vector<int>{1, 2});
+    CHECK(bigger_groups[1].active_count == 1);
+    CHECK(bigger_groups[2].indices == std::vector<int>{2});
 }
 
 TEST_CASE("build_line_to_slide uses last group containing line", "[layout][grouper]")

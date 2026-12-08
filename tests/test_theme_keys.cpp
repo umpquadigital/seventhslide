@@ -8,6 +8,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <nlohmann/json.hpp>
+
+#include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/theme_keys.hpp>
 
 #include <algorithm>
@@ -68,7 +71,6 @@ const std::vector<Table>& binary_searched_tables()
         {"k_bible_theme_keys", k_bible_theme_keys},
         {"k_media_theme_keys", k_media_theme_keys},
         {"k_bg_theme_keys", k_bg_theme_keys},
-        {"k_output_structural_keys", k_output_structural_keys},
     };
     return tables;
 }
@@ -85,6 +87,20 @@ std::set<std::string_view> text_theme_keys()
         keys.insert(k);
     }
     return keys;
+}
+
+/// Every key an output stores of its own (its settings and theme libraries).
+std::set<std::string_view> output_keys()
+{
+    static const std::vector<std::string> keys = [] {
+        const nlohmann::json stored = OutputConfig{}.to_persist_dict();
+        std::vector<std::string> out;
+        for (const auto& item : stored.items()) {
+            out.push_back(item.key());
+        }
+        return out;
+    }();
+    return {keys.begin(), keys.end()};
 }
 
 } // namespace
@@ -116,8 +132,6 @@ TEST_CASE("theme key tables hold no duplicates", "[model][theme_keys]")
         {"k_bible_theme_keys", k_bible_theme_keys},
         {"k_media_theme_keys", k_media_theme_keys},
         {"k_bg_theme_keys", k_bg_theme_keys},
-        {"k_output_structural_keys", k_output_structural_keys},
-        {"k_output_intrinsic_keys", k_output_intrinsic_keys},
         {"k_default_theme_priority", k_default_theme_priority},
     };
     for (const Table& t : tables) {
@@ -126,15 +140,16 @@ TEST_CASE("theme key tables hold no duplicates", "[model][theme_keys]")
     }
 }
 
-TEST_CASE("text, background and intrinsic keys stay disjoint", "[model][theme_keys]")
+TEST_CASE("text, background and output keys stay disjoint", "[model][theme_keys]")
 {
     const std::set<std::string_view> text = text_theme_keys();
     const std::set<std::string_view> bg = as_set(k_bg_theme_keys);
-    const std::set<std::string_view> intrinsic =
-        as_set(k_output_intrinsic_keys);
-    REQUIRE(overlap(text, bg).empty());
-    REQUIRE(overlap(text, intrinsic).empty());
-    REQUIRE(overlap(bg, intrinsic).empty());
+    const std::set<std::string_view> output = output_keys();
+    REQUIRE_FALSE(output.empty());
+    INFO("text and output: " << join(overlap(text, output)));
+    REQUIRE(overlap(text, output).empty());
+    INFO("background and output: " << join(overlap(bg, output)));
+    REQUIRE(overlap(bg, output).empty());
 }
 
 TEST_CASE("text and bg theme keys never overlap", "[model][theme_keys]")
@@ -147,16 +162,6 @@ TEST_CASE("text and bg theme keys never overlap", "[model][theme_keys]")
     const std::vector<std::string_view> both = overlap(text, bg);
     INFO("claimed by both text and bg themes: " << join(both));
     REQUIRE(both.empty());
-}
-
-TEST_CASE("theme keys and structural keys are disjoint", "[model][theme_keys]")
-{
-    const std::set<std::string_view> structural =
-        as_set(k_output_structural_keys);
-    const std::set<std::string_view> text = text_theme_keys();
-    const std::set<std::string_view> bg = as_set(k_bg_theme_keys);
-    REQUIRE(overlap(text, structural).empty());
-    REQUIRE(overlap(bg, structural).empty());
 }
 
 TEST_CASE("key_in answers for real members and non-members", "[model][theme_keys]")

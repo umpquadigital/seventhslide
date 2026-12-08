@@ -246,8 +246,6 @@ public:
     /// wrapper here.
     [[nodiscard]] bool next_slide_on(const Slot& slot);
     [[nodiscard]] bool jump_to_line_on(const Slot& slot, int line_index);
-    /// ``line_index`` at build step ``step``, shown as built.
-    [[nodiscard]] bool jump_to_step_on(const Slot& slot, int line_index, int step);
     /// Auto-advance: next on the stack that last received a service item.
     [[nodiscard]] bool next_service_slide();
     /// Stack ``stack_id``'s Program plays video or audio that has played to

@@ -171,8 +171,6 @@ public:
         group_pushed_ = false;
     }
 
-    [[nodiscard]] bool in_gesture() const noexcept { return grouping_; }
-
 private:
     using Step = std::variant<Doc, Part>;
 

@@ -399,18 +399,6 @@ std::vector<Element> visible_elements(const std::vector<Element>& all,
     return out;
 }
 
-bool has_clock(const ElementSet& set)
-{
-    for (const auto ctx : k_element_contexts) {
-        for (const auto& el : set.at(ctx)) {
-            if (el.object.type == freeform::ObjectType::Clock && !el.object.id.empty()) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 Element make_element(freeform::ObjectType type,
                      ElementBinding binding,
                      std::string id,

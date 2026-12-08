@@ -6,13 +6,13 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using seventhslide::model::StackDef;
 using seventhslide::model::StackTypeDefaults;
 using seventhslide::model::add_stack;
 using seventhslide::model::k_default_stack_id;
-using seventhslide::model::make_default_stack;
 using seventhslide::model::normalize_stacks;
 using seventhslide::model::normalize_type_defaults;
 using seventhslide::model::output_enables_stack;
@@ -20,14 +20,10 @@ using seventhslide::model::output_enables_type;
 using seventhslide::model::remove_stack;
 using seventhslide::model::reorder_stacks;
 using seventhslide::model::resolve_stack_id;
-using seventhslide::model::is_known_stack_icon;
 using seventhslide::model::k_default_stack_icon;
 using seventhslide::model::k_stack_icons;
-using seventhslide::model::new_stack_id;
-using seventhslide::model::normalize_stack_icon;
 using seventhslide::model::rename_stack;
 using seventhslide::model::set_stack_icon;
-using seventhslide::model::unique_stack_name;
 using seventhslide::model::fallback_stack_id;
 using seventhslide::model::release_type_default;
 
@@ -123,43 +119,56 @@ TEST_CASE("StackDef json round-trip", "[model][stacks]")
 // --- naming, icons, and ids ------------------------------------------------
 //
 // normalize_stacks and resolve_stack_id are covered above. These are the
-// helpers the settings UI calls directly when the operator adds or edits a
-// stack.
+// calls the settings UI makes when the operator adds or edits a stack.
 
-TEST_CASE("is_known_stack_icon accepts exactly the built-in set", "[model][stacks]")
+namespace {
+
+/// The name a stack added to ``stacks`` as ``name`` gets.
+std::string added_name(std::vector<StackDef> stacks, std::string_view name)
+{
+    const auto r = add_stack(stacks, name);
+    REQUIRE(r.ok);
+    return stacks.back().name;
+}
+
+/// The icon the Main stack has once set to ``icon``.
+std::string set_icon(std::string_view icon)
+{
+    auto stacks = normalize_stacks({});
+    REQUIRE(set_stack_icon(stacks, std::string(k_default_stack_id), icon).ok);
+    return stacks[0].icon;
+}
+
+}  // namespace
+
+TEST_CASE("a stack's icon is one of the built-in set, or the default", "[model][stacks]")
 {
     for (const auto icon : k_stack_icons) {
         INFO("icon " << icon);
-        REQUIRE(is_known_stack_icon(icon));
+        REQUIRE(set_icon(icon) == std::string(icon));
+        std::vector<StackDef> stacks;
+        REQUIRE(add_stack(stacks, "Lobby", icon).ok);
+        REQUIRE(stacks[0].icon == std::string(icon));
     }
-    REQUIRE(is_known_stack_icon(k_default_stack_icon));
-
-    REQUIRE_FALSE(is_known_stack_icon(""));
-    REQUIRE_FALSE(is_known_stack_icon("not-an-icon"));
-    // Ids are stable and case-sensitive; a mis-cased value is not a match.
-    REQUIRE_FALSE(is_known_stack_icon("Display"));
-    REQUIRE_FALSE(is_known_stack_icon("slides"));
-}
-
-TEST_CASE("normalize_stack_icon falls back to the default", "[model][stacks]")
-{
     // A stack rendered with an unknown icon id would draw nothing at all in the
-    // tab strip, so anything unrecognised has to become the default here.
-    for (const auto icon : k_stack_icons) {
-        REQUIRE(normalize_stack_icon(icon) == std::string(icon));
+    // tab strip, so anything unrecognised becomes the default. Ids are stable
+    // and case-sensitive; a mis-cased value is not a match.
+    for (const auto* icon : {"", "not-an-icon", "garbage", "Display", "slides"}) {
+        INFO("icon " << icon);
+        REQUIRE(set_icon(icon) == std::string(k_default_stack_icon));
+        std::vector<StackDef> stacks;
+        REQUIRE(add_stack(stacks, "Lobby", icon).ok);
+        REQUIRE(stacks[0].icon == std::string(k_default_stack_icon));
     }
-    REQUIRE(normalize_stack_icon("") == std::string(k_default_stack_icon));
-    REQUIRE(normalize_stack_icon("garbage") == std::string(k_default_stack_icon));
-    REQUIRE(normalize_stack_icon("Display") == std::string(k_default_stack_icon));
-    REQUIRE(normalize_stack_icon("slides") == std::string(k_default_stack_icon));
-    CHECK(normalize_stack_icon("image") == "image");
+    REQUIRE(StackDef::from_json({{"icon", "Display"}}).icon == std::string(k_default_stack_icon));
 }
 
-TEST_CASE("new_stack_id yields distinct 16-hex-digit ids", "[model][stacks]")
+TEST_CASE("an added stack gets a distinct 16-hex-digit id", "[model][stacks]")
 {
     std::set<std::string> seen;
     for (int i = 0; i < 200; ++i) {
-        const std::string id = new_stack_id();
+        std::vector<StackDef> stacks;
+        const std::string id = add_stack(stacks).id;
         INFO("id " << id);
         REQUIRE(id.size() == 16);
         REQUIRE(std::all_of(id.begin(), id.end(), [](char c) {
@@ -170,65 +179,56 @@ TEST_CASE("new_stack_id yields distinct 16-hex-digit ids", "[model][stacks]")
     }
 }
 
-TEST_CASE("unique_stack_name de-duplicates case-insensitively", "[model][stacks]")
+TEST_CASE("a stack's name is de-duplicated case-insensitively", "[model][stacks]")
 {
-    std::vector<StackDef> stacks;
-    stacks.push_back(make_default_stack());  // "Main"
+    auto stacks = normalize_stacks({});  // "Main"
 
     // A free name is kept as typed.
-    REQUIRE(unique_stack_name("Lyrics", stacks, std::nullopt) == "Lyrics");
+    REQUIRE(added_name(stacks, "Lyrics") == "Lyrics");
 
     // A taken name gains a numeric suffix, and the comparison ignores case -
     // "main" and "Main" would be indistinguishable to the operator.
-    REQUIRE(unique_stack_name("Main", stacks, std::nullopt) == "Main 2");
-    REQUIRE(unique_stack_name("main", stacks, std::nullopt) == "main 2");
-    REQUIRE(unique_stack_name("MAIN", stacks, std::nullopt) == "MAIN 2");
+    REQUIRE(added_name(stacks, "Main") == "Main 2");
+    REQUIRE(added_name(stacks, "main") == "main 2");
+    REQUIRE(added_name(stacks, "MAIN") == "MAIN 2");
 
     // The suffix keeps counting past an existing "Main 2".
-    StackDef second;
-    second.id = "s2";
-    second.name = "Main 2";
-    stacks.push_back(second);
-    REQUIRE(unique_stack_name("Main", stacks, std::nullopt) == "Main 3");
+    REQUIRE(add_stack(stacks, "Main 2").ok);
+    REQUIRE(added_name(stacks, "Main") == "Main 3");
 }
 
-TEST_CASE("unique_stack_name trims, caps, and never returns empty", "[model][stacks]")
+TEST_CASE("a stack's name is trimmed, capped, and never empty", "[model][stacks]")
 {
-    const std::vector<StackDef> stacks{make_default_stack()};
+    const auto stacks = normalize_stacks({});
 
-    REQUIRE(unique_stack_name("  Padded  ", stacks, std::nullopt) == "Padded");
+    REQUIRE(added_name(stacks, "  Padded  ") == "Padded");
 
     // A blank name would render as an unclickable tab.
-    REQUIRE(unique_stack_name("", stacks, std::nullopt) == "Stack");
-    REQUIRE(unique_stack_name("   ", stacks, std::nullopt) == "Stack");
-    REQUIRE(unique_stack_name("\t\n ", stacks, std::nullopt) == "Stack");
+    REQUIRE(added_name(stacks, "") == "Stack");
+    REQUIRE(added_name(stacks, "   ") == "Stack");
+    REQUIRE(added_name(stacks, "\t\n ") == "Stack");
 
     // Long names are capped so the tab strip cannot be blown out.
-    const std::string long_name(80, 'x');
-    const std::string capped = unique_stack_name(long_name, stacks, std::nullopt);
-    REQUIRE(capped.size() == 40);
+    REQUIRE(added_name(stacks, std::string(80, 'x')).size() == 40);
 
     // Trailing whitespace exposed by the cap is trimmed too.
-    const std::string spacey = std::string(39, 'y') + "    tail";
-    const std::string capped_spacey = unique_stack_name(spacey, stacks, std::nullopt);
-    REQUIRE(capped_spacey == std::string(39, 'y'));
+    REQUIRE(added_name(stacks, std::string(39, 'y') + "    tail") == std::string(39, 'y'));
 }
 
-TEST_CASE("unique_stack_name excludes the stack being renamed", "[model][stacks]")
+TEST_CASE("a stack renamed to its own name keeps it", "[model][stacks]")
 {
     // Without the exclusion, re-saving a stack's own name would bump it to
     // "Main 2" every time the operator opened and closed the rename field.
-    std::vector<StackDef> stacks;
-    stacks.push_back(make_default_stack());
+    auto stacks = normalize_stacks({});
 
-    REQUIRE(unique_stack_name("Main", stacks, std::size_t{0}) == "Main");
-    REQUIRE(unique_stack_name("Main", stacks, std::nullopt) == "Main 2");
+    REQUIRE(rename_stack(stacks, std::string(k_default_stack_id), "Main").ok);
+    REQUIRE(stacks[0].name == "Main");
+    REQUIRE(added_name(stacks, "Main") == "Main 2");
 }
 
 TEST_CASE("rename_stack renames in place and rejects unknown ids", "[model][stacks]")
 {
-    std::vector<StackDef> stacks;
-    stacks.push_back(make_default_stack());
+    auto stacks = normalize_stacks({});
     StackDef second;
     second.id = "s2";
     second.name = "Lower Third";
@@ -259,8 +259,7 @@ TEST_CASE("rename_stack renames in place and rejects unknown ids", "[model][stac
 
 TEST_CASE("set_stack_icon normalizes and rejects unknown ids", "[model][stacks]")
 {
-    std::vector<StackDef> stacks;
-    stacks.push_back(make_default_stack());
+    auto stacks = normalize_stacks({});
 
     const auto ok = set_stack_icon(stacks, std::string(k_default_stack_id), "video");
     REQUIRE(ok.ok);

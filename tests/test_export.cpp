@@ -15,7 +15,7 @@
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
-#include <seventhslide/parse/song_xml.hpp>
+#include <seventhslide/parse/song_import.hpp>
 #include <seventhslide/session/still_frames.hpp>
 #include <seventhslide/util/file_name.hpp>
 #include <seventhslide/util/zip_writer.hpp>
@@ -482,12 +482,14 @@ TEST_CASE("Export songs as OpenLyrics files that import as the same songs", "[ex
     REQUIRE(fs::exists(tmp.path / "Is It. Well.xml"));
     REQUIRE(fs::exists(tmp.path / "Is It. Well 2.xml"));
 
-    const auto back = seventhslide::parse::parse_song_file(tmp.path / "Is It. Well.xml");
-    REQUIRE(back.size() == 1);
-    CHECK(back[0].title == song.title);
-    CHECK(back[0].copyright == song.copyright);
-    CHECK(back[0].verse_order == song.verse_order);
-    CHECK(seventhslide::parse::labelled_verses(back[0].lyrics)
+    const auto file = seventhslide::parse::read_song_file(tmp.path / "Is It. Well.xml");
+    REQUIRE(file.error.empty());
+    REQUIRE(file.songs.size() == 1);
+    const auto& back = file.songs[0].song;
+    CHECK(back.title == song.title);
+    CHECK(back.copyright == song.copyright);
+    CHECK(back.verse_order == song.verse_order);
+    CHECK(seventhslide::parse::labelled_verses(back.lyrics)
           == seventhslide::parse::labelled_verses(song.lyrics));
 }
 

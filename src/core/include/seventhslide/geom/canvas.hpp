@@ -95,18 +95,6 @@ public:
         return CanvasMapping(sx, sy, 0.0, 0.0, std::sqrt(sx * sy));
     }
 
-    /// Uniform scale that shows the whole layout, centred (letterboxed).
-    [[nodiscard]] static CanvasMapping fit(CanvasSize from, CanvasSize to) noexcept
-    {
-        return uniform(from, to, false);
-    }
-
-    /// Uniform scale that covers the whole canvas, centred (cropped).
-    [[nodiscard]] static CanvasMapping fill(CanvasSize from, CanvasSize to) noexcept
-    {
-        return uniform(from, to, true);
-    }
-
     [[nodiscard]] constexpr bool is_identity() const noexcept
     {
         return sx_ == 1.0 && sy_ == 1.0 && ox_ == 0.0 && oy_ == 0.0 && type_ == 1.0;
@@ -149,19 +137,6 @@ private:
         const CanvasSize f = from.valid() ? from : k_reference_canvas;
         const CanvasSize t = to.valid() ? to : f;
         return {static_cast<double>(t.width) / f.width, static_cast<double>(t.height) / f.height};
-    }
-
-    [[nodiscard]] static CanvasMapping uniform(CanvasSize from, CanvasSize to, bool cover) noexcept
-    {
-        const CanvasSize f = from.valid() ? from : k_reference_canvas;
-        const CanvasSize t = to.valid() ? to : f;
-        const auto [sx, sy] = factors(f, t);
-        const double s = cover ? std::max(sx, sy) : std::min(sx, sy);
-        // The axis the scale came from fills exactly: its offset is 0, not the
-        // rounding residue a fused multiply-add leaves.
-        const double ox = s == sx ? 0.0 : (t.width - f.width * s) * 0.5;
-        const double oy = s == sy ? 0.0 : (t.height - f.height * s) * 0.5;
-        return CanvasMapping(s, s, ox, oy, s);
     }
 
     double sx_ = 1.0;

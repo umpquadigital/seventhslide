@@ -7,11 +7,13 @@
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/devsupport/flat_style.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
 #include <QElapsedTimer>
 #include <QSignalSpy>
 
+#include <algorithm>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -830,8 +832,14 @@ TEST_CASE("SessionFacade bg theme preview paints no clock", "[app]")
         }
     }
     REQUIRE(stored != nullptr);
-    REQUIRE(seventhslide::theme::has_clock(
-        seventhslide::theme::ElementSet::from_json(seventhslide::theme::element_model(stored->style))));
+    const auto elements =
+        seventhslide::theme::ElementSet::from_json(seventhslide::theme::element_model(stored->style));
+    const auto places_clock = std::ranges::any_of(seventhslide::theme::k_element_contexts, [&](auto ctx) {
+        return std::ranges::any_of(elements.at(ctx), [](const auto& el) {
+            return el.object.type == seventhslide::canvas::ObjectType::Clock;
+        });
+    });
+    REQUIRE(places_clock);
     REQUIRE(facade.library_show().themes()->setDefault(
                 QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("theme"), text_id)
                 .isEmpty());

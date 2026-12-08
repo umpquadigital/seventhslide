@@ -346,14 +346,6 @@ void from_json(const nlohmann::json& j, Element& v);
                                                     const ElementConditions& cond = {});
 
 
-/**
- * True when any context of ``set`` holds a clock element.
- *
- * The clock is the one element whose pixels change on their own, so the app arms
- * a per-second repaint only when a theme actually places one somewhere.
- */
-[[nodiscard]] bool has_clock(const ElementSet& set);
-
 /// True when the style carries a non-empty element model.
 [[nodiscard]] bool has_elements(const nlohmann::json& style) noexcept;
 

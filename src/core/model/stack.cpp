@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <utility>
 #include <unordered_set>
 
@@ -27,21 +28,16 @@ std::string trim_name(std::string_view raw)
     return name;
 }
 
-} // namespace
-
-bool is_known_stack_icon(std::string_view icon) noexcept
-{
-    return std::ranges::find(k_stack_icons, icon) != std::end(k_stack_icons);
-}
-
-std::string normalize_stack_icon(std::string_view icon)
-{
-    return std::string(is_known_stack_icon(icon) ? icon : k_default_stack_icon);
-}
-
 std::string new_stack_id()
 {
     return util::random_hex_id(1);
+}
+
+/// ``icon`` when it is one of ``k_stack_icons``, otherwise the default.
+std::string normalize_stack_icon(std::string_view icon)
+{
+    const bool known = std::ranges::find(k_stack_icons, icon) != std::end(k_stack_icons);
+    return std::string(known ? icon : k_default_stack_icon);
 }
 
 StackDef make_default_stack()
@@ -52,6 +48,24 @@ StackDef make_default_stack()
     s.icon = std::string(k_default_stack_icon);
     return s;
 }
+
+/// ``name`` trimmed and capped at 40 ("Stack" when that leaves nothing), or,
+/// when another stack has it (ignoring case), that name + " 2", " 3", ....
+/// The stack at ``exclude_index`` (one being renamed) keeps its own name.
+std::string unique_stack_name(std::string_view name,
+                              const std::vector<StackDef>& stacks,
+                              std::optional<std::size_t> exclude_index = std::nullopt)
+{
+    std::string candidate = trim_name(name);
+    if (candidate.empty()) {
+        candidate = "Stack";
+    }
+    const std::string base = candidate;
+    return util::unique_name(std::move(candidate), base,
+                             util::taken_names(stacks, &StackDef::name, exclude_index));
+}
+
+} // namespace
 
 nlohmann::json StackDef::to_json() const
 {
@@ -161,19 +175,6 @@ const StackDef* find_stack(const std::vector<StackDef>& stacks, std::string_view
 StackDef* find_stack(std::vector<StackDef>& stacks, std::string_view id) noexcept
 {
     return util::find_by(stacks, id, &StackDef::id);
-}
-
-std::string unique_stack_name(std::string_view name,
-                              const std::vector<StackDef>& stacks,
-                              std::optional<std::size_t> exclude_index)
-{
-    std::string candidate = trim_name(name);
-    if (candidate.empty()) {
-        candidate = "Stack";
-    }
-    const std::string base = candidate;
-    return util::unique_name(std::move(candidate), base,
-                             util::taken_names(stacks, &StackDef::name, exclude_index));
 }
 
 std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks)

@@ -86,20 +86,6 @@ TEST_CASE("CanvasMapping::stretch keeps edges on another aspect and sizes type t
     REQUIRE(m.font_size(48) == 26);
 }
 
-TEST_CASE("CanvasMapping::fit and fill centre a uniform scale", "[geom][canvas]")
-{
-    const CanvasSize portrait{1080, 1920};
-    const auto fit = CanvasMapping::fit(k_reference_canvas, portrait);
-    REQUIRE(fit.width(1920) == Approx(1080));
-    REQUIRE(fit.y(0) == Approx((1920 - 1080 * 0.5625) / 2));
-    REQUIRE(fit.x(0) == Approx(0));
-
-    const auto fill = CanvasMapping::fill(k_reference_canvas, portrait);
-    REQUIRE(fill.height(1080) == Approx(1920));
-    REQUIRE(fill.x(0) < 0);
-    REQUIRE(fill.y(0) == Approx(0));
-}
-
 TEST_CASE("canvas sizes fall back to the reference canvas", "[geom][canvas]")
 {
     REQUIRE(seventhslide::geom::canvas_or_reference(0, 720) == k_reference_canvas);

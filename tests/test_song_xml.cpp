@@ -2,19 +2,23 @@
 
 #include "fixture_files.hpp"
 
+#include "../src/core/parse/song_readers.hpp"
+
 #include <seventhslide/parse/song_xml.hpp>
+#include <seventhslide/util/text_encoding.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 using seventhslide::model::Song;
 using seventhslide::parse::SongXmlError;
-using seventhslide::parse::parse_song_file;
-using seventhslide::parse::parse_song_xml;
 
 namespace {
 
@@ -24,6 +28,25 @@ std::filesystem::path fixtures_dir()
 }
 
 using seventhslide::test::load_json;
+
+/// The songs the OpenLyrics reader finds in ``xml``.
+std::vector<Song> songs_in_xml(std::string_view xml, std::string_view fallback_title = "Untitled")
+{
+    std::vector<Song> out;
+    for (auto& imported : seventhslide::parse::read_openlyrics(xml, fallback_title)) {
+        out.push_back(std::move(imported.song));
+    }
+    return out;
+}
+
+/// ``songs_in_xml`` of the file at ``path``, named by its stem.
+std::vector<Song> songs_in_file(const std::filesystem::path& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    REQUIRE(in);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return songs_in_xml(seventhslide::util::decode_text(bytes), path.stem().string());
+}
 
 nlohmann::json song_to_cmp(const Song& s)
 {
@@ -48,7 +71,7 @@ void require_matches_golden(const std::string& stem)
     REQUIRE(std::filesystem::exists(xml));
     REQUIRE(std::filesystem::exists(golden));
 
-    const auto songs = parse_song_file(xml);
+    const auto songs = songs_in_file(xml);
     const auto expected = load_json(golden);
     REQUIRE(expected.is_array());
     REQUIRE(songs.size() == expected.size());
@@ -59,36 +82,36 @@ void require_matches_golden(const std::string& stem)
 
 } // namespace
 
-TEST_CASE("parse_song_file OpenLyrics basic matches golden", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader: OpenLyrics basic matches golden", "[parse][song_xml]")
 {
     require_matches_golden("openlyrics_basic");
 }
 
-TEST_CASE("parse_song_file OpenSong-shaped matches golden", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader: OpenSong-shaped matches golden", "[parse][song_xml]")
 {
     require_matches_golden("opensong_shaped");
 }
 
-TEST_CASE("parse_song_file multi-song container matches golden", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader: multi-song container matches golden", "[parse][song_xml]")
 {
     require_matches_golden("openlyrics_multi");
 }
 
-TEST_CASE("parse_song_file flat lines matches golden", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader: flat lines matches golden", "[parse][song_xml]")
 {
     require_matches_golden("openlyrics_flat_lines");
 }
 
-TEST_CASE("parse_song_file non-song fallback matches golden", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader: non-song fallback matches golden", "[parse][song_xml]")
 {
     require_matches_golden("fallback_lines_only");
 }
 
-TEST_CASE("parse_song_file chords and markup (local-name strip)", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader: chords and markup (local-name strip)", "[parse][song_xml]")
 {
     const auto xml = fixtures_dir() / "openlyrics_chords_markup.xml";
     REQUIRE(std::filesystem::exists(xml));
-    const auto songs = parse_song_file(xml);
+    const auto songs = songs_in_file(xml);
     REQUIRE(songs.size() == 1);
     REQUIRE(songs[0].title == "Chorded Song");
     const std::string expect =
@@ -104,7 +127,7 @@ TEST_CASE("parse_song_file chords and markup (local-name strip)", "[parse][song_
     REQUIRE(songs[0].lyrics == expect);
 }
 
-TEST_CASE("parse_song_xml merges OpenLyrics verse parts", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader merges OpenLyrics verse parts", "[parse][song_xml]")
 {
     constexpr std::string_view xml = R"(<?xml version="1.0"?>
 <song>
@@ -116,7 +139,7 @@ TEST_CASE("parse_song_xml merges OpenLyrics verse parts", "[parse][song_xml]")
   </lyrics>
 </song>
 )";
-    const auto songs = parse_song_xml(xml);
+    const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
     REQUIRE(songs[0].title == "Parts");
     REQUIRE(songs[0].lyrics.find("---[Verse:1]---") != std::string::npos);
@@ -125,7 +148,7 @@ TEST_CASE("parse_song_xml merges OpenLyrics verse parts", "[parse][song_xml]")
     REQUIRE(songs[0].lyrics.find("---[Chorus:1]---") != std::string::npos);
 }
 
-TEST_CASE("parse_song_xml keeps OpenLyrics author types", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader keeps OpenLyrics author types", "[parse][song_xml]")
 {
     constexpr std::string_view xml = R"(<?xml version="1.0"?>
 <song>
@@ -143,7 +166,7 @@ TEST_CASE("parse_song_xml keeps OpenLyrics author types", "[parse][song_xml]")
   <lyrics><verse name="v1"><lines>L</lines></verse></lyrics>
 </song>
 )";
-    const auto songs = parse_song_xml(xml);
+    const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
     const auto& authors = songs[0].authors;
     // Ada is credited twice in the file - one author, both roles.
@@ -162,26 +185,20 @@ TEST_CASE("parse_song_xml keeps OpenLyrics author types", "[parse][song_xml]")
     REQUIRE(authors[4].roles.empty());
 }
 
-TEST_CASE("parse_song_file rejects DOCTYPE", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader: rejects DOCTYPE", "[parse][song_xml]")
 {
     const auto xml = fixtures_dir() / "doctype_rejected.xml";
     REQUIRE(std::filesystem::exists(xml));
-    REQUIRE_THROWS_AS(parse_song_file(xml), SongXmlError);
+    REQUIRE_THROWS_AS(songs_in_file(xml), SongXmlError);
     try {
-        (void)parse_song_file(xml);
+        (void)songs_in_file(xml);
         FAIL("expected throw");
     } catch (const SongXmlError& e) {
         REQUIRE(std::string(e.what()).find("DOCTYPE") != std::string::npos);
     }
 }
 
-TEST_CASE("parse_song_file missing file throws", "[parse][song_xml]")
-{
-    REQUIRE_THROWS_AS(
-        parse_song_file(fixtures_dir() / "no_such_file.xml"), SongXmlError);
-}
-
-TEST_CASE("parse_song_xml turns chord elements into inline markers", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader turns chord elements into inline markers", "[parse][song_xml]")
 {
     constexpr std::string_view xml = R"(<?xml version="1.0"?>
 <song xmlns="http://openlyrics.info/namespace/2009/song">
@@ -190,7 +207,7 @@ TEST_CASE("parse_song_xml turns chord elements into inline markers", "[parse][so
     <verse name="v1"><lines><chord name="G"/>Amazing <CHORD name="C">gr</CHORD>ace<br/><x:chord xmlns:x="urn:x" name="D7"/>how <b><chord name="Em"/>sweet</b></lines></verse>
   </lyrics>
 </song>)";
-    const auto songs = seventhslide::parse::parse_song_xml(xml, "fallback");
+    const auto songs = songs_in_xml(xml, "fallback");
     REQUIRE(songs.size() == 1);
     const auto& lyrics = songs[0].lyrics;
     CHECK(lyrics.find("[G]Amazing [C]grace") != std::string::npos);
@@ -199,7 +216,7 @@ TEST_CASE("parse_song_xml turns chord elements into inline markers", "[parse][so
     CHECK(lyrics.find("CHORD") == std::string::npos);
 }
 
-TEST_CASE("write_song_xml round trips a song through parse_song_xml", "[parse][song_xml]")
+TEST_CASE("write_song_xml round trips a song through the OpenLyrics reader", "[parse][song_xml]")
 {
     using seventhslide::model::AuthorRole;
     Song song;
@@ -245,7 +262,7 @@ TEST_CASE("write_song_xml round trips a song through parse_song_xml", "[parse][s
     REQUIRE(xml.find("<tag name=\"b\">grace</tag>") != std::string::npos);
     REQUIRE(xml.find("<open>&lt;b&gt;</open>") != std::string::npos);
 
-    const auto songs = parse_song_xml(xml);
+    const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
     const auto& back = songs[0];
     CHECK(back.title == song.title);
@@ -277,12 +294,12 @@ TEST_CASE("write_song_xml writes a song without headers as verses", "[parse][son
     Song song;
     song.title = "Plain";
     song.lyrics = "One\nTwo\n\nThree";
-    const auto songs = parse_song_xml(seventhslide::parse::write_song_xml(song));
+    const auto songs = songs_in_xml(seventhslide::parse::write_song_xml(song));
     REQUIRE(songs.size() == 1);
     CHECK(songs[0].lyrics == "---[Verse:1]---\nOne\nTwo\n\n---[Verse:2]---\nThree");
 }
 
-TEST_CASE("parse_song_xml reads formatting a file's <format> defines", "[parse][song_xml]")
+TEST_CASE("The OpenLyrics reader reads formatting a file's <format> defines", "[parse][song_xml]")
 {
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8">
@@ -301,7 +318,7 @@ TEST_CASE("parse_song_xml reads formatting a file's <format> defines", "[parse][
   </lyrics>
 </song>
 )";
-    const auto songs = parse_song_xml(xml);
+    const auto songs = songs_in_xml(xml);
     REQUIRE(songs.size() == 1);
     // Formatting this app can show is kept; markup it cannot (or a tag the
     // file never defines) leaves the words plain.

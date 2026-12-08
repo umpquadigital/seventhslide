@@ -79,9 +79,6 @@ public:
     /// failed. Nothing can be added afterwards.
     [[nodiscard]] bool finish();
 
-    [[nodiscard]] std::size_t entry_count() const noexcept { return entries_.size(); }
-    /// Bytes written so far.
-    [[nodiscard]] std::uint64_t written() const noexcept { return offset_; }
     /// Why the last call failed; empty while none has.
     [[nodiscard]] const std::string& error() const noexcept { return error_; }
 

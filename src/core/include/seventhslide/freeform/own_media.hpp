@@ -76,12 +76,6 @@ struct OwnMedia {
 [[nodiscard]] std::filesystem::path own_media_path(const std::filesystem::path& media_root,
                                                    const OwnMedia& file);
 
-/// Where the file ``ref`` names is on this computer: a document's own, a
-/// library picture or video (by its name or its ``/static/`` URL) or a
-/// theme's background. Empty for anything else, or for a file not here.
-[[nodiscard]] std::filesystem::path media_ref_file(const std::filesystem::path& media_root,
-                                                   std::string_view ref, canvas::MediaRefKind kind);
-
 /// What a file taken into a document is called there, asked of the library
 /// for one of its own (``ref``, a library file's name); empty for a name of
 /// the file's own.

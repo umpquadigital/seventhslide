@@ -48,22 +48,6 @@ inline constexpr ThemeKind k_theme_kinds[] = {
     return ThemeKind::Song;
 }
 
-/// The category a text theme of ``kind`` serves; none for a background.
-[[nodiscard]] constexpr std::optional<ThemeCategory> category_of(ThemeKind kind) noexcept
-{
-    switch (kind) {
-    case ThemeKind::Song:
-        return ThemeCategory::Song;
-    case ThemeKind::Bible:
-        return ThemeCategory::Bible;
-    case ThemeKind::Media:
-        return ThemeCategory::Media;
-    case ThemeKind::Bg:
-        break;
-    }
-    return std::nullopt;
-}
-
 /// The design contexts a theme of ``kind`` holds, in the designer's order;
 /// none for a background. Every context is one kind's.
 [[nodiscard]] std::span<const ElementContext> contexts_of(ThemeKind kind) noexcept;

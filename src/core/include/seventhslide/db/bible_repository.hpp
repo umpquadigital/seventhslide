@@ -56,11 +56,6 @@ public:
     [[nodiscard]] std::vector<model::BibleVerse> get_chapter(std::int64_t bible_id,
                                                              std::string_view book,
                                                              int chapter);
-    [[nodiscard]] std::vector<model::BibleVerse> get_verse_range(std::int64_t bible_id,
-                                                                 std::string_view book,
-                                                                 int chapter,
-                                                                 int verse_start,
-                                                                 int verse_end);
 
     /// Verses ``verse_start``..``verse_end`` of a chapter as a passage: its
     /// reference, the translation's name and the verse text. Null when the
@@ -76,6 +71,12 @@ public:
     void note_bundled_taken();
 
 private:
+    [[nodiscard]] std::vector<model::BibleVerse> get_verse_range(std::int64_t bible_id,
+                                                                 std::string_view book,
+                                                                 int chapter,
+                                                                 int verse_start,
+                                                                 int verse_end);
+
     Database& db_;
     /// ``list_books`` by bible id, as the database was at ``books_version_``
     /// (SQLite's ``data_version``). This connection writes verses only

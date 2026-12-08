@@ -24,7 +24,6 @@ using seventhslide::build::prepend_title_line;
 using seventhslide::build::should_prepend_title_line;
 using seventhslide::build::should_show_title_upcoming;
 using seventhslide::build::title_slide_mode_active;
-using seventhslide::build::verse_order_allows_title_slide;
 using seventhslide::model::OutputConfig;
 using seventhslide::test::load_json;
 
@@ -72,14 +71,8 @@ LayoutResult result_from_base_json(const nlohmann::json& base)
 
 TEST_CASE("title slide policy helpers", "[layout][title]")
 {
-    REQUIRE(verse_order_allows_title_slide(""));
-    REQUIRE(verse_order_allows_title_slide("   "));
-    REQUIRE(verse_order_allows_title_slide("t1 v1"));
-    REQUIRE(verse_order_allows_title_slide("T1 V1"));
-    REQUIRE_FALSE(verse_order_allows_title_slide("v1"));
-    REQUIRE_FALSE(verse_order_allows_title_slide("v1 c1"));
-
     REQUIRE(title_slide_mode_active(""));
+    REQUIRE(title_slide_mode_active("   "));
     REQUIRE_FALSE(title_slide_mode_active("v1"));
     REQUIRE_FALSE(title_slide_mode_active("v1 c1"));
     REQUIRE(title_slide_mode_active("t1 v1"));

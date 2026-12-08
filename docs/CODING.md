@@ -793,9 +793,10 @@ on the GUI thread and do the slow work on a worker.
 
 An export paints a slide the way it plays (`session::still_frames`,
 `render::paint_still`) and writes archives with `util::ZipWriter`.
-`parse::write_song_xml` writes what `parse_song_xml` reads back. A song sheet
-to print is `build::song_sheet`, painted as a PDF by `song_sheet_pdf.hpp`,
-which places its chords as the slides do (`layout::place_chord_items`).
+`parse::write_song_xml` writes what `parse::read_song_bytes` reads back. A
+song sheet to print is `build::song_sheet`, painted as a PDF by
+`song_sheet_pdf.hpp`, which places its chords as the slides do
+(`layout::place_chord_items`).
 
 A file or folder an export puts in a folder never replaces what is there. It
 goes in under a name of its own with `util::place_at_free_name`, which
@@ -1634,6 +1635,21 @@ and a test file uses it rather than defining its own copy:
   the file cannot be read or written. A test that reads a file which may be
   missing, or writes one without making its folder, uses `file_bytes` and
   `write_file_bytes` (`tests/store_file_helpers.hpp`), which check nothing.
+
+### Test-only API
+
+- A public function has a caller in the program. A function only a test
+  calls is deleted, and the test goes through the API the program uses.
+- A hook that only tests need on a class (a sound backend to swap, a count
+  to read) goes in the class's public section under a
+  `// ---- For tests ----` heading. The heading covers what follows it up to
+  the next access specifier or heading, so put the hooks last or close them
+  with another heading. A lone hook may instead begin its doc comment with
+  "For tests:".
+- A test that needs a module's own code (a reader behind a public entry
+  point) includes that module's private header from `src/`
+  (`../src/core/parse/song_readers.hpp`). No public header grows a function
+  for a test.
 
 ## CI and third-party code
 

@@ -830,12 +830,6 @@ bool Session::jump_to_line_on(const Slot& slot, int line_index)
     return st != nullptr && st->jump_to_line(line_index);
 }
 
-bool Session::jump_to_step_on(const Slot& slot, int line_index, int step)
-{
-    auto* st = runtime(slot);
-    return st != nullptr && st->jump_to_step(line_index, step);
-}
-
 bool Session::next_service_slide()
 {
     if (auto* stack = find_stack(service_stack_id_)) {

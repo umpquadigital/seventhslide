@@ -1,7 +1,7 @@
 #pragma once
 
-// Each song format's reader, for song_import.cpp (and its tests through
-// read_song_bytes). Text comes in decoded to UTF-8; ``fallback_title`` names
+// Each song format's reader, for song_import.cpp and for the tests that read
+// one format directly. Text comes in decoded to UTF-8; ``fallback_title`` names
 // a song whose file names none. Readers throw only SongXmlError, and only
 // for XML that does not parse.
 

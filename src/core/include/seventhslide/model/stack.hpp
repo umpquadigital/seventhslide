@@ -6,7 +6,6 @@
 
 #include <array>
 #include <cstddef>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -82,12 +81,6 @@ private:
     std::array<std::string, k_stack_type_keys.size()> ids_;
 };
 
-[[nodiscard]] bool is_known_stack_icon(std::string_view icon) noexcept;
-/// ``icon`` when it is one of ``k_stack_icons``, otherwise the default.
-[[nodiscard]] std::string normalize_stack_icon(std::string_view icon);
-[[nodiscard]] std::string new_stack_id();
-[[nodiscard]] StackDef make_default_stack();
-
 /// Always at least one stack, and at most ``k_max_stacks``. First-in-list is
 /// the back (paint order).
 [[nodiscard]] std::vector<StackDef> normalize_stacks(std::vector<StackDef> stacks);
@@ -104,13 +97,6 @@ private:
 [[nodiscard]] const StackDef* find_stack(const std::vector<StackDef>& stacks,
                                          std::string_view id) noexcept;
 [[nodiscard]] StackDef* find_stack(std::vector<StackDef>& stacks, std::string_view id) noexcept;
-
-/// ``name`` trimmed and capped at 40 ("Stack" when that leaves nothing), or,
-/// when another stack has it (ignoring case), that name + " 2", " 3", ....
-/// The stack at ``exclude_index`` (one being renamed) keeps its own name.
-[[nodiscard]] std::string unique_stack_name(std::string_view name,
-                                            const std::vector<StackDef>& stacks,
-                                            std::optional<std::size_t> exclude_index = std::nullopt);
 
 struct StackMutationResult {
     bool ok = false;

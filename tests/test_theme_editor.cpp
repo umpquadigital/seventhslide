@@ -78,20 +78,6 @@ TEST_CASE("theme editor insert gives the element the type and binding asked for"
     CHECK(text->binding == ElementBinding::Static);
 }
 
-TEST_CASE("theme editor duplicate strips exclusive binding", "[theme][editor]")
-{
-    Editor ed;
-    ed.load(default_elements());
-    ed.select("te_lyrics");
-    REQUIRE(ed.duplicate_selected());
-    const auto* copy = ed.selected_item();
-    REQUIRE(copy != nullptr);
-    REQUIRE(copy->object.id != "te_lyrics");
-    REQUIRE(copy->binding == ElementBinding::Static);
-    REQUIRE(copy->object.x == ed.find("te_lyrics")->object.x + 24);
-    REQUIRE(ed.current().size() == 3);
-}
-
 TEST_CASE("theme editor load puts every context in paint order", "[theme][editor]")
 {
     // Each context gets three elements stored out of z order, two of them tied.

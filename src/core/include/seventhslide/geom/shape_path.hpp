@@ -35,10 +35,6 @@ enum class ShapeKind {
 [[nodiscard]] std::string_view to_string(ShapeKind kind) noexcept;
 [[nodiscard]] ShapeKind shape_kind_from_string(std::string_view s) noexcept;
 
-/// Every kind the palette offers, in its order: all but Drawn, which the
-/// drawing tools make.
-[[nodiscard]] const std::vector<ShapeKind>& all_shape_kinds();
-
 /// One point of a drawn outline, as shares of its box. A smooth point is
 /// passed through by a curve; any other is a corner.
 struct PathPoint {

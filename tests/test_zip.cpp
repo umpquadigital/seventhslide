@@ -130,7 +130,6 @@ TEST_CASE("ZipWriter::add_file streams a file and refuses one that changed", "[z
                          }));
     CHECK(heard == bytes.size());
     REQUIRE(zip.finish());
-    CHECK(zip.written() == out.str().size());
 
     // What a first read found is not what is there now.
     std::ostringstream other(std::ios::binary);

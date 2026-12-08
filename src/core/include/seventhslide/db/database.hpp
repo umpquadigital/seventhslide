@@ -72,8 +72,6 @@ public:
     /// Open a private in-memory database (useful for Catch2).
     [[nodiscard]] static Database open_memory();
 
-    [[nodiscard]] const QString& connection_name() const noexcept { return connection_name_; }
-
     /// Empty for in-memory databases.
     [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
 

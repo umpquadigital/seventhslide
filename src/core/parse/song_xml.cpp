@@ -9,7 +9,6 @@
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/parse/xml_safe.hpp>
 #include <seventhslide/util/strings.hpp>
-#include <seventhslide/util/text_encoding.hpp>
 
 #include <pugixml.hpp>
 
@@ -816,26 +815,6 @@ void note_extra_properties(pugi::xml_node s, std::vector<std::string>& comments)
 std::vector<ImportedSong> read_openlyrics(std::string_view xml, std::string_view fallback_title)
 {
     return with_xml_errors<SongXmlError>([&] { return parse_bytes(xml, fallback_title); });
-}
-
-std::vector<model::Song> parse_song_xml(std::string_view xml,
-                                        std::string_view fallback_title)
-{
-    std::vector<model::Song> out;
-    for (auto& imported : read_openlyrics(xml, fallback_title)) {
-        out.push_back(std::move(imported.song));
-    }
-    return out;
-}
-
-std::vector<model::Song> parse_song_file(const std::filesystem::path& path)
-{
-    const auto stem = path.stem().string();
-    return with_xml_errors<SongXmlError>(
-        [&] {
-            return parse_song_xml(util::decode_text(read_file_bytes(path)),
-                                  stem.empty() ? "Untitled" : stem);
-        });
 }
 
 }  // namespace seventhslide::parse

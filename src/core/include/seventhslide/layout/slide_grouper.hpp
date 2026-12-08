@@ -38,8 +38,6 @@ public:
     /// Append an already-finished group (virtual title slides).
     void push_group(SlideGroup group);
 
-    [[nodiscard]] const std::vector<SlideGroup>& groups() const noexcept { return groups_; }
-
     /// Steal groups (after final flush).
     [[nodiscard]] std::vector<SlideGroup> take_groups() { return std::move(groups_); }
 

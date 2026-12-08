@@ -162,6 +162,11 @@ fs::path own_media_path(const fs::path& media_root, const OwnMedia& file)
     return own_media_dir(media_root, file.owner) / file.name;
 }
 
+namespace {
+
+/// Where the file ``ref`` names is on this computer: a document's own, a
+/// library picture or video (by its name or its ``/static/`` URL) or a
+/// theme's background. Empty for anything else, or for a file not here.
 fs::path media_ref_file(const fs::path& media_root, std::string_view ref, canvas::MediaRefKind kind)
 {
     if (media_root.empty() || ref.empty()) {
@@ -199,6 +204,8 @@ fs::path media_ref_file(const fs::path& media_root, std::string_view ref, canvas
     std::error_code ec;
     return fs::is_regular_file(path, ec) ? path : fs::path();
 }
+
+}  // namespace
 
 TakenMedia take_own_media(Document& doc, std::string_view owner, const fs::path& media_root,
                           const MediaTitle& title_of)

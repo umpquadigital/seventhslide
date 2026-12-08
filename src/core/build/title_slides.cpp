@@ -8,18 +8,13 @@
 
 namespace seventhslide::build {
 
-bool verse_order_allows_title_slide(std::string_view verse_order) noexcept
+bool title_slide_mode_active(std::string_view verse_order) noexcept
 {
     // Empty order -> implicit title. Explicit order needs a t1 token.
     const auto tokens = util::split_ws(verse_order);
     return tokens.empty() || std::ranges::any_of(tokens, [](std::string_view token) {
                return parse::is_title_code(util::to_lower(token));
            });
-}
-
-bool title_slide_mode_active(std::string_view verse_order) noexcept
-{
-    return verse_order_allows_title_slide(verse_order);
 }
 
 bool should_prepend_title_line(

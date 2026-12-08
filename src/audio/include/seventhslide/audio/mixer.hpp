@@ -93,7 +93,7 @@ struct Routing {
 };
 
 /// The id of stack ``stack_id``'s cue strip: what its Preview's sound plays
-/// on. No stack has it as its own id (``model::new_stack_id`` makes hex).
+/// on. No stack has it as its own id (``model::add_stack`` makes hex ids).
 [[nodiscard]] std::string cue_strip_id(std::string_view stack_id);
 
 enum class StripKind { Stack, Output };

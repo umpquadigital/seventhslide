@@ -656,18 +656,6 @@ std::string slide_preview_key(const Document& doc, const Deck& deck, int slide_i
     return preview_key_with(doc, deck, slide_index, token_values(doc), upcoming_keys(doc, deck));
 }
 
-std::vector<std::string> slide_preview_keys(const Document& doc, const Deck& deck)
-{
-    std::vector<std::string> keys;
-    keys.reserve(deck.slides.size());
-    const auto values = token_values(doc);
-    const auto upcoming = upcoming_keys(doc, deck);
-    for (int s = 0; s < deck.slide_count(); ++s) {
-        keys.push_back(preview_key_with(doc, deck, s, values, upcoming));
-    }
-    return keys;
-}
-
 void SlidePreviewKeys::sync(const Document& doc, const Deck& deck)
 {
     Context now{

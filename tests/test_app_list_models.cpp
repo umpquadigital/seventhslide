@@ -23,6 +23,7 @@
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/sync/changed.hpp>
 
@@ -37,6 +38,7 @@
 #include <QVariantList>
 
 #include <algorithm>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -615,7 +617,8 @@ TEST_CASE("ServiceItemModel: a pin at a deleted stack falls back", "[app][servic
     const QString icon =
         model->data(model->index(0), ServiceItemModel::StackIconRole).toString();
     REQUIRE_FALSE(icon.isEmpty());
-    REQUIRE(seventhslide::model::is_known_stack_icon(icon.toStdString()));
+    REQUIRE(std::ranges::find(seventhslide::model::k_stack_icons, icon.toStdString())
+            != std::end(seventhslide::model::k_stack_icons));
 }
 
 TEST_CASE("ServiceItemModel: armed send-to does not change rundown icons", "[app][service_items]")

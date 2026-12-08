@@ -6,10 +6,10 @@
 //
 // It owns the document, the undo history, the selection and the object
 // clipboard, and implements every command that is the same in both:
-// selecting, gestures, undo / redo, delete, duplicate, copy / paste,
-// stacking, geometry, align / distribute / nudge / flip, group / lock,
-// setting a property by the design ribbon's name, typed text, a whole box's
-// run style, and an object's transition. What an editor adds on top
+// selecting, gestures, undo / redo, delete, copy / paste, stacking,
+// geometry, align / distribute / nudge / flip, group / lock, setting a
+// property by the design ribbon's name, typed text, a whole box's run style,
+// and an object's transition. What an editor adds on top
 // (bindings and contexts; slides and cues) stays in the editor.
 //
 // An editor derives from ObjectEditor<Editor, Doc, Item, Part> and supplies,
@@ -27,7 +27,7 @@
 //   void after_restore();                    after undo / redo
 //   void after_gesture();                    after end_gesture
 //   std::string mint_id(char kind);          a new object ('o') or group ('g') id
-//   void prepare_copy(Item&);                a duplicated / pasted item, before it lands
+//   void prepare_copy(Item&);                a pasted item, before it lands
 //   EditResult apply_property(Item&, name, value);
 //   static constexpr GeometryUnits k_units;  how geometry is stored
 //   static constexpr int k_z_step;           the gap between stacked z values
@@ -236,14 +236,6 @@ public:
         return r;
     }
 
-    /// Copies of the selection, offset down and right, on top of the stack.
-    /// The copies become the selection.
-    [[nodiscard]] EditResult duplicate_selected()
-    {
-        constexpr double k_offset = 24;
-        return land_copies(selected_items(), k_offset);
-    }
-
     /// Put the selection on the clipboard.
     [[nodiscard]] EditResult copy_selected()
     {
@@ -262,7 +254,7 @@ public:
         if (clipboard_.empty()) {
             return EditResult::fail("nothing to paste");
         }
-        return land_copies(clipboard_, 0);
+        return land_copies(clipboard_);
     }
 
     [[nodiscard]] bool can_paste() const noexcept { return !clipboard_.empty(); }
@@ -778,10 +770,9 @@ private:
         return list != nullptr ? list_rects(*list, selected_ids_) : std::vector<canvas::Rect>{};
     }
 
-    /// ``items`` as new items on top of the stack, moved by ``offset``: fresh
-    /// ids, groups kept together under fresh group ids. They become the
-    /// selection.
-    [[nodiscard]] EditResult land_copies(const List& items, double offset)
+    /// ``items`` as new items on top of the stack, where they were: fresh ids,
+    /// groups kept together under fresh group ids. They become the selection.
+    [[nodiscard]] EditResult land_copies(const List& items)
     {
         if (items.empty()) {
             return EditResult::fail("nothing selected");
@@ -800,8 +791,6 @@ private:
                     }
                     obj.group_id = it->second;
                 }
-                obj.x += offset;
-                obj.y += offset;
                 obj.z = next_z(list);
                 new_ids.push_back(obj.id);
                 list.push_back(std::move(copy));

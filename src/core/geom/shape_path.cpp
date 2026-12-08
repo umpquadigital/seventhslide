@@ -237,17 +237,6 @@ ShapeKind shape_kind_from_string(std::string_view s) noexcept
     return ShapeKind::Rectangle;
 }
 
-const std::vector<ShapeKind>& all_shape_kinds()
-{
-    static const std::vector<ShapeKind> kinds{
-        ShapeKind::Rectangle, ShapeKind::RoundedRect,   ShapeKind::Ellipse,
-        ShapeKind::Triangle,  ShapeKind::RightTriangle, ShapeKind::Rhombus,
-        ShapeKind::Polygon,   ShapeKind::Star,          ShapeKind::Arrow,
-        ShapeKind::DoubleArrow, ShapeKind::Cloud,
-    };
-    return kinds;
-}
-
 bool uses_corner(ShapeKind kind) noexcept
 {
     return kind == ShapeKind::RoundedRect;

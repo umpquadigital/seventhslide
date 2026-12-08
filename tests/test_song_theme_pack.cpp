@@ -23,10 +23,20 @@ namespace {
     return SongThemeMap::from_json(raw).to_json();
 }
 
-/// What chip ``chip_id`` of ``raw`` picks, as stored.
+/// What chip ``chip_id`` (as stored: ``TH1``) of ``raw``'s active arrangement
+/// picks, as stored.
 [[nodiscard]] json chip_of(const json& raw, std::string_view chip_id)
 {
-    return SongThemeMap::from_json(raw).stored_chip(chip_id).to_json();
+    const auto map = SongThemeMap::from_json(raw);
+    for (const auto& arrangement : map.arrangements()) {
+        if (arrangement.id == map.active()) {
+            const auto it = arrangement.chips.find(chip_id);
+            if (it != arrangement.chips.end()) {
+                return it->second.to_json();
+            }
+        }
+    }
+    return seventhslide::theme::OutputThemeMap{}.to_json();
 }
 
 }  // namespace
@@ -92,7 +102,9 @@ TEST_CASE("A song theme map stores arrangements and chip maps", "[theme][song_pa
     REQUIRE(chip_of(stored, "TH2")["out-main"]["song"]["theme"] == "t-b");
     REQUIRE_FALSE(chip_of(stored, "TH2")["out-main"]["song"].contains("bg"));
     // A chip is found whatever case the play order spells it in.
-    REQUIRE(chip_of(stored, "th1") == chip_of(stored, "TH1"));
+    const auto runs = SongThemeMap::from_json(stored).runs("th1 V1");
+    REQUIRE_FALSE(runs.empty());
+    REQUIRE(runs.back().picks.to_json()["out-main"]["song"]["theme"] == "t-a");
     REQUIRE(chip_of(stored, "TH3").empty());
 
     // What is stored reads back as itself.

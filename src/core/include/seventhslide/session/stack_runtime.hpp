@@ -271,7 +271,6 @@ public:
     [[nodiscard]] bool freeform_mode_active() const noexcept;
 
     [[nodiscard]] bool set_image_index(int index);
-    [[nodiscard]] bool step_image(int delta);
     [[nodiscard]] bool next_slide();
     [[nodiscard]] bool prev_slide();
     [[nodiscard]] bool jump_to_line(int line_index);
@@ -296,10 +295,6 @@ public:
     /// video's into the scene extras the outputs paint from.
     void sync_playback();
 
-    void sync_copyright_base(const StackBuildContext& ctx);
-    void sync_bible_chrome();
-
-    [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     /// What this stack's content looks like on every output at the current
     /// line, or only on the output with id ``only_output_id`` when given.
     /// Empty before the first build. Each output's frame is built once for
@@ -321,6 +316,10 @@ public:
         int slide_index) const;
 
 private:
+    [[nodiscard]] bool step_image(int delta);
+    void sync_copyright_base(const StackBuildContext& ctx);
+    void sync_bible_chrome();
+    [[nodiscard]] theme::ThemeSelection theme_selection(const StackBuildContext& ctx) const;
     [[nodiscard]] build::SlideBuildInput make_build_input(const StackBuildContext& ctx) const;
     [[nodiscard]] scene::SceneMode scene_mode_for_frames() const noexcept;
     [[nodiscard]] std::string_view transition_key_for_frames() const noexcept;

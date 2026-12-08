@@ -407,9 +407,13 @@ TEST_CASE("Remembered preview keys match the keys worked out afresh", "[freeform
 
     seventhslide::freeform::SlidePreviewKeys remembered;
     const auto same = [&] {
-        CHECK(remembered.keys(doc, deck) == seventhslide::freeform::slide_preview_keys(doc, deck));
+        std::vector<std::string> fresh;
         for (int s = 0; s < deck.slide_count(); ++s) {
-            CHECK(remembered.key(doc, deck, s) == slide_preview_key(doc, deck, s));
+            fresh.push_back(slide_preview_key(doc, deck, s));
+        }
+        CHECK(remembered.keys(doc, deck) == fresh);
+        for (int s = 0; s < deck.slide_count(); ++s) {
+            CHECK(remembered.key(doc, deck, s) == fresh[static_cast<std::size_t>(s)]);
         }
     };
     same();

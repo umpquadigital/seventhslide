@@ -32,7 +32,6 @@ using seventhslide::theme::element_model;
 using seventhslide::devsupport::elements_from_flat_style;
 using seventhslide::theme::fit_elements_to_canvas;
 using seventhslide::theme::has_elements;
-using seventhslide::theme::has_clock;
 using seventhslide::theme::make_element;
 using seventhslide::theme::rule_covers_slide;
 using seventhslide::theme::visible_elements;
@@ -286,20 +285,6 @@ TEST_CASE("element sets round-trip through JSON", "[theme][elements][json]")
     REQUIRE(back.song[2].object.italic);
     REQUIRE(back.song[2].object.clock_24h);
     REQUIRE(back.next_id >= 4);
-}
-
-TEST_CASE("has_clock arms the repaint tick only when a theme places one", "[theme][elements][clock]")
-{
-    nlohmann::json off = nlohmann::json::object();
-    fit_elements_to_canvas(off, {1920, 1080});
-    // The stock design places no clock anywhere.
-    REQUIRE_FALSE(has_clock(ElementSet::from_json(element_model(off))));
-
-    auto set = default_elements();
-    set.bible.push_back(make_element(ObjectType::Clock, ElementBinding::Static, "te1", {1920, 1080}));
-    nlohmann::json on = nlohmann::json::object();
-    on["elements"] = set.to_json();
-    REQUIRE(has_clock(ElementSet::from_json(element_model(on))));
 }
 
 TEST_CASE("default_elements gives a fresh theme a body per content type", "[theme][elements][defaults]")

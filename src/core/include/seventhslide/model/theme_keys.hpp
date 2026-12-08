@@ -16,21 +16,6 @@
 
 namespace seventhslide::model {
 
-// Output settings / theme libraries (not themeable style).
-inline constexpr std::string_view k_output_structural_keys[] = {
-    "bg_themes",
-    "bible_themes",
-    "canvas_height",
-    "canvas_width",
-    "category_defaults",
-    "disabled_content_types",
-    "enabled_stack_ids",
-    "id",
-    "media_themes",
-    "name",
-    "song_themes",
-};
-
 // Background theme field set.
 inline constexpr std::string_view k_bg_theme_keys[] = {
     "background_color",
@@ -39,12 +24,6 @@ inline constexpr std::string_view k_bg_theme_keys[] = {
     "background_video",
     "bg_enable_fade",
     "bg_fade_duration",
-};
-
-// Intrinsic output toggles (not themed).
-inline constexpr std::string_view k_output_intrinsic_keys[] = {
-    "exempt_from_global_blank",
-    "exempt_from_global_freeze",
 };
 
 /**

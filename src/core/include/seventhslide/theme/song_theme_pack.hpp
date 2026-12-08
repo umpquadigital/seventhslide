@@ -103,12 +103,6 @@ public:
         return arrangements_;
     }
 
-    /// The picks chip ``chip_id`` (any case) makes in the active arrangement,
-    /// as stored. Not what it plays with: it holds ``k_inherit_above`` for
-    /// Above and nothing for Previous, which ``runs`` settles. Empty for an
-    /// empty or unknown chip, or a chip that picks nothing.
-    [[nodiscard]] OutputThemeMap stored_chip(std::string_view chip_id) const;
-
     /// ``theme_runs`` of ``verse_order`` under the active arrangement's chips.
     [[nodiscard]] std::vector<ThemeRun> runs(std::string_view verse_order) const;
 

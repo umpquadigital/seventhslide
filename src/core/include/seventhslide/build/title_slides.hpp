@@ -12,9 +12,6 @@
 
 namespace seventhslide::build {
 
-/// True when verse_order is empty OR contains a ``t1`` token.
-[[nodiscard]] bool verse_order_allows_title_slide(std::string_view verse_order) noexcept;
-
 /**
  * The song's half of the title-slide decision: empty verse_order (implicit
  * title) or a ``t1`` token.

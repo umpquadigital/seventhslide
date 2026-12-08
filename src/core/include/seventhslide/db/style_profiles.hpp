@@ -75,12 +75,6 @@ public:
                         ConfigRepository& config,
                         std::vector<model::OutputConfig>& outputs);
 
-    [[nodiscard]] nlohmann::json snapshot_live() const;
-    void apply_snapshot(const nlohmann::json& data);
-
-    /// Live state the profile owns, read straight from the repositories.
-    [[nodiscard]] LiveProfileState read_live_state() const;
-
     /// Write the live state into the active profile, when it differs from
     /// what the profile holds.
     void capture_active();
@@ -99,9 +93,13 @@ public:
     [[nodiscard]] bool remove(std::int64_t id);
 
     [[nodiscard]] std::optional<std::int64_t> active_profile_id() const;
-    void set_active_profile_id(std::optional<std::int64_t> id);
 
 private:
+    [[nodiscard]] nlohmann::json snapshot_live() const;
+    void apply_snapshot(const nlohmann::json& data);
+    /// Live state the profile owns, read straight from the repositories.
+    [[nodiscard]] LiveProfileState read_live_state() const;
+    void set_active_profile_id(std::optional<std::int64_t> id);
     void persist_active_and_outputs();
     /// Theme priority currently in ``app_settings`` (normalized).
     [[nodiscard]] std::vector<std::string> live_theme_priority() const;

@@ -288,20 +288,30 @@ TEST_CASE("a theme entry keeps its fields and no others", "[model][output]")
     CHECK_FALSE(nlohmann::json(odd).contains("created_at"));
 }
 
-TEST_CASE("an output writes the keys the key tables name, and no others", "[model][output]")
+TEST_CASE("an output writes its settings and theme libraries, and nothing else", "[model][output]")
 {
     const auto stored = OutputConfig{}.to_persist_dict();
     std::set<std::string> written;
     for (const auto& [key, value] : stored.items()) {
         written.insert(key);
     }
-    std::set<std::string> named{"icon", std::string(seventhslide::model::k_audio_fades_key)};
-    for (const auto key : seventhslide::model::k_output_structural_keys) {
-        named.emplace(key);
-    }
-    for (const auto key : seventhslide::model::k_output_intrinsic_keys) {
-        named.emplace(key);
-    }
+    const std::set<std::string> named{
+        "bg_themes",
+        "bible_themes",
+        "canvas_height",
+        "canvas_width",
+        "category_defaults",
+        "disabled_content_types",
+        "enabled_stack_ids",
+        "exempt_from_global_blank",
+        "exempt_from_global_freeze",
+        "icon",
+        "id",
+        "media_themes",
+        "name",
+        "song_themes",
+        std::string(seventhslide::model::k_audio_fades_key),
+    };
     CHECK(written == named);
 }
 

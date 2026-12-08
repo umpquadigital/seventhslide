@@ -33,6 +33,14 @@ using seventhslide::render::shape_painter_path;
 
 namespace {
 
+/// Every kind drawn from its box alone: all but Drawn, which follows its points.
+constexpr ShapeKind k_box_kinds[] = {
+    ShapeKind::Rectangle, ShapeKind::RoundedRect,   ShapeKind::Ellipse,
+    ShapeKind::Triangle,  ShapeKind::RightTriangle, ShapeKind::Rhombus,
+    ShapeKind::Polygon,   ShapeKind::Star,          ShapeKind::Arrow,
+    ShapeKind::DoubleArrow, ShapeKind::Cloud,
+};
+
 /// Every on-path vertex (control points excluded - they may sit outside a
 /// convex hull without the drawn outline leaving the box).
 [[nodiscard]] std::vector<seventhslide::geom::ShapePoint> vertices(
@@ -61,7 +69,7 @@ namespace {
 
 TEST_CASE("shape kind ids round-trip", "[geom][shape]")
 {
-    for (const auto kind : seventhslide::geom::all_shape_kinds()) {
+    for (const auto kind : k_box_kinds) {
         REQUIRE(shape_kind_from_string(seventhslide::geom::to_string(kind)) == kind);
     }
     // Unknown ids degrade to the safest outline rather than throwing.
@@ -92,7 +100,7 @@ TEST_CASE("adjustments are clamped into each kind's window", "[geom][shape]")
 TEST_CASE("every outline stays inside its box", "[geom][shape]")
 {
     const ShapeAdjust adjust;
-    for (const auto kind : seventhslide::geom::all_shape_kinds()) {
+    for (const auto kind : k_box_kinds) {
         const auto path = build_shape_path(kind, 640, 200, adjust);
         REQUIRE_FALSE(path.empty());
         for (const auto& pt : vertices(path)) {
@@ -109,7 +117,7 @@ TEST_CASE("outlines reflow with the box instead of translating", "[geom][shape]"
     // Doubling the box must double every coordinate: that is what makes a shape
     // "reflow" on resize the way ProPresenter / PowerPoint shapes do.
     const ShapeAdjust adjust;
-    for (const auto kind : seventhslide::geom::all_shape_kinds()) {
+    for (const auto kind : k_box_kinds) {
         const auto small = vertices(build_shape_path(kind, 100, 60, adjust));
         const auto large = vertices(build_shape_path(kind, 200, 120, adjust));
         REQUIRE(small.size() == large.size());

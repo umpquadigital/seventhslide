@@ -194,7 +194,8 @@ TEST_CASE("EditHistory begin_gesture is re-entrant", "[canvas]")
     h.begin_gesture();
     REQUIRE_FALSE(h.push(doc));
     h.end_gesture();
-    REQUIRE_FALSE(h.in_gesture());
+    // The gesture is over: the next edit is a step of its own.
+    REQUIRE(h.push(doc));
 }
 
 TEST_CASE("EditHistory rollback keeps a gesture's snapshot", "[canvas]")

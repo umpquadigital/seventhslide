@@ -143,10 +143,6 @@ struct ResolvedText {
 [[nodiscard]] std::string slide_preview_key(const Document& doc, const Deck& deck,
                                             int slide_index);
 
-/// ``slide_preview_key`` for every slide of ``deck``, reading the document's
-/// field values once rather than once per slide.
-[[nodiscard]] std::vector<std::string> slide_preview_keys(const Document& doc, const Deck& deck);
-
 /// ``slide_preview_key``, remembered: a slide's key is worked out again only
 /// when the slide or its place changes, the field values change, or, for a
 /// slide that shows the cues (linked text, an indicator), the cues or how its
@@ -154,7 +150,7 @@ struct ResolvedText {
 /// the deck.
 class SlidePreviewKeys {
 public:
-    /// Every slide of ``deck``'s key, as ``slide_preview_keys``.
+    /// Every slide of ``deck``'s key.
     [[nodiscard]] std::vector<std::string> keys(const Document& doc, const Deck& deck);
     /// One slide's, as ``slide_preview_key``.
     [[nodiscard]] std::string key(const Document& doc, const Deck& deck, int slide_index);
