@@ -12,8 +12,10 @@
 
 #include <QSignalSpy>
 
+#include <filesystem>
 #include <fstream>
 #include <map>
+#include <system_error>
 #include <thread>
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
@@ -703,7 +705,12 @@ TEST_CASE("A media listing looks at its files off the window's thread", "[app][m
     // registry read again, each row keeps what it showed until they are
     // looked at again.
     REQUIRE(picture.save(QString::fromStdString((images / "later.png").string())));
-    REQUIRE(std::filesystem::remove(images / "here.png"));
+    // Windows refuses to delete a file while the thumbnail maker still reads it.
+    REQUIRE(seventhslide::test::wait_until([&] {
+        std::error_code error;
+        std::filesystem::remove(images / "here.png", error);
+        return !std::filesystem::exists(images / "here.png");
+    }));
     facade.media()->refresh(MediaKind::Image);
     CHECK_FALSE(thumb_of(here).isEmpty());
     CHECK(thumb_of(later).isEmpty());
