@@ -961,7 +961,7 @@ what several share.
 
 - Colors and type sizes come from `Style.qml`: the type scale (`fontMicro`
   ... `fontHeading`) and the role tokens (`textStrong`, `menuHover`,
-  `dialogChrome`, ...). Ink roles that are meant to look alike refer to one
+  `dialogBg`, ...). Ink roles that are meant to look alike refer to one
   shared step (`inkGrey54`, ...). The surface greys deliberately differ by one
   or two levels.
 - A view writes no color of its own (`tools/colour_literals.py`, which CI

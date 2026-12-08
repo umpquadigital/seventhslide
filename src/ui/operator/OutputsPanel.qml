@@ -373,7 +373,7 @@ Rectangle {
                     anchors.margins: cardShell.frameW
                     radius: Math.max(0, Style.radius - 1)
                     color: "transparent"
-                    border.color: Style.openOutline
+                    border.color: Style.frozenOutline
                     border.width: 2
                     z: 3
                     visible: cardShell.isFrozen
