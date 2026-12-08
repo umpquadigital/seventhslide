@@ -2,6 +2,7 @@
 // what it writes, over archives other programs wrote (fixtures/zip), and
 // over archives broken on purpose.
 
+#include "file_test_helpers.hpp"
 #include "fixture_files.hpp"
 #include "test_temp_dir.hpp"
 
@@ -14,7 +15,6 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <sstream>
 #include <string>
 
@@ -24,23 +24,10 @@ using seventhslide::util::CopyOutcome;
 using seventhslide::util::crc32;
 using seventhslide::util::ZipReader;
 using seventhslide::util::ZipWriter;
+using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 namespace {
-
-void write_file(const fs::path& path, const std::string& bytes)
-{
-    std::ofstream out(path, std::ios::binary);
-    out << bytes;
-    REQUIRE(out);
-}
-
-[[nodiscard]] std::string read_file(const fs::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    std::ostringstream s;
-    s << in.rdbuf();
-    return s.str();
-}
 
 /// An archive of ``a.txt`` and ``Café/b.bin`` written with ZIP64 from
 /// ``zip64_from`` bytes on.

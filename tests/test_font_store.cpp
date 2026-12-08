@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "db_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "test_qt_app.hpp"
@@ -11,7 +12,6 @@
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/font_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/util/read_file.hpp>
 
 #include <QFile>
@@ -29,20 +29,12 @@
 
 namespace fs = std::filesystem;
 using seventhslide::app::FontStore;
-using seventhslide::db::Database;
 using seventhslide::db::FontRepository;
 using seventhslide::db::LibraryFont;
 using seventhslide::test::fixture_font;
+using seventhslide::test::memory_library;
 
 namespace {
-
-Database library()
-{
-    seventhslide::test::ensure_qt_application();
-    auto db = Database::open_memory();
-    (void)seventhslide::db::ensure_schema(db);
-    return db;
-}
 
 LibraryFont row(std::string filename, std::string family, bool bold, std::int64_t added_at)
 {
@@ -100,7 +92,7 @@ fs::path another_version(const fs::path& dir)
 
 TEST_CASE("A slot shows the face added last, on every computer alike", "[fonts][db]")
 {
-    auto db = library();
+    auto db = memory_library();
     FontRepository fonts(db);
     // As two computers adding two versions apart leave it, whichever way the
     // rows arrived; a family's case does not make it another family.
@@ -132,7 +124,7 @@ TEST_CASE("A font added is a file named for its content, and a row", "[fonts][ap
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     const auto source = fixture_font("SSFixtureSans-Regular.ttf");
     const auto bytes = seventhslide::util::read_file(source);
@@ -175,7 +167,7 @@ TEST_CASE("Another version of a font takes its place, and its file goes", "[font
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     const auto first = store.import_file(fixture_font("SSFixtureSans-Regular.ttf"));
     REQUIRE(first.faces.size() == 1);
@@ -197,7 +189,7 @@ TEST_CASE("A face or a family comes out with every file in its slots", "[fonts][
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     FontRepository rows(db);
     const auto folder = dir.path / "fonts";
@@ -229,7 +221,7 @@ TEST_CASE("A collection comes in as a file per face the font engine opens", "[fo
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     const auto added = store.import_file(fixture_font("SSFixtureCollection.ttc"));
     CHECK(added.error.empty());
@@ -246,7 +238,7 @@ TEST_CASE("A font refused leaves nothing behind", "[fonts][app]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     const auto text = dir.path / "not-a-font.ttf";
     std::ofstream(text) << "Dear friends";
@@ -267,7 +259,7 @@ TEST_CASE("A library takes a copy of what is shipped once, and its own stay", "[
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     FontRepository fonts(db);
 
@@ -298,7 +290,7 @@ TEST_CASE("A library that could not take its copy tries again", "[fonts][app]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontRepository fonts(db);
     // Its folder's name is taken by a file.
     { std::ofstream(dir.path / "fonts") << "in the way"; }
@@ -317,7 +309,7 @@ TEST_CASE("Every shipped font is what its folder says, and a library takes it", 
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     const auto families = FontStore::bundled_families();
     for (const auto* family :
@@ -354,7 +346,7 @@ TEST_CASE("EB Garamond ships as EB Garamond 08's Regular and Italic, by the fold
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     // The files call themselves "EB Garamond 08". These bytes are what a
     // library that added them itself already holds, so the two are one record.
@@ -386,7 +378,7 @@ TEST_CASE("A font's name from a row never reaches outside the fonts folder", "[f
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     const auto outside = dir.path / "outside.txt";
     std::ofstream(outside) << "keep me";
@@ -426,7 +418,7 @@ TEST_CASE("A library's faces are what text can show, and no name reaches outside
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
-    auto db = library();
+    auto db = memory_library();
     FontStore store(db, dir.path);
     FontRepository fonts(db);
     fonts.add(row("older.ttf", "Lato", false, 1));

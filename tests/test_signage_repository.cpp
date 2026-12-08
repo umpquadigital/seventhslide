@@ -3,10 +3,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <seventhslide/db/database.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/model/signage_machine.hpp>
 #include <seventhslide/model/signage_program.hpp>
@@ -27,16 +26,9 @@ using seventhslide::db::SignageRepository;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::SignageEntry;
 using seventhslide::model::SignageProgram;
+using seventhslide::test::memory_library;
 
 namespace {
-
-Database open_db()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
 
 /// A program output named ``name``, with its Base themes.
 OutputConfig program_output(const std::string& name)
@@ -76,7 +68,7 @@ std::int64_t row_of(Database& db, const std::string& output_id)
 
 TEST_CASE("A program is kept whole: its settings, outputs and schedule", "[db][signage]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     SignageRepository repo(db);
     auto made = seventhslide::signage::new_program("Lobby", "America/Chicago");
     made.entries = {entry("image", {{"filename", "a.png"}, {"title", "Welcome"}}, 10000),
@@ -127,7 +119,7 @@ TEST_CASE("A program is kept whole: its settings, outputs and schedule", "[db][s
 
 TEST_CASE("Each of a program's settings is written alone", "[db][signage]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     SignageRepository repo(db);
     const auto program = repo.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
     const auto before = repo.get_program(program.id);
@@ -165,7 +157,7 @@ TEST_CASE("Each of a program's settings is written alone", "[db][signage]")
 
 TEST_CASE("A program's outputs keep their rows however their list is edited", "[db][signage]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     SignageRepository repo(db);
     auto made = seventhslide::signage::new_program("Lobby", "UTC");
     made.outputs.push_back(program_output("Side"));
@@ -225,7 +217,7 @@ TEST_CASE("A program's outputs keep their rows however their list is edited", "[
 TEST_CASE("A program's schedule is kept in the order set, and each entry edited alone",
           "[db][signage]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     SignageRepository repo(db);
     const auto program = repo.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
     const auto a = repo.add_entry(program.id, entry("image", {{"title", "A"}}));
@@ -256,7 +248,7 @@ TEST_CASE("A signage machine's hardware is written only when it differs, and its
           "sources go with their program",
           "[db][signage]")
 {
-    auto db = open_db();
+    auto db = memory_library();
     SignageRepository repo(db);
     const auto program = repo.create_program(seventhslide::signage::new_program("Lobby", "UTC"));
     const auto output = program.outputs.front().id;

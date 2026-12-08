@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -19,23 +20,15 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <utility>
 
 namespace fs = std::filesystem;
 using seventhslide::app::VerifiedDownload;
 using Outcome = VerifiedDownload::Outcome;
+using seventhslide::test::read_file;
 
 namespace {
-
-std::string read(const fs::path& path)
-{
-    std::ifstream in{path, std::ios::binary};
-    std::ostringstream out;
-    out << in.rdbuf();
-    return out.str();
-}
 
 struct Fixture {
     seventhslide::test::TempDir tmp;
@@ -90,7 +83,7 @@ TEST_CASE("A download that matches its digest replaces the file", "[app][verifie
     }
     VerifiedDownload download(f.network, f.spec("tool", seventhslide::crypto::sha256_hex("new build")));
     CHECK(f.run(download).first == Outcome::saved);
-    CHECK(read(f.tmp.path / "kept" / "tool") == "new build");
+    CHECK(read_file(f.tmp.path / "kept" / "tool") == "new build");
     CHECK_FALSE(fs::exists(f.tmp.path / "kept" / "tool.part"));
 }
 
@@ -110,7 +103,7 @@ TEST_CASE("A download with another digest, or longer than allowed, is not kept",
     VerifiedDownload longer(f.network, std::move(spec));
     CHECK(f.run(longer).first == Outcome::mismatch);
 
-    CHECK(read(f.tmp.path / "kept" / "tool") == "old build");
+    CHECK(read_file(f.tmp.path / "kept" / "tool") == "old build");
     CHECK_FALSE(fs::exists(f.tmp.path / "kept" / "tool.part"));
 }
 

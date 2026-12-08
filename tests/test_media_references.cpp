@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "db_test_helpers.hpp"
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -8,7 +9,6 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/signage/program.hpp>
@@ -29,16 +29,9 @@ using seventhslide::db::Database;
 using seventhslide::db::MediaKind;
 using seventhslide::db::MediaRepository;
 using seventhslide::db::ServiceRepository;
+using seventhslide::test::memory_library;
 
 namespace {
-
-Database open_db()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
 
 /// Native Freeform document with one image object and, optionally, an image
 /// slide background.
@@ -82,7 +75,7 @@ void touch(const std::filesystem::path& p)
 
 TEST_CASE("referenced_images sees every place an image is shown", "[db][media][refs]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
     ServiceRepository services(db);
     FreeformRepository freeforms(db);
@@ -142,7 +135,7 @@ TEST_CASE("referenced_images sees every place an image is shown", "[db][media][r
 
 TEST_CASE("retarget_file repoints every place referenced_images looks", "[db][media][refs]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
     ServiceRepository services(db);
     FreeformRepository freeforms(db);
@@ -193,7 +186,7 @@ TEST_CASE("retarget_file repoints every place referenced_images looks", "[db][me
 TEST_CASE("retarget_file repoints the service items that play a video or audio file",
           "[db][media][refs]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
     ServiceRepository services(db);
     const auto sid = services.create_service("S");
@@ -213,7 +206,7 @@ TEST_CASE("retarget_file repoints the service items that play a video or audio f
 
 TEST_CASE("list_folder_tree_filenames is read-only and covers nested folders", "[db][media][refs]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
     const auto root = media.folders(MediaKind::Video).create("Root");
     const auto child = media.folders(MediaKind::Video).create("Child", root);
@@ -227,7 +220,7 @@ TEST_CASE("list_folder_tree_filenames is read-only and covers nested folders", "
 
 TEST_CASE("the schema keeps folder trees and their items consistent", "[db][media][schema]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
 
     SECTION("a file is in a folder at most once")
@@ -268,7 +261,7 @@ TEST_CASE("the schema keeps folder trees and their items consistent", "[db][medi
 
 TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
 
     for (const auto kind : seventhslide::db::k_media_kinds) {
@@ -297,7 +290,7 @@ TEST_CASE("every media kind has its own folder tree", "[db][media][schema]")
 TEST_CASE("Playback references answer per kind for a whole folder in one pass",
           "[db][media][refs][audio]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
     ServiceRepository services(db);
 
@@ -491,7 +484,7 @@ TEST_CASE("Deleting a file a signage program plays hides it, or is refused, as f
 
 TEST_CASE("A Freeform's video objects use their videos and their posters", "[db][media][refs][video]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
     ServiceRepository services(db);
     FreeformRepository freeforms(db);
@@ -552,7 +545,7 @@ TEST_CASE("A slide's video background is a reference to its file", "[freeform][m
 TEST_CASE("referenced_images answers many names in one pass, with the statements of one",
           "[db][media][refs]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository media(db);
     ServiceRepository services(db);
     FreeformRepository freeforms(db);
@@ -589,7 +582,7 @@ TEST_CASE("referenced_images answers many names in one pass, with the statements
 TEST_CASE("own_media_named sees the files a document owns in the library and in every copy",
           "[db][freeform][refs]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     ServiceRepository services(db);
     FreeformRepository freeforms(db);
     const std::string owner(32, 'a');

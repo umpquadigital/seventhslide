@@ -4,12 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/media_listing.hpp>
 #include <seventhslide/db/media_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 
 #include <QSqlQuery>
 #include <QString>
@@ -23,6 +22,7 @@ using seventhslide::db::is_media_filename;
 using seventhslide::db::list_media;
 using seventhslide::db::MediaKind;
 using seventhslide::db::MediaRepository;
+using seventhslide::test::memory_library;
 
 namespace {
 
@@ -44,15 +44,6 @@ std::vector<std::string> folder_names(const seventhslide::db::MediaListing& list
         out.push_back(f.name);
     }
     return out;
-}
-
-/// In-memory library with the schema applied.
-Database open_db()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
 }
 
 } // namespace
@@ -86,7 +77,7 @@ TEST_CASE("extension predicates accept the pipeline's formats, any case", "[medi
 
 TEST_CASE("images: the root lists only unfiled files", "[media][listing]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository repo(db);
 
     const auto folder = repo.folders(MediaKind::Image).create("Backgrounds");
@@ -115,7 +106,7 @@ TEST_CASE("images: the root lists only unfiled files", "[media][listing]")
 
 TEST_CASE("images: a hidden file stays hidden inside its folder", "[media][listing]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository repo(db);
 
     const auto folder = repo.folders(MediaKind::Image).create("Slides");
@@ -128,7 +119,7 @@ TEST_CASE("images: a hidden file stays hidden inside its folder", "[media][listi
 
 TEST_CASE("images: the display name is the title, and both are searched", "[media][listing]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository repo(db);
 
     repo.upsert_file(seventhslide::db::MediaKind::Image, "a1b2c3.png", "Sunrise Over Water");
@@ -148,7 +139,7 @@ TEST_CASE("images: the display name is the title, and both are searched", "[medi
 
 TEST_CASE("audio: the registry is what is listed, by title", "[media][listing]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository repo(db);
 
     const auto folder = repo.folders(MediaKind::Audio).create("Preludes");
@@ -176,7 +167,7 @@ TEST_CASE("audio: the registry is what is listed, by title", "[media][listing]")
 
 TEST_CASE("videos: the root lists only unfiled, visible files", "[media][listing]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository repo(db);
 
     const auto folder = repo.folders(MediaKind::Video).create("Bumpers");
@@ -195,7 +186,7 @@ TEST_CASE("videos: the root lists only unfiled, visible files", "[media][listing
 
 TEST_CASE("folders are filtered by the same search", "[media][listing]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     MediaRepository repo(db);
 
     (void)repo.folders(MediaKind::Image).create("Christmas");
@@ -209,7 +200,7 @@ TEST_CASE("folders are filtered by the same search", "[media][listing]")
 TEST_CASE("a folder's and the root's files are found by index, not by reading every row",
           "[media][listing]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     for (const std::string kind : {"image", "video", "audio"}) {
         const auto items = kind + "_folder_items";
         const auto files = kind + "_files";

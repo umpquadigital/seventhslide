@@ -2,7 +2,7 @@
 // video and Freeform browsers share. The controllers' own tests cover what a
 // folder holds; these pin the shared half once.
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 #include "refusals.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,7 +11,6 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 
 #include <QVariantList>
 #include <QVariantMap>
@@ -22,23 +21,12 @@ using seventhslide::app::FolderBrowser;
 using seventhslide::app::MediaBrowserEntry;
 using seventhslide::db::Database;
 using seventhslide::db::FreeformRepository;
+using seventhslide::test::memory_library;
 namespace refusal = seventhslide::app::refusal;
-
-namespace {
-
-Database open_library_db()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
-
-}  // namespace
 
 TEST_CASE("FolderBrowser walks into folders and back up", "[app][folder-browser]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     FreeformRepository repo(db);
     const auto outer = repo.folders().create("Outer");
     const auto inner = repo.folders().create("Inner", outer);
@@ -68,7 +56,7 @@ TEST_CASE("FolderBrowser walks into folders and back up", "[app][folder-browser]
 
 TEST_CASE("FolderBrowser falls back to the root when its folder goes", "[app][folder-browser]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     FreeformRepository repo(db);
     const auto outer = repo.folders().create("Outer");
     const auto inner = repo.folders().create("Inner", outer);
@@ -87,7 +75,7 @@ TEST_CASE("FolderBrowser falls back to the root when its folder goes", "[app][fo
 
 TEST_CASE("FolderBrowser search and the browser's leading rows", "[app][folder-browser]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     FreeformRepository repo(db);
     const auto outer = repo.folders().create("Outer");
     const auto inner = repo.folders().create("Inner", outer);
@@ -125,7 +113,7 @@ TEST_CASE("FolderBrowser search and the browser's leading rows", "[app][folder-b
 
 TEST_CASE("FolderBrowser folder edits", "[app][folder-browser]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     FreeformRepository repo(db);
 
     FolderBrowser browser;

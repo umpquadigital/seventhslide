@@ -14,6 +14,7 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/parse/bible.hpp>
 
+#include "db_test_helpers.hpp"
 #include "test_qt_app.hpp"
 
 #include <QSqlQuery>
@@ -36,21 +37,9 @@ using seventhslide::freeform::make_document;
 using seventhslide::model::FreeformItem;
 using seventhslide::model::BibleVerse;
 using seventhslide::model::StyleProfile;
+using seventhslide::test::memory_library;
 
 namespace {
-
-void ensure_qcore_application()
-{
-    seventhslide::test::ensure_qt_application();
-}
-
-Database open_library_db()
-{
-    ensure_qcore_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
 
 int table_exists(Database& db, const char* name)
 {
@@ -64,7 +53,7 @@ int table_exists(Database& db, const char* name)
 
 TEST_CASE("A table's columns are read once, and again once the schema is made", "[db][library]")
 {
-    ensure_qcore_application();
+    seventhslide::test::ensure_qt_application();
     Database db = Database::open_memory();
     // Asked before the schema is there: none, and not kept that way.
     CHECK(db.table_columns("songs").empty());
@@ -78,7 +67,7 @@ TEST_CASE("A table's columns are read once, and again once the schema is made", 
 
 TEST_CASE("initial schema creates media bible freeform and style tables", "[db][library]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     REQUIRE(db.query_int(
                 "SELECT COUNT(*) FROM pragma_table_info('freeform_items') WHERE name='document'", 0)
             == 1);
@@ -101,7 +90,7 @@ TEST_CASE("initial schema creates media bible freeform and style tables", "[db][
 
 TEST_CASE("MediaRepository image upsert preserves library_visible", "[db][library][media]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     MediaRepository media(db);
 
     media.upsert_file(seventhslide::db::MediaKind::Image, "abc.jpg", "Alpha");
@@ -122,7 +111,7 @@ TEST_CASE("MediaRepository image upsert preserves library_visible", "[db][librar
 
 TEST_CASE("MediaRepository folders and service image refs", "[db][library][media]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     MediaRepository media(db);
     ServiceRepository services(db);
 
@@ -195,7 +184,7 @@ TEST_CASE("retarget_file prepares each statement once, however many rows change"
           "[db][library][media]")
 {
     const auto prepared_for = [](int rows) {
-        Database db = open_library_db();
+        Database db = memory_library();
         add_image_users(db, rows);
         MediaRepository media(db);
         const auto before = db.statements_prepared();
@@ -211,7 +200,7 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
 {
     SECTION("on its own")
     {
-        Database db = open_library_db();
+        Database db = memory_library();
         add_image_users(db, 2);
         refuse_freeform_writes(db);
         MediaRepository media(db);
@@ -222,7 +211,7 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     }
     SECTION("inside the caller's transaction, which goes on")
     {
-        Database db = open_library_db();
+        Database db = memory_library();
         add_image_users(db, 2);
         refuse_freeform_writes(db);
         MediaRepository media(db);
@@ -238,7 +227,7 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
     }
     SECTION("inside the caller's transaction, which it commits or rolls back with")
     {
-        Database db = open_library_db();
+        Database db = memory_library();
         add_image_users(db, 2);
         MediaRepository media(db);
         {
@@ -258,7 +247,7 @@ TEST_CASE("retarget_file changes everything or nothing", "[db][library][media]")
 
 TEST_CASE("BibleRepository import and lookup", "[db][library][bible]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     BibleRepository bibles(db);
 
     std::vector<BibleVerse> verses = {
@@ -284,7 +273,7 @@ TEST_CASE("BibleRepository import and lookup", "[db][library][bible]")
 
 TEST_CASE("A Bible too large to sync is refused at import, adding nothing", "[db][library][bible]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     BibleRepository bibles(db);
     // Some 16 MB of verses: larger than any record syncs.
     std::vector<BibleVerse> verses;
@@ -309,7 +298,7 @@ TEST_CASE("A Bible too large to sync is refused at import, adding nothing", "[db
 
 TEST_CASE("A Bible import told to stop adds nothing", "[db][library][bible]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     BibleRepository bibles(db);
     std::vector<BibleVerse> verses;
     for (int i = 0; i < 2500; ++i) {
@@ -333,7 +322,7 @@ TEST_CASE("A Bible import told to stop adds nothing", "[db][library][bible]")
 
 TEST_CASE("A Bible keeps its abbreviation and whether it is offered", "[db][library][bible]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     BibleRepository bibles(db);
     const auto id = bibles.import_bible("King James Version", "", {});
 
@@ -357,7 +346,7 @@ TEST_CASE("A Bible keeps its abbreviation and whether it is offered", "[db][libr
 // list could go stale.
 TEST_CASE("BibleRepository book lists follow imports and removals", "[db][library][bible]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     BibleRepository bibles(db);
     const auto kjv = bibles.import_bible(
         "KJV", "", {{.book = "John", .chapter = 3, .verse_num = 16, .text = "For God"},
@@ -383,7 +372,7 @@ TEST_CASE("A Bible that numbers a verse twice imports", "[db][library][bible]")
 {
     // The schema allows one row per verse; the parser folds a repeated number
     // into one verse, so a real-world file with that quirk still imports.
-    Database db = open_library_db();
+    Database db = memory_library();
     BibleRepository bibles(db);
     const auto parsed = seventhslide::parse::parse_bible_file(
         std::string(SEVENTHSLIDE_FIXTURES_DIR) + "/bibles/duplicate_verse.xml");
@@ -396,7 +385,7 @@ TEST_CASE("A Bible that numbers a verse twice imports", "[db][library][bible]")
 
 TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][library][freeform]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     FreeformRepository repo(db);
 
     const auto folder = repo.folders().create("General");
@@ -432,7 +421,7 @@ TEST_CASE("FreeformRepository stores documents and deletes folder trees", "[db][
 
 TEST_CASE("FreeformRepository child folders move reorder and list by folder", "[db][library][freeform]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     FreeformRepository repo(db);
 
     const auto root = repo.folders().create("Shows");
@@ -472,7 +461,7 @@ TEST_CASE("FreeformRepository child folders move reorder and list by folder", "[
 
 TEST_CASE("StyleProfileRepository CRUD", "[db][library][style]")
 {
-    Database db = open_library_db();
+    Database db = memory_library();
     StyleProfileRepository profiles(db);
 
     auto data = StyleProfile::empty_data();
@@ -513,7 +502,7 @@ TEST_CASE("Moving rows into a folder prepares each statement once, however many 
           "[db][library][folders]")
 {
     const auto moved = [](int rows) {
-        Database db = open_library_db();
+        Database db = memory_library();
         FreeformRepository freeforms(db);
         std::vector<std::int64_t> ids;
         for (int i = 0; i < rows; ++i) {
@@ -541,7 +530,7 @@ TEST_CASE("Moving media files into a folder prepares each statement once, howeve
           "[db][library][media]")
 {
     const auto moved = [](int files) {
-        Database db = open_library_db();
+        Database db = memory_library();
         MediaRepository media(db);
         const auto from = media.folders(MediaKind::Image).create("From");
         const auto to = media.folders(MediaKind::Image).create("To");
@@ -570,7 +559,7 @@ TEST_CASE("Saving settings prepares the statement once, however many there are",
           "[db][library][settings]")
 {
     const auto saved = [](int keys) {
-        Database db = open_library_db();
+        Database db = memory_library();
         seventhslide::db::ConfigRepository config(db);
         auto settings = nlohmann::json::object();
         for (int i = 0; i < keys; ++i) {
@@ -587,7 +576,7 @@ TEST_CASE("unlist_files removes the files, hides those kept, and prepares each s
           "[db][library][media]")
 {
     const auto unlisted = [](int files) {
-        Database db = open_library_db();
+        Database db = memory_library();
         MediaRepository media(db);
         const auto folder = media.folders(MediaKind::Image).create("F");
         std::vector<std::string> names;

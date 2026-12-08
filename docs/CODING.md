@@ -1504,6 +1504,20 @@ is `NDI_CONFIG_DIR`, the NDI runtime's only way to find its configuration,
 which `render/ndi_runtime` writes only when its value must change, just
 before the runtime loads.
 
+## Tests
+
+What several test files need lives once, in a `tests/*_helpers.hpp` header,
+and a test file uses it rather than defining its own copy:
+
+- `memory_library()` (`tests/db_test_helpers.hpp`): a new library in memory,
+  its schema made.
+- `read_file` and `write_file` (`tests/file_test_helpers.hpp`): a file's
+  bytes read back, and bytes written as a whole file, its folder made first;
+  `write_filler_file` writes a file of a given size. Each fails the test when
+  the file cannot be read or written. A test that reads a file which may be
+  missing, or writes one without making its folder, uses `file_bytes` and
+  `write_file_bytes` (`tests/store_file_helpers.hpp`), which check nothing.
+
 ## CI and third-party code
 
 - A workflow step names an action from outside this repository by the

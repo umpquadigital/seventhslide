@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "refusals.hpp"
 #include "font_store.hpp"
@@ -31,7 +32,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -42,20 +42,11 @@ using seventhslide::app::MediaController;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
 using seventhslide::test::wait_for_import;
+using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
 namespace refusal = seventhslide::app::refusal;
 
 namespace {
-
-void write_bytes(const fs::path& path, std::size_t size)
-{
-    std::ofstream out(path, std::ios::binary);
-    const std::string block(64u * 1024u, 'v');
-    for (std::size_t done = 0; done < size; done += block.size()) {
-        out.write(block.data(),
-                  static_cast<std::streamsize>(std::min(block.size(), size - done)));
-    }
-}
 
 void write_png(const fs::path& path)
 {
@@ -122,7 +113,7 @@ TEST_CASE("Importing a video returns before the file reaches the library", "[app
     const auto root = facade.media_root();
     const auto src = dir.path / "clip.mp4";
     constexpr std::size_t k_size = 3u * 1024u * 1024u;
-    write_bytes(src, k_size);
+    write_filler_file(src, k_size, 'v');
 
     const auto id = media.import_files(MediaKind::Video, {qpath(src)}, -1);
 
@@ -166,8 +157,8 @@ TEST_CASE("Imported videos get names of their own and keep their titles", "[app]
     auto& media = *facade.media();
     fs::create_directories(dir.path / "a");
     fs::create_directories(dir.path / "b");
-    write_bytes(dir.path / "a" / "intro.mp4", 1000);
-    write_bytes(dir.path / "b" / "intro.mp4", 2000);
+    write_filler_file(dir.path / "a" / "intro.mp4", 1000, 'v');
+    write_filler_file(dir.path / "b" / "intro.mp4", 2000, 'v');
 
     const auto result = wait_for_import(
         media, media.import_files(MediaKind::Video,
@@ -197,8 +188,8 @@ TEST_CASE("Imported audio is registered, lands in its folder and refuses other f
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     auto& media = *facade.media();
-    write_bytes(dir.path / "Prelude in G.mp3", 1000);
-    write_bytes(dir.path / "clip.mp4", 1000);
+    write_filler_file(dir.path / "Prelude in G.mp3", 1000, 'v');
+    write_filler_file(dir.path / "clip.mp4", 1000, 'v');
     const auto folder = media.library(MediaKindQml::Audio)->createFolder(QStringLiteral("Preludes"));
     REQUIRE(folder >= 0);
 
@@ -258,7 +249,7 @@ TEST_CASE("Switching library stops an import and leaves nothing behind", "[app][
     auto& media = *facade.media();
     const auto old_root = facade.media_root();
     const auto src = dir.path / "service.mp4";
-    write_bytes(src, 32u * 1024u * 1024u);
+    write_filler_file(src, 32u * 1024u * 1024u, 'v');
 
     const auto id = media.import_files(MediaKind::Video, {qpath(src)}, -1);
     REQUIRE(facade.libraries()->switchLibrary(QStringLiteral("other")).isEmpty());
@@ -310,8 +301,8 @@ TEST_CASE("Each import reports once, in the order it was started", "[app][media]
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     auto& media = *facade.media();
-    write_bytes(dir.path / "notes.txt", 10);
-    write_bytes(dir.path / "clip.mp4", 10);
+    write_filler_file(dir.path / "notes.txt", 10, 'v');
+    write_filler_file(dir.path / "clip.mp4", 10, 'v');
     std::vector<qint64> reported;
     std::vector<QVariantMap> results;
     QObject::connect(&media, &MediaController::importFinished,
@@ -366,20 +357,20 @@ TEST_CASE("A library opens without the staging and thumbnail temp files a crash 
     }
     fs::create_directories(root / "videos");
     fs::create_directories(root / "images");
-    write_bytes(root / "videos" / ".import-0123abcd.part", 100);
-    write_bytes(root / "images" / ".import-4567ef01.part", 100);
-    write_bytes(root / "videos" / "keep.mp4", 100);
-    write_bytes(root / "videos" / ".import-notes.txt", 100);
+    write_filler_file(root / "videos" / ".import-0123abcd.part", 100, 'v');
+    write_filler_file(root / "images" / ".import-4567ef01.part", 100, 'v');
+    write_filler_file(root / "videos" / "keep.mp4", 100, 'v');
+    write_filler_file(root / "videos" / ".import-notes.txt", 100, 'v');
     // A download's folder, with yt-dlp's half-made file in it.
     fs::create_directories(root / "videos" / ".import-dl000000.part");
-    write_bytes(root / "videos" / ".import-dl000000.part" / "abc.mp4.part", 100);
+    write_filler_file(root / "videos" / ".import-dl000000.part" / "abc.mp4.part", 100, 'v');
     fs::create_directories(root / "theme_backgrounds");
-    write_bytes(root / "theme_backgrounds" / ".import-89abcdef.part", 100);
+    write_filler_file(root / "theme_backgrounds" / ".import-89abcdef.part", 100, 'v');
     fs::create_directories(root / "thumbs" / "160");
     fs::create_directories(root / "thumbs" / "freeform");
-    write_bytes(root / "thumbs" / "160" / "a.jpg.999999999-0.tmp", 100);
-    write_bytes(root / "thumbs" / "freeform" / "3.stamp.999999999-1.tmp", 100);
-    write_bytes(root / "thumbs" / "160" / "a.jpg", 100);
+    write_filler_file(root / "thumbs" / "160" / "a.jpg.999999999-0.tmp", 100, 'v');
+    write_filler_file(root / "thumbs" / "freeform" / "3.stamp.999999999-1.tmp", 100, 'v');
+    write_filler_file(root / "thumbs" / "160" / "a.jpg", 100, 'v');
 
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
@@ -400,7 +391,7 @@ TEST_CASE("Tearing down mid-import leaves no file the library would list", "[app
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
     const auto src = dir.path / "long.mp4";
-    write_bytes(src, 64u * 1024u * 1024u);
+    write_filler_file(src, 64u * 1024u * 1024u, 'v');
     fs::path root;
     {
         SessionFacade facade;
@@ -426,8 +417,8 @@ TEST_CASE("Import progress is published while files copy", "[app][media][import]
     SessionFacade facade;
     REQUIRE(facade.open_database(dir.path / "library.db"));
     auto& media = *facade.media();
-    write_bytes(dir.path / "one.mp4", 1000);
-    write_bytes(dir.path / "two.mp4", 1000);
+    write_filler_file(dir.path / "one.mp4", 1000, 'v');
+    write_filler_file(dir.path / "two.mp4", 1000, 'v');
     QSignalSpy progress(&media, &MediaController::importProgressChanged);
 
     const auto id = media.import_files(
@@ -461,8 +452,8 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
     REQUIRE(facade.init_libraries(dir.path / "data"));
     auto& media = *facade.media();
     write_png(dir.path / "slide.png");
-    write_bytes(dir.path / "clip.mp4", 1000);
-    write_bytes(dir.path / "hymn.mp3", 1000);
+    write_filler_file(dir.path / "clip.mp4", 1000, 'v');
+    write_filler_file(dir.path / "hymn.mp3", 1000, 'v');
     write_png(dir.path / "dawn.png");
     (void)wait_for_import(media, media.import_files(MediaKind::Image,
                                                     {qpath(dir.path / "slide.png")}, -1));

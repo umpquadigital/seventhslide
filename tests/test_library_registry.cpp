@@ -1,13 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/library/library.hpp>
 
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string>
 #include <system_error>
 
@@ -20,22 +20,8 @@ using seventhslide::library::media_root;
 using seventhslide::library::slugify;
 
 using seventhslide::test::TempDir;
-
-namespace {
-
-void write_bytes(const fs::path& file, const std::string& bytes)
-{
-    std::ofstream(file, std::ios::binary) << bytes;
-}
-
-std::string read_bytes(const fs::path& file)
-{
-    std::ifstream in(file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-}  // namespace
-
+using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 TEST_CASE("Library layout has one spelling", "[library]")
 {
@@ -191,7 +177,7 @@ TEST_CASE("A new library never takes the folder of one removed from the list", "
     CHECK(entry->root == tmp.path / "libraries" / "kids-2");
     CHECK_FALSE(fs::exists(database_file(entry->root)));
     // The old folder is left as it was, for "Add existing library".
-    CHECK(read_bytes(database_file(old_root)) == "the old library");
+    CHECK(read_file(database_file(old_root)) == "the old library");
 }
 
 TEST_CASE("create passes over a folder no library lists", "[library]")
@@ -297,7 +283,7 @@ std::string require_refused(const std::string& bytes)
 {
     TempDir tmp;
     const auto file = tmp.path / "libraries.json";
-    write_bytes(file, bytes);
+    write_file(file, bytes);
 
     LibraryRegistry registry(tmp.path);
     registry.load();
@@ -317,7 +303,7 @@ std::string require_refused(const std::string& bytes)
     fs::create_directories(own);
     REQUIRE(registry.attach(own, "Own").error == registry.load_error());
     REQUIRE(fs::is_empty(own));
-    REQUIRE(read_bytes(file) == bytes);
+    REQUIRE(read_file(file) == bytes);
     return registry.load_error();
 }
 
@@ -372,12 +358,12 @@ TEST_CASE("A registry read after a refused one is written again", "[library]")
 {
     TempDir tmp;
     const auto file = tmp.path / "libraries.json";
-    write_bytes(file, "garbage");
+    write_file(file, "garbage");
     LibraryRegistry registry(tmp.path);
     registry.load();
     REQUIRE_FALSE(registry.load_error().empty());
 
-    write_bytes(file, R"({"version":1,"active":"a","libraries":[{"id":"a","name":"A","path":"/tmp/a"}]})");
+    write_file(file, R"({"version":1,"active":"a","libraries":[{"id":"a","name":"A","path":"/tmp/a"}]})");
     registry.load();
     REQUIRE(registry.load_error().empty());
     REQUIRE(registry.rename("a", "Archive").ok());
@@ -480,13 +466,13 @@ TEST_CASE("A library list held by another running copy is read and never written
         REQUIRE(registry.create("Second").ok());
     }
     const auto file = LibraryRegistry(tmp.path).registry_file();
-    auto bytes = read_bytes(file);
+    auto bytes = read_file(file);
     const bool active_gone = GENERATE(false, true);
     if (active_gone) {
         // What ensure_default would put right.
         bytes = R"({"version": 1, "active": "gone", "libraries": [{"id": "default", "name": "Main Library", "path": "a"},
                     {"id": "second", "name": "Second", "path": "b"}]})";
-        write_bytes(file, bytes);
+        write_file(file, bytes);
     }
     CAPTURE(active_gone);
 
@@ -511,7 +497,7 @@ TEST_CASE("A library list held by another running copy is read and never written
     CHECK(registry.set_active("second").ok());
     CHECK(registry.active_id() == "second");
     CHECK_FALSE(registry.save());
-    CHECK(read_bytes(file) == bytes);
+    CHECK(read_file(file) == bytes);
 }
 
 TEST_CASE("is_local_only names what stays on this computer", "[library][sync]")

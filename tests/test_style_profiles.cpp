@@ -2,13 +2,12 @@
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/db/style_profile_repository.hpp>
 #include <seventhslide/db/style_profiles.hpp>
 #include <seventhslide/model/app_settings.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -30,6 +29,7 @@ using seventhslide::db::normalize_profile_data;
 using seventhslide::db::snapshot_live;
 using seventhslide::db::theme_map_deltas;
 using seventhslide::db::verse_order_deltas;
+using seventhslide::test::memory_library;
 
 namespace {
 
@@ -42,14 +42,6 @@ nlohmann::json load_fixture()
     nlohmann::json j;
     in >> j;
     return j;
-}
-
-Database open_db()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
 }
 
 OutputConfig make_oc(std::string id, std::string name, nlohmann::json defaults)
@@ -126,7 +118,7 @@ TEST_CASE("Style profile pure blob helpers match the golden fixture", "[theme]")
 
 TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     StyleProfileRepository profiles(db);
     SongRepository songs(db);
     ConfigRepository config(db);
@@ -190,7 +182,7 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
 
 TEST_CASE("A profile switch that fails leaves the live outputs as they were", "[theme][db]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     StyleProfileRepository profiles(db);
     SongRepository songs(db);
     ConfigRepository config(db);
@@ -220,7 +212,7 @@ TEST_CASE("A profile switch that fails leaves the live outputs as they were", "[
 
 TEST_CASE("StyleProfileService ensure_seeded repairs stale id without apply", "[theme][db]")
 {
-    Database db = open_db();
+    Database db = memory_library();
     StyleProfileRepository profiles(db);
     SongRepository songs(db);
     ConfigRepository config(db);
@@ -251,7 +243,7 @@ TEST_CASE("Style profiles with the same number list in the order every computer 
 {
     // Two computers that each added a profile apart give both the same
     // number, and each has its own first by local id. The uid settles it.
-    Database db = open_db();
+    Database db = memory_library();
     StyleProfileRepository profiles(db);
     SongRepository songs(db);
     ConfigRepository config(db);
@@ -289,7 +281,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
 {
     using seventhslide::model::k_setting_theme_priority;
 
-    Database db = open_db();
+    Database db = memory_library();
     StyleProfileRepository profiles(db);
     SongRepository songs(db);
     ConfigRepository config(db);

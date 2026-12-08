@@ -9,6 +9,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "file_test_helpers.hpp"
 #include "signage_machine_test_helpers.hpp"
 #include "signage_update_test_helpers.hpp"
 #include "store_file_helpers.hpp"
@@ -37,7 +38,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -55,15 +55,12 @@ using seventhslide::update::UpdateRequest;
 using seventhslide::update::UpdateSettings;
 using seventhslide::update::Version;
 using State = MachineUpdater::State;
+using seventhslide::test::file_bytes;
+using seventhslide::test::write_file;
 using namespace seventhslide::test::signage_machine;
 using namespace seventhslide::test::signage_update;
 
 namespace {
-
-std::string read(const fs::path& path)
-{
-    return seventhslide::util::read_file(path).value_or(std::string());
-}
 
 /// A machine's updater running 1.3.0, its retries and looks quick.
 struct Updating {
@@ -145,7 +142,7 @@ TEST_CASE("A machine installs the newest version an editor it heard runs, and ke
         const auto staged =
             seventhslide::update::check_staged(u.installer.dir.path, v(version), k_deb, u.releases.key.key());
         REQUIRE(staged.has_value());
-        CHECK(read(staged->path) == Releases::package_of(version));
+        CHECK(file_bytes(staged->path) == Releases::package_of(version));
     }
     // Nothing more is begun while it installs, and once it did, it ends.
     updater.heard("b", "1.5.0");
@@ -551,17 +548,11 @@ TEST_CASE("An editor no longer of the machine's library counts no more", "[updat
 
 namespace {
 
-void write(const fs::path& path, const std::string& text)
-{
-    fs::create_directories(path.parent_path());
-    std::ofstream{path, std::ios::binary} << text;
-}
-
 /// A program at ``path`` that says what it was run with, in ``path``.said,
 /// and ends with ``status``.
 std::string stub(const fs::path& path, int status, const std::string& also = {})
 {
-    write(path, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.said\"\n" + also + "\nexit " + std::to_string(status) + "\n");
+    write_file(path, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.said\"\n" + also + "\nexit " + std::to_string(status) + "\n");
     fs::permissions(path, fs::perms::owner_all);
     return path.string();
 }
@@ -587,11 +578,11 @@ TEST_CASE("A machine's service installs what it staged, through the system's", "
         return *said;
     };
     CHECK(install().empty());
-    CHECK(read(dir.path / "start.said") == "--first\nseventhslide-signage-update.service\n");
+    CHECK(file_bytes(dir.path / "start.said") == "--first\nseventhslide-signage-update.service\n");
 
     options.start = {stub(dir.path / "start", 1)};
     CHECK(install() == "The update could not be installed.");
-    write(options.kept / "failed", "Not signed.\nmore\n");
+    write_file(options.kept / "failed", "Not signed.\nmore\n");
     CHECK(install() == "Not signed.");
     options.start = {(dir.path / "none").string()};
     CHECK(install() == "Not signed.");
@@ -601,8 +592,8 @@ TEST_CASE("A machine's service installs what it staged, through the system's", "
     CHECK(fs::is_directory(options.staging));
     CHECK_FALSE(installer.on_trial());
     CHECK_FALSE(installer.went_back_from().has_value());
-    write(options.kept / "trial" / "version", "1.4.0\n");
-    write(options.kept / "went-back", "1.5.0\n");
+    write_file(options.kept / "trial" / "version", "1.4.0\n");
+    write_file(options.kept / "went-back", "1.5.0\n");
     CHECK(installer.on_trial());
     CHECK(installer.went_back_from() == v("1.5.0"));
     CHECK_FALSE(ServiceInstaller(v("1.3.0"), options).on_trial());
@@ -625,8 +616,8 @@ TEST_CASE("Root installs only a newer release, signed, and keeps the one it repl
     options.key = releases.key.key();
     options.helper = stub(dir.path / "helper", 0);
     fs::create_directories(options.kept);
-    const auto said = [&] { return read(dir.path / "helper.said"); };
-    const auto ask = [&](const UpdateRequest& request) { write(options.staging / "update.json", request.to_text()); };
+    const auto said = [&] { return file_bytes(dir.path / "helper.said"); };
+    const auto ask = [&](const UpdateRequest& request) { write_file(options.staging / "update.json", request.to_text()); };
     const auto trial = options.kept / "trial";
 
     CHECK_THAT(install_staged(options), ContainsSubstring("No update is staged"));
@@ -641,14 +632,14 @@ TEST_CASE("Root installs only a newer release, signed, and keeps the one it repl
     CHECK(said().empty());
 
     releases.publish("1.3.0");
-    write(options.kept / "went-back", "1.3.9\n");
+    write_file(options.kept / "went-back", "1.3.9\n");
     CHECK(install_staged(options).empty());
     CHECK(said() == (options.staging / "1.4.0" / k_deb).string() + "\n"
                         + seventhslide::crypto::sha256_hex(Releases::package_of("1.4.0")) + "\ndeb\n");
-    CHECK(read(trial / "version") == "1.4.0\n");
-    CHECK(read(trial / "replaced") == "1.3.0\n");
-    CHECK(read(trial / "starts") == "0\n");
-    CHECK(read(trial / "replaced.deb") == Releases::package_of("1.3.0"));
+    CHECK(file_bytes(trial / "version") == "1.4.0\n");
+    CHECK(file_bytes(trial / "replaced") == "1.3.0\n");
+    CHECK(file_bytes(trial / "starts") == "0\n");
+    CHECK(file_bytes(trial / "replaced.deb") == Releases::package_of("1.3.0"));
     CHECK_FALSE(fs::exists(options.kept / "went-back"));
     CHECK_FALSE(fs::exists(options.kept / "trial.new"));
 

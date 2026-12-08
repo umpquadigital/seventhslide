@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "db_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 
@@ -28,9 +29,8 @@ struct Fixture {
     BibleRepository bibles;
     std::int64_t id = 0;
 
-    Fixture() : db(Database::open_memory()), bibles(db)
+    Fixture() : db(seventhslide::test::memory_library()), bibles(db)
     {
-        seventhslide::db::ensure_schema(db);
         std::vector<BibleVerse> verses;
         for (int v = 1; v <= 36; ++v) {
             verses.push_back({.book = "John", .chapter = 3, .verse_num = v,

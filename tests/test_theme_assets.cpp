@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
+#include "file_test_helpers.hpp"
 #include "refusals.hpp"
 #include "media_controller.hpp"
 #include "qvariant_json.hpp"
@@ -22,7 +23,6 @@
 #include <QVariantMap>
 
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <vector>
@@ -30,6 +30,7 @@
 using seventhslide::app::OutputSettingsController;
 using seventhslide::app::SessionFacade;
 using seventhslide::app::ThemeController;
+using seventhslide::test::write_filler_file;
 namespace fs = std::filesystem;
 namespace refusal = seventhslide::app::refusal;
 
@@ -37,16 +38,6 @@ namespace {
 
 const QString k_output = QStringLiteral("Main");
 const QString k_bg = QStringLiteral("bg");
-
-void write_bytes(const fs::path& path, std::size_t size)
-{
-    std::ofstream out(path, std::ios::binary);
-    const std::string block(64u * 1024u, 'b');
-    for (std::size_t done = 0; done < size; done += block.size()) {
-        out.write(block.data(),
-                  static_cast<std::streamsize>(std::min(block.size(), size - done)));
-    }
-}
 
 QString file_url(const fs::path& path)
 {
@@ -157,7 +148,7 @@ TEST_CASE("A theme background upload copies off the GUI thread", "[app][theme][i
     const auto theme_id = first_bg_theme(themes);
     const auto before = bg_image(themes, theme_id);
     const auto src = dir.path / "loop.png";
-    write_bytes(src, 2u * 1024u * 1024u);
+    write_filler_file(src, 2u * 1024u * 1024u, 'b');
 
     const auto id = themes.upload_asset(k_output, theme_id, k_bg, file_url(src));
 
@@ -220,7 +211,7 @@ TEST_CASE("An upload to a theme deleted while it copied leaves nothing", "[app][
     const auto theme_id = created.value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(theme_id.isEmpty());
     const auto src = dir.path / "bg.png";
-    write_bytes(src, 1000);
+    write_filler_file(src, 1000, 'b');
 
     const auto id = themes.upload_asset(k_output, theme_id, k_bg, file_url(src));
     REQUIRE(themes.remove(k_output, k_bg, theme_id).isEmpty());
@@ -239,7 +230,7 @@ TEST_CASE("Switching library stops a theme background upload", "[app][theme][imp
     auto& themes = *facade.library_show().themes();
     const auto old_dir = seventhslide::theme::theme_assets_dir(facade.media_root());
     const auto src = dir.path / "loop.mp4";
-    write_bytes(src, 32u * 1024u * 1024u);
+    write_filler_file(src, 32u * 1024u * 1024u, 'b');
 
     const auto id = themes.upload_asset(k_output, first_bg_theme(themes),
                                        QStringLiteral("bg_video"), file_url(src));
@@ -260,7 +251,7 @@ TEST_CASE("A duplicated theme gets its own background file at once", "[app][them
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     const auto src = dir.path / "bg.png";
-    write_bytes(src, 4u * 1024u * 1024u);
+    write_filler_file(src, 4u * 1024u * 1024u, 'b');
     REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, original, k_bg, file_url(src)))
                 .isEmpty());
     const auto original_url = bg_image(themes, original);
@@ -294,7 +285,7 @@ TEST_CASE("A theme waits for a background it would share that is on its way",
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     const auto src = dir.path / "bg.png";
-    write_bytes(src, 1024);
+    write_filler_file(src, 1024, 'b');
     REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, original, k_bg, file_url(src)))
                 .isEmpty());
     const auto original_url = bg_image(themes, original);
@@ -364,7 +355,7 @@ TEST_CASE("A deleted background theme's files go only once the outputs are saved
                               .toString();
     REQUIRE_FALSE(theme_id.isEmpty());
     const auto src = dir.path / "bg.png";
-    write_bytes(src, 1000);
+    write_filler_file(src, 1000, 'b');
     REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, theme_id, k_bg, file_url(src)))
                 .isEmpty());
     const auto url = bg_image(themes, theme_id);
@@ -403,7 +394,7 @@ TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
                               .toString();
     REQUIRE_FALSE(theme_id.isEmpty());
     const auto first = dir.path / "first.png";
-    write_bytes(first, 1000);
+    write_filler_file(first, 1000, 'b');
     REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, theme_id, k_bg, file_url(first)))
                 .isEmpty());
     const auto url = bg_image(themes, theme_id);
@@ -412,7 +403,7 @@ TEST_CASE("A theme's replaced picture goes only once the outputs are saved",
     const auto assets = seventhslide::theme::theme_assets_dir(facade.media_root());
     const auto files_before = files_in(assets).size();
     const auto second = dir.path / "second.png";
-    write_bytes(second, 2000);
+    write_filler_file(second, 2000, 'b');
     QSignalSpy rebuilt(&themes, &ThemeController::outputsEdited);
 
     // The outputs cannot be saved: the theme keeps its picture and its file,
@@ -455,7 +446,7 @@ TEST_CASE("A theme's background changed by an edit goes only once the outputs ar
         const auto id = themes.create(k_output, k_bg, name).value(QStringLiteral("id")).toString();
         REQUIRE_FALSE(id.isEmpty());
         const auto src = dir.path / (name.toStdString() + ".png");
-        write_bytes(src, bytes);
+        write_filler_file(src, bytes, 'b');
         REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, id, k_bg, file_url(src)))
                     .isEmpty());
         return id;
@@ -510,7 +501,7 @@ TEST_CASE("A theme made while the outputs cannot be saved leaves no file", "[app
     auto& themes = *facade.library_show().themes();
     const auto original = first_bg_theme(themes);
     const auto src = dir.path / "bg.png";
-    write_bytes(src, 1000);
+    write_filler_file(src, 1000, 'b');
     REQUIRE(wait_for_upload(themes, themes.upload_asset(k_output, original, k_bg, file_url(src)))
                 .isEmpty());
     const auto assets = seventhslide::theme::theme_assets_dir(facade.media_root());
@@ -543,7 +534,7 @@ TEST_CASE("A deleted output's theme files go only once the outputs are saved",
         themes.create(stage, k_bg, QStringLiteral("Stage picture")).value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(theme_id.isEmpty());
     const auto src = dir.path / "bg.png";
-    write_bytes(src, 1000);
+    write_filler_file(src, 1000, 'b');
     REQUIRE(wait_for_upload(themes, themes.upload_asset(stage, theme_id, k_bg, file_url(src)))
                 .isEmpty());
     const auto url = bg_image(themes, theme_id, stage);

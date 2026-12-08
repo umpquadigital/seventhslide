@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "signed_release.hpp"
 #include "test_temp_dir.hpp"
 
@@ -16,7 +17,6 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <utility>
@@ -28,6 +28,7 @@
 
 namespace fs = std::filesystem;
 using nlohmann::json;
+using seventhslide::test::write_file;
 using namespace seventhslide::update;
 
 namespace {
@@ -37,12 +38,6 @@ Version v(const char* text)
     const auto version = parse_version(text);
     REQUIRE(version.has_value());
     return *version;  // NOLINT(bugprone-unchecked-optional-access): just required
-}
-
-void write(const fs::path& path, const std::string& text)
-{
-    fs::create_directories(path.parent_path());
-    std::ofstream{path, std::ios::binary} << text;
 }
 
 }  // namespace
@@ -113,9 +108,9 @@ TEST_CASE("What a staged update asks for", "[update][signage]")
     }
     const seventhslide::test::TempDir dir;
     CHECK_FALSE(staged_request(dir.path).has_value());
-    write(dir.path / "update.json", both.to_text());
+    write_file(dir.path / "update.json", both.to_text());
     CHECK(staged_request(dir.path) == both);
-    write(dir.path / "update.json", both.to_text() + std::string(128 * 1024, ' '));
+    write_file(dir.path / "update.json", both.to_text() + std::string(128 * 1024, ' '));
     CHECK_FALSE(staged_request(dir.path).has_value());
 }
 
@@ -145,7 +140,7 @@ TEST_CASE("A staged package counts only with the digest its signed checksums giv
 
     SECTION("changed after it was signed")
     {
-        write(release / "SHA2-256SUMS", std::string(64, 'b') + "  " + deb + "\n");
+        write_file(release / "SHA2-256SUMS", std::string(64, 'b') + "  " + deb + "\n");
         CHECK_FALSE(check_staged(dir.path, v("1.4.0"), deb, key.key()).has_value());
     }
     SECTION("unsigned")
@@ -159,7 +154,7 @@ TEST_CASE("A staged package counts only with the digest its signed checksums giv
 TEST_CASE("Only a plain file is read from a folder a user may change", "[update][signage]")
 {
     const seventhslide::test::TempDir dir;
-    write(dir.path / "file", "here");
+    write_file(dir.path / "file", "here");
     CHECK(read_plain_file(dir.path / "file", 4) == "here");
     CHECK_FALSE(read_plain_file(dir.path / "file", 3).has_value());
     CHECK_FALSE(read_plain_file(dir.path / "none", 4).has_value());

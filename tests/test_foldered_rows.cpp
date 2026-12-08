@@ -7,14 +7,13 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/web_page.hpp>
 
 #include <nlohmann/json.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -83,9 +82,7 @@ TEMPLATE_TEST_CASE("A library's rows are filed in its folders, and filing leaves
                    "[db][folders]", FreeformRows, WebRows)
 {
     using Kind = TestType;
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
+    Database db = seventhslide::test::memory_library();
     typename Kind::Repository repo(db);
 
     std::vector<std::int64_t> ids;
