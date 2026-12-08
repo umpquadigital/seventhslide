@@ -486,7 +486,9 @@ To make a release:
    and the Windows installer install and start. The Windows program is
    started with `packaging/windows/check.ps1` from the folder it is gathered
    in and again where the installer puts it, which also checks that the
-   uninstaller removes it. The disk image is not checked. It then creates a
+   uninstaller removes it. The Ubuntu 24.04 deb, which carries its own Qt,
+   is also started with `seventhslide --startup-check` on a virtual display
+   (Xvfb). The disk image is not checked. It then creates a
    draft release of the tag containing the packages, `SHA2-256SUMS`, notes
    generated from the commits since the last release, and an attestation of
    where each file was built. You can verify a file with

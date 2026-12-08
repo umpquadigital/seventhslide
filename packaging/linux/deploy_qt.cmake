@@ -27,6 +27,10 @@
 # __QT_DEPLOY_PLUGINS, its own list, which is edited here: Qt 6.8 has no
 # option for it.
 #
+# __QT_DEPLOY_PLUGINS and _qt_internal_deploy_qml_imports_for_target are
+# Qt's private names, so this runs only with the Qt it was tried with (the
+# top-level CMakeLists.txt refuses any other).
+#
 # Qt 6.8's WebEngine step adds DESTDIR to a path that has it already (CPack
 # installs with a DESTDIR), so the deploy runs with the whole destination as
 # its prefix and no DESTDIR, which is put back after.
