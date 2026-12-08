@@ -31,6 +31,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -492,7 +493,10 @@ TEST_CASE("An editor sends any machine of the library a program, and sees what i
             send.program = program_id;
             send.edition = edition->hash;
         }
-        send.sent_at = seventhslide::signage::send_time_now();
+        // Dated as the app dates one: after the newest, in the same millisecond too.
+        const auto newest = SignageRepository(db).newest_send(machine, false);
+        send.sent_at = seventhslide::signage::next_send_time(newest ? std::string_view(newest->sent_at)
+                                                                    : std::string_view());
         send.sender = "church";
         SignageRepository(db).add_send(seventhslide::signage::send_row(send, key, edition.get()));
         sent = std::move(edition);
@@ -620,7 +624,10 @@ TEST_CASE("Two machines sent a program since deleted are each listed as such", "
         send.machine = machine;
         send.program = program_id;
         send.edition = edition->hash;
-        send.sent_at = seventhslide::signage::send_time_now();
+        // Dated as the app dates one: after the newest, in the same millisecond too.
+        const auto newest = SignageRepository(db).newest_send(machine, false);
+        send.sent_at = seventhslide::signage::next_send_time(newest ? std::string_view(newest->sent_at)
+                                                                    : std::string_view());
         send.sender = "church";
         SignageRepository(db).add_send(seventhslide::signage::send_row(send, key, edition.get()));
         done({});
