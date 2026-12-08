@@ -168,8 +168,6 @@ function connect() {
         toast(msg.error || 'Refused', 'error');
         views.refused();
       }
-    } else if (msg.type === 'toast') {
-      toast(msg.text, msg.level);
     } else if (msg.type === 'error') {
       toast(msg.text, 'error');
     }
@@ -181,8 +179,8 @@ function connect() {
 }
 
 // A socket closed because this device is no longer signed in (its token
-// expired, the PIN changed, every device was signed out) is refused however
-// often it retries, so ask for the PIN instead. Otherwise try again.
+// expired, or the PIN changed) is refused however often it retries, so ask
+// for the PIN instead. Otherwise try again.
 async function reconnect() {
   reconnectTimer = 0;
   let hello = null;

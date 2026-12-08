@@ -53,7 +53,7 @@ TEST_CASE("Auth: a set PIN admits only itself", "[remote]")
     REQUIRE_FALSE(auth.check_pin(QString{}));
 }
 
-TEST_CASE("Auth: tokens are minted, honoured, and revocable", "[remote]")
+TEST_CASE("Auth: tokens are minted and honoured", "[remote]")
 {
     Auth auth;
     auth.set_pin(QStringLiteral("1234"));
@@ -63,9 +63,6 @@ TEST_CASE("Auth: tokens are minted, honoured, and revocable", "[remote]")
     REQUIRE(auth.valid_token(token));
     REQUIRE_FALSE(auth.valid_token(QStringLiteral("not-a-token")));
     REQUIRE_FALSE(auth.valid_token(QString{}));
-
-    auth.clear_tokens();
-    REQUIRE_FALSE(auth.valid_token(token));
 }
 
 TEST_CASE("Auth: changing the PIN invalidates issued tokens", "[remote]")

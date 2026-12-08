@@ -28,7 +28,7 @@ const bible = {
 export async function ensureBibles(force) {
   if (force || !bible.list.length) {
     const body = await api('/api/library/bibles?q=&offset=0&limit=50');
-    bible.list = (body.rows || []).filter((b) => b.id && !b.book && !b.verse);
+    bible.list = (body.rows || []).filter((b) => b.id);
   }
   if (bible.current.id < 0 && bible.list[0]) {
     bible.current = {
