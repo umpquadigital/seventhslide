@@ -418,7 +418,8 @@ public:
     }
 
     // --- App settings ---
-    /// CCLI, theme priority, preview video, font bundling, remote prefs.
+    /// The organization's name, the CCLI licence number and the theme
+    /// priority, with this computer's remote settings (enabled, PIN, port).
     Q_INVOKABLE QVariantMap getAppSettings();
     /// Persist settings map. Empty return = ok.
     Q_INVOKABLE QString updateAppSettings(const QVariantMap& fields);

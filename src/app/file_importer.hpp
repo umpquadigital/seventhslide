@@ -2,9 +2,9 @@
 
 // Copies files the operator brings into the library, off the GUI thread.
 //
-// A video can be gigabytes. Copied on the GUI thread, it froze the operator
-// UI, the outputs and the remote for as long as the copy took. Here the bytes
-// move on one worker thread. Everything that touches the library (final names,
+// A video can be gigabytes, so the bytes move on one worker thread, never the
+// GUI thread: the operator UI, the outputs and the remote keep running while
+// a copy takes as long as it takes. Everything that touches the library (final names,
 // the database, themes, the browsers) stays with the owner, on the GUI thread,
 // in the callback a batch finishes with.
 //

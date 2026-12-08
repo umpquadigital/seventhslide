@@ -51,8 +51,8 @@ public:
                    const LiveLibraryController& live_library,
                    QObject* parent = nullptr);
 
-    /// "song", "bible", "service", "freeform", "video", "audio", "image" or
-    /// "empty".
+    /// "song", "bible", "service", "freeform", "video", "audio", "image",
+    /// "web", "live" or "empty".
     [[nodiscard]] QString mode() const;
     /// Every output not exempt is blank (frozen): what the web remote's
     /// Blank and Freeze show.

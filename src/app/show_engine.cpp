@@ -384,8 +384,8 @@ void ShowEngine::prefetch_neighbour_images()
     if (urls.empty()) {
         return;
     }
-    // Canvas sizes come from the outputs themselves; composing a second set of
-    // frames just to read them back was the most expensive way to ask.
+    // Canvas sizes come from the outputs themselves, not from frames composed
+    // to read them back.
     int edge = 1920;
     for (const auto& oc : session_.outputs()) {
         edge = std::max(edge, std::max(oc.canvas_width, oc.canvas_height));

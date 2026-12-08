@@ -839,8 +839,9 @@ bool PlaybackController::publish_content_frames()
     }
     // A video let go keeps its last picture until its change is over.
     moved = held_content_.expire(leaving_clock_.elapsed(), content_frames_) || moved;
-    // Published every time: a destination that started since the last tick
-    // still needs the held pictures, and a presenter ignores a repeat itself.
+    // Published every tick, moved or not: a presenter ignores a repeat itself,
+    // and one that starts later is given the last published pictures
+    // (OutputSurfaces).
     if (windows_ != nullptr) {
         windows_->set_source_frames("content", content_frames_);
     }

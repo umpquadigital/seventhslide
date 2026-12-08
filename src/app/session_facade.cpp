@@ -3,7 +3,8 @@
 //
 // The class is declared in session_facade.hpp. This file holds the object's
 // own lifetime and wiring, opening and closing the second show, opening and
-// switching libraries, style profiles, and app settings; saving songs and
+// switching libraries, applying a style profile switch (ProfileController
+// keeps the profiles), and app settings; saving songs and
 // passages as Freeform items is session_facade_freeform_convert.cpp.
 
 #include "session_facade.hpp"

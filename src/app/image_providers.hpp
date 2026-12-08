@@ -1,8 +1,7 @@
 #pragma once
 
-// The image providers the operator QML loads from: output and theme
-// previews, media, Freeform and service thumbnails, the live video plate and
-// the icon set.
+// The image providers the operator QML loads from: output, theme and Freeform
+// previews, media, Freeform, service and program thumbnails, and the icon set.
 
 class QQmlEngine;
 

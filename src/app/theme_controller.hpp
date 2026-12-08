@@ -2,17 +2,16 @@
 
 // The theme library of every output, and the images that preview it.
 //
-// Themes live on the outputs: CRUD and category defaults go through the
-// output's own list and persist with it. This object owns what is only about
-// showing them - the designer's draft frame, the gallery thumbnail cache, and
-// the revisions QML binds to so thumbs refresh.
+// Themes live on the session's outputs: CRUD and category defaults go through
+// the output's own list and persist with it. Edits change them in place, keep
+// them as the show's through its setup (IShowSetup), and then emit
+// outputsEdited, on which the application rebuilds what is live. A file a
+// theme no longer names is deleted only once the outputs without it are
+// saved. Owned theme assets go under the open library's media folder.
 //
-// Themes live on the session's outputs. Edits change them in place, keep them
-// as the show's through its setup (IShowSetup), and then emit outputsEdited,
-// on which the application rebuilds what is live. A file a theme
-// no longer names is deleted only once the outputs without it are saved. Owned
-// theme assets go under the open library's media folder; previews render with
-// the shared PreviewResources.
+// This object also owns what is only about showing them: the designer's draft
+// frame, the gallery thumbnail cache, and the revisions QML binds to so thumbs
+// refresh. Previews render with the shared PreviewResources.
 
 #include "file_importer.hpp"
 #include "image_lru_cache.hpp"

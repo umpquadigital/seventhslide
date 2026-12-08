@@ -1,8 +1,8 @@
 #pragma once
 
-// A live source's thumbnail in the Live tab, kept a second fresh from its
-// preview stream (LiveLibraryController). Drawn as LiveFrameItem draws, from
-// the library rather than a show.
+// A live source's thumbnail in the Live tab: the still LiveLibraryController
+// takes once each time the tab shows. Drawn as LiveFrameItem draws, from the
+// library rather than a show.
 
 #include "frame_picture.hpp"
 #include "session_bound_item.hpp"

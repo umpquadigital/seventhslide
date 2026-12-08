@@ -208,9 +208,9 @@ int main(int argc, char* argv[])
     // The app's long-lived objects live on this stack, after ``app`` and before
     // ``engine``, so they are destroyed in reverse: the engine (and the QML
     // holding them) first, then the remote, the session and the output host,
-    // all while the application object still exists. The database connection
-    // needs it to close; parenting them to ``app`` destroyed them after it, and
-    // the session before the remote that refers to it.
+    // all while the application object still exists. They must not be
+    // parented to ``app``: the database connection needs the application
+    // object to close, and the remote must go before the session it refers to.
 
     // Audience output windows. SessionFacade presents SceneFrames here.
     seventhslide::render::OutputWindowHost output_host;
@@ -348,21 +348,21 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    // Audience windows share the process with the operator QML window. Opening
-    // them before the engine exists, or before the event loop is running, left
-    // those surfaces black while in-app previews (which paint inside the QML
-    // window) looked fine. Wait until exec() has started.
+    // Audience windows share the process with the operator QML window. They
+    // open only once the engine exists and the event loop runs (exec() has
+    // started), or their surfaces stay black while in-app previews, which
+    // paint inside the QML window, look fine.
     QTimer::singleShot(0, &session, [&session]() { session.set_audience_outputs_enabled(true); });
 #if defined(__APPLE__)
     QTimer::singleShot(0, &app, [] { seventhslide::app::handle_mac_quit_events(); });
 #endif
-    // Sound to this computer's speakers. Tests never make this call, so they
-    // run the mixer silently on its timer. A minute after starting, then once
-    // a day: a newer SeventhSlide on GitHub. Tests never make this call, so
-    // they never go online. Nor does the startup check make either: it is
-    // about the window, on a computer that may have no sound device. Beside
-    // another copy, the updates are left to it: starting them clears the
-    // folder its downloads go to.
+    // Sound to this computer's speakers, and, a minute after starting and then
+    // once a day, a look for a newer SeventhSlide on GitHub. Tests never make
+    // these calls, so they run the mixer silently on its timer and never go
+    // online. Nor does the startup check: it is about the window, on a
+    // computer that may have no sound device. Beside another copy, the
+    // updates are left to it: starting them clears the folder its downloads
+    // go to.
     if (!check) {
         session.start_listen_device();
         if (!beside_another) {

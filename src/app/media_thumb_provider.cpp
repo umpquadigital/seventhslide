@@ -139,7 +139,7 @@ QImage MediaThumbProvider::draw(const ImageRequest& request)
         }
     }
 
-    // Fallback: bounded decode of the original (still capped by clamp_request).
+    // Fallback: bounded decode of the original (still capped by clamp_thumb_request).
     QImage img = load_scaled(source, box);
     if (img.isNull()) {
         return {};
