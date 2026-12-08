@@ -45,7 +45,7 @@ test('each deck\'s slides are its own pictures', async ({ remote }) => {
   await expect(remote.thumbs).toHaveCount(3);
   const first = await remote.thumbs.first().locator('img').getAttribute('src');
 
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.libraryRow('Welcome').dblclick();
   await expect(remote.thumbs).toHaveCount(1);
   await expect(remote.thumbs.first().locator('img')).not.toHaveAttribute('src', first);

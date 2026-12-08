@@ -27,9 +27,9 @@ test('a reference lists its verses, and a double-click plays one, once', async (
   }]);
 
   // The verse is selected now: its first click plays, the second not again.
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.verses.nth(1).dblclick();
-  await remote.page.waitForTimeout(400);
+  await remote.letPass(400);
   expect(remote.commands('playBibleRef')).toHaveLength(2);
 });
 

@@ -68,7 +68,7 @@ test('T takes what is cued, and what was live goes back to the Preview', async (
   await remote.page.keyboard.press('t');
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
 
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.playFromLibrary('Songs', 'Holy Holy Holy');
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
   await remote.page.keyboard.press('t');
@@ -106,7 +106,7 @@ test('Transition\'s menu takes by a Cut or a Fade of this computer\'s length; Cl
   });
 
   // By a Cut: what went back to the Preview comes live again.
-  await remote.page.waitForTimeout(1600);
+  await remote.letPass(1600);  // the 1500 ms fade ends
   await remote.playFromLibrary('Songs', 'Holy Holy Holy');
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
   await remote.takeMenuButton.click();
@@ -153,7 +153,7 @@ test('a take with nothing cued sends what is live back; with neither side, nothi
   // Nothing cued, something live: the take sends it back to the Preview.
   await expect(remote.transition).toBeEnabled();
   await expect(remote.takeMenuButton).toBeEnabled();
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.page.keyboard.press('t');
   await observer.waitFor((s) => s.preview.occupied && !s.preview.liveOccupied,
     'Grace back in the Preview, nothing live on Stage');
@@ -184,7 +184,7 @@ test('the arrows drive what is live; T not while typing', async ({ app, remote, 
     'what is live moved, nothing cued');
 
   // A T typed into a search box is a letter.
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.playFromLibrary('Songs', 'Holy Holy Holy');
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
   await remote.librarySearch.click();
@@ -207,7 +207,7 @@ test('a blank goes with its side at the take', async ({ app, remote, observer })
   // live comes back blanked.
   await remote.page.keyboard.press('Shift+B');
   await observer.waitFor((s) => stage(s) && stage(s).blank, 'Stage blanked');
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.playFromLibrary('Songs', 'Holy Holy Holy');
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
   await expect(remote.previewBlank).toBeEnabled();
@@ -248,7 +248,7 @@ test('Shift+click on a tab clears what is live, then what is cued; middle-click 
   await remote.playFromLibrary('Songs', 'Amazing Grace');
   await remote.transition.click();
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.playFromLibrary('Songs', 'Holy Holy Holy');
   await expect(remote.previewCurrentWords).toHaveText(HOLY_FIRST);
 
@@ -267,7 +267,7 @@ test('Shift+click on a tab clears what is live, then what is cued; middle-click 
   await expect(remote.stackTab('Stage')).toHaveCount(0);
 
   // Cued alone from the first, one middle-click closes it.
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await sendToStage(app, observer);
   await remote.playFromLibrary('Songs', 'Amazing Grace');
   await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
