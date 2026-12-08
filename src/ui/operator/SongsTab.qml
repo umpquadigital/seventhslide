@@ -140,12 +140,7 @@ LibraryTab {
     function addToService() {
         if (!tab.canAdd)
             return
-        const payload = tab.dragPayload()
-        if (!tab.applyLibraryPayload(payload)) {
-            const ids = payload.songIds || []
-            for (let i = 0; i < ids.length; ++i)
-                tab.show.rundown.addSong(ids[i])
-        }
+        tab.applyLibraryPayload(tab.dragPayload())
     }
 
     function syncSongTitle() {

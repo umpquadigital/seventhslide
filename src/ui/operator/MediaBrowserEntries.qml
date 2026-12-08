@@ -341,12 +341,7 @@ LibraryTab {
     function addToService() {
         if (!root.canAdd)
             return
-        const payload = root.serviceAddPayload()
-        if (payload && !root.applyLibraryPayload(payload) && root.session && payload.kind === "batch") {
-            const items = payload.items || []
-            for (let i = 0; i < items.length; ++i)
-                root.applyLibraryPayload(items[i])
-        }
+        root.applyLibraryPayload(root.serviceAddPayload())
     }
 
     function serviceAddPayload() {

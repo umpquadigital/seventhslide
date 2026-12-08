@@ -567,16 +567,10 @@ Rectangle {
         case "batch":
             return root.addEach(payload.items || [], at,
                                 (item, i) => root.applyLibAddPayload(item, i))
-        case "song":
         case "songs":
-            return root.addEach((payload.songIds && payload.songIds.length)
-                                ? payload.songIds : [payload.songId],
-                                at, (id, i) => rundown.addSong(id, i))
+            return root.addEach(payload.songIds || [], at, (id, i) => rundown.addSong(id, i))
         case "freeform":
             return rundown.addFreeform(payload.freeformId, at)
-        case "freeform_items":
-            return root.addEach(payload.freeformIds || [], at,
-                                (id, i) => rundown.addFreeform(id, i))
         case "freeform_folder":
             return root.addEach(folders, at, (id, i) => rundown.addFreeformFolder(id, i))
         case "bible":
