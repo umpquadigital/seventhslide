@@ -559,8 +559,8 @@ DockState DockState::from_json(const nlohmann::json& j)
     }
     DockState s;
     s.root = std::move(*root);
-    // A panel the saved layout does not know (one added since) goes along
-    // the right edge.
+    // Every panel is in the tree, so setShown and setCollapsed always find it:
+    // one the saved tree lacks, whatever the reason, goes along the right edge.
     for (const auto& id : panel_ids()) {
         if (!seen.contains(id)) {
             insert(s.root, leaf(id), "", Edge::Right);

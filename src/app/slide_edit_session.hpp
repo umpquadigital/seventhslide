@@ -289,9 +289,10 @@ public:
     /// ``kind``: none | color | image | video; ``value`` the colour, or the
     /// picture's or video's library file.
     Q_INVOKABLE QString setBackground(const QString& kind, const QString& value);
-    /// Copy background theme ``theme_id`` into the current slide (plan
-    /// 4.2.1): its colour now, its picture or video once the library has a
-    /// copy, with its fade. Nothing links the slide to the theme afterwards.
+    /// Copy background theme ``theme_id`` into the current slide: its colour
+    /// now, its picture or video once the document's own files have a copy
+    /// (BackgroundThemeCopier), with its fade. Nothing links the slide to the
+    /// theme afterwards.
     Q_INVOKABLE QString copyBackgroundTheme(const QString& theme_id);
     /// ``type``: cut | fade | fade_through_black.
     Q_INVOKABLE QString setBackgroundTransition(const QString& type, int duration_ms);
