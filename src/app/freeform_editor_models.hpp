@@ -52,18 +52,16 @@ public:
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-    /// Rebuild every row from ``editor``. True when a slide's preview key
-    /// changed (a thumbnail now shows something else).
-    bool reload(const freeform::Editor& editor, int canvas_w = geom::k_reference_canvas.width, int canvas_h = geom::k_reference_canvas.height,
+    /// Rebuild every row from ``editor``.
+    void reload(const freeform::Editor& editor, int canvas_w = geom::k_reference_canvas.width, int canvas_h = geom::k_reference_canvas.height,
                 int theme_rev = 0);
     /// The slides (``first``..``last``) and cue picked moved, and nothing
     /// else: the rows' selected flags follow.
     void set_current(int first, int last, int cue_index);
     /// Recompute one slide's preview key and thumb URL, after an edit that
     /// changed nothing but how that slide looks (moving objects on it, say).
-    /// Every other row, and the row order, is left as it is. True when the
-    /// key changed.
-    bool refresh_slide(const freeform::Editor& editor, int slide_index, int canvas_w,
+    /// Every other row, and the row order, is left as it is.
+    void refresh_slide(const freeform::Editor& editor, int slide_index, int canvas_w,
                        int canvas_h, int theme_rev);
     Q_INVOKABLE [[nodiscard]] QVariantMap rowAt(int row) const;
 
@@ -92,8 +90,6 @@ private:
     /// What a row is kept by: its slide's or cue's id (its place, without
     /// one).
     [[nodiscard]] static QString row_key(const Row& row);
-    /// The preview keys of the slide rows, in order.
-    [[nodiscard]] static std::vector<QString> slide_preview_keys(const std::vector<Row>& rows);
     std::vector<Row> rows_;
     freeform::SlidePreviewKeys preview_keys_;
 };

@@ -52,17 +52,6 @@ QString make_thumb_url(const QString& output_id, const QString& slide_id,
 
 } // namespace
 
-std::vector<QString> FreeformSlideListModel::slide_preview_keys(const std::vector<Row>& rows)
-{
-    std::vector<QString> keys;
-    keys.reserve(rows.size());
-    for (const auto& row : rows) {
-        if (row.kind == QStringLiteral("slide")) {
-            keys.push_back(row.preview_key);
-        }
-    }
-    return keys;
-}
 
 QString FreeformSlideListModel::row_key(const Row& row)
 {
@@ -152,7 +141,7 @@ QHash<int, QByteArray> FreeformSlideListModel::roleNames() const
     };
 }
 
-bool FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w, int canvas_h,
+void FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w, int canvas_h,
                                     int theme_rev)
 {
     std::vector<Row> next;
@@ -209,20 +198,18 @@ bool FreeformSlideListModel::reload(const freeform::Editor& editor, int canvas_w
             next.push_back(std::move(row));
         }
     }
-    const bool keys_changed = slide_preview_keys(rows_) != slide_preview_keys(next);
     // Kept by slide and cue id, so an insert, a delete or a move changes
     // only its rows, and the list stays where it is scrolled; a slide that
     // moves keeps its thumbnail.
     RowSteps::replace(*this, rows_, std::move(next), &FreeformSlideListModel::row_key, Reordered::Carried);
-    return keys_changed;
 }
 
-bool FreeformSlideListModel::refresh_slide(const freeform::Editor& editor, int slide_index,
+void FreeformSlideListModel::refresh_slide(const freeform::Editor& editor, int slide_index,
                                            int canvas_w, int canvas_h, int theme_rev)
 {
     const auto* deck = editor.current_deck();
     if (deck == nullptr || slide_index < 0 || slide_index >= deck->slide_count()) {
-        return false;
+        return;
     }
     for (std::size_t i = 0; i < rows_.size(); ++i) {
         auto& row = rows_[i];
@@ -232,7 +219,7 @@ bool FreeformSlideListModel::refresh_slide(const freeform::Editor& editor, int s
         const auto key = QString::fromStdString(
             preview_keys_.key(editor.document(), *deck, slide_index));
         if (key == row.preview_key) {
-            return false;
+            return;
         }
         row.preview_key = key;
         row.thumb_url = make_thumb_url(QString::fromStdString(editor.output_id()), row.slide_id,
@@ -240,9 +227,8 @@ bool FreeformSlideListModel::refresh_slide(const freeform::Editor& editor, int s
                                        theme_rev);
         const auto idx = index(static_cast<int>(i));
         emit dataChanged(idx, idx, {PreviewKeyRole, ThumbUrlRole});
-        return true;
+        return;
     }
-    return false;
 }
 
 void FreeformSlideListModel::set_current(int first, int last, int cue_index)
