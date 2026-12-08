@@ -49,9 +49,6 @@ public:
     void set_static_root(std::filesystem::path root);
     [[nodiscard]] std::filesystem::path static_root() const;
 
-    /// Longest side for decode (default 2560). 0 decodes at full resolution.
-    void set_max_edge(int edge) noexcept;
-
     /// Prefetch into cache (no-op if unsafe / missing). Returns true when a
     /// non-null image is available afterwards.
     bool ensure(std::string_view url);
@@ -70,6 +67,10 @@ public:
     /// How many times a picture asked for was missing or unreadable, ever.
     /// A paint that saw it move drew without one. Any thread.
     [[nodiscard]] std::uint64_t misses() const noexcept { return misses_.load(); }
+
+    // ---- For tests ----------------------------------------------------
+    /// Longest side for decode (default 2560). 0 decodes at full resolution.
+    void set_max_edge(int edge) noexcept;
 
 private:
     struct Entry {

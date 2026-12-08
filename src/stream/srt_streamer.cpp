@@ -111,7 +111,6 @@ struct SrtStreamer::Impl {
     StatusListener listener;
 
     std::atomic<std::int64_t> pictures_sent{0};
-    std::atomic<std::int64_t> audio_frames_sent{0};
     /// It cannot stream at all: no more connections are tried.
     bool failed = false;
 
@@ -284,7 +283,6 @@ std::string SrtStreamer::Impl::session()
         s.error.clear();
     });
     pictures_sent = 0;
-    audio_frames_sent = 0;
     sound.reset();
 
     // Told apart from an encoder failing, for what the operator is told.
@@ -440,7 +438,6 @@ bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
                 break;
             }
             sound_now.clear();
-            audio_frames_sent = sound_encoder.frames_encoded();
         }
         ++frame;
     }
@@ -593,11 +590,6 @@ StreamStatus SrtStreamer::status() const
 std::int64_t SrtStreamer::pictures_sent() const noexcept
 {
     return impl_->pictures_sent.load();
-}
-
-std::int64_t SrtStreamer::audio_frames_sent() const noexcept
-{
-    return impl_->audio_frames_sent.load();
 }
 
 }  // namespace seventhslide::stream

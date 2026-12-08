@@ -180,16 +180,14 @@ bool PresenterView::look()
         return true;
     }
     in_flight_ = true;
-    presenter_->request(*seat_, size, letterbox_, this, [this, revision](QImage picture) {
-        take_picture(std::move(picture), revision);
-    });
+    presenter_->request(*seat_, size, letterbox_, this,
+                        [this](QImage picture) { take_picture(std::move(picture)); });
     return true;
 }
 
-void PresenterView::take_picture(QImage picture, std::uint64_t revision)
+void PresenterView::take_picture(QImage picture)
 {
     in_flight_ = false;
-    (void)revision;
     // Shared with every other destination on this output asking for the same
     // shape; released once uploaded.
     pending_ = std::move(picture);

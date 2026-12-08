@@ -51,9 +51,6 @@ public:
     /// The mixer's clock thread: the output's mix.
     void push(const float* frames, std::size_t count) override;
 
-    /// Pictures sent over the current connection (tests).
-    [[nodiscard]] std::int64_t pictures_sent() const noexcept { return streamer_.pictures_sent(); }
-
 protected:
     bool on_start(QSize size) override;
     void on_stop() override;

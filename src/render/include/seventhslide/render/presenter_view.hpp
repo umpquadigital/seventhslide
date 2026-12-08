@@ -77,8 +77,8 @@ private:
     bool look();
     /// The presenter's picture changed: look at once if not ticking.
     void wake();
-    /// The worker's picture for revision ``revision`` arrived.
-    void take_picture(QImage picture, std::uint64_t revision);
+    /// The worker's picture arrived.
+    void take_picture(QImage picture);
     /// What it showed is gone from its window: ask for the picture again.
     void show_again();
 

@@ -74,11 +74,6 @@ public:
     /// Send an alpha channel and turn on the card's keyer, so a downstream
     /// switcher can key the output. Takes effect on the next start.
     void set_alpha_enabled(bool on) override;
-    [[nodiscard]] bool alpha_enabled() const noexcept;
-
-    /// True when the open actually negotiated the keyer on - alpha was asked
-    /// for AND the card has one.
-    [[nodiscard]] bool keying_active() const noexcept;
 
     [[nodiscard]] Status status() const override;
 
@@ -87,6 +82,12 @@ public:
     [[nodiscard]] bool sending_audio() const override { return link_.joined(); }
     /// The mixer's clock thread: ``count`` interleaved stereo frames.
     void push(const float* frames, std::size_t count) override;
+
+    // ---- For tests ----------------------------------------------------
+    [[nodiscard]] bool alpha_enabled() const noexcept;
+    /// True when the open actually negotiated the keyer on - alpha was asked
+    /// for AND the card has one.
+    [[nodiscard]] bool keying_active() const noexcept;
 
 protected:
     bool on_start(QSize size) override;

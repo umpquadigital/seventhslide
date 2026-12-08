@@ -5,6 +5,7 @@
 #include "test_qt_app.hpp"
 
 #include <seventhslide/render/image_painter.hpp>
+#include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/render/video_painter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -182,17 +183,22 @@ TEST_CASE("a countdown in a change counts down its own side's video", "[render][
                               {"content 2", {QImage(), SourceClock{50.0, 65.0}}}};
     const SceneFrame going = countdown_frame("content 1");
     const SceneFrame coming = countdown_frame("content 2");
+    seventhslide::render::SceneResources resources;
+    resources.source_frames = &frames;
+    const auto composite = [&](const seventhslide::render::ScenePresentation& pres) {
+        return seventhslide::render::render_scene_presentation_image(pres, 200, 100,
+                                                                    QColor(0, 0, 0), resources);
+    };
+    const auto settled = [&](const SceneFrame& frame) {
+        return composite(seventhslide::render::ScenePresentation::still(frame));
+    };
     const auto changing = [&](double progress) {
-        QImage out(200, 100, QImage::Format_ARGB32_Premultiplied);
-        out.fill(QColor(0, 0, 0));
-        QPainter p(&out);
-        seventhslide::render::paint_objects_transitioning(
-            p, going, coming, progress, seventhslide::model::transition_from_fade(true, 500),
-            {.source_frames = &frames}, 0.0);
-        p.end();
-        return out;
+        auto pres = seventhslide::render::ScenePresentation::still(coming);
+        pres.outgoing = &going;
+        pres.content_progress = progress;
+        return composite(pres);
     };
     // Come in: the coming side's own time, not the sample.
-    CHECK(changing(1.0) == paint_objects(coming, &frames));
-    CHECK(changing(1.0) != paint_objects(countdown_frame("content 3"), &frames));
+    CHECK(changing(1.0) == settled(coming));
+    CHECK(changing(1.0) != settled(countdown_frame("content 3")));
 }

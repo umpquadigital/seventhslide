@@ -76,8 +76,11 @@ public:
     [[nodiscard]] double progress() const noexcept { return progress_; }
     [[nodiscard]] const scene::SharedSceneFrame& current() const noexcept { return current_; }
     [[nodiscard]] const scene::SharedSceneFrame& outgoing() const noexcept { return outgoing_; }
-    [[nodiscard]] const std::string& last_key() const noexcept { return last_key_; }
     [[nodiscard]] FadeConfig last_config() const noexcept { return last_config_; }
+
+    // ---- For tests ----------------------------------------------------
+    /// The transition key of the last frame handed in.
+    [[nodiscard]] const std::string& last_key() const noexcept { return last_key_; }
 
 private:
     scene::SharedSceneFrame current_;

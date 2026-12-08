@@ -493,7 +493,6 @@ TEST_CASE("Freeform text and shapes stack by z, not by kind", "[render][freeform
 
 TEST_CASE("Freeform stacking survives a content transition", "[render][freeform][zorder]")
 {
-    using seventhslide::render::paint_objects_transitioning;
     seventhslide::test::ensure_qt_application();
 
     // Ids used to drive the transition paint order, so "shape" sorted before
@@ -529,11 +528,11 @@ TEST_CASE("Freeform stacking survives a content transition", "[render][freeform]
     text.text = std::move(box);
     frame.objects = {std::move(shape), std::move(text)};
 
-    QImage img(200, 100, QImage::Format_ARGB32_Premultiplied);
-    img.fill(Qt::black);
-    QPainter painter(&img);
-    paint_objects_transitioning(painter, frame, frame, 1.0, {}, {});
-    painter.end();
+    auto pres = seventhslide::render::ScenePresentation::still(frame);
+    pres.outgoing = &frame;
+    pres.content_progress = 1.0;
+    const QImage img =
+        seventhslide::render::render_scene_presentation_image(pres, 200, 100, QColor(Qt::black));
 
     int blue = 0;
     for (int y = 0; y < img.height(); ++y) {

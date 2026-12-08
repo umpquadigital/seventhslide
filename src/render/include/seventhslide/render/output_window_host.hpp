@@ -177,9 +177,6 @@ public:
     /// ``audio::playback_devices`` id; empty for none) while its window is
     /// open. A device that is not there stays silent.
     bool set_destination_audio_device(const QString& dest_id, const QString& device_id);
-    /// The sound system displays' devices open on: the system's, or the null
-    /// device for tests.
-    void set_sound_backend(audio::AudioEngine::Backend backend);
     /// Display ``dest_id``'s sound is playing on its device now.
     [[nodiscard]] bool display_sound_playing(const QString& dest_id) const;
     /// Bind a Blackmagic destination to a DeckLink device.
@@ -293,6 +290,11 @@ public:
     {
         return surfaces_.window_for_output(output_id);
     }
+
+    // ---- For tests ----------------------------------------------------
+    /// The sound system displays' devices open on: the system's (the
+    /// default), or the null device.
+    void set_sound_backend(audio::AudioEngine::Backend backend);
 
 signals:
     void changed();

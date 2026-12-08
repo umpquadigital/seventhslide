@@ -98,13 +98,11 @@ public:
     {
         presenter_->set_font_faces(faces);
     }
-    /// Test hook: freeze the fade clocks and drive progress directly, so a
+    /// For tests: freeze the fade clocks and drive progress directly, so a
     /// transition can be inspected without waiting on the wall clock.
     void set_fade_progress_for_test(double t);
 
     [[nodiscard]] bool is_fading() const noexcept { return presenter_->is_fading(); }
-    /// A picture has been asked for and not delivered yet.
-    [[nodiscard]] bool delivering() const noexcept { return in_flight_; }
 
     /// What the destination list shows about a running sink. A transport
     /// leaves the fields it has nothing to say about at their defaults.
@@ -208,6 +206,8 @@ protected:
     /// Ask for the picture and deliver it when it comes. No-op when not
     /// live, or with video off.
     void tick();
+    /// A picture has been asked for and not delivered yet.
+    [[nodiscard]] bool delivering() const noexcept { return in_flight_; }
 
 private:
     /// What a picture was asked for with (``tick``).

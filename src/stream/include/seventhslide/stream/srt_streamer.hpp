@@ -77,7 +77,6 @@ public:
     bool start(const StreamSettings& settings, int width, int height, std::string& error);
     /// Stop and wait for the thread; nothing more is sent.
     void stop();
-    [[nodiscard]] bool running() const noexcept;
 
     /// The GUI thread: the picture to send from now on, 8-bit B,G,R,X rows
     /// top first. Copied; scaled when it is not the size started at.
@@ -87,9 +86,12 @@ public:
     void push_audio(const float* frames, std::size_t count);
 
     [[nodiscard]] StreamStatus status() const;
-    /// Pictures and sound frames sent over the current connection (tests).
+
+    // ---- For tests ----------------------------------------------------
+    /// Pictures sent over the current connection.
     [[nodiscard]] std::int64_t pictures_sent() const noexcept;
-    [[nodiscard]] std::int64_t audio_frames_sent() const noexcept;
+    /// It has a streaming thread (from ``start`` until ``stop``).
+    [[nodiscard]] bool running() const noexcept;
 
 private:
     struct Impl;

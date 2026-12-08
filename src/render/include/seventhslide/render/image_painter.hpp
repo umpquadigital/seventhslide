@@ -40,16 +40,6 @@ void paint_scene_objects(QPainter& painter,
                          const PaintContext& ctx = {},
                          std::optional<double> builds_at_ms = std::nullopt);
 
-/// Same stack, cross-fading per-object during a content transition, in the
-/// change's ``scene::paint_order`` with objects shared by id.
-void paint_objects_transitioning(QPainter& painter,
-                                 const scene::SceneFrame& outgoing,
-                                 const scene::SceneFrame& incoming,
-                                 double progress,
-                                 const model::Transition& fallback,
-                                 const PaintContext& ctx = {},
-                                 double elapsed_ms = 0.0);
-
 /// One object of a frame on a ``canvas`` big, as ``paint_scene_objects``
 /// paints it. ``ctx.video_clock`` is its frame's (``video_clock_of``).
 void paint_scene_object(QPainter& painter,

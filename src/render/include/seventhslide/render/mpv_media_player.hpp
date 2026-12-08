@@ -65,7 +65,7 @@ public:
     /// first video of the program does not wait while mpv readies its
     /// libraries (up to a third of a second on macOS). Returns at once.
     static void warm_up();
-    /// While on, no mpv core starts, as if mpv could not.
+    /// For tests: while on, no mpv core starts, as if mpv could not.
     static void fail_cores_for_tests(bool fail);
 
 private:

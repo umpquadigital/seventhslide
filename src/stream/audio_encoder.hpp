@@ -40,8 +40,6 @@ public:
     /// ``count`` interleaved stereo frames, the next after the last given.
     /// False when encoding failed or ``out`` said stop.
     bool add(const float* frames, std::size_t count, const PacketSink& out);
-    /// Frames encoded since opened.
-    [[nodiscard]] std::int64_t frames_encoded() const noexcept { return next_pts_; }
 
 private:
     AVCodecContext* ctx_ = nullptr;

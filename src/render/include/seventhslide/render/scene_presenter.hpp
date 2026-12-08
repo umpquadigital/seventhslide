@@ -178,9 +178,10 @@ public:
     /// its own source, so the stack fading from it shows it moving.
     void set_source_frames(const SourceFrames& frames);
 
-    /// Test hook: freeze the fade clocks and drive progress directly.
+    // ---- For tests ----
+    /// Freeze the fade clocks and drive progress directly.
     void set_fade_progress_for_test(double t);
-    /// Test hook: what one frame of a transition costs at ``size``, as if
+    /// What one frame of a transition costs at ``size``, as if
     /// measured there.
     void set_fade_cost_for_test(QSize size, double ms);
 

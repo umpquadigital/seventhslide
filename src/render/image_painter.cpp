@@ -575,28 +575,6 @@ void paint_object_step(QPainter& painter,
     painter.restore();
 }
 
-void paint_objects_transitioning(QPainter& painter,
-                                 const scene::SceneFrame& outgoing,
-                                 const scene::SceneFrame& incoming,
-                                 double progress,
-                                 const model::Transition& fallback,
-                                 const PaintContext& ctx,
-                                 double elapsed_ms)
-{
-    // A countdown counts down the video of its own side.
-    PaintContext out_ctx = ctx;
-    out_ctx.video_clock = video_clock_of(outgoing, ctx.source_frames);
-    PaintContext in_ctx = ctx;
-    in_ctx.video_clock = video_clock_of(incoming, ctx.source_frames);
-    for (const auto& step :
-         scene::paint_order(outgoing, incoming, {.match_objects = true, .same_media = false})) {
-        if (step.part == scene::PaintPart::Object) {
-            paint_object_step(painter, step, outgoing, out_ctx, incoming, in_ctx, progress,
-                              fallback, elapsed_ms);
-        }
-    }
-}
-
 void paint_scene_objects(QPainter& painter,
                          const scene::SceneFrame& frame,
                          const PaintContext& ctx,
