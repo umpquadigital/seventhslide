@@ -6,6 +6,7 @@
 
 #include "font_fixtures.hpp"
 #include "canvas_test_helpers.hpp"
+#include "db_test_helpers.hpp"
 #include "library_controller.hpp"
 #include "qvariant_json.hpp"
 #include "facade_all.hpp"
@@ -1267,8 +1268,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
     {
         seventhslide::test::TempDir root;
         seventhslide::sync::FolderStore store(root.path / "sync");
-        auto church_db = seventhslide::db::Database::open_memory();
-        seventhslide::db::ensure_schema(church_db);
+        auto church_db = seventhslide::test::memory_library();
         church_db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000) "
                        "INSERT INTO songs (title, lyrics) SELECT 'Song ' || i, '[V1]\nline ' || i FROM n");
         const auto library = seventhslide::db::library_uid(church_db);
@@ -1277,8 +1277,7 @@ TEST_CASE("bench: window thread load", "[.bench]")
         (void)church.sync();
         const seventhslide::sync::Identity laptop_me{"laptop", "Laptop",
                                                      seventhslide::crypto::SigningKey::generate()};
-        auto laptop_db = seventhslide::db::Database::open_memory();
-        seventhslide::db::ensure_schema(laptop_db);
+        auto laptop_db = seventhslide::test::memory_library();
         seventhslide::sync::SyncEngine laptop(laptop_db, store, root.path / "laptop", laptop_me);
         laptop.join(library);
         (void)laptop.sync();

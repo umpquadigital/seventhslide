@@ -4,14 +4,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/db/database.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/freeform_repository.hpp>
 #include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -21,16 +20,9 @@
 
 using seventhslide::db::Database;
 using seventhslide::db::ServiceRepository;
+using seventhslide::test::memory_library;
 
 namespace {
-
-Database current_library()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
 
 /// The service's items, by their "n" in their data, in order.
 std::vector<int> listed(ServiceRepository& services, std::int64_t service)
@@ -61,7 +53,7 @@ std::size_t items_marked(Database& db)
 
 TEST_CASE("An item added between two changes no other item", "[db][service]")
 {
-    Database db = current_library();
+    Database db = memory_library();
     ServiceRepository services(db);
     const auto service = services.create_service("Sabbath");
     for (int n = 0; n < 3; ++n) {
@@ -76,7 +68,7 @@ TEST_CASE("An item added between two changes no other item", "[db][service]")
 
 TEST_CASE("A service's item count leaves out its dividers", "[db][service]")
 {
-    Database db = current_library();
+    Database db = memory_library();
     ServiceRepository services(db);
     const auto service = services.create_service("Sabbath");
     const auto other = services.create_service("Vespers");
@@ -99,7 +91,7 @@ TEST_CASE("A service's item count leaves out its dividers", "[db][service]")
 
 TEST_CASE("Reordering moves only the items that move", "[db][service]")
 {
-    Database db = current_library();
+    Database db = memory_library();
     ServiceRepository services(db);
     const auto service = services.create_service("Sabbath");
     std::vector<std::int64_t> ids;
@@ -119,7 +111,7 @@ TEST_CASE("Reordering moves only the items that move", "[db][service]")
 
 TEST_CASE("A gap filled up is spaced out again, in order", "[db][service]")
 {
-    Database db = current_library();
+    Database db = memory_library();
     ServiceRepository services(db);
     const auto service = services.create_service("Sabbath");
     add(services, service, 0);
@@ -135,7 +127,7 @@ TEST_CASE("A gap filled up is spaced out again, in order", "[db][service]")
 
 TEST_CASE("Items with the same number are listed by uid", "[db][service]")
 {
-    Database db = current_library();
+    Database db = memory_library();
     ServiceRepository services(db);
     const auto service = services.create_service("Sabbath");
     db.exec("INSERT INTO service_items (service_id, order_num, item_type, data, uid) VALUES ("
@@ -161,7 +153,7 @@ std::size_t marked_in(Database& db, const std::string& table)
 TEST_CASE("Folders, Freeform documents and a folder's files move one row at a time",
           "[db][service]")
 {
-    Database db = current_library();
+    Database db = memory_library();
     seventhslide::db::MediaRepository media(db);
     auto folders = media.folders(seventhslide::db::MediaKind::Image);
     std::vector<std::int64_t> folder_ids;
@@ -212,7 +204,7 @@ TEST_CASE("A list numbered past what 32 bits hold still adds at its end", "[db][
     // Each row added last takes a gap past the largest: about 520,000 adds
     // to one list reach 2^31. Past it, a number cut to 32 bits went negative
     // and the new row was listed first.
-    Database db = current_library();
+    Database db = memory_library();
     constexpr std::int64_t high = std::int64_t{1} << 31;  // one past INT32_MAX
 
     ServiceRepository services(db);

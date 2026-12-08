@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/util/file_copy.hpp>
@@ -7,13 +8,13 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
 using seventhslide::util::copy_file_chunked;
 using seventhslide::util::CopyOutcome;
 namespace fs = std::filesystem;
+using seventhslide::test::read_file;
 
 namespace {
 
@@ -24,12 +25,6 @@ void write_pattern(const fs::path& path, std::size_t size)
     for (std::size_t i = 0; i < size; ++i) {
         out.put(static_cast<char>((i * 131u + i / 4099u) & 0xffu));
     }
-}
-
-std::string read_all(const fs::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
 }  // namespace
@@ -50,7 +45,7 @@ TEST_CASE("A chunked copy writes every byte and reports up to the size", "[util]
     });
 
     REQUIRE(outcome == CopyOutcome::Copied);
-    REQUIRE(read_all(to) == read_all(from));
+    REQUIRE(read_file(to) == read_file(from));
 #if defined(__APPLE__)
     // On APFS a clone: done in one step, so told once.
     REQUIRE_FALSE(reports.empty());
@@ -122,7 +117,7 @@ TEST_CASE("A chunked copy replaces an existing destination", "[util][copy]")
     write_pattern(to, 5000);
 
     REQUIRE(copy_file_chunked(from, to, {}) == CopyOutcome::Copied);
-    REQUIRE(read_all(to) == read_all(from));
+    REQUIRE(read_file(to) == read_file(from));
 }
 
 #if defined(__linux__)
@@ -134,6 +129,6 @@ TEST_CASE("A file the kernel will not copy directly is read and written instead"
     const auto to = dir.path / "status.txt";
 
     REQUIRE(copy_file_chunked("/proc/self/status", to, {}) == CopyOutcome::Copied);
-    REQUIRE(read_all(to).find("Name:") != std::string::npos);
+    REQUIRE(read_file(to).find("Name:") != std::string::npos);
 }
 #endif

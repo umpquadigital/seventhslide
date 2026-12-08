@@ -3,6 +3,7 @@
 // file written and opened again.
 
 #include "test_temp_dir.hpp"
+#include "file_test_helpers.hpp"
 
 #include <seventhslide/exchange/adapt.hpp>
 #include <seventhslide/exchange/bundle.hpp>
@@ -15,7 +16,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
-#include <fstream>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -24,24 +24,12 @@ namespace ff = seventhslide::freeform;
 using seventhslide::canvas::MediaRefKind;
 using seventhslide::geom::CanvasSize;
 using seventhslide::model::ContentKind;
+using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 namespace {
 
 constexpr std::string_view k_sha_a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-
-[[nodiscard]] std::string read_bytes(const fs::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    REQUIRE(in);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-void write_file(const fs::path& path, const std::string& bytes)
-{
-    std::ofstream out(path, std::ios::binary);
-    out << bytes;
-    REQUIRE(out);
-}
 
 [[nodiscard]] ex::Manifest sample_manifest()
 {
@@ -736,7 +724,7 @@ TEST_CASE("A file whose entries are not as its manifest says is refused", "[free
     CHECK_FALSE(ex::open_freeform_file(tmp.path / "gone.ssfb", refusal));
 
     // A package holding two Freeform files, each sound, is not one.
-    const auto bundle = read_bytes(tmp.path / "good.ssfb");
+    const auto bundle = read_file(tmp.path / "good.ssfb");
     std::ostringstream out(std::ios::binary);
     seventhslide::util::ZipWriter zip(out, {});
     REQUIRE(zip.add("One.ssfb", bundle));

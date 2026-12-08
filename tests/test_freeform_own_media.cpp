@@ -1,6 +1,7 @@
 // A Freeform document's own pictures and videos (freeform/own_media.hpp):
 // how they are named, taken in from elsewhere, and let go.
 
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -14,29 +15,18 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
-#include <fstream>
 #include <set>
 #include <string>
 
 namespace ff = seventhslide::freeform;
 namespace fs = std::filesystem;
+using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 
 namespace {
 
 const std::string k_owner(32, 'a');
 const std::string k_other(32, 'b');
-
-void write_file(const fs::path& path, const std::string& bytes)
-{
-    fs::create_directories(path.parent_path());
-    std::ofstream(path, std::ios::binary) << bytes;
-}
-
-[[nodiscard]] std::string read_file(const fs::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
 
 /// A one-slide document with a picture object named ``picture``, a
 /// background named ``background`` and a video object named ``video``.

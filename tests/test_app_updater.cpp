@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "app_updater.hpp"
+#include "file_test_helpers.hpp"
 #include "signed_release.hpp"
 #include "silent_server.hpp"
 #include "test_qt_app.hpp"
@@ -32,7 +33,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -42,6 +42,7 @@
 namespace fs = std::filesystem;
 using seventhslide::app::AppUpdater;
 using seventhslide::update::parse_version;
+using seventhslide::test::read_file;
 
 namespace {
 
@@ -57,14 +58,6 @@ std::string sha256(const std::string& bytes)
     return QCryptographicHash::hash(QByteArray::fromStdString(bytes), QCryptographicHash::Sha256)
         .toHex()
         .toStdString();
-}
-
-std::string read(const fs::path& path)
-{
-    std::ifstream in{path, std::ios::binary};
-    std::ostringstream out;
-    out << in.rdbuf();
-    return out.str();
 }
 
 QUrl folder_url(const fs::path& dir)
@@ -328,7 +321,7 @@ TEST_CASE("This build's file is downloaded and kept once it matches its digest",
     REQUIRE(f.updater.downloaded());
     CHECK(f.updater.progress() == 1.0);
     CHECK(f.updater.downloaded_path() == f.tmp.path / "updates" / k_deb);
-    CHECK(read(f.updater.downloaded_path()) == "v1.3.1" + k_deb);
+    CHECK(read_file(f.updater.downloaded_path()) == "v1.3.1" + k_deb);
     CHECK_FALSE(fs::exists(f.tmp.path / "updates" / (k_deb + ".part")));
 
     // A release on another channel is another download.

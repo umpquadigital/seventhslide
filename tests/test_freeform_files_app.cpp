@@ -4,6 +4,7 @@
 
 #include <catch2/generators/catch_generators.hpp>
 
+#include "file_test_helpers.hpp"
 #include "font_fixtures.hpp"
 #include "pixel_compare.hpp"
 #include "session_facade_fixture.hpp"
@@ -44,8 +45,6 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 
 namespace fs = std::filesystem;
 
@@ -53,6 +52,8 @@ using seventhslide::app::ExportController;
 using seventhslide::app::FreeformImportController;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
+using seventhslide::test::read_file;
+using seventhslide::test::write_file;
 namespace ff = seventhslide::freeform;
 namespace model = seventhslide::model;
 
@@ -123,27 +124,6 @@ namespace {
     buffer.open(QIODevice::WriteOnly);
     REQUIRE(image.save(&buffer, "PNG"));
     return bytes.toStdString();
-}
-
-[[nodiscard]] std::string read_bytes(const fs::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    REQUIRE(in);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-void write_file(const fs::path& path, const std::string& bytes)
-{
-    fs::create_directories(path.parent_path());
-    std::ofstream out(path, std::ios::binary);
-    out << bytes;
-    REQUIRE(out);
-}
-
-[[nodiscard]] std::string read_file(const fs::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
 [[nodiscard]] model::OutputConfig output(SessionFacade& facade, std::string id, std::string name, int w, int h)
@@ -819,7 +799,7 @@ TEST_CASE("An import keeps the library's own face in a slot it fills", "[freefor
     SessionFacade to;
     REQUIRE(to.open_memory_database());
     to.set_media_root(to_root.path);
-    auto own = read_bytes(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
+    auto own = read_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
     own += std::string(4, '\0');
     write_file(out.path / "own-regular.ttf", own);
     std::string own_name;
@@ -943,7 +923,7 @@ TEST_CASE("A font is kept by what its file is, whatever the file says of it", "[
     REQUIRE(seventhslide::exchange::write_bundle(source, file, {}).ok);
 
     // The library has its own SSFixture Sans Regular: other bytes, that slot.
-    auto own = read_bytes(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
+    auto own = read_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf"));
     own += std::string(4, '\0');
     write_file(out.path / "own-regular.ttf", own);
     std::string own_name;

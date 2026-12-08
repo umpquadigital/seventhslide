@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "silent_server.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -23,7 +24,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -32,6 +32,7 @@ namespace fs = std::filesystem;
 using seventhslide::app::ToolsController;
 using seventhslide::app::YtdlpUpdater;
 using seventhslide::platform::ToolSource;
+using seventhslide::test::read_file;
 
 namespace {
 
@@ -57,14 +58,6 @@ std::string sha256(const std::string& bytes)
     return QCryptographicHash::hash(QByteArray::fromStdString(bytes), QCryptographicHash::Sha256)
         .toHex()
         .toStdString();
-}
-
-std::string read(const fs::path& path)
-{
-    std::ifstream in{path, std::ios::binary};
-    std::ostringstream out;
-    out << in.rdbuf();
-    return out.str();
 }
 
 /// A release folder holding ``build`` as this computer's asset
@@ -135,7 +128,7 @@ TEST_CASE("yt-dlp is installed from its release, then found as the app's own", "
     CHECK(ok);
     CHECK(message == QStringLiteral("Installed"));
     REQUIRE(f.updater.installed());
-    CHECK(read(f.updater.managed_path()) == k_build_a);
+    CHECK(read_file(f.updater.managed_path()) == k_build_a);
     CHECK_FALSE(fs::exists(f.tmp.path / "tools" / ".yt-dlp.download"));
     // Found first, ahead of any other copy.
     const auto found = f.tools.location("yt-dlp");
@@ -159,7 +152,7 @@ TEST_CASE("A copy that matches the release is up to date; a newer release replac
     std::tie(ok, message) = f.update();
     CHECK(ok);
     CHECK(message == QStringLiteral("Updated"));
-    CHECK(read(f.updater.managed_path()) == k_build_b);
+    CHECK(read_file(f.updater.managed_path()) == k_build_b);
 }
 
 TEST_CASE("A download that does not match the published checksum is never used",
@@ -174,7 +167,7 @@ TEST_CASE("A download that does not match the published checksum is never used",
     const auto [ok, message] = f.update();
     CHECK_FALSE(ok);
     CHECK(message.contains(QStringLiteral("checksum")));
-    CHECK(read(f.updater.managed_path()) == k_build_a);
+    CHECK(read_file(f.updater.managed_path()) == k_build_a);
     CHECK_FALSE(fs::exists(f.tmp.path / "tools" / ".yt-dlp.download"));
 }
 
@@ -199,7 +192,7 @@ TEST_CASE("A check that gets no answer gives up, and the downloads waiting on it
     CHECK_FALSE(finished[0][0].toBool());
     CHECK(finished[0][1].toString().contains(QStringLiteral("did not answer")));
     CHECK_FALSE(f.updater.busy());
-    CHECK(read(f.updater.managed_path()) == k_build_a);
+    CHECK(read_file(f.updater.managed_path()) == k_build_a);
 }
 
 #if defined(__linux__)
@@ -254,7 +247,7 @@ TEST_CASE("Before a download, yt-dlp is checked at most once a day", "[ytdlp][up
     f.updater.when_fresh([&ran] { ran = true; });
     CHECK_FALSE(ran);
     REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
-    CHECK(read(f.updater.managed_path()) == k_build_a);
+    CHECK(read_file(f.updater.managed_path()) == k_build_a);
 
     // A day on, it updates first.
     QSettings().setValue(QStringLiteral("tools/ytdlpChecked"),
@@ -262,7 +255,7 @@ TEST_CASE("Before a download, yt-dlp is checked at most once a day", "[ytdlp][up
     ran = false;
     f.updater.when_fresh([&ran] { ran = true; });
     REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 10000));
-    CHECK(read(f.updater.managed_path()) == k_build_b);
+    CHECK(read_file(f.updater.managed_path()) == k_build_b);
 
     // Turned off, it never checks.
     f.updater.setAutoUpdate(false);
@@ -273,7 +266,7 @@ TEST_CASE("Before a download, yt-dlp is checked at most once a day", "[ytdlp][up
     ran = false;
     f.updater.when_fresh([&ran] { ran = true; });
     REQUIRE(QTest::qWaitFor([&ran] { return ran; }, 5000));
-    CHECK(read(f.updater.managed_path()) == k_build_b);
+    CHECK(read_file(f.updater.managed_path()) == k_build_b);
     f.updater.setAutoUpdate(true);
 }
 

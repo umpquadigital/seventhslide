@@ -3,6 +3,7 @@
 
 #include "session_facade_fixture.hpp"
 #include "bible_library_controller.hpp"
+#include "db_test_helpers.hpp"
 #include "refusals.hpp"
 #include "song_text.hpp"
 #include "test_temp_dir.hpp"
@@ -439,8 +440,7 @@ TEST_CASE("LibraryController runs on a database", "[app][library]")
         REQUIRE(library.createService(QStringLiteral("Sunday")) < 0);
     }
 
-    auto db = seventhslide::db::Database::open_memory();
-    seventhslide::db::ensure_schema(db);
+    auto db = seventhslide::test::memory_library();
     library.attach(db);
     REQUIRE(library.attached());
 

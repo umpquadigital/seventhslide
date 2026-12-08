@@ -4,7 +4,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/db/database.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_outbox.hpp>
 #include <seventhslide/db/web_page_repository.hpp>
 #include <seventhslide/model/content.hpp>
@@ -12,7 +11,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <algorithm>
 #include <string>
@@ -23,16 +22,9 @@ using seventhslide::db::WebPageRepository;
 using seventhslide::model::normalized;
 using seventhslide::model::web_url_from_text;
 using seventhslide::model::WebPage;
+using seventhslide::test::memory_library;
 
 namespace {
-
-Database library()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
 
 WebPage page(std::string name, std::string url)
 {
@@ -161,7 +153,7 @@ TEST_CASE("A web page item's size no int holds reads as the default size", "[web
 
 TEST_CASE("Web pages are stored, edited, filed and removed", "[web][db]")
 {
-    Database db = library();
+    Database db = memory_library();
     WebPageRepository repo(db);
 
     WebPage a = page("Announcements", "https://example.com/a");
@@ -211,7 +203,7 @@ TEST_CASE("Web pages are stored, edited, filed and removed", "[web][db]")
 
 TEST_CASE("A web page reads back in range however it was written", "[web][db][sync]")
 {
-    Database db = library();
+    Database db = memory_library();
     WebPageRepository repo(db);
     // As another computer's copy might arrive by sync.
     db.exec("INSERT INTO web_pages (name, url, width, height, zoom) "
@@ -228,7 +220,7 @@ TEST_CASE("A web page reads back in range however it was written", "[web][db][sy
 TEST_CASE("A web page read from the library with an address the app refuses has none",
           "[web][db][sync]")
 {
-    Database db = library();
+    Database db = memory_library();
     WebPageRepository repo(db);
     // As another computer's copy might arrive by sync: an address no one
     // could have typed is not loaded, for its thumbnail or on an output.
@@ -246,7 +238,7 @@ TEST_CASE("A web page read from the library with an address the app refuses has 
 
 TEST_CASE("A web page marks the sync outbox under its uid", "[web][db][sync]")
 {
-    Database db = library();
+    Database db = memory_library();
     WebPageRepository repo(db);
     WebPage p = page("Wall", "https://example.com/wall");
     (void)repo.create_item(p);

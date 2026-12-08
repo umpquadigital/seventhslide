@@ -1,6 +1,7 @@
 // Export: the ZIP writer, export file names, a content's stills, and
 // session.exporter end to end (images, song XML, song sheets, media files).
 
+#include "file_test_helpers.hpp"
 #include "session_facade_fixture.hpp"
 #include "test_temp_dir.hpp"
 
@@ -37,6 +38,7 @@ namespace fs = std::filesystem;
 using seventhslide::app::ExportController;
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::app::SessionFacade;
+using seventhslide::test::read_file;
 using seventhslide::util::portable_file_name;
 using seventhslide::util::unique_file_name;
 using seventhslide::util::ZipWriter;
@@ -108,13 +110,6 @@ namespace {
         entries.emplace_back(name, std::move(bytes));
     }
     return entries;
-}
-
-[[nodiscard]] std::string read_file(const fs::path& path)
-{
-    std::ifstream in(path, std::ios::binary);
-    REQUIRE(in.good());
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
 /// Run the loop until export ``id`` reports; its result.

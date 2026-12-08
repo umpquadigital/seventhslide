@@ -5,11 +5,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/database.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/signage/pairing.hpp>
@@ -101,9 +100,7 @@ TEST_CASE("The newest Send is by its time, then its sender, then its uid", "[sig
 
 TEST_CASE("The library keeps the newest Send to each machine, with its edition, naming nothing", "[signage][send][db]")
 {
-    seventhslide::test::ensure_qt_application();
-    auto db = seventhslide::db::Database::open_memory();
-    seventhslide::db::ensure_schema(db);
+    auto db = seventhslide::test::memory_library();
     seventhslide::db::SignageRepository repo(db);
     const auto key = SigningKey::generate();
 

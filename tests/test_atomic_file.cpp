@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "file_test_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/util/atomic_file.hpp>
@@ -26,6 +27,7 @@ namespace fs = std::filesystem;
 using seventhslide::util::write_file_atomically;
 
 using seventhslide::test::TempDir;
+using seventhslide::test::read_file;
 
 namespace {
 
@@ -38,12 +40,6 @@ unsigned long this_process_id()
 #endif
 }
 
-std::string read_all(const fs::path& p)
-{
-    std::ifstream in(p, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
 }  // namespace
 
 TEST_CASE("write_file_atomically replaces the file and leaves no temp", "[util][atomic_file]")
@@ -52,7 +48,7 @@ TEST_CASE("write_file_atomically replaces the file and leaves no temp", "[util][
     const auto file = dir.path / "registry.json";
     REQUIRE(write_file_atomically(file, "first"));
     REQUIRE(write_file_atomically(file, "second"));
-    REQUIRE(read_all(file) == "second");
+    REQUIRE(read_file(file) == "second");
     REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
 }
 
@@ -64,7 +60,7 @@ TEST_CASE("A new file is written once, and one already there is left alone", "[u
     const auto file = dir.path / "0000000001.json";
     REQUIRE(write_new_file_atomically(file, "first") == NewFile::Written);
     CHECK(write_new_file_atomically(file, "second") == NewFile::There);
-    CHECK(read_all(file) == "first");
+    CHECK(read_file(file) == "first");
     CHECK_FALSE(fs::exists(dir.path / "0000000001.json.tmp"));
     CHECK(write_new_file_atomically(dir.path / "missing" / "x.json", "x") == NewFile::Failed);
 }
@@ -104,7 +100,7 @@ TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[uti
     fs::create_directories(file);
     std::ofstream(file / "kept") << "good";
     REQUIRE_FALSE(write_file_atomically(file, "bad"));
-    CHECK(read_all(file / "kept") == "good");
+    CHECK(read_file(file / "kept") == "good");
     // The temp file it wrote is gone.
     CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
 }
@@ -138,9 +134,9 @@ TEST_CASE("write_file_atomically leaves another writer's temp file alone", "[uti
     const auto other_numbered = dir.path / "registry.json.999999999-0.tmp";
     std::ofstream(other_numbered) << "half";
     REQUIRE(write_file_atomically(file, "whole"));
-    CHECK(read_all(file) == "whole");
-    CHECK(read_all(other) == "half");
-    CHECK(read_all(other_numbered) == "half");
+    CHECK(read_file(file) == "whole");
+    CHECK(read_file(other) == "half");
+    CHECK(read_file(other_numbered) == "half");
 }
 
 TEST_CASE("write_file_atomically survives several writers of one file", "[util][atomic_file]")
@@ -165,7 +161,7 @@ TEST_CASE("write_file_atomically survives several writers of one file", "[util][
         t.join();
     }
     REQUIRE(failed == 0);
-    const auto got = read_all(file);
+    const auto got = read_file(file);
     REQUIRE((got == a || got == b));
     REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
 }
@@ -190,7 +186,7 @@ TEST_CASE("An owner-only file is never readable by others, whatever the umask", 
     ::umask(before);
     REQUIRE(written);
     CHECK(mode(file) == 0600);
-    CHECK(read_all(file) == "secret");
+    CHECK(read_file(file) == "secret");
     // An ordinary file is as the umask says.
     REQUIRE(shared);
     CHECK(mode(dir.path / "shared.json") == 0666);
@@ -214,8 +210,8 @@ TEST_CASE("A link at a temp file's name is never written through", "[util][atomi
                            dir.path / ("library.json." + own + "-" + std::to_string(n) + ".tmp"));
     }
     REQUIRE(write_file_atomically(file, "new"));
-    CHECK(read_all(elsewhere) == "keep");
-    CHECK(read_all(file) == "new");
+    CHECK(read_file(elsewhere) == "keep");
+    CHECK(read_file(file) == "new");
     CHECK_FALSE(fs::is_symlink(file));
 
     // A name that is taken, by a link above all, is refused and left as it is.
@@ -224,10 +220,10 @@ TEST_CASE("A link at a temp file's name is never written through", "[util][atomi
     CHECK(detail::write_fresh_file(taken, "x", false, FileAccess::Default)
           == detail::Fresh::Taken);
     CHECK(fs::is_symlink(taken));
-    CHECK(read_all(elsewhere) == "keep");
+    CHECK(read_file(elsewhere) == "keep");
     CHECK(detail::write_fresh_file(dir.path / "free.tmp", "x", false, FileAccess::Default)
           == detail::Fresh::Written);
-    CHECK(read_all(dir.path / "free.tmp") == "x");
+    CHECK(read_file(dir.path / "free.tmp") == "x");
 }
 #endif
 
@@ -240,10 +236,10 @@ TEST_CASE("write_file_atomically writes every byte, or none", "[util][atomic_fil
         big[i] = static_cast<char>('a' + i % 26);
     }
     REQUIRE(write_file_atomically(file, big));
-    REQUIRE(read_all(file) == big);
+    REQUIRE(read_file(file) == big);
     REQUIRE(write_file_atomically(file, ""));
     REQUIRE(fs::exists(file));
-    REQUIRE(read_all(file).empty());
+    REQUIRE(read_file(file).empty());
 }
 
 #ifndef _WIN32
@@ -263,7 +259,7 @@ TEST_CASE("write_file_atomically keeps an owner-only file from others from the s
     ::umask(umask_before);
     REQUIRE(written);
     REQUIRE(shared);
-    CHECK(read_all(file) == "key");
+    CHECK(read_file(file) == "key");
     CHECK((fs::status(file).permissions() & others) == fs::perms::none);
     CHECK((fs::status(dir.path / "plain.json").permissions() & fs::perms::others_read)
           == fs::perms::others_read);
@@ -292,7 +288,7 @@ TEST_CASE("write_cache_file survives several writers of one file", "[util][atomi
         t.join();
     }
     REQUIRE(failed == 0);
-    const auto got = read_all(file);
+    const auto got = read_file(file);
     REQUIRE((got == a || got == b));
     REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
 }
@@ -330,15 +326,15 @@ TEST_CASE("write_new_file_atomically puts one of several writers' files in place
         INFO("round " << round);
         REQUIRE(written == 1);
         REQUIRE(there == 3);
-        const auto got = read_all(file);
+        const auto got = read_file(file);
         REQUIRE(got.size() == 64 * 1024);
         REQUIRE(got.find_first_not_of(got.front()) == std::string::npos);
         REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
     }
     // One there already stays as it was.
-    const auto before = read_all(file);
+    const auto before = read_file(file);
     CHECK(seventhslide::util::write_new_file_atomically(file, "other") == NewFile::There);
-    CHECK(read_all(file) == before);
+    CHECK(read_file(file) == before);
 }
 
 #ifndef _WIN32
@@ -354,12 +350,12 @@ TEST_CASE("A new file is put in place by each way a filesystem may have", "[util
         const auto temp = dir.path / "1.json.1-0.tmp";
         std::ofstream(temp) << "first";
         CHECK(place_new_file(temp, file, how) == NewFile::Written);
-        CHECK(read_all(file) == "first");
+        CHECK(read_file(file) == "first");
         CHECK_FALSE(fs::exists(temp));
         // One there already stays as it was.
         std::ofstream(temp) << "second";
         CHECK(place_new_file(temp, file, how) == NewFile::There);
-        CHECK(read_all(file) == "first");
+        CHECK(read_file(file) == "first");
         CHECK(fs::exists(temp));
     }
 }
@@ -377,7 +373,7 @@ TEST_CASE("A link refused as there already, though it was made, is a new file wr
     std::ofstream(temp) << "entry";
     REQUIRE(::link(temp.c_str(), file.c_str()) == 0);
     CHECK(seventhslide::util::detail::place_new_file(temp, file, Placement::Link) == NewFile::Written);
-    CHECK(read_all(file) == "entry");
+    CHECK(read_file(file) == "entry");
     CHECK_FALSE(fs::exists(temp));
 }
 #endif
@@ -391,13 +387,13 @@ TEST_CASE("A file moved to a new name never replaces one there", "[util][atomic_
     const auto file = dir.path / "song.xml";
     std::ofstream(staged, std::ios::binary) << "new";
     REQUIRE(move_new_file_durably(staged, file) == NewFile::Written);
-    CHECK(read_all(file) == "new");
+    CHECK(read_file(file) == "new");
     CHECK_FALSE(fs::exists(staged));
 
     std::ofstream(staged, std::ios::binary) << "newer";
     CHECK(move_new_file_durably(staged, file) == NewFile::There);
-    CHECK(read_all(file) == "new");
-    CHECK(read_all(staged) == "newer");  // left where it was, for the caller
+    CHECK(read_file(file) == "new");
+    CHECK(read_file(staged) == "newer");  // left where it was, for the caller
     CHECK(move_new_file_durably(dir.path / "missing", dir.path / "x") == NewFile::Failed);
 }
 

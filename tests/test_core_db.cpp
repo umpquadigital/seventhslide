@@ -4,12 +4,12 @@
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/query.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/song_repository.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/model/content.hpp>
 
+#include "db_test_helpers.hpp"
 #include "test_qt_app.hpp"
 
 #include <QSqlDatabase>
@@ -26,6 +26,7 @@ using seventhslide::db::SongRepository;
 using seventhslide::db::song_to_service_snapshot;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
+using seventhslide::test::memory_library;
 
 namespace {
 
@@ -43,19 +44,6 @@ std::optional<std::int64_t> add_song(ServiceRepository& services,
     }
     return services.add_item(service_id, seventhslide::model::k_item_type_song,
                              song_to_service_snapshot(*song, false), song_id, at_index);
-}
-
-void ensure_qcore_application()
-{
-    seventhslide::test::ensure_qt_application();
-}
-
-Database open_core_db()
-{
-    ensure_qcore_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
 }
 
 int table_count(Database& db, const char* name)
@@ -84,7 +72,7 @@ Song make_song(std::string title, std::string lyrics = "v1\nLine")
 
 TEST_CASE("Transaction commits once and nests with savepoints", "[db][core][tx]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     db.exec("CREATE TABLE t (n INTEGER)");
     const auto rows = [&db] { return db.query_int("SELECT COUNT(*) FROM t", -1); };
 
@@ -120,7 +108,7 @@ TEST_CASE("Transaction commits once and nests with savepoints", "[db][core][tx]"
 
 TEST_CASE("The schema creates the core tables", "[db][core]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     REQUIRE(table_count(db, "songs") == 1);
     REQUIRE(table_count(db, "services") == 1);
     REQUIRE(table_count(db, "service_items") == 1);
@@ -130,7 +118,7 @@ TEST_CASE("The schema creates the core tables", "[db][core]")
 
 TEST_CASE("SongRepository CRUD round-trip", "[db][core][songs]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     SongRepository songs(db);
 
     Song s = make_song("Holy Holy");
@@ -176,7 +164,7 @@ TEST_CASE("SongRepository CRUD round-trip", "[db][core][songs]")
 TEST_CASE("A song keeps the key it is played in and its capo", "[db][core][songs]")
 {
     using seventhslide::music::Spelling;
-    Database db = open_core_db();
+    Database db = memory_library();
     SongRepository songs(db);
 
     Song s = make_song("It Is Well");
@@ -222,7 +210,7 @@ TEST_CASE("A song keeps the key it is played in and its capo", "[db][core][songs
 
 TEST_CASE("service song snapshots are independent of library edits", "[db][core][snapshots]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     SongRepository songs(db);
     ServiceRepository services(db);
 
@@ -256,7 +244,7 @@ TEST_CASE("service song snapshots are independent of library edits", "[db][core]
 
 TEST_CASE("deleting a song detaches snapshots and keeps service items", "[db][core][snapshots]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     SongRepository songs(db);
     ServiceRepository services(db);
 
@@ -278,7 +266,7 @@ TEST_CASE("deleting a song detaches snapshots and keeps service items", "[db][co
 
 TEST_CASE("service items reorder, and go with their service", "[db][core][services]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     SongRepository songs(db);
     ServiceRepository services(db);
 
@@ -323,7 +311,7 @@ TEST_CASE("service items reorder, and go with their service", "[db][core][servic
 
 TEST_CASE("services keep tags and a date, and list newest first", "[db][core][services]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     ServiceRepository services(db);
 
     const auto a = services.create_service("Alpha");
@@ -365,7 +353,7 @@ TEST_CASE("service tag counts take each tag once, by name", "[model][services]")
 
 TEST_CASE("ConfigRepository settings and outputs", "[db][core][config]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     ConfigRepository config(db);
 
     config.set_setting("ccli_licence_number", "12345");
@@ -443,7 +431,7 @@ TEST_CASE("a database that fails to open leaves no connection behind", "[db]")
 
 TEST_CASE("Removing a rundown row drops it from every also-play list", "[db][core][services]")
 {
-    Database db = open_core_db();
+    Database db = memory_library();
     ServiceRepository services(db);
     const auto sid = services.create_service("Sunday");
     const auto lead = services.add_item(sid, "divider", {{"title", "Lead"}});
@@ -465,7 +453,7 @@ TEST_CASE("query helpers bind in order and name the statement that failed", "[db
     using Catch::Matchers::StartsWith;
     using seventhslide::db::exec;
     using seventhslide::db::prepare;
-    Database db = open_core_db();
+    Database db = memory_library();
 
     exec(db, QStringLiteral("CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b INTEGER NOT NULL)"),
          {}, "create");

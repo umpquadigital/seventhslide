@@ -2,31 +2,19 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/folder_tree.hpp>
-#include <seventhslide/db/schema.hpp>
 #include <seventhslide/model/library.hpp>
 
-#include "test_qt_app.hpp"
+#include "db_test_helpers.hpp"
 
 using seventhslide::db::Database;
 using seventhslide::db::FolderTree;
 using seventhslide::model::Folder;
 using seventhslide::model::folder_paths;
-
-namespace {
-
-Database library_db()
-{
-    seventhslide::test::ensure_qt_application();
-    Database db = Database::open_memory();
-    seventhslide::db::ensure_schema(db);
-    return db;
-}
-
-}  // namespace
+using seventhslide::test::memory_library;
 
 TEST_CASE("A folder cannot move into itself or its own subtree", "[db][folders]")
 {
-    Database db = library_db();
+    Database db = memory_library();
     FolderTree tree(db, "freeform_folders");
     const auto top = tree.create("Top", std::nullopt);
     const auto mid = tree.create("Mid", top);
@@ -45,7 +33,7 @@ TEST_CASE("A folder cannot move into itself or its own subtree", "[db][folders]"
 
 TEST_CASE("Folder changes report a folder that does not exist", "[db][folders]")
 {
-    Database db = library_db();
+    Database db = memory_library();
     FolderTree tree(db, "image_folders");
     REQUIRE_FALSE(tree.rename(999, "Nope"));
     REQUIRE_FALSE(tree.move(999, std::nullopt));
@@ -58,7 +46,7 @@ TEST_CASE("Folder changes report a folder that does not exist", "[db][folders]")
 
 TEST_CASE("Reordering folders touches only that parent's children", "[db][folders]")
 {
-    Database db = library_db();
+    Database db = memory_library();
     FolderTree tree(db, "video_folders");
     const auto a = tree.create("A", std::nullopt);
     const auto b = tree.create("B", std::nullopt);
