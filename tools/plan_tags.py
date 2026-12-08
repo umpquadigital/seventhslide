@@ -8,6 +8,9 @@ section that does. This fails on any such tag in src/, tests/ or tools/,
 unless ALLOWED says why it is right there, and on an allowance that matches
 nothing.
 
+A test case is tagged by its area (``[remote]``, ``[freeform]``), not by a
+plan's stage: a Catch tag of Q, R or S and a number is a plan tag too.
+
     python3 tools/plan_tags.py    # exit 1 and list each one found
 """
 import re
@@ -36,13 +39,17 @@ ALLOWED: dict[tuple[str, str], str] = {
     # e.g. ("src/render/colour.cpp", "D65)"): "the CIE illuminant, not a decision",
 }
 
+# A plan's stage as a Catch tag, in a string of tags only: Q, R or S, no
+# chord's letter, so not "[D7]" or "[G]Amazing".
+STAGE_TAG = re.compile(r'"(?:\[[^\]"]*\])*\[[QRS][0-9]+\](?:\[[^\]"]*\])*"')
+
 
 def main() -> int:
     problems = []
     used = set()
     for rel, text in source_files(DIRS, SUFFIXES, skip=SKIP):
         for n, line in enumerate(text.split("\n"), 1):
-            if not TAG.search(line):
+            if not (TAG.search(line) or STAGE_TAG.search(line)):
                 continue
             allowed = [(f, what) for f, what in ALLOWED if f == rel and what in line]
             if allowed:

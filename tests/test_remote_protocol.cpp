@@ -64,7 +64,7 @@ bool table_has(std::string_view name)
 
 } // namespace
 
-TEST_CASE("Protocol: the table has one entry per command, in order", "[remote][R3]")
+TEST_CASE("Protocol: the table has one entry per command, in order", "[remote]")
 {
     const auto& table = protocol::command_table();
     REQUIRE(table.size() == k_command_count);
@@ -76,7 +76,7 @@ TEST_CASE("Protocol: the table has one entry per command, in order", "[remote][R
     }
 }
 
-TEST_CASE("Protocol: the whitelist admits the remote's scope", "[remote][R3]")
+TEST_CASE("Protocol: the whitelist admits the remote's scope", "[remote]")
 {
     REQUIRE(table_has("nextSlide"));
     REQUIRE(table_has("prevSlide"));
@@ -108,7 +108,7 @@ TEST_CASE("Protocol: the whitelist admits the remote's scope", "[remote][R3]")
     REQUIRE(table_has("deleteService"));
 }
 
-TEST_CASE("Protocol: editing and configuration are unreachable", "[remote][R3]")
+TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
 {
     // The scope boundary is the security boundary. These all exist on
     // SessionFacade; none may be reachable from a phone on the LAN.
@@ -134,7 +134,7 @@ TEST_CASE("Protocol: editing and configuration are unreachable", "[remote][R3]")
     }
 }
 
-TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote][R3]")
+TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote]")
 {
     FakeBridge bridge;
     const auto out = protocol::dispatch(bridge, "deleteEverything", {}, bridge.view);
@@ -144,7 +144,7 @@ TEST_CASE("Protocol: unknown commands are rejected before the bridge", "[remote]
     REQUIRE(bridge.calls.empty());
 }
 
-TEST_CASE("Protocol: arguments are validated before the bridge", "[remote][R3]")
+TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
 {
     FakeBridge bridge;
 
@@ -216,7 +216,7 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote][R3]")
     }
 }
 
-TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[remote][R3]")
+TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[remote]")
 {
     FakeBridge bridge;
     const auto out = protocol::dispatch(bridge, "jumpToLine", {{"lineIndex", 4}}, bridge.view);
@@ -230,7 +230,7 @@ TEST_CASE("Protocol: a valid command reaches the bridge and marks sections", "[r
             != out.dirty.end());
 }
 
-TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote][R3]")
+TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote]")
 {
     FakeBridge bridge;
     bridge.succeed = false;
@@ -243,7 +243,7 @@ TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote][R3]")
     REQUIRE(out.dirty.empty());
 }
 
-TEST_CASE("Protocol: integer arrays are type-checked element by element", "[remote][R3]")
+TEST_CASE("Protocol: integer arrays are type-checked element by element", "[remote]")
 {
     FakeBridge bridge;
 
@@ -258,7 +258,7 @@ TEST_CASE("Protocol: integer arrays are type-checked element by element", "[remo
     REQUIRE(bridge.calls.size() == 1);
 }
 
-TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote][R2]")
+TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
 {
     FakeBridge bridge;
 
@@ -286,7 +286,7 @@ TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote][R2]"
     REQUIRE(bad.at("error") == "nope");
 }
 
-TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote][R2]")
+TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote]")
 {
     FakeBridge bridge;
     const auto snapshot = protocol::snapshot_frame(bridge, bridge.view, 1);
@@ -296,7 +296,7 @@ TEST_CASE("Protocol: the library is not pushed in snapshots", "[remote][R2]")
     REQUIRE_FALSE(snapshot.at("state").contains("songs"));
 }
 
-TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote][R3]")
+TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote]")
 {
     FakeBridge bridge;
     bridge.throws = true;
@@ -307,7 +307,7 @@ TEST_CASE("Protocol: a command that throws fails instead of escaping", "[remote]
     REQUIRE(out.dirty.empty());
 }
 
-TEST_CASE("Protocol: client frames decode tolerantly", "[remote][R3]")
+TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
 {
     SECTION("a well-formed command")
     {

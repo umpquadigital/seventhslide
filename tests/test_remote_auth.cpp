@@ -33,7 +33,7 @@ struct Clocked {
 
 } // namespace
 
-TEST_CASE("Auth: an empty PIN means open access", "[remote][R4]")
+TEST_CASE("Auth: an empty PIN means open access", "[remote]")
 {
     Auth auth;
     REQUIRE(auth.open_access());
@@ -42,7 +42,7 @@ TEST_CASE("Auth: an empty PIN means open access", "[remote][R4]")
     REQUIRE(auth.check_pin(QStringLiteral("anything")));
 }
 
-TEST_CASE("Auth: a set PIN admits only itself", "[remote][R4]")
+TEST_CASE("Auth: a set PIN admits only itself", "[remote]")
 {
     Auth auth;
     auth.set_pin(QStringLiteral("4321"));
@@ -53,7 +53,7 @@ TEST_CASE("Auth: a set PIN admits only itself", "[remote][R4]")
     REQUIRE_FALSE(auth.check_pin(QString{}));
 }
 
-TEST_CASE("Auth: tokens are minted, honoured, and revocable", "[remote][R4]")
+TEST_CASE("Auth: tokens are minted, honoured, and revocable", "[remote]")
 {
     Auth auth;
     auth.set_pin(QStringLiteral("1234"));
@@ -68,7 +68,7 @@ TEST_CASE("Auth: tokens are minted, honoured, and revocable", "[remote][R4]")
     REQUIRE_FALSE(auth.valid_token(token));
 }
 
-TEST_CASE("Auth: changing the PIN invalidates issued tokens", "[remote][R4]")
+TEST_CASE("Auth: changing the PIN invalidates issued tokens", "[remote]")
 {
     Auth auth;
     REQUIRE(auth.set_pin(QStringLiteral("1111")));
@@ -85,7 +85,7 @@ TEST_CASE("Auth: changing the PIN invalidates issued tokens", "[remote][R4]")
     REQUIRE_FALSE(auth.valid_token(second));
 }
 
-TEST_CASE("Auth: setting the same PIN again changes nothing", "[remote][R4]")
+TEST_CASE("Auth: setting the same PIN again changes nothing", "[remote]")
 {
     Auth auth;
     auth.set_pin(QStringLiteral("1111"));
@@ -97,7 +97,7 @@ TEST_CASE("Auth: setting the same PIN again changes nothing", "[remote][R4]")
 }
 
 TEST_CASE("Auth: each wrong PIN locks its address out for twice as long as the one before",
-          "[remote][R4]")
+          "[remote]")
 {
     Clocked c;
     const QHostAddress peer = address("192.168.1.50");
@@ -126,7 +126,7 @@ TEST_CASE("Auth: each wrong PIN locks its address out for twice as long as the o
     CHECK(c.auth.lockout_remaining(peer) == 0);
 }
 
-TEST_CASE("Auth: a lockout holds for its whole second", "[remote][R4]")
+TEST_CASE("Auth: a lockout holds for its whole second", "[remote]")
 {
     Clocked c;
     const QHostAddress peer = address("192.168.1.51");
@@ -140,7 +140,7 @@ TEST_CASE("Auth: a lockout holds for its whole second", "[remote][R4]")
     REQUIRE(c.auth.allow_attempt(peer));
 }
 
-TEST_CASE("Auth: backoff is tracked per address", "[remote][R4]")
+TEST_CASE("Auth: backoff is tracked per address", "[remote]")
 {
     Clocked c;
     const QHostAddress attacker = address("192.168.1.99");
@@ -159,7 +159,7 @@ TEST_CASE("Auth: backoff is tracked per address", "[remote][R4]")
     REQUIRE_FALSE(c.auth.allow_attempt(address("::ffff:192.168.1.99")));
 }
 
-TEST_CASE("Auth: wrong PINs from anywhere in one IPv6 /64 share one backoff", "[remote][R4]")
+TEST_CASE("Auth: wrong PINs from anywhere in one IPv6 /64 share one backoff", "[remote]")
 {
     // A device makes itself any number of addresses in its network's /64.
     Clocked c;
@@ -180,7 +180,7 @@ TEST_CASE("Auth: wrong PINs from anywhere in one IPv6 /64 share one backoff", "[
 }
 
 TEST_CASE("Auth: past the wrong PINs allowed a minute from all addresses, every address waits",
-          "[remote][R4]")
+          "[remote]")
 {
     Clocked c;
     // Each from an address of its own, as from a device taking IPv4 aliases.
@@ -197,7 +197,7 @@ TEST_CASE("Auth: past the wrong PINs allowed a minute from all addresses, every 
 }
 
 TEST_CASE("Auth: past the wrong PINs allowed an hour from all addresses, every address waits",
-          "[remote][R4]")
+          "[remote]")
 {
     Clocked c;
     // Within each minute's allowance, all hour long.
@@ -218,7 +218,7 @@ TEST_CASE("Auth: past the wrong PINs allowed an hour from all addresses, every a
     CHECK(c.auth.allow_attempt(newcomer));
 }
 
-TEST_CASE("Auth: an address whose last wrong PIN is an hour old is forgotten", "[remote][R4]")
+TEST_CASE("Auth: an address whose last wrong PIN is an hour old is forgotten", "[remote]")
 {
     Clocked c;
     const QHostAddress peer = address("192.168.1.60");
