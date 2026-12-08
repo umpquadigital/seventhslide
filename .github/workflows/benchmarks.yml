@@ -1,0 +1,61 @@
+name: Benchmarks
+
+# The benchmarks run each night and when started by hand. Their timings are
+# for people to read; the run fails only when a benchmark crashes, hangs or
+# finds one of its checks no longer true.
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+# What a job's token may do: read this repository, and nothing more.
+permissions:
+  contents: read
+
+# One run at a time for each branch: a new run cancels the one still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      QT_QPA_PLATFORM: offscreen
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The system packages and Qt 6.8, as linux.yml's build-and-test job has
+      # them.
+      - name: Install the dependencies
+        uses: ./.github/actions/linux-deps
+
+      # Compiles from the cache of linux.yml's build-and-test job, which
+      # builds with the same preset; this job saves none of its own.
+      - name: Compiler cache
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+        with:
+          key: ${{ runner.os }}-build-and-test
+          max-size: 1G
+          save: false
+
+      - name: Configure
+        run: cmake --preset linux-ci
+
+      - name: Build the benchmarks
+        run: cmake --build build --parallel --target seventhslide_tests_dev seventhslide_tests_ui
+
+      # Every benchmark once, as written: the hot paths, presenting and the
+      # presenter view; the operator window's start, in a process of its own
+      # as bench_startup.cpp asks; then the slide editor. The sync's
+      # benchmarks (seventhslide_bench_sync_memory) are not among them.
+      - name: Run the benchmarks
+        timeout-minutes: 30
+        run: |
+          build/bin/seventhslide_tests_dev "[.bench]"
+          build/bin/seventhslide_tests_dev "[.startup]"
+          build/bin/seventhslide_tests_ui "[.bench]"
