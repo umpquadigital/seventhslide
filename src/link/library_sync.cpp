@@ -1190,11 +1190,8 @@ void add_send(db::Database& db, const sync::Identity& me, const std::string& uid
         send.edition = what.edition->hash;
     }
     send.sender = me.machine;
-    send.sent_at = signage::send_time_now();
     // Newer than any other, whatever this computer's clock says.
-    if (newest && newest->sent_at >= send.sent_at) {
-        send.sent_at = signage::send_time_after(newest->sent_at);
-    }
+    send.sent_at = signage::next_send_time(newest ? std::string_view(newest->sent_at) : std::string_view());
     repo.add_send(signage::send_row(send, me.key, what.edition.get()));
     const auto record = db::read_record(db, "signage_sends", send.uid);
     if (record && record->dump().size() > db::k_largest_record) {
