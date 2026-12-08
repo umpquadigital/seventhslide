@@ -79,18 +79,13 @@ scene::SceneFrameRequest frame_request(const build::OutputRuntime& rt,
                                        scene::SceneMode mode,
                                        layout::ITextMeasurer* measurer)
 {
-    int canvas_w = geom::k_reference_canvas.width;
-    int canvas_h = geom::k_reference_canvas.height;
-    if (const auto* oc = model::find_output_by_id(outputs, rt.output_id)) {
-        canvas_w = oc->canvas_width;
-        canvas_h = oc->canvas_height;
-    }
+    const geom::CanvasSize canvas = model::output_canvas(outputs, rt.output_id);
     const auto* nav = player.find_output(rt.output_id);
     return {
         .runtime = rt,
         .mode = mode,
-        .canvas_width = canvas_w,
-        .canvas_height = canvas_h,
+        .canvas_width = canvas.width,
+        .canvas_height = canvas.height,
         .slide_index = nav != nullptr ? nav->index : rt.index,
         .extras = extras,
         .measurer = measurer,
@@ -850,9 +845,7 @@ std::optional<scene::SceneFrame> StackRuntime::scene_frame_at(const StackBuildCo
     if (rt == last_build_.outputs.end()) {
         return std::nullopt;
     }
-    const auto* oc = model::find_output_by_id(ctx.outputs, output_id);
-    const geom::CanvasSize canvas =
-        oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
+    const geom::CanvasSize canvas = model::output_canvas(ctx.outputs, output_id);
     return scene::build_scene_frame({
         .runtime = *rt,
         .mode = scene_mode_for_frames(),

@@ -8,6 +8,7 @@
 #include <seventhslide/devsupport/scene_dump.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/freeform/document.hpp>
+#include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -1092,6 +1093,36 @@ TEST_CASE("Session output disabled_content_types holds for a frozen stack", "[se
     CHECK(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Image);
     session.outputs().front().disabled_content_types = {"image"};
     CHECK(session.scene_frames().at(0).mode == seventhslide::scene::SceneMode::Empty);
+}
+
+TEST_CASE("An output with no size of its own presents every frame on the reference canvas",
+          "[session][canvas]")
+{
+    ApproxTextMeasurer measurer;
+    Session session(measurer);
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    oc.canvas_width = 0;
+    oc.canvas_height = 0;
+    session.set_outputs({oc});
+    const auto reference = seventhslide::geom::k_reference_canvas;
+
+    // Nothing live: the empty frame.
+    auto empty = session.scene_frames().at(0);
+    REQUIRE(empty.mode == seventhslide::scene::SceneMode::Empty);
+    CHECK(empty.canvas_width == reference.width);
+    CHECK(empty.canvas_height == reference.height);
+
+    // Something live: its frame, on the same canvas.
+    Song song;
+    song.lyrics = "---[Verse:1]---\nPraise\n";
+    song.verse_order = "v1";
+    session.play_song(std::move(song), std::string(seventhslide::model::k_default_stack_id));
+    const auto live = session.scene_frames().at(0);
+    REQUIRE(live.mode != seventhslide::scene::SceneMode::Empty);
+    CHECK(live.canvas_width == reference.width);
+    CHECK(live.canvas_height == reference.height);
 }
 
 TEST_CASE("Session frozen output leaves a type out at once, and holds it for coming back",

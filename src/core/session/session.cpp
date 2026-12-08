@@ -1252,8 +1252,9 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc, std::vector<La
     if (layers.empty()) {
         frame.output_id = oc.id;
         frame.output_name = oc.name;
-        frame.canvas_width = oc.canvas_width;
-        frame.canvas_height = oc.canvas_height;
+        const geom::CanvasSize canvas = model::output_canvas(oc);
+        frame.canvas_width = canvas.width;
+        frame.canvas_height = canvas.height;
         frame.mode = scene::SceneMode::Empty;
         frame.is_frozen = frozen;
         if (blank) {
