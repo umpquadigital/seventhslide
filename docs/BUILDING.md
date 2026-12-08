@@ -410,12 +410,13 @@ points `SEVENTHSLIDE_DATA_DIR` and `SEVENTHSLIDE_SETTINGS_DIR` at a folder
 of its own.
 
 `release.yml` runs when a tag is pushed, or when you start it by hand. It
-builds the five packages (see [Releases](#releases)), each from its packaging
-preset in `build-package`, with the tests turned off and
-`SEVENTHSLIDE_PACKAGE` set. It also sets `SEVENTHSLIDE_DEB_FOR` and, for
-Ubuntu 24.04, `SEVENTHSLIDE_BUNDLE_QT`. These variables are read by
-`cmake/SeventhSlidePackaging.cmake` and by the install rules in the
-top-level `CMakeLists.txt`. With `windows.yml`, this workflow builds the
+builds the six packages (see [Releases](#releases)), each from its packaging
+preset in `build-package`. The preset turns the tests off and sets
+`SEVENTHSLIDE_PACKAGE`, and for a deb `SEVENTHSLIDE_DEB_FOR` and, for
+Ubuntu 24.04, `SEVENTHSLIDE_BUNDLE_QT`. The workflow adds
+`SEVENTHSLIDE_VERSION_LABEL`, and for each rpm `SEVENTHSLIDE_RPM_FOR`.
+These variables are read by `cmake/SeventhSlidePackaging.cmake` and by the
+install rules in the top-level `CMakeLists.txt`. With `windows.yml`, this workflow builds the
 Windows code, which is listed in the "Platforms" section of docs/CODING.md.
 
 ### Running clang-tidy locally
