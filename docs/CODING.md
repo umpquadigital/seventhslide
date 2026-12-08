@@ -1650,6 +1650,10 @@ and a test file uses it rather than defining its own copy:
   point) includes that module's private header from `src/`
   (`../src/core/parse/song_readers.hpp`). No public header grows a function
   for a test.
+- `tools/test_only_api.py` lists, on each CI run's summary page, the public
+  functions and constants that only tests use, that nothing uses, or that
+  only their own header and .cpp use, with the hooks marked for tests apart.
+  It does not fail: read it when a change adds public API.
 
 ## CI and third-party code
 

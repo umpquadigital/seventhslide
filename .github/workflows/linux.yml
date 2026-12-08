@@ -60,6 +60,12 @@ jobs:
           python3 tools/fixture_refs.py
           python3 tools/retired_keys.py
 
+      # Public API that only tests use, or that only its own files do: a
+      # report on the run's summary page, not a check that fails.
+      - name: Test-only API
+        continue-on-error: true
+        run: python3 tools/test_only_api.py
+
       # Tests that wait for what they expect rather than a fixed time, hidden
       # tests that say how they are run, and tests a preset leaves out that
       # are tests.
