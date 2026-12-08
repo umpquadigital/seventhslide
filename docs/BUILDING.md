@@ -231,6 +231,14 @@ programs contain no app code, so a test of app code belongs in `_app`,
 Run all of the tests with `ctest`, or one program's tests with its label, for
 example `ctest -L sync`.
 
+A test waits for what it expects (`wait_until` and the other helpers in
+`tests/test_wait.hpp`), not for a fixed time, except to give what must not
+happen the time to, or to let time pass that the code measures.
+`tools/test_sleeps.py`, which CI runs, adds up each test file's fixed waits
+in milliseconds and fails unless the total is exactly what the file is
+allowed, so a new wait needs its time and its reason there, and a wait made
+shorter or taken out lowers the file's budget. `--list` shows each wait.
+
 A test program that is still running 60 seconds after its tests have ended
 is stopped by a watchdog, with exit code 124, so its test fails. The watchdog
 writes to stderr which test it was and which step of the ending the program
