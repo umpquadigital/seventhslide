@@ -6,6 +6,10 @@
 // SEVENTHSLIDE_SHOTS_ONLY=<part of a name> shoots only the scenes it names;
 // SEVENTHSLIDE_SHOTS_SIZE=1280x560 shoots every one at that size.
 //
+// A test case shoots each window or area ("UI shots: settings" runs alone by
+// its name), in the order the cases are written, and says how many it shot
+// and which scenes never settled.
+//
 // Each shot builds the same small library at the same path, opens a fresh
 // operator window on it, puts the UI in one state and saves the settled
 // window. The software renderer draws it, so a run is repeatable on one
@@ -687,7 +691,70 @@ void seed_theme_song(SessionFacade& facade, OperatorUi& ui)
     wait_for_pictures(ui);
 }
 
-std::vector<Scene> scenes()
+/// The scenes' ``open_theme``: the Main output's first theme of ``kind``
+/// open in the slide editor.
+auto theme_opener()
+{
+    using F = SessionFacade;
+    return [](F& facade, OperatorUi& ui, const char* kind) {
+        ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
+        call(state_of(ui, "OutputEditDialog", "OutputEditState"), "enterDesign", first_theme_id(facade, kind));
+        REQUIRE(facade.slideEdit()->active());
+    };
+}
+
+/// The scenes' ``mock_deck``: a deck of four slides, the second open with
+/// its title box selected.
+auto deck_mocker()
+{
+    using F = SessionFacade;
+    return [](F& facade) {
+        using namespace seventhslide::freeform;
+        const auto main_id = facade.library_show().session().outputs().front().id;
+        auto doc = make_document("Welcome", {main_id});
+        auto& deck = doc.decks.front();
+        deck.slides.resize(4);
+        const auto text_box = [](const char* id, const char* text, int y, int h, int size) {
+            Object box;
+            box.id = id;
+            box.type = ObjectType::Text;
+            box.x = 300;
+            box.y = y;
+            box.w = 1320;
+            box.h = h;
+            box.font_size = size;
+            box.text = text;
+            return box;
+        };
+        deck.slides[0].id = "s1";
+        deck.slides[0].objects.push_back(text_box("o1", "Welcome to worship", 440, 200, 64));
+        deck.slides[1].id = "s2";
+        deck.slides[1].objects.push_back(text_box("title", "Announcements", 200, 240, 64));
+        deck.slides[1].objects.push_back(
+            text_box("body", "Potluck after the service\nPrayer meeting Wednesday 7 pm", 620, 240, 44));
+        deck.slides[2].id = "s3";
+        deck.slides[2].objects.push_back(text_box("o2", "Prayer requests", 440, 200, 64));
+        deck.slides[3].id = "s4";
+        normalize(doc);
+        const auto id = facade.freeformLibrary()->add_document(std::move(doc));
+        REQUIRE(id >= 0);
+        REQUIRE(facade.slideEdit()->openFreeform(id));
+        auto* fe = facade.slideEdit();
+        fe->slides()->select(1);
+        auto* objects = fe->objects();
+        objects->selectObject(QStringLiteral("body"));
+        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill_kind"), QStringLiteral("solid")).isEmpty());
+        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill"), QStringLiteral("#1a1a1a")).isEmpty());
+        REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke"), QStringLiteral("#555555")).isEmpty());
+        REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke_width"), 2).isEmpty());
+        objects->selectObject(QStringLiteral("title"));
+        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill_kind"), QStringLiteral("solid")).isEmpty());
+        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill"), QStringLiteral("#0a1420")).isEmpty());
+    };
+}
+
+/// The operator window: the Library's tabs, the panels and their menus.
+std::vector<Scene> main_window_scenes()
 {
     using F = SessionFacade;
     using L = Library;
@@ -698,7 +765,6 @@ std::vector<Scene> scenes()
         };
     };
 
-    // --- the operator window ---
     s.push_back({"main_songs", [](F&, OperatorUi&, const L&) {}});
     s.push_back({"main_songs_large", [](F&, OperatorUi&, const L&) {}, 1600, 1000});
     s.push_back({"main_live_on", [](F& facade, OperatorUi&, const L&) {
@@ -1227,6 +1293,16 @@ std::vector<Scene> scenes()
                      REQUIRE(menu != nullptr);
                      call(menu, "openAt");
                  }, 1600, 1000});
+    return s;
+}
+
+/// What is live: each kind of item, blank and freeze; and a new, empty
+/// service.
+std::vector<Scene> live_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
     s.push_back({"live_bible", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.library_show().live()->selectServiceItem(3));
                  }});
@@ -1251,8 +1327,16 @@ std::vector<Scene> scenes()
     s.push_back({"empty_rundown", [](F& facade, OperatorUi&, const L&) {
                      REQUIRE(facade.library()->createService(QStringLiteral("New")) > 0);
                  }});
+    return s;
+}
 
-    // --- dialogs on the service side ---
+/// Dialogs on the service side: the service picker, Programs and
+/// signage, a schedule entry, and service settings.
+std::vector<Scene> service_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
     s.push_back({"service_picker", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "ServicePickerDialog"), "show");
                  }});
@@ -1593,6 +1677,15 @@ std::vector<Scene> scenes()
                      REQUIRE(state != nullptr);
                      set(state, "kind", QStringLiteral("images"));
                  }});
+    return s;
+}
+
+/// The song editor.
+std::vector<Scene> song_editor_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
     for (const char* tab : {"lyrics", "authors", "topics"}) {
         s.push_back({std::string("song_edit_") + tab, [tab](F&, OperatorUi& ui, const L& lib) {
                          QObject* dialog = component(ui, "SongEditDialog");
@@ -1839,8 +1932,15 @@ std::vector<Scene> scenes()
     s.push_back({"song_edit_new", [](F&, OperatorUi& ui, const L&) {
                      call(component(ui, "SongEditDialog"), "openNewLibrary");
                  }});
+    return s;
+}
 
-    // --- Convert, on files a probe has read ---
+/// Convert, on files a probe has read; and Download from the internet.
+std::vector<Scene> convert_download_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
     // The card's picture: a sunrise of sorts, the same on every run.
     const QString frame_url = [] {
         const fs::path path = fs::temp_directory_path() / "seventhslide-shots-frame.png";
@@ -2016,8 +2116,15 @@ std::vector<Scene> scenes()
                                  {QStringLiteral("error"),
                                   QStringLiteral("[youtube] abc123: Unable to extract uploader id")},
                                  {QStringLiteral("updateSuggested"), true}})});
+    return s;
+}
 
-    // --- settings ---
+/// The app's settings.
+std::vector<Scene> settings_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
     for (const char* tab : {"general", "library", "outputs", "stacks", "remote", "bibles", "fonts"}) {
         s.push_back({std::string("settings_") + tab, [tab](F&, OperatorUi& ui, const L&) {
                          QObject* dialog = component(ui, "AppSettingsDialog");
@@ -2274,8 +2381,15 @@ std::vector<Scene> scenes()
                      Shooter::settle(*ui.window());
                      call(drawn_component(dialog, "ChecklistField"), "clicked");
                  }});
+    return s;
+}
 
-    // --- outputs and the theme designer ---
+/// An output's settings: its pages, theme galleries and destinations.
+std::vector<Scene> output_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
     for (const char* tab : {"general", "song", "bible", "media", "bg", "destinations"}) {
         s.push_back({std::string("output_") + tab, [tab](F&, OperatorUi& ui, const L&) {
                          ui.open_output(QStringLiteral("Main"), QString::fromLatin1(tab));
@@ -2502,12 +2616,16 @@ std::vector<Scene> scenes()
                      set(dests, "destinations", QVariantList{srt});
                      set(dests, "selectedDestId", QStringLiteral("s1"));
                  }});
-    // --- the slide editor on a theme ---
-    const auto open_theme = [](F& facade, OperatorUi& ui, const char* kind) {
-        ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
-        call(state_of(ui, "OutputEditDialog", "OutputEditState"), "enterDesign", first_theme_id(facade, kind));
-        REQUIRE(facade.slideEdit()->active());
-    };
+    return s;
+}
+
+/// The slide editor on a theme.
+std::vector<Scene> theme_designer_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
+    const auto open_theme = theme_opener();
     s.push_back({"designer_text", [open_theme](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                  }});
@@ -2623,8 +2741,16 @@ std::vector<Scene> scenes()
                      open_theme(facade, ui, "song");
                  },
                  1600, 1000});
+    return s;
+}
 
-    // --- the slide editor on a Freeform item ---
+/// The slide editor on a Freeform item, and its sidebar's sections whole.
+std::vector<Scene> freeform_editor_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
+    const auto open_theme = theme_opener();
     s.push_back({"freeform_editor", [](F& facade, OperatorUi&, const L& lib) {
                      REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
                  }});
@@ -3102,51 +3228,17 @@ std::vector<Scene> scenes()
                      call(window, "show");
                      call(window, "insertToken", QStringLiteral("speaker"), false);
                  }});
-    // --- the slide editor with a deck open ---
-    // Its deck: four slides, the second open with its title box selected.
-    const auto mock_deck = [](F& facade) {
-        using namespace seventhslide::freeform;
-        const auto main_id = facade.library_show().session().outputs().front().id;
-        auto doc = make_document("Welcome", {main_id});
-        auto& deck = doc.decks.front();
-        deck.slides.resize(4);
-        const auto text_box = [](const char* id, const char* text, int y, int h, int size) {
-            Object box;
-            box.id = id;
-            box.type = ObjectType::Text;
-            box.x = 300;
-            box.y = y;
-            box.w = 1320;
-            box.h = h;
-            box.font_size = size;
-            box.text = text;
-            return box;
-        };
-        deck.slides[0].id = "s1";
-        deck.slides[0].objects.push_back(text_box("o1", "Welcome to worship", 440, 200, 64));
-        deck.slides[1].id = "s2";
-        deck.slides[1].objects.push_back(text_box("title", "Announcements", 200, 240, 64));
-        deck.slides[1].objects.push_back(
-            text_box("body", "Potluck after the service\nPrayer meeting Wednesday 7 pm", 620, 240, 44));
-        deck.slides[2].id = "s3";
-        deck.slides[2].objects.push_back(text_box("o2", "Prayer requests", 440, 200, 64));
-        deck.slides[3].id = "s4";
-        normalize(doc);
-        const auto id = facade.freeformLibrary()->add_document(std::move(doc));
-        REQUIRE(id >= 0);
-        REQUIRE(facade.slideEdit()->openFreeform(id));
-        auto* fe = facade.slideEdit();
-        fe->slides()->select(1);
-        auto* objects = fe->objects();
-        objects->selectObject(QStringLiteral("body"));
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill_kind"), QStringLiteral("solid")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill"), QStringLiteral("#1a1a1a")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke"), QStringLiteral("#555555")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("stroke_width"), 2).isEmpty());
-        objects->selectObject(QStringLiteral("title"));
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill_kind"), QStringLiteral("solid")).isEmpty());
-        REQUIRE(objects->setSelectedProperty(QStringLiteral("fill"), QStringLiteral("#0a1420")).isEmpty());
-    };
+    return s;
+}
+
+/// The slide editor with a deck open; and a theme's tokens.
+std::vector<Scene> deck_editor_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
+    const auto open_theme = theme_opener();
+    const auto mock_deck = deck_mocker();
     for (const char* tab : {"home", "insert", "design", "transitions", "animations", "cues"}) {
         s.push_back({std::string("ed_tab_") + tab, [tab, mock_deck](F& facade, OperatorUi& ui, const L&) {
                          mock_deck(facade);
@@ -3248,8 +3340,17 @@ std::vector<Scene> scenes()
                      open_theme(facade, ui, "song");
                      call(state_of(ui, "SlideEditorWindow", "FieldsWindow"), "show");
                  }});
+    return s;
+}
 
-    // --- small dialogs ---
+/// Small dialogs, and windows stacked over windows.
+std::vector<Scene> dialog_scenes()
+{
+    using F = SessionFacade;
+    using L = Library;
+    std::vector<Scene> s;
+    const auto open_theme = theme_opener();
+    const auto mock_deck = deck_mocker();
     s.push_back({"error_dialog", [](F& facade, OperatorUi&, const L&) {
                      emit facade.errorOccurred(QStringLiteral("The file could not be read."));
                  }});
@@ -3378,20 +3479,28 @@ std::vector<Scene> scenes()
     return s;
 }
 
-}  // namespace
-
-TEST_CASE("UI shots", "[.shots]")
+/// Shoots each scene ``make`` makes whose name holds SEVENTHSLIDE_SHOTS_ONLY
+/// (all of them without it) into SEVENTHSLIDE_SHOTS_DIR, then says how many
+/// it shot and which never settled.
+void shoot(std::vector<Scene> (*make)())
 {
     const char* out = std::getenv("SEVENTHSLIDE_SHOTS_DIR");
     REQUIRE(out != nullptr);
-    // Before any window exists: the software renderer draws the same pixels
-    // every run.
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    // Before any window exists, so by the first case to run (Qt ignores it,
+    // with a warning, once a window has been made): the software renderer
+    // draws the same pixels every run.
+    static bool software = false;
+    if (!software) {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        software = true;
+    }
     seventhslide::test::ensure_qt_application();
     // Libraries as the app's are, with the shipped fonts.
     const seventhslide::test::TakingShippedFonts shipped;
     // A caret that blinks would never let a grab settle.
     QGuiApplication::styleHints()->setCursorFlashTime(0);
+    // Made with the application there, as a scene may paint a picture.
+    const std::vector<Scene> scenes = make();
 
     const char* only = std::getenv("SEVENTHSLIDE_SHOTS_ONLY");
     // Every scene at one size instead ("1280x560"): short, a window's pages
@@ -3405,7 +3514,7 @@ TEST_CASE("UI shots", "[.shots]")
         force_h = wh[1].toInt();
     }
     Shooter shooter{fs::path(out)};
-    for (const Scene& scene : scenes()) {
+    for (const Scene& scene : scenes) {
         if (only != nullptr && scene.name.find(only) == std::string::npos) {
             continue;
         }
@@ -3433,4 +3542,61 @@ TEST_CASE("UI shots", "[.shots]")
     for (const auto& name : shooter.unsettled()) {
         std::cout << "never settled: " << name << "\n";
     }
+}
+
+}  // namespace
+
+TEST_CASE("UI shots: main window", "[.shots]")
+{
+    shoot(main_window_scenes);
+}
+
+TEST_CASE("UI shots: live", "[.shots]")
+{
+    shoot(live_scenes);
+}
+
+TEST_CASE("UI shots: services, programs and signage", "[.shots]")
+{
+    shoot(service_scenes);
+}
+
+TEST_CASE("UI shots: song editor", "[.shots]")
+{
+    shoot(song_editor_scenes);
+}
+
+TEST_CASE("UI shots: convert and download", "[.shots]")
+{
+    shoot(convert_download_scenes);
+}
+
+TEST_CASE("UI shots: settings", "[.shots]")
+{
+    shoot(settings_scenes);
+}
+
+TEST_CASE("UI shots: output settings", "[.shots]")
+{
+    shoot(output_scenes);
+}
+
+TEST_CASE("UI shots: theme designer", "[.shots]")
+{
+    shoot(theme_designer_scenes);
+}
+
+TEST_CASE("UI shots: Freeform editor", "[.shots]")
+{
+    shoot(freeform_editor_scenes);
+}
+
+TEST_CASE("UI shots: slide editor on a deck", "[.shots]")
+{
+    shoot(deck_editor_scenes);
+}
+
+TEST_CASE("UI shots: dialogs", "[.shots]")
+{
+    shoot(dialog_scenes);
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare two sets of operator UI screenshots pixel for pixel.
 
-The shots come from the hidden test "UI shots" (tests/ui_shots.cpp):
+The shots come from the hidden "UI shots: ..." tests (tests/ui_shots.cpp):
 
     SEVENTHSLIDE_SHOTS_DIR=before ./seventhslide_tests_dev "[.shots]"
     ... change the QML, rebuild ...
