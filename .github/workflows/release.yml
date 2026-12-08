@@ -105,7 +105,11 @@ jobs:
       # Every library the program and its Qt name is found, with no Qt but
       # its own. Then installed as a person would (apt installs what it
       # depends on, and the AppArmor profile is loaded), and the program
-      # starts (as a server, which needs no display) and stops.
+      # starts (as a server, which needs no display) and stops. Then the
+      # window opens and draws on a virtual display (Xvfb, which linux-deps
+      # installs for Qt WebEngine), with data and settings in a folder of its
+      # own (seventhslide --startup-check): a QML module or plugin left out
+      # of the package fails there.
       - name: Check the package
         run: |
           dpkg-deb --info "$DEB"
@@ -121,6 +125,10 @@ jobs:
           fi
           env -u QT_ROOT_DIR -u Qt6_DIR -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u LD_LIBRARY_PATH \
             seventhslide --server help > /dev/null
+          check=$(mktemp -d)
+          env -u QT_ROOT_DIR -u Qt6_DIR -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u LD_LIBRARY_PATH \
+            -u QT_QPA_PLATFORM SEVENTHSLIDE_DATA_DIR="$check/data" SEVENTHSLIDE_SETTINGS_DIR="$check/settings" \
+            timeout 180 xvfb-run -a seventhslide --startup-check
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

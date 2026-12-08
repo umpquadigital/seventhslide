@@ -6,7 +6,8 @@
 // nothing went wrong, 1 with each thing that did on stderr. CI starts the
 // Windows program so from the folder it is gathered in, and the release
 // workflow again from where it is installed (packaging/windows/check.ps1,
-// docs/BUILDING.md, "CI"): a QML module, a plugin or a DLL left out of the
+// docs/BUILDING.md, "CI"), and the Ubuntu 24.04 deb, which carries its own
+// Qt, once installed: a QML module, a plugin or a DLL left out of the
 // package shows there, which ``--server help`` never loads.
 
 #include <QObject>

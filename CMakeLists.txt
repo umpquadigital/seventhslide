@@ -334,8 +334,18 @@ if(SEVENTHSLIDE_BUILD_APP)
     # under the prefix; the program finds its libraries through its RPATH,
     # and the rest through the qt.conf beside it. /usr/bin/seventhslide is a
     # link to it. Qt writes CONTENT out with its variables filled in, so it
-    # names only paths known now.
+    # names only paths known now. deploy_qt.cmake edits Qt's own deploy
+    # through names Qt keeps private, which any Qt release may change, so it
+    # runs only with the Qt it was tried with: the one
+    # .github/actions/linux-deps installs.
     if(SEVENTHSLIDE_BUNDLE_QT)
+        set(_ss_deploy_qt_tried 6.8.3)
+        if(NOT Qt6_VERSION VERSION_EQUAL _ss_deploy_qt_tried)
+            message(FATAL_ERROR "packaging/linux/deploy_qt.cmake is tried with Qt "
+                "${_ss_deploy_qt_tried}, not ${Qt6_VERSION}: it uses Qt's private deploy names. "
+                "Make a release by hand (release.yml) with this Qt, check its deb, then change "
+                "the version here and in .github/actions/linux-deps.")
+        endif()
         set_target_properties(seventhslide PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
         qt_generate_deploy_script(
             TARGET seventhslide

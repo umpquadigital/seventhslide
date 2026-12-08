@@ -54,7 +54,10 @@ runs:
     # three modules: itself, and the WebChannel and Positioning it links. The
     # Ubuntu 24.04 deb carries this Qt, so the action and the aqtinstall that
     # chooses and downloads Qt's archives are each one fixed version (pip
-    # takes aqtinstall's own dependencies as it finds them).
+    # takes aqtinstall's own dependencies as it finds them). The deb's Qt
+    # deploy (packaging/linux/deploy_qt.cmake) uses Qt's private names, so
+    # the top-level CMakeLists.txt names this version too: change both, after
+    # a release made by hand (release.yml) with the new Qt passes.
     - name: Install Qt 6.8
       uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
       with:
