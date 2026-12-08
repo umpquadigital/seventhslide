@@ -40,7 +40,7 @@ LibraryTab {
     // Freeform items leave as their slides; media files leave as the files
     // they are. Web pages are addresses, kept only here.
     exportChoices: root.isFreeform ? [{ id: "images", label: qsTr("As images…"), icon: "image" },
-                                      { id: "file", label: qsTr("As a Freeform file…"), icon: "freeform" }]
+                                      { id: "file", label: qsTr("As a transferable bundle…"), icon: "freeform" }]
                  : root.isWeb ? []
                  : [{ id: "files", label: qsTr("To a folder…"), icon: "folder" }]
     canExport: root.selectedEntryCount > 0

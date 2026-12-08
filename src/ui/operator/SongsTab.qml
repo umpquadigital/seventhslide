@@ -27,9 +27,9 @@ LibraryTab {
                     { id: "computer", label: qsTr("From this computer…"), icon: "import" }]
     // Songs leave as files other programs read, as their slides, or as
     // sheets to print.
-    exportChoices: [{ id: "xml", label: qsTr("As song files (OpenLyrics XML)…"), icon: "song" },
+    exportChoices: [{ id: "xml", label: qsTr("As markup files…"), icon: "song" },
                     { id: "images", label: qsTr("As images…"), icon: "image" },
-                    { id: "sheets", label: qsTr("As sheets to print (PDF)…"), icon: "list" }]
+                    { id: "sheets", label: qsTr("As printable pages…"), icon: "list" }]
     offersEdit: true
     offersConvert: true
     offersDelete: true
