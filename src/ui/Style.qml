@@ -92,7 +92,7 @@ QtObject {
     readonly property color btnDangerPress: "#181010"
     readonly property color btnDangerEdge: "#5a3030"
     readonly property color btnDangerEdgeHover: "#803030"
-    readonly property color btnDangerInk: "#c07070"
+    readonly property color btnDangerInk: style.textDanger
     readonly property color btnDangerInkHover: "#d88888"
     readonly property color btnPrimaryTop: "#05509c"
     readonly property color btnPrimaryBot: "#004791"
@@ -147,9 +147,6 @@ QtObject {
     /// Settings-dialog surfaces (Output / App Settings / Song / Services).
     /// Lifted a few steps above the #0d0d0d dimmer so the sheet reads as a card.
     readonly property color dialogBg: "#161616"
-    readonly property color dialogChrome: "#1c1c1c"
-    /// Freeform / text-theme / background-theme design shells.
-    readonly property color editorBarBg: "#181818"
     /// Round a colour bar on a swatch button.
     readonly property color swatchRing: Qt.rgba(1, 1, 1, 0.15)
     /// A gallery card's sketch: what shows before, and what comes.
@@ -210,7 +207,6 @@ QtObject {
     }
     readonly property color dialogControlBorder: style.controlEdge
     readonly property color dialogControlBorderHover: style.controlEdgeHover
-    readonly property color dialogFooterRule: Qt.rgba(1, 1, 1, 0.09)
     /// Title ink on dialog cards - a step brighter than body text.
     readonly property color dialogTitle: "#ffffff"
 
@@ -325,7 +321,7 @@ QtObject {
     /// The remote is running.
     readonly property color runningDot: "#3f9d5a"
     /// A live source's picture is coming; it has stopped (or never came).
-    readonly property color signalOk: "#3f9d5a"
+    readonly property color signalOk: style.runningDot
     readonly property color signalLost: "#e8912d"
 
     /// Surfaces.
@@ -340,8 +336,6 @@ QtObject {
     readonly property color menuChosenHover: style.liveRowHover
     /// The current option in a suggestion list.
     readonly property color menuCurrent: "#252525"
-    /// Hover on plain list rows (pickers, options).
-    readonly property color rowHoverQuiet: "#242424"
     /// Small chips and icon tiles in dialogs.
     readonly property color chipBg: "#222222"
     /// Bars: window title bars and the operator window's bottom bar.
@@ -368,18 +362,16 @@ QtObject {
     readonly property color edgeQuiet: "#333333"
     /// Outline of idle chips and switches.
     readonly property color edgeIdle: "#444444"
-    /// Field outline under the pointer.
-    readonly property color edgeHover: "#505050"
     /// Outline of tiles and chips that stand out; its hover.
     readonly property color edgeStrong: "#555555"
     /// Outline of a selected gallery card.
     readonly property color edgeSelected: "#9a9a9a"
     /// Outline of a gallery card under the pointer.
     readonly property color edgeHoverAccent: "#5a7d9e"
-    /// The bar marking a selected row (as listAccentSel).
-    readonly property color selectedBar: "#808080"
+    /// The bar marking a selected row.
+    readonly property color selectedBar: style.listAccentSel
     /// A row under the pointer; a shown line's rule.
-    readonly property color rowHoverBar: "#404040"
+    readonly property color rowHoverBar: style.listAccentHover
 
     /// Controls.
     /// The 1 px highlight along a raised control's top.
@@ -444,8 +436,6 @@ QtObject {
     readonly property color placeholderWeb: "#22e0a030"
     /// Freeform slide sorter: dragged slide and drop slot.
     readonly property color sorterDragBg: "#1a2838"
-    /// Freeform slide sorter: drop slot outline.
-    readonly property color sorterDragEdge: "#2a5080"
     /// Freeform slide sorter: dragged slide label.
     readonly property color sorterDragInk: "#d4e4f4"
     /// Behind a slide thumbnail in the sorter.
@@ -460,15 +450,12 @@ QtObject {
     readonly property color ghostHover: Qt.rgba(1, 1, 1, 0.035)
     /// Rule between option groups in a ribbon menu.
     readonly property color menuRule: Qt.rgba(1, 1, 1, 0.08)
-    /// Accent tints: a drop target, the chosen copy source.
+    /// Accent tint: a drop target.
     readonly property color dropTint: Qt.rgba(0, 71 / 255, 145 / 255, 0.12)
-    readonly property color choiceActiveBg: Qt.rgba(0, 71 / 255, 145 / 255, 0.25)
     /// Outline of the slide on the output, in the controller's gallery.
     readonly property color liveThumbEdge: Qt.rgba(0, 71 / 255, 145 / 255, 0.55)
     /// Label strip over a gallery thumbnail.
     readonly property color thumbLabelBg: Qt.rgba(0, 0, 0, 0.6)
-    /// Dims a dialog behind an inline editor (arrangement name).
-    readonly property color inlineScrim: Qt.rgba(13 / 255, 13 / 255, 13 / 255, 0.72)
 
     /// Controller line rows (and the cue list, which follows them).
     /// The line on the output. A touch darker than accent.
@@ -524,8 +511,8 @@ QtObject {
     readonly property color previewWell: "#000000"
     /// An output that is open.
     readonly property color liveGreen: "#1f7d3a"
-    /// Outline of an open output's preview.
-    readonly property color openOutline: "#3aa0d0"
+    /// Outline of a frozen output's preview.
+    readonly property color frozenOutline: "#3aa0d0"
 
     /// The Audio Mixer's meters: lit as OBS lights them (green, then yellow
     /// from -20 dB and red from -9 dB), a muted strip's bars, the unlit track
@@ -634,7 +621,7 @@ QtObject {
     readonly property color onTint: Qt.rgba(0, 71 / 255, 145 / 255, 0.28)
     readonly property color onEdge: "#2a5a8a"
     readonly property color onInk: "#dbe9f8"
-    readonly property color onGlyph: "#8dbdf0"
+    readonly property color onGlyph: style.statusTagInk
     /// A drag tile (a Library tab's glyph, a build step's number); under the pointer.
     readonly property color tileBg: "#232323"
     readonly property color tileEdge: "#2e2e2e"
@@ -682,9 +669,10 @@ QtObject {
 
     /// A computer's picture (``Avatar``): a glyph on a tint of its colour, or
     /// its initials. The glyphs and colours the Sync page offers; the
-    /// colours are the also-play sets'.
+    /// colours are the also-play sets', with a blue and a grey.
     readonly property var pictureGlyphs: ["song", "headphones", "mic", "church", "laptop"]
-    readonly property var pictureColours: ["#2fb3a0", "#5a9ee0", "#a084e8", "#e0707e", "#e0a43a", style.inkGrey54]
+    readonly property var pictureColours: [style.linkSetColors[0], "#5a9ee0", style.linkSetColors[2],
+        style.linkSetColors[3], style.linkSetColors[1], style.inkGrey54]
     readonly property real pictureTint: 0.18
     readonly property color pictureInitialsBg: "#2a2a2a"
     readonly property color pictureInitialsInk: style.textSoft
@@ -696,7 +684,7 @@ QtObject {
     readonly property color logNoteRow: style.panelRow
     readonly property color logNoteRowHover: style.panelRowHover
 
-    // The main page (Phase 8): flat panels docked round the Controller, and
+    // The main page: flat panels docked round the Controller, and
     // the bar along the bottom.
     /// The title bar of each docked panel (DockTitleBar), its rule included.
     readonly property int dockHeaderH: 36
