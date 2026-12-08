@@ -299,11 +299,6 @@ QtObject {
             state.editChordsRev = state.editChordsRev + 1
         }
         state.richEdit.loadMarkup(src, !!obj.bold, !!obj.italic, !!obj.underline)
-        if (state.isTheme) {
-            const cleaned = state.richEdit.sanitizePlain(state.richEdit.plain)
-            if (cleaned !== state.richEdit.plain)
-                state.richEdit.reconcile(cleaned)
-        }
         state.editLines = state.richEdit.lines
         state.textEditDraft = state.richEdit.plain
         state.editSelStart = 0
@@ -338,7 +333,7 @@ QtObject {
     function commitEditLines() {
         if (!state.edit)
             return
-        state.richEdit.reconcile(state.richEdit.sanitizePlain(state.textEditDraft))
+        state.richEdit.reconcile(state.textEditDraft)
         state.editLines = state.richEdit.lines
         if (state.sel.cue_linked) {
             state.report(state.edit.cues.setLinkedEdit(state.richEdit.markup(),
@@ -438,7 +433,7 @@ QtObject {
         const b = Math.max(state.editSelStart, state.editSelEnd)
         if (b <= a)
             return false
-        state.richEdit.reconcile(state.richEdit.sanitizePlain(state.textEditDraft))
+        state.richEdit.reconcile(state.textEditDraft)
         state.textEditDraft = state.richEdit.plain
         if (!state.richEdit.applySelection(a, b, attrs))
             return false
@@ -475,7 +470,7 @@ QtObject {
             return state.setProp(name, value)
         const attrs = {}
         attrs[state.paragraphKeys[name]] = value
-        state.richEdit.reconcile(state.richEdit.sanitizePlain(state.textEditDraft))
+        state.richEdit.reconcile(state.textEditDraft)
         state.textEditDraft = state.richEdit.plain
         state.richEdit.applyParagraph(state.editSelStart, state.editSelEnd, attrs, Number(state.sel.font_size))
         state.editLines = state.richEdit.lines
@@ -484,7 +479,7 @@ QtObject {
         return true
     }
     function applyAllFormat(attrs) {
-        state.richEdit.reconcile(state.richEdit.sanitizePlain(state.textEditDraft))
+        state.richEdit.reconcile(state.textEditDraft)
         state.richEdit.applyAll(attrs)
         state.textEditDraft = state.richEdit.plain
         state.editLines = state.richEdit.lines

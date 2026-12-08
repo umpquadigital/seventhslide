@@ -25,7 +25,7 @@ LIMIT = 800
 
 # path -> lines: the files longer than LIMIT.
 ALLOWED = {
-    "src/ui/editors/slide/SlideEditState.qml": 1004,
+    "src/ui/editors/slide/SlideEditState.qml": 999,
     "src/ui/editors/slide/SlideStage.qml": 1023,
     "src/ui/editors/song/SongEditState.qml": 1174,
     "src/ui/operator/ControllerWell.qml": 834,

@@ -181,12 +181,7 @@ QString SlideObjectsSession::setText(const QString& object_id, const QString& te
     if (owner_.freeform_mode() && canvas_->find_object(id) == nullptr) {
         return tr("That object is no longer on the slide.");
     }
-    // A theme's draft may carry the Qt HTML chrome a TextEdit leaked.
-    auto words = text.toStdString();
-    if (owner_.text_theme_mode()) {
-        words = sanitize_editor_plain(words);
-    }
-    return apply(canvas_->set_text(id, std::move(words), bold, italic, underline));
+    return apply(canvas_->set_text(id, text.toStdString(), bold, italic, underline));
 }
 
 QString SlideObjectsSession::applyTextAttrs(const QVariantMap& attrs)
