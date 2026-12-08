@@ -23,7 +23,9 @@
 #include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "service_item_model.hpp"
+#include "show_engine.hpp"
 #include "operator_ui.hpp"
+#include "output_host_test_helpers.hpp"
 #include "programs_controller.hpp"
 #include "release_notes.hpp"
 #include "signage_machines_controller.hpp"
@@ -698,6 +700,31 @@ std::vector<Scene> scenes()
     s.push_back({"main_songs_large", [](F&, OperatorUi&, const L&) {}, 1600, 1000});
     s.push_back({"main_live_on", [](F& facade, OperatorUi&, const L&) {
                      facade.library_show().destinations()->setLiveOn(true);
+                 }});
+    // Live turned off while a screen and a desktop window send, on two
+    // outputs: the confirm asks first.
+    s.push_back({"main_live_off_confirm", [](F& facade, OperatorUi& ui, const L&) {
+                     auto& host = *facade.library_show().engine().output_host();
+                     facade.set_audience_outputs_enabled(true);
+                     auto* outputs = facade.library_show().outputSettings();
+                     REQUIRE(outputs->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+                     const auto id_of = [outputs](const QString& name) {
+                         return outputs->getOutputSettings(name).value(QStringLiteral("id")).toString();
+                     };
+                     const QString screen = host.add_destination(id_of(QStringLiteral("Main")),
+                                                                 QStringLiteral("display"));
+                     REQUIRE(host.set_destination_screen(screen, seventhslide::test::first_display_key(host)));
+                     REQUIRE(host.set_destination_enabled(screen, true));
+                     const QString window = host.add_destination(id_of(QStringLiteral("Stage")),
+                                                                 QStringLiteral("window"));
+                     REQUIRE(host.set_destination_enabled(window, true));
+                     facade.library_show().destinations()->setLiveOn(true);
+                     REQUIRE(QTest::qWaitFor([&host] { return host.live_off_stops_any(); }, 5000));
+                     QObject* live = ui.window()->findChild<QObject*>(QStringLiteral("liveButton"));
+                     REQUIRE(live != nullptr);
+                     REQUIRE(QMetaObject::invokeMethod(live, "clicked"));
+                     REQUIRE(ui.window()->findChild<QObject*>(QStringLiteral("liveOffConfirm"))
+                                 ->property("open").toBool());
                  }});
     // A newer release on GitHub, from the saved reply: Update available on
     // the bar.
