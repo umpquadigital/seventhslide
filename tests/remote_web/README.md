@@ -95,9 +95,14 @@ not compared by pixel and do not run with the specs:
 
 Assert on what someone sees, and on the server's state through the
 observer. Wait for things with Playwright's `expect` and `observer.waitFor`,
-never a fixed sleep; the only sleeps space out what a test does (two
-clicks that are not a double-click) or give what must not happen time to
-(a reconnect that was cancelled).
+never a fixed sleep. The only sleeps are `RemotePage`'s two: `apart()`
+spaces out what a test does (two clicks that are not a double-click), and
+`letPass(ms)` gives what must not happen time to (a reconnect that was
+cancelled), or lets a time the app is held to pass (a fade's length). The
+lint (`node lint.mjs`, which CTest runs) refuses any other
+`waitForTimeout`, or a promise that only waits on `setTimeout`, unless the
+line says why it is fixed (`// eslint-disable-next-line
+no-restricted-syntax -- why`).
 
 ## Network changes
 

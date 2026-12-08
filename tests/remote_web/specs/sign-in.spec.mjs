@@ -146,7 +146,7 @@ test('signing in while a reconnect waits leaves one connection', async ({ remote
   await expect.poll(() => openCount(sockets)).toBe(1);
 
   // Past when the reconnect was to run: it was cancelled.
-  await remote.page.waitForTimeout(2000);
+  await remote.letPass(2000);
   expect(openCount(sockets)).toBe(1);
   expect(sockets).toHaveLength(2);
 });
@@ -180,7 +180,7 @@ test('a reconnect answered after signing in again keeps the device signed in', a
   answer();
   await answered;
   // Give the page a moment to act on it.
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+  await remote.letPass(200);
   await expect(remote.gate).toBeHidden();
   await expect(remote.appRoot).toBeVisible();
   expect(openCount(sockets)).toBe(1);

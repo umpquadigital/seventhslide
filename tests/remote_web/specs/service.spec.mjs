@@ -63,12 +63,12 @@ test.describe('the rundown', () => {
     ]);
 
     // Selected already: the first click plays, the second does not again.
-    await remote.page.waitForTimeout(600);
+    await remote.apart();
     await remote.serviceRow('Amazing Grace').click();
-    await remote.page.waitForTimeout(600);
+    await remote.apart();
     await remote.serviceRow('Amazing Grace').dblclick();
     await observer.waitFor((s) => s.session.serviceItemIndex === 0, 'item 1 live');
-    await remote.page.waitForTimeout(300);
+    await remote.letPass(300);
     expect(remote.commands('selectServiceItem')).toHaveLength(2);
   });
 

@@ -141,6 +141,23 @@ export class RemotePage {
     }
   }
 
+  /** Keeps the next gesture apart from the last, as a person's are: 600 ms,
+   *  past the browser's double-click time, so its click is not counted as
+   *  the last one's second (``e.detail``, gestures.js). */
+  async apart() {
+    // eslint-disable-next-line no-restricted-syntax -- a gesture's spacing, which nothing on the page shows
+    await this.page.waitForTimeout(600);
+  }
+
+  /** Lets ``ms`` pass for what must not happen to happen (a second play, a
+   *  reconnect that was cancelled), or for a time the app is held to (a
+   *  fade's length), before the test checks it did not. What does happen is
+   *  waited for, with ``expect`` or ``observer.waitFor``. */
+  async letPass(ms) {
+    // eslint-disable-next-line no-restricted-syntax -- the one sleep for what must not happen
+    await this.page.waitForTimeout(ms);
+  }
+
   /** Enter the PIN and wait for the first snapshot to be drawn. */
   async signIn(pin = this.app.fixture.pin) {
     await expect(this.gate).toBeVisible();

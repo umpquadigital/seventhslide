@@ -28,9 +28,13 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       test.setTimeout(90_000);
       const page = remote.page;
       const shot = async (name) => {
-        // Thumbnails and the preview load after the rows: let them land.
+        // Thumbnails and the preview load after the rows: every picture
+        // loaded, and two frames drawn since.
         await page.waitForLoadState('networkidle');
-        await page.waitForTimeout(250);
+        await page.waitForFunction(() => [...document.images].every((img) => img.complete));
+        await page.evaluate(() => new Promise((drawn) => {
+          requestAnimationFrame(() => requestAnimationFrame(drawn));
+        }));
         await page.screenshot({ path: path.join(dir, `${size}-${name}.png`) });
       };
 
@@ -101,7 +105,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await expect(remote.previewCurrentWords).toHaveText('Amazing grace how sweet the sound');
       await remote.transition.click();
       await expect(remote.currentWords).toHaveText('Amazing grace how sweet the sound');
-      await page.waitForTimeout(600);
+      await remote.apart();
       await playFrom('Songs', 'Holy Holy Holy');
       await expect(remote.previewCurrentWords).toHaveText('Holy holy holy');
       await shot('12-preview');

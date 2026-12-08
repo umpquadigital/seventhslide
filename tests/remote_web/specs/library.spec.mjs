@@ -33,6 +33,7 @@ test.describe('a long list', () => {
 test('an answer for an older search does not replace a newer one', async ({ remote }) => {
   // The answer for "a" comes late, after the one for "amazing".
   await remote.page.route(/\/api\/library\/songs\?q=a&/, async (route) => {
+    // eslint-disable-next-line no-restricted-syntax -- the answer held back is what the test is about
     await new Promise((resolve) => setTimeout(resolve, 800));
     await route.continue();
   });
@@ -42,7 +43,7 @@ test('an answer for an older search does not replace a newer one', async ({ remo
   await remote.librarySearch.fill('amazing');
   await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
   await slow;
-  await remote.page.waitForTimeout(100);
+  await remote.letPass(100);
   await expect(remote.libraryRows.locator('.row-title')).toHaveText(['Amazing Grace']);
 });
 

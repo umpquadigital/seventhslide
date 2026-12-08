@@ -63,7 +63,7 @@ test('turning it off stops it', async ({ remote, observer }) => {
   await expect(remote.autoAdvance).not.toHaveClass(/\bis-on\b/);
   await observer.waitFor((s) => s.session.advancingStackIds.length === 0, 'advancing stopped');
 
-  await remote.page.waitForTimeout(1_500);
+  await remote.letPass(1_500);
   expect(observer.session.lineCursor).toBe(0);
 });
 

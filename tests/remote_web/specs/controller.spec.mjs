@@ -51,11 +51,11 @@ test('a double-click on the selected song plays it once', async ({ remote, obser
   const row = remote.libraryRow('Amazing Grace');
   await row.click();
   await expect(row).toHaveClass(/\bmarquee-selected\b/);
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   // Its first click plays (the row is selected); the second does not again.
   await row.dblclick();
   await observer.waitFor((s) => s.session.currentTitle === 'Amazing Grace', 'Amazing Grace live');
-  await remote.page.waitForTimeout(300);
+  await remote.letPass(300);
   expect(remote.commands('playSong')).toHaveLength(1);
 });
 
@@ -66,7 +66,7 @@ test('a click selects a song and a second click plays it', async ({ remote, obse
   expect(remote.commands('playSong')).toEqual([]);
 
   // Apart, so it is not a double-click.
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await row.click();
   await observer.waitFor((s) => s.session.currentTitle === 'Holy Holy Holy', 'Holy Holy Holy live');
   expect(remote.commands('playSong')).toHaveLength(1);

@@ -121,6 +121,7 @@ export class App {
         const res = await fetch(`${this.url}/api/hello`);
         if (res.ok) return;
       } catch { /* not listening yet */ }
+      // eslint-disable-next-line no-restricted-syntax -- a poll, between two asks of /api/hello
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     await this.stop();

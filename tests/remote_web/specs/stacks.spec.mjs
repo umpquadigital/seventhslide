@@ -13,7 +13,7 @@ const GRACE_FIRST = 'Amazing grace how sweet the sound';
 async function playBoth(remote) {
   await remote.serviceRow('Amazing Grace').dblclick();
   await expect(remote.currentWords).toHaveText(GRACE_FIRST);
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();
   await expect(remote.stackTabs).toHaveCount(2);
 }
@@ -26,7 +26,7 @@ test('a tab shows for each stack live, from the first, and the device follows wh
   await expect(remote.stackTabs).toHaveCount(0);
   await remote.serviceRow('Amazing Grace').dblclick();
   await expect(remote.stackTabs).toHaveText(['Main']);
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();
   await expect(remote.stackTabs).toHaveText(['Main', 'Lower thirds']);
   // Sending the reading to Lower thirds took this device's tab there.
@@ -55,7 +55,7 @@ test('each device has its own tab', async ({ app, browser, remote }) => {
       await expect(second.stackTab('Main')).toHaveClass(/\bis-active\b/);
 
       // What the others did moved neither the page nor the bystander.
-      await remote.page.waitForTimeout(300);
+      await remote.letPass(300);
       await expect(remote.stackTab('Lower thirds')).toHaveClass(/\bis-active\b/);
       expect(bystander.stacks.focusedStackId).toBe('main');
     } finally {
@@ -120,7 +120,7 @@ test('Clear Stack clears the device\'s stack; Clear all clears every one', async
   await remote.page.keyboard.press('Escape');
   await remote.page.locator('#u_lines').click({ position: { x: 5, y: 5 } });
 
-  await remote.page.waitForTimeout(600);
+  await remote.apart();
   await remote.serviceRow('John 3:16-17').dblclick();
   await expect(remote.stackTabs).toHaveCount(2);
   await remote.openControllerMenu();
