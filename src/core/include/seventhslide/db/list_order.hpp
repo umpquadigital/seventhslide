@@ -7,8 +7,8 @@
 // The numbers are a gap apart. A row added or moved takes a number between its
 // new neighbours', so no other row's changes. Lists sync row by row, so two
 // computers adding or moving different rows of one list never write the same
-// rows, and both changes stand; numbering 0..n-1 made every insert or drag
-// rewrite the whole list, and one computer's renumbering could undo another's
+// rows, and both changes stand. Numbering 0..n-1 would rewrite the whole list
+// on every insert or drag, and one computer's renumbering could undo another's
 // move. A list whose gap fills up is spaced out again.
 //
 // Rows with the same number are listed by something every computer has alike

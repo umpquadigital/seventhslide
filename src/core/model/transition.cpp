@@ -110,7 +110,7 @@ double eased(TransitionEasing easing, double linear_t) noexcept
     if (easing == TransitionEasing::Linear) {
         return t;
     }
-    // In-out quadratic: QEasingCurve::InOutQuad, which the presenter used.
+    // In-out quadratic, as QEasingCurve::InOutQuad.
     return t < 0.5 ? 2.0 * t * t : 1.0 - 2.0 * (1.0 - t) * (1.0 - t);
 }
 

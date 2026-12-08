@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Check that no comment points at the deleted editor plan.
+"""Check that no comment points at a plan or audit the tree does not hold.
 
 The plan the slide editor was built from is gone, so a tag naming one of its
 decisions, questions, sections or stages, or the overhaul it planned, points
-at nothing. A comment says what it means itself, or names the docs/CODING.md
-section that does. This fails on any such tag in src/, tests/ or tools/,
-unless ALLOWED says why it is right there, and on an allowance that matches
-nothing.
+at nothing; so does a tag naming another plan's section or step, or an
+audit's finding. A comment says what it means itself, or names the
+docs/CODING.md section that does. This fails on any such tag in src/, tests/
+or tools/, unless ALLOWED says why it is right there, and on an allowance
+that matches nothing.
 
 A test case is tagged by its area (``[remote]``, ``[freeform]``), not by a
 plan's stage: a Catch tag of Q, R or S and a number is a plan tag too.
@@ -24,15 +25,21 @@ SUFFIXES = {".cpp", ".hpp", ".h", ".mm", ".qml", ".js", ".mjs", ".css", ".html",
 SKIP = {"node_modules", "playwright-report", "test-results"}
 # A decision by number in brackets (not a word such as D3D11), a section of
 # the plan, in brackets or by name, a decision or question of the plan, a
-# stage in brackets, or the overhaul the plan was for. None of them is
-# written out here, or this file would hold one.
+# stage in brackets, or the overhaul the plan was for; another plan's section
+# by number (a section of 4.7, or a bracketed section of 6 that is not a
+# call's argument) or step, and an audit's finding. None of them is written
+# out here, or this file would hold one.
 TAG = re.compile(
     r"\(D[0-9]+\b"
     r"|\(plan [0-9]"
     r"|\b[Pp]lan (?:D|Q)[0-9]"
     r"|\b(?i:plan(?:'s)?[\s,(]*section [0-9])"
     r"|\((?i:stage) [0-9]"
-    r"|(?i:\beditor[ ]overhaul\b)")
+    r"|(?i:\beditor[ ]overhaul\b)"
+    r"|\b4\.7's\b"
+    r"|(?<![\w.])\(6\.[0-9]+(?:/6\.[0-9]+)*\)"
+    r"|\bstep [0-9]+'s\b"
+    r"|\bRENDER-[0-9]")
 
 # (file, what its line says): why it is no tag.
 ALLOWED: dict[tuple[str, str], str] = {

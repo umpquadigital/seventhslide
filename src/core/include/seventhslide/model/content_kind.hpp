@@ -20,8 +20,8 @@ enum class ContentKind : std::uint8_t {
     Audio,
     /// A web page (``model::WebPage``), drawn off screen and shown like an image.
     Web,
-    /// A live video source (``model::LiveSource``): NDI, later capture,
-    /// DeckLink, streams.
+    /// A live video source (``model::LiveSource``): NDI, a capture device,
+    /// DeckLink, a stream.
     Live,
     Divider,
 };

@@ -48,7 +48,8 @@ public:
     /// Replace line lists + maps from a rebuild. Resets cursor to 0 and syncs indices.
     void apply_build_result(const build::SlideBuildResult& built);
 
-    /// Install maps directly (tests / Layer D scripts). Resets cursor to 0.
+    /// Install maps directly (``apply_build_result`` passes a rebuild's; tests
+    /// pass their own). Resets cursor to 0.
     void reset_maps(std::vector<OutputNavState> outputs,
                     int total_lines,
                     std::vector<std::string> all_lines = {},

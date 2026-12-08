@@ -4,10 +4,9 @@
 // element (which wraps one), and what the scene paints. Its geometry is
 // BoxFrame, its typography BoxType; the rest is its parts (parts.hpp): what
 // fills it, its outline, its effects, its paragraph, picture, video, table and
-// link. A part is absent from the stored JSON while it is the default, and
-// keys that stored objects already had keep their names (fill, stroke,
-// filename, object_fit, shape_kind, ...), so a theme saved before the parts
-// existed reads as it did.
+// link. A part is absent from the stored JSON while it is the default. Some
+// fields are stored under flat keys of the object's own (fill, stroke,
+// filename, object_fit, shape_kind, ...) rather than inside their part.
 //
 // Seam: plain C++20 + nlohmann/json. Values are read as stored: the clamps
 // text layout applies (line height, gap, tracking) are the Freeform
@@ -51,8 +50,8 @@ enum class IndicatorFallback {
 [[nodiscard]] std::string_view to_string(IndicatorFallback fallback) noexcept;
 [[nodiscard]] IndicatorFallback indicator_fallback_from_string(std::string_view s) noexcept;
 
-/// The gap between an indicator's labels, in spaces of its font. One space is
-/// how indicators have always looked.
+/// The gap between an indicator's labels, in spaces of its font: one space
+/// unless the object says otherwise.
 inline constexpr double k_default_indicator_gap = 1.0;
 inline constexpr double k_min_indicator_gap = 0.1;
 inline constexpr double k_max_indicator_gap = 4.0;
@@ -71,7 +70,7 @@ enum class ClockMode {
 
 /// A vertical alignment read from stored or edited data: ``top``, ``middle``
 /// or ``bottom``, or empty for the object type's own default. Anything else
-/// reads as ``middle``, which is how paint has always shown it.
+/// reads as ``middle``, as paint draws it.
 [[nodiscard]] std::string read_vertical_align(std::string_view value);
 
 
@@ -210,8 +209,8 @@ void resize_object_json(nlohmann::json& obj, geom::CanvasSize from, geom::Canvas
 /// ``degrees`` turned into ``[0, 360)``, never -0; 0 when it is not finite.
 [[nodiscard]] double normalized_rotation(double degrees) noexcept;
 
-/// The stored form. Keys stored objects have always had keep their names; a
-/// part is written only when it is not the default.
+/// The stored form: the object's flat keys, and each part only when it is not
+/// the default.
 void to_json(nlohmann::json& j, const Object& v);
 void from_json(const nlohmann::json& j, Object& v);
 

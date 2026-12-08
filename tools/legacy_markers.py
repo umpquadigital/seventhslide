@@ -5,9 +5,10 @@ No build of SeventhSlide was released, so nothing reads what an earlier one
 wrote: a library at another schema version is refused (db/schema.hpp), and no
 reader keeps a fallback for an old name (docs/CODING.md). A ``k_legacy_``
 name, or a comment justifying code by an earlier build, an older install,
-a pre-release or how things were before the split, is how such a path comes
-back. This fails on any of MARKERS in src/, unless ALLOWED says why it is
-right there, and on an allowance that matches nothing.
+a pre-release, how things were before the split or what has always been,
+or by a design this code replaced (a global APP_STATE, HTML), is how such a
+path comes back. This fails on any of MARKERS in src/, unless ALLOWED says
+why it is right there, and on an allowance that matches nothing.
 
     python3 tools/legacy_markers.py    # exit 1 and list each one found
 """
@@ -18,7 +19,9 @@ from _check import report, source_files, unused
 
 SUFFIXES = {".cpp", ".hpp", ".h", ".mm", ".qml", ".js", ".mjs", ".css", ".html",
             ".txt", ".in"}
-MARKERS = ("k_legacy_", "before the split", "earlier build", "pre-release", "older install")
+MARKERS = ("k_legacy_", "before the split", "earlier build", "pre-release", "older install",
+           "always been", "have always", "has always", "always had",
+           "APP_STATE", "no HTML")
 MARKER = re.compile("|".join(map(re.escape, MARKERS)), re.IGNORECASE)
 
 # Each file, the markers it may hold, and why they are right there.

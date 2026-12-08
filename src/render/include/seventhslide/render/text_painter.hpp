@@ -1,6 +1,6 @@
 #pragma once
 
-// Text / overlay painter + frame image helper (6.5/6.6).
+// Text / overlay painter.
 // Runs with align / valign / clip / opacity; overlay boxes; basic chord cells.
 // Seam: Qt Gui (QPainter). Call in design-canvas coordinates (after canvas fit).
 //

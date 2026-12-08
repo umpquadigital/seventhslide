@@ -33,9 +33,9 @@ namespace seventhslide::render {
 /// Decodes at most to ``max_edge`` (longest side) and evicts with an LRU so
 /// large photo playlists do not keep full-resolution bitmaps in RAM.
 ///
-/// Thread-safe: an output's GUI thread prefetches while its render thread
-/// paints. A decode runs outside the lock, so a lookup of an image already
-/// cached never waits behind one. A second request for an image being
+/// Thread-safe: a pool thread prefetches (``OutputSurfaces::prefetch_static_urls``) while the
+/// presenters' compositor threads paint. A decode runs outside the lock, so a lookup of an image
+/// already cached never waits behind one. A second request for an image being
 /// decoded waits for that decode rather than repeating it.
 class BackgroundImageCache {
 public:

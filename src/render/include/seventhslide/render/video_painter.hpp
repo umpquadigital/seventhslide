@@ -1,6 +1,6 @@
 #pragma once
 
-// Video-mode area + countdown painter.
+// Video-mode area painter.
 // Fit is CSS contain. Distinct from image mode.
 // Seam: Qt Gui.
 
@@ -23,7 +23,7 @@ namespace seventhslide::render {
  * inside the video area.
  *
  * Skips when not Video mode or blank, and when the theme places no video area
- * (``video_enabled`` false). With no picture yet (null ``frames``, or none
+ * (``SceneVideoMedia::area.enabled`` false). With no picture yet (null ``frames``, or none
  * for the source), the black plate only, pending decode. The countdown is a
  * clock element and paints with the frame's objects, not here.
  */

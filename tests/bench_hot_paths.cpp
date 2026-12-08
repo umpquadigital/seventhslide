@@ -839,7 +839,7 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     std::printf("  that is %.0f%% of a 30 fps frame (33.3 ms), %.0f%% of a 60 fps one\n",
                 total / (1000.0 / 30.0) * 100.0, total / (1000.0 / 60.0) * 100.0);
 
-    // As the windows and cards ask now (RENDER-1): each presenter's worker
+    // As the windows and cards ask: each presenter's worker
     // composites, and the window's thread only snapshots and asks. Timed:
     // what asking costs that thread, and how long until every picture is in.
     QObject receiver;
@@ -1805,7 +1805,7 @@ QtObject {
 
 TEST_CASE("bench: compositing per video frame", "[.bench]")
 {
-    // RENDER-1's measure without a real video: a 1080p background video
+    // The cost of a moving picture without a real video: a 1080p background video
     // behind lyrics on two outputs, each with its card, a new picture every
     // frame. Composited on the window's thread and waited for (as every
     // destination did before the presenter had a worker), then asked of the

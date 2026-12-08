@@ -254,8 +254,6 @@ template <class List>
     return EditResult::success();
 }
 
-/// How ``list_set_geometries`` stores coordinates.
-
 /// Write geometry for many objects in one pass. Missing ids are skipped; a
 /// locked target, or a geometry that is not all numbers, fails the whole call
 /// before anything is written. Sizes never drop below 8 px, places and sizes

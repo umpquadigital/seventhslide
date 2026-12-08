@@ -27,7 +27,7 @@ enum class ShapeKind {
     /// A cloud callout: a cloud of lobes, and its trail of bubbles under it,
     /// left of the middle.
     Cloud,
-    /// Drawn point by point (4.7's 8): ``ShapeAdjust::path``. A line is one
+    /// Drawn point by point: ``ShapeAdjust::path``. A line is one
     /// with two points.
     Drawn,
 };

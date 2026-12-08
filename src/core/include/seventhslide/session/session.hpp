@@ -1,6 +1,6 @@
 #pragma once
 
-// Session - live presentation command API; no global APP_STATE.
+// Session - the live presentation command API.
 // Owns N StackRuntimes composited per output, and what the operator does to
 // each output's picture (blank / freeze), and which outputs are on. Seam:
 // plain C++20.
@@ -321,7 +321,7 @@ public:
     /// told (paused where it was cued, or played there); its well reads the
     /// player itself.
     void sync_playback();
-    /// A video object a stack shows, and the stack (4.7's 6).
+    /// A video object a stack shows, and the stack.
     struct ObjectVideo {
         std::string stack_id;
         scene::SceneObjectVideo video;

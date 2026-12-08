@@ -2319,7 +2319,7 @@ TEST_CASE("A video plays on through the transition that replaces it", "[app][mpv
     CHECK(playback->leaving_video_count() == 0);
 }
 
-// 4.7's 6: a video object on a Freeform slide plays its clip in its box,
+// A video object on a Freeform slide plays its clip in its box,
 // with a player of its own; one that starts on a click waits for it, its
 // click a step of the slide.
 TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][builds]")

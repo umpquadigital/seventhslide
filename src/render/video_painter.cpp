@@ -27,7 +27,7 @@ void paint_video_media(QPainter& painter,
         return;
     }
 
-    // ``video_enabled`` says the theme has a Video area element at all. The
+    // ``area.enabled`` says the theme has a Video area element at all. The
     // countdown is a clock object of its own and paints with the object stack,
     // so it still shows over a theme that places no video area.
     const bool area_enabled = frame.video->area.enabled;

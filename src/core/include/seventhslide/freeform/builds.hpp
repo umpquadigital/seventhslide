@@ -8,7 +8,7 @@
 // a step of its own, with the with-previous and after-previous animations
 // that follow it. An object whose first animation is an entrance is not
 // there until that plays; an exit takes it off; an emphasis leaves it as it
-// was. A video that starts on a click (4.7's 6) takes a click of its own,
+// was. A video that starts on a click takes a click of its own,
 // after the slide's animations (before its exit, if it has one), and plays
 // from it on. Seam: plain C++20.
 

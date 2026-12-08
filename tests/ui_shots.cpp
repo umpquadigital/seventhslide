@@ -2840,7 +2840,7 @@ std::vector<Scene> freeform_editor_scenes()
                      REQUIRE(fe->objects()->setSelectedProperty(QStringLiteral("line_end"), QStringLiteral("arrow"))
                                  .isEmpty());
                  }});
-    // A gradient shape, words in two columns, and a table (4.7's 9).
+    // A gradient shape, words in two columns, and a table.
     const auto fills_tables = [](F& facade, const L& lib, bool table_selected) {
         auto* fe = facade.slideEdit();
         REQUIRE(fe->openFreeform(lib.freeform));

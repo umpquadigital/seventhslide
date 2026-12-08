@@ -308,9 +308,9 @@ void apply_content_transition(freeform::Object& obj, const model::Transition& sp
  * One of the frame's canvas objects as the slide's, or none for one with
  * nothing to copy.
  *
- * Theme chrome is not a special case any more: copyright, reference, indicator
- * and clock are canvas objects on the frame, exactly like a Freeform document's
- * own, so snapshotting them is a straight translation. Indicators are matched
+ * Theme chrome (copyright, reference, indicator and clock) is canvas objects on
+ * the frame, exactly like a Freeform document's own, so snapshotting them is a
+ * straight translation. Indicators are matched
  * back to their theme element (``indicator_gaps``) so they stay live in the
  * saved document instead of freezing to the labels this one slide happened to
  * show.

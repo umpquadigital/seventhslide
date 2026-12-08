@@ -62,8 +62,8 @@ private:
     void flush_paging_mode();
 };
 
-/// Map each logical line -> slide index (first group that contains it).
-/// Line -> last slide index that lists it.
+/// Each logical line's slide index: the last group that lists it (or owns it),
+/// so a line shown ahead as upcoming maps to the slide where it is active.
 [[nodiscard]] std::vector<int> build_line_to_slide(
     const std::vector<SlideGroup>& groups,
     std::size_t line_count);

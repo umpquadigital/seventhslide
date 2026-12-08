@@ -157,13 +157,11 @@ struct ThemeOrderSegment {
 /**
  * The title design this output paints on a song's title slide, if any.
  *
- * Empty when the theme has no Titles design, and empty when it has one but has
- * title slides switched off - which is a per-output answer: the song's title cue
- * is still there (every output walks one line cursor), that output just paints
- * its ordinary song design on it. ``working`` is the cascaded style, so its
- * ``show_title_slides`` is the theme's switch once the output's own default has
- * been layered under it. A theme with no element model paints the stock Titles
- * design.
+ * Empty when the output's theme (``working.theme``) has no Titles design, and
+ * empty when it has one but its ``show_title_slides`` is off - a per-output
+ * answer: the song's title cue is still there (every output walks one line
+ * cursor), that output just paints its ordinary song design on it. A theme
+ * with no element model paints the stock Titles design.
  */
 [[nodiscard]] layout::OverlayScene title_overlay_for(const WorkingOutput& working,
                                                      const model::Song& song,

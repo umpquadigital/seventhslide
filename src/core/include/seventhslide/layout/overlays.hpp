@@ -216,10 +216,7 @@ inline constexpr int k_max_line_gap = 300;
     const std::vector<OverlayBox>& templates,
     const std::map<std::string, std::string>& song_vars);
 
-/**
- * Per-slide overlay scenes: copy ``overlay`` onto title groups, empty elsewhere
- *.
- */
+/// Per-slide overlay scenes: ``overlay`` on title groups, empty elsewhere.
 [[nodiscard]] std::vector<OverlayScene> assign_overlay_to_title_slides(
     const std::vector<SlideGroup>& groups,
     const OverlayScene& overlay);

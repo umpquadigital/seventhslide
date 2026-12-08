@@ -60,9 +60,9 @@ void tune(AVCodecContext* ctx, const std::string& name, bool low_delay)
         // No constant_bit_rate: with AV_CODEC_FLAG_LOW_DELAY, FFmpeg asks
         // VideoToolbox for its low-latency rate control, which refuses
         // constant bitrate ("-constant_bit_rate true is not supported"), and
-        // the encoder fails to open. Then SRT fell back to libx264 on every
-        // Mac. The bitrate and rc_max_rate/rc_buffer_size (VideoToolbox's
-        // data-rate limit) hold it close to the rate instead.
+        // the encoder would fail to open, leaving SRT on libx264. The bitrate
+        // and rc_max_rate/rc_buffer_size (VideoToolbox's data-rate limit)
+        // hold it close to the rate instead.
         set_option(ctx, "realtime", "1");
     }
 }

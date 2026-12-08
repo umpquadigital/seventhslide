@@ -1,4 +1,4 @@
-// Plan 4.7's 9: gradient fills, tables and text in columns.
+// Gradient fills, tables and text in columns.
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qt_app.hpp"

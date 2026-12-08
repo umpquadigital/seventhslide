@@ -305,7 +305,7 @@ public:
     /// How each output's frame of ``scene_frames`` comes in, without building
     /// the frames. Empty before the first build.
     [[nodiscard]] std::vector<OutputChange> change_timing(const StackBuildContext& ctx) const;
-    /// The video objects its slides show now, on every output (4.7's 6), the
+    /// The video objects its slides show now, on every output, the
     /// same clip shown twice listed once. Empty before the first build.
     [[nodiscard]] std::vector<scene::SceneObjectVideo> object_videos() const;
     /// The same for one output at ``slide_index`` rather than the current line,

@@ -17,10 +17,9 @@
 // sleeps, and the presenter (``ScenePresenter::watch``) wakes it when what it
 // shows changes: a new frame, a clock's next second, a source's picture.
 //
-// Seam: Qt Quick. GUI thread, but for updatePaintNode, on the render thread
-// while the GUI thread waits. The presenter's worker composites (RENDER-1):
-// this asks for a picture and shows it when it comes, never compositing on the
-// window's thread or the render thread.
+// Seam: Qt Quick. GUI thread, but for updatePaintNode, on the render thread while the GUI thread
+// waits. The presenter's worker composites: this asks for a picture and shows it when it comes,
+// never compositing on the window's thread or the render thread.
 
 #include <QColor>
 #include <QImage>

@@ -314,8 +314,8 @@ void set_config_dir_var(const std::optional<QByteArray>& value)
         resolve<void (*)(ndi::send_instance_t, const ndi::audio_frame_v3_t*)>(
             handle, "NDIlib_send_send_audio_v3");
 
-    // Optional, all together: finding and receiving sources (step 5's live
-    // sources). A runtime without them still sends.
+    // Optional, all together: finding and receiving sources (live sources).
+    // A runtime without them still sends.
     api->find_create_v2 = resolve<ndi::find_instance_t (*)(const ndi::find_create_t*)>(
         handle, "NDIlib_find_create_v2");
     api->find_destroy = resolve<void (*)(ndi::find_instance_t)>(handle, "NDIlib_find_destroy");

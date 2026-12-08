@@ -30,7 +30,7 @@ enum class BackgroundType {
 [[nodiscard]] std::string_view to_string(BackgroundType type) noexcept;
 
 /// The type a stored ``background_type`` names. Missing, blank or unknown is
-/// ``Transparent``, which is what paint has always made of them.
+/// ``Transparent``, as paint draws it.
 [[nodiscard]] BackgroundType background_type_from_string(std::string_view type) noexcept;
 
 /// Replaces the ``background_*`` keys of the slide's resolved style.
@@ -70,7 +70,7 @@ struct BackgroundFade {
 };
 
 /// The fade a background theme's ``style`` names, its defaults for anything
-/// it does not. The duration is truncated, as the painters have always read it.
+/// it does not. The duration is truncated, as the painters read it.
 [[nodiscard]] BackgroundFade background_fade_from_style(const nlohmann::json& style);
 
 }  // namespace seventhslide::layout

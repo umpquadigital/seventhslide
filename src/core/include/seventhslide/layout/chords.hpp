@@ -233,7 +233,7 @@ struct ChordMarks {
 [[nodiscard]] std::string put_chord_marks(std::string_view markup,
                                           const std::vector<ChordMark>& marks);
 
-/// Parse a lyric line into structured chord cells (no HTML).
+/// Parse a lyric line into structured chord cells.
 /// Leading/trailing spaces are dropped.
 [[nodiscard]] ChordLine parse_chord_line(std::string_view line);
 

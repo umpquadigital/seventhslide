@@ -152,9 +152,9 @@ public:
     /// NDI and Blackmagic: send a transparent background so a switcher can key
     /// the output. On Blackmagic this also turns on the card's own keyer.
     bool set_destination_alpha(const QString& dest_id, bool alpha);
-    /// NDI, Blackmagic and virtual cameras (where
-    /// ``destination_kind_carries_audio``): send the output's sound from the
-    /// Audio Mixer with its pictures. A live sink starts or stops its sound
+    /// The kinds ``destination_kind_carries_audio`` names (NDI, Blackmagic,
+    /// SRT, and a virtual camera where it can): send the output's sound from
+    /// the Audio Mixer with its pictures. A live sink starts or stops its sound
     /// without stopping the pictures. Refused off while the destination
     /// sends sound alone: it would send nothing.
     bool set_destination_audio(const QString& dest_id, bool audio);
@@ -268,13 +268,13 @@ public:
         return surfaces_.static_root();
     }
 
-    /// Theme background video frames. Cover-fit in paint.
     /// ``provider``'s sources' latest pictures, to every output (see
     /// OutputSurfaces and ScenePresenter).
     void set_source_frames(std::string_view provider, const SourceFrames& frames)
     {
         surfaces_.set_source_frames(provider, frames);
     }
+    /// The theme's background video's latest picture, cover-fit in paint.
     void set_background_video_frame(QImage frame)
     {
         surfaces_.set_background_video_frame(std::move(frame));

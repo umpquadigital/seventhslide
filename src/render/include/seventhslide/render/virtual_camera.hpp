@@ -46,8 +46,9 @@ struct VirtualCameraDeviceInfo {
 /**
  * Offscreen SceneFrame -> v4l2loopback device.
  *
- * The base renders on the GUI thread; this sink encodes to YUYV and writes on
- * a worker so a blocked loopback (no consumer) cannot stall the operator UI.
+ * The presenter's worker composites the picture; this sink encodes it to YUYV
+ * and writes it on a thread of its own, so a blocked loopback (no consumer)
+ * cannot stall the operator UI.
  * The encoded buffer is cached across keepalive ticks.
  *
  * Sound: while live, and given the Audio Mixer (``set_audio``), it offers its

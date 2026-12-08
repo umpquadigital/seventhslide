@@ -190,7 +190,7 @@ static_assert(std::is_same_v<decltype(ss::Api::send_send_audio_v3),
                              normalized_fn_t<decltype(&NDIlib_send_send_audio_v3)>>);
 
 // ---------------------------------------------------------------------------
-// Finding and receiving (step 5's live sources)
+// Finding and receiving (live sources)
 // ---------------------------------------------------------------------------
 static_assert(sizeof(ss::source_t) == sizeof(NDIlib_source_t), "source_t size drifted from the SDK");
 static_assert(offsetof(ss::source_t, p_ndi_name) == offsetof(NDIlib_source_t, p_ndi_name));

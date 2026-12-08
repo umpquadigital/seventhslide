@@ -1,6 +1,6 @@
 #pragma once
 
-// SlideBuilder facade - resolve themes -> layout -> per-output runtime.
+// Slide building (``build_slides``): resolve themes -> layout -> per-output runtime.
 // Seam: plain C++20 (+ layout measurer); Session owns call sites.
 
 #include "seventhslide/build/bible_layout.hpp"
@@ -82,7 +82,7 @@ struct SlideBuildInput {
     FreeformBuildInput freeform;
 };
 
-/// Per-output runtime after one rebuild (structured - no HTML).
+/// Per-output runtime after one rebuild.
 struct OutputRuntime {
     /// ``OutputConfig::id``: what a Freeform deck is looked up by.
     std::string output_id;

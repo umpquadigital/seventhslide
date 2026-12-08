@@ -146,8 +146,6 @@ void apply_upcoming_style(model::RichLine& line, const Object& obj)
     return lines;
 }
 
-/// ``last_shown``, when given, is set to the last cue the box shows (the
-/// slide's last, or the last follow cue that fit); -1 for none.
 /// A cue's ``more`` lines added to ``lines``, running on from the last of them:
 /// a space between, if ``spaced``, in the style of the words either side of it or
 /// else plain. Whether there was one.
@@ -185,6 +183,8 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
 /// A cue-linked box: the slide's own cues, then, with ``show_upcoming``, the
 /// cues after them that fit, measured with ``fit``. With no ``fit``, the
 /// slide's own cues alone (a preview key holds the rest by ``upcoming_keys``).
+/// ``last_shown``, when given, is set to the last cue the box shows (the
+/// slide's last, or the last follow cue that fit); -1 for none.
 [[nodiscard]] layout::OverlayBox linked_text_box(const Document& doc, const Deck& deck,
                                                  int slide_index, const Object& obj,
                                                  const std::map<std::string, std::string>& values,

@@ -26,7 +26,7 @@
 
 namespace seventhslide::scene {
 
-/// Content mode for one frame (mirrors live packet ``mode``, without HTML).
+/// Content mode for one frame.
 enum class SceneMode {
     Empty,
     Song,
@@ -269,7 +269,7 @@ struct SceneMediaStandIn {
 /// (``StackRuntime::web_tab``).
 [[nodiscard]] std::string web_tab_key(std::uint64_t tab);
 
-/// The source a video object's pictures come by (4.7's 6): one player for
+/// The source a video object's pictures come by: one player for
 /// the clip at ``url``, whichever objects, decks and outputs show it, so a
 /// deck copied to another output is not heard twice.
 [[nodiscard]] std::string video_object_key(std::string_view url);

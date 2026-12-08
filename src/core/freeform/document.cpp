@@ -348,8 +348,6 @@ void from_json(const nlohmann::json& j, Deck& v)
     const auto& canvas = j.contains("canvas") && j.at("canvas").is_object() ? j.at("canvas")
                                                                            : nlohmann::json::object();
     v.canvas = geom::canvas_or_reference(int_or(canvas, "width", 0), int_or(canvas, "height", 0));
-    // A deck stored as another's mirror ("mirror_of") holds the copy it was
-    // kept in step with; it is read as that deck's own.
     v.slides = records_in<Slide>(j, "slides");
     if (j.contains("line_to_slide") && j["line_to_slide"].is_array()) {
         for (const auto& el : j["line_to_slide"]) {

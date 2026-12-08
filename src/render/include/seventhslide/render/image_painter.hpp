@@ -1,7 +1,7 @@
 #pragma once
 
 // Image-mode content painter - themed area + object-fit.
-// Distinct from background images (6.6). Seam: Qt Gui.
+// Distinct from background images (background_painter.hpp). Seam: Qt Gui.
 
 #include "seventhslide/render/background_painter.hpp"
 #include "seventhslide/render/paint_context.hpp"

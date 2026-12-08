@@ -463,8 +463,8 @@ void to_json(nlohmann::json& j, const Object& v)
         break;
     }
     }
-    // A shape's fill and outline have always been stored; another object's
-    // only when it has one.
+    // A shape's fill and outline are always stored; another object's only
+    // when it has one.
     const Fill default_fill;
     const Line default_line;
     const bool shape = v.type == ObjectType::Shape;
@@ -499,7 +499,7 @@ void to_json(nlohmann::json& j, const Object& v)
     if (v.paragraph != Paragraph{}) {
         j["paragraph"] = v.paragraph;
     }
-    // A plain cut is what an object without one has always meant.
+    // An object without a transition of its own takes its slide's.
     if (v.transition != model::Transition{}) {
         j["transition"] = v.transition;
     }

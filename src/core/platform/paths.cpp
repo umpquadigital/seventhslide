@@ -11,18 +11,10 @@ namespace fs = std::filesystem;
 std::optional<std::string> system_getenv(std::string_view name)
 {
     const std::string key{name};
-#if defined(_WIN32)
-    // Prefer the narrow getenv for testability; UTF-16 can land later with Qt/Win32 APIs.
     if (const char* v = std::getenv(key.c_str())) {
         return std::string{v};
     }
     return std::nullopt;
-#else
-    if (const char* v = std::getenv(key.c_str())) {
-        return std::string{v};
-    }
-    return std::nullopt;
-#endif
 }
 
 fs::path system_home_dir()

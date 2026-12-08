@@ -64,7 +64,7 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
 /// Theme priority stored in ``data``, normalized (the default when absent).
 [[nodiscard]] std::vector<std::string> profile_theme_priority(const nlohmann::json& data);
 
-/// Owns switching between named style profiles (full port of StyleProfileManager).
+/// Owns switching between named style profiles.
 ///
 /// Live tables always mirror the *active* profile. Service / item snapshot
 /// theme_maps are intentionally NOT part of a profile.

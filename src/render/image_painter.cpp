@@ -236,7 +236,7 @@ void paint_table(QPainter& painter, const canvas::Object& table, const PaintCont
     });
 }
 
-/// A video object (4.7's 6): its player's latest picture, or until it plays
+/// A video object: its player's latest picture, or until it plays
 /// its poster, in its box by its fit; a black plate before either has come.
 /// Drawn live: its picture moves every frame.
 void paint_video_object(QPainter& painter, const canvas::Object& video, bool plays,

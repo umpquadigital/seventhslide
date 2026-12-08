@@ -106,9 +106,9 @@ struct Destination {
     /// the device alone does not say what to send.
     QString mode_key;
     bool alpha = false;  // ndi/bmd: send BGRA over a transparent background
-    /// ndi / bmd / vcam: send the output's sound from the Audio Mixer with
-    /// its pictures (a virtual camera as a microphone beside it). On unless
-    /// turned off.
+    /// The kinds ``destination_kind_carries_audio`` names (ndi / bmd / srt /
+    /// vcam): send the output's sound from the Audio Mixer with its pictures
+    /// (a virtual camera as a microphone beside it). On unless turned off.
     bool audio = true;
     /// The tallest it is drawn (where ``destination_kind_sizable``), in the
     /// shape it would have in full; see ``destination_send_size``. 0 matches

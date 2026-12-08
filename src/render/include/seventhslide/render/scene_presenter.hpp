@@ -8,11 +8,10 @@
 // scene is composited once per size rather than once per destination - and the
 // background images behind it are decoded once rather than once per cache.
 //
-// The compositing runs on a thread of the presenter's own (the audit's
-// RENDER-1): the window's thread keeps what is shown and how far each
-// transition has got, and hands the worker an immutable snapshot of it with
-// each request; the worker owns the destination-sized buffers, the cross-fade
-// scratch and the retained element rasters. A live destination asks with
+// The compositing runs on a thread of the presenter's own: the window's thread keeps what is shown
+// and how far each transition has got, and hands the worker an immutable snapshot of it with each
+// request; the worker owns the destination-sized buffers, the cross-fade scratch and the retained
+// element rasters. A live destination asks with
 // ``request`` and is told when its picture is ready; ``surface`` waits for it,
 // for a snapshot and for tests. Without an application object (no event loop
 // to run a thread on) it composites on the caller's thread.

@@ -184,7 +184,7 @@ struct FrameTiming {
 /// ``req.measurer`` are not read.
 [[nodiscard]] FrameTiming frame_timing(const SceneFrameRequest& req);
 
-/// A video object a slide shows (4.7's 6): what the app plays it by.
+/// A video object a slide shows: what the app plays it by.
 struct SceneObjectVideo {
     /// ``video_object_key``: the source its pictures are handed out as.
     std::string key;

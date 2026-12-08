@@ -142,8 +142,7 @@ layout::OverlayBox stand_in_label(std::string_view text,
                                   const canvas::BoxRect& at,
                                   geom::CanvasSize canvas)
 {
-    // The size the designer's stand-ins have always had: 36 px on the
-    // reference canvas.
+    // The designer's stand-ins are 36 px on the reference canvas.
     constexpr int k_reference_size = 36;
     const auto mapping = geom::CanvasMapping::stretch(geom::k_reference_canvas, canvas);
     layout::OverlayBox box;

@@ -357,8 +357,8 @@ bool NdiSink::on_start(QSize size)
     ndi::send_create_t create;
     create.p_ndi_name = name_utf8_.constData();
     create.p_groups = nullptr;
-    // Our own ~30 fps timer is the clock. Letting NDI clock the stream would
-    // pace sends by blocking, and we deliver from the GUI thread.
+    // The sink's own ~30 fps timer paces the pictures; NDI's clock would pace
+    // them a second time, by blocking each send.
     create.clock_video = false;
     create.clock_audio = false;
 

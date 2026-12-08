@@ -13,13 +13,13 @@
 namespace seventhslide::build {
 
 /**
- * The song's half of the title-slide decision: empty verse_order (implicit
- * title) or a ``t1`` token.
+ * Whether the song has a title slide: an empty verse_order (an implicit
+ * title) or one with a ``t1`` token.
  *
- * The theme's half is ``show_title_slides``, and ``session::build_song`` ands
- * the two together across every active output at once - they share one line
- * cursor, so the slide exists in all of them or in none. Whether a given output
- * *paints* a title design there is separate and per-output: one without a design
+ * The song alone decides this. Every output walks one line cursor, so the
+ * slide is on all of them or on none. Each output's theme then decides what it
+ * paints there: its ``show_title_slides`` switches its Titles design on or off
+ * (``title_overlay_for`` in slide_builder.cpp), and an output with no title design
  * shows the song's opening lines instead (``should_show_title_upcoming``).
  */
 [[nodiscard]] bool title_slide_mode_active(std::string_view verse_order) noexcept;

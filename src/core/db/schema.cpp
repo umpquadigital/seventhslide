@@ -54,8 +54,7 @@ void create_media_folder_tables(Database& db, std::string_view kind)
 /// imported, never because it sits in the media folder.
 void create_media_registry(Database& db, std::string_view kind)
 {
-    // An audio file's own fades (model::set_audio_fades): last, as schema 15
-    // added it to the libraries before it.
+    // An audio file's own fades (model::set_audio_fades).
     const std::string audio_fades =
         kind == "audio" ? ",\n    audio_fades TEXT NOT NULL DEFAULT '{}'" : "";
     db.exec("CREATE TABLE " + std::string(kind) + R"SQL(_files (
@@ -67,11 +66,11 @@ void create_media_registry(Database& db, std::string_view kind)
 
 /// ``table``'s ``uid`` column: the name a row has on every computer a library
 /// is shared with (``rowid`` is only this file's). The unique index refuses a
-/// row copied with its uid, as a copy is a record of its own; the trigger
+/// row copied with its uid, as a copy is a record of its own. The trigger
 /// gives each new row one unless it came with one (a record arriving from
-/// another computer), so no insert can forget. A column default would do
-/// the trigger's work in a new table, but every library has the trigger, and
-/// a library made now has to be the same as the rest.
+/// another computer), so no insert can forget. It is a trigger and not a
+/// column default because an insert may name the uid as NULL
+/// (``FreeformRepository::create_item``), which a default does not replace.
 void index_uid(Database& db, std::string_view table)
 {
     const std::string t(table);
