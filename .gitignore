@@ -21,9 +21,6 @@ archive/
 # Local one-off renders from the operator's songs.db (not CI fixtures)
 /artifacts/
 
-# Sample decks for manual testing (large, not source)
-/exampleslides/
-
 # The browser tests' packages and what a run leaves (tests/remote_web)
 /tests/remote_web/node_modules
 /tests/remote_web/test-results/
