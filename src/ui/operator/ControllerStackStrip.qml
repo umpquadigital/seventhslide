@@ -7,7 +7,7 @@ import SeventhSlide
 import "../js/Stacks.js" as Stacks
 
 // The controller's stack tabs: one per stack with something live or cued, the
-// focused one raised, scrolling sideways when they do not fit. A row dragged
+// focused one raised; those that do not fit go behind "+N more". A row dragged
 // from the Library or the Service can be dropped on a tab (stackAt), which
 // lights while the drag is over it (dropHoverId).
 Item {
@@ -52,7 +52,7 @@ Item {
                         Math.ceil(tabMetrics.advanceWidth(Stacks.displayName(stack))))
     }
 
-    /// 8px padding, 13px glyph, 6px gap, name, 8px padding.
+    /// The name, and around it the padding, the 12px icon and the gap before the name.
     function tabWidth(stack) {
         return 35 + stripWrap.nameWidth(stack)
     }

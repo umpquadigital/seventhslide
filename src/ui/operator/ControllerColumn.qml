@@ -30,8 +30,8 @@ Rectangle {
     readonly property int wellMinWidth: 300
     readonly property int takeWidth: 120
 
-    /// Keep the live line centered while the map advances (web auto-scroll,
-    /// auto-advance, or a line change from the web remote).
+    /// While on, the wells scroll to what is live whenever it moves: next and
+    /// previous, auto-advance, or a line picked on the web remote.
     property bool autoScroll: true
     /// Bumped on autoAdvanceChanged so bindings calling advanceState() re-evaluate.
     property int advanceRev: 0
@@ -59,8 +59,8 @@ Rectangle {
         root.keyedSide = "program"
     }
 
-    /// The stack strip only exists once a second stack is occupied; the title
-    /// column grows a subtitle at the same moment, so both read one flag.
+    /// More than one stack is occupied: the options menu offers to clear the
+    /// focused one.
     readonly property bool stackTabsVisible: !!(show && show.stacks.showTabs)
 
     /// The focused stack's entry (``stacks.occupied``), or null while

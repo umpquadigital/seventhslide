@@ -220,7 +220,6 @@ Item {
         size: "control"
     }
 
-    /// One column of the well: a header, then its rows.
     /// A column of the browser: its title, and its rows in a list.
     component BrowserColumn: WellPane {
         id: column

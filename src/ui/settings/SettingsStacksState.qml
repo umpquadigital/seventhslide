@@ -118,8 +118,7 @@ QtObject {
         state.reported(err)
         if (err.length)
             return
-        // add_stack puts the new stack in front: the top row here. Open it so
-        // it can be named.
+        // add_stack puts the new stack in front: the top row here. Pick it.
         const rows = state.stackRows
         if (rows.length)
             state.selectedStackId = rows[0].id
