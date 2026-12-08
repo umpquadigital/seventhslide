@@ -261,6 +261,10 @@ Rectangle {
         id: liveOffConfirm
         objectName: "liveOffConfirm"
         title: qsTr("Turn Live off?")
+        blurb: qsTr("Destinations that follow Live stop sending until it is turned back on.")
+        // A question and a line: the narrow card, so the buttons sit under
+        // the words instead of far off to the right.
+        cardWidth: Style.modalNarrowW
         acceptLabel: qsTr("Turn off")
         danger: true
         onAccepted: bar.libraryShow.destinations.setLiveOn(false)
