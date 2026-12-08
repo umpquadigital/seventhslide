@@ -159,9 +159,9 @@ ALLOWED = {
     "test_ui_far_drags.cpp": (1070, 0, "settles after clicks, keys and drags, its own and the click "
                                        "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                        "draw"),
-    "test_ui_library_tools.cpp": (3440, 0, "settles after clicks, keys and drags, its own and the "
-                                           "click and drag helpers' (ui_test_helpers.hpp), and a "
-                                           "window let draw"),
+    "test_ui_library_tools.cpp": (860, 0, "settles after clicks, keys and drags, its own and the "
+                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
+                                          "window let draw"),
     "test_ui_loads.cpp": (2430, 0, "settles after clicks, keys and drags, its own and the click and "
                                    "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
     "test_ui_mixer.cpp": (390, 0, "settles after clicks, keys and drags, its own and the click and "
