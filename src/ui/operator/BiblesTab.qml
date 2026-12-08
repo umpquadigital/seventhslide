@@ -126,16 +126,7 @@ LibraryTab {
     function addToService() {
         if (!tab.canAdd)
             return
-        const payload = tab.dragPayload()
-        if (!payload)
-            return
-        if (!tab.applyLibraryPayload(payload) && tab.session) {
-            const ranges = (payload.ranges && payload.ranges.length)
-                           ? payload.ranges
-                           : [{ verseStart: payload.verseStart, verseEnd: payload.verseEnd }]
-            for (let i = 0; i < ranges.length; ++i)
-                tab.show.rundown.addBible(ranges[i].verseStart, ranges[i].verseEnd)
-        }
+        tab.applyLibraryPayload(tab.dragPayload())
     }
 
     function searchKeyPressed(key) {
