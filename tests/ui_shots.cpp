@@ -2221,7 +2221,18 @@ std::vector<Scene> scenes()
                      set(state_of(ui, "AppSettingsDialog", "SettingsStacksState"),
                          "selectedStackId", id);
                      Shooter::settle(*ui.window());
-                     call(drawn_component(dialog, "IconPickerButton"), "clicked");
+                     call(drawn_component(dialog, "IconPickerCell"), "clicked");
+                 }});
+
+    // A stack's icon under the pointer: the cell's fill, its glyph brighter.
+    s.push_back({"settings_stacks_icon_hover", [](F&, OperatorUi& ui, const L&) {
+                     QObject* dialog = component(ui, "AppSettingsDialog");
+                     call(dialog, "openDialog");
+                     set(dialog, "tab", QStringLiteral("stacks"));
+                     Shooter::settle(*ui.window());
+                     QQuickItem* cell = drawn_component(dialog, "IconPickerCell");
+                     REQUIRE(cell != nullptr);
+                     QTest::mouseMove(ui.window(), seventhslide::test::centre_of(cell));
                  }});
 
     // A stack's Default reception checklist, open: on the fallback stack, what it has

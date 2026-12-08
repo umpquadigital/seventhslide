@@ -261,6 +261,45 @@ Window {
     CHECK_FALSE(picker->property("menuOpen").toBool());
 }
 
+TEST_CASE("A table's icon picker is the glyph alone, and hands back the glyph chosen", "[ui][unified]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 500; height: 400
+    property alias picker: picker
+    property string chosen: ""
+    Ui.IconPickerCell {
+        id: picker
+        x: 400; y: 20
+        icons: ["display", "person", "video"]
+        current: "display"
+        onPicked: function (id) { win.chosen = id }
+    }
+}
+)QML");
+    auto* picker = window->property("picker").value<QQuickItem*>();
+    REQUIRE(picker != nullptr);
+    CHECK_FALSE(picker->property("hovered").toBool());
+    click(window, centre_of(picker));
+    REQUIRE(picker->property("menuOpen").toBool());
+
+    QList<QQuickItem*> choices;
+    for (QQuickItem* b : seventhslide::test::visible_items_of(window->contentItem(),
+                                                             "QQuickRectangle")) {
+        if (b->property("modelData").toString() == QStringLiteral("video")) {
+            choices.push_back(b);
+        }
+    }
+    REQUIRE(choices.size() == 1);
+    click(window, centre_of(choices.front()));
+    CHECK(window->property("chosen").toString() == QStringLiteral("video"));
+    CHECK_FALSE(picker->property("menuOpen").toBool());
+}
+
 TEST_CASE("A menu is as wide as its widest item", "[ui][unified]")
 {
     QmlScene scene;
