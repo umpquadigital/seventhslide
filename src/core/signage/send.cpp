@@ -79,6 +79,15 @@ std::string send_time_after(std::string_view t)
     return text_of_time(read->addMSecs(1));
 }
 
+std::string next_send_time(std::string_view newest)
+{
+    auto now = send_time_now();
+    if (!newest.empty() && newest >= now) {
+        return send_time_after(newest);
+    }
+    return now;
+}
+
 bool is_ahead(std::string_view t, std::int64_t now_ms)
 {
     const auto read = time_of(t);

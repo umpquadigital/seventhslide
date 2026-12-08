@@ -90,6 +90,13 @@ TEST_CASE("The newest Send is by its time, then its sender, then its uid", "[sig
     CHECK(seventhslide::signage::is_send_time(seventhslide::signage::send_time_now()));
     CHECK_FALSE(seventhslide::signage::is_send_time("2026-12-01T10:00:00Z"));
     CHECK(seventhslide::signage::send_time_from_now(60'000) > seventhslide::signage::send_time_now());
+
+    // A new Send's time is after the newest one's, even one dated ahead.
+    using seventhslide::signage::next_send_time;
+    CHECK(seventhslide::signage::is_send_time(next_send_time({})));
+    CHECK(next_send_time("2026-12-01T10:00:00.000Z") > "2026-12-01T10:00:00.000Z");
+    const auto ahead = seventhslide::signage::send_time_from_now(60'000);
+    CHECK(next_send_time(ahead) == seventhslide::signage::send_time_after(ahead));
 }
 
 TEST_CASE("The library keeps the newest Send to each machine, with its edition, naming nothing", "[signage][send][db]")
