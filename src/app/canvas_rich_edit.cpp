@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace seventhslide::app {
 namespace {
@@ -235,81 +236,6 @@ QVariantMap CanvasRichEdit::objectFlags() const
     m.insert(QStringLiteral("underline"), formatted.underline);
     m.insert(QStringLiteral("mixed"), formatted.mixed);
     return m;
-}
-
-QString CanvasRichEdit::sanitizePlain(const QString& text) const
-{
-    return QString::fromStdString(sanitize_editor_plain(text.toStdString()));
-}
-
-bool editor_plain_polluted(std::string_view plain) noexcept
-{
-    auto has = [&](std::string_view needle) {
-        return plain.find(needle) != std::string_view::npos;
-    };
-    // Qt RichText serialisation leaks stylesheet rules into toPlainText() if a
-    // caller ever reads the HTML source instead of the document.
-    // A known limit, kept as it was and not wanted: any text holding both
-    // words counts, and then has its tags taken out.
-    if (plain.find("white-space") != std::string_view::npos
-        && plain.find("pre") != std::string_view::npos) {
-        return true;
-    }
-    return has("li.unchecked::marker") || has("li.checked::marker") || has("p, li {")
-        || has("p,li {");
-}
-
-std::string sanitize_editor_plain(std::string_view plain)
-{
-    if (!editor_plain_polluted(plain)) {
-        return std::string(plain);
-    }
-    std::string t = model::strip_markup_tags(plain);
-    auto strip_rule = [&](std::string_view open) {
-        for (;;) {
-            const auto pos = t.find(open);
-            if (pos == std::string::npos) {
-                break;
-            }
-            const auto end = t.find('}', pos);
-            if (end == std::string::npos) {
-                // A known limit, kept as it was and not wanted: a rule never
-                // closed takes the rest of the draft with it.
-                t.erase(pos);
-                break;
-            }
-            t.erase(pos, end - pos + 1);
-        }
-    };
-    strip_rule("p, li {");
-    strip_rule("p,li {");
-    strip_rule("hr {");
-    strip_rule("li.unchecked::marker {");
-    strip_rule("li.checked::marker {");
-    std::string out;
-    out.reserve(t.size());
-    for (std::size_t i = 0; i < t.size(); ++i) {
-        if (t[i] == '\n') {
-            while (!out.empty() && (out.back() == ' ' || out.back() == '\t')) {
-                out.pop_back();
-            }
-            if (out.size() >= 2 && out[out.size() - 1] == '\n' && out[out.size() - 2] == '\n') {
-                continue;
-            }
-            out.push_back('\n');
-            continue;
-        }
-        out.push_back(t[i]);
-    }
-    std::size_t b = 0;
-    while (b < out.size() && (out[b] == ' ' || out[b] == '\t' || out[b] == '\n')) {
-        ++b;
-    }
-    std::size_t e = out.size();
-    while (e > b && (out[e - 1] == ' ' || out[e - 1] == '\t' || out[e - 1] == '\n')) {
-        --e;
-    }
-    return out.substr(b, e - b);
 }
 
 } // namespace seventhslide::app

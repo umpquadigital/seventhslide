@@ -11,9 +11,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-#include <string>
-#include <string_view>
-
 Q_MOC_INCLUDE("font_controller.hpp")
 
 namespace seventhslide::app {
@@ -21,12 +18,6 @@ namespace seventhslide::app {
 /// Run attributes from a QML ribbon map (``bold``, ``scalePct``, ``fontFamily``,
 /// ...). Keys that are absent stay unset, so only what the ribbon changed applies.
 [[nodiscard]] model::SpanAttrs span_attrs_from_qml(const QVariantMap& m);
-
-/// True when ``plain`` looks like leaked Qt RichText CSS rather than lyrics.
-[[nodiscard]] bool editor_plain_polluted(std::string_view plain) noexcept;
-
-/// Strip leaked Qt HTML/CSS chrome from a TextEdit draft.
-[[nodiscard]] std::string sanitize_editor_plain(std::string_view plain);
 
 class FontController;
 
@@ -60,7 +51,6 @@ public:
                                               qreal scale) const;
     Q_INVOKABLE [[nodiscard]] QString markup() const;
     Q_INVOKABLE [[nodiscard]] QVariantMap objectFlags() const;
-    Q_INVOKABLE [[nodiscard]] QString sanitizePlain(const QString& text) const;
 
 signals:
     void linesChanged();

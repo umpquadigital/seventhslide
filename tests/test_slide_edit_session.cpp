@@ -489,7 +489,7 @@ TEST_CASE("The Build preview draws a picture that arrives after it played withou
     CHECK(build_preview_centre(edit).red() > 200);
 }
 
-TEST_CASE("A theme's text box takes text without the Qt CSS a draft leaked",
+TEST_CASE("A theme's text box keeps the words it is given, however they read",
           "[app][slide-edit][theme]")
 {
     seventhslide::test::ensure_qt_application();
@@ -504,11 +504,9 @@ TEST_CASE("A theme's text box takes text without the Qt CSS a draft leaked",
     const QString id = edit->objects()->selection().value(QStringLiteral("id")).toString();
     REQUIRE_FALSE(id.isEmpty());
 
-    REQUIRE(edit->objects()
-                ->setText(id, QStringLiteral("p, li { white-space: pre-wrap; }\nHello"), false, false,
-                          false)
-                .isEmpty());
-    CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString() == QStringLiteral("Hello"));
+    const QString words = QStringLiteral("Mind the white-space, <b>present</b>");
+    REQUIRE(edit->objects()->setText(id, words, false, false, false).isEmpty());
+    CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString() == words);
     REQUIRE(edit->objects()->setText(id, QStringLiteral("Hello\nworld"), false, false, false).isEmpty());
     CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString()
           == QStringLiteral("Hello\nworld"));
