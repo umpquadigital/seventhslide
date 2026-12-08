@@ -2,9 +2,8 @@
 
 // Auth - PIN gate, bearer tokens, rate limiting of wrong PINs.
 //
-// The settings dialog promises "Leave blank for no authentication. Use a PIN on
-// untrusted networks." This honours that exactly: an empty PIN means open
-// access on the LAN, a set PIN gates both the web app and the WebSocket.
+// An empty PIN admits every device on the LAN. A set PIN gates both the web
+// app and the WebSocket.
 //
 // This is plain HTTP. The PIN controls access; it does not encrypt anything.
 //
@@ -64,7 +63,6 @@ public:
     /// When ``token`` stops being valid; nullopt for a token never issued
     /// (or already dropped).
     [[nodiscard]] std::optional<QDateTime> token_expiry(const QString& token) const;
-    void clear_tokens();
 
     /// False while ``peer`` must wait before it may enter a PIN.
     [[nodiscard]] bool allow_attempt(const QHostAddress& peer) const;

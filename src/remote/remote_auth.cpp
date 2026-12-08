@@ -55,8 +55,8 @@ bool Auth::set_pin(const QString& pin)
         return false;
     }
     pin_ = next;
-    // A PIN change must not leave previously-admitted devices connected.
-    clear_tokens();
+    // A device admitted under another PIN must sign in again.
+    tokens_.clear();
     return true;
 }
 
@@ -102,11 +102,6 @@ bool Auth::valid_token(const QString& token)
     }
     const auto it = tokens_.constFind(token);
     return it != tokens_.cend() && it.value() > now;
-}
-
-void Auth::clear_tokens()
-{
-    tokens_.clear();
 }
 
 bool Auth::allow_attempt(const QHostAddress& peer) const

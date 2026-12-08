@@ -107,7 +107,6 @@ public:
 
     [[nodiscard]] bool running() const noexcept { return running_; }
     [[nodiscard]] quint16 port() const noexcept { return cfg_.port; }
-    [[nodiscard]] int client_count() const;
     [[nodiscard]] QString last_error() const { return last_error_; }
 
     /// Update the PIN without restarting. Clearing it opens access; changing it
@@ -123,6 +122,10 @@ public:
     /// Send any pending patch immediately. Used so a line-cursor move reaches
     /// the remote before a long ``present_frames`` blocks the event loop.
     void flush_now();
+
+    // ---- For tests ----------------------------------------------------
+    /// The devices connected now.
+    [[nodiscard]] int client_count() const;
 
 Q_SIGNALS:
     void runningChanged();
@@ -229,8 +232,8 @@ private:
     Auth auth_;
     /// The token each admitted upgrade carried, by the peer's address and
     /// port, until its socket arrives (on_new_web_socket_connection) and is
-    /// set to close when the token expires. Emptied when the PIN changes or
-    /// every device is signed out, which ends the tokens it holds.
+    /// set to close when the token expires. Emptied when the PIN changes, which
+    /// ends the tokens it holds, and when the server stops.
     QHash<QString, QString> admitted_tokens_;
     ThumbCache thumbs_;
     /// index_page's answer, once made.

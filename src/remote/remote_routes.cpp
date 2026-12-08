@@ -1,8 +1,8 @@
 // HTTP route table for the web remote.
 //
 // The WebSocket carries everything stateful. HTTP serves only the embedded web
-// app, authentication, paged library reads, and thumbnails - the things a
-// socket is a poor fit for.
+// app, authentication, paged library reads, the list of services, and
+// thumbnails - the things a socket is a poor fit for.
 
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
