@@ -1,5 +1,7 @@
 #include <seventhslide/remote/remote_server.hpp>
 
+#include "remote_failure_internal.hpp"
+
 #include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/util/find.hpp>
@@ -15,11 +17,8 @@
 #include <QUrlQuery>
 #include <QWebSocket>
 
-#include <QtLogging>
-
 #include <algorithm>
 #include <chrono>
-#include <exception>
 #include <functional>
 #include <map>
 #include <utility>
@@ -55,10 +54,8 @@ void guarded(const char* what, Fn&& fn) noexcept
 {
     try {
         fn();
-    } catch (const std::exception& ex) {
-        qWarning("SeventhSlide remote: %s failed: %s", what, ex.what());
     } catch (...) {
-        qWarning("SeventhSlide remote: %s failed", what);
+        log_failure(what);
     }
 }
 

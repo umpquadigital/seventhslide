@@ -8,6 +8,8 @@
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/remote/remote_server.hpp>
 
+#include "remote_failure_internal.hpp"
+
 #include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/util/strings.hpp>
@@ -25,10 +27,8 @@
 #include <QPromise>
 #include <QUrl>
 #include <QUrlQuery>
-#include <QtLogging>
 
 #include <algorithm>
-#include <exception>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -138,10 +138,8 @@ auto guarded(const char* route, Handler handler)
     return [route, handler = std::move(handler)](Args... args) -> QHttpServerResponse {
         try {
             return handler(std::forward<Args>(args)...);
-        } catch (const std::exception& ex) {
-            qWarning("SeventhSlide remote: %s failed: %s", route, ex.what());
         } catch (...) {
-            qWarning("SeventhSlide remote: %s failed", route);
+            log_failure(route);
         }
         return http::json_error("internal error", Status::InternalServerError);
     };
@@ -156,10 +154,8 @@ auto guarded_async(const char* route, Handler handler)
     return [route, handler = std::move(handler)](Args... args) -> QFuture<QHttpServerResponse> {
         try {
             return handler(std::forward<Args>(args)...);
-        } catch (const std::exception& ex) {
-            qWarning("SeventhSlide remote: %s failed: %s", route, ex.what());
         } catch (...) {
-            qWarning("SeventhSlide remote: %s failed", route);
+            log_failure(route);
         }
         return QtFuture::makeReadyValueFuture(
             http::json_error("internal error", Status::InternalServerError));
@@ -528,10 +524,8 @@ void RemoteServer::start_encode(const std::string& key,
         ThumbResult thumb;
         try {
             thumb = encode();
-        } catch (const std::exception& ex) {
-            qWarning("SeventhSlide remote: thumbnail encode failed: %s", ex.what());
         } catch (...) {
-            qWarning("SeventhSlide remote: thumbnail encode failed");
+            log_failure("thumbnail encode");
         }
         // Queued to the server's thread. The pool is destroyed before the
         // server's QObject part, so ``this`` is still a valid receiver; a call
@@ -580,12 +574,8 @@ void RemoteServer::draw(const ThumbDraw& job)
     PendingThumb pending;
     try {
         pending = bridge_.thumb(job.request);
-    } catch (const std::exception& ex) {
-        qWarning("SeventhSlide remote: thumbnail render failed: %s", ex.what());
-        answer_waiting(job.key, internal_error);
-        return;
     } catch (...) {
-        qWarning("SeventhSlide remote: thumbnail render failed");
+        log_failure("thumbnail render");
         answer_waiting(job.key, internal_error);
         return;
     }

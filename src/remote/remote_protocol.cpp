@@ -1,11 +1,11 @@
 #include <seventhslide/remote/remote_protocol.hpp>
 
+#include "remote_failure_internal.hpp"
+
 #include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/util/error_text.hpp>
 #include <seventhslide/util/find.hpp>
-
-#include <QtGlobal>
 
 #include <algorithm>
 #include <exception>
@@ -298,9 +298,10 @@ Dispatch dispatch(IRemoteBridge& bridge,
         result = bridge.invoke(spec->command, effective, view);
     } catch (const std::exception& ex) {
         // The phone is told in plain words; a database's own stay in the log.
-        qWarning("SeventhSlide remote: %s failed: %s", std::string(spec->name).c_str(), ex.what());
+        log_failure(std::string(spec->name).c_str());
         return {CommandResult::fail(util::message_for_people(ex)), {}};
     } catch (...) {
+        log_failure(std::string(spec->name).c_str());
         return {CommandResult::fail("The command failed."), {}};
     }
     if (!result.ok) {
