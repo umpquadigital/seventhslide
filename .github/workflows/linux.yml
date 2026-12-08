@@ -79,9 +79,9 @@ jobs:
       - name: Package lists
         run: python3 tools/package_lists.py
 
-      # Comments and docs that say how things are now: no tag of the deleted
-      # editor plan, no path kept for an earlier build, every server command
-      # in docs/SERVER.md.
+      # Comments and docs that say how things are now: no tag of a deleted
+      # plan, in a comment or on a test, no path kept for an earlier build,
+      # every server command in docs/SERVER.md.
       - name: Comments and docs
         run: |
           python3 tools/plan_tags.py

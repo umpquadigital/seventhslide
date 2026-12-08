@@ -20,7 +20,7 @@ ThumbResult make(std::size_t bytes)
 
 } // namespace
 
-TEST_CASE("Thumbnails: only allowlisted widths are served", "[remote][R5]")
+TEST_CASE("Thumbnails: only allowlisted widths are served", "[remote]")
 {
     // A caller asking for something else is rounded, never honoured verbatim -
     // this is what stops one request costing a 4K render.
@@ -30,7 +30,7 @@ TEST_CASE("Thumbnails: only allowlisted widths are served", "[remote][R5]")
     REQUIRE(clamp_width(3840) == 640);
 }
 
-TEST_CASE("Thumbnails: the revision is the cache key", "[remote][R5]")
+TEST_CASE("Thumbnails: the revision is the cache key", "[remote]")
 {
     ThumbRequest r;
     r.kind = "preview";
@@ -55,7 +55,7 @@ TEST_CASE("Thumbnails: the revision is the cache key", "[remote][R5]")
     REQUIRE_FALSE(cache.get(ThumbCache::key_for(lobby, "7")).has_value());
 }
 
-TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[remote][R5]")
+TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[remote]")
 {
     ThumbCache cache;
     const std::size_t chunk = ThumbCache::k_max_bytes / 4;
@@ -83,7 +83,7 @@ TEST_CASE("Thumbnails: the cache evicts by bytes and keeps recent entries", "[re
     REQUIRE(cache.byte_count() <= ThumbCache::k_max_bytes);
 }
 
-TEST_CASE("Thumbnails: failed renders are never cached", "[remote][R5]")
+TEST_CASE("Thumbnails: failed renders are never cached", "[remote]")
 {
     ThumbCache cache;
     ThumbRequest r;

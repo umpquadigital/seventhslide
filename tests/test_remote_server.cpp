@@ -165,7 +165,7 @@ QByteArray http_post_json(const QString& url, const QByteArray& body, int* statu
 
 } // namespace
 
-TEST_CASE("RemoteServer binds, serves the app, and stops cleanly", "[remote][R1]")
+TEST_CASE("RemoteServer binds, serves the app, and stops cleanly", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -211,7 +211,7 @@ TEST_CASE("RemoteServer binds, serves the app, and stops cleanly", "[remote][R1]
 }
 
 TEST_CASE("RemoteServer serves the client's modules and every module they import",
-          "[remote][R1]")
+          "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -247,7 +247,7 @@ TEST_CASE("RemoteServer serves the client's modules and every module they import
     REQUIRE(status == 404);
 }
 
-TEST_CASE("RemoteServer serves the browser and home-screen icons", "[remote][R1]")
+TEST_CASE("RemoteServer serves the browser and home-screen icons", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -287,7 +287,7 @@ TEST_CASE("RemoteServer serves the browser and home-screen icons", "[remote][R1]
     fx.server.stop();
 }
 
-TEST_CASE("RemoteServer reports a port it cannot take", "[remote][R1]")
+TEST_CASE("RemoteServer reports a port it cannot take", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture first;
@@ -303,7 +303,7 @@ TEST_CASE("RemoteServer reports a port it cannot take", "[remote][R1]")
     REQUIRE_FALSE(second.last_error().isEmpty());
 }
 
-TEST_CASE("RemoteServer: a client gets hello then a full snapshot", "[remote][R2]")
+TEST_CASE("RemoteServer: a client gets hello then a full snapshot", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -326,7 +326,7 @@ TEST_CASE("RemoteServer: a client gets hello then a full snapshot", "[remote][R2
     REQUIRE(wait_until([&fx] { return fx.server.client_count() == 1; }));
 }
 
-TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[remote][R2]")
+TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -364,7 +364,7 @@ TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[rem
 // A page whose own name was pointed at this computer (DNS rebinding) sends
 // its own name as the Host, and matches its Origin to it: refused, while the
 // addresses and names that can only be this computer's are served.
-TEST_CASE("RemoteServer: a request sent by another site's name is refused", "[remote][R2]")
+TEST_CASE("RemoteServer: a request sent by another site's name is refused", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -387,7 +387,7 @@ TEST_CASE("RemoteServer: a request sent by another site's name is refused", "[re
     CHECK(status_for("seventhslide.local:" + port) == 200);
 }
 
-TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "[remote][R3]")
+TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -422,7 +422,7 @@ TEST_CASE("RemoteServer: a command reaches the bridge and a patch comes back", "
     }));
 }
 
-TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's patch", "[remote][R3]")
+TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's patch", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -461,7 +461,7 @@ TEST_CASE("RemoteServer: one client's snapshot does not swallow another client's
 
 // Every device keeps its own stack tab. Before, the bridge held one tab
 // for every connected device, so one phone picking a tab moved the other's.
-TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote][R3]")
+TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -512,7 +512,7 @@ TEST_CASE("RemoteServer: each client keeps its own stack tab", "[remote][R3]")
     CHECK(again.tab() == "lobby");
 }
 
-TEST_CASE("RemoteServer: an unknown command is refused without reaching the bridge", "[remote][R3]")
+TEST_CASE("RemoteServer: an unknown command is refused without reaching the bridge", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -537,7 +537,7 @@ TEST_CASE("RemoteServer: an unknown command is refused without reaching the brid
     REQUIRE(fx.bridge.invoked.empty());
 }
 
-TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote][R4]")
+TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -580,7 +580,7 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote][R4]")
     REQUIRE(received[1].at("type") == "snapshot");
 }
 
-TEST_CASE("RemoteServer: a socket closes when the token it opened with expires", "[remote][R4]")
+TEST_CASE("RemoteServer: a socket closes when the token it opened with expires", "[remote]")
 {
     // The API refuses an expired token; an open socket must not outlive it,
     // or a device would keep the live state with no PIN for as long as it
@@ -615,7 +615,7 @@ TEST_CASE("RemoteServer: a socket closes when the token it opened with expires",
 }
 
 TEST_CASE("RemoteServer: a signed-in socket stays open past its token once the PIN is removed",
-          "[remote][R4]")
+          "[remote]")
 {
     // With no PIN everyone may connect, so a socket admitted under the old
     // PIN must not be dropped when that PIN's token would have expired.
@@ -669,7 +669,7 @@ void open_signed_in(Fixture& fx, QWebSocket& client, const QString& pin, std::st
 } // namespace
 
 TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devices connected",
-          "[remote][R4]")
+          "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -691,7 +691,7 @@ TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devic
     CHECK(status == 200);
 }
 
-TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote][R4]")
+TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -735,7 +735,7 @@ QHash<QByteArray, QByteArray> headers_of(const QString& url, int* status = nullp
 
 } // namespace
 
-TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote][R2]")
+TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -780,7 +780,7 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote][
 }
 
 TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and costs no wait",
-          "[remote][R4]")
+          "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -808,7 +808,7 @@ TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and c
     reply->deleteLater();
 }
 
-TEST_CASE("RemoteServer: with no PIN the library is readable", "[remote][R8]")
+TEST_CASE("RemoteServer: with no PIN the library is readable", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -822,7 +822,7 @@ TEST_CASE("RemoteServer: with no PIN the library is readable", "[remote][R8]")
     REQUIRE(parsed.at("rows")[0].at("kind") == "songs");
 }
 
-TEST_CASE("RemoteServer: a search reaches the bridge as it was typed", "[remote][R8]")
+TEST_CASE("RemoteServer: a search reaches the bridge as it was typed", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -843,7 +843,7 @@ TEST_CASE("RemoteServer: a search reaches the bridge as it was typed", "[remote]
     CHECK(query_of("%C3%89glise") == "\xC3\x89glise");
 }
 
-TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal", "[remote][R3]")
+TEST_CASE("RemoteServer: wrong-typed or non-object frames are refused, not fatal", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -911,7 +911,7 @@ TEST_CASE("RemoteServer: a message nested as deep as a message can be is refused
     CHECK(no_pin.bridge.invoked.size() == 1);
 }
 
-TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal", "[remote][R4]")
+TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     int status = 0;
@@ -935,7 +935,7 @@ TEST_CASE("RemoteServer: a malformed PIN body is refused before auth, not fatal"
 }
 
 TEST_CASE("RemoteServer: a wrong PIN makes its sender wait before the next, and says how long",
-          "[remote][R4]")
+          "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;
@@ -1499,7 +1499,7 @@ TEST_CASE("RemoteServer: past the sockets it takes, one more is closed as it ope
     CHECK(fx.server.client_count() == 3);
 }
 
-TEST_CASE("RemoteServer: a failing route answers 500 and keeps serving", "[remote][R8]")
+TEST_CASE("RemoteServer: a failing route answers 500 and keeps serving", "[remote]")
 {
     seventhslide::test::ensure_qt_application();
     Fixture fx;

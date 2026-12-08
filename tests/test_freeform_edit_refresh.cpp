@@ -127,7 +127,7 @@ SlideEditSession& open_deck(SessionFacade& facade)
 
 }  // namespace
 
-TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][freeform][S3]")
+TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][freeform]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -182,7 +182,7 @@ TEST_CASE("A geometry edit updates only the moved slide's thumbnail", "[app][fre
     }
 }
 
-TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform][S3]")
+TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -208,7 +208,7 @@ TEST_CASE("After geometry edits the lists match a full rebuild", "[app][freeform
     REQUIRE(seventhslide::test::slide_thumb_url(*edit.slides()->list(), 1) != moved);
 }
 
-TEST_CASE("Ending a gesture announces nothing more", "[app][freeform][S3]")
+TEST_CASE("Ending a gesture announces nothing more", "[app][freeform]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -230,7 +230,7 @@ TEST_CASE("Ending a gesture announces nothing more", "[app][freeform][S3]")
     REQUIRE(field_signals.data.isEmpty());
 }
 
-TEST_CASE("A stage drag says the document changed once", "[app][freeform][S3]")
+TEST_CASE("A stage drag says the document changed once", "[app][freeform]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
