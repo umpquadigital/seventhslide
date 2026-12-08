@@ -153,7 +153,7 @@ These are the options you are most likely to need:
 
 | Option                            | Default | Description                                            |
 | --------------------------------- | ------- | ------------------------------------------------------ |
-| `SEVENTHSLIDE_BUILD_APP`          | `ON`    | Build the Qt application                               |
+| `SEVENTHSLIDE_BUILD_APP`          | `ON`    | Build the Qt application. Off, only the test programs without app code in them are built (see [Tests](#tests)) |
 | `SEVENTHSLIDE_BUILD_TESTS`        | `ON`    | Build the Catch2 test programs                         |
 | `SEVENTHSLIDE_BUILD_TOOLS`        | `OFF`   | Build the developer CLIs in `src/tools`: `seventhslide_layout_dump`, `seventhslide_render_smoke` and `seventhslide_render_song` |
 | `SEVENTHSLIDE_WARNINGS_AS_ERRORS` | `OFF`   | Treat warnings as errors. The `-ci` presets turn this on |
