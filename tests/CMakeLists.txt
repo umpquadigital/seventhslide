@@ -473,6 +473,7 @@ seventhslide_add_tests(ui QML
         test_theme_gallery.cpp
         test_theme_gallery_view.cpp
         test_theme_map_editor.cpp
+        test_ui_design_imports.cpp
         test_ui_destinations.cpp
         test_ui_dock.cpp
         test_ui_far_drags.cpp
@@ -484,6 +485,7 @@ seventhslide_add_tests(ui QML
         test_ui_programs.cpp
         test_ui_selection.cpp
         test_ui_shows.cpp
+        test_ui_song_editor.cpp
         test_ui_stack_drop.cpp
         test_ui_unified_controls.cpp
         test_ui_view_reads.cpp

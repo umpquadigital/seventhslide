@@ -148,6 +148,9 @@ ALLOWED = {
     "test_throttle.cpp": (1250, 0, "a call that must not come, and a rate over a second"),
     "test_tool_jobs.cpp": (50, 0, "a report that must not be delivered"),
     "test_two_shows.cpp": (60, 0, "a closed show's mixer, which nothing must read"),
+    "test_ui_design_imports.cpp": (340, 0, "settles after clicks, keys and drags, its own and the "
+                                           "click and drag helpers' (ui_test_helpers.hpp), and a "
+                                           "window let draw"),
     "test_ui_destinations.cpp": (940, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
@@ -159,7 +162,7 @@ ALLOWED = {
     "test_ui_library_tools.cpp": (3440, 0, "settles after clicks, keys and drags, its own and the "
                                            "click and drag helpers' (ui_test_helpers.hpp), and a "
                                            "window let draw"),
-    "test_ui_loads.cpp": (4280, 0, "settles after clicks, keys and drags, its own and the click and "
+    "test_ui_loads.cpp": (2430, 0, "settles after clicks, keys and drags, its own and the click and "
                                    "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
     "test_ui_mixer.cpp": (390, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
@@ -174,6 +177,9 @@ ALLOWED = {
                                        "draw"),
     "test_ui_shows.cpp": (150, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
+    "test_ui_song_editor.cpp": (1510, 0, "settles after clicks, keys and drags, its own and the "
+                                         "click and drag helpers' (ui_test_helpers.hpp), and a "
+                                         "window let draw"),
     "test_ui_stack_drop.cpp": (650, 0, "settles after clicks, keys and drags, its own and the click "
                                        "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                        "draw"),

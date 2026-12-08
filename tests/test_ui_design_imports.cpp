@@ -1,0 +1,1190 @@
+// The slide editor on a Freeform item or a theme, and what is imported into
+// it and the library: slide backgrounds, pictures and videos chosen from
+// disk, imports under way, the stage and its keys and Arrange menus.
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "slide_edit_session.hpp"
+#include "freeform_library_controller.hpp"
+#include "library_models.hpp"
+#include "media_controller.hpp"
+#include "operator_ui.hpp"
+#include "output_settings_controller.hpp"
+#include "facade_all.hpp"
+#include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
+#include "theme_controller.hpp"
+#include "ui_test_helpers.hpp"
+
+#include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/db/media_repository.hpp>
+#include <seventhslide/db/song_repository.hpp>
+#include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/model/content.hpp>
+#include <seventhslide/model/transition.hpp>
+
+#include <functional>
+#include <optional>
+
+#include <QSignalSpy>
+#include <QVariant>
+#include <QColor>
+#include <QImage>
+#include <QPoint>
+#include <QSet>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QStringList>
+#include <QTest>
+#include <QUrl>
+
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+namespace CanvasAlignQml = seventhslide::app::CanvasAlignQml;
+namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
+namespace CanvasOrderQml = seventhslide::app::CanvasOrderQml;
+
+using seventhslide::app::SessionFacade;
+using seventhslide::test::centre_of;
+using seventhslide::test::drag;
+using seventhslide::test::OperatorUi;
+using seventhslide::test::qml_object;
+
+namespace {
+
+QString png_url(const std::filesystem::path& path)
+{
+    QImage img(16, 16, QImage::Format_RGB32);
+    img.fill(Qt::darkCyan);
+    const auto file = QString::fromStdString(path.string());
+    REQUIRE(img.save(file));
+    return QUrl::fromLocalFile(file).toString();
+}
+
+}  // namespace
+
+namespace {
+
+/// The slide editor's window and view-model, open on ``freeform``.
+struct SlideEditor {
+    QObject* window = nullptr;
+    QObject* state = nullptr;
+};
+
+SlideEditor open_slide_editor(OperatorUi& ui)
+{
+    SlideEditor out;
+    out.window = ui.find_component("SlideEditorWindow");
+    REQUIRE(out.window != nullptr);
+    out.state = qml_object(out.window, "SlideEditState");
+    REQUIRE(out.state != nullptr);
+    return out;
+}
+
+/// The RibbonHome row in the editor: the Arrange menus act through it.
+QObject* ribbon_home(QObject* window)
+{
+    for (QObject* o : window->findChildren<QObject*>()) {
+        if (QByteArray(o->metaObject()->className()).startsWith("RibbonHome_QMLTYPE_")) {
+            return o;
+        }
+    }
+    return nullptr;
+}
+
+/// Whether ``url`` names a file of Freeform item ``id``'s own that is on the
+/// disk (freeform/own_media.hpp): an item's pictures are never the library's.
+[[nodiscard]] bool is_own_file_of(SessionFacade& facade, qint64 id, const QString& url)
+{
+    const auto own = seventhslide::freeform::own_media_of(url.toStdString());
+    const auto item = facade.freeform_repo()->get_item(id);
+    return own && item && own->owner == item->uid
+           && std::filesystem::exists(
+               seventhslide::freeform::own_media_path(facade.open_library().media_root(), *own));
+}
+
+}  // namespace
+
+// The image is copied in the background, and the editor applies it when the
+// copy reports back.
+TEST_CASE("A slide background image is applied once its import finishes", "[ui][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importSlideBackground",
+                                      Q_ARG(QVariant, png_url(dir.path / "bg.png")),
+                                      Q_ARG(QVariant, false)));
+    REQUIRE(facade.media()->importing());
+
+    const auto bg_image = [&] {
+        return facade.slideEdit()->slides()->background().value(QStringLiteral("image")).toString();
+    };
+    REQUIRE(QTest::qWaitFor([&] { return !bg_image().isEmpty(); }, 10000));
+    // The item's own picture; the library has nothing new.
+    CHECK(is_own_file_of(facade, freeform, bg_image()));
+    CHECK(facade.media()->images()->rowCount() == 0);
+}
+
+TEST_CASE("The slide editor's output picker lists the item's outputs that are on", "[ui][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path));
+    REQUIRE(facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage")).contains(QStringLiteral("name")));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    auto* picker = editor.window->findChild<QObject*>(QStringLiteral("slideEditorOutput"));
+    REQUIRE(picker != nullptr);
+    // In the outputs' own order, whichever is picked: the menu does not
+    // reorder under the pointer.
+    const auto listed = [&] {
+        QStringList names;
+        for (const auto& option : picker->property("options").toList()) {
+            names << option.toMap().value(QStringLiteral("value")).toString();
+        }
+        return names;
+    };
+    const QStringList both{QStringLiteral("Main"), QStringLiteral("Stage")};
+    REQUIRE(listed() == both);
+    REQUIRE(picker->property("value").toString() == QStringLiteral("Main"));
+    facade.slideEdit()->setOutput(QStringLiteral("Stage"));
+    QTest::qWait(0);
+    CHECK(picker->property("value").toString() == QStringLiteral("Stage"));
+    CHECK(listed() == both);
+    facade.slideEdit()->setOutput(QStringLiteral("Main"));
+    QTest::qWait(0);
+
+    REQUIRE(facade.library_show().outputSettings()->setOutputOn(QStringLiteral("Stage"), false).isEmpty());
+}
+
+TEST_CASE("Reopening the slide editor lays out its slide list without a binding loop", "[ui][scrollbar]")
+{
+    // Closing the editor collapses the slide list to nothing; reopening grows
+    // it back. Its scrollbar used to reserve the gutter from inside its own
+    // "overflowing" change, which resized the 16:9 rows, which changed the
+    // content height "overflowing" reads: a binding loop.
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    OperatorUi ui(facade);
+    REQUIRE(ui.window() != nullptr);
+    // Close and reopen before the window has laid out once: the list grows
+    // from nothing with the editor's rows already in it.
+    facade.slideEdit()->cancel();
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    QTest::qWait(50);
+    CHECK(ui.warnings().find("Binding loop") == std::string::npos);
+}
+
+// Closing the editor drops the pending background, so a copy that finishes
+// later never lands on whatever is open by then.
+TEST_CASE("A slide background import that outlives its editor is not applied", "[ui][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importSlideBackground",
+                                      Q_ARG(QVariant, png_url(dir.path / "bg.png")),
+                                      Q_ARG(QVariant, false)));
+    facade.slideEdit()->cancel();
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    REQUIRE(QTest::qWaitFor([&] { return !facade.media()->importing(); }, 10000));
+    QTest::qWait(20);
+    // It is no one's background, and never the library's.
+    CHECK(facade.media()->images()->rowCount() == 0);
+    REQUIRE(facade.slideEdit()->slides()->background().value(QStringLiteral("image")).toString().isEmpty());
+}
+
+// A background theme is copied into the slide: its colour
+// and fade at once, a picture it owns once the item has its own copy.
+// The slide keeps them when the theme goes; nothing of the theme's shows on
+// the stage but what the slide now has.
+TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freeform][bg]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    auto* slides = facade.slideEdit()->slides();
+    const auto bg = [slides](const char* key) {
+        return slides->background().value(QString::fromLatin1(key)).toString();
+    };
+
+    auto* themes = facade.library_show().themes();
+    const auto dusk = themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dusk"),
+                                     {{QStringLiteral("background_type"), QStringLiteral("color")},
+                                      {QStringLiteral("background_color"), QStringLiteral("#123456")},
+                                      {QStringLiteral("bg_enable_fade"), true},
+                                      {QStringLiteral("bg_fade_duration"), 700}});
+    const auto dusk_id = dusk.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(dusk_id.isEmpty());
+    REQUIRE(slides->copyBackgroundTheme(dusk_id).isEmpty());
+    CHECK(bg("kind") == QStringLiteral("color"));
+    CHECK(bg("color") == QStringLiteral("#123456"));
+    CHECK(bg("transition_type") == QStringLiteral("fade"));
+    CHECK(slides->background().value(QStringLiteral("transition_ms")).toInt() == 700);
+
+    // A picture the theme owns: the slide gets the item's own copy.
+    QImage picture(32, 18, QImage::Format_RGB32);
+    picture.fill(QColor(QStringLiteral("#336699")));
+    const auto png = dir.path / "dawn.png";
+    REQUIRE(picture.save(QString::fromStdString(png.string())));
+    const auto dawn = themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Dawn"),
+                                     {{QStringLiteral("background_type"), QStringLiteral("image")}});
+    const auto dawn_id = dawn.value(QStringLiteral("id")).toString();
+    QSignalSpy uploaded(themes, &seventhslide::app::ThemeController::assetUploadFinished);
+    themes->upload_asset(QStringLiteral("Main"), dawn_id, QStringLiteral("bg"),
+                        QString::fromStdString(png.string()));
+    REQUIRE(uploaded.wait(10000));
+    REQUIRE(uploaded.front().at(1).toString().isEmpty());
+
+    REQUIRE(slides->copyBackgroundTheme(dawn_id).isEmpty());
+    REQUIRE(QTest::qWaitFor([&] { return bg("kind") == QStringLiteral("image") && !bg("image").isEmpty(); },
+                            10000));
+    const auto copied = bg("image");
+    CHECK(is_own_file_of(facade, freeform, copied));
+    CHECK(facade.media()->images()->rowCount() == 0);
+    // A cut: the theme had no fade.
+    CHECK(bg("transition_type") == QStringLiteral("cut"));
+
+    // The theme goes; the slide keeps its picture, which is the item's.
+    REQUIRE(themes->remove(QStringLiteral("Main"), QStringLiteral("bg"), dawn_id).isEmpty());
+    CHECK(bg("image") == copied);
+    CHECK(is_own_file_of(facade, freeform, copied));
+
+    // Nothing of a theme's shows on the stage.
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    auto* stage = editor.window->findChild<QQuickItem*>(QStringLiteral("slideStage"));
+    REQUIRE(stage != nullptr);
+    for (QQuickItem* item : stage->findChildren<QQuickItem*>()) {
+        const QString src = item->property("source").toUrl().toString();
+        CHECK_FALSE((src.startsWith(QStringLiteral("image://themepreview/theme/")) && item->isVisible()));
+    }
+}
+
+// Choosing "Color" for the slide background makes it a colour and offers the
+// colour picker for it.
+TEST_CASE("A colour slide background opens its colour picker", "[ui][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Bg"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    const auto open_pickers = [window = editor.window] {
+        int n = 0;
+        const QString prefix = QStringLiteral("ColorPicker_QMLTYPE_");
+        for (QObject* o : window->findChildren<QObject*>()) {
+            if (o->property("hue").isValid() && o->property("open").toBool()
+                && o->parent() != nullptr
+                && QString::fromLatin1(o->parent()->metaObject()->className()).startsWith(prefix)) {
+                ++n;
+            }
+        }
+        return n;
+    };
+    REQUIRE(open_pickers() == 0);
+    // Picked on the Design tab, whose swatch the picker opens under.
+    REQUIRE(editor.state->setProperty("ribbonTab", QStringLiteral("design")));
+    QTest::qWait(0);
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "applySlideBgKind",
+                                      Q_ARG(QVariant, QStringLiteral("color"))));
+    QTest::qWait(20);
+    CHECK(facade.slideEdit()->slides()->background().value(QStringLiteral("kind")).toString()
+          == QStringLiteral("color"));
+    CHECK(open_pickers() == 1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("The library panel imports media in the background", "[ui][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto src = dir.path / "clip.mp4";
+    {
+        std::ofstream out(src, std::ios::binary);
+        out << "mp4";
+    }
+
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    // The Videos tab, as its Import button would.
+    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 3)));
+    QObject* videos = panel->property("activeTab").value<QObject*>();
+    REQUIRE(videos != nullptr);
+    REQUIRE(videos->property("isVideo").toBool());
+    REQUIRE(QMetaObject::invokeMethod(
+        videos, "importFiles",
+        Q_ARG(QVariant, QStringList{QUrl::fromLocalFile(QString::fromStdString(src.string()))
+                                        .toString()}),
+        Q_ARG(QVariant, -1)));
+    REQUIRE(facade.media()->importing());
+    REQUIRE(facade.media()->browser(seventhslide::db::MediaKind::Video)->rowCount() == 0);
+
+    REQUIRE(QTest::qWaitFor([&] { return !facade.media()->importing(); }, 10000));
+    QTest::qWait(20);
+    REQUIRE(facade.media()->browser(seventhslide::db::MediaKind::Video)->rowCount() == 1);
+    INFO(ui.warnings());
+    REQUIRE(ui.warnings().empty());
+}
+
+namespace {
+
+/// Open the output editor on Main's ``kind`` themes and design its first
+/// theme: the slide editor opens over it.
+SlideEditor open_theme_design(SessionFacade& facade, OperatorUi& ui, const char* kind)
+{
+    const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QString::fromLatin1(kind));
+    REQUIRE_FALSE(themes.isEmpty());
+    const auto theme_id = themes.front().toMap().value(QStringLiteral("id")).toString();
+    QObject* dialog = ui.find_component("OutputEditDialog");
+    REQUIRE(dialog != nullptr);
+    QObject* state = qml_object(dialog, "OutputEditState");
+    REQUIRE(state != nullptr);
+    ui.open_output(QStringLiteral("Main"), QString::fromLatin1(kind));
+    REQUIRE(QMetaObject::invokeMethod(state, "enterDesign", Q_ARG(QVariant, theme_id)));
+    REQUIRE(facade.slideEdit()->active());
+    // What is open: a text theme of whichever kind, or a background.
+    REQUIRE(facade.slideEdit()->property("mode").toString()
+            == (QString::fromLatin1(kind) == QStringLiteral("bg") ? QStringLiteral("bg")
+                                                                   : QStringLiteral("text")));
+    return open_slide_editor(ui);
+}
+
+}  // namespace
+
+// A media theme's Live context, its Video Area selected: what a live source
+// shows once its signal is lost, kept with the theme when it is saved. Not
+// offered with nothing selected, nor for a video's Video Area.
+TEST_CASE("A media theme's Live design chooses what a lost live source shows",
+          "[ui][design][live]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "media");
+    const auto theme_id = facade.library_show().themes()
+                              ->list(QStringLiteral("Main"), QStringLiteral("media"))
+                              .front()
+                              .toMap()
+                              .value(QStringLiteral("id"))
+                              .toString();
+    const auto field = [&] {
+        return editor.window->findChild<QQuickItem*>(QStringLiteral("sideLiveSignalLoss"));
+    };
+    const auto setting = [&] {
+        return facade.slideEdit()->theme()->settings().value(QStringLiteral("live_signal_loss"));
+    };
+
+    // Not on a video's design, whose area is the same kind of box.
+    REQUIRE(field() != nullptr);
+    facade.slideEdit()->setContext(QStringLiteral("video"));
+    facade.slideEdit()->objects()->selectObject(QStringLiteral("te_video_area"));
+    QTest::qWait(20);
+    REQUIRE(editor.state->property("selBinding").toString() == QStringLiteral("video_area"));
+    CHECK_FALSE(field()->isVisible());
+
+    // On the live source's, its area selected: held, as a theme is made;
+    // picked, the draft has it; saved, the theme keeps it.
+    facade.slideEdit()->setContext(QStringLiteral("live"));
+    facade.slideEdit()->objects()->clearSelection();
+    QTest::qWait(20);
+    CHECK_FALSE(field()->isVisible());
+    facade.slideEdit()->objects()->selectObject(QStringLiteral("te_live_area"));
+    QTest::qWait(20);
+    CHECK(field()->isVisible());
+    CHECK(field()->property("value").toString() == QStringLiteral("hold"));
+    CHECK(setting().toString() == QStringLiteral("hold"));
+    REQUIRE(QMetaObject::invokeMethod(field(), "picked", Q_ARG(QVariant, QStringLiteral("clear"))));
+    QTest::qWait(20);
+    CHECK(setting().toString() == QStringLiteral("clear"));
+    CHECK(field()->property("value").toString() == QStringLiteral("clear"));
+    // It undoes and redoes as the design's other edits do.
+    REQUIRE(facade.slideEdit()->undo().isEmpty());
+    CHECK(setting().toString() == QStringLiteral("hold"));
+    CHECK(field()->property("value").toString() == QStringLiteral("hold"));
+    REQUIRE(facade.slideEdit()->redo().isEmpty());
+    CHECK(setting().toString() == QStringLiteral("clear"));
+    REQUIRE(facade.slideEdit()->save().isEmpty());
+    CHECK(facade.library_show().themes()
+              ->theme_map(QStringLiteral("Main"), QStringLiteral("media"), theme_id)
+              .value(QStringLiteral("style"))
+              .toMap()
+              .value(QStringLiteral("live_signal_loss"))
+              .toString()
+          == QStringLiteral("clear"));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The stage is the draft raster under chrome: the raster paints the design,
+// each element at its own place in the stack, and no box on the stage draws a
+// design's words or stand-ins over it, which would put them over everything.
+TEST_CASE("A theme's stage draws only chrome over its draft", "[ui][design][paint_order]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+
+    // No box on the stage draws words or a stand-in: what is open has none
+    // in QML, in every context it is designed in.
+    const auto check_chrome_only = [&](const char* kind, std::initializer_list<const char*> contexts) {
+        const auto editor = open_theme_design(facade, ui, kind);
+        // The editor is a window of its own, or an item in the operator's.
+        QList<QQuickItem*> roots;
+        if (auto* window = qobject_cast<QQuickWindow*>(editor.window)) {
+            roots << window->contentItem();
+        } else if (auto* item = qobject_cast<QQuickItem*>(editor.window)) {
+            roots << item;
+        } else {
+            roots = editor.window->findChildren<QQuickItem*>(Qt::FindDirectChildrenOnly);
+        }
+        REQUIRE_FALSE(roots.isEmpty());
+        for (const char* context : contexts) {
+            INFO(context);
+            facade.slideEdit()->setContext(QString::fromLatin1(context));
+            REQUIRE(facade.slideEdit()->property("context").toString()
+                    == QString::fromLatin1(context));
+            QTest::qWait(0);
+            int boxes = 0;
+            QList<QQuickItem*> todo = roots;
+            while (!todo.isEmpty()) {
+                QQuickItem* item = todo.takeLast();
+                todo.append(item->childItems());
+                if (!QByteArray(item->metaObject()->className()).startsWith("StageBox_QMLTYPE_")) {
+                    continue;
+                }
+                ++boxes;
+                CHECK_FALSE(item->property("showContent").toBool());
+                CHECK(item->property("contentHtml").toString().isEmpty());
+            }
+            CHECK(boxes > 0);
+        }
+    };
+    SECTION("the lyrics") { check_chrome_only("song", {"song"}); }
+    SECTION("the passage") { check_chrome_only("bible", {"bible"}); }
+    SECTION("the media areas") { check_chrome_only("media", {"image", "video", "web", "live"}); }
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The theme designer's "Choose image" for an Image element.
+TEST_CASE("The theme designer's image picker sets the element's image", "[ui][design]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "song");
+    auto* objects = facade.slideEdit()->objects();
+    REQUIRE(objects->insert(QStringLiteral("image"), {{QStringLiteral("binding"), QStringLiteral("static")}})
+                .isEmpty());
+
+    // Until it has a file, the new image stands in on the stage as a "Pick an
+    // image" box, painted in the draft at its own place, tinted when selected.
+    const QString picked_id = objects->selection().value(QStringLiteral("id")).toString();
+    const auto stand_in_text = [&] {
+        for (const auto& so : facade.library_show().themes()->draft_frame().objects) {
+            if (QString::fromStdString(so.id) == picked_id && so.text && !so.text->lines.empty()) {
+                return QString::fromStdString(seventhslide::model::plain_text(so.text->lines[0]));
+            }
+        }
+        return QString();
+    };
+    CHECK(stand_in_text() == QStringLiteral("Pick an image"));
+    QVariant tint;
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "stageStandInTint", Q_RETURN_ARG(QVariant, tint),
+                                      Q_ARG(QVariant, QVariant(objects->selection()))));
+    CHECK(tint.value<QColor>() == QColor(QStringLiteral("#2200c8c8")));
+
+    // The file, once in the library, goes onto the element it was chosen for.
+    const QVariantMap pending{{QStringLiteral("use"), QStringLiteral("element")},
+                              {QStringLiteral("objectId"), objects->selection().value(QStringLiteral("id"))}};
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "useImportedMedia", Q_ARG(QVariant, pending),
+                                      Q_ARG(QVariant, QStringLiteral("logo.png"))));
+
+    CHECK(objects->selection().value(QStringLiteral("filename")).toString() == QStringLiteral("logo.png"));
+    CHECK(facade.slideEdit()->property("dirty").toBool());
+    QVariant none;
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "stageStandInTint", Q_RETURN_ARG(QVariant, none),
+                                      Q_ARG(QVariant, QVariant(objects->selection()))));
+    CHECK(none.value<QColor>().alpha() == 0);
+    CHECK(stand_in_text().isEmpty());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+namespace {
+
+/// The library's first picture, as objects name it.
+QString first_library_image(SessionFacade& facade)
+{
+    auto* images = facade.media()->images();
+    return images->rowCount() > 0
+               ? images->data(images->index(0), seventhslide::app::ImageListModel::FilenameRole).toString()
+               : QString();
+}
+
+}  // namespace
+
+// The Insert ribbon's Picture and Video choose a file from disk, as the
+// slide background's Picture does, not from the library.
+TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Pic"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    QObject* chooser = editor.window->findChild<QObject*>(QStringLiteral("mediaFileDialog"));
+    REQUIRE(chooser != nullptr);
+    const auto count = [&] { return facade.slideEdit()->objects()->property("canvasObjects").toList().size(); };
+    const auto before = count();
+    QSignalSpy asked(editor.state, SIGNAL(mediaFileAsked(QString)));
+    for (const char* kind : {"video", "image"}) {
+        REQUIRE(QMetaObject::invokeMethod(editor.state, "insert", Q_ARG(QVariant, QString::fromLatin1(kind)),
+                                          Q_ARG(QVariant, QVariant())));
+        REQUIRE(QMetaObject::invokeMethod(chooser, "close"));
+    }
+    REQUIRE(asked.size() == 2);
+    CHECK(asked.at(0).at(0).toString() == QStringLiteral("video"));
+    CHECK(asked.at(1).at(0).toString() == QStringLiteral("object"));
+    // Nothing is placed until a file is chosen.
+    CHECK(count() == before);
+
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile",
+                                      Q_ARG(QVariant, png_url(dir.path / "pic.png")),
+                                      Q_ARG(QVariant, QStringLiteral("object"))));
+    const auto sel = [&] { return facade.slideEdit()->objects()->selection(); };
+    REQUIRE(QTest::qWaitFor([&] { return sel().value(QStringLiteral("type")).toString() == QStringLiteral("image"); },
+                            10000));
+    // The item's own picture; the library has nothing new.
+    CHECK(is_own_file_of(facade, freeform, sel().value(QStringLiteral("filename")).toString()));
+    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(count() == before + 1);
+}
+
+// A text theme's Picture asks for a file first, so a chooser cancelled
+// leaves no empty element; the element is placed once the file is in the
+// library. A Change… with nothing selected is refused before any copy.
+TEST_CASE("A theme's inserted picture takes a file chosen from disk", "[ui][import][design]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "song");
+    QObject* chooser = editor.window->findChild<QObject*>(QStringLiteral("mediaFileDialog"));
+    REQUIRE(chooser != nullptr);
+    auto* objects = facade.slideEdit()->objects();
+    const auto count = [&] { return editor.state->property("canvasObjects").toList().size(); };
+    const auto before = count();
+    QSignalSpy asked(editor.state, SIGNAL(mediaFileAsked(QString)));
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "insert", Q_ARG(QVariant, QStringLiteral("image")),
+                                      Q_ARG(QVariant, QVariant())));
+    REQUIRE(QMetaObject::invokeMethod(chooser, "close"));
+    REQUIRE(asked.size() == 1);
+    CHECK(asked.at(0).at(0).toString() == QStringLiteral("object"));
+    CHECK(count() == before);
+
+    objects->clearSelection();
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile",
+                                      Q_ARG(QVariant, png_url(dir.path / "stray.png")),
+                                      Q_ARG(QVariant, QStringLiteral("element"))));
+    CHECK_FALSE(facade.media()->importing());
+    CHECK_FALSE(editor.state->property("statusMessage").toString().isEmpty());
+
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile",
+                                      Q_ARG(QVariant, png_url(dir.path / "logo.png")),
+                                      Q_ARG(QVariant, QStringLiteral("object"))));
+    REQUIRE(QTest::qWaitFor([&] { return count() == before + 1; }, 10000));
+    REQUIRE(facade.media()->images()->rowCount() == 1);
+    CHECK(objects->selection().value(QStringLiteral("type")).toString() == QStringLiteral("image"));
+    CHECK(objects->selection().value(QStringLiteral("filename")).toString() == first_library_image(facade));
+}
+
+// Imports under way at once each land: a slide background and a picture
+// chosen while it copies.
+TEST_CASE("Two imports under way at once both land", "[ui][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Both"));
+    REQUIRE(freeform > 0);
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    const auto bg = png_url(dir.path / "bg.png");
+    const auto pic = png_url(dir.path / "pic.png");
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importSlideBackground", Q_ARG(QVariant, bg),
+                                      Q_ARG(QVariant, false)));
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile", Q_ARG(QVariant, pic),
+                                      Q_ARG(QVariant, QStringLiteral("object"))));
+    const auto bg_image = [&] {
+        return facade.slideEdit()->slides()->background().value(QStringLiteral("image")).toString();
+    };
+    const auto sel = [&] { return facade.slideEdit()->objects()->selection(); };
+    REQUIRE(QTest::qWaitFor([&] {
+        return !bg_image().isEmpty() && sel().value(QStringLiteral("type")).toString() == QStringLiteral("image");
+    }, 10000));
+    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(is_own_file_of(facade, freeform, bg_image()));
+    CHECK(is_own_file_of(facade, freeform, sel().value(QStringLiteral("filename")).toString()));
+    CHECK(bg_image() != sel().value(QStringLiteral("filename")).toString());
+}
+
+// A refused edit says why in the window's footer.
+TEST_CASE("The slide editor shows why an edit was refused", "[ui][design]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "song");
+    auto* objects = facade.slideEdit()->objects();
+    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
+    REQUIRE(objects->setLocked(true).isEmpty());
+    QObject* home = ribbon_home(editor.window);
+    REQUIRE(home != nullptr);
+
+    REQUIRE(QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QStringLiteral("align")),
+                                      Q_ARG(QVariant, int(CanvasAlignQml::Left))));
+    CHECK(editor.state->property("errorText").toString() == QStringLiteral("selection is locked"));
+
+    // The next edit that goes through clears it.
+    REQUIRE(QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QStringLiteral("lock")),
+                                      Q_ARG(QVariant, false)));
+    CHECK(editor.state->property("errorText").toString().isEmpty());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The window follows the session by signal: the selection it shows is the
+// session's, and the draft raster repaints after any edit of the elements.
+TEST_CASE("The slide editor follows the session's selection and edits", "[ui][design]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "song");
+    auto* objects = facade.slideEdit()->objects();
+    REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
+    const auto id = objects->selection().value(QStringLiteral("id")).toString();
+    const auto shown = [&] { return editor.state->property("sel").toMap().value(QStringLiteral("id")).toString(); };
+    CHECK(shown() == id);
+
+    objects->clearSelection();
+    CHECK(shown().isEmpty());
+    CHECK_FALSE(editor.state->property("hasSel").toBool());
+    objects->selectObject(id);
+    CHECK(shown() == id);
+
+    const int before = facade.library_show().themes()->draftRevision();
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "setProp", Q_ARG(QVariant, QStringLiteral("opacity")),
+                                      Q_ARG(QVariant, 0.5)));
+    CHECK(facade.library_show().themes()->draftRevision() > before);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The window's controls act on the selection as a whole: an edit keeps a
+// selection of several, and Delete removes all of it.
+TEST_CASE("The slide editor's buttons act on the whole selection", "[ui][design]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "song");
+    auto* objects = facade.slideEdit()->objects();
+    const auto before = objects->canvasObjects().size();
+    REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
+    const auto first = objects->selection().value(QStringLiteral("id")).toString();
+    REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
+    objects->selectObject(first, true);
+    REQUIRE(objects->selectedIds().size() == 2);
+
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "setProp", Q_ARG(QVariant, QStringLiteral("opacity")),
+                                      Q_ARG(QVariant, 0.5)));
+    CHECK(objects->selectedIds().size() == 2);
+
+    REQUIRE(QMetaObject::invokeMethod(editor.state, "deleteSelected"));
+    CHECK(objects->canvasObjects().size() == before);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The editor takes the canvas shortcuts (CanvasEditorKeys.qml) on a theme
+// and a Freeform item alike, driven here by real key presses.
+TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][keys]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+
+    SECTION("a theme: clipboard, stacking, nudge and delete")
+    {
+        OperatorUi ui(facade);
+        const auto editor = open_theme_design(facade, ui, "song");
+        auto* objects = facade.slideEdit()->objects();
+        const auto before = objects->canvasObjects().size();
+        REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
+        const auto shape = objects->selection().value(QStringLiteral("id")).toString();
+        REQUIRE(QMetaObject::invokeMethod(editor.window, "forceActiveFocus"));
+
+        QTest::keyClick(ui.window(), Qt::Key_C, Qt::ControlModifier);
+        QTest::keyClick(ui.window(), Qt::Key_V, Qt::ControlModifier);
+        REQUIRE(objects->canvasObjects().size() == before + 2);
+        const auto copy = objects->selection().value(QStringLiteral("id")).toString();
+        CHECK(copy != shape);
+
+        // The copy is on top; Ctrl+Shift+[ sends it to the back.
+        QTest::keyClick(ui.window(), Qt::Key_BracketLeft,
+                        Qt::ControlModifier | Qt::ShiftModifier);
+        CHECK(objects->canvasObjects().front().toMap().value(QStringLiteral("id")).toString() == copy);
+
+        const double x = objects->canvasObjects().front().toMap().value(QStringLiteral("x")).toDouble();
+        QTest::keyClick(ui.window(), Qt::Key_Right, Qt::ShiftModifier);
+        CHECK(objects->canvasObjects().front().toMap().value(QStringLiteral("x")).toDouble() == x + 10);
+
+        QTest::keyClick(ui.window(), Qt::Key_Backspace);
+        CHECK(objects->canvasObjects().size() == before + 1);
+        CHECK(objects->selectedIds().isEmpty());
+        INFO(ui.warnings());
+        CHECK(ui.warnings().empty());
+    }
+    SECTION("a Freeform item: copy, paste, delete and undo")
+    {
+        const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Keys"));
+        REQUIRE(freeform > 0);
+        REQUIRE(facade.slideEdit()->openFreeform(freeform));
+        auto* objects = facade.slideEdit()->objects();
+        OperatorUi ui(facade);
+        const auto editor = open_slide_editor(ui);
+        REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(editor.window, "forceActiveFocus"));
+
+        QTest::keyClick(ui.window(), Qt::Key_C, Qt::ControlModifier);
+        CHECK(editor.state->property("statusMessage").toString() == QStringLiteral("Copied to clipboard"));
+        QTest::keyClick(ui.window(), Qt::Key_V, Qt::ControlModifier);
+        CHECK(objects->canvasObjects().size() == 2);
+
+        QTest::keyClick(ui.window(), Qt::Key_Backspace);
+        CHECK(objects->canvasObjects().size() == 1);
+        QTest::keyClick(ui.window(), Qt::Key_Z, Qt::ControlModifier);
+        CHECK(objects->canvasObjects().size() == 2);
+        INFO(ui.warnings());
+        CHECK(ui.warnings().empty());
+    }
+}
+
+// The Arrange menus hold CanvasAlign / CanvasFlip / CanvasOrder values;
+// RibbonHome hands them to the editor as the numbers it takes.
+TEST_CASE("The Arrange menus reach the editor as enum values", "[ui][design][arrange]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Arrange"));
+    REQUIRE(freeform > 0);
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(freeform));
+    OperatorUi ui(facade);
+    const auto editor = open_slide_editor(ui);
+    QObject* home = ribbon_home(editor.window);
+    REQUIRE(home != nullptr);
+    auto* objects = edit->objects();
+    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
+
+    const auto arrange = [&](const char* action, const QVariant& value) {
+        return QMetaObject::invokeMethod(home, "arrange", Q_ARG(QVariant, QString::fromLatin1(action)),
+                                         Q_ARG(QVariant, value));
+    };
+    const auto object = [&] { return objects->canvasObjects().front().toMap(); };
+
+    REQUIRE(arrange("align", int(CanvasAlignQml::Right)));
+    CHECK(object().value(QStringLiteral("x")).toDouble() + object().value(QStringLiteral("width")).toDouble()
+          == Catch::Approx(edit->canvasWidth()));
+    REQUIRE(arrange("flip", int(CanvasFlipQml::Horizontal)));
+    CHECK(object().value(QStringLiteral("flip_h")).toBool());
+    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
+    const auto top = objects->selectedIds().front();
+    REQUIRE(arrange("order", int(CanvasOrderQml::Back)));
+    CHECK(object().value(QStringLiteral("id")).toString() == top);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A background theme's picture: the copy runs in the background and the
+// draft picks the new file up when it lands.
+TEST_CASE("The theme designer takes a background upload into the draft", "[ui][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    const auto editor = open_theme_design(facade, ui, "bg");
+    auto* theme = facade.slideEdit()->theme();
+    const auto draft_image = [&] {
+        return theme->settings().value(QStringLiteral("background_image")).toString();
+    };
+    const auto before = draft_image();
+
+    theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
+    REQUIRE(facade.library_show().themes()->copyingAsset());
+    REQUIRE(draft_image() == before);
+
+    REQUIRE(QTest::qWaitFor([&] { return draft_image() != before; }, 10000));
+    CHECK_FALSE(draft_image().isEmpty());
+    CHECK(facade.slideEdit()->property("dirty").toBool());
+    CHECK(editor.state->property("errorText").toString().isEmpty());
+    INFO(ui.warnings());
+    REQUIRE(ui.warnings().empty());
+
+    // Only the draft has it: the saved theme is as it was until saved, and a
+    // draft let go takes its copy with it.
+    const auto theme_id = theme->themeId();
+    const auto saved_image = [&] {
+        return facade.library_show().themes()->theme_map(QStringLiteral("Main"), QStringLiteral("bg"), theme_id)
+            .value(QStringLiteral("style")).toMap().value(QStringLiteral("background_image")).toString();
+    };
+    CHECK(saved_image() == before);
+    const auto copy = facade.media_root()
+                      / draft_image().mid(QStringLiteral("/static/").size()).toStdString();
+    REQUIRE(std::filesystem::exists(copy));
+    facade.slideEdit()->cancel();
+    CHECK(saved_image() == before);
+    CHECK_FALSE(std::filesystem::exists(copy));
+
+    // Saved, it is the theme's.
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
+    theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
+    REQUIRE(QTest::qWaitFor([&] { return draft_image() != before; }, 10000));
+    const auto kept = draft_image();
+    REQUIRE(facade.slideEdit()->save().isEmpty());
+    CHECK(saved_image() == kept);
+    const auto kept_file = facade.media_root() / kept.mid(QStringLiteral("/static/").size()).toStdString();
+    CHECK(std::filesystem::exists(kept_file));
+
+    // A copy still coming when the editor closes is not left behind.
+    const auto files_here = [&] {
+        return std::distance(std::filesystem::directory_iterator(kept_file.parent_path()),
+                             std::filesystem::directory_iterator());
+    };
+    const auto files_before = files_here();
+    REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
+    QSignalSpy finished(facade.library_show().themes(), &seventhslide::app::ThemeController::assetUploadFinished);
+    theme->uploadAsset(QStringLiteral("bg"), png_url(dir.path / "bg.png"));
+    facade.slideEdit()->cancel();
+    REQUIRE(finished.wait(10000));
+    CHECK(saved_image() == kept);
+    CHECK(files_here() == files_before);
+}
+
+// Dragging a slide in the sorter moves it: dropped on the lower half of the
+// last slide, the first slide becomes the last.
+TEST_CASE("Dragging a slide in the Freeform sorter reorders the slides", "[ui][freeform][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Sorter"));
+    REQUIRE(freeform > 0);
+    auto* edit = facade.slideEdit()->slides();
+    REQUIRE(facade.slideEdit()->openFreeform(freeform));
+    REQUIRE(edit->insert().isEmpty());
+    REQUIRE(edit->insert().isEmpty());
+    const auto slide_ids = [edit] {
+        QStringList out;
+        for (int i = 0; i < 3; ++i) {
+            edit->select(i);
+            out.push_back(edit->currentId());
+        }
+        return out;
+    };
+    const QStringList before = slide_ids();
+    REQUIRE(before.size() == 3);
+    REQUIRE(QSet<QString>(before.begin(), before.end()).size() == 3);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SlideEditorWindow");
+    REQUIRE(dialog != nullptr);
+    QTest::qWait(50);
+    QObject* slides = edit->list();
+    REQUIRE(slides != nullptr);
+    QQuickItem* sorter = nullptr;
+    for (QQuickItem* item : dialog->findChildren<QQuickItem*>()) {
+        if (item->inherits("QQuickListView") && item->property("model").value<QObject*>() == slides) {
+            sorter = item;
+        }
+    }
+    REQUIRE(sorter != nullptr);
+    const auto row = [sorter](int i) {
+        QQuickItem* item = nullptr;
+        REQUIRE(QMetaObject::invokeMethod(sorter, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item),
+                                          Q_ARG(int, i)));
+        REQUIRE(item != nullptr);
+        return item;
+    };
+    QQuickItem* first = row(0);
+    QQuickItem* last = row(2);
+    const QPoint lower_last =
+        last->mapToScene(QPointF(last->width() / 2, last->height() * 0.8)).toPoint();
+    drag(ui.window(), centre_of(first), lower_last);
+
+    CHECK(slide_ids() == QStringList{before[1], before[2], before[0]});
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A flipped shape is mirrored in place on the Freeform stage: about its own
+// centre, not somewhere else on the slide.
+TEST_CASE("A flipped shape stays on its box on the Freeform stage", "[ui][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto freeform = facade.freeformLibrary()->createFreeform(QStringLiteral("Flip"));
+    REQUIRE(freeform > 0);
+    auto* edit = facade.slideEdit();
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SlideEditorWindow");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(edit->openFreeform(freeform));
+    REQUIRE(edit->objects()
+                ->insert(QStringLiteral("shape"), {{QStringLiteral("shapeKind"), QStringLiteral("triangle")}})
+                .isEmpty());
+    REQUIRE(edit->objects()->flip(CanvasFlipQml::Horizontal).isEmpty());
+    QTest::qWait(50);
+    // The stage's object: the one shape item sized to a box, not a menu icon.
+    QQuickItem* shape = nullptr;
+    for (QQuickItem* item : seventhslide::test::visible_items_of(
+             qobject_cast<QQuickItem*>(dialog), "seventhslide::app::FreeformShapeItem")) {
+        if (item->width() > 40) {
+            shape = item;
+        }
+    }
+    REQUIRE(shape != nullptr);
+    QQuickItem* box = shape->parentItem();
+    REQUIRE(box != nullptr);
+    const qreal a = shape->mapToScene(QPointF(0, 0)).x();
+    const qreal b = shape->mapToScene(QPointF(shape->width(), 0)).x();
+    const qreal left = box->mapToScene(QPointF(0, 0)).x();
+    const qreal right = box->mapToScene(QPointF(box->width(), 0)).x();
+    INFO("shape " << std::min(a, b) << ".." << std::max(a, b) << " box " << left << ".." << right);
+    // The paint surface overhangs the box by its border pad on each side.
+    CHECK(std::abs((a + b) / 2 - (left + right) / 2) < 1.0);
+    CHECK(a > b);  // mirrored
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// A linked box's room between lines is not in its text. The canvas draws such a
+// box as the output does, with that room.
+TEST_CASE("The canvas draws a linked box as the output does", "[ui][freeform]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    auto doc = seventhslide::freeform::make_document("Gaps", {facade.library_show().session().primary_output()->id});
+    doc.line_control = true;
+    doc.cues = {seventhslide::freeform::Cue{.id = "c1", .text = "Verse one"},
+                seventhslide::freeform::Cue{.id = "c2", .text = "Verse two"}};
+    auto& deck = doc.decks[0];
+    deck.line_to_slide = {0, 0};
+    deck.cue_flow = {{.id = "c2", .gap_above = 30}};
+    seventhslide::freeform::Object text;
+    text.id = "t1";
+    text.type = seventhslide::freeform::ObjectType::Text;
+    text.w = 1600;
+    text.h = 900;
+    text.cue_linked = true;
+    deck.slides[0].objects.push_back(text);
+    seventhslide::model::FreeformItem item;
+    item.name = "Gaps";
+    item.document = doc.to_json();
+    const auto id = facade.freeform_repo()->create_item(item);
+
+    OperatorUi ui(facade);
+    auto* panel = qobject_cast<QQuickItem*>(
+        qml_object(ui.find_component("SlideEditorWindow"), "SlideStage"));
+    REQUIRE(panel != nullptr);
+    REQUIRE(facade.slideEdit()->openFreeform(static_cast<qint64>(id)));
+    QTest::qWait(20);
+    // A repeater's items are the canvas's by item, not as child objects.
+    QVariantList gaps;
+    const std::function<void(QQuickItem*)> look = [&](QQuickItem* node) {
+        if (QString::fromLatin1(node->metaObject()->className()).contains(QStringLiteral("OverlayTextItem"))
+            && !node->property("markup").toString().isEmpty()) {
+            gaps = node->property("gapsAbove").toList();
+        }
+        for (QQuickItem* child : node->childItems()) {
+            look(child);
+        }
+    };
+    look(panel);
+    REQUIRE(gaps.size() == 2);
+    CHECK(gaps[1].toInt() == 30);
+}
+
+// A song saved as Freeform owns its background theme: each
+// slide has the theme's colour and fade, and a picture the theme owns as the
+// library's own copy, the item saved once that is in.
+TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][bg]")
+{
+    using seventhslide::freeform::SlideBackgroundKind;
+    using seventhslide::model::Transition;
+    using seventhslide::model::TransitionType;
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Hymn";
+    song.lyrics = "[V1]\nBe thou my vision\nO Lord of my heart";
+    song.verse_order = "v1";
+    const auto song_id = static_cast<qint64>(facade.song_repo()->insert(song));
+    auto* themes = facade.library_show().themes();
+    const auto main = QStringLiteral("Main");
+    const auto bg = QStringLiteral("bg");
+    const auto use = [&](const QString& theme_id) {
+        REQUIRE(themes->setDefault(main, QStringLiteral("song"), bg, theme_id).isEmpty());
+    };
+
+    // A colour: in at once.
+    const auto dusk = themes->create(main, bg, QStringLiteral("Dusk"),
+                                     {{QStringLiteral("background_type"), QStringLiteral("color")},
+                                      {QStringLiteral("background_color"), QStringLiteral("#654321")},
+                                      {QStringLiteral("bg_enable_fade"), true},
+                                      {QStringLiteral("bg_fade_duration"), 700}})
+                          .value(QStringLiteral("id"))
+                          .toString();
+    REQUIRE_FALSE(dusk.isEmpty());
+    use(dusk);
+    const auto coloured = facade.saveSongAsFreeform(song_id, QStringLiteral("Dusk hymn"));
+    REQUIRE(coloured.value(QStringLiteral("error")).toString().isEmpty());
+    const auto coloured_id = coloured.value(QStringLiteral("id")).toLongLong();
+    REQUIRE(coloured_id >= 0);
+    const auto coloured_doc = facade.freeformLibrary()->load_freeform_document(coloured_id);
+    REQUIRE(coloured_doc);
+    REQUIRE_FALSE(coloured_doc->decks.empty());
+    for (const auto& slide : coloured_doc->decks[0].slides) {
+        CHECK(slide.background.kind == SlideBackgroundKind::Color);
+        CHECK(slide.background.color == "#654321");
+        CHECK(slide.background_transition == Transition{TransitionType::Fade, 700});
+    }
+
+    // A picture the theme owns: saved once the item has its own copy.
+    QImage picture(32, 18, QImage::Format_RGB32);
+    picture.fill(QColor(QStringLiteral("#336699")));
+    const auto png = dir.path / "dawn.png";
+    REQUIRE(picture.save(QString::fromStdString(png.string())));
+    const auto dawn = themes->create(main, bg, QStringLiteral("Dawn"),
+                                     {{QStringLiteral("background_type"), QStringLiteral("image")}})
+                          .value(QStringLiteral("id"))
+                          .toString();
+    QSignalSpy uploaded(themes, &seventhslide::app::ThemeController::assetUploadFinished);
+    themes->upload_asset(main, dawn, bg, QString::fromStdString(png.string()));
+    REQUIRE(uploaded.wait(10000));
+    REQUIRE(uploaded.front().at(1).toString().isEmpty());
+    use(dawn);
+    const auto saved_item = [&]() -> std::optional<qint64> {
+        for (const auto& item : facade.freeform_repo()->list_items()) {
+            if (item.name == "Dawn hymn" && item.id) {
+                return static_cast<qint64>(*item.id);
+            }
+        }
+        return std::nullopt;
+    };
+    const auto waiting = facade.saveSongAsFreeform(song_id, QStringLiteral("Dawn hymn"));
+    CHECK(waiting.value(QStringLiteral("error")).toString().isEmpty());
+    CHECK(waiting.value(QStringLiteral("id")).toLongLong() == -1);
+    CHECK_FALSE(saved_item());
+    REQUIRE(QTest::qWaitFor([&] { return saved_item().has_value(); }, 10000));
+    const auto pictured = facade.freeformLibrary()->load_freeform_document(*saved_item());
+    REQUIRE(pictured);
+    REQUIRE_FALSE(pictured->decks.empty());
+    const auto copied = pictured->decks[0].slides.front().background.image;
+    CHECK(is_own_file_of(facade, *saved_item(), QString::fromStdString(copied)));
+    for (const auto& slide : pictured->decks[0].slides) {
+        CHECK(slide.background.kind == SlideBackgroundKind::Image);
+        CHECK(slide.background.image == copied);
+        // A cut: the theme had no fade.
+        REQUIRE(slide.background_transition.has_value());
+        CHECK(slide.background_transition->type == TransitionType::Cut);
+    }
+    CHECK(facade.media()->images()->rowCount() == 0);
+
+    // The theme goes; the item keeps its picture, which is its own.
+    REQUIRE(themes->remove(main, bg, dawn).isEmpty());
+    CHECK(is_own_file_of(facade, *saved_item(), QString::fromStdString(copied)));
+}
