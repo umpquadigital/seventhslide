@@ -155,7 +155,7 @@ jobs:
         run: cmake --build build --parallel
 
       # Not built by default, so built here, where it would otherwise stop
-      # compiling unseen: the benchmarks, the screenshots and the deck check.
+      # compiling unseen: the benchmarks and the screenshots.
       - name: Build the benchmarks and tools
         run: cmake --build build --parallel --target seventhslide_tests_dev seventhslide_bench_sync_memory
 

@@ -143,7 +143,7 @@ A build produces these targets:
 | `seventhslide`                   | The application (`SeventhSlide.app` on macOS)                            |
 | `seventhslide_server_console`    | Windows only: `seventhslide-server.exe`, the server as a console program |
 | `seventhslide_tests_*`           | The Catch2 tests, one program per layer (see [Tests](#tests))            |
-| `seventhslide_tests_dev`         | Benchmarks, screenshots and the deck check; built only on request        |
+| `seventhslide_tests_dev`         | Benchmarks and screenshots; built only on request                        |
 | `seventhslide_bench_sync_memory` | The sync memory and timing benchmarks; built only on request             |
 | `macos_app`                      | macOS only: an app bundle and disk image for another Mac (see [macOS](#macos)) |
 
@@ -266,7 +266,6 @@ a row in this table that lists its programs.
 | `[.bench]`       | `seventhslide_tests_dev`, `_ui`, `seventhslide_bench_sync_memory` | Timings of the hot paths, editor and sync   |
 | `[.startup]`     | `seventhslide_tests_dev`                                          | The cost of starting the operator window    |
 | `[.shots]`       | `seventhslide_tests_dev`                                          | Screenshots (`tools/ui_shots_compare.py`)   |
-| `[.deck-check]`  | `seventhslide_tests_dev`                                          | Renders for `tools/deck_check.py`           |
 | `[.sync_memory]` | `seventhslide_bench_sync_memory`                                  | Memory used by joining and catching up      |
 | `[.sync_make]`   | `seventhslide_bench_sync_memory`                                  | Creates the library the sync timings use    |
 | `[.sync_time]`   | `seventhslide_bench_sync_memory`                                  | Sync timings for a church-sized library     |

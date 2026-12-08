@@ -59,8 +59,8 @@ endif()
 # tests use, so a change to one area rebuilds and relinks only the programs
 # above it. Each test case is a ctest test labelled with its program: `ctest`
 # runs them all, `ctest -L sync` one program's. What no ctest run needs (the
-# benchmarks, the screenshots, the deck check) is seventhslide_tests_dev,
-# built only when asked for.
+# benchmarks and the screenshots) is seventhslide_tests_dev, built only when
+# asked for.
 
 # What a program without the app has: the Qt application's bootstrap
 # (test_qt_app.hpp), in Qt's own look.
@@ -500,14 +500,13 @@ endif()
 # runs too, as it does the sync tests.
 seventhslide_add_tests(syncapp QML SOURCES test_sync_app.cpp)
 
-# Run by hand: the benchmarks ("[.bench]", "[.startup]"), the screenshots
-# ("[.shots]") and the deck check ("[.deck-check]").
+# Run by hand: the benchmarks ("[.bench]", "[.startup]") and the screenshots
+# ("[.shots]").
 seventhslide_add_tests(dev QML DEV LIBS SeventhSlide::devsupport Qt6::Svg SOURCES
         bench_hot_paths.cpp
         bench_present.cpp
         bench_presenter_view.cpp
         bench_startup.cpp
-        deck_check.cpp
         ui_shots.cpp
 )
 # The view's texture benchmark goes through QRhi, in Qt's GuiPrivate.
