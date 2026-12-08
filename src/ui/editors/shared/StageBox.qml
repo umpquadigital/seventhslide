@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// Shared designer overlay: selection chrome, 8 resize handles, and the words
+// A slide stage box's overlay: selection chrome, 8 resize handles, and the words
 // of a box QML draws itself (a Freeform text box). A theme's stage draws no
 // words here: its raster paints every element at its own place in the stack.
 // The box being typed into is the stage's own TextEdit, beside these boxes.
@@ -20,7 +20,7 @@ Item {
     /// Over a selected stand-in (a theme's media area, a picture not chosen
     /// yet): what kind of box it is, as chrome.
     property color selectedTint: "transparent"
-    // The object's type as it paints (each editor hands over C++'s values).
+    // The object's type as it paints, as the stage hands it over from C++.
     required property color fontColor
     required property string fontFamily
     required property real fontPixelSize

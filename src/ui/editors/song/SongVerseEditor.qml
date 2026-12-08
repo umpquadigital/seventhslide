@@ -36,9 +36,7 @@ WellPane {
                      && verseEditor.dialog.selectedVerse < verseEditor.dialog.verses.length
             contentWidth: width - Style.scrollGutter(selectedFlick)
             // The words' own height: the editor below is at least the pane's
-            // height, to click anywhere in, but only the words scroll. (Its
-            // full height read as content that just fits, and the scrollbar
-            // kept its gutter for good.)
+            // height, to click anywhere in, but only the words scroll.
             contentHeight: selectedEdit.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds

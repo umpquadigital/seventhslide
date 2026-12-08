@@ -110,8 +110,8 @@ QtObject {
     property int selectedVerse: -1
     onSelectedVerseChanged: state.verseEditorReloadRequested()
     property string draftContent: ""
-    // Extra TextEdit topPadding is only for a chord label on the first lyric
-    // line. Later lines already get block topMargin from applyVerseEditorSpacing.
+    /// The draft's first line has a chord: the verse editor leaves room above it
+    /// for the chord's label; later lines get theirs from ``VerseEditor.applySpacing``.
     readonly property bool draftFirstLineHasChord: SongText.firstLineHasChord(state.draftContent)
     property bool verseEditorLoading: false
     property int verseEditorEpoch: 0

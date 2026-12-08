@@ -3,9 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// Shared stage overlay: hit-test, marquee, multi-drag/resize, snap guides.
-// The host paints the objects; this layer is the pointer chrome both editors
-// were duplicating in JavaScript.
+// The slide stage's pointer layer: hit-test, marquee, multi-drag/resize and
+// snap guides. The stage paints the objects.
 Item {
     id: root
 

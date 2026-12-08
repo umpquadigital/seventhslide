@@ -4,21 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Updates & Tools page of Settings. First SeventhSlide itself: the version
-// running, Check for updates (Check now, and when the last check was), Query
-// automatically and the release channel (held while something is under
-// way); then, apart from them, a newer release on GitHub when there is one
-// (What's New and Download, then Install, or its page for a build that was
-// not packaged, over its notes in a well). An install that closes the app
-// is confirmed first (``installAsked``); one beside it (Linux) ends with
-// Restart now. Then
-// the programs SeventhSlide runs to convert and download media - ffmpeg,
-// ffprobe and yt-dlp - where each was found and which version it is, looked
-// for when the page opens and on Check again; then SeventhSlide's dedicated
-// binary of yt-dlp, installed, kept up to date and uninstalled here. The
-// line under it says whether it is installed and what downloads use without
-// it, then how a check is going or what the last one on this page came to.
-// Nothing waits for Save: the switches and the buttons act at once.
+// Updates & Tools page of Settings: SeventhSlide's updates, and the programs
+// it runs for media. Nothing waits for Save: its controls act at once.
 ScrollPage {
     id: panel
 

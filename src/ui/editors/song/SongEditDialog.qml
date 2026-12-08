@@ -9,8 +9,7 @@ import SeventhSlide
 // shows the theme changes while one is picked.
 // SongEditState holds the song and every edit to it; this is the sheet
 // around its panels, plus the pieces only a view has: the drag ghost, the
-// theme picker and map editor, the custom-credit and arrangement name prompts,
-// focus.
+// theme picker and map editor, the arrangement name prompt, focus.
 ModalWindow {
     id: root
 
