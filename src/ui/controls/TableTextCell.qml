@@ -49,6 +49,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: cell.centered ? Text.AlignHCenter : Text.AlignLeft
         text: cell.text
+        // A name may come from anywhere, a machine on the network included.
+        textFormat: Text.PlainText
         color: cell.ink
         opacity: cell.dim ? Style.offOpacity : 1
         font.pixelSize: Style.fontBody

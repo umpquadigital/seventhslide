@@ -33,6 +33,7 @@
 #include "seventhslide/link/link.hpp"
 
 #include <QElapsedTimer>
+#include <QHostAddress>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -118,6 +119,10 @@ public:
     [[nodiscard]] const std::string& fingerprint() const noexcept { return machine_.fingerprint; }
     /// What the machine says it is called; empty until it says.
     [[nodiscard]] const std::string& name() const noexcept { return name_; }
+    /// The SeventhSlide it runs, as it says with its name; empty until then.
+    [[nodiscard]] const std::string& app() const noexcept { return app_; }
+    /// Where it was heard from.
+    [[nodiscard]] const QHostAddress& address() const noexcept { return machine_.address; }
     /// The code is on the machine's screen now.
     [[nodiscard]] bool showing() const noexcept { return stage_ == Stage::Shown; }
 
@@ -157,6 +162,7 @@ private:
     Discovery::Pairable machine_;
     QPointer<Peer> peer_;
     std::string name_;
+    std::string app_;
     Stage stage_ = Stage::Idle;
     std::string nonce_;
     std::string code_;

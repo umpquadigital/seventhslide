@@ -15,6 +15,7 @@
 
 #include <seventhslide/crypto/password_box.hpp>
 #include <seventhslide/db/font_repository.hpp>
+#include <seventhslide/version.hpp>
 
 #include <QHostAddress>
 #include <QQuickItem>
@@ -23,6 +24,7 @@
 #include <QVariant>
 
 #include <memory>
+#include <string>
 
 using seventhslide::app::SessionFacade;
 using seventhslide::app::SyncController;
@@ -91,17 +93,37 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     const auto prop = [&](const char* name) { return dialog->property(name); };
     const auto submit = [&] { REQUIRE(QMetaObject::invokeMethod(dialog, "submit")); };
 
-    // It is found, and picked, shows a code.
+    // The code and the password may be typed before any machine is picked.
+    for (const char* field : {"pairingCodeField", "pairingPasswordField"}) {
+        const auto* item = dialog->findChild<QQuickItem*>(QString::fromUtf8(field));
+        REQUIRE(item != nullptr);
+        CHECK(item->isVisible());
+        CHECK(item->isEnabled());
+    }
+    REQUIRE(dialog->setProperty("password", QString::fromUtf8(k_password)));
+
+    // It is found, and picked, shows a code; the password typed stays.
     REQUIRE(wait_until([&] { return prop("machines").toList().size() == 1; }, 20000));
     const auto found = prop("machines").toList().front().toMap();
     CHECK(found.value(QStringLiteral("name")) == QStringLiteral("Lobby screen"));
+    CHECK(found.value(QStringLiteral("address")) == QStringLiteral("127.0.0.1"));
+    CHECK(found.value(QStringLiteral("version")) == QString::fromStdString(std::string(seventhslide::version_string())));
     REQUIRE(QMetaObject::invokeMethod(dialog, "pick", Q_ARG(QVariant, found.value(QStringLiteral("machine")))));
     REQUIRE(wait_until([&] { return prop("showing").toBool() && !p.machine->pairing().code().isEmpty(); }, 20000));
     const auto code = p.machine->pairing().code();
+    CHECK(prop("password").toString() == QString::fromUtf8(k_password));
+    CHECK_FALSE(prop("acceptEnabled").toBool());
+
+    // Picked again while it shows its code: nothing typed is cleared, and it
+    // shows the same code.
+    REQUIRE(dialog->setProperty("code", QStringLiteral("12")));
+    REQUIRE(QMetaObject::invokeMethod(dialog, "pick", Q_ARG(QVariant, found.value(QStringLiteral("machine")))));
+    CHECK(prop("code").toString() == QStringLiteral("12"));
+    CHECK(prop("password").toString() == QString::fromUtf8(k_password));
+    CHECK(prop("showing").toBool());
+    CHECK(p.machine->pairing().code() == code);
 
     // Not the code: said, the code still shown.
-    REQUIRE(dialog->setProperty("password", QString::fromUtf8(k_password)));
-    CHECK_FALSE(prop("acceptEnabled").toBool());
     REQUIRE(dialog->setProperty("code",
                                 code == QStringLiteral("123456") ? QStringLiteral("654321") : QStringLiteral("123456")));
     REQUIRE(prop("acceptEnabled").toBool());

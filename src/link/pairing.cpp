@@ -244,6 +244,7 @@ void PairingGuest::message(Peer* peer, const json& m)
     const auto type = seventhslide::json::str_or(m, "type");
     if (type == "pair_name") {
         name_ = shown_text(m, "name");
+        app_ = util::printable(seventhslide::json::str_or(m, "app"), k_longest_version);
         emit named();
     } else if (type == "pair_nonce") {
         take_nonce(*peer, m);

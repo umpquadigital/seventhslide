@@ -1,13 +1,15 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import SeventhSlide
 
 // Add a signage machine (the Sync page's): one on this network added to the
-// open library. Picked, the machine shows a code, typed here with the
-// library's admin password (``sync.pairing``). Or an invite made for one
-// elsewhere, given it in a terminal (``inviteAsked``).
+// open library. The machines waiting are a table (name, address, version);
+// picked, one shows a code, typed here with the library's admin password
+// (``sync.pairing``). Or an invite made for one elsewhere, given it in a
+// terminal (``inviteAsked``).
 //
 // It stays open until the machine has joined: a wrong code or password is
 // said here, and typed again. Closed before, what the one being added came to
@@ -36,15 +38,28 @@ AppDialog {
     readonly property bool showing: dialog.pickedRow !== null && dialog.pickedRow.showing
     readonly property bool adding: !!dialog.pairing && dialog.pairing.adding
 
+    /// Six rows tall, under the columns' bar, whether there are more or fewer.
+    readonly property int wellHeight: machineHeader.implicitHeight + 6 * Style.listRowH + 5 * machineList.spacing
+                                      + machineList.topMargin + machineList.bottomMargin + 2 * machineWell.edge
+    readonly property int addressW: 120
+    readonly property int versionW: 110
+
+    /// Pick ``machine``: it shows a code, and the code typed for the one
+    /// picked before is cleared; the password, the library's, stays. Picked
+    /// again while it shows its code, nothing changes; once it shows it no
+    /// more, it is asked again.
     function pick(machine) {
+        if (machine === dialog.picked && dialog.showing)
+            return
         dialog.picked = machine
         dialog.code = ""
         dialog.error = dialog.pairing.show(machine)
     }
 
     title: qsTr("Add a signage machine")
-    blurb: qsTr("Signage machines on this network that belong to no library. Pick one: it shows a code. "
-                + "Type the code here, with the library’s admin password.")
+    blurb: qsTr("Signage machines on this network that aren’t part of a library yet. "
+                + "Each one joins with the code on its screen and this library’s admin password.")
+    cardWidth: Style.modalWidestW
     closeOnAccept: false
     acceptLabel: dialog.adding ? qsTr("Adding…") : qsTr("Add")
     acceptEnabled: dialog.showing && !dialog.adding && dialog.code.length > 0 && dialog.password.length > 0
@@ -84,54 +99,188 @@ AppDialog {
         }
     }
 
-    Repeater {
-        model: dialog.machines
-        delegate: AppButton {
-            id: choice
-            required property var modelData
+    // The machines, a table of a set height: many scroll, few leave it as tall.
+    ListWell {
+        id: machineWell
+        Layout.fillWidth: true
+        Layout.preferredHeight: dialog.wellHeight
+
+        WellPane {
             Layout.fillWidth: true
-            label: choice.modelData.name
-            primary: dialog.picked === choice.modelData.machine
-            enabled: !dialog.adding
-            onClicked: dialog.pick(choice.modelData.machine)
+            Layout.fillHeight: true
+            // The columns' names are the well's bar.
+            showHeader: false
+
+            TableHeaderBar {
+                id: machineHeader
+                rightInset: Style.scrollGutter(machineList)
+
+                TableColumnHead {
+                    Layout.fillWidth: true
+                    label: qsTr("Name")
+                }
+                TableGroove {}
+                TableColumnHead {
+                    Layout.preferredWidth: dialog.addressW
+                    label: qsTr("Address")
+                }
+                TableGroove {}
+                TableColumnHead {
+                    Layout.preferredWidth: dialog.versionW + 6
+                    label: qsTr("Version")
+                }
+            }
+
+            ListView {
+                id: machineList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                // The bar a gap in from the well's edge, as the Library's is.
+                Layout.rightMargin: Style.scrollGap
+                // Inset and apart, as the Libraries & Profiles wells' rows are.
+                topMargin: 6
+                bottomMargin: 6
+                leftMargin: 6
+                rightMargin: Style.scrollGutter(machineList)
+                spacing: 3
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: AppScrollBar {}
+
+                // The machines are handed over here rather than bound: a new
+                // list (one heard, one showing its code) would have the view
+                // start again from the top, and where it was is kept.
+                function show() {
+                    const y = machineList.contentY
+                    machineList.model = dialog.machines
+                    const top = machineList.originY - machineList.topMargin
+                    const bottom = Math.max(top, machineList.originY + machineList.contentHeight
+                                                 + machineList.bottomMargin - machineList.height)
+                    machineList.contentY = Math.max(top, Math.min(y, bottom))
+                }
+                Component.onCompleted: machineList.show()
+                Connections {
+                    target: dialog
+                    function onMachinesChanged() { machineList.show() }
+                }
+
+                delegate: TableRow {
+                    id: machineRow
+                    required property var modelData
+                    selected: dialog.picked === machineRow.modelData.machine
+                    // None other is picked while one is being added.
+                    enabled: !dialog.adding
+                    opacity: machineRow.enabled ? 1 : Style.offOpacity
+                    onClicked: dialog.pick(machineRow.modelData.machine)
+
+                    // Its glyph, then its name.
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Image {
+                            id: machineGlyph
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 14
+                            height: 14
+                            source: Icons.url("tv", Style.textSoft, 2)
+                            sourceSize: Qt.size(14, 14)
+                        }
+                        Text {
+                            anchors.left: machineGlyph.right
+                            anchors.right: parent.right
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: machineRow.modelData.name
+                            color: Style.textBright
+                            font.pixelSize: Style.fontBody
+                            font.weight: Font.DemiBold
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                    }
+                    TableGroove {}
+                    TableTextCell {
+                        Layout.preferredWidth: dialog.addressW
+                        text: machineRow.modelData.address
+                        ink: Style.textSoft
+                    }
+                    TableGroove {}
+                    TableTextCell {
+                        Layout.preferredWidth: dialog.versionW
+                        text: machineRow.modelData.version
+                        ink: Style.textSoft
+                    }
+                }
+
+                // None heard yet.
+                EmptyListNote {
+                    visible: machineList.count === 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+                    title: qsTr("Looking for signage machines ready to pair…")
+                }
+            }
         }
     }
-    Text {
+
+    // The code and the password, side by side; either may be typed at any time.
+    RowLayout {
         Layout.fillWidth: true
-        visible: dialog.machines.length === 0
-        wrapMode: Text.WordWrap
-        text: qsTr("Looking for signage machines on this network that belong to no library…")
-        color: Style.textCaption
-        font.pixelSize: Style.fontSmall
-    }
-    DialogField {
-        objectName: "pairingCodeField"
-        Layout.fillWidth: true
-        visible: dialog.showing
-        text: dialog.code
-        placeholder: qsTr("The code the machine shows")
-        // It may be typed as it reads, in two halves.
-        maximumLength: 7
-        inputMethodHints: Qt.ImhDigitsOnly
-        validator: RegularExpressionValidator { regularExpression: /[0-9 ]*/ }
-        onEdited: function (v) {
-            dialog.code = v
-            dialog.error = ""
+        Layout.topMargin: 6
+        spacing: 10
+
+        ColumnLayout {
+            // Its field fills it, which would have it fill the row too.
+            Layout.fillWidth: false
+            Layout.preferredWidth: Style.fieldMediumW
+            spacing: 4
+            Text {
+                text: qsTr("Code on the screen")
+                color: Style.textMuted
+                font.pixelSize: Style.fontSmall
+            }
+            DialogField {
+                objectName: "pairingCodeField"
+                Layout.fillWidth: true
+                text: dialog.code
+                // It may be typed as it reads, in two halves.
+                maximumLength: 7
+                inputMethodHints: Qt.ImhDigitsOnly
+                validator: RegularExpressionValidator { regularExpression: /[0-9 ]*/ }
+                onEdited: function (v) {
+                    dialog.code = v
+                    dialog.error = ""
+                }
+                onSubmitted: dialog.submit()
+            }
         }
-        onSubmitted: dialog.submit()
-    }
-    DialogField {
-        objectName: "pairingPasswordField"
-        Layout.fillWidth: true
-        visible: dialog.showing
-        password: true
-        text: dialog.password
-        placeholder: qsTr("The library’s admin password")
-        onEdited: function (v) {
-            dialog.password = v
-            dialog.error = ""
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Text {
+                text: qsTr("Library admin password")
+                color: Style.textMuted
+                font.pixelSize: Style.fontSmall
+            }
+            DialogField {
+                objectName: "pairingPasswordField"
+                Layout.fillWidth: true
+                password: true
+                // Dots while it is typed too, as an admin password's are.
+                echoMode: TextInput.Password
+                text: dialog.password
+                onEdited: function (v) {
+                    dialog.password = v
+                    dialog.error = ""
+                }
+                onSubmitted: dialog.submit()
+            }
         }
-        onSubmitted: dialog.submit()
     }
     Text {
         objectName: "pairingError"

@@ -29,6 +29,8 @@ QVariantList SignagePairing::machines() const
         }
         out.push_back(QVariantMap{{QStringLiteral("machine"), QString::fromStdString(fingerprint)},
                                   {QStringLiteral("name"), QString::fromStdString(guest->name())},
+                                  {QStringLiteral("address"), guest->address().toString()},
+                                  {QStringLiteral("version"), QString::fromStdString(guest->app())},
                                   {QStringLiteral("showing"), guest->showing()}});
     }
     return out;
