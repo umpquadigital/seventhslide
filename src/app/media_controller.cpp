@@ -68,10 +68,8 @@ void MediaController::refresh()
     }
     emit audioFileFadesChanged();
     if (media_repo_) {
-        image_model_.set_images(media_repo_->list_files(db::MediaKind::Image, true));
         rebuild_media_browsers();
     } else {
-        image_model_.set_images({});
         for (auto* lib : libraries_) {
             lib->browser()->set_entries({});
         }
@@ -126,9 +124,6 @@ void MediaController::refresh_listing(db::MediaKind kind, Reread what)
     if (kind == db::MediaKind::Audio && what == Reread::Files) {
         emit audioFileFadesChanged();
     }
-    if (what == Reread::Files && media_repo_ && kind == db::MediaKind::Image) {
-        image_model_.set_images(media_repo_->list_files(db::MediaKind::Image, true));
-    }
     if (what == Reread::Files) {
         ++files_generation_[db::media_index(kind)];
     }
@@ -159,7 +154,6 @@ void MediaController::detach()
     media_repo_.reset();
     forget_file_status();
     emit audioFileFadesChanged();
-    image_model_.set_images({});
     for (auto* lib : libraries_) {
         lib->folder_browser().detach();
         lib->browser()->set_entries({});
@@ -170,7 +164,6 @@ void MediaController::detach()
 MediaController::MediaController(OpenLibrary& library, QObject* parent)
     : QObject(parent)
     , library_(library)
-    , image_model_(this)
     , media_view_mode_(normalized_view_mode(QSettings().value(k_view_mode_setting).toString()))
 {
     // Parented, so QML never takes ownership of one it is handed. What a

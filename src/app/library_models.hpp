@@ -73,23 +73,6 @@ private:
     std::vector<model::BibleVerse> verses_;
 };
 
-class ImageListModel : public QAbstractListModel {
-    Q_OBJECT
-    QML_ANONYMOUS
-public:
-    enum Roles { FilenameRole = Qt::UserRole + 1, TitleRole };
-    explicit ImageListModel(QObject* parent = nullptr);
-    [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
-    [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-    void set_images(std::vector<model::MediaFile> images);
-
-private:
-    friend struct RowSteps;
-
-    std::vector<model::MediaFile> images_;
-};
-
 /// One row in the enter-folder media browser (parent / folder / file).
 struct MediaBrowserEntry {
     enum class Kind { Parent, Folder, File };

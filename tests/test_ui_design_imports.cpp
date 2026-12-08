@@ -135,7 +135,7 @@ TEST_CASE("A slide background image is applied once its import finishes", "[ui][
     REQUIRE(QTest::qWaitFor([&] { return !bg_image().isEmpty(); }, 10000));
     // The item's own picture; the library has nothing new.
     CHECK(is_own_file_of(facade, freeform, bg_image()));
-    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
 }
 
 TEST_CASE("The slide editor's output picker lists the item's outputs that are on", "[ui][freeform]")
@@ -222,7 +222,7 @@ TEST_CASE("A slide background import that outlives its editor is not applied", "
     REQUIRE(QTest::qWaitFor([&] { return !facade.media()->importing(); }, 10000));
     QTest::qWait(20);
     // It is no one's background, and never the library's.
-    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
     REQUIRE(facade.slideEdit()->slides()->background().value(QStringLiteral("image")).toString().isEmpty());
 }
 
@@ -277,7 +277,7 @@ TEST_CASE("A background theme is copied into the slide, not linked", "[ui][freef
                             10000));
     const auto copied = bg("image");
     CHECK(is_own_file_of(facade, freeform, copied));
-    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
     // A cut: the theme had no fade.
     CHECK(bg("transition_type") == QStringLiteral("cut"));
 
@@ -568,10 +568,8 @@ namespace {
 /// The library's first picture, as objects name it.
 QString first_library_image(SessionFacade& facade)
 {
-    auto* images = facade.media()->images();
-    return images->rowCount() > 0
-               ? images->data(images->index(0), seventhslide::app::ImageListModel::FilenameRole).toString()
-               : QString();
+    const auto images = facade.media_repo()->list_files(seventhslide::db::MediaKind::Image);
+    return images.empty() ? QString() : QString::fromStdString(images.front().filename);
 }
 
 }  // namespace
@@ -614,7 +612,7 @@ TEST_CASE("Insert Picture and Video choose a file, imported then placed", "[ui][
                             10000));
     // The item's own picture; the library has nothing new.
     CHECK(is_own_file_of(facade, freeform, sel().value(QStringLiteral("filename")).toString()));
-    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
     CHECK(count() == before + 1);
 }
 
@@ -656,7 +654,7 @@ TEST_CASE("A theme's inserted picture takes a file chosen from disk", "[ui][impo
                                       Q_ARG(QVariant, QStringLiteral("object"))));
     CHECK(editor.state->property("errorText").toString() == why);
     REQUIRE(QTest::qWaitFor([&] { return count() == before + 1; }, 10000));
-    REQUIRE(facade.media()->images()->rowCount() == 1);
+    REQUIRE(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).size() == 1);
     CHECK(objects->selection().value(QStringLiteral("type")).toString() == QStringLiteral("image"));
     CHECK(objects->selection().value(QStringLiteral("filename")).toString() == first_library_image(facade));
     // The picture placed is an edit that went through.
@@ -690,7 +688,7 @@ TEST_CASE("Two imports under way at once both land", "[ui][import]")
     REQUIRE(QTest::qWaitFor([&] {
         return !bg_image().isEmpty() && sel().value(QStringLiteral("type")).toString() == QStringLiteral("image");
     }, 10000));
-    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
     CHECK(is_own_file_of(facade, freeform, bg_image()));
     CHECK(is_own_file_of(facade, freeform, sel().value(QStringLiteral("filename")).toString()));
     CHECK(bg_image() != sel().value(QStringLiteral("filename")).toString());
@@ -1187,7 +1185,7 @@ TEST_CASE("A song saved as Freeform owns its background theme", "[ui][freeform][
         REQUIRE(slide.background_transition.has_value());
         CHECK(slide.background_transition->type == TransitionType::Cut);
     }
-    CHECK(facade.media()->images()->rowCount() == 0);
+    CHECK(facade.media_repo()->list_files(seventhslide::db::MediaKind::Image).empty());
 
     // The theme goes; the item keeps its picture, which is its own.
     REQUIRE(themes->remove(main, bg, dawn).isEmpty());

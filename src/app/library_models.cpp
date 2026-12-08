@@ -143,49 +143,6 @@ void BibleVerseListModel::clear()
     endResetModel();
 }
 
-// --- ImageListModel ---
-
-ImageListModel::ImageListModel(QObject* parent)
-    : QAbstractListModel(parent)
-{
-}
-
-int ImageListModel::rowCount(const QModelIndex& parent) const
-{
-    return parent.isValid() ? 0 : static_cast<int>(images_.size());
-}
-
-QVariant ImageListModel::data(const QModelIndex& index, int role) const
-{
-    if (!index.isValid()) {
-        return {};
-    }
-    const auto row = static_cast<std::size_t>(index.row());
-    if (row >= images_.size()) {
-        return {};
-    }
-    const auto& img = images_[row];
-    switch (role) {
-    case FilenameRole:
-        return QString::fromStdString(img.filename);
-    case TitleRole:
-        return QString::fromStdString(img.display_name.empty() ? img.filename : img.display_name);
-    default:
-        return {};
-    }
-}
-
-QHash<int, QByteArray> ImageListModel::roleNames() const
-{
-    return {{FilenameRole, "filename"}, {TitleRole, "title"}};
-}
-
-void ImageListModel::set_images(std::vector<model::MediaFile> images)
-{
-    RowSteps::replace(*this, images_, std::move(images),
-                      [](const model::MediaFile& img) { return img.filename; });
-}
-
 // --- MediaBrowserModel ---
 
 MediaBrowserModel::MediaBrowserModel(QObject* parent)

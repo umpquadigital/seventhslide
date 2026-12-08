@@ -56,7 +56,6 @@ class MediaController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    Q_PROPERTY(seventhslide::app::ImageListModel* images READ images CONSTANT)
     Q_PROPERTY(qint64 videoFolderId READ videoFolderId NOTIFY changed)
     Q_PROPERTY(qint64 audioFolderId READ audioFolderId NOTIFY changed)
     Q_PROPERTY(QString mediaViewMode READ mediaViewMode WRITE setMediaViewMode NOTIFY
@@ -89,8 +88,6 @@ public:
     void attach(db::Database& db);
     void detach();
     [[nodiscard]] bool attached() const noexcept { return media_repo_ != nullptr; }
-
-    [[nodiscard]] ImageListModel* images() noexcept { return &image_model_; }
 
     /// ``kind``'s library tab: its folders, browser and folder calls, the
     /// same as every library's (FolderLibrary). Null for a kind outside the
@@ -424,7 +421,6 @@ private:
     QThreadPool probe_pool_;
     std::unique_ptr<db::MediaRepository> media_repo_;
 
-    ImageListModel image_model_;
     /// Children of this object, so QML never takes ownership of one.
     std::array<MediaLibrary*, db::k_media_kinds.size()> libraries_{};
     QString media_view_mode_;

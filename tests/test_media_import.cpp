@@ -292,7 +292,7 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose", "[app
     const auto result = wait_for_import(media, id);
     REQUIRE(result.value(QStringLiteral("ok")).toBool());
     REQUIRE(result.value(QStringLiteral("count")).toInt() == 1);
-    REQUIRE(media.images()->rowCount() == 1);
+    REQUIRE(media.browser(MediaKind::Image)->rowCount() == 1);
     REQUIRE(errors.isEmpty());
 }
 
