@@ -58,8 +58,6 @@ struct ToolJobSpec {
 
 enum class ToolJobState { Queued, Running, Done, Failed, Cancelled };
 
-[[nodiscard]] std::string_view to_string(ToolJobState state) noexcept;
-
 struct ToolJob {
     qint64 id = 0;
     std::string tool;

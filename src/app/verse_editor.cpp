@@ -514,7 +514,6 @@ void load_verse_document(QTextDocument* doc, const QString& markup, const QStrin
         return;
     }
     const QTextCharFormat base = lyric_base_format(doc);
-    const QString label = break_label.isEmpty() ? QStringLiteral("Slide break") : break_label;
 
     doc->setDefaultFont(base.font());
     QTextCursor cursor(doc);
@@ -539,7 +538,7 @@ void load_verse_document(QTextDocument* doc, const QString& markup, const QStrin
         }
         first = false;
         if (model::is_forced_break_line(line)) {
-            apply_break_to_block(cursor, label, base);
+            apply_break_to_block(cursor, break_label, base);
             continue;
         }
         set_line_format(cursor, line.empty() ? model::LineFormat{} : line.front().style.line);
@@ -644,7 +643,6 @@ void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
     }
     QTextCharFormat base;
     base.setFont(doc->defaultFont());
-    const QString label = break_label.isEmpty() ? QStringLiteral("Slide break") : break_label;
     pos = std::clamp(pos, 0, doc->characterCount() > 0 ? doc->characterCount() - 1 : 0);
 
     QTextCursor cursor(doc);
@@ -666,7 +664,7 @@ void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
     cursor.movePosition(QTextCursor::StartOfBlock);
     cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
     cursor.removeSelectedText();
-    apply_break_to_block(cursor, label, base);
+    apply_break_to_block(cursor, break_label, base);
 
     // Only split a following block when this line had leftover text. An extra
     // empty block after the break shows as a blank line that backspace then
@@ -894,7 +892,6 @@ void sanitize_verse_breaks(QTextDocument* doc, const QString& break_label)
     if (!doc) {
         return;
     }
-    const QString label = break_label.isEmpty() ? QStringLiteral("Slide break") : break_label;
     QTextCursor cursor(doc);
     cursor.beginEditBlock();
     QTextBlock block = doc->begin();
@@ -902,8 +899,8 @@ void sanitize_verse_breaks(QTextDocument* doc, const QString& break_label)
         const QTextBlock next = block.next();
         if (is_break_block(block)) {
             const QString t = block.text();
-            if (t != label) {
-                if (t.isEmpty() || label.startsWith(t)) {
+            if (t != break_label) {
+                if (t.isEmpty() || break_label.startsWith(t)) {
                     cursor.setPosition(block.position());
                     if (next.isValid()) {
                         cursor.setPosition(next.position(), QTextCursor::KeepAnchor);
@@ -1013,7 +1010,7 @@ QString verse_chord_at(const QTextDocument* doc, int pos)
         if (pos >= fs && pos < fe) {
             return chord_of(frag.charFormat());
         }
-        if (pos == fe && pos == fs + frag.length()) {
+        if (pos == fe) {
             const QString c = chord_of(frag.charFormat());
             if (!c.isEmpty()) {
                 return c;

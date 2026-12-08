@@ -28,23 +28,6 @@ bool ended(ToolJobState state) noexcept
 
 } // namespace
 
-std::string_view to_string(ToolJobState state) noexcept
-{
-    switch (state) {
-    case ToolJobState::Queued:
-        return "queued";
-    case ToolJobState::Running:
-        return "running";
-    case ToolJobState::Done:
-        return "done";
-    case ToolJobState::Failed:
-        return "failed";
-    case ToolJobState::Cancelled:
-        break;
-    }
-    return "cancelled";
-}
-
 ToolJobs::ToolJobs(QObject* parent)
     : QObject(parent)
 {

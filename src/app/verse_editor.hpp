@@ -15,6 +15,7 @@ namespace seventhslide::app {
 /// Lyrics with tags, chords, and slide-break markers stripped.
 [[nodiscard]] QString plain_lyric_preview(const QString& markup);
 
+/// ``break_label``: the words a slide break shows, in the operator's language.
 void load_verse_document(QTextDocument* doc, const QString& markup, const QString& break_label);
 [[nodiscard]] QString verse_document_markup(const QTextDocument* doc);
 

@@ -49,12 +49,11 @@ public:
     /// Lyrics with tags / chords / slide-break markers removed (verse list preview).
     Q_INVOKABLE QString plainPreview(const QString& markup) const;
     /// Load inline verse markup into the TextEdit as WYSIWYG rich text.
-    Q_INVOKABLE void load(QObject* edit, const QString& markup,
-                          const QString& breakLabel = QString()) const;
+    Q_INVOKABLE void load(QObject* edit, const QString& markup, const QString& breakLabel) const;
     Q_INVOKABLE QString markup(QObject* edit) const;
     Q_INVOKABLE void toggleFormat(QObject* edit, const QString& tag) const;
     Q_INVOKABLE bool hasFormat(QObject* edit, const QString& tag) const;
-    Q_INVOKABLE void insertBreak(QObject* edit, const QString& breakLabel = QString()) const;
+    Q_INVOKABLE void insertBreak(QObject* edit, const QString& breakLabel) const;
     /// Put ``text`` in place of the selection as typed words (a paste with
     /// none of its own formatting), the cursor after it.
     Q_INVOKABLE void insertPlain(QObject* edit, const QString& text) const;

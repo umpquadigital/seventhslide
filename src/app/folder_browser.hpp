@@ -15,7 +15,6 @@
 #include <seventhslide/db/folder_tree.hpp>
 #include <seventhslide/model/library.hpp>
 
-#include <QCoreApplication>
 #include <QString>
 #include <QVariantList>
 #include <QtTypes>
@@ -28,8 +27,6 @@
 namespace seventhslide::app {
 
 class FolderBrowser {
-    Q_DECLARE_TR_FUNCTIONS(FolderBrowser)
-
 public:
     /// Browse ``tree``, from the root with an empty search.
     void attach(db::FolderTree tree);
