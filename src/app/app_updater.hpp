@@ -152,23 +152,6 @@ public:
     void start(std::chrono::milliseconds first = std::chrono::minutes(1),
                std::chrono::milliseconds every = std::chrono::hours(1));
 
-    // ---- For tests ----------------------------------------------------
-    /// Read the releases from ``url`` instead of GitHub.
-    void set_releases_url(const QUrl& url);
-    /// Download a release's files from ``base`` (a folder URL, ending in /)
-    /// instead of their links: ``<base>/<tag>/<name>``, as GitHub keeps them.
-    void set_download_base(const QUrl& base);
-    /// Play another build: its version, its package's file, and whether it
-    /// checks.
-    void set_build(update::Version running, std::string package_file, bool checks = true);
-    /// Check releases' signatures with ``key`` instead of the release key.
-    void set_release_key(std::optional<crypto::MinisignKey> key);
-    /// Give up on a request after ``timeout`` with nothing arriving, instead
-    /// of 30 seconds for a list and a minute for a package.
-    void set_transfer_timeout(std::chrono::milliseconds timeout);
-    /// Keep downloads in ``dir`` instead of the cache's ``updates/``.
-    void set_download_dir(std::filesystem::path dir);
-
     /// Check GitHub now; nothing while ``busy``. ``checked`` reports once,
     /// from the event loop.
     Q_INVOKABLE void checkNow();
@@ -213,6 +196,22 @@ public:
     [[nodiscard]] bool downloaded() const;
     [[nodiscard]] bool installed() const;
 
+    // ---- For tests ----------------------------------------------------
+    /// Read the releases from ``url`` instead of GitHub.
+    void set_releases_url(const QUrl& url);
+    /// Download a release's files from ``base`` (a folder URL, ending in /)
+    /// instead of their links: ``<base>/<tag>/<name>``, as GitHub keeps them.
+    void set_download_base(const QUrl& base);
+    /// Play another build: its version, its package's file, and whether it
+    /// checks.
+    void set_build(update::Version running, std::string package_file, bool checks = true);
+    /// Check releases' signatures with ``key`` instead of the release key.
+    void set_release_key(std::optional<crypto::MinisignKey> key);
+    /// Give up on a request after ``timeout`` with nothing arriving, instead
+    /// of 30 seconds for a list and a minute for a package.
+    void set_transfer_timeout(std::chrono::milliseconds timeout);
+    /// Keep downloads in ``dir`` instead of the cache's ``updates/``.
+    void set_download_dir(std::filesystem::path dir);
     /// The downloaded file, once ``downloaded``.
     [[nodiscard]] std::filesystem::path downloaded_path() const { return downloaded_path_; }
 
