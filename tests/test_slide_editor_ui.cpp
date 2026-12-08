@@ -873,6 +873,40 @@ TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
     w.commit("sideFollowLines", 2);
     CHECK(w.edit()->theme()->settings().value(QStringLiteral("follow_lines")).toInt() == 2);
     CHECK(w.edit()->property("dirty").toBool());
+
+}
+
+TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    const auto el = [&w](const char* name) { return w.selection().value(QString::fromLatin1(name)); };
+    const auto only_when_shown = [&w] {
+        auto* row = qobject_cast<QQuickItem*>(w.control("sideShowWhen"));
+        REQUIRE(row != nullptr);
+        return row->isVisible();
+    };
+
+    // A song's slides and its title slides both play beside the song's toggle,
+    // and each opens with a notice that follows it.
+    w.open_theme("song");
+    for (const auto& [ctx, notice] : {std::pair{"song", "te_copyright"}, std::pair{"titles", "te_title_copyright"}}) {
+        INFO("context " << ctx);
+        w.edit()->setContext(QString::fromLatin1(ctx));
+        w.objects()->selectObject(QString::fromLatin1(notice));
+        REQUIRE(w.state->property("hasSel").toBool());
+        CHECK(only_when_shown());
+        CHECK(w.shown("sideShowWhen").toString() == QStringLiteral("song_copyright"));
+        w.pick("sideShowWhen", QStringLiteral("always"));
+        CHECK(el("show_when").toString() == QStringLiteral("always"));
+        w.pick("sideShowWhen", QStringLiteral("song_copyright"));
+        CHECK(el("show_when").toString() == QStringLiteral("song_copyright"));
+    }
+
+    // A Bible passage has no song to ask.
+    w.open_theme("bible");
+    w.objects()->selectObject(QStringLiteral("te_bible_ref"));
+    REQUIRE(w.state->property("hasSel").toBool());
+    CHECK_FALSE(only_when_shown());
 }
 
 TEST_CASE("The sidebar sets a Freeform indicator's label gap", "[ui][slide-editor]")

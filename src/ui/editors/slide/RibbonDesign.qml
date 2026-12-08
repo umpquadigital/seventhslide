@@ -77,8 +77,7 @@ Row {
     // ---- a text theme: a song's title slides, in the song's contexts
     RibbonGroup {
         first: true
-        visible: tab.dialog.isTextTheme
-                 && (tab.dialog.themeContext === "song" || tab.dialog.themeContext === "titles")
+        visible: tab.dialog.songContext
         height: parent.height
         row1: [
             RibbonButton {

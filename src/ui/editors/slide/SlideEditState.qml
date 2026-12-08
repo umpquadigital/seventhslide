@@ -950,6 +950,9 @@ QtObject {
     /// The text theme context being designed (song, bible, image, video, web,
     /// live, titles); empty elsewhere.
     readonly property string themeContext: state.edit && state.isTextTheme ? String(state.edit.context) : ""
+    /// A song's slides or its title slides: the contexts that play beside a
+    /// song, so its title-slide switch and copyright toggle reach them.
+    readonly property bool songContext: state.themeContext === "song" || state.themeContext === "titles"
     /// The context's own transition ({type, ms}); Titles shows the Song's.
     readonly property var contextTransition: {
         const all = state.settings.transitions || {}
