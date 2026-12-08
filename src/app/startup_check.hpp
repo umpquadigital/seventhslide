@@ -58,6 +58,8 @@ public:
     /// after.
     void finish();
 
+    // ---- For tests ----------------------------------------------------
+    /// The problems found so far.
     [[nodiscard]] const QStringList& problems() const { return problems_; }
 
 signals:

@@ -66,9 +66,7 @@ public:
     Q_INVOKABLE void refresh();
     /// ``refresh`` once, if it has not run yet.
     void ensure_refreshed();
-    [[nodiscard]] bool refreshed() const noexcept { return refreshed_; }
 
-    [[nodiscard]] const std::vector<Tool>& found() const noexcept { return tools_; }
     [[nodiscard]] std::optional<platform::ToolLocation> location(std::string_view name) const;
 
     [[nodiscard]] QVariantList tools() const;
@@ -81,6 +79,12 @@ public:
     [[nodiscard]] static std::string version_lane(std::string_view name);
     [[nodiscard]] const platform::ToolSearch& search() const noexcept { return search_; }
     [[nodiscard]] YtdlpUpdater* ytdlp() noexcept { return ytdlp_.get(); }
+
+    // ---- For tests ----------------------------------------------------
+    /// ``refresh`` has run.
+    [[nodiscard]] bool refreshed() const noexcept { return refreshed_; }
+    /// The tools the last refresh found.
+    [[nodiscard]] const std::vector<Tool>& found() const noexcept { return tools_; }
 
 signals:
     void toolsChanged();
