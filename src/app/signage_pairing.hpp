@@ -31,9 +31,10 @@ class SignagePairing final : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("the sync controller makes its pairing")
 
-    /// ``[{machine, name, showing}]``: the signage machines on this network
-    /// waiting to be paired, once each said its name; ``showing``, it shows
-    /// its code now.
+    /// ``[{machine, name, address, version, showing}]``: the signage machines
+    /// on this network waiting to be paired, once each said its name;
+    /// ``address`` where it was heard from, ``version`` the SeventhSlide it
+    /// runs; ``showing``, it shows its code now.
     Q_PROPERTY(QVariantList machines READ machines NOTIFY changed)
     /// A machine is being added (``add``, until ``ended``).
     Q_PROPERTY(bool adding READ adding NOTIFY changed)
