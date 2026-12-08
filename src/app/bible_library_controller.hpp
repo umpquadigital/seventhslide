@@ -86,9 +86,6 @@ public:
     /// file when this returns. Before the library closes, or the app quits,
     /// so their own writes do not wait on them.
     void stop_taking_bibles();
-    /// A copy of the shipped Bibles, or a Bible import, has the library
-    /// open, to write or wait to.
-    [[nodiscard]] bool taking_bibles() const;
 
     /// Re-read the Bible lists and keep the browse selection on a Bible that
     /// is switched on.
@@ -154,6 +151,11 @@ public:
                                                                  int chapter,
                                                                  int verse_start,
                                                                  int verse_end) const;
+
+    // ---- For tests ----------------------------------------------------
+    /// A copy of the shipped Bibles, or a Bible import, has the library
+    /// open, to write or wait to.
+    [[nodiscard]] bool taking_bibles() const;
 
 signals:
     /// The Bible browse selection moved.

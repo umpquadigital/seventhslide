@@ -71,9 +71,6 @@ public:
     /// file says, read now); one left out loses the file this check wrote.
     [[nodiscard]] Added add_checked(const Checked& checked, bool keep_occupied = false);
 
-    /// ``check_and_write`` and ``add_checked`` in one.
-    [[nodiscard]] Added import_file(const std::filesystem::path& path);
-
     /// Take ``filename`` and its file out of the library. Why it could not be,
     /// in words for people, or empty.
     [[nodiscard]] std::string remove(std::string_view filename);
@@ -111,7 +108,12 @@ public:
                                                const std::filesystem::path& media_root);
     /// Put ``write_bundled``'s faces in the library, and note it has had its copy.
     [[nodiscard]] Added take_bundled(const Checked& checked);
-    /// All three in one. ``faces`` is what was copied.
+
+    // ---- For tests ----------------------------------------------------
+    /// ``check_and_write`` and ``add_checked`` in one.
+    [[nodiscard]] Added import_file(const std::filesystem::path& path);
+    /// ``bundled_to_take``, ``write_bundled`` and ``take_bundled`` in one.
+    /// ``faces`` is what was copied.
     [[nodiscard]] Added take_bundled();
 
 private:
