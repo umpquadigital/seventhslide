@@ -311,11 +311,6 @@ LibraryTab {
             height: Math.ceil(verseText.contentHeight) + tab.rowPadV
             color: Style.panelRowBg(verseRow.selected, verseHover.containsMouse)
             radius: Style.radiusSmall
-            ListRowAccent {
-                cornerRadius: parent.radius
-                selected: verseRow.selected
-                hovered: verseHover.containsMouse
-            }
 
             Text {
                 id: verseNumLabel
@@ -323,7 +318,7 @@ LibraryTab {
                 width: Math.ceil(contentWidth)
                 anchors.verticalCenter: parent.verticalCenter
                 text: String(verseRow.verseNum)
-                color: Style.text
+                color: verseRow.selected ? Style.textStrong : Style.text
                 font.pixelSize: Style.fontBody
                 font.bold: true
             }
@@ -334,7 +329,7 @@ LibraryTab {
                 width: Math.max(1, verseRow.width - x - verseRow.gap)
                 anchors.verticalCenter: parent.verticalCenter
                 text: verseRow.text
-                color: Style.text
+                color: verseRow.selected ? Style.textStrong : Style.text
                 font.pixelSize: Style.fontBody
                 wrapMode: Text.WordWrap
                 lineHeight: 1.35

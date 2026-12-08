@@ -194,7 +194,7 @@ AppDialog {
                             anchors.rightMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: machineRow.modelData.name
-                            color: Style.textBright
+                            color: machineRow.selected ? Style.textStrong : Style.textBright
                             font.pixelSize: Style.fontBody
                             font.weight: Font.DemiBold
                             textFormat: Text.PlainText

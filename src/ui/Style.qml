@@ -163,19 +163,23 @@ QtObject {
 
     /// List rows. A row's background comes from one of two palettes: the
     /// operator panels (panelRow*: library, media, service) or the dialogs
-    /// (dialogRow*). The bar at its left edge is listAccent* in both.
-    /// Selection is gray everywhere. A service row that is on the output is
+    /// (dialogRow*). listAccent* edges a selected or hovered tile.
+    /// Selection is gray everywhere: a hovered row lifts a little, a selected
+    /// one clearly, and its words brighten a step (selectedInk), so the two
+    /// never read alike. A service row that is on the output is
     /// liveRow* instead: that blue tells the operator what is showing, so it
     /// stays distinct from selection.
     readonly property color panelRow: "#1a1a1a"
-    readonly property color panelRowHover: "#242424"
-    readonly property color panelRowSel: "#252525"
+    readonly property color panelRowHover: "#1f1f1f"
+    readonly property color panelRowSel: "#2e2e2e"
     readonly property color panelRowSelHover: "#363636"
+    /// A row a neighbouring column hangs off (PickRow's ``trail``): between
+    /// hover and selection.
+    readonly property color panelRowTrail: "#262626"
     readonly property color liveRow: "#093e73"
     readonly property color liveRowHover: "#0b4a86"
     readonly property color listAccentHover: "#404040"
     readonly property color listAccentSel: "#808080"
-    readonly property color listAccentSelHover: "#9a9a9a"
     /// A one-line list row. Two-line rows, dividers and nested rows size
     /// themselves.
     readonly property int listRowH: 32
@@ -186,15 +190,20 @@ QtObject {
         return style.linkSetColors[index % style.linkSetColors.length]
     }
 
+    /// What ``ink`` becomes on a selected row: a step brighter.
+    function selectedInk(ink) {
+        if (Qt.colorEqual(ink, style.textCaption) || Qt.colorEqual(ink, style.textMuted))
+            return style.textSoft
+        if (Qt.colorEqual(ink, style.textSoft))
+            return style.textBright
+        if (Qt.colorEqual(ink, style.text) || Qt.colorEqual(ink, style.textBright))
+            return style.textStrong
+        return ink
+    }
     function panelRowBg(selected, hovered) {
         if (selected)
             return hovered ? style.panelRowSelHover : style.panelRowSel
         return hovered ? style.panelRowHover : style.panelRow
-    }
-    function listAccent(selected, hovered) {
-        if (selected)
-            return hovered ? style.listAccentSelHover : style.listAccentSel
-        return hovered ? style.listAccentHover : "transparent"
     }
     readonly property color dialogControlBorder: style.controlEdge
     readonly property color dialogControlBorderHover: style.controlEdgeHover
@@ -645,7 +654,7 @@ QtObject {
     /// rail's current page, the window's outline.
     readonly property color windowBar: style.headerBg
     readonly property color windowRail: "#181818"
-    readonly property color railItemOn: "#252525"
+    readonly property color railItemOn: style.panelRowSel
     readonly property color windowEdge: style.modalEdge
     /// The title bar's and footer bar's height; the rail's width.
     readonly property int windowBarH: 44

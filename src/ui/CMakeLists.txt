@@ -190,7 +190,6 @@ qt_add_qml_module(seventhslide_ui
         controls/GroupRow.qml
         controls/GroupDisclosureRow.qml
         controls/EmptyListNote.qml
-        controls/ListRowAccent.qml
         controls/HandleTile.qml
         controls/RoundedImage.qml
         controls/IconPickerButton.qml

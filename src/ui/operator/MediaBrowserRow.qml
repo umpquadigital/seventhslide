@@ -62,12 +62,6 @@ Item {
             color: Style.accent
         }
 
-        ListRowAccent {
-            cornerRadius: parent.radius
-            selected: row.selected
-            hovered: rowHover.containsMouse
-        }
-
         // 16:9 thumb / folder / parent glyph
         Rectangle {
             id: listThumbBox
@@ -133,7 +127,7 @@ Item {
                     return ".."
                 return rowWrap.name
             }
-            color: Style.text
+            color: row.selected ? Style.textStrong : Style.text
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight
         }

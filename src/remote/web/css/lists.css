@@ -13,8 +13,9 @@
 .scroll-list:focus-visible { outline-offset: -2px; }
 
 /* --- Rows (the rundown's and the library's) --------------------------------
-   Style.listRowH high, panelRow, the bar at the left edge listAccent; a
-   service row on the output is liveRow, with the accent bar. */
+   Style.listRowH high, panelRow: a step lighter under the pointer, clearly
+   lighter and its words brighter when selected; a service row on the output
+   is liveRow. */
 .list-item {
   position: relative;
   display: flex;
@@ -31,18 +32,8 @@
   user-select: none;
   touch-action: manipulation;
 }
-.list-item::before {
-  content: '';
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  width: 3px;
-  border-radius: 1px;
-  background: transparent;
-}
-.list-item.marquee-selected { background: var(--panel-row-sel); }
-.list-item.marquee-selected::before { background: var(--list-accent-sel); }
+.list-item.marquee-selected { background: var(--panel-row-sel); color: var(--text-strong); }
 .list-item.playing { background: var(--live-row); color: var(--text-strong); }
-.list-item.playing::before { background: var(--accent); }
 .list-item .row-title {
   flex: 1;
   min-width: 0;
@@ -53,16 +44,15 @@
 .list-item .row-num { flex: none; color: var(--text-muted); }
 .list-item .row-sub { flex: none; color: var(--text-muted); font-size: var(--font-small); }
 .list-item .row-ic { width: 14px; height: 14px; color: var(--icon-idle); }
+.list-item.marquee-selected .row-num,
+.list-item.marquee-selected .row-ic,
 .list-item.playing .row-num,
 .list-item.playing .row-ic { color: var(--text-strong); }
 .list-item.playing .row-sub { color: var(--count-ink-sel); }
 @media (hover: hover) {
   .list-item:hover { background: var(--panel-row-hover); }
-  .list-item:hover::before { background: var(--list-accent-hover); }
   .list-item.marquee-selected:hover { background: var(--panel-row-sel-hover); }
-  .list-item.marquee-selected:hover::before { background: var(--list-accent-sel-hover); }
   .list-item.playing:hover { background: var(--live-row-hover); }
-  .list-item.playing:hover::before { background: var(--accent); }
 }
 @media (pointer: coarse) {
   .list-item { min-height: 40px; }

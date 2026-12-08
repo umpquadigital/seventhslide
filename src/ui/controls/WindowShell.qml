@@ -75,14 +75,6 @@ Rectangle {
         color: railItem.on ? Style.railItemOn
              : (railHover.containsMouse && !railItem.heading ? Style.ghostHover
                                                              : "transparent")
-
-        Rectangle {
-            visible: railItem.on
-            width: 3
-            height: parent.height
-            radius: 1
-            color: Style.selectedBar
-        }
         // A heading sits at the rail's edge, as a label over a field does:
         // over the search under it, and the pages' own edges.
         Text {

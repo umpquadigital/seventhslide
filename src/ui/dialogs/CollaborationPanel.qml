@@ -227,7 +227,7 @@ Item {
                         }
 
                         // A note of what a computer changed, a row as the wells' rows
-                        // are (their fill, their bar under the pointer), opened to its
+                        // are (their fill, lighter under the pointer), opened to its
                         // records.
                         Rectangle {
                             visible: row.kind === "changes"
@@ -235,11 +235,6 @@ Item {
                             height: visible ? note.implicitHeight : 0
                             radius: Style.radiusSmall
                             color: noteHead.containsMouse ? Style.logNoteRowHover : Style.logNoteRow
-
-                            ListRowAccent {
-                                hovered: noteHead.containsMouse
-                                cornerRadius: Style.radiusSmall
-                            }
 
                             Column {
                                 id: note

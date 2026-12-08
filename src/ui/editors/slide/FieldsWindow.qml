@@ -206,12 +206,6 @@ Item {
                     height: 38
                     radius: Style.radiusSmall
                     color: fieldRow.selected ? Style.panelRowSel : Style.groupBg
-                    Rectangle {
-                        visible: fieldRow.selected
-                        width: 3
-                        height: parent.height
-                        color: Style.selectedBar
-                    }
                     MouseArea {
                         anchors.fill: parent
                         onPressed: function (mouse) {

@@ -12,6 +12,7 @@ import SeventhSlide
 // them in the middle of the cell (a row's place in an Order column). In a row
 // of several cells that open, ``tabMoves`` makes Tab and Shift+Tab hand the
 // text over with ``tabbed`` instead, for the table to open the next cell.
+// In a selected TableRow its words are a step brighter (Style.selectedInk).
 Item {
     id: cell
     property string text: ""
@@ -24,6 +25,15 @@ Item {
     property color ink: Style.text
     property int leftInset: 10
     property int maxLength: 32767
+    /// The TableRow it sits in is selected (and not live, whose blue has its
+    /// own inks): the words take Style.selectedInk.
+    readonly property bool rowSelected: {
+        for (let p = cell.parent; p; p = p.parent) {
+            if (p instanceof TableRow)
+                return p.selected && !p.live
+        }
+        return false
+    }
     signal committed(string text)
     signal canceled()
     /// Tab (``backward`` for Shift+Tab) in a ``tabMoves`` cell, with its text.
@@ -51,7 +61,7 @@ Item {
         text: cell.text
         // A name may come from anywhere, a machine on the network included.
         textFormat: Text.PlainText
-        color: cell.ink
+        color: cell.rowSelected ? Style.selectedInk(cell.ink) : cell.ink
         opacity: cell.dim ? Style.offOpacity : 1
         font.pixelSize: Style.fontBody
         font.weight: cell.bold ? Font.DemiBold : Font.Normal

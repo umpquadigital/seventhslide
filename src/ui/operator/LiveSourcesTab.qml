@@ -222,11 +222,6 @@ LibraryTab {
             radius: Style.radiusSmall
             color: Style.panelRowBg(row.selected, hover.containsMouse)
 
-            ListRowAccent {
-                cornerRadius: parent.radius
-                selected: row.selected
-                hovered: hover.containsMouse
-            }
             // A still of its picture, taken each time the tab shows; the
             // kind's glyph until there is one.
             Rectangle {
@@ -280,7 +275,7 @@ LibraryTab {
                     Text {
                         width: parent.width - (x > 0 ? x : 0)
                         text: row.name
-                        color: Style.text
+                        color: row.selected ? Style.textStrong : Style.text
                         font.pixelSize: Style.fontBody
                         elide: Text.ElideRight
                     }
@@ -289,7 +284,7 @@ LibraryTab {
                     width: parent.width
                     text: [row.kindLabel, row.detail]
                           .filter(t => t.length).join(", ")
-                    color: Style.textCaption
+                    color: row.selected ? Style.textSoft : Style.textCaption
                     font.pixelSize: Style.fontSmall
                     elide: Text.ElideRight
                 }
