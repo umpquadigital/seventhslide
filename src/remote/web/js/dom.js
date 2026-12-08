@@ -1,5 +1,6 @@
 // What every view uses: elements by id, toasts, empty-list notes, elements,
-// glyphs and pictures, and a media transport's Play / Pause and clock.
+// glyphs and pictures, a media transport's Play / Pause and clock, the row
+// chosen in a list, and what the browser tab keeps.
 
 export const $ = (id) => document.getElementById(id);
 
@@ -7,6 +8,28 @@ export function toast(text, level) {
   const note = el('div', `app-toast ${level || ''}`.trim(), text);
   $('toasts').appendChild(note);
   setTimeout(() => note.remove(), 2600);
+}
+
+/* How long typing pauses before a search box's words are looked up. */
+export const TYPING_PAUSE_MS = 220;
+
+/* Mark the row of ``rows`` that ``isChosen(row)`` holds for as chosen, and
+   every other row as not. */
+export function paintSelected(rows, isChosen) {
+  for (const row of rows) {
+    const chosen = isChosen(row);
+    row.classList.toggle('marquee-selected', chosen);
+    row.setAttribute('aria-selected', String(chosen));
+  }
+}
+
+/* What this browser tab keeps under ``key`` (sessionStorage is per browser
+   tab), or ``fallback`` when it keeps nothing there or storage is off. */
+export function sessionValue(key, fallback) {
+  try { return sessionStorage.getItem(key) || fallback; } catch { return fallback; }
+}
+export function keepSessionValue(key, value) {
+  try { sessionStorage.setItem(key, value); } catch { /* storage off */ }
 }
 
 /* The note a list shows in place of rows it does not have. */

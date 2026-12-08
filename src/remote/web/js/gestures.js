@@ -7,8 +7,8 @@ let activatedByClick = null;
    double-click plays. Each gesture plays once: when the first click of a
    double-click already played (the row was selected), the second does not
    play again. The browser's click count (``e.detail``) names the gesture; it
-   survives the row being drawn again between the clicks, which a rundown
-   click does. ``key`` names the row. */
+   survives the row being drawn again between the clicks, which a patch
+   arriving between them does. ``key`` names the row. */
 export function selectOrActivate(e, key, isSelected, select, activate) {
   if (e.detail >= 2) {
     if (e.detail === 2 && activatedByClick !== key) activate();

@@ -74,8 +74,11 @@ test.describe('the rundown', () => {
 
   test('one row is selected at a time', async ({ remote }) => {
     await remote.serviceRow('Holy Holy Holy').click();
+    await expect(remote.serviceRow('Holy Holy Holy')).toHaveAttribute('aria-selected', 'true');
     await remote.serviceRow('sunrise.png').click({ modifiers: ['ControlOrMeta'] });
     await expect(remote.serviceRow('sunrise.png')).toHaveClass(/\bmarquee-selected\b/);
+    await expect(remote.serviceRow('sunrise.png')).toHaveAttribute('aria-selected', 'true');
+    await expect(remote.serviceRow('Holy Holy Holy')).toHaveAttribute('aria-selected', 'false');
     await expect(remote.serviceList.locator('.marquee-selected')).toHaveCount(1);
   });
 

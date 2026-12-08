@@ -4,7 +4,7 @@
 // HttpOnly cookie with every request and with the socket's upgrade, where
 // no script can read it.
 
-import { $, toast } from './dom.js';
+import { $, keepSessionValue, sessionValue, toast } from './dom.js';
 import { dropPendingCursors, focusedStackId, state, syncPendingCursor } from './state.js';
 
 let socket = null;
@@ -63,14 +63,13 @@ function dropPendingCursor() {
   if (dropPendingCursors()) views.refused();
 }
 
-// This device's stack tab, kept across a dropped connection and a reload
-// (sessionStorage is per browser tab), so reconnecting does not move it to
-// the console's.
+// This device's stack tab, kept across a dropped connection and a reload,
+// so reconnecting does not move it to the console's.
 function savedTab() {
-  try { return sessionStorage.getItem('ss_tab') || ''; } catch { return ''; }
+  return sessionValue('ss_tab', '');
 }
 function saveTab(id) {
-  try { if (id) sessionStorage.setItem('ss_tab', id); } catch { /* storage off */ }
+  if (id) keepSessionValue('ss_tab', id);
 }
 
 // Answer every command still waiting with a refusal: the connection it went

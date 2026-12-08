@@ -1,10 +1,9 @@
 // The Bibles tab: which Bible, the reference typed and the book names
 // suggested for it, and the chapter's verses to choose and play.
 
-import { $, el, emptyNote } from './dom.js';
+import { $, TYPING_PAUSE_MS, el, emptyNote, paintSelected } from './dom.js';
 import { api, send } from './connection.js';
-import { selectOrActivate } from './gestures.js';
-import { renderLibrary, syncLibToolbar } from './library.js';
+import { makeRow, renderLibrary, syncLibToolbar } from './library.js';
 import { closeMenu, menuOpen, wireMenu } from './menus.js';
 
 // The Bible and chapter shown, the reference typed, the Bibles there are,
@@ -47,39 +46,35 @@ export function renderBibleVerses(list) {
     return;
   }
   for (const v of bible.verses) {
-    const row = el('div', 'list-item verse-item'
-      + (bible.selected === v.verse_num ? ' marquee-selected' : ''));
-    row.dataset.verse = String(v.verse_num);
-    row.setAttribute('role', 'option');
-    row.setAttribute('aria-selected', String(bible.selected === v.verse_num));
-    row.append(el('span', 'verse-num', String(v.verse_num)), el('span', 'row-title', v.text || ''));
     const bibleId = bible.current.id;
     const book = bible.current.book;
     const chapter = bible.current.chapter;
-    const play = () => {
-      if (!book || !chapter) return;
-      send('playBibleRef', {
-        bibleId, book, chapter,
-        verseStart: v.verse_num, verseEnd: v.verse_num,
-      });
-    };
-    row.onclick = (e) => selectOrActivate(e, `verse:${bibleId}:${book}:${chapter}:${v.verse_num}`,
-      () => bible.selected === v.verse_num,
-      () => {
+    const row = makeRow({
+      cls: 'verse-item',
+      thumb: el('span', 'verse-num', String(v.verse_num)),
+      title: v.text || '',
+      key: `verse:${bibleId}:${book}:${chapter}:${v.verse_num}`,
+      isChosen: () => bible.selected === v.verse_num,
+      choose: () => {
         bible.selected = v.verse_num;
         paintBibleSelection();
       },
-      play);
+      activate: () => {
+        if (!book || !chapter) return;
+        send('playBibleRef', {
+          bibleId, book, chapter,
+          verseStart: v.verse_num, verseEnd: v.verse_num,
+        });
+      },
+    });
+    row.dataset.verse = String(v.verse_num);
     list.appendChild(row);
   }
 }
 
 function paintBibleSelection() {
-  for (const row of document.querySelectorAll('#libList .verse-item')) {
-    const chosen = Number(row.dataset.verse) === bible.selected;
-    row.classList.toggle('marquee-selected', chosen);
-    row.setAttribute('aria-selected', String(chosen));
-  }
+  paintSelected(document.querySelectorAll('#libList .verse-item'),
+    (row) => Number(row.dataset.verse) === bible.selected);
 }
 
 let bibleSearchGen = 0;
@@ -272,7 +267,7 @@ export function wireBible() {
     bible.search = e.target.value;
     $('bibleSearchClear').hidden = !bible.search;
     clearTimeout(bibleSearchTimer);
-    bibleSearchTimer = setTimeout(() => liveBibleSearch(), 140);
+    bibleSearchTimer = setTimeout(() => liveBibleSearch(), TYPING_PAUSE_MS);
   });
   $('bibleQuickRef').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' && bible.suggestions.length) {
