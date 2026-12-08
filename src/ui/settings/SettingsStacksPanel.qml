@@ -168,7 +168,7 @@ Item {
                         // Its place, front to back, a column of its own.
                         TableTextCell {
                             Layout.preferredWidth: Style.orderColumnW
-                            text: String(stack.index + 1)
+                            text: qsTr("#%1").arg(stack.index + 1)
                             ink: Style.textSoft
                             centered: true
                         }
@@ -177,8 +177,9 @@ Item {
                         Item {
                             Layout.preferredWidth: panel.iconW
                             Layout.fillHeight: true
-                            IconPickerButton {
-                                anchors.centerIn: parent
+                            IconPickerCell {
+                                anchors.fill: parent
+                                anchors.margins: 5
                                 icons: panel.show ? panel.show.stacks.iconIds() : []
                                 current: stack.modelData.icon
                                 onPicked: function (id) {

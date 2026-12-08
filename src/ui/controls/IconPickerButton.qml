@@ -1,56 +1,29 @@
-pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// A row's icon choice (a stack's, an output's): a button showing the current
+// A row's icon choice in a form (an output's): a button showing the current
 // glyph and a caret, opening a grid of glyphs lined up with the button's right
-// edge. ``icons`` are glyph ids (a stack's list, an output's).
+// edge. ``icons`` are glyph ids (a stack's list, an output's). In a table's
+// cell, IconPickerCell is the same choice without the button's face.
 AppButton {
     id: button
     property var icons: []
     property string current: ""
     signal picked(string id)
 
-    function _url(id, ink) {
-        return Icons.url(id, ink, 2)
-    }
-
     hint: qsTr("Icon")
     size: "control"
     splitMenu: true
     menuOpen: grid.visible
-    iconSource: button._url(button.current, button.ink)
+    iconSource: Icons.url(button.current, button.ink, 2)
     onClicked: grid.visible ? grid.close() : grid.openAt()
     onMenuClicked: grid.visible ? grid.close() : grid.openAt()
 
-    AppMenu {
+    IconGridMenu {
         id: grid
         anchorItem: button
-        alignRight: true
-        minWidth: 0
-
-        MenuHeading { text: qsTr("Icon") }
-        Grid {
-            leftPadding: 4
-            rightPadding: 4
-            bottomPadding: 4
-            columns: 6
-            spacing: 3
-            Repeater {
-                model: button.icons
-                delegate: AppButton {
-                    id: choice
-                    required property string modelData
-                    size: "standard"
-                    ghost: choice.modelData !== button.current
-                    primary: choice.modelData === button.current
-                    iconSource: button._url(choice.modelData, choice.ink)
-                    onClicked: {
-                        grid.close()
-                        button.picked(choice.modelData)
-                    }
-                }
-            }
-        }
+        icons: button.icons
+        current: button.current
+        onPicked: function (id) { button.picked(id) }
     }
 }

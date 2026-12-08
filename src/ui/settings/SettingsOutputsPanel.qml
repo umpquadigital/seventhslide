@@ -151,7 +151,7 @@ Item {
                         // Its place, 1 the first.
                         TableTextCell {
                             Layout.preferredWidth: Style.orderColumnW
-                            text: String(output.index + 1)
+                            text: qsTr("#%1").arg(output.index + 1)
                             ink: Style.textSoft
                             centered: true
                             dim: !output.isOn
@@ -162,9 +162,12 @@ Item {
                             Layout.preferredWidth: panel.iconW
                             Layout.fillHeight: true
                             opacity: output.isOn ? 1 : Style.offOpacity
-                            HandleTile {
+                            Image {
                                 anchors.centerIn: parent
-                                iconSource: Icons.url(output.icon, Style.textSoft, 2)
+                                width: 16
+                                height: 16
+                                source: Icons.url(output.icon, Style.textSoft, 2)
+                                sourceSize: Qt.size(16, 16)
                             }
                         }
                         TableGroove {}

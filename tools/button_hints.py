@@ -22,7 +22,7 @@ from _check import blank, line_of, report, source_files, unused
 BASE = "AppButton"
 # (file, the button's id): why its glyph says it all.
 ALLOWED = {
-    ("src/ui/controls/IconPickerButton.qml", "choice"):
+    ("src/ui/controls/IconGridMenu.qml", "choice"):
         "a cell of the icon grid: the glyph is the choice itself, and glyphs have no names in words",
 }
 COMPONENT = re.compile(r"\bcomponent\s+(\w+)\s*:\s*([\w.]+)\s*\{")

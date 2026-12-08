@@ -124,7 +124,7 @@ ScrollPage {
                     // Its place, 1 the highest.
                     TableTextCell {
                         Layout.preferredWidth: Style.orderColumnW
-                        text: String(prioRow.index + 1)
+                        text: qsTr("#%1").arg(prioRow.index + 1)
                         ink: Style.textSoft
                         centered: true
                     }

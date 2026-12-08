@@ -4,7 +4,7 @@ import SeventhSlide
 // The square tile at the start of a reorderable row: a Library tab's glyph, a
 // build step's number. It is the row's drag handle - the caller puts its
 // ReorderMouseArea inside - and it lights up under the pointer so it reads as
-// one. Without ``draggable`` it is just the tile (an output's icon).
+// one. Without ``draggable`` it is just the tile.
 Rectangle {
     id: tile
     /// A glyph URL to draw, or none.
