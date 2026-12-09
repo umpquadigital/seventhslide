@@ -498,7 +498,11 @@ To make a release:
 
 To try the packages before you tag a release, run the workflow by hand on a
 branch (Actions > Release > Run workflow). It builds the packages and keeps
-them as artifacts of the run, without creating a release.
+them as artifacts of the run, without creating a release. Their version is
+labelled `alpha.dev.` and the run's number (`1.3.0-alpha.dev.57`, and
+`1.3.0~alpha.dev.57` for apt), which comes before every beta and release of
+that version for the app, apt and rpm alike, so a beta or release installs
+over a trial build as an upgrade and the app offers it one.
 
 None of the packages is code-signed for its platform. That would require an
 Apple Developer ID (with notarization) and a Windows code-signing
