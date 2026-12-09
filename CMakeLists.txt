@@ -24,7 +24,8 @@ project(SeventhSlide
 # A pre-release is the version above with a label: tag v1.3.0-beta.2 builds
 # with SEVENTHSLIDE_VERSION_LABEL=beta.2, and the app calls itself
 # 1.3.0-beta.2 (seventhslide::version_string). A release has none. The
-# release workflow sets it from the tag (tools/release_version.py).
+# release workflow sets it from the tag, or, started by hand without one, to
+# alpha.dev.<run number> (tools/release_version.py).
 set(SEVENTHSLIDE_VERSION_LABEL "" CACHE STRING
     "A pre-release's label, after the dash in its tag (beta.2); empty for a release")
 if(SEVENTHSLIDE_VERSION_LABEL STREQUAL "")

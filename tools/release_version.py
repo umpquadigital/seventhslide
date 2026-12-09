@@ -8,7 +8,12 @@ refused, so the version is changed in CMakeLists.txt first, not only in the
 tag. A tag is refused too while the release key's public half is not in
 src/core/include/seventhslide/update/release_key.hpp as a minisign public key:
 a build without it checks for no updates. Without a tag (a release workflow
-started by hand on a branch), the project version is built as it is.
+started by hand on a branch), the project version is built with the label
+``alpha.dev.N``, N the workflow's run number: a trial calls itself 1.3.0-alpha.dev.N,
+which comes before every beta and release of 1.3.0 for the app, apt and rpm alike
+(``dev.N`` alone would come after ``beta``), so a beta or release installs over it
+as an upgrade and the app offers it one. Without a run number either, the project
+version is built as it is.
 
 Prints ``name=value`` lines, as $GITHUB_OUTPUT takes them:
 
@@ -18,7 +23,8 @@ Prints ``name=value`` lines, as $GITHUB_OUTPUT takes them:
     prerelease=true        whether GitHub marks the release a pre-release
 
     python3 tools/release_version.py --tag v1.3.0-beta.2   # exit 1 if it does not match
-    python3 tools/release_version.py                       # no tag: the project version
+    python3 tools/release_version.py --run 57              # a trial: 1.3.0-alpha.dev.57
+    python3 tools/release_version.py                       # neither: the project version
 """
 from __future__ import annotations
 
@@ -66,10 +72,24 @@ def check_release_key(header_text: str) -> None:
                          "minisign public key's line (tools/sign_release.py public-key prints it)")
 
 
-def release(tag: str | None, version: str) -> dict[str, str]:
-    """What to build for ``tag`` (None: no tag) when the project is ``version``."""
+# A trial's label: "alpha" sorts before "beta" as SemVer, dpkg and rpm compare
+# labels, and the run number orders trials among themselves.
+TRIAL_LABEL = "alpha.dev.{run}"
+
+
+def release(tag: str | None, version: str, run: int | None = None) -> dict[str, str]:
+    """What to build for ``tag`` (None: no tag) when the project is ``version``.
+
+    Without a tag, ``run`` (the workflow's run number) labels a trial build.
+    """
     if tag is None:
-        return {"version": version, "numbers": version, "label": "", "prerelease": "false"}
+        if run is None:
+            return {"version": version, "numbers": version, "label": "", "prerelease": "false"}
+        if run < 1:
+            raise ValueError(f"run number {run} is not a positive number")
+        label = TRIAL_LABEL.format(run=run)
+        return {"version": f"{version}-{label}", "numbers": version, "label": label,
+                "prerelease": "true"}
     match = TAG.match(tag)
     if not match:
         raise ValueError(f"tag {tag!r} is not v1.2.3 or v1.2.3-label (letters, digits, dots)")
@@ -88,10 +108,14 @@ def release(tag: str | None, version: str) -> dict[str, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tag", help="the release tag (v1.3.0, v1.3.0-beta.2)")
+    parser.add_argument("--run", type=int,
+                        help="without a tag, the workflow's run number, which labels a trial")
     args = parser.parse_args()
+    if args.tag is not None and args.run is not None:
+        parser.error("--run labels a build without a tag; a tag's label is its own")
     try:
         version = project_version((ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))
-        out = release(args.tag, version)
+        out = release(args.tag, version, args.run)
         if args.tag is not None:
             check_release_key(RELEASE_KEY_FILE.read_text(encoding="utf-8"))
     except ValueError as error:

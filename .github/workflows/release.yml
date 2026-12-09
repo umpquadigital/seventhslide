@@ -18,7 +18,9 @@ name: Release
 #
 # Started by hand (Actions > Release > Run workflow) on any branch, it builds
 # the packages and keeps them with the run, with no release: a trial before
-# tagging. docs/BUILDING.md, "Releases", says how a release is made.
+# tagging. A trial is labelled alpha.dev.<run number> (1.3.0-alpha.dev.57), so
+# it comes before every beta and release of its version and they install over
+# it as upgrades. docs/BUILDING.md, "Releases", says how a release is made.
 #
 # The jobs that build have only read access; only the last one, which makes
 # the release, can write. The actions from outside this repository are pinned
@@ -57,7 +59,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             python3 tools/release_version.py --tag "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
           else
-            python3 tools/release_version.py | tee -a "$GITHUB_OUTPUT"
+            python3 tools/release_version.py --run "$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_OUTPUT"
           fi
 
   # Ubuntu 24.04's Qt is below the 6.8 floor, so this deb carries Qt from aqt
