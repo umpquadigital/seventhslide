@@ -3,9 +3,10 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // A row in a pick list (the Libraries & Profiles columns, a song editor
-// well): filled, a faint bar at its left edge under the pointer and a bright
-// one when selected, a semibold title, an optional quieter second line, and
-// on the right a check (``checked``) and an arrow (``trailingArrow``).
+// well): filled, a step lighter under the pointer and clearly lighter, its
+// words brighter, when selected; a semibold title, an optional quieter second
+// line, and on the right a check (``checked``) and an arrow
+// (``trailingArrow``).
 // ``trail`` keeps a dim highlight on the row a neighbouring column hangs off.
 // A ``code`` (V1, C1, Th) leads the title in its own colour; a second line of
 // more than one line (``subtitleLines``: a verse's words) grows the row. An
@@ -59,18 +60,9 @@ Rectangle {
                     : (row.subtitle.length ? Style.listRowTallH : Style.listRowH)
     radius: Style.radiusSmall
     opacity: row.lifted ? 0.4 : 1
-    color: row.trail && !row.selected ? Style.panelRowHover
+    color: row.trail && !row.selected ? Style.panelRowTrail
          : Style.panelRowBg(row.selected, area.containsMouse)
 
-    Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: 3
-        radius: 1
-        color: row.trail && !row.selected ? Style.listAccentHover
-             : Style.listAccent(row.selected, area.containsMouse)
-    }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 10

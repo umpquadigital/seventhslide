@@ -203,14 +203,6 @@ Item {
                         radius: Style.radiusSmall
                         color: Style.panelRowBg(faceRow.selected, facePress.containsMouse)
 
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: 3
-                            radius: 1
-                            color: Style.listAccent(faceRow.selected, facePress.containsMouse)
-                        }
                         Text {
                             id: styleName
                             anchors.left: parent.left
@@ -233,7 +225,8 @@ Item {
                             text: faceRow.modelData.loaded
                                   ? qsTr("Rejoice always.")
                                   : qsTr("Its file is not here, or is damaged.")
-                            color: faceRow.modelData.loaded ? Style.text : Style.textWarning
+                            color: !faceRow.modelData.loaded ? Style.textWarning
+                                 : (faceRow.selected ? Style.textStrong : Style.text)
                             font.family: faceRow.modelData.loaded ? faceRow.modelData.qtFamily
                                                                   : Application.font.family
                             font.styleName: faceRow.modelData.loaded ? faceRow.modelData.qtStyle : ""

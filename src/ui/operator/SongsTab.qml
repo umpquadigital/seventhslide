@@ -199,11 +199,6 @@ LibraryTab {
             height: songBody.implicitHeight + tab.rowPadV
             color: Style.panelRowBg(songDelegate.chosen, songHover.containsMouse)
             radius: Style.radiusSmall
-            ListRowAccent {
-                cornerRadius: parent.radius
-                selected: songDelegate.chosen
-                hovered: songHover.containsMouse
-            }
 
             Column {
                 id: songBody

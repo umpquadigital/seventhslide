@@ -187,21 +187,6 @@ ListView {
                 color: Style.accent
             }
 
-            // Left accent bar.
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                height: row.headerH
-                width: 3
-                radius: 1
-                visible: !row.isDivider
-                color: {
-                    if (row.selected)
-                        return Style.accent
-                    return Style.listAccent(row.uiSelected, rowDrag.containsMouse)
-                }
-            }
-
             // Divider chrome
             Rectangle {
                 anchors.left: parent.left
@@ -243,14 +228,14 @@ ListView {
                         Layout.preferredHeight: 10
                         Layout.rightMargin: 2
                         source: Icons.url(row.folderOpen ? "chevronDown" : "chevronRight",
-                                          row.selected ? Style.textStrong : Style.textCaption, 2.5)
+                                          row.selected || row.uiSelected ? Style.textStrong : Style.textCaption, 2.5)
                         sourceSize: Qt.size(10, 10)
                     }
 
                     Text {
                         visible: !row.isDivider && row.displayNumber > 0
                         text: row.displayNumber + "."
-                        color: row.selected ? Style.textStrong : Style.textMuted
+                        color: row.selected || row.uiSelected ? Style.textStrong : Style.textMuted
                         font.pixelSize: Style.fontBody
                         Layout.preferredWidth: implicitWidth
                     }
@@ -260,7 +245,7 @@ ListView {
                         Layout.preferredWidth: 14
                         Layout.preferredHeight: 14
                         source: itemList.panel.iconUrl(row.iconKind,
-                                             row.selected ? Style.textStrong : Style.iconIdle)
+                                             row.selected || row.uiSelected ? Style.textStrong : Style.iconIdle)
                         sourceSize: Qt.size(14, 14)
                         smooth: true
                         asynchronous: false
@@ -276,7 +261,7 @@ ListView {
                         visible: !row.isDivider
                         Layout.fillWidth: true
                         text: row.title
-                        color: row.selected ? Style.textStrong : Style.text
+                        color: row.selected || row.uiSelected ? Style.textStrong : Style.text
                         font.pixelSize: Style.fontBody
                         elide: Text.ElideRight
                     }

@@ -30,14 +30,12 @@
 
   /* Rows */
   --panel-row: #1a1a1a;
-  --panel-row-hover: #242424;
-  --panel-row-sel: #252525;
+  --panel-row-hover: #1f1f1f;
+  --panel-row-sel: #2e2e2e;
   --panel-row-sel-hover: #363636;
   --live-row: #093e73;
   --live-row-hover: #0b4a86;
   --list-accent-hover: #404040;
-  --list-accent-sel: #808080;
-  --list-accent-sel-hover: #9a9a9a;
   --count-ink-sel: #c8d8ef;
 
   /* Controller lines */

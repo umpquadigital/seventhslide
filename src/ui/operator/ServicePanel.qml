@@ -821,18 +821,6 @@ Rectangle {
         border.width: 1
         border.color: Style.accent
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 3
-            radius: 1
-            visible: itemList.dragActive ? !itemList.dragIsDivider : true
-            color: itemList.dragActive
-                   ? (itemList.dragIsLive ? Style.accent : Style.listAccentSel)
-                   : Style.accent
-        }
-
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: itemList.dragActive && itemList.dragIsDivider ? 8 : 10
