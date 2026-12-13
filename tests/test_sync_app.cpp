@@ -13,6 +13,7 @@
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "operator_ui.hpp"
+#include "shipped_fonts.hpp"
 #include "song_list_model.hpp"
 #include "store_file_helpers.hpp"
 #include "sync_controller.hpp"
@@ -120,9 +121,9 @@ struct AppComputer {
         o.sync_now_quiet_ms = 300;
         o.sync_now_reach_ms = sync_now_reach_ms;
         o.sync_now_answer_ms = sync_now_answer_ms;
-        return o;
         o.edit_settle_ms = 200;
         o.edit_check_ms = 100;
+        return o;
     }
 
     /// Its sync started, or started again as SeventhSlide would be
@@ -449,6 +450,7 @@ TEST_CASE("A library's fonts reach a computer joining it, and one removed stays 
     AppComputer laptop(QStringLiteral("Laptop"));
     using seventhslide::db::FontRepository;
     // Taken as a new library takes them, which AppComputer leaves out.
+    const seventhslide::test::TakingShippedFonts taking;
     seventhslide::test::forget_bundled_taken(church.db());
     church.facade.fonts()->library_opened();
     REQUIRE(wait_until([&] { return FontRepository(church.db()).bundled_taken(); }));
@@ -473,6 +475,8 @@ TEST_CASE("A computer joining a library has the fonts the others have: it copies
     AppComputer church(QStringLiteral("Church PC"));
     AppComputer laptop(QStringLiteral("Laptop"));
     using seventhslide::db::FontRepository;
+    // Taking what is shipped where it may.
+    const seventhslide::test::TakingShippedFonts taking;
     // Made where a SeventhSlide that shipped no fonts runs: no shipped fonts,
     // and not even the note that they were taken.
     church.facade.fonts()->set_may_take_shipped([] { return false; });
@@ -2281,7 +2285,9 @@ TEST_CASE("Sync off, a synced library opens as it may without it: view only for 
             std::filesystem::create_directories(list_entry);
         }
         {
-            // Started again as main() starts it.
+            // Started again as main() starts it, taking what is shipped where
+            // it may.
+            const seventhslide::test::TakingShippedFonts taking;
             SessionFacade again;
             QSignalSpy errors(&again, &SessionFacade::errorOccurred);
             again.load_libraries(data);
@@ -2970,6 +2976,8 @@ TEST_CASE("A synced library with no place here takes nothing shipped, and is vie
     doc.erase("libraries");
     write_file_bytes(file, doc.dump());
     {
+        // Taking what is shipped where it may.
+        const seventhslide::test::TakingShippedFonts taking;
         SessionFacade again;
         again.load_libraries(stage.dir.path);
         SyncController sync(again, stage.options());

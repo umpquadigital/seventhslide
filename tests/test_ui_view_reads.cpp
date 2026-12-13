@@ -15,6 +15,7 @@
 #include "media_controller.hpp"
 #include "operator_ui.hpp"
 #include "sample_library.hpp"
+#include "shipped_fonts.hpp"
 #include "output_list_model.hpp"
 #include "profile_controller.hpp"
 #include "service_item_model.hpp"
@@ -26,6 +27,7 @@
 #include "test_temp_dir.hpp"
 #include "ui_library_fixture.hpp"
 #include "ui_test_helpers.hpp"
+#include "test_wait.hpp"
 #include "wav_fixture.hpp"
 
 #include <seventhslide/db/bible_repository.hpp>
@@ -361,6 +363,8 @@ TEST_CASE("The output editor names each destination type", "[ui][output-edit]")
 TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "[ui][settings][fonts]")
 {
     seventhslide::test::ensure_qt_application();
+    // The library's own fonts, listed beside the missing one.
+    const seventhslide::test::TakingShippedFonts taking;
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.init_libraries(dir.path / "data"));
@@ -369,7 +373,8 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
                 VALUES ('one', '{"objects":[{"font_family":"Gotham"}]}'))");
     facade.fonts()->refresh();
     OperatorUi ui(facade);
-    REQUIRE(QTest::qWaitFor([&] { return seventhslide::db::FontRepository(*db).bundled_taken(); }, 20000));
+    REQUIRE(QTest::qWaitFor([&] { return seventhslide::db::FontRepository(*db).bundled_taken(); },
+                            seventhslide::test::scaled(20000)));
     QTest::qWait(50);
 
     // The bar says so, and goes to where it is put right.

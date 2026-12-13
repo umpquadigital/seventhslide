@@ -79,6 +79,12 @@ public:
     /// where it was made, not on a computer that joined it, which has the
     /// fonts the others have, no more and no less. Yes when unset.
     void set_may_take_shipped(std::function<bool()> may_take) { may_take_shipped_ = std::move(may_take); }
+    /// Whether the libraries opened take their copy of the shipped fonts at
+    /// all; what it was. The tests turn it off (tests/qt_app_look.cpp), as
+    /// copying them into every library a test makes would be much of its time,
+    /// and a test that needs the copy turns it on (tests/shipped_fonts.hpp).
+    /// On the window's thread.
+    static bool set_takes_shipped_for_tests(bool takes) noexcept;
     /// Whether text may be laid out again now: nothing is live.
     void set_may_reload(std::function<bool()> may_reload) { may_reload_ = std::move(may_reload); }
     /// Files added may go over a synced library's size limit.
@@ -201,7 +207,7 @@ private:
     /// So is one ``faces`` could not load: forgets it, to be loaded again.
     [[nodiscard]] bool failed_preview_arrived();
     [[nodiscard]] bool may_write() const { return !may_write_ || may_write_(); }
-    [[nodiscard]] bool may_take_shipped() const { return !may_take_shipped_ || may_take_shipped_(); }
+    [[nodiscard]] bool may_take_shipped() const;
     [[nodiscard]] bool may_reload() const { return !may_reload_ || may_reload_(); }
     /// Over the open library, when it has a media folder to keep fonts in.
     [[nodiscard]] std::optional<FontStore> store() const;

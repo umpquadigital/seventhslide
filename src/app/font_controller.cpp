@@ -24,6 +24,23 @@
 
 namespace seventhslide::app {
 
+namespace {
+
+/// ``FontController::set_takes_shipped_for_tests``.
+bool g_takes_shipped = true;
+
+}  // namespace
+
+bool FontController::set_takes_shipped_for_tests(bool takes) noexcept
+{
+    return std::exchange(g_takes_shipped, takes);
+}
+
+bool FontController::may_take_shipped() const
+{
+    return g_takes_shipped && (!may_take_shipped_ || may_take_shipped_());
+}
+
 FontController::FontController(OpenLibrary& library, PreviewResources& previews, QObject* parent)
     : QObject(parent), library_(library), previews_(previews)
 {

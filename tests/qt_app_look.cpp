@@ -1,8 +1,11 @@
 // The tests' application as the app has it: its own font and style, not the
 // system's, and its QML engine collecting garbage as the app's does
 // (test_qt_app.hpp); and work marked never to run on the window's thread
-// failing the test that runs it there (off_gui.hpp).
+// failing the test that runs it there (off_gui.hpp). A library a test makes
+// takes no copy of the shipped fonts, unless the test asks for one
+// (shipped_fonts.hpp).
 
+#include "font_controller.hpp"
 #include "off_gui.hpp"
 #include "qml_memory.hpp"
 #include "test_qt_app.hpp"
@@ -22,6 +25,7 @@ void fail_work_marked_off_gui()
 void use_app_look()
 {
     fail_work_marked_off_gui();
+    (void)app::FontController::set_takes_shipped_for_tests(false);
     app::collect_qml_garbage_whole();
     QGuiApplication::setFont(app::operator_ui_font());
     app::use_operator_ui_style();

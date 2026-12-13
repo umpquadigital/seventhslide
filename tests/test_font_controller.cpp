@@ -9,6 +9,7 @@
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "media_controller.hpp"
+#include "shipped_fonts.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
@@ -66,6 +67,7 @@ std::size_t files_in(const fs::path& folder)
 /// fonts.
 struct Library {
     seventhslide::test::QtBootstrap qt;
+    seventhslide::test::TakingShippedFonts shipped;
     seventhslide::test::TempDir dir;
     SessionFacade facade;
 
@@ -82,7 +84,7 @@ struct Library {
     /// Until the library has had its copy of the shipped fonts.
     void wait_for_shipped()
     {
-        REQUIRE(QTest::qWaitFor([this] { return rows().bundled_taken(); }, 20000));
+        REQUIRE(QTest::qWaitFor([this] { return rows().bundled_taken(); }, seventhslide::test::scaled(20000)));
         settle();
     }
     /// The library as one from before the shipped fonts were copied in, with
@@ -581,6 +583,7 @@ TEST_CASE("Files that finish after a library turned view only are taken back", "
 TEST_CASE("Files waiting for nothing to be live go when the program does", "[fonts][app]")
 {
     seventhslide::test::QtBootstrap qt;
+    const seventhslide::test::TakingShippedFonts taking;
     seventhslide::test::TempDir dir;
     fs::path folder;
     std::size_t shipped = 0;
@@ -588,7 +591,8 @@ TEST_CASE("Files waiting for nothing to be live go when the program does", "[fon
         SessionFacade facade;
         REQUIRE(facade.init_libraries(dir.path / "data"));
         REQUIRE(QTest::qWaitFor(
-            [&] { return FontRepository(*facade.open_library().database()).bundled_taken(); }, 20000));
+            [&] { return FontRepository(*facade.open_library().database()).bundled_taken(); },
+            seventhslide::test::scaled(20000)));
         settle();
         folder = facade.media_root() / "fonts";
         shipped = files_in(folder);
