@@ -22,6 +22,8 @@ Item {
     /// The panel's padding round the tab (its margins): a marquee may start
     /// in it.
     readonly property real marqueeBleed: tab.anchors.margins
+    /// The selection a press in the tab's empty space draws a marquee over.
+    property ListSelection marqueeSelection: null
     // A press on a row may become a drag (LibraryRowPress).
     property bool libDragging: false
     property real pressX: 0
@@ -166,6 +168,15 @@ Item {
         const requestId = start ? start(...args) : -1
         if (requestId !== undefined && requestId >= 0)
             tab._exportRequests = tab._exportRequests.concat([requestId])
+    }
+
+    // Empty space draws a marquee over the rows of ``marqueeSelection``,
+    // above what the tab shows.
+    ListMarqueeArea {
+        enabled: tab.marqueeSelection !== null
+        selection: tab.marqueeSelection
+        bleed: tab.marqueeBleed
+        onStarting: tab.marqueeStarting()
     }
 
     Connections {

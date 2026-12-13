@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import SeventhSlide
 
 // The library's Live tab: the live sources found now (NDI on the network,
@@ -40,6 +39,8 @@ LibraryTab {
 
     readonly property var found: root.session ? root.session.liveLibrary.sources : []
     readonly property string unavailable: root.session ? root.session.liveLibrary.unavailable : ""
+
+    marqueeSelection: root.selection
 
     /// The sources selected, by key, and the one last picked.
     readonly property ListSelection selection: ListSelection {
@@ -193,16 +194,17 @@ LibraryTab {
         }
     }
 
-    ListView {
+    LibraryList {
         id: list
         objectName: "liveSourceList"
         anchors.fill: parent
-        clip: true
-        spacing: Style.listGap
+        libraryTab: root
+        selection: root.selection
         model: root.session ? root.session.liveLibrary.rows : null
-        interactive: !root.libDragging
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: AppScrollBar {}
+        // Why the list is empty.
+        emptyText: root.unavailable.length ? root.unavailable
+                 : root.search.trim().length > 0 ? qsTr("Nothing matches your search.")
+                 : qsTr("No live sources found")
         ListInsertGuard {
             view: list
         }
@@ -302,34 +304,5 @@ LibraryTab {
                 }
             }
         }
-
-        MarqueeRect {
-            selection: root.selection
-        }
-    }
-
-    ListMarqueeArea {
-        selection: root.selection
-        bleed: root.marqueeBleed
-        onStarting: root.marqueeStarting()
-    }
-
-    // Why the list is empty.
-    Text {
-        objectName: "liveSourcesNote"
-        anchors.centerIn: parent
-        width: parent.width - 32
-        visible: list.count === 0
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        text: {
-            if (root.unavailable.length)
-                return root.unavailable
-            if (root.found.length)
-                return qsTr("No live sources match")
-            return qsTr("No live sources found.")
-        }
-        color: Style.textMuted
-        font.pixelSize: Style.fontUi
     }
 }

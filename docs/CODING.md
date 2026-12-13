@@ -1119,6 +1119,15 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   marquee widened, double-click). Its drag goes to the service by default;
   the media tabs move rows among their folders by replacing the tab's
   `rowDragMoved`, `rowReleased` and `rowCanceled`.
+- A library tab names its `marqueeSelection`, and `LibraryTab` lays the one
+  `ListMarqueeArea` over it, reaching into the panel's padding round the tab
+  (its margins).
+- The Songs, Bibles and Live tabs show their rows in a `LibraryList`: its
+  spacing, scroll bar, marquee (`MarqueeRect`, given the selection, declared
+  inside the view, in whose content the marquee's corners are) and the note
+  an empty list shows. That note says what is missing ("No songs", "No
+  live sources found"), with no full stop; a search that finds nothing says
+  "Nothing matches your search."
 
 ### qmllint and delegates
 

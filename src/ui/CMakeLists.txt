@@ -57,6 +57,7 @@ qt_add_qml_module(seventhslide_ui
         operator/LibraryPanel.qml
         operator/LibraryTab.qml
         operator/LibraryRowPress.qml
+        operator/LibraryList.qml
         operator/SongsTab.qml
         operator/BiblesTab.qml
         operator/MediaBrowser.qml

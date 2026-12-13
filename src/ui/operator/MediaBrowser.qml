@@ -84,6 +84,8 @@ LibraryTab {
         }
     }
 
+    marqueeSelection: root.entrySelection
+
     /// The selected entries, keyed by kind: ``folder:<id>``, ``file:<filename>``,
     /// and ``item:<id>`` for Freeform, whose file rows are keyed by ``entryId``
     /// (``freeform_id``), not filename.
@@ -1665,12 +1667,5 @@ LibraryTab {
             onAccepted: root.importFiles(selectedFiles.map(function (u) { return u.toString() }),
                                          root.currentFolderId)
         }
-    }
-
-    // Empty space draws a marquee.
-    ListMarqueeArea {
-        selection: root.entrySelection
-        bleed: root.marqueeBleed
-        onStarting: root.marqueeStarting()
     }
 }

@@ -2394,6 +2394,32 @@ TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("An empty library list says why, whole and inside the list", "[ui][library-tools]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 0));
+    QObject* tab = qml_object(panel, "SongsTab");
+    REQUIRE(tab != nullptr);
+    QQuickItem* list = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
+    REQUIRE(list != nullptr);
+
+    REQUIRE(tab->setProperty("search", QStringLiteral("no song has these words")));
+    REQUIRE(wait_until([&] { return list->property("count").toInt() == 0; }, 5000));
+    laid_out(ui.window());
+    QQuickItem* note = visible_text_under(list, QStringLiteral("Nothing matches your search."));
+    REQUIRE(note != nullptr);
+    const QRectF shown = note->mapRectToItem(list, QRectF(QPointF(0, 0), note->size()));
+    CHECK(QRectF(QPointF(0, 0), list->size()).contains(shown));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Library toolbar on Live: sources found are played and put in the service",
           "[ui][library-tools][live]")
 {

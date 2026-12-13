@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Dialogs
 import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
@@ -38,6 +37,8 @@ LibraryTab {
     canConvert: tab.selectedSongIds.length === 1
     canDelete: tab.selectedSongIds.length > 0
     canExport: tab.selectedSongIds.length > 0
+
+    marqueeSelection: tab.songSelection
 
     /// The selected songs (by song id), and the one last picked.
     readonly property ListSelection songSelection: ListSelection {
@@ -169,15 +170,14 @@ LibraryTab {
         return qsTr("%1 songs").arg(tab.selectedSongIds.length)
     }
 
-    ListView {
+    LibraryList {
         id: songList
         anchors.fill: parent
-        clip: true
+        libraryTab: tab
+        selection: tab.songSelection
         model: tab.session ? tab.session.library.songs : null
-        spacing: Style.listGap
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: !tab.songSelection.marqueeActive && !tab.libDragging
-        ScrollBar.vertical: AppScrollBar {}
+        emptyText: tab.search.trim().length > 0 ? qsTr("Nothing matches your search.")
+                                                : qsTr("No songs")
         ListInsertGuard {
             view: songList
         }
@@ -239,28 +239,6 @@ LibraryTab {
                 onActivated: function (live) { tab.show.live.playSong(songDelegate.songId, live) }
             }
         }
-
-        MarqueeRect {
-            selection: tab.songSelection
-        }
-
-        Text {
-            anchors.centerIn: parent
-            visible: songList.count === 0
-            z: 1
-            text: tab.search.trim().length > 0
-                  ? qsTr("Nothing matches your search.")
-                  : qsTr("No songs")
-            color: Style.textMuted
-            font.pixelSize: Style.fontUi
-        }
-    }
-
-    // Empty space draws a marquee.
-    ListMarqueeArea {
-        selection: tab.songSelection
-        bleed: tab.marqueeBleed
-        onStarting: tab.marqueeStarting()
     }
 
     /// The song editor, made the first time it is asked for.

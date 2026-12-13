@@ -37,6 +37,8 @@ LibraryTab {
     property int verseEnd: 1
     property bool refResolved: false
 
+    marqueeSelection: tab.verseSelection
+
     /// The selected verses of the current chapter (by verse number, in
     /// reading order; may be non-contiguous).
     readonly property ListSelection verseSelection: ListSelection {
@@ -290,14 +292,18 @@ LibraryTab {
         return prefix + parts.join(", ")
     }
 
-    ListView {
+    LibraryList {
         id: verseList
         anchors.fill: parent
-        clip: true
-        spacing: Style.listGap
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: !tab.verseSelection.marqueeActive && !tab.libDragging
-        ScrollBar.vertical: AppScrollBar {}
+        libraryTab: tab
+        selection: tab.verseSelection
+        // Only when no Bible is on: a reference that finds nothing says so in
+        // the search field.
+        emptyText: !tab.session || tab.session.bibles.enabledBibles.count === 0
+                   ? (tab.session && tab.session.bibles.bibles.count > 0
+                      ? qsTr("Every Bible is switched off in Settings")
+                      : qsTr("No Bibles imported"))
+                   : ""
         model: tab.session ? tab.session.bibles.bibleVerses : null
         delegate: Rectangle {
             id: verseRow
@@ -351,29 +357,6 @@ LibraryTab {
                 }
             }
         }
-
-        MarqueeRect {
-            selection: tab.verseSelection
-        }
-
-        Text {
-            anchors.centerIn: parent
-            visible: verseList.count === 0
-                     && (!tab.session || tab.session.bibles.enabledBibles.count === 0)
-            z: 1
-            text: tab.session && tab.session.bibles.bibles.count > 0
-                  ? qsTr("Every Bible is switched off in Settings")
-                  : qsTr("No Bibles imported")
-            color: Style.textMuted
-            font.pixelSize: Style.fontUi
-        }
-    }
-
-    // Empty space draws a marquee.
-    ListMarqueeArea {
-        selection: tab.verseSelection
-        bleed: tab.marqueeBleed
-        onStarting: tab.marqueeStarting()
     }
 
     // The translation picker, at the start of the toolbar.
