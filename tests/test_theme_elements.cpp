@@ -763,7 +763,8 @@ TEST_CASE("Every theme body option keeps its value through every path", "[theme]
         auto resized = el;
         resize_element(resized, small, big);
         const auto resized_values = element_property_values(resized);
-        for (const auto& [name, value] : doubled(row, sample).items()) {
+        const auto twice = doubled(row, sample);
+        for (const auto& [name, value] : twice.items()) {
             CAPTURE(name);
             REQUIRE(resized_values.at(name) == value);
         }
