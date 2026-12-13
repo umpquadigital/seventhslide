@@ -1,5 +1,7 @@
 #include "seventhslide/theme/theme_elements.hpp"
 
+#include "seventhslide/theme/body_fields.hpp"
+
 #include "seventhslide/json/read.hpp"
 
 #include "seventhslide/freeform/doc_edit.hpp"
@@ -20,18 +22,10 @@
 
 namespace seventhslide::theme {
 namespace {
-using seventhslide::json::bool_or;
 using seventhslide::json::int_or;
 using seventhslide::json::num_or;
 using seventhslide::json::str_or;
 
-
-/// An empty family or a size of 0 means "not set": use the fallback.
-int size_or(const nlohmann::json& style, const char* key, int fallback)
-{
-    const int v = int_or(style, key, 0);
-    return v > 0 ? v : fallback;
-}
 
 /// Clocks, indicators and countdowns size to their text, not to a box the
 /// designer drew, so a new one gets a box big enough for what it paints and the
@@ -66,15 +60,10 @@ constexpr util::Named<ShowWhen> k_show_when_names[] = {
     {ShowWhen::Always, "always"},
     {ShowWhen::SongCopyrightOn, "song_copyright"},
 };
-constexpr util::Named<ChordShapes> k_chord_shapes_names[] = {
-    {ChordShapes::Sounding, "sounding"},
-    {ChordShapes::Capo, "capo"},
-};
 static_assert(std::size(k_context_names) == static_cast<std::size_t>(ElementContext::Titles) + 1);
 static_assert(std::size(k_binding_names) == static_cast<std::size_t>(ElementBinding::WebArea) + 1);
 static_assert(std::size(k_slide_rule_names) == static_cast<std::size_t>(SlideRule::ExceptLast) + 1);
 static_assert(std::size(k_show_when_names) == static_cast<std::size_t>(ShowWhen::SongCopyrightOn) + 1);
-static_assert(std::size(k_chord_shapes_names) == static_cast<std::size_t>(ChordShapes::Capo) + 1);
 
 }  // namespace
 
@@ -213,16 +202,6 @@ ShowWhen show_when_from_string(std::string_view s) noexcept
     return util::value_of(k_show_when_names, s);
 }
 
-std::string_view to_string(ChordShapes shapes) noexcept
-{
-    return util::name_of(k_chord_shapes_names, shapes);
-}
-
-ChordShapes chord_shapes_from_string(std::string_view s) noexcept
-{
-    return util::value_of(k_chord_shapes_names, s);
-}
-
 bool condition_met(ShowWhen when, const ElementConditions& cond) noexcept
 {
     switch (when) {
@@ -250,27 +229,12 @@ void to_json(nlohmann::json& j, const Element& v)
     if (v.show_when != ShowWhen::Always) {
         j["show_when"] = std::string(to_string(v.show_when));
     }
-    if (v.binding == ElementBinding::Lyrics || v.binding == ElementBinding::BibleText) {
+    if (has_body(v.binding)) {
         nlohmann::json body = nlohmann::json::object();
-        if (v.binding == ElementBinding::Lyrics) {
-            body["active_line"] = v.body.active_line;
-            body["other_lines"] = v.body.other_lines;
-            body["show_chords"] = v.body.show_chords;
-            body["chord_size_pct"] = v.body.chords.size_pct;
-            body["chord_gap_pct"] = v.body.chords.gap_pct;
-            body["chord_color"] = v.body.chords.color;
-            if (v.body.chord_shapes != ChordShapes::Sounding) {
-                body["chord_shapes"] = std::string(to_string(v.body.chord_shapes));
+        for (const auto& row : body_fields()) {
+            if (row.binding == v.binding) {
+                row.write(row, v.body, body);
             }
-        } else {
-            body["verse_numbers"] = v.body.verse_numbers;
-            body["verse_font_family"] = v.body.verse_font_family;
-            body["verse_font_size"] = v.body.verse_font_size;
-            body["verse_font_bold"] = v.body.verse_font_bold;
-            body["verse_font_italic"] = v.body.verse_font_italic;
-            body["verse_color"] = v.body.verse_color;
-            body["verse_valign"] = v.body.verse_valign;
-            body["verse_margin_right_pct"] = v.body.verse_margin_right_pct;
         }
         j["body"] = std::move(body);
     }
@@ -289,32 +253,11 @@ void from_json(const nlohmann::json& j, Element& v)
     v.visibility.count = std::clamp(int_or(j, "slide_count", 1), 1, 99);
     v.show_when = show_when_from_string(str_or(j, "show_when", "always"));
 
-    const BodyOptions defaults;
     const auto& body = j.contains("body") && j.at("body").is_object() ? j.at("body")
                                                                      : nlohmann::json::object();
-    if (const auto* type = seventhslide::json::find(body, "active_line")) {
-        v.body.active_line = type->get<canvas::LineType>();
+    for (const auto& row : body_fields()) {
+        row.read(row, body, v.body);
     }
-    if (const auto* type = seventhslide::json::find(body, "other_lines")) {
-        v.body.other_lines = type->get<canvas::LineType>();
-    }
-    v.body.show_chords = bool_or(body, "show_chords", false);
-    v.body.chords = layout::clamped(layout::ChordStyle{
-        .size_pct = int_or(body, "chord_size_pct", defaults.chords.size_pct),
-        .gap_pct = int_or(body, "chord_gap_pct", defaults.chords.gap_pct),
-        .color = str_or(body, "chord_color", defaults.chords.color),
-    });
-    v.body.chord_shapes = chord_shapes_from_string(str_or(body, "chord_shapes", "sounding"));
-    v.body.verse_numbers = bool_or(body, "verse_numbers", false);
-    v.body.verse_font_family = str_or(body, "verse_font_family", defaults.verse_font_family);
-    v.body.verse_font_size = std::min(size_or(body, "verse_font_size", defaults.verse_font_size),
-                                      static_cast<int>(canvas::k_max_reach));
-    v.body.verse_font_bold = bool_or(body, "verse_font_bold", false);
-    v.body.verse_font_italic = bool_or(body, "verse_font_italic", false);
-    v.body.verse_color = str_or(body, "verse_color", defaults.verse_color);
-    v.body.verse_valign = str_or(body, "verse_valign", defaults.verse_valign);
-    v.body.verse_margin_right_pct = std::clamp(
-        int_or(body, "verse_margin_right_pct", defaults.verse_margin_right_pct), 0, k_max_verse_margin_pct);
 }
 
 const std::vector<Element>& ElementSet::at(ElementContext ctx) const noexcept
@@ -685,12 +628,11 @@ ElementSet default_elements(geom::CanvasSize canvas)
 void map_element(Element& el, const geom::CanvasMapping& mapping)
 {
     freeform::map_object(el.object, mapping);
-    for (auto* line : {&el.body.active_line, &el.body.other_lines}) {
-        if (line->size > 0) {
-            line->size = std::max(1, mapping.font_size(line->size));
+    for (const auto& row : body_fields()) {
+        if (row.map != nullptr) {
+            row.map(el.body, mapping);
         }
     }
-    el.body.verse_font_size = mapping.font_size(el.body.verse_font_size);
 }
 
 void resize_element(Element& el, geom::CanvasSize from, geom::CanvasSize to)
@@ -723,18 +665,12 @@ void map_body_json(nlohmann::json& el, const geom::CanvasMapping& mapping)
     if (body == el.end() || !body->is_object()) {
         return;
     }
-    if (const auto it = body->find("verse_font_size"); it != body->end() && it->is_number()) {
-        *it = mapping.font_size(seventhslide::json::int_value(*it, 0));
-    }
-    for (const char* key : {"active_line", "other_lines"}) {
-        const auto line = body->find(key);
-        if (line == body->end() || !line->is_object()) {
+    for (const auto& row : body_fields()) {
+        if (row.map_stored == nullptr) {
             continue;
         }
-        const auto it = line->find("size");
-        if (it != line->end() && it->is_number() && it->get<double>() > 0) {
-            *it = std::max(
-                1, mapping.font_size(seventhslide::json::int_value(*it, 0)));
+        if (const auto it = body->find(std::string(row.stored)); it != body->end()) {
+            row.map_stored(*it, mapping);
         }
     }
 }

@@ -1155,6 +1155,14 @@ The editor is built in layers. From the document up:
   a common kind (a flag, a colour, a size, a number in a range, an enum's
   name) is made by that kind's maker from the path to its field; a lambda
   writes only a row that does more.
+  - A theme element's body options (the lyrics' line types and chords, the
+    verse numbers) are rows of their own table, `theme::body_fields()`
+    (`theme/body_fields.hpp`). A row has the option's stored key, its name in
+    the designer, the binding whose body stores it, its kind and range. Storing
+    and reading an element, carrying it onto another canvas, the designer's
+    properties and the boxes a resolved theme paints (`SongBox` and `BibleBox`
+    are `BodyOptions`) all go through the rows, so a new option is one row.
+    A test generated from the table takes every option through each of them.
   - One test writes back every value it reads, by name, and expects no
     change. Any value that can be read must therefore be writable.
   - Another test writes past each range's ends and expects the ends back.

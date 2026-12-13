@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/devsupport/flat_style.hpp>
+#include <seventhslide/theme/body_fields.hpp>
 #include <seventhslide/theme/element_properties.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 #include <seventhslide/theme/theme_kind.hpp>
@@ -9,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -620,4 +622,143 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
     CHECK(th::show_when_from_string("nope") == ShowWhen::Always);
     CHECK(th::chord_shapes_from_string("nope") == th::ChordShapes::Sounding);
     CHECK_FALSE(th::parse_theme_kind("nope").has_value());
+}
+
+namespace {
+
+using seventhslide::theme::BodyField;
+using seventhslide::theme::BodyFieldKind;
+using seventhslide::theme::BodyOptions;
+
+/// A value other than its default for each designer property of ``row``.
+[[nodiscard]] nlohmann::json body_sample(const BodyField& row)
+{
+    const std::string name(row.designer);
+    switch (row.kind) {
+    case BodyFieldKind::Flag:
+        return {{name, true}};
+    case BodyFieldKind::Color:
+        return {{name, "#123456"}};
+    case BodyFieldKind::Font:
+        return {{name, "Test Serif"}};
+    case BodyFieldKind::Number:
+        return {{name, static_cast<int>(row.range.value_or(seventhslide::canvas::Range{}).max)}};
+    case BodyFieldKind::Length:
+        return {{name, 50}};
+    case BodyFieldKind::Choice:
+        return {{name, std::string(row.choices.back())}};
+    case BodyFieldKind::LineType:
+        return {{name + "_family", "Test Serif"}, {name + "_size", 60},     {name + "_bold", true},
+                {name + "_italic", false},        {name + "_underline", true}, {name + "_color", "#123456"}};
+    }
+    return nlohmann::json::object();
+}
+
+/// ``sample`` as it reads once its element has been carried onto a canvas
+/// twice the size: its lengths doubled.
+[[nodiscard]] nlohmann::json doubled(const BodyField& row, nlohmann::json sample)
+{
+    for (auto& [name, value] : sample.items()) {
+        if (row.kind == BodyFieldKind::Length
+            || (row.kind == BodyFieldKind::LineType && name.ends_with("_size"))) {
+            value = 2 * value.get<int>();
+        }
+    }
+    return sample;
+}
+
+}  // namespace
+
+TEST_CASE("Each theme body option is one row with its own names", "[theme][elements][body]")
+{
+    std::set<std::string_view> stored;
+    std::set<std::string_view> designer;
+    for (const auto& row : seventhslide::theme::body_fields()) {
+        CAPTURE(row.stored);
+        REQUIRE(stored.insert(row.stored).second);
+        REQUIRE(designer.insert(row.designer).second);
+        REQUIRE(seventhslide::theme::has_body(row.binding));
+        const bool ranged = row.kind == BodyFieldKind::Number || row.kind == BodyFieldKind::Length
+                            || row.kind == BodyFieldKind::LineType;
+        REQUIRE(row.range.has_value() == ranged);
+        REQUIRE(row.choices.empty() == (row.kind != BodyFieldKind::Choice));
+    }
+}
+
+TEST_CASE("Every theme body option keeps its value through every path", "[theme][elements][body]")
+{
+    using seventhslide::theme::element_property_ranges;
+    using seventhslide::theme::element_property_values;
+    using seventhslide::theme::k_elements_key;
+    using seventhslide::theme::resize_element;
+    using seventhslide::theme::resize_elements;
+    using seventhslide::theme::set_element_property;
+    constexpr seventhslide::geom::CanvasSize small{1920, 1080};
+    constexpr seventhslide::geom::CanvasSize big{3840, 2160};
+
+    for (const auto& row : seventhslide::theme::body_fields()) {
+        CAPTURE(row.stored);
+        const bool lyrics = row.binding == ElementBinding::Lyrics;
+        const auto fresh = make_element(ObjectType::Text, row.binding, "te1", small);
+        const auto sample = body_sample(row);
+
+        // The designer writes it and reads it back, and gives its range.
+        auto el = fresh;
+        const auto before = element_property_values(fresh);
+        for (const auto& [name, value] : sample.items()) {
+            CAPTURE(name);
+            REQUIRE(before.at(name) != value);
+            REQUIRE(set_element_property(el, name, value));
+        }
+        const auto values = element_property_values(el);
+        for (const auto& [name, value] : sample.items()) {
+            CAPTURE(name);
+            REQUIRE(values.at(name) == value);
+        }
+        if (row.range) {
+            const auto key = row.kind == BodyFieldKind::LineType ? std::string(row.designer) + "_size"
+                                                                 : std::string(row.designer);
+            REQUIRE(element_property_ranges(el).at(key) == nlohmann::json(*row.range));
+        }
+
+        // Stored under its key by its own binding alone, and read back.
+        const nlohmann::json stored = el;
+        REQUIRE(stored.at("body").contains(std::string(row.stored)));
+        REQUIRE(stored.get<Element>() == el);
+        auto other = make_element(ObjectType::Text,
+                                  lyrics ? ElementBinding::BibleText : ElementBinding::Lyrics, "te2",
+                                  small);
+        other.body = el.body;
+        REQUIRE_FALSE(nlohmann::json(other).at("body").contains(std::string(row.stored)));
+        auto plain = make_element(ObjectType::Text, ElementBinding::Static, "te3", small);
+        plain.body = el.body;
+        REQUIRE_FALSE(nlohmann::json(plain).contains("body"));
+
+        // Carried onto a larger canvas, its lengths scale, alike in the
+        // element and in the stored model.
+        auto resized = el;
+        resize_element(resized, small, big);
+        const auto resized_values = element_property_values(resized);
+        for (const auto& [name, value] : doubled(row, sample).items()) {
+            CAPTURE(name);
+            REQUIRE(resized_values.at(name) == value);
+        }
+        ElementSet set;
+        set.canvas = small;
+        (lyrics ? set.song : set.bible) = {el};
+        nlohmann::json style = {{std::string(k_elements_key), set.to_json()}};
+        REQUIRE(resize_elements(style, big));
+        const auto moved = ElementSet::from_json(style.at(std::string(k_elements_key)));
+        const auto& moved_list = lyrics ? moved.song : moved.bible;
+        REQUIRE(moved_list.size() == 1);
+        REQUIRE(moved_list.front().body == resized.body);
+
+        // The box the theme paints with has it.
+        set.canvas = small;
+        style = {{std::string(k_elements_key), set.to_json()}};
+        const auto theme = resolve_styles(style, {}, small);
+        const BodyOptions& painted = lyrics ? static_cast<const BodyOptions&>(theme.song)
+                                            : static_cast<const BodyOptions&>(theme.bible);
+        REQUIRE(painted == el.body);
+    }
 }

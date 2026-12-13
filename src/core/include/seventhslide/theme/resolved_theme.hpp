@@ -38,40 +38,28 @@ namespace seventhslide::theme {
     return box;
 }
 
-/// The song body box, from the Lyrics element. ``shown`` is false when the
-/// theme has no lyrics box. Follow-lines sets the active line and the other
-/// lines each in its type over the box's (``canvas::painted_type``).
-struct SongBox : canvas::TextBox {
+/// The song body box, from the Lyrics element, with its body options.
+/// ``shown`` is false when the theme has no lyrics box. Follow-lines sets the
+/// active line and the other lines each in its type over the box's
+/// (``canvas::painted_type``).
+struct SongBox : canvas::TextBox, BodyOptions {
     SongBox() : canvas::TextBox(default_body_box()) {}
 
     bool shown = false;
     /// The Lyrics element's place in the stack among the theme's elements.
     int z = 0;
-    canvas::LineType active_line;
-    canvas::LineType other_lines{.color = std::string(k_default_dim_color)};
-    bool show_chords = false;
-    layout::ChordStyle chords;
-    ChordShapes chord_shapes = ChordShapes::Sounding;
 
     [[nodiscard]] bool operator==(const SongBox&) const noexcept = default;
 };
 
-/// The passage box, from the BibleText element. An empty family or a size of
-/// 0 has already fallen back to the song box.
-struct BibleBox : canvas::TextBox {
+/// The passage box, from the BibleText element, with its body options. An
+/// empty family or a size of 0 has already fallen back to the song box.
+struct BibleBox : canvas::TextBox, BodyOptions {
     BibleBox() : canvas::TextBox(default_body_box()) {}
 
     bool shown = false;
     /// The BibleText element's place in the stack among the theme's elements.
     int z = 0;
-    bool show_verse_numbers = false;
-    std::string verse_font_family{canvas::k_default_font_family};
-    int verse_font_size = 24;
-    bool verse_font_bold = false;
-    bool verse_font_italic = false;
-    std::string verse_color = "#ffffff";
-    std::string verse_valign = "super";
-    int verse_margin_right_pct = 40;
 
     [[nodiscard]] bool operator==(const BibleBox&) const noexcept = default;
 };

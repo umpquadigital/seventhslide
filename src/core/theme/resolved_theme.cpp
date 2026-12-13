@@ -83,11 +83,7 @@ void project_song(SongBox& box, const Element& el)
     static_cast<canvas::TextBox&>(box) = text_box_of(el.object);
     box.shown = true;
     box.z = el.object.z;
-    box.active_line = el.body.active_line;
-    box.other_lines = el.body.other_lines;
-    box.show_chords = el.body.show_chords;
-    box.chords = el.body.chords;
-    box.chord_shapes = el.body.chord_shapes;
+    static_cast<BodyOptions&>(box) = el.body;
 }
 
 void project_bible(BibleBox& box, const Element& el)
@@ -95,14 +91,7 @@ void project_bible(BibleBox& box, const Element& el)
     static_cast<canvas::TextBox&>(box) = text_box_of(el.object);
     box.shown = true;
     box.z = el.object.z;
-    box.show_verse_numbers = el.body.verse_numbers;
-    box.verse_font_family = el.body.verse_font_family;
-    box.verse_font_size = el.body.verse_font_size;
-    box.verse_font_bold = el.body.verse_font_bold;
-    box.verse_font_italic = el.body.verse_font_italic;
-    box.verse_color = el.body.verse_color;
-    box.verse_valign = el.body.verse_valign;
-    box.verse_margin_right_pct = el.body.verse_margin_right_pct;
+    static_cast<BodyOptions&>(box) = el.body;
 }
 
 void project_boxes(ResolvedTheme& theme)

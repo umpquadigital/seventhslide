@@ -230,7 +230,8 @@ inline constexpr std::string_view k_default_dim_color = "#888888";
  *
  * These are the parts of a laid-out body a theme styles but a static text box
  * has no use for: the follow-lines highlight/dim pair (Lyrics) and the inline
- * verse-number run (BibleText).
+ * verse-number run (BibleText). Each is one row of ``body_fields()``
+ * (body_fields.hpp), which stores, reads, scales and edits it.
  */
 struct BodyOptions {
     // Lyrics. Follow-lines sets the active line and the other lines each in a
@@ -245,7 +246,7 @@ struct BodyOptions {
     ChordShapes chord_shapes = ChordShapes::Sounding;
 
     // BibleText
-    bool verse_numbers = false;
+    bool show_verse_numbers = false;
     std::string verse_font_family{canvas::k_default_font_family};
     int verse_font_size = 24;
     bool verse_font_bold = false;

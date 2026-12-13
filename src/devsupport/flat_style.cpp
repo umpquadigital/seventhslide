@@ -119,7 +119,7 @@ theme::ElementSet elements_from_flat_style(const nlohmann::json& style)
             layout::clamp_overlay_letter_spacing(num_or(style, "bible_text_letter_spacing", 0));
         o.opacity = num_or(style, "bible_text_opacity", 1.0);
         auto& b = el->body;
-        b.verse_numbers = bool_or(style, "show_bible_verse_numbers", false);
+        b.show_verse_numbers = bool_or(style, "show_bible_verse_numbers", false);
         b.verse_font_family = family_or(style, "bible_verse_font_family", base_family);
         b.verse_font_size = size_or(style, "bible_verse_font_size", 24);
         b.verse_font_bold = bool_or(style, "bible_verse_font_bold", false);
