@@ -99,7 +99,12 @@ public:
     [[nodiscard]] EditResult add_indicator();
     [[nodiscard]] EditResult add_clock();
 
+    /// The selected box's words.
     [[nodiscard]] EditResult set_text(std::string text);
+    /// What was typed into box ``id`` (ObjectEditor::set_text); a box linked
+    /// to cues shows the cues' words, and refuses it.
+    [[nodiscard]] EditResult set_text(std::string_view id, std::string text, bool bold, bool italic,
+                                      bool underline);
     [[nodiscard]] EditResult set_linked_style(std::string markup);
     /// The selected cue-linked box edited as ``linked_edit`` showed it, in one
     /// step: ``markup`` (no chords; the slide's cues, then ``upcoming`` follow
@@ -154,7 +159,6 @@ public:
     [[nodiscard]] EditResult set_slide_notes(std::string notes);
     [[nodiscard]] EditResult set_slide_background_transition(
         std::optional<model::Transition> spec);
-    [[nodiscard]] EditResult set_object_transition(model::Transition spec);
     [[nodiscard]] EditResult set_field(std::string name, std::string value);
     /// Declare a field before any ``{token}`` uses it. Fails on an illegal or taken name.
     [[nodiscard]] EditResult add_field(std::string name);

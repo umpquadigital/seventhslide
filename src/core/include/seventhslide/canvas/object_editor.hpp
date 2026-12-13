@@ -7,8 +7,9 @@
 // It owns the document, the undo history, the selection and the object
 // clipboard, and implements every command that is the same in both:
 // selecting, gestures, undo / redo, delete, duplicate, copy / paste,
-// stacking, geometry, align / distribute / nudge / flip, group / lock, and
-// setting a property by the design ribbon's name. What an editor adds on top
+// stacking, geometry, align / distribute / nudge / flip, group / lock,
+// setting a property by the design ribbon's name, typed text, a whole box's
+// run style, and an object's transition. What an editor adds on top
 // (bindings and contexts; slides and cues) stays in the editor.
 //
 // An editor derives from ObjectEditor<Editor, Doc, Item, Part> and supplies,
@@ -47,6 +48,8 @@
 #include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/geom/canvas.hpp"
+#include "seventhslide/model/rich_text.hpp"
+#include "seventhslide/model/transition.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -438,6 +441,85 @@ public:
         const auto g = with_geometry_property(o, name, *n);
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access): is_geometry_property(name) held above.
         return set_geometry(o.id, g->x, g->y, g->w, g->h, g->rotation);
+    }
+
+    // --- text and transitions ----------------------------------------------------
+
+    /// What was typed into text object ``id``: its markup and its box's bold,
+    /// italic and underline, as one step, selected or not. A flag changes as
+    /// the property of that name does (``apply_property``); the words come
+    /// last, so the box reads as typed. The same words and flags again leave
+    /// no undo step.
+    [[nodiscard]] EditResult set_text(std::string_view id, std::string text, bool bold,
+                                      bool italic, bool underline)
+    {
+        const Item* item = find(id);
+        if (item == nullptr) {
+            return EditResult::fail("object not found");
+        }
+        if (object_of(*item).type != ObjectType::Text) {
+            return EditResult::fail("not a text object");
+        }
+        const Item before = *item;
+        const std::string target(id);
+        struct Flag {
+            std::string_view name;
+            bool Object::*field;
+            bool want;
+        };
+        return commit_part(
+            [&](Doc&) {
+                Item* edited = find(target);
+                if (edited == nullptr) {
+                    return EditResult::fail("object not found");
+                }
+                for (const Flag& flag : {Flag{"bold", &Object::bold, bold},
+                                         Flag{"italic", &Object::italic, italic},
+                                         Flag{"underline", &Object::underline, underline}}) {
+                    if (object_of(*edited).*flag.field == flag.want) {
+                        continue;
+                    }
+                    if (auto r = self().apply_property(*edited, flag.name, flag.want); !r) {
+                        return r;
+                    }
+                }
+                object_of(*edited).text = std::move(text);
+                return EditResult::success();
+            },
+            [&] {
+                const Item* now = find(target);
+                return now == nullptr || !(*now == before);
+            });
+    }
+
+    /// Bold, italic or underline (``attrs``) on every word of the selected
+    /// text object, its markup and box flags rewritten to say so. Anything
+    /// else selected is left as it is.
+    [[nodiscard]] EditResult apply_text_attrs(const model::SpanAttrs& attrs)
+    {
+        return mutate_selected([&](Item& item) {
+            Object& o = object_of(item);
+            if (o.type != ObjectType::Text) {
+                return EditResult::success();
+            }
+            auto lines = model::parse_editor_lines(o.text, o.bold, o.italic, o.underline);
+            lines = model::apply_attrs_to_all(std::move(lines), attrs);
+            const auto formatted = model::format_editor_object(lines);
+            o.text = formatted.text;
+            o.bold = formatted.bold;
+            o.italic = formatted.italic;
+            o.underline = formatted.underline;
+            return EditResult::success();
+        });
+    }
+
+    /// How the selected object comes and goes.
+    [[nodiscard]] EditResult set_transition(model::Transition spec)
+    {
+        return mutate_selected([&](Item& item) {
+            object_of(item).transition = spec;
+            return EditResult::success();
+        });
     }
 
 protected:

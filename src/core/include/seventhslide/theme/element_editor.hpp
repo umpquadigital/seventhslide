@@ -78,12 +78,6 @@ public:
     /// ``shape_kind`` is only used for Shape objects (empty -> rectangle).
     [[nodiscard]] freeform::EditResult insert(freeform::ObjectType type, ElementBinding binding,
                                               std::string_view shape_kind = {});
-    /// Persist in-canvas typing: markup + the box B/I/U flags.
-    [[nodiscard]] freeform::EditResult set_text(std::string_view id, std::string text, bool bold,
-                                                bool italic, bool underline);
-    /// Whole-box run style (B/I/U) for a text element that is not being typed.
-    [[nodiscard]] freeform::EditResult apply_text_attrs(const model::SpanAttrs& attrs);
-    [[nodiscard]] freeform::EditResult set_transition(model::Transition spec);
 
     // Theme-wide edits: each is one undo step, and a value the theme already
     // has is no step at all.

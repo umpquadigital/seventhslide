@@ -153,51 +153,6 @@ EditResult Editor::insert(ObjectType type, ElementBinding binding, std::string_v
     });
 }
 
-EditResult Editor::set_text(std::string_view id, std::string text, bool bold, bool italic,
-                            bool underline)
-{
-    return commit_stack([&](std::vector<Element>&) {
-        auto* el = find(id);
-        if (el == nullptr) {
-            return EditResult::fail("object not found");
-        }
-        if (el->object.type != ObjectType::Text) {
-            return EditResult::fail("not a text object");
-        }
-        el->object.text = std::move(text);
-        el->object.bold = bold;
-        el->object.italic = italic;
-        el->object.underline = underline;
-        return EditResult::success();
-    });
-}
-
-EditResult Editor::apply_text_attrs(const model::SpanAttrs& attrs)
-{
-    return mutate_selected([&](Element& el) {
-        if (el.object.type != ObjectType::Text) {
-            return EditResult::success();
-        }
-        auto lines = model::parse_editor_lines(el.object.text, el.object.bold, el.object.italic,
-                                               el.object.underline);
-        lines = model::apply_attrs_to_all(std::move(lines), attrs);
-        const auto formatted = model::format_editor_object(lines);
-        el.object.text = formatted.text;
-        el.object.bold = formatted.bold;
-        el.object.italic = formatted.italic;
-        el.object.underline = formatted.underline;
-        return EditResult::success();
-    });
-}
-
-EditResult Editor::set_transition(model::Transition spec)
-{
-    return mutate_selected([&](Element& el) {
-        el.object.transition = spec;
-        return EditResult::success();
-    });
-}
-
 template <class Field>
 EditResult Editor::set_design(Field Design::* field, Field value)
 {
