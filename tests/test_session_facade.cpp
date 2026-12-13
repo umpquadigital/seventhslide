@@ -38,6 +38,8 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
@@ -697,6 +699,138 @@ TEST_CASE("SessionFacade profiles switch per-song verse order", "[app][library]"
     REQUIRE(facade.profiles()->deleteProfile(evening).isEmpty());
     REQUIRE(facade.profiles()->activeProfileId() == sunday);
     REQUIRE_FALSE(facade.profiles()->deleteProfile(sunday).isEmpty());
+}
+
+// A profile is the library's: its songs' play orders and theme chips, each
+// output's default themes and the theme priority (the same in both profiles
+// here). A service's items, and the service's own picks, are their own, so a
+// switch leaves them as they are; what an item leaves to the output's default
+// plays the default of the profile in use.
+TEST_CASE("A profile switch leaves a service's items as they are, and what they leave to the default "
+          "follows the profile",
+          "[app][library]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto& show = facade.library_show();
+    auto* themes = show.themes();
+    const QString main = QStringLiteral("Main");
+    const auto main_id = show.session().outputs().front().id;
+
+    // Backgrounds told apart by their colour, song themes by their verse gap.
+    // The service picks the background; the profile picks the default words.
+    const auto make_bg = [&](const char* name, const char* color) {
+        const auto made = themes->create(main, QStringLiteral("bg"), QString::fromUtf8(name),
+                                         {{QStringLiteral("background_type"), QStringLiteral("color")},
+                                          {QStringLiteral("background_color"), QString::fromUtf8(color)}});
+        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
+        return made.value(QStringLiteral("id")).toString();
+    };
+    const auto make_text = [&](const char* name, int verse_gap) {
+        const auto made = themes->create(main, QStringLiteral("song"), QString::fromUtf8(name),
+                                         {{QStringLiteral("verse_gap"), verse_gap}});
+        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
+        return made.value(QStringLiteral("id")).toString();
+    };
+    const auto set_default = [&](const QString& text) {
+        REQUIRE(themes->setDefault(main, QStringLiteral("song"), QStringLiteral("theme"), text).isEmpty());
+    };
+    const auto own_bg = make_bg("Own", "#ff0000");
+    const auto service_bg = make_bg("Service", "#ffff00");
+    const auto own_text = make_text("Own words", 23);
+    const auto sunday_text = make_text("Sunday words", 31);
+    const auto evening_text = make_text("Evening words", 47);
+    set_default(sunday_text);
+
+    // One song's chip picks all its themes; one picks its background and
+    // leaves its words to what is above it; one picks nothing.
+    const auto chip_song = [&](const char* title, nlohmann::json picks) {
+        Song song;
+        song.title = title;
+        song.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
+        song.verse_order = "TH1 V1 C1";
+        song.theme_map = song_theme_json_with_chip({{main_id, {{"song", std::move(picks)}}}});
+        return facade.song_repo()->insert(song);
+    };
+    const auto chosen_id = chip_song("Chosen", {{"theme", own_text.toStdString()}, {"bg", own_bg.toStdString()}});
+    const auto part_id = chip_song("In part", {{"bg", own_bg.toStdString()}});
+    Song plain;
+    plain.title = "Plain";
+    plain.lyrics = "[V1]\nThree";
+    plain.verse_order = "V1";
+    const auto plain_id = facade.song_repo()->insert(plain);
+    facade.refresh_library();
+
+    // The service picks a background of its own.
+    const auto service = facade.library()->createService(QStringLiteral("Morning"));
+    REQUIRE(service > 0);
+    REQUIRE(facade.library()
+                ->updateService(service, {{QStringLiteral("themeMap"),
+                                           QVariantMap{{QString::fromStdString(main_id),
+                                                        QVariantMap{{QStringLiteral("song"),
+                                                                     QVariantMap{{QStringLiteral("bg"),
+                                                                                  service_bg}}}}}}}})
+                .isEmpty());
+    REQUIRE(show.rundown()->addSong(static_cast<qint64>(chosen_id)));
+    REQUIRE(show.rundown()->addSong(static_cast<qint64>(part_id)));
+    REQUIRE(show.rundown()->addSong(static_cast<qint64>(plain_id)));
+    const auto stored = [&] {
+        std::vector<nlohmann::json> out;
+        for (const auto& item : facade.service_repo()->list_items(service)) {
+            out.push_back(item.data);
+        }
+        out.push_back(facade.service_repo()->get_service(service)->theme_map);
+        return out;
+    };
+    const auto added = stored();
+    REQUIRE(added.size() == 4);
+    CHECK(added[0].at("verse_order") == "TH1 V1 C1");
+
+    // The background and verse gap row ``row`` of the service plays with.
+    const auto plays = [&](int row) {
+        REQUIRE(show.live()->selectServiceItem(row));
+        const auto theme =
+            show.session().focused_stack().program.last_build().outputs.front().theme_for_slide(0);
+        return std::pair{theme.background.color, theme.behavior.verse_gap};
+    };
+    // Each row as it plays under Sunday (``sunday``) or Evening.
+    const auto check_rows = [&](bool sunday) {
+        const int words = sunday ? 31 : 47;
+        CHECK(plays(0) == std::pair{std::string("#ff0000"), 23});
+        CHECK(plays(1) == std::pair{std::string("#ff0000"), words});
+        CHECK(plays(2) == std::pair{std::string("#ffff00"), words});
+        CHECK(stored() == added);
+    };
+    check_rows(true);
+
+    const auto sunday = facade.profiles()->activeProfileId();
+    REQUIRE(sunday >= 0);
+    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
+    qint64 evening = -1;
+    for (const auto& row : facade.profiles()->styleProfiles()) {
+        const auto m = row.toMap();
+        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Evening")) {
+            evening = m.value(QStringLiteral("id")).toLongLong();
+        }
+    }
+    REQUIRE(evening >= 0);
+
+    // Evening: a default of its own, and the library's song played its own way.
+    REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
+    set_default(evening_text);
+    facade.song_repo()->set_verse_orders({{chosen_id, "C1"}});
+    facade.song_repo()->set_theme_maps({{chosen_id, nlohmann::json::object()}});
+    check_rows(false);
+
+    REQUIRE(facade.profiles()->activateProfile(sunday).isEmpty());
+    REQUIRE(facade.song_repo()->get(chosen_id)->verse_order == "TH1 V1 C1");
+    check_rows(true);
+
+    REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
+    REQUIRE(facade.song_repo()->get(chosen_id)->verse_order == "C1");
+    check_rows(false);
 }
 
 TEST_CASE("A read-only library's profile is not captured, and nothing is reported", "[app][library]")
