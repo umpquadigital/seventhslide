@@ -324,7 +324,7 @@ TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loos
     REQUIRE_FALSE(facade.media_repo()->list_linked_filenames(MediaKind::Image).contains(names.front()));
 }
 
-TEST_CASE("Every new file the library takes in asks the import note once", "[app][media][import]")
+TEST_CASE("Every new file the library takes in asks the import note once, and nothing else does", "[app][media][import]")
 {
     seventhslide::test::ensure_qt_application();
     const seventhslide::test::TempDir dir;
@@ -392,8 +392,18 @@ TEST_CASE("Every new file the library takes in asks the import note once", "[app
         REQUIRE(last_bytes
                 == static_cast<std::int64_t>(fs::file_size(moved[0]) + fs::file_size(moved[1])));
     }
+    SECTION("Not an import that places nothing")
+    {
+        write_filler_file(dir.path / "notes.txt", 10, 'v');
+        const auto result = wait_for_import(
+            media, media.import_files(MediaKind::Image, {qpath(dir.path / "notes.txt")}));
+        REQUIRE_FALSE(result.value(QStringLiteral("ok")).toBool());
+        REQUIRE(asked.empty());
+    }
     REQUIRE(errors.size() == static_cast<qsizetype>(asked.size()));
-    REQUIRE(errors.front().front().toString() == QStringLiteral("Over the limit"));
+    if (!asked.empty()) {
+        REQUIRE(errors.front().front().toString() == QStringLiteral("Over the limit"));
+    }
 }
 
 TEST_CASE("Each import reports once, in the order it was started", "[app][media][import]")

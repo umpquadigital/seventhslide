@@ -23,6 +23,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::app {
@@ -106,9 +107,10 @@ public:
     /// ``adopt_staged`` for many files, inside the caller's transaction:
     /// each is moved to a new opaque name and registered (in its folder while
     /// that folder exists). Returns the new names by place. Throws on a
-    /// database error or a file that cannot be moved; the paths each file was
-    /// moved to are in ``moved`` either way, for the caller to remove if its
-    /// transaction does not commit. Nothing is announced until
+    /// database error or a file that cannot be moved; every file still moved
+    /// in is in ``moved`` either way, for the caller to remove if its
+    /// transaction does not commit (one a database error refused is gone
+    /// already). Nothing is announced until
     /// ``announce_adopted``.
     [[nodiscard]] std::vector<std::string> adopt_staged_batch(const std::vector<StagedMedia>& files,
                                                               std::vector<std::filesystem::path>& moved);
