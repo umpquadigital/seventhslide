@@ -28,10 +28,10 @@
 // what to follow.
 
 #include "audio_transport.hpp"
+#include "av_player.hpp"
+#include "held_pictures.hpp"
 #include "show_resources.hpp"
-#include "video_with_sound.hpp"
 
-#include <seventhslide/audio/audio_file_player.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
 #include <seventhslide/render/source_frames.hpp>
 #include <seventhslide/session/session.hpp>
@@ -190,7 +190,7 @@ private:
     /// joined (VideoWithSound), or a sound alone. Filed by the item's
     /// ``media_instance``; the session holds ``player()`` while its item is
     /// on either side of a stack.
-    struct MediaDeck {
+    struct MediaDeck : AvPlayer {
         enum class State {
             /// Just made for the session: the next sync says which side its
             /// item is on.
@@ -208,9 +208,6 @@ private:
             Leaving,
         };
         bool video = false;
-        std::unique_ptr<render::MpvMediaPlayer> picture;  ///< a video's only
-        std::unique_ptr<audio::AudioFilePlayer> sound;
-        std::unique_ptr<VideoWithSound> av;               ///< a video's only
         /// What the session drives of an audio item's: its transport's Play
         /// and Pause come through ``transport``.
         std::unique_ptr<AudioTransport> transport;        ///< audio's only
@@ -223,8 +220,6 @@ private:
         std::string loaded_path;
         /// The stack it plays on, or played on last.
         std::string stack_id;
-        /// The stack whose strip ``sound`` is on; empty while off the mixer.
-        std::string strip;
         /// Leaving: when it stops.
         qint64 until_ms = 0;
         /// Leaving since this sync: how long it goes on is settled once the
@@ -253,9 +248,6 @@ private:
     media::IMediaPlayer* player_for(std::uint64_t media_instance,
                                     model::ContentKind kind,
                                     session::StackSide side);
-    /// Put ``deck``'s sound on stack ``stack_id``'s strip (empty: off the
-    /// mixer).
-    void place(MediaDeck& deck, std::string_view stack_id);
     /// ``it``'s item is no longer live. Gone from every Program while playing,
     /// it plays out over the change when it fades (``Leaving``); otherwise,
     /// or still on a Program but given no player, it stops now. Returns the
@@ -327,16 +319,11 @@ private:
 
     /// A video object's player (4.7's 6): its picture and its sound, as the
     /// content video's, one for each object the slides show.
-    struct ObjectPlayer {
-        std::unique_ptr<render::MpvMediaPlayer> picture;
-        std::unique_ptr<audio::AudioFilePlayer> sound;
-        std::unique_ptr<VideoWithSound> av;
+    /// A muted one stays on its strip at no level: the mixer reading it is
+    /// what runs the sound's clock, which the picture follows.
+    struct ObjectPlayer : AvPlayer {
         std::string path;
         std::string stack_id;
-        /// The stack whose strip its sound is on. A muted one stays there at
-        /// no level: the mixer reading it is what runs the sound's clock,
-        /// which the picture follows.
-        std::string sound_stack;
         bool muted = false;
         bool loop = false;
         /// ``SceneObjectVideo::run``: another starts the clip over.
@@ -384,9 +371,9 @@ private:
     Decks decks_;
     render::SourceFrames content_frames_;
     render::SourceFrames cued_frames_;
-    /// The pictures of videos let go, kept until then (``leaving_clock_``)
-    /// for the outgoing side of their change.
-    std::map<std::string, qint64, std::less<>> content_frames_until_;
+    /// The pictures of videos let go, kept (by ``leaving_clock_``) for the
+    /// outgoing side of their change.
+    HeldPictures held_content_;
     std::unique_ptr<render::MpvMediaPlayer> bg_video_player_;
     QImage background_video_frame_;
     /// Pulls video frames and moves the clocks while anything plays.
@@ -411,9 +398,9 @@ private:
     /// By ``scene::video_object_key``.
     std::map<std::string, ObjectPlayer, std::less<>> object_players_;
     render::SourceFrames object_frames_;
-    /// The pictures of objects no slide shows any more, kept until then
-    /// (``leaving_clock_``), for the outgoing side of their change.
-    std::map<std::string, qint64, std::less<>> object_frames_until_;
+    /// The pictures of objects no slide shows any more, kept (by
+    /// ``leaving_clock_``) for the outgoing side of their change.
+    HeldPictures held_objects_;
 };
 
 } // namespace seventhslide::app

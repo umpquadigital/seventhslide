@@ -422,6 +422,10 @@ hands out the players, and the app owns them.
 - The app plays each instance on its own deck
   (`PlaybackController::MediaDeck`). On each sync, the app works out from the
   session what every deck should do.
+- A deck, a Freeform video object's player (`ObjectVideos`) and anything
+  else that plays a file with its sound is an `AvPlayer`: its picture, its
+  sound and the mixer strip the sound is on (`AvPlayer::place`). A stopped
+  video's last picture stays for its change through `HeldPictures`.
 - The session never stops a player. A runtime releases its item's player when
   the item goes away, and the app notices at its next sync.
 - `Session::attach_players` runs after each live change. A player is released
