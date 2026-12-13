@@ -105,6 +105,12 @@ RULES = [
          # A date written through JavaScript's Date, or bytes counted into units.
          re.compile(r"\.toLocale(?:Date|Time)?String\(\s*Qt\.locale\(\)\s*,\s*Locale\."
                     r"|\.toLocaleDateString\(|\b1024\s*\*\s*1024\b|/\s*1e9\b")),
+    Rule("an image provider's URL",
+         "the controllers' URL functions: mediaThumbUrl, slideThumbUrl, themeThumbUrl, draftUrl, "
+         "gridUrl and the rest",
+         VIEWS,
+         # A provider's scheme written out.
+         re.compile(r"\bimage:/")),
 ]
 
 # (rule name, file): why it may write the pattern.

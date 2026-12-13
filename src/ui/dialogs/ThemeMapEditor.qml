@@ -109,8 +109,8 @@ QtObject {
     function thumbUrl(outputName, kind, themeId) {
         if (!editor.show)
             return ""
-        return ThemeMap.thumbUrl(editor.show.id, outputName, kind, themeId,
-                                 editor.show.themes.libraryRevision)
+        return editor.show.themes.themeThumbUrl(outputName, kind, themeId,
+                                                editor.show.themes.libraryRevision)
     }
 
     /// Open the picker for one of ``outputId``'s slots (a ``slotGroups`` slot).

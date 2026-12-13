@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 import "../js/ThemeGallery.js" as ThemeGallery
-import "../js/ThemeMap.js" as ThemeMap
 
 // A scrolling gallery of theme cards, by name: a search field fused with a
 // tag button (TagFilterMenu, then defaults only) over a dark well of
@@ -177,8 +176,8 @@ Item {
     function thumbUrl(themeId) {
         if (!view.show)
             return ""
-        return ThemeMap.thumbUrl(view.show.id, view.outputName, view.kind, themeId,
-                                 view.show.themes.libraryRevision)
+        return view.show.themes.themeThumbUrl(view.outputName, view.kind, themeId,
+                                              view.show.themes.libraryRevision)
     }
 
     /// Scroll so the card for ``themeId`` shows (a new or duplicated theme).

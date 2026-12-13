@@ -869,7 +869,10 @@ sizes is keyed by `sized_key` (`requested_size.hpp`).
 
 An image provider URL that draws from a show names it with `show=` and the
 show's `id` (`library` for the library show). The provider asks that show,
-and draws nothing for one that has closed.
+and draws nothing for one that has closed. C++ builds every image provider
+URL (`mediaThumbUrl`, `slideThumbUrl`, `ThemeController.themeThumbUrl`,
+`draftUrl`, `gridUrl`), and the views only bind to it; `tools/qml_rules.py`
+fails on a provider scheme written in a view.
 
 ### Sync in the app
 
@@ -906,6 +909,8 @@ library, each on its own thread with its own database connection.
 The UI is a single QML module, `SeventhSlide`, organized in folders by area:
 `controls/` (reusable widgets and helpers), `dialogs/`, `operator/` (the main
 window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
+A control only one file uses lives in that file's folder; `controls/` holds
+what several share.
 `Main.qml` and the four QML singletons (`Style`, `Modals`, `ContentTypes`,
 `TransitionKinds`) sit at the top level.
 
