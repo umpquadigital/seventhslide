@@ -1026,6 +1026,9 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   repeat, or a list with nothing in common, are a reset. The model says what a
   row that changed places is (`Reordered`): read in place, gone and come back,
   or moved.
+- A list an editor edits one row at a time (a song's authors, its songbooks)
+  is a `PickedRowsModel`: it holds the row picked, drops a row let go of with
+  nothing in it, and keeps the pick on its row as rows go and move.
 
 ### Shared interaction
 

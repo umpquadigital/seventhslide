@@ -3,10 +3,12 @@
 // A song's authors as the song editor edits them: one row per author, with
 // the name and the credits (``[{type, lang}]``) it carries. The song
 // editor's state creates one (``AuthorListModel {}``) and saves ``authors()``;
-// core validates what is saved, so these rules only shape the editing.
+// core validates what is saved, so these rules only shape the editing. An
+// author without a name is an empty row (PickedRowsModel).
+
+#include "picked_rows_model.hpp"
 
 #include <QtQml/qqmlregistration.h>
-#include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
 #include <QString>
@@ -16,11 +18,9 @@
 
 namespace seventhslide::app {
 
-class AuthorListModel : public QAbstractListModel {
+class AuthorListModel : public PickedRowsModel {
     Q_OBJECT
     QML_ELEMENT
-
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
     enum Roles {
@@ -30,12 +30,11 @@ public:
     };
     Q_ENUM(Roles)
 
-    using QAbstractListModel::QAbstractListModel;
+    using PickedRowsModel::PickedRowsModel;
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-    [[nodiscard]] int count() const noexcept { return static_cast<int>(rows_.size()); }
 
     /// Replace the rows with ``authors`` (``[{name, roles}]`` as a song stores
     /// them): names trimmed, unnamed authors and credits without a type left
@@ -44,11 +43,11 @@ public:
     Q_INVOKABLE void clear();
     /// A new row named ``name``, with no credits.
     Q_INVOKABLE void append(const QString& name);
-    Q_INVOKABLE void remove(int row);
+    void remove(int row) override;
     /// Move row ``from`` to ``to``: the order the song credits its authors in.
     Q_INVOKABLE void move(int from, int to);
 
-    Q_INVOKABLE [[nodiscard]] QString nameAt(int row) const;
+    [[nodiscard]] QString name_at(int row) const;
     Q_INVOKABLE void setName(int row, const QString& name);
     [[nodiscard]] QVariantList credits_at(int row) const;
 
@@ -59,8 +58,8 @@ public:
     /// What Save stores: ``[{name, roles}]``, names trimmed, unnamed rows left out.
     Q_INVOKABLE [[nodiscard]] QVariantList authors() const;
 
-signals:
-    void countChanged();
+    /// Whether ``row`` has no name (one added and left without one).
+    [[nodiscard]] bool empty_at(int row) const override;
 
 private:
     struct Row {
@@ -70,7 +69,7 @@ private:
 
     [[nodiscard]] bool has_row(int row) const noexcept
     {
-        return row >= 0 && row < count();
+        return row >= 0 && row < static_cast<int>(rows_.size());
     }
     void set_credits(int row, QVariantList credits);
 

@@ -13,7 +13,7 @@ const QString k_tune = QStringLiteral("tune");
 
 int SongbookListModel::rowCount(const QModelIndex& parent) const
 {
-    return parent.isValid() ? 0 : count();
+    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
 }
 
 QVariant SongbookListModel::data(const QModelIndex& index, int role) const
@@ -41,6 +41,7 @@ QHash<int, QByteArray> SongbookListModel::roleNames() const
 
 void SongbookListModel::load(const QVariantList& songbooks)
 {
+    reset_pick();
     beginResetModel();
     rows_.clear();
     for (const auto& raw : songbooks) {
@@ -77,6 +78,7 @@ void SongbookListModel::remove(int row)
     rows_.erase(rows_.begin() + row);
     endRemoveRows();
     emit countChanged();
+    removed(row);
 }
 
 void SongbookListModel::setField(int row, const QString& field, const QString& value)
@@ -108,7 +110,7 @@ void SongbookListModel::setField(int row, const QString& field, const QString& v
     emit dataChanged(at, at, {role});
 }
 
-bool SongbookListModel::isEmptyAt(int row) const
+bool SongbookListModel::empty_at(int row) const
 {
     return has_row(row) && rows_[static_cast<std::size_t>(row)].empty();
 }

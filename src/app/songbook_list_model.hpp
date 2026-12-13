@@ -5,10 +5,12 @@
 // Rows keep the order they were added in. The song editor's state creates one
 // (``SongbookListModel {}``) and saves ``songbooks()``; core trims and
 // validates what is saved (``model::songbooks_from_json``), so these rules
-// only shape the editing.
+// only shape the editing. A row with no name, number or tune is an empty row
+// (PickedRowsModel).
+
+#include "picked_rows_model.hpp"
 
 #include <QtQml/qqmlregistration.h>
-#include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
 #include <QString>
@@ -18,11 +20,9 @@
 
 namespace seventhslide::app {
 
-class SongbookListModel : public QAbstractListModel {
+class SongbookListModel : public PickedRowsModel {
     Q_OBJECT
     QML_ELEMENT
-
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
     enum Roles {
@@ -35,12 +35,11 @@ public:
     };
     Q_ENUM(Roles)
 
-    using QAbstractListModel::QAbstractListModel;
+    using PickedRowsModel::PickedRowsModel;
 
     [[nodiscard]] int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-    [[nodiscard]] int count() const noexcept { return static_cast<int>(rows_.size()); }
 
     /// Replace the rows with ``songbooks`` (``[{name, entry, tune}]`` as a
     /// song stores them).
@@ -48,19 +47,16 @@ public:
     Q_INVOKABLE void clear();
     /// A new, empty row at the end.
     Q_INVOKABLE void append();
-    Q_INVOKABLE void remove(int row);
+    void remove(int row) override;
 
     /// Set ``field`` (``name``, ``entry`` or ``tune``) of ``row`` to ``value``,
     /// trimmed.
     Q_INVOKABLE void setField(int row, const QString& field, const QString& value);
     /// Whether ``row`` holds nothing yet (one added and left as it was).
-    Q_INVOKABLE [[nodiscard]] bool isEmptyAt(int row) const;
+    [[nodiscard]] bool empty_at(int row) const override;
 
     /// What Save stores: ``[{name, entry, tune}]``, empty rows left out.
     Q_INVOKABLE [[nodiscard]] QVariantList songbooks() const;
-
-signals:
-    void countChanged();
 
 private:
     struct Row {
@@ -76,7 +72,7 @@ private:
 
     [[nodiscard]] bool has_row(int row) const noexcept
     {
-        return row >= 0 && row < count();
+        return row >= 0 && row < static_cast<int>(rows_.size());
     }
 
     std::vector<Row> rows_;

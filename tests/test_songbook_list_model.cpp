@@ -49,18 +49,18 @@ TEST_CASE("SongbookListModel edits a row a field at a time", "[app][songbooks]")
     QSignalSpy changed(&model, &SongbookListModel::dataChanged);
 
     model.append();
-    CHECK(model.isEmptyAt(0));
+    CHECK(model.empty_at(0));
     model.setField(0, QStringLiteral("name"), QStringLiteral(" Psalter "));
     model.setField(0, QStringLiteral("entry"), QStringLiteral("100"));
     model.setField(0, QStringLiteral("tune"), QStringLiteral("Old 100th"));
-    CHECK_FALSE(model.isEmptyAt(0));
+    CHECK_FALSE(model.empty_at(0));
     CHECK(changed.count() == 3);
     // The same text again, a field it has not got, a row it has not got: nothing.
     model.setField(0, QStringLiteral("name"), QStringLiteral("Psalter"));
     model.setField(0, QStringLiteral("key"), QStringLiteral("G"));
     model.setField(3, QStringLiteral("name"), QStringLiteral("X"));
     CHECK(changed.count() == 3);
-    CHECK_FALSE(model.isEmptyAt(3));
+    CHECK_FALSE(model.empty_at(3));
 
     // What Save stores leaves an empty row out.
     model.append();
@@ -80,4 +80,36 @@ TEST_CASE("SongbookListModel removes rows", "[app][songbooks]")
     CHECK(model.count() == 2);
     model.clear();
     CHECK(model.count() == 0);
+}
+
+TEST_CASE("SongbookListModel drops a songbook left with nothing in it", "[app][songbooks]")
+{
+    SongbookListModel model;
+    model.load({book(QStringLiteral("Hymnal"), QStringLiteral("45"))});
+
+    // One added, picked and let go of with nothing typed goes.
+    model.append();
+    model.setPicked(1);
+    model.letGo();
+    CHECK(model.count() == 1);
+    CHECK(model.picked() == -1);
+
+    // An edit that ends with the row still empty takes it away; the one
+    // picked below it moves up with its row.
+    model.append();
+    model.append();
+    model.setField(2, QStringLiteral("name"), QStringLiteral("Psalter"));
+    model.setPicked(2);
+    model.removeIfEmpty(1);
+    CHECK(names(model) == QStringList{QStringLiteral("Hymnal"), QStringLiteral("Psalter")});
+    CHECK(model.picked() == 1);
+
+    // Picking another lets go of an empty one above it: the row asked for
+    // is then one up.
+    model.setField(0, QStringLiteral("name"), QString());
+    model.setField(0, QStringLiteral("entry"), QString());
+    model.setPicked(0);
+    model.pick(1);
+    CHECK(names(model) == QStringList{QStringLiteral("Psalter")});
+    CHECK(model.picked() == 0);
 }

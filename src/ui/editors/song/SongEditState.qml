@@ -45,7 +45,7 @@ QtObject {
 
 
     // Details (library songs only): the authors and songbooks are in their
-    // models above.
+    // models above, which hold the row picked (PickedRowsModel).
     property string copyrightText: ""
     property string ccliSongNumber: ""
     property string keyText: ""
@@ -127,9 +127,9 @@ QtObject {
     property bool chipDragTheme: false
     readonly property bool orderGhostActive: state.verseDragActive || state.chipDragActive
     /// The author picked in the Details table, or -1.
-    property int selectedAuthorIndex: -1
+    readonly property int selectedAuthorIndex: state.authorModel.picked
     /// The songbook picked in the Details table, or -1.
-    property int selectedSongbookIndex: -1
+    readonly property int selectedSongbookIndex: state.songbookModel.picked
     property var chipMaps: ({})          // { TH1: { outputId: { text?, bg? } } }
     property var arrangements: []        // [{id, name, order, chips}]
     property string activeArrangementId: ""
@@ -315,9 +315,7 @@ QtObject {
     }
 
     function clearDetails() {
-        state.selectedAuthorIndex = -1
         state.authorModel.clear()
-        state.selectedSongbookIndex = -1
         state.songbookModel.clear()
         state.copyrightText = ""
         state.ccliSongNumber = ""
@@ -332,9 +330,7 @@ QtObject {
     }
 
     function loadDetails(data) {
-        state.selectedAuthorIndex = -1
         state.authorModel.load((data && data.authors) ? data.authors : [])
-        state.selectedSongbookIndex = -1
         state.songbookModel.load((data && data.songbooks) ? data.songbooks : [])
         state.copyrightText = (data && data.copyright) ? String(data.copyright) : ""
         state.ccliSongNumber = (data && data.ccliSongNumber) ? String(data.ccliSongNumber) : ""
@@ -535,28 +531,15 @@ QtObject {
         return (credits || []).some(function (c) { return c.type === type })
     }
 
-    /// Pick author ``index`` (letting go of the one picked before). One let
-    /// go of above it, unnamed, goes, and the rows below move up one.
+    /// Pick author ``index`` (letting go of the one picked before, which
+    /// goes if it has no name: AuthorListModel.pick).
     function selectAuthor(index) {
-        if (index < 0 || index >= state.authorModel.count)
-            return
-        if (index !== state.selectedAuthorIndex) {
-            const before = state.authorModel.count
-            const closing = state.selectedAuthorIndex
-            state.closeAuthor()
-            if (state.authorModel.count < before && closing < index)
-                index -= 1
-        }
-        state.selectedAuthorIndex = index
+        state.authorModel.pick(index)
     }
 
     /// Let go of the author picked. One added and left without a name goes.
     function closeAuthor() {
-        const index = state.selectedAuthorIndex
-        state.selectedAuthorIndex = -1
-        if (index >= 0 && index < state.authorModel.count
-                && !state.authorModel.nameAt(index).trim().length)
-            state.removeAuthor(index)
+        state.authorModel.letGo()
     }
 
     /// Name author ``index`` ``value``; an empty name leaves the old one.
@@ -572,8 +555,7 @@ QtObject {
         if (index < 0 || index >= state.authorModel.count)
             return
         state.renameAuthor(index, value)
-        if (!state.authorModel.nameAt(index).trim().length)
-            state.removeAuthor(index)
+        state.authorModel.removeIfEmpty(index)
     }
 
     function detailMeta() {
@@ -684,18 +666,12 @@ QtObject {
     function addAuthor() {
         state.closeAuthor()
         state.authorModel.append("")
-        state.selectedAuthorIndex = state.authorModel.count - 1
+        state.authorModel.picked = state.authorModel.count - 1
         state.authorAdded(state.selectedAuthorIndex)
     }
 
     function removeAuthor(index) {
-        if (index < 0 || index >= state.authorModel.count)
-            return
         state.authorModel.remove(index)
-        if (state.selectedAuthorIndex === index)
-            state.selectedAuthorIndex = -1
-        else if (state.selectedAuthorIndex > index)
-            state.selectedAuthorIndex -= 1
     }
 
     /// Whether the picked author can move ``delta`` places (-1 up, 1 down).
@@ -711,48 +687,29 @@ QtObject {
             return
         const from = state.selectedAuthorIndex
         state.authorModel.move(from, from + delta)
-        state.selectedAuthorIndex = from + delta
     }
 
-    /// Pick songbook ``index`` (letting go of the one picked before). One
-    /// let go of above it, empty, goes, and the rows below move up one.
+    /// Pick songbook ``index`` (letting go of the one picked before, which
+    /// goes if it is empty: SongbookListModel.pick).
     function selectSongbook(index) {
-        if (index < 0 || index >= state.songbookModel.count)
-            return
-        if (index !== state.selectedSongbookIndex) {
-            const before = state.songbookModel.count
-            const closing = state.selectedSongbookIndex
-            state.closeSongbook()
-            if (state.songbookModel.count < before && closing < index)
-                index -= 1
-        }
-        state.selectedSongbookIndex = index
+        state.songbookModel.pick(index)
     }
 
     /// Let go of the songbook picked. One added and left empty goes.
     function closeSongbook() {
-        const index = state.selectedSongbookIndex
-        state.selectedSongbookIndex = -1
-        if (state.songbookModel.isEmptyAt(index))
-            state.removeSongbook(index)
+        state.songbookModel.letGo()
     }
 
     /// A new, empty songbook, open for its name.
     function addSongbook() {
         state.closeSongbook()
         state.songbookModel.append()
-        state.selectedSongbookIndex = state.songbookModel.count - 1
+        state.songbookModel.picked = state.songbookModel.count - 1
         state.songbookAdded(state.selectedSongbookIndex)
     }
 
     function removeSongbook(index) {
-        if (index < 0 || index >= state.songbookModel.count)
-            return
         state.songbookModel.remove(index)
-        if (state.selectedSongbookIndex === index)
-            state.selectedSongbookIndex = -1
-        else if (state.selectedSongbookIndex > index)
-            state.selectedSongbookIndex -= 1
     }
 
     /// Set ``field`` (``name``, ``entry`` or ``tune``) of songbook ``index``.
@@ -764,14 +721,13 @@ QtObject {
     /// songbook still with nothing in it (one just added) goes.
     function finishSongbookField(index, field, value) {
         state.setSongbookField(index, field, value)
-        if (state.songbookModel.isEmptyAt(index))
-            state.removeSongbook(index)
+        state.songbookModel.removeIfEmpty(index)
     }
 
     /// Back to closed, with nothing half-done.
     function close() {
-        state.selectedAuthorIndex = -1
-        state.selectedSongbookIndex = -1
+        state.authorModel.picked = -1
+        state.songbookModel.picked = -1
         state.cancelVerseOrderDrag()
         state.cancelChipOrderDrag()
         state.open = false
