@@ -67,6 +67,7 @@ qt_add_qml_module(seventhslide_ui
         operator/ControllerAddressBar.qml
         operator/ControllerArrivalNote.qml
         operator/ControllerColumn.qml
+        operator/StackTargetButton.qml
         operator/ControllerMenuOptionRow.qml
         operator/ControllerOptionsMenu.qml
         operator/ControllerSeekBar.qml
@@ -107,11 +108,11 @@ qt_add_qml_module(seventhslide_ui
         editors/output/OutputDestinationsState.qml
         editors/output/DestinationsTable.qml
         editors/output/OutputGeneralPanel.qml
+        editors/output/MenuSection.qml
         editors/output/OutputDestinationMenu.qml
         editors/output/DestinationPicker.qml
         editors/shared/StageBox.qml
         editors/shared/CanvasStage.qml
-        controls/TransparencyGrid.qml
         settings/AppSettingsDialog.qml
         settings/BibleTableRow.qml
         controls/TableGroove.qml
@@ -134,7 +135,6 @@ qt_add_qml_module(seventhslide_ui
         dialogs/ThemeMapEditor.qml
         controls/ToggleSwitch.qml
         controls/CheckMark.qml
-        controls/StackTargetButton.qml
         controls/StackMenuRow.qml
         controls/StackSendMenu.qml
         controls/MarqueeRect.qml
@@ -151,6 +151,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SlideEditorWindow.qml
         editors/slide/SlideEditState.qml
         editors/slide/SlideStage.qml
+        editors/slide/TransparencyGrid.qml
         editors/slide/SlideSorter.qml
         editors/slide/SlideSidebar.qml
         editors/slide/SidebarSection.qml
@@ -197,7 +198,6 @@ qt_add_qml_module(seventhslide_ui
         controls/IconPickerButton.qml
         controls/IconPickerCell.qml
         controls/IconGridMenu.qml
-        controls/PicturePickerButton.qml
         controls/Avatar.qml
         controls/BadgeText.qml
         controls/ListWell.qml
@@ -207,14 +207,13 @@ qt_add_qml_module(seventhslide_ui
         controls/MenuHeading.qml
         controls/MenuItemRow.qml
         controls/MenuRule.qml
-        controls/MenuSection.qml
         controls/PageHeader.qml
         controls/PanelTabStrip.qml
-        controls/VerticalFader.qml
         operator/AudioMixerPanel.qml
         dialogs/CollaborationWindow.qml
         dialogs/CollaborationPanel.qml
         operator/MixerStrip.qml
+        operator/VerticalFader.qml
         controls/OptionField.qml
         controls/TimeZoneField.qml
         controls/PickRow.qml
@@ -247,6 +246,7 @@ qt_add_qml_module(seventhslide_ui
         settings/SettingsRemotePanel.qml
         settings/SettingsRemoteState.qml
         settings/SettingsSyncPanel.qml
+        settings/PicturePickerButton.qml
         settings/SettingsSyncState.qml
         settings/SettingsSignagePanel.qml
         settings/SettingsSignageState.qml
