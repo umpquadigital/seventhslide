@@ -650,6 +650,7 @@ ModalWindow {
             // A recovery code is read off paper, and shows while it is typed.
             echoMode: newPasswordDialog.mode === "change" ? TextInput.Password : TextInput.Normal
             onEdited: function (v) { firstField.text = v }
+            onSubmitted: newPasswordDialog.submit()
         }
         Text {
             text: qsTr("New password")
@@ -662,6 +663,7 @@ ModalWindow {
             password: true
             echoMode: TextInput.Password
             onEdited: function (v) { newPasswordField.text = v }
+            onSubmitted: newPasswordDialog.submit()
         }
         Text {
             text: qsTr("The new password again")
@@ -674,6 +676,7 @@ ModalWindow {
             password: true
             echoMode: TextInput.Password
             onEdited: function (v) { againField.text = v }
+            onSubmitted: newPasswordDialog.submit()
         }
         Text {
             Layout.fillWidth: true
@@ -784,6 +787,7 @@ ModalWindow {
             text: libraryState.inviteCode
             placeholder: qsTr("Paste the code")
             onEdited: function (v) { libraryState.inviteCode = v }
+            onSubmitted: joinDialog.submit()
         }
         Text {
             Layout.fillWidth: true

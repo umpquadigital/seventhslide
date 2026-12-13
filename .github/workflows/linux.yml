@@ -102,18 +102,19 @@ jobs:
       - name: ASCII text
         run: python3 tools/cctype_calls.py
 
-      # What a view leaves to others: which menu is open is the menu's, not
-      # an editor state's; a text field is the control kit's; a file
-      # chooser's media formats, and every content rule, are C++'s; an audio
-      # fade set is typed in one place; a setting's row is a SettingRow; a
-      # footer is FooterButtons; a time is a DurationField and rows to tick a
-      # TickList; a window is a ModalWindow; a drag starts at Style's
-      # distance. And what it owes the operator: an icon-only button says what
-      # it does.
+      # What a view leaves to others: which menu is open is the menu's, not an
+      # editor state's; a text field is the control kit's, and Enter in a card's
+      # field accepts the card; a file chooser's media formats, and every
+      # content rule, are C++'s; an audio fade set is typed in one place; a
+      # setting's row is a SettingRow; a footer is FooterButtons; a time is a
+      # DurationField and rows to tick a TickList; a window is a ModalWindow; a
+      # drag starts at Style's distance. And what it owes the operator: an
+      # icon-only button says what it does.
       - name: Views
         run: |
           python3 tools/menu_state.py
           python3 tools/text_fields.py
+          python3 tools/card_enter.py
           python3 tools/file_filters.py
           python3 tools/fade_keys.py
           python3 tools/setting_rows.py

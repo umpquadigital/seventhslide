@@ -146,6 +146,7 @@ AppDialog {
                     implicitWidth: Style.fieldTinyW
                     text: String(root.pageWidth)
                     onEdited: v => root.pageWidth = parseInt(v, 10) || 0
+                    onSubmitted: root.submit()
                 }
                 Text {
                     text: "×"
@@ -153,9 +154,11 @@ AppDialog {
                     font.pixelSize: Style.fontBody
                 }
                 DialogField {
+                    objectName: "webPageHeight"
                     implicitWidth: Style.fieldTinyW
                     text: String(root.pageHeight)
                     onEdited: v => root.pageHeight = parseInt(v, 10) || 0
+                    onSubmitted: root.submit()
                 }
                 Text {
                     text: qsTr("px")

@@ -1726,7 +1726,12 @@ TEST_CASE("Library toolbar on Browser: web pages are added, edited, filed and de
     dialog->setProperty("pageWidth", 1080);
     dialog->setProperty("pageHeight", 1920);
     dialog->setProperty("zoom", 150);
-    call(dialog, "submit");
+    // Enter in the size's last field saves, as Save does.
+    auto* height = dialog->findChild<QQuickItem*>(QStringLiteral("webPageHeight"));
+    REQUIRE(height != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(height, "focusInput"));
+    REQUIRE(height->property("inputFocused").toBool());
+    QTest::keyClick(ui.window(), Qt::Key_Return);
     REQUIRE(wait_until(
         [&] {
             const auto saved = facade.webLibrary()->page(id);
