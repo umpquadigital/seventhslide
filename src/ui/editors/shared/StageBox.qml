@@ -27,6 +27,8 @@ Item {
     property bool fontBold: false
     property bool fontItalic: false
     property bool fontUnderline: false
+    /// Font.MixedCase, AllUppercase or AllLowercase: the case the words show in.
+    property int fontCapitalization: Font.MixedCase
     required property real lineHeight
     required property string textAlign
     required property string vAlign
@@ -103,6 +105,7 @@ Item {
             font.bold: root.fontBold
             font.italic: root.fontItalic
             font.underline: root.fontUnderline
+            font.capitalization: root.fontCapitalization
             horizontalAlignment: {
                 if (root.textAlign === "left")
                     return TextEdit.AlignLeft

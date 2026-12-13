@@ -14,8 +14,8 @@
 namespace seventhslide::layout {
 
 /// A line in ``type`` over ``box`` (``canvas::painted_type``): its family,
-/// size (1 pixel at least), weight and slant, with the box's line height and
-/// letter spacing.
+/// size (1 pixel at least), weight and slant, with the box's line height,
+/// letter spacing and case.
 [[nodiscard]] inline FontStyle make_font_style(const canvas::TextBox& box,
                                                const canvas::LineType& type = {})
 {
@@ -27,6 +27,7 @@ namespace seventhslide::layout {
         .italic = painted.italic,
         .line_height = box.line_height,
         .letter_spacing = box.letter_spacing,
+        .text_case = box.text_case,
     };
 }
 

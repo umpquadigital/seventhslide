@@ -4,6 +4,7 @@
 // Measures advance width; line height follows CSS (1.2 by default).
 // Qt Gui lives only in QtTextMeasurer (see qt_text_measurer.hpp).
 
+#include "seventhslide/canvas/parts.hpp"
 #include "seventhslide/util/numbers.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -27,6 +28,8 @@ struct FontStyle {
     double line_height = 1.2;
     /// Extra tracking in layout pixels (CSS ``letter-spacing``). 0 = font default.
     double letter_spacing = 0.0;
+    /// The case the words are shown in; the text measured stays as typed.
+    canvas::TextCase text_case = canvas::TextCase::None;
 
     [[nodiscard]] bool operator==(const FontStyle&) const noexcept = default;
 };

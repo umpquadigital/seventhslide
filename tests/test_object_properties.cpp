@@ -386,6 +386,7 @@ TEST_CASE("element properties read back by the names they are written by", "[the
         {"line_height", 1.5},
         {"line_gap", 4},
         {"letter_spacing", 2.0},
+        {"text_case", "upper"},
         {"opacity", 0.5},
         {"object_fit", "cover"},
         {"filename", "logo.png"},

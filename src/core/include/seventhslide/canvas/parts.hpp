@@ -234,6 +234,14 @@ enum class Autofit {
     Shrink,
 };
 
+/// The case a box's words are shown in. The words themselves are kept as
+/// typed; only their font changes (``QFont::setCapitalization``).
+enum class TextCase {
+    None,
+    Upper,
+    Lower,
+};
+
 struct Margins {
     double left = 0;
     double top = 0;
@@ -247,6 +255,8 @@ struct Margins {
 [[nodiscard]] Bullets bullets_from_string(std::string_view s) noexcept;
 [[nodiscard]] std::string_view to_string(Autofit autofit) noexcept;
 [[nodiscard]] Autofit autofit_from_string(std::string_view s) noexcept;
+[[nodiscard]] std::string_view to_string(TextCase text_case) noexcept;
+[[nodiscard]] TextCase text_case_from_string(std::string_view s) noexcept;
 
 /// How a text box sets its paragraphs. Alignment and line height are the
 /// box's type (BoxType); these are the rest. Each logical line of the box is

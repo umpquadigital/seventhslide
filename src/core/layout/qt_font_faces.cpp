@@ -82,6 +82,21 @@ namespace {
 
 }  // namespace
 
+void apply_text_case(QFont& font, canvas::TextCase text_case)
+{
+    switch (text_case) {
+    case canvas::TextCase::None:
+        font.setCapitalization(QFont::MixedCase);
+        return;
+    case canvas::TextCase::Upper:
+        font.setCapitalization(QFont::AllUppercase);
+        return;
+    case canvas::TextCase::Lower:
+        font.setCapitalization(QFont::AllLowercase);
+        return;
+    }
+}
+
 FontMetrics vertical_metrics(const QFont& font)
 {
     const QFontMetricsF metrics(font);
@@ -238,6 +253,7 @@ void QtFontFaces::append_font_key(std::string& key, const FontStyle& style)
     const auto spacing_bits = std::bit_cast<std::uint64_t>(style.letter_spacing);
     key.append(reinterpret_cast<const char*>(&size_bits), sizeof size_bits);
     key.append(reinterpret_cast<const char*>(&spacing_bits), sizeof spacing_bits);
+    key += static_cast<char>(style.text_case);
 }
 
 ResolvedQtFont QtFontFaces::resolve(const FontStyle& style) const
@@ -251,6 +267,8 @@ ResolvedQtFont QtFontFaces::resolve(const FontStyle& style) const
         return it->second;
     }
     ResolvedQtFont out = resolve_uncached(style);
+    // After the face is chosen: its probes measure the letters as given.
+    apply_text_case(out.font, style.text_case);
     resolved_.emplace(std::move(key), out);
     return out;
 }

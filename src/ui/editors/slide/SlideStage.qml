@@ -511,6 +511,7 @@ Rectangle {
                                     lineGap: stage.dialog.objectLineGap(box.obj)
                                     gapsAbove: box.obj.gaps_above || []
                                     letterSpacing: stage.dialog.objectLetterSpacing(box.obj)
+                                    textCase: String(box.obj.text_case)
                                     showChords: !!box.obj.show_chords
                                     chordSizePct: Number(box.obj.chord_size_pct)
                                     chordGapPct: Number(box.obj.chord_gap_pct)
@@ -536,6 +537,7 @@ Rectangle {
                         fontBold: !!box.obj.bold
                         fontItalic: !!box.obj.italic
                         fontUnderline: !!box.obj.underline
+                        fontCapitalization: stage.dialog.objectCapitalization(box.obj)
                         lineHeight: stage.dialog.objectLineHeight(box.obj)
                         textAlign: String(box.obj.align)
                         vAlign: String(box.obj.valign)
@@ -568,6 +570,7 @@ Rectangle {
                 color: String(stage.dialog.sel.font_color)
                 font.family: stage.dialog.painted(stage.dialog.sel.font_family)
                 font.pixelSize: Math.max(8, Math.round(Number(stage.dialog.sel.font_size) * stage.stageScale))
+                font.capitalization: stage.dialog.objectCapitalization(stage.dialog.sel)
                 wrapMode: TextEdit.WordWrap
                 selectByMouse: true
                 persistentSelection: true

@@ -412,6 +412,9 @@ FontStyle span_font_style(const FontStyle& box, const model::TextStyle& span)
     }
     out.bold = box.bold || span.bold;
     out.italic = box.italic || span.italic;
+    if (span.keep_case) {
+        out.text_case = canvas::TextCase::None;
+    }
     return out;
 }
 

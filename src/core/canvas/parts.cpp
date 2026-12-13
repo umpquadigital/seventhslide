@@ -5,6 +5,7 @@
 #include "seventhslide/json/read.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 namespace seventhslide::canvas {
 namespace {
@@ -59,6 +60,12 @@ constexpr Named<Autofit> k_autofits[] = {
     {Autofit::None, "none"},
     {Autofit::Shrink, "shrink"},
 };
+constexpr Named<TextCase> k_text_cases[] = {
+    {TextCase::None, "none"},
+    {TextCase::Upper, "upper"},
+    {TextCase::Lower, "lower"},
+};
+static_assert(std::size(k_text_cases) == static_cast<std::size_t>(TextCase::Lower) + 1);
 constexpr Named<Recolor> k_recolors[] = {
     {Recolor::None, "none"},
     {Recolor::Grayscale, "grayscale"},
@@ -146,6 +153,16 @@ std::string_view to_string(Autofit autofit) noexcept
 Autofit autofit_from_string(std::string_view s) noexcept
 {
     return value_of(k_autofits, s);
+}
+
+std::string_view to_string(TextCase text_case) noexcept
+{
+    return name_of(k_text_cases, text_case);
+}
+
+TextCase text_case_from_string(std::string_view s) noexcept
+{
+    return value_of(k_text_cases, s);
 }
 
 std::string_view to_string(GradientKind kind) noexcept

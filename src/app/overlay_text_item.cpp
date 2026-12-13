@@ -62,6 +62,7 @@ void OverlayTextItem::paint(QPainter* painter)
     box.line_height = layout::clamp_overlay_line_height(line_height_);
     box.line_gap = layout::clamp_overlay_line_gap(line_gap_);
     box.letter_spacing = layout::clamp_overlay_letter_spacing(letter_spacing_);
+    box.text_case = canvas::text_case_from_string(text_case_.toStdString());
     box.show_chords = show_chords_;
     box.chords = layout::clamped({.size_pct = chord_size_pct_,
                                   .gap_pct = chord_gap_pct_,
@@ -101,6 +102,7 @@ void OverlayTextItem::setLineHeight(qreal factor) { assign(line_height_, factor)
 void OverlayTextItem::setLineGap(int gap) { assign(line_gap_, gap); }
 void OverlayTextItem::setGapsAbove(const QVariantList& gaps) { assign(gaps_above_, gaps); }
 void OverlayTextItem::setLetterSpacing(qreal spacing) { assign(letter_spacing_, spacing); }
+void OverlayTextItem::setTextCase(const QString& text_case) { assign(text_case_, text_case); }
 void OverlayTextItem::setShowChords(bool on) { assign(show_chords_, on); }
 void OverlayTextItem::setChordSizePct(int pct) { assign(chord_size_pct_, pct); }
 void OverlayTextItem::setChordGapPct(int pct) { assign(chord_gap_pct_, pct); }

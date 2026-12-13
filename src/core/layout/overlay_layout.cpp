@@ -39,6 +39,7 @@ void lay_out_chord_line(const OverlayBox& box,
     lyric.bold = box.bold;
     lyric.italic = box.italic;
     lyric.letter_spacing = box.letter_spacing;
+    lyric.text_case = box.text_case;
     const auto chord = chord_font(lyric, box.chords);
     const auto wrapped = wrap_chord_line(parse_chord_line(model::format_inline_markup(spans)),
                                          lyric, box.chords, measurer, max_width);
@@ -144,6 +145,7 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     base.family = box.font_family;
     base.size_px = box.font_size;
     base.letter_spacing = box.letter_spacing;
+    base.text_case = box.text_case;
     const auto measure = bind_run_measurer(measurer, base);
     const double max_width = overlay_column_width(box);
 

@@ -4,6 +4,7 @@
 #include "fixture_files.hpp"
 
 #include <seventhslide/layout/overlays.hpp>
+#include <seventhslide/layout/word_wrap.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <nlohmann/json.hpp>
@@ -206,6 +207,29 @@ TEST_CASE("A song's key tokens say the key it is played in, as written and its c
     CHECK(plain.at("key") == "C");
     CHECK(plain.at("capo").empty());
     CHECK(substitute_variables("{song-title}\nCapo {-capo}", plain) == "It Is Well");
+}
+
+TEST_CASE("A key filled into a title keeps its case", "[layout][overlay][case]")
+{
+    OverlayBox tpl;
+    tpl.text_case = seventhslide::canvas::TextCase::Upper;
+    tpl.lines.push_back({seventhslide::model::TextSpan{"{song-title} in {key}", {}}});
+    const auto scene = build_overlay_scene({tpl}, {{"song-title", "It Is Well"}, {"key", "Bb"}});
+    REQUIRE(scene.boxes.size() == 1);
+    const auto& line = scene.boxes[0].lines.at(0);
+    REQUIRE(line.size() == 2);
+    CHECK(line[0].text == "It Is Well in ");
+    CHECK_FALSE(line[0].style.keep_case);
+    CHECK(line[1].text == "Bb");
+    CHECK(line[1].style.keep_case);
+
+    // Measured and drawn as written, while the rest of the box is in capitals.
+    seventhslide::layout::FontStyle box_font;
+    box_font.text_case = seventhslide::canvas::TextCase::Upper;
+    CHECK(seventhslide::layout::span_font_style(box_font, line[0].style).text_case
+          == seventhslide::canvas::TextCase::Upper);
+    CHECK(seventhslide::layout::span_font_style(box_font, line[1].style).text_case
+          == seventhslide::canvas::TextCase::None);
 }
 
 TEST_CASE("A picker lists each songbook's tokens after songbooks", "[layout][overlay]")

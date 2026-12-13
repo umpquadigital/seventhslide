@@ -55,6 +55,7 @@ void fit_element_set(ElementSet& set, int& verse_gap, geom::CanvasSize canvas)
     box.valign = o.vertical_align;
     box.line_height = o.line_height;
     box.letter_spacing = o.letter_spacing;
+    box.text_case = o.text_case;
     box.opacity = o.opacity;
     box.fill = o.fill;
     box.line = o.line;
