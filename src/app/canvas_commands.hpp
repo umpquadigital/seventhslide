@@ -7,12 +7,17 @@
 // which CanvasCommandsFor implements once for either editor.
 
 #include <seventhslide/canvas/layout.hpp>
+#include <seventhslide/canvas/object.hpp>
+#include <seventhslide/canvas/object_list.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/model/transition.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::app {
@@ -29,6 +34,10 @@ public:
     [[nodiscard]] virtual bool can_ungroup_selected() const = 0;
     [[nodiscard]] virtual bool selection_locked() const = 0;
     [[nodiscard]] virtual bool can_paste() const = 0;
+    /// The first selected object; null when nothing is selected.
+    [[nodiscard]] virtual const canvas::Object* selected_object() const = 0;
+    /// Object ``id`` of the stack being edited; null when it has none.
+    [[nodiscard]] virtual const canvas::Object* find_object(std::string_view id) const = 0;
 
     virtual void select(std::string_view id, bool additive) = 0;
     virtual void select_ids(const std::vector<std::string>& ids, bool additive) = 0;
@@ -54,6 +63,11 @@ public:
     [[nodiscard]] virtual freeform::EditResult set_selected_locked(bool locked) = 0;
     [[nodiscard]] virtual freeform::EditResult set_property(std::string_view name,
                                                             const nlohmann::json& value) = 0;
+    [[nodiscard]] virtual freeform::EditResult set_text(std::string_view id, std::string text,
+                                                        bool bold, bool italic,
+                                                        bool underline) = 0;
+    [[nodiscard]] virtual freeform::EditResult apply_text_attrs(const model::SpanAttrs& attrs) = 0;
+    [[nodiscard]] virtual freeform::EditResult set_transition(model::Transition spec) = 0;
 };
 
 /// CanvasCommands for ``Editor``, one line per command.
@@ -78,6 +92,16 @@ public:
     }
     [[nodiscard]] bool selection_locked() const override { return editor_.selection_locked(); }
     [[nodiscard]] bool can_paste() const override { return editor_.can_paste(); }
+    [[nodiscard]] const canvas::Object* selected_object() const override
+    {
+        const auto* item = editor_.selected_item();
+        return item != nullptr ? &object_of(*item) : nullptr;
+    }
+    [[nodiscard]] const canvas::Object* find_object(std::string_view id) const override
+    {
+        const auto* item = editor_.find(id);
+        return item != nullptr ? &object_of(*item) : nullptr;
+    }
 
     void select(std::string_view id, bool additive) override { editor_.select(id, additive); }
     void select_ids(const std::vector<std::string>& ids, bool additive) override
@@ -135,6 +159,19 @@ public:
                                                     const nlohmann::json& value) override
     {
         return editor_.set_property(name, value);
+    }
+    [[nodiscard]] freeform::EditResult set_text(std::string_view id, std::string text, bool bold,
+                                                bool italic, bool underline) override
+    {
+        return editor_.set_text(id, std::move(text), bold, italic, underline);
+    }
+    [[nodiscard]] freeform::EditResult apply_text_attrs(const model::SpanAttrs& attrs) override
+    {
+        return editor_.apply_text_attrs(attrs);
+    }
+    [[nodiscard]] freeform::EditResult set_transition(model::Transition spec) override
+    {
+        return editor_.set_transition(spec);
     }
 
 private:

@@ -2,6 +2,7 @@
 // object for a Freeform item or a theme, split into what the window reads.
 
 #include "session_facade_fixture.hpp"
+#include "refusals.hpp"
 #include "slide_edit_session.hpp"
 #include "test_qml.hpp"
 
@@ -511,6 +512,79 @@ TEST_CASE("A theme's text box takes text without the Qt CSS a draft leaked",
     REQUIRE(edit->objects()->setText(id, QStringLiteral("Hello\nworld"), false, false, false).isEmpty());
     CHECK(edit->objects()->selection().value(QStringLiteral("text")).toString()
           == QStringLiteral("Hello\nworld"));
+}
+
+TEST_CASE("Typing and a transition reach the open canvas and leave the selection as it was",
+          "[app][slide-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* edit = facade.slideEdit();
+    auto* objects = edit->objects();
+
+    SECTION("a Freeform item")
+    {
+        const auto id = facade.freeformLibrary()->createFreeform(QStringLiteral("Card"));
+        REQUIRE(edit->openFreeform(id));
+    }
+    SECTION("a text theme")
+    {
+        const auto created = facade.library_show().themes()->create(
+            QStringLiteral("Main"), QStringLiteral("song"), QStringLiteral("Base"));
+        REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("song"),
+                                created.value(QStringLiteral("id")).toString()));
+    }
+    REQUIRE(objects->insert(QStringLiteral("text")).isEmpty());
+    const auto box = objects->selection().value(QStringLiteral("id")).toString();
+    REQUIRE(objects->insert(QStringLiteral("shape")).isEmpty());
+    const auto shape = objects->selection().value(QStringLiteral("id")).toString();
+
+    REQUIRE(objects->setText(box, QStringLiteral("Hello"), true, false, false).isEmpty());
+    CHECK(objects->selectedIds() == QStringList{shape});
+    CHECK(objects->selectedType() == QStringLiteral("shape"));
+    REQUIRE(objects->setTransition(QStringLiteral("fade"), 300).isEmpty());
+    CHECK(objects->selection().value(QStringLiteral("transition_type")).toString()
+          == QStringLiteral("fade"));
+    CHECK(objects->selection().value(QStringLiteral("transition_ms")).toInt() == 300);
+
+    objects->selectObject(box, false);
+    CHECK(objects->selection().value(QStringLiteral("text")).toString() == QStringLiteral("Hello"));
+    CHECK(objects->selection().value(QStringLiteral("bold")).toBool());
+    CHECK(objects->selectedType() == QStringLiteral("text"));
+}
+
+TEST_CASE("A background theme has no canvas to type into", "[app][slide-edit][theme]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* edit = facade.slideEdit();
+    const auto bg = facade.library_show().themes()->create(QStringLiteral("Main"), QStringLiteral("bg"),
+                                                          QStringLiteral("Dark"));
+    REQUIRE(edit->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"),
+                            bg.value(QStringLiteral("id")).toString()));
+
+    CHECK(edit->objects()->setText(QStringLiteral("o1"), QStringLiteral("Hi"), false, false, false)
+          == seventhslide::app::refusal::nothing_open());
+    CHECK(edit->objects()->setTransition(QStringLiteral("fade"), 300)
+          == seventhslide::app::refusal::nothing_open());
+    CHECK(edit->objects()->selectedType().isEmpty());
+}
+
+TEST_CASE("A Freeform box gone, or styled whole, keeps the editor's own words", "[app][slide-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* edit = facade.slideEdit();
+    REQUIRE(edit->openFreeform(facade.freeformLibrary()->createFreeform(QStringLiteral("Card"))));
+
+    CHECK(edit->objects()->setText(QStringLiteral("gone"), QStringLiteral("Hi"), false, false, false)
+          == QStringLiteral("That object is no longer on the slide."));
+    REQUIRE(edit->objects()->insert(QStringLiteral("text")).isEmpty());
+    CHECK(edit->objects()->applyTextAttrs({{QStringLiteral("bold"), true}})
+          == QStringLiteral("Only a theme's text box takes a style for the whole box."));
 }
 
 TEST_CASE("A text theme's settings, transitions, name and tags undo in turn with its element edits",
