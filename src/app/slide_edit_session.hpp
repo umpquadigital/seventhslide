@@ -80,7 +80,8 @@ enum class SlideEditMode {
 
 /// The canvas: the selection, the objects on the stage, and the commands on
 /// them. Those the two editors share (picking, undo, gestures, the
-/// clipboard, arranging) go through CanvasCommands to whichever is open.
+/// clipboard, arranging, typed text, transitions) go through CanvasCommands
+/// to whichever is open.
 class SlideObjectsSession final : public QObject {
     Q_OBJECT
     QML_ELEMENT

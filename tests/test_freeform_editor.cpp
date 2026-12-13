@@ -742,6 +742,27 @@ TEST_CASE("Typing reaches only a text box that is there and not linked to cues",
     CHECK(ed.find(box)->text != "typed");
 }
 
+TEST_CASE("Typing into a grouped box reaches that box, not the group's first",
+          "[freeform][editor][text]")
+{
+    Editor ed;
+    ed.load(two_outputs(), "out-main");
+    REQUIRE(ed.add_text());
+    const auto back = ed.selected_item()->id;
+    REQUIRE(ed.add_text());
+    const auto front = ed.selected_item()->id;
+    ed.select_ids({back, front});
+    REQUIRE(ed.group_selected());
+    ed.select(front);
+    REQUIRE(ed.selected_id() == back);
+
+    REQUIRE(ed.set_text(front, "Front", true, false, false));
+    CHECK(ed.find(front)->text == "Front");
+    CHECK(ed.find(front)->bold);
+    CHECK(ed.find(back)->text != "Front");
+    CHECK_FALSE(ed.find(back)->bold);
+}
+
 TEST_CASE("A whole-box style rewrites a Freeform box's words", "[freeform][editor][text]")
 {
     Editor ed;
