@@ -23,6 +23,7 @@
 #include "library_controller.hpp"
 #include "media_controller.hpp"
 #include "service_item_model.hpp"
+#include "shipped_fonts.hpp"
 #include "show_engine.hpp"
 #include "operator_ui.hpp"
 #include "output_host_test_helpers.hpp"
@@ -36,6 +37,7 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
+#include "test_wait.hpp"
 #include "wav_fixture.hpp"
 #include "theme_controller.hpp"
 #include "qvariant_json.hpp"
@@ -2032,7 +2034,7 @@ std::vector<Scene> scenes()
         facade.fonts()->set_may_reload([] { return true; });
         auto& db = *facade.open_library().database();
         REQUIRE(QTest::qWaitFor([&db] { return seventhslide::db::FontRepository(db).bundled_taken(); },
-                                20000));
+                                seventhslide::test::scaled(20000)));
         db.exec(R"(INSERT INTO freeform_items (name, document)
                    VALUES ('one', '{"objects":[{"font_family":"Gotham"}]}'))");
         seventhslide::app::FontStore store(db, facade.media_root());
@@ -3386,6 +3388,8 @@ TEST_CASE("UI shots", "[.shots]")
     // every run.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     seventhslide::test::ensure_qt_application();
+    // Libraries as the app's are, with the shipped fonts.
+    const seventhslide::test::TakingShippedFonts shipped;
     // A caret that blinks would never let a grab settle.
     QGuiApplication::styleHints()->setCursorFlashTime(0);
 

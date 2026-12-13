@@ -9,9 +9,11 @@
 #include "media_controller.hpp"
 #include "theme_controller.hpp"
 #include "media_import_helpers.hpp"
+#include "shipped_fonts.hpp"
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 
 #include <QColor>
 #include <QElapsedTimer>
@@ -452,6 +454,8 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
     // owns (db::k_sync_files), and what library::is_local_only names. Anything
     // else would be a file the app writes without saying how it syncs.
     seventhslide::test::ensure_qt_application();
+    // The shipped fonts' files are among those the app writes.
+    const seventhslide::test::TakingShippedFonts taking;
     const seventhslide::test::TempDir dir;
     SessionFacade facade;
     REQUIRE(facade.init_libraries(dir.path / "data"));
@@ -489,7 +493,8 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
 
     auto& db = *facade.open_library().database();
     // And the shipped fonts' copy, written in the background.
-    REQUIRE(QTest::qWaitFor([&] { return seventhslide::db::FontRepository(db).bundled_taken(); }, 20000));
+    REQUIRE(QTest::qWaitFor([&] { return seventhslide::db::FontRepository(db).bundled_taken(); },
+                            seventhslide::test::scaled(20000)));
     seventhslide::app::FontStore fonts(db, facade.media_root());
     CHECK(fonts.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")).error.empty());
     const auto library_root = facade.media_root().parent_path();

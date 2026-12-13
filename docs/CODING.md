@@ -339,7 +339,9 @@ the same font added on two computers becomes a single record.
   font files.
 - `app::FontStore` adds fonts to the library. That includes the copy of the
   fonts the program ships (`third_party/fonts`), which each library takes
-  once.
+  once. A library that a test creates takes none
+  (`FontController::set_takes_shipped_for_tests`), unless the test turns the copy on
+  (`tests/shipped_fonts.hpp`).
 - Slides use the library's fonts and no others. `fonts::FontRegistry` maps a
   family to its file, and `app::FontController` (`session.fonts`) fills the
   registry.

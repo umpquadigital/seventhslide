@@ -616,11 +616,6 @@ TEST_CASE("The stage reads a slide's picture at the size it shows, off the windo
 {
     EditorWindow w;
     w.open_freeform("Card");
-    // A new library copies in the shipped fonts on a thread of its own: over
-    // before the reads are timed, as it is work beside them.
-    REQUIRE(QTest::qWaitFor(
-        [&] { return seventhslide::db::FontRepository(*w.facade.open_library().database()).bundled_taken(); },
-        20000));
     const auto images = w.facade.media_root() / "images";
     std::filesystem::create_directories(images);
     // Larger than this window's stage shows them at one pixel a point at any
