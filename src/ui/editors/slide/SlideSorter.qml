@@ -57,6 +57,11 @@ Rectangle {
         return row ? row.kind : ""
     }
 
+    /// Whether ``row`` is the cue being renamed in place.
+    function sorterRowRenaming(row) {
+        return !!row && row.kind === "cue" && row.cueIndex === sorterPane.dialog.cueInlineRenameIndex
+    }
+
     /// The row at ``contentY``, a point in the sorter's content: the row
     /// there, or the one whose gap below holds it. Above the first row it is
     /// the first, below the last the last. A made row is its delegate; one
@@ -525,11 +530,14 @@ Rectangle {
                 cursorShape: {
                     if (sorterPane.sorterDragging || (pressed && pressOnSlide))
                         return Qt.ClosedHandCursor
-                    const kind = sorterPane.session ? sorterPane.sorterRowKind(sorter.itemAtIndex(sorterPane.sorterHoverIndex)) : ""
+                    const hovered = sorter.itemAtIndex(sorterPane.sorterHoverIndex)
+                    const kind = sorterPane.session ? sorterPane.sorterRowKind(hovered) : ""
                     if (kind === "slide")
                         return Qt.OpenHandCursor
+                    // A cue being renamed is a text field: the I-beam, as this
+                    // area over the rows hides the field's own cursor.
                     if (kind === "cue")
-                        return Qt.PointingHandCursor
+                        return sorterPane.sorterRowRenaming(hovered) ? Qt.IBeamCursor : Qt.PointingHandCursor
                     return Qt.ArrowCursor
                 }
                 function contentYAt(mx, my) {

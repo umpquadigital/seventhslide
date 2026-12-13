@@ -25,6 +25,7 @@
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/content.hpp>
 
+#include <QCursor>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QMetaMethod>
@@ -1763,6 +1764,37 @@ TEST_CASE("A cue just inserted takes what is typed", "[ui][slide-editor][cues]")
     QTest::keyClick(quick, Qt::Key_Return);
     QTest::qWait(0);
     CHECK(w.edit()->cues()->current().value(QStringLiteral("text")).toString() == QStringLiteral("hi"));
+}
+
+// A cue being renamed is a text field under the pointer: the I-beam, not the
+// pointing hand the sorter shows over a cue otherwise.
+TEST_CASE("A cue being renamed shows the I-beam", "[ui][slide-editor][cues]")
+{
+    EditorWindow w;
+    w.open_freeform("Cues");
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    REQUIRE(quick != nullptr);
+    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    REQUIRE(w.edit()->cues()->setLineControl(true).isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(w.control("ribbonInsertCue"), "clicked"));
+    QTest::qWait(50);
+    REQUIRE(w.state->property("cueInlineRenameIndex").toInt() == 1);
+    QQuickItem* rename = quick->activeFocusItem();
+    REQUIRE(rename != nullptr);
+    REQUIRE(rename->inherits("QQuickTextInput"));
+    // The sorter learns the row under the pointer on a move: two, so the
+    // second lands on a row it already knows.
+    const QPoint at = seventhslide::test::centre_of(rename);
+    QTest::mouseMove(quick, at + QPoint(1, 0));
+    QTest::mouseMove(quick, at);
+    QTest::qWait(10);
+    CHECK(quick->cursor().shape() == Qt::IBeamCursor);
+
+    // Done renaming: the cue is a cue again.
+    QTest::keyClick(quick, Qt::Key_Return);
+    QTest::mouseMove(quick, at + QPoint(1, 0));
+    QTest::qWait(10);
+    CHECK(quick->cursor().shape() == Qt::PointingHandCursor);
 }
 
 // A background theme is a fill: no tabs for objects it cannot hold.
