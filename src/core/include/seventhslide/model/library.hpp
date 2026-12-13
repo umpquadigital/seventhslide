@@ -85,6 +85,9 @@ struct BibleVerse {
     std::string text;
 };
 
+/// What a Freeform item or rundown row with no name of its own is called.
+inline constexpr std::string_view k_untitled_freeform_name = "Untitled";
+
 struct FreeformItem {
     std::optional<std::int64_t> id;
     std::string name;
@@ -103,6 +106,10 @@ struct FreeformItem {
     /// ``FreeformRepository::create_item`` on its own.
     std::string uid;
 };
+
+/// ``name``, a Freeform item's or row's, or ``k_untitled_freeform_name`` when
+/// nothing is left of it once its markup is stripped.
+[[nodiscard]] std::string freeform_name_or_untitled(std::string name);
 
 /// A rundown row's ``data`` for Freeform ``item``: its name and document.
 [[nodiscard]] nlohmann::json freeform_item_data(const FreeformItem& item);

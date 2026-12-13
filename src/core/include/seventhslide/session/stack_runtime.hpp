@@ -83,6 +83,20 @@ struct LiveFreeformContent {
     std::optional<std::int64_t> library_id;
 };
 
+/// A Freeform rundown row read as it plays and as a package carries it.
+struct FreeformRow {
+    /// The row's ``name``, or ``model::k_untitled_freeform_name`` when it has
+    /// none (nothing left once its markup is stripped).
+    std::string name;
+    /// The row's ``document``, a document with no decks when it holds none,
+    /// named as the row is unless it has a name of its own. Nullopt when the
+    /// document does not load.
+    std::optional<freeform::Document> document;
+};
+
+/// ``item``, a Freeform row, as ``FreeformRow`` reads it.
+[[nodiscard]] FreeformRow freeform_row(const model::ServiceItem& item);
+
 struct LiveMediaContent {
     model::ContentKind kind = model::ContentKind::Empty;
     nlohmann::json data = nlohmann::json::object();

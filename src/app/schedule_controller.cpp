@@ -13,6 +13,7 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/model/library.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/signage/needs.hpp>
 #include <seventhslide/signage/schedule.hpp>
@@ -420,7 +421,7 @@ std::optional<freeform::Document> ScheduleController::load_freeform_document(std
     if (!e || e->item_type != model::k_item_type_freeform) {
         return std::nullopt;
     }
-    const auto name = json::str_or(e->data, "name");
+    const auto name = model::freeform_name_or_untitled(json::str_or(e->data, "name"));
     const auto* stored = json::member(e->data, "document");
     auto doc = freeform::load_document(stored != nullptr ? *stored : nlohmann::json::object(), name);
     if (!doc) {
@@ -445,7 +446,7 @@ try {
     auto owned = doc;
     sources_.freeform.own_files(owned, e->uid);
     auto data = signage::content_data(e->data);
-    data["name"] = owned.name.empty() ? std::string("Freeform") : owned.name;
+    data["name"] = owned.name.empty() ? std::string(model::k_untitled_freeform_name) : owned.name;
     data["document"] = owned.to_json();
     db::SignageRepository(*db).replace_entry_data(id, data);
     // What plays the entry shows the saved copy in place.

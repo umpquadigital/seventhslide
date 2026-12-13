@@ -627,6 +627,51 @@ TEST_CASE("A service row becomes the Freeform it plays as", "[freeform-files][ap
     CHECK_FALSE(seventhslide::session::freeform_from_service_item(divider, ctx));
 }
 
+TEST_CASE("A Freeform row with no name is called Untitled as it plays, in its package and in the rundown",
+          "[freeform-files][app][session]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::layout::ApproxTextMeasurer measurer;
+    const std::vector<model::OutputConfig> outputs{seventhslide::test::facade::make_main()};
+    const std::vector<std::string> priority;
+    const std::string ccli;
+    const seventhslide::theme::OutputThemeMap service_themes;
+    const seventhslide::session::StackBuildContext ctx{measurer, outputs, priority, ccli, service_themes};
+
+    // A document with no name of its own takes the row's.
+    const auto document = ff::make_document("", {"out-main"}).to_json();
+    const auto row_of = [&](nlohmann::json data) {
+        model::ServiceItem row;
+        row.item_type = model::k_item_type_freeform;
+        row.data = std::move(data);
+        return row;
+    };
+    model::FreeformItem unnamed;
+    unnamed.document = document;
+    for (const auto& row : {row_of({{"document", document}}), row_of({{"name", ""}, {"document", document}}),
+                            row_of({{"name", "<b> </b>"}, {"document", document}}),
+                            row_of(model::freeform_item_data(unnamed))}) {
+        CAPTURE(row.data.dump());
+        CHECK(row.title() == "Untitled");
+        const auto packed = seventhslide::session::freeform_from_service_item(row, ctx);
+        REQUIRE(packed);
+        CHECK(packed->name == "Untitled");
+        seventhslide::session::StackRuntime stack;
+        stack.apply_live_from_service_item(row, ctx);
+        CHECK(stack.freeform().name == "Untitled");
+        CHECK(stack.freeform().document.name == "Untitled");
+    }
+
+    // A named row keeps its name.
+    const auto named = row_of({{"name", "Notices"}, {"document", document}});
+    const auto packed_named = seventhslide::session::freeform_from_service_item(named, ctx);
+    REQUIRE(packed_named);
+    CHECK(packed_named->name == "Notices");
+    seventhslide::session::StackRuntime stack;
+    stack.apply_live_from_service_item(named, ctx);
+    CHECK(stack.freeform().name == "Notices");
+}
+
 TEST_CASE("A package carries each kind of row, each file once, and a row whose file is not here",
           "[freeform-files][app]")
 {

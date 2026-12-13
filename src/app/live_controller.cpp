@@ -12,6 +12,7 @@
 #include "web_library_controller.hpp"
 
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/model/library.hpp>
 #include <seventhslide/model/output_library.hpp>
 
 #include <utility>
@@ -391,7 +392,7 @@ QString LiveController::title_of_stack(const session::StackRuntime& st) const
             const auto name = json::str_or(item->data, "name");
             return QString::fromStdString(name.empty() ? item->title() : name);
         }
-        return QStringLiteral("Freeform");
+        return QString::fromUtf8(model::k_untitled_freeform_name);
     }
     if (st.has_transport()) {
         return QString::fromStdString(st.playback().title);
