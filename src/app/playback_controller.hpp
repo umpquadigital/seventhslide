@@ -29,6 +29,7 @@
 
 #include "audio_transport.hpp"
 #include "av_player.hpp"
+#include "background_video.hpp"
 #include "held_pictures.hpp"
 #include "object_videos.hpp"
 #include "show_resources.hpp"
@@ -96,11 +97,11 @@ public:
     [[nodiscard]] QImage video_picture(std::string_view source) const;
     [[nodiscard]] render::MpvMediaPlayer* background_player() const noexcept
     {
-        return bg_video_player_.get();
+        return background_.player();
     }
     [[nodiscard]] const QImage& background_frame() const noexcept
     {
-        return background_video_frame_;
+        return background_.frame();
     }
 
     /// A well's video or audio was sought (``SideView::sought``), either side:
@@ -315,7 +316,6 @@ private:
     /// gave up): nothing to pull until something changes.
     [[nodiscard]] bool shown_videos_settled() const noexcept;
 
-    void ensure_bg_video_player();
     [[nodiscard]] bool any_audio_playing() const;
     /// A stack's audio file is still opening: its length may arrive on any
     /// tick, so the clock ticks until it does, playing or not.
@@ -346,8 +346,6 @@ private:
     /// The pictures of videos let go, kept (by ``leaving_clock_``) for the
     /// outgoing side of their change.
     HeldPictures held_content_;
-    std::unique_ptr<render::MpvMediaPlayer> bg_video_player_;
-    QImage background_video_frame_;
     /// Pulls video frames and moves the clocks while anything plays.
     QTimer* tick_ = nullptr;
     /// The focused stack's media as the media state announces it: its
@@ -362,13 +360,13 @@ private:
     [[nodiscard]] ClockState clock_state() const;
     /// What the media state last announced (media_state_announced).
     ClockState last_clock_;
-    std::string bg_video_loaded_path_;
     QElapsedTimer leaving_clock_;
     /// Each live audio item's fades on each output, by its instance, as of
     /// the last sync.
     std::map<std::uint64_t, session::ByOutput<model::AudioFades>> last_fades_;
     /// The video objects on the slides, on ``leaving_clock_``.
     ObjectVideos objects_;
+    BackgroundVideo background_;
 };
 
 } // namespace seventhslide::app
