@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 import "../../js/ChordLabels.js" as ChordLabels
+import "../../js/TextKeys.js" as TextKeys
 
 // The stage: the slide in its output's shape, in a well, with its objects
 // drawn as the output draws them and picked, moved and typed into. A theme
@@ -745,6 +746,13 @@ Rectangle {
                 // Escape ends the typing and keeps it, as a click elsewhere does.
                 Keys.onEscapePressed: stage.dialog.endTextEdit(true)
                 Keys.onPressed: function (event) {
+                    // Ctrl+B, Ctrl+I and Ctrl+U are the ribbon's B, I and U.
+                    const flag = TextKeys.styleFlag(event)
+                    if (flag.length) {
+                        stage.dialog.toggleFlag(flag)
+                        event.accepted = true
+                        return
+                    }
                     if (!stage.dialog.sel.cue_linked)
                         return
                     // A linked box keeps its cues' characters: only line

@@ -1792,6 +1792,38 @@ TEST_CASE("Picking a text colour gives the keys back to the words", "[ui][slide-
     CHECK(text_edit->hasActiveFocus());
 }
 
+// Ctrl+B, Ctrl+I and Ctrl+U in a text box's words are the ribbon's B, I and U.
+TEST_CASE("The style keys style a text box's words", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Keys");
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    REQUIRE(quick != nullptr);
+    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    const auto id = w.selection().value(QStringLiteral("id")).toString();
+    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit", Q_ARG(QVariant, QVariant(w.selection()))));
+    auto* text_edit = qobject_cast<QQuickItem*>(w.control("stageTextEdit"));
+    REQUIRE(text_edit != nullptr);
+    REQUIRE(QTest::qWaitFor([&] { return text_edit->hasActiveFocus(); }, 5000));
+    const auto flag_shown = [&w](const char* key) {
+        QVariant out;
+        REQUIRE(QMetaObject::invokeMethod(w.state, "flagOn", Q_RETURN_ARG(QVariant, out),
+                                          Q_ARG(QVariant, QString::fromLatin1(key))));
+        return out.toBool();
+    };
+    REQUIRE_FALSE(flag_shown("bold"));
+    QTest::keyClick(quick, Qt::Key_B, Qt::ControlModifier);
+    CHECK(flag_shown("bold"));
+    QTest::keyClick(quick, Qt::Key_U, Qt::ControlModifier);
+    CHECK(flag_shown("underline"));
+    QTest::keyClick(quick, Qt::Key_B, Qt::ControlModifier);
+    CHECK_FALSE(flag_shown("bold"));
+    // Styling keeps the words.
+    CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome"));
+}
+
 // A cue just inserted is open for its words: typing goes into it.
 TEST_CASE("A cue just inserted takes what is typed", "[ui][slide-editor][cues]")
 {

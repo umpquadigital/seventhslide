@@ -971,6 +971,9 @@ what several share.
 - A date or time typed into a field is read by `DateText`: the order of the
   date's fields, a date from them (`dateOf`), a time as the locale or people
   write one (`parseTime`), and a time's example in the locale's words.
+- Ctrl+B, Ctrl+I and Ctrl+U are read from a key event by `js/TextKeys.js`
+  (`styleFlag`), in every editor that types words: a slide's text box and a
+  song's verse.
 - `tools/qml_rules.py`, which CI runs, fails on a pattern that only a copy of
   a rule that has moved would write, in src/ui and the web remote. A rule
   moved into C++ adds its pattern there.

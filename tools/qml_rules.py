@@ -117,11 +117,18 @@ RULES = [
          ("src/ui/operator",),
          # A list's Return, Insert, Delete, F2 or Backspace read from a key event.
          re.compile(r"\bQt\.Key_(?:Return|Enter|Insert|Delete|F2|Backspace)\b")),
+    Rule("the keys that style typed words",
+         "js/TextKeys.js styleFlag",
+         ("src/ui",),
+         # Ctrl+B, Ctrl+I or Ctrl+U read from a key event, or a shortcut's.
+         re.compile(r"\bQt\.Key_[BIU]\b|\bStandardKey\.(?:Bold|Italic|Underline)\b"
+                    r"|[\"']Ctrl\+[BIU][\"']")),
 ]
 
 # (rule name, file): why it may write the pattern.
 ALLOWED: dict[tuple[str, str], str] = {
     ("a QR code's size", "src/ui/controls/QrImage.qml"): "the control that sizes them",
+    ("the keys that style typed words", "src/ui/js/TextKeys.js"): "the one test of those keys",
 }
 
 
