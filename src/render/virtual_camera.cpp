@@ -26,7 +26,7 @@ namespace {
 {
     QString c = card.trimmed();
     if (c.isEmpty() || c.startsWith(QLatin1String("Dummy video device"))) {
-        c = QStringLiteral("Virtual Camera");
+        c = QStringLiteral("Virtual camera");
     }
     return QStringLiteral("%1 · %2").arg(c, path);
 }

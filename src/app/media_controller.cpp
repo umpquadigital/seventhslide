@@ -419,7 +419,7 @@ std::optional<nlohmann::json> MediaController::image_folder_data(std::int64_t fo
     }
     return nlohmann::json{
         {"folder_id", folder_id},
-        {"folder_name", folder->name.empty() ? "Image Folder" : folder->name},
+        {"folder_name", folder->name.empty() ? "Image folder" : folder->name},
         {"images", std::move(images)},
     };
 }
