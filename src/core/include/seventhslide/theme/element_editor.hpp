@@ -2,15 +2,13 @@
 
 // Draft theme + undo + selection. QML is chrome over these commands.
 // Everything both canvas editors do lives in canvas::ObjectEditor; this adds
-// design contexts, element bindings, the theme's text and transition
-// commands, and the theme-wide edits (its style, name and tags).
+// design contexts, element bindings, and the theme-wide edits (its style,
+// name and tags).
 // Seam: plain C++20 (no Qt).
 
 #include "seventhslide/canvas/object_editor.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/geom/canvas.hpp"
-#include "seventhslide/model/rich_text.hpp"
-#include "seventhslide/model/transition.hpp"
 #include "seventhslide/theme/theme_elements.hpp"
 
 #include <nlohmann/json.hpp>
