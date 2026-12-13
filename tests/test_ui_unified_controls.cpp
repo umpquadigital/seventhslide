@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QCursor>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTest>
@@ -680,4 +681,57 @@ Window {
     };
     CHECK(shown(filterField).isEmpty());
     CHECK(shown(window->property("plainField").value<QQuickItem*>()).isEmpty());
+}
+
+// A search fused with a filter button: the I-beam over the search part, the
+// pointing hand over the button, and a press on the magnifier puts the caret
+// in the field rather than reaching what is under it.
+TEST_CASE("A search with a filter button shows the I-beam and takes a press on its magnifier",
+          "[ui][unified]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 200
+    property int underneath: 0
+    property int filterClicks: 0
+    property alias field: field
+    MouseArea {
+        anchors.fill: parent
+        onPressed: win.underneath += 1
+    }
+    Ui.SearchFilterField {
+        id: field
+        x: 10; y: 10
+        onFilterClicked: win.filterClicks += 1
+    }
+}
+)QML");
+    auto* field = window->property("field").value<QQuickItem*>();
+    REQUIRE(field != nullptr);
+    auto* button = field->property("filterButton").value<QQuickItem*>();
+    REQUIRE(button != nullptr);
+    const QPoint origin = field->mapToScene(QPointF(0, 0)).toPoint();
+    const QPoint magnifier = origin + QPoint(14, int(field->height() / 2));
+    const QPoint words = origin + QPoint(60, int(field->height() / 2));
+    const QPoint above_words = origin + QPoint(60, 2);
+    const auto cursor_at = [&](QPoint p) {
+        QTest::mouseMove(window, p);
+        QTest::qWait(10);
+        return window->cursor().shape();
+    };
+    CHECK(cursor_at(magnifier) == Qt::IBeamCursor);
+    CHECK(cursor_at(words) == Qt::IBeamCursor);
+    CHECK(cursor_at(above_words) == Qt::IBeamCursor);
+    CHECK(cursor_at(centre_of(button)) == Qt::PointingHandCursor);
+
+    click(window, magnifier);
+    CHECK(field->property("inputFocused").toBool());
+    CHECK(window->property("underneath").toInt() == 0);
+
+    click(window, centre_of(button));
+    CHECK(window->property("filterClicks").toInt() == 1);
 }

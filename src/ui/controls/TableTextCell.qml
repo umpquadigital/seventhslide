@@ -121,5 +121,12 @@ Item {
                     cell.committed(input.text)
             }
         }
+        // TextInput sets no cursor of its own. Over the input alone: a click
+        // in the box's margins falls through to the row and closes the cell.
+        MouseArea {
+            anchors.fill: input
+            acceptedButtons: Qt.NoButton
+            cursorShape: Qt.IBeamCursor
+        }
     }
 }

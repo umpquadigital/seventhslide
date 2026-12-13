@@ -35,6 +35,18 @@ Rectangle {
         id: fieldHover
     }
 
+    // The I-beam over the search part (TextInput sets no cursor of its own),
+    // and a click on its margin or magnifier puts the caret in the field
+    // rather than falling through to whatever is under it.
+    MouseArea {
+        anchors.left: parent.left
+        anchors.right: filterButton.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        cursorShape: Qt.IBeamCursor
+        onPressed: input.forceActiveFocus()
+    }
+
     Image {
         id: glyph
         x: 9
@@ -50,7 +62,11 @@ Rectangle {
         anchors.leftMargin: 7
         anchors.right: filterButton.left
         anchors.rightMargin: 6
-        anchors.verticalCenter: parent.verticalCenter
+        // The field's full height, so a press above or below the words
+        // still places the caret.
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        verticalAlignment: TextInput.AlignVCenter
         color: Style.text
         font.pixelSize: Style.fontBody
         selectByMouse: true
