@@ -695,23 +695,11 @@ Rectangle {
                 root.show.rundown.moveItemTo(from, to)
             return
         }
-        const movingSet = {}
-        for (let i = 0; i < movingIds.length; ++i)
-            movingSet[Number(movingIds[i])] = true
-        const kept = []
-        for (let r = 0; r < n; ++r) {
-            const id = root.serviceItemIdAtRow(r)
-            if (!movingSet[Number(id)])
-                kept.push(id)
-        }
-        let dest = insertBefore
-        for (let r = 0; r < insertBefore && r < n; ++r) {
-            if (movingSet[Number(root.serviceItemIdAtRow(r))])
-                dest -= 1
-        }
-        dest = Math.max(0, Math.min(kept.length, dest))
-        const next = kept.slice(0, dest).concat(movingIds).concat(kept.slice(dest))
-        if (next.length !== n)
+        const ids = []
+        for (let r = 0; r < n; ++r)
+            ids.push(root.serviceItemIdAtRow(r))
+        const next = Reorder.movedBlock(ids, movingIds, insertBefore)
+        if (!next || next.length !== n)
             return
         let unchanged = true
         for (let i = 0; i < n; ++i) {

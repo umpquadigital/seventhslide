@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
+import "../js/Reorder.js" as Reorder
 
 // The library's Freeform, Videos, Images, Audio and Browser tabs: a folder
 // browser over one kind of entry, shown as a list or as icons. Every tab's
@@ -1226,30 +1227,15 @@ LibraryTab {
         root.updateDropHighlightAt(root, g.x, g.y)
     }
 
+    /// ``orderedIds`` with ``movingIds`` moved as a block to the ``edge``
+    /// ("before" or "after") of ``targetId``; null when the target is not
+    /// there or is itself moving, or nothing moves.
     function reorderIdsMoving(orderedIds, movingIds, targetId, edge) {
-        const moving = {}
-        for (let i = 0; i < movingIds.length; ++i)
-            moving[Number(movingIds[i])] = true
-        const rest = []
-        for (let i = 0; i < orderedIds.length; ++i) {
-            const id = Number(orderedIds[i])
-            if (!moving[id])
-                rest.push(id)
-        }
-        let insertAt = rest.indexOf(Number(targetId))
-        if (insertAt < 0)
+        const target = Number(targetId)
+        const at = orderedIds.map(Number).indexOf(target)
+        if (at < 0 || movingIds.some(id => Number(id) === target))
             return null
-        if (edge === "after")
-            insertAt += 1
-        const moved = []
-        for (let i = 0; i < orderedIds.length; ++i) {
-            const id = Number(orderedIds[i])
-            if (moving[id])
-                moved.push(id)
-        }
-        if (!moved.length)
-            return null
-        return rest.slice(0, insertAt).concat(moved).concat(rest.slice(insertAt))
+        return Reorder.movedBlock(orderedIds, movingIds, edge === "after" ? at + 1 : at)
     }
 
     function applyReorderDrop(insertKey) {

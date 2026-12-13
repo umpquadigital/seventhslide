@@ -132,6 +132,51 @@ QtObject {
     CHECK(r.value(QStringLiteral("none")).toInt() == -1);
 }
 
+TEST_CASE("Reorder.js: rows moved together land as one block", "[ui][reorder]")
+{
+    seventhslide::test::QmlScene scene;
+    QObject* probe = scene.create(R"(
+import QtQuick
+import "Reorder.js" as Reorder
+QtObject {
+    function run() {
+        const ids = [1, 2, 3, 4, 5, 6]
+        const show = list => list === null ? "null" : list.join(",")
+        return {
+            // 2 and 4 to slot 5 (before 6): they keep their order.
+            down: show(Reorder.movedBlock(ids, [4, 2], 5)),
+            // 3 and 5 to slot 1 (before 2).
+            up: show(Reorder.movedBlock(ids, [3, 5], 1)),
+            toStart: show(Reorder.movedBlock(ids, [6], 0)),
+            toEnd: show(Reorder.movedBlock(ids, [1, 2], 6)),
+            // A slot inside the block leaves it where it was.
+            insideBlock: show(Reorder.movedBlock(ids, [2, 3, 4], 3)),
+            // Slots past either end are held to the list.
+            pastEnd: show(Reorder.movedBlock(ids, [1], 99)),
+            beforeStart: show(Reorder.movedBlock(ids, [6], -3)),
+            // Ids compare as numbers.
+            asText: show(Reorder.movedBlock(ids, ["5"], 0)),
+            noneThere: show(Reorder.movedBlock(ids, [7, 8], 2)),
+            nothingMoved: show(Reorder.movedBlock(ids, [], 2))
+        }
+    }
+}
+)",
+                                  probe_url());
+    const QVariantMap r = run(probe);
+    const auto text = [&](const char* key) { return r.value(QString::fromLatin1(key)).toString(); };
+    CHECK(text("down") == QStringLiteral("1,3,5,2,4,6"));
+    CHECK(text("up") == QStringLiteral("1,3,5,2,4,6"));
+    CHECK(text("toStart") == QStringLiteral("6,1,2,3,4,5"));
+    CHECK(text("toEnd") == QStringLiteral("3,4,5,6,1,2"));
+    CHECK(text("insideBlock") == QStringLiteral("1,2,3,4,5,6"));
+    CHECK(text("pastEnd") == QStringLiteral("2,3,4,5,6,1"));
+    CHECK(text("beforeStart") == QStringLiteral("6,1,2,3,4,5"));
+    CHECK(text("asText") == QStringLiteral("5,1,2,3,4,6"));
+    CHECK(text("noneThere") == QStringLiteral("null"));
+    CHECK(text("nothingMoved") == QStringLiteral("null"));
+}
+
 TEST_CASE("Reorder.js: the slot under the pointer in a spaced list", "[ui][reorder]")
 {
     seventhslide::test::QmlScene scene;

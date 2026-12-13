@@ -71,6 +71,31 @@ function indexAfterRowsMoved(index, first, last, insertBefore) {
     return index
 }
 
+/// ``ordered`` (ids) with those in ``moving`` taken out and put back as one
+/// block, in their order in ``ordered``, at slot ``insertBefore`` of
+/// ``ordered`` (held to [0, length]). Ids compare as numbers. Null when none
+/// of ``moving`` is in ``ordered``.
+function movedBlock(ordered, moving, insertBefore) {
+    const lifted = new Set(moving.map(Number))
+    const block = []
+    const rest = []
+    let at = Math.max(0, Math.min(ordered.length, insertBefore))
+    let above = 0
+    for (let i = 0; i < ordered.length; ++i) {
+        if (!lifted.has(Number(ordered[i]))) {
+            rest.push(ordered[i])
+            continue
+        }
+        block.push(ordered[i])
+        if (i < at)
+            ++above
+    }
+    if (!block.length)
+        return null
+    at -= above
+    return rest.slice(0, at).concat(block, rest.slice(at))
+}
+
 /// A copy of ``list`` with its item ``from`` moved to index ``to``.
 function moved(list, from, to) {
     const out = list.slice()
