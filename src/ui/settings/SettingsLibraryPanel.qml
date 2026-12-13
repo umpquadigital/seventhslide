@@ -55,13 +55,18 @@ Item {
                         /// How it syncs, when it does (SyncController).
                         readonly property var sync: panel.dialog.syncStates[rowId] || null
                         readonly property bool syncTrouble: !!sync && !!sync.trouble
+                        /// Joined here and still coming, with nothing wrong, it
+                        /// says only that: the bar shows how it is getting on.
+                        readonly property string syncText: !sync ? ""
+                                                         : sync.arriving && !syncTrouble ? qsTr("On its way")
+                                                         : sync.text
                         title: String(modelData.name)
                         iconSource: sync ? Icons.url("sync", sync.state === "uptodate" ? Style.runningDot
                                                      : syncTrouble ? Style.textWarning : Style.textCaption, 2)
                                          : ""
                         subtitle: modelData.missing ? qsTr("Folder not found")
                                 : cloud.length ? qsTr("Synced by %1, which can damage it").arg(cloud)
-                                : sync ? (sync.viewOnly ? qsTr("View only · %1").arg(sync.text) : sync.text)
+                                : sync ? (sync.viewOnly ? qsTr("View only · %1").arg(syncText) : syncText)
                                 : String(modelData.path)
                         subtitleInk: modelData.missing || cloud.length || syncTrouble ? Style.textWarning
                                    : (selected ? Style.textSoft : Style.textCaption)
