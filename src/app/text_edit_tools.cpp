@@ -248,6 +248,18 @@ void VerseEditor::insertBreak(QObject* edit, const QString& break_label) const
     layout_verse_edit(edit);
 }
 
+void VerseEditor::insertPlain(QObject* edit, const QString& text) const
+{
+    QTextDocument* doc = qml_text_document(edit);
+    if (!doc || text.isEmpty()) {
+        return;
+    }
+    int start = 0;
+    int end = 0;
+    selection_range(edit, start, end);
+    edit->setProperty("cursorPosition", insert_verse_plain_text(doc, start, end, text));
+}
+
 void VerseEditor::setChord(QObject* edit, const QString& chord) const
 {
     QTextDocument* doc = qml_text_document(edit);

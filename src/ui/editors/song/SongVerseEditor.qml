@@ -95,6 +95,11 @@ WellPane {
                     verseEditor.panel.refreshVerseEditorChrome()
                 }
                 Keys.onPressed: function (event) {
+                    if (event.matches(StandardKey.Paste)) {
+                        verseEditor.panel.pasteVerseText()
+                        event.accepted = true
+                        return
+                    }
                     if (verseEditor.panel.handleVerseBreakKey(event)) {
                         event.accepted = true
                         return

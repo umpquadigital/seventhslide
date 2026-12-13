@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QHash>
 #include <QList>
+#include <QStringList>
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextCharFormat>
@@ -679,6 +680,53 @@ void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label)
         cursor.setPosition(cursor.block().position());
     }
     cursor.endEditBlock();
+}
+
+int insert_verse_plain_text(QTextDocument* doc, int start, int end, const QString& text)
+{
+    if (!doc) {
+        return start;
+    }
+    const int last = std::max(0, doc->characterCount() - 1);
+    start = std::clamp(start, 0, last);
+    end = std::clamp(end, 0, last);
+    if (end < start) {
+        std::swap(start, end);
+    }
+    QTextCursor cursor(doc);
+    cursor.setPosition(start);
+    cursor.setPosition(end, QTextCursor::KeepAnchor);
+    cursor.beginEditBlock();
+    cursor.removeSelectedText();
+    // The words take the format of the text they follow, as typing does, but
+    // not its chord: a chord marks the one word it is on.
+    QTextCharFormat fmt = cursor.charFormat();
+    apply_chord(fmt, {});
+
+    QString words = text;
+    words.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    // Word and PowerPoint write a line break inside a paragraph (Shift+Enter)
+    // as a vertical tab in their plain text.
+    for (const QChar sep : {QChar(u'\r'), QChar(u'\v'), QChar(u'\f'), QChar(0x85),
+                            QChar(QChar::LineSeparator), QChar(QChar::ParagraphSeparator)}) {
+        words.replace(sep, QLatin1Char('\n'));
+    }
+    words.replace(QLatin1Char('\t'), QLatin1Char(' '));
+    QStringList lines = words.split(QLatin1Char('\n'));
+    // A line's leading spaces push its words in from the edge, which the
+    // verse list does not show. Not the first's in the middle of a line,
+    // where they part it from the word before.
+    for (qsizetype i = cursor.positionInBlock() == 0 ? 0 : 1; i < lines.size(); ++i) {
+        QString& line = lines[i];
+        qsizetype lead = 0;
+        while (lead < line.size() && line[lead].isSpace()) {
+            ++lead;
+        }
+        line.remove(0, lead);
+    }
+    cursor.insertText(lines.join(QLatin1Char('\n')), fmt);
+    cursor.endEditBlock();
+    return cursor.position();
 }
 
 void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chord)
