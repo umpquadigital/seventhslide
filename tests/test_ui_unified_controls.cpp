@@ -735,3 +735,71 @@ Window {
     click(window, centre_of(button));
     CHECK(window->property("filterClicks").toInt() == 1);
 }
+
+TEST_CASE("A marquee is drawn where it was dragged, in a scrolled list too", "[ui][unified][selection]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    width: 300; height: 200
+    property alias rows: rows
+    property alias chosen: chosen
+    ListView {
+        id: rows
+        anchors.fill: parent
+        model: 50
+        delegate: Item { width: 300; height: 20 }
+        Ui.MarqueeRect {
+            objectName: "marquee"
+            selection: chosen
+        }
+    }
+    Ui.ListSelection {
+        id: chosen
+        keyRole: 0
+        view: rows
+    }
+}
+)QML");
+    auto* list = window->property("rows").value<QQuickItem*>();
+    QObject* selection = window->property("chosen").value<QObject*>();
+    REQUIRE(list != nullptr);
+    REQUIRE(selection != nullptr);
+    QQuickItem* marquee = item(window, "marquee");
+
+    // The rows are laid out before the list is scrolled, so the scroll
+    // stays where it is put.
+    const auto scroll_to = [list](double y) {
+        REQUIRE(QMetaObject::invokeMethod(list, "forceLayout"));
+        REQUIRE(list->setProperty("contentY", y));
+        REQUIRE(QMetaObject::invokeMethod(list, "forceLayout"));
+        REQUIRE(list->property("contentY").toDouble() == y);
+    };
+    const auto at = [list, marquee] { return marquee->mapToItem(list, QPointF(0, 0)); };
+    CHECK(marquee->parentItem() == list);
+
+    // Its corners are in the list's content: 200 px down, the list scrolled
+    // by 200 px, it is at the list's top.
+    scroll_to(200.0);
+    REQUIRE(selection->setProperty("marqueeX1", 10.0));
+    REQUIRE(selection->setProperty("marqueeY1", 210.0));
+    REQUIRE(selection->setProperty("marqueeX2", 110.0));
+    REQUIRE(selection->setProperty("marqueeY2", 250.0));
+    REQUIRE(selection->setProperty("marqueeActive", true));
+    CHECK(marquee->isVisible());
+    const QPointF top = at();
+    INFO("the marquee at " << top.x() << ", " << top.y() << " in the list");
+    CHECK(top == QPointF(10, 10));
+    CHECK(marquee->size() == QSizeF(100, 40));
+
+    // Scrolled further, it moves with the rows under it.
+    scroll_to(100.0);
+    const QPointF lower = at();
+    INFO("then at " << lower.x() << ", " << lower.y());
+    CHECK(lower == QPointF(10, 110));
+
+    REQUIRE(selection->setProperty("marqueeActive", false));
+    CHECK_FALSE(marquee->isVisible());
+}

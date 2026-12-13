@@ -1471,7 +1471,6 @@ LibraryTab {
 
             MarqueeRect {
                 view: listView
-                active: root.marqueeActive && !root.iconsMode
                 selection: root.entrySelection
             }
         }
@@ -1538,7 +1537,6 @@ LibraryTab {
 
             MarqueeRect {
                 view: iconGrid
-                active: root.marqueeActive && root.iconsMode
                 selection: root.entrySelection
             }
         }
