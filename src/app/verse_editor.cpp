@@ -512,6 +512,9 @@ void load_verse_document(QTextDocument* doc, const QString& markup, const QStrin
     cursor.beginEditBlock();
     cursor.select(QTextCursor::Document);
     cursor.removeSelectedText();
+    // The line left over keeps its paragraph format, and each line inserted
+    // copies it: start from none, so no verse takes the last one's layout.
+    cursor.setBlockFormat(QTextBlockFormat());
     cursor.setCharFormat(base);
     cursor.setBlockCharFormat(base);
     clear_break_format(cursor);
@@ -765,8 +768,19 @@ void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width)
     cursor.beginEditBlock();
     bool first = true;
     for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
-        QTextBlockFormat fmt = block.blockFormat();
+        // Only what the verse markup holds. A paste brings its own paragraph
+        // layout (a blockquote's margins, an indent, a list, centring), which
+        // shifts the words in the editor and is not saved, so none of it stays.
+        const QTextBlockFormat had = block.blockFormat();
+        QTextBlockFormat fmt;
+        fmt.setAlignment(Qt::AlignLeft);
+        for (const int prop : {k_break_prop, k_line_format_prop}) {
+            if (had.hasProperty(prop)) {
+                fmt.setProperty(prop, had.property(prop));
+            }
+        }
         if (is_break_block(block)) {
+            fmt.setBackground(k_break_bg);
             fmt.setLineHeight(k_plain_line_height, QTextBlockFormat::ProportionalHeight);
             fmt.setTopMargin(6);
             fmt.setBottomMargin(6);

@@ -5,6 +5,7 @@
 
 #include <seventhslide/model/rich_text.hpp>
 
+#include <QColor>
 #include <QFont>
 #include <QTextBlock>
 #include <QTextBlockFormat>
@@ -520,5 +521,69 @@ TEST_CASE("A line break inside a line becomes a line of its own", "[app][verse_e
         QObject::connect(&doc, &QTextDocument::contentsChanged, [&changes] { ++changes; });
         split_verse_soft_breaks(&doc);
         REQUIRE(changes == 0);
+    }
+}
+
+// A paste brings its own paragraph layout, which the markup cannot hold: in
+// the editor it pushed the words in from the left edge, and the next verse
+// loaded into the same editor took it on too.
+TEST_CASE("Pasted paragraph layout does not stay in the verse editor", "[app][verse_editor]")
+{
+    seventhslide::test::ensure_qt_application();
+    QTextDocument doc;
+    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    const auto plain_layout = [](const QTextBlock& block) {
+        const QTextBlockFormat f = block.blockFormat();
+        return f.leftMargin() == 0 && f.rightMargin() == 0 && f.indent() == 0
+               && f.textIndent() == 0 && f.alignment() == Qt::AlignLeft
+               && block.textList() == nullptr;
+    };
+    const auto all_plain = [&](const QTextDocument& d) {
+        for (QTextBlock b = d.begin(); b.isValid(); b = b.next()) {
+            if (!plain_layout(b)) {
+                return false;
+            }
+        }
+        return true;
+    };
+    const auto paste = [&](const QString& html) {
+        load_verse_document(&doc, QString(), QStringLiteral("Slide break"));
+        QTextCursor cursor(&doc);
+        cursor.insertFragment(QTextDocumentFragment::fromHtml(html));
+    };
+
+    SECTION("blockquote, margins, indents, lists and centring go")
+    {
+        for (const QString& html :
+             {QStringLiteral("<blockquote><p>Amazing grace</p><p>how sweet</p></blockquote>"),
+              QStringLiteral("<p style=\"margin-left:40px; text-indent:20px\">Amazing grace</p>"
+                             "<p style=\"-qt-block-indent:2\">how sweet</p>"),
+              QStringLiteral("<ul><li>Amazing grace</li><li>how sweet</li></ul>"),
+              QStringLiteral("<p align=\"center\">Amazing grace</p><p>how sweet</p>")}) {
+            paste(html);
+            REQUIRE_FALSE(all_plain(doc));
+            apply_verse_editor_spacing(&doc, 400);
+            CHECK(all_plain(doc));
+            CHECK(verse_document_markup(&doc) == QStringLiteral("Amazing grace\nhow sweet"));
+        }
+    }
+
+    SECTION("the next verse loaded starts with none of it")
+    {
+        paste(QStringLiteral("<blockquote><p>Amazing grace</p></blockquote>"));
+        load_verse_document(&doc, QStringLiteral("O say\ncan you see"),
+                            QStringLiteral("Slide break"));
+        CHECK(all_plain(doc));
+    }
+
+    SECTION("a line's own settings and a slide break stay")
+    {
+        const QString src = QStringLiteral("<p=align:center,indent:100>Amazing\n[---][---]\ngrace");
+        load_verse_document(&doc, src, QStringLiteral("Slide break"));
+        apply_verse_editor_spacing(&doc, 400);
+        CHECK(verse_document_markup(&doc) == src);
+        const QTextBlock brk = doc.begin().next();
+        CHECK(seventhslide::app::verse_pos_in_break(&doc, brk.position()));
+        CHECK(brk.blockFormat().background().color() == QColor(36, 32, 24));
     }
 }
