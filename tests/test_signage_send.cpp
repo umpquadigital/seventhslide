@@ -14,6 +14,7 @@
 #include "show_engine.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
+#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/editions_in.hpp>
 #include <seventhslide/model/content.hpp>
@@ -23,10 +24,12 @@
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
+#include <seventhslide/signage/copy.hpp>
 #include <seventhslide/signage/edition.hpp>
 #include <seventhslide/signage/program.hpp>
 #include <seventhslide/signage/send.hpp>
 #include <seventhslide/sync/media_pieces.hpp>
+#include <seventhslide/theme/theme_library.hpp>
 
 #include <QBuffer>
 #include <QCursor>
@@ -90,16 +93,14 @@ std::string red_png()
     return bytes.toStdString();
 }
 
-/// A program of one entry, ``entry``, made on the server and shown on
-/// ``display`` of ``machine``: its row and its output's id.
+/// ``made``, made on the server and shown on ``display`` of ``machine``: its
+/// row and its first output's id.
 std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork& net, const std::string& machine,
-                                                                       const seventhslide::model::SignageEntry& entry,
+                                                                       const seventhslide::model::SignageProgram& made,
                                                                        const QString& display)
 {
     auto db = net.host.database(net.uid());
     seventhslide::db::SignageRepository repo(db);
-    auto made = seventhslide::signage::new_program("Lobby", "UTC");
-    made.entries = {entry};
     auto program = repo.create_program(made);
     const auto output = program.outputs.front().id;
     repo.save_machine_destination(machine, {{"id", "d1"},
@@ -110,6 +111,16 @@ std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork
                                             {"label", "Screen"}});
     repo.set_routes(program.id, machine, {{"d1", output}});
     return {*repo.get_program(program.id), output};
+}
+
+/// A program of one entry, ``entry``, as ``program_of`` makes it.
+std::pair<seventhslide::model::SignageProgram, std::string> program_of(OnNetwork& net, const std::string& machine,
+                                                                       const seventhslide::model::SignageEntry& entry,
+                                                                       const QString& display)
+{
+    auto made = seventhslide::signage::new_program("Lobby", "UTC");
+    made.entries = {entry};
+    return program_of(net, machine, made, display);
 }
 
 /// A program of one entry, ``item_type`` of ``filename``, as ``program_of``
@@ -409,6 +420,60 @@ TEST_CASE("A machine shows each step of what it plays on its screens: a song's l
     CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 2"; }, 20000));
     CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 3"; }, 20000));
     CHECK(seventhslide::test::wait_until([&] { return shown() == "Line 1"; }, 20000));
+}
+
+TEST_CASE("A song copied into a program plays on a machine with the program's theme its chip names",
+          "[signage][machine][send]")
+{
+    seventhslide::test::ensure_qt_application();
+    Screens screens;
+    OnNetwork net(&screens.player);
+    const auto display = seventhslide::test::first_display_key(screens.host);
+
+    // The library's Main picks its Dusk; the program has a Dusk of its own.
+    seventhslide::model::OutputConfig library_main;
+    library_main.id = "main";
+    library_main.name = "Main";
+    library_main.bg_themes = {{"lib-dusk", "Dusk", {{"background_type", "color"}, {"background_color", "#ff0000"}}}};
+    auto made = seventhslide::signage::new_program("Lobby", "UTC");
+    auto created = seventhslide::theme::create_theme(
+        made.outputs.front(), seventhslide::theme::ThemeKind::Bg, "Dusk",
+        {{"background_type", "color"}, {"background_color", "#303030"}});
+    REQUIRE(created.ok);
+
+    seventhslide::model::Song song;
+    song.title = "Notices";
+    song.lyrics = "---[Verse:1]---\nLine 1\n";
+    song.verse_order = "TH1 v1";
+    song.theme_map = {{"active", "a1"},
+                      {"arrangements",
+                       nlohmann::json::array({{{"id", "a1"},
+                                               {"name", "Default"},
+                                               {"order", "TH1 v1"},
+                                               {"chips", {{"TH1", {{"main", {{"song", {{"bg", "lib-dusk"}}}}}}}}}}})}};
+    auto copy = seventhslide::signage::copy_for_program(
+        seventhslide::model::k_item_type_song, seventhslide::db::song_to_service_snapshot(song, false),
+        {library_main}, made.outputs);
+    REQUIRE(copy.data);
+    seventhslide::model::SignageEntry entry;
+    entry.item_type = std::string(seventhslide::model::k_item_type_song);
+    entry.data = std::move(*copy.data);
+    entry.speed_ms = 60000;
+    made.entries = {entry};
+    const auto sent = program_of(net, net.id(), made, display);
+    CHECK(send_and_wait(net, edition_for(net, sent.first.id, net.id())).empty());
+
+    // What its window paints: the program's Dusk behind the song's line.
+    const auto painted = [&]() -> std::string {
+        auto* window = screens.host.window(QString::fromStdString(sent.second));
+        const auto* presenter = window != nullptr ? window->presenter() : nullptr;
+        const auto* frame = presenter != nullptr ? presenter->current_frame() : nullptr;
+        if (frame == nullptr || !frame->text || frame->text->lines.empty()) {
+            return {};
+        }
+        return frame->background.color;
+    };
+    CHECK(seventhslide::test::wait_until([&] { return painted() == "#303030"; }, 20000));
 }
 
 TEST_CASE("A signage machine takes only the newest Send, sealed by an editor of its library, for itself",

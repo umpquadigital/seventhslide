@@ -90,6 +90,20 @@ TEST_CASE("A duplicate has outputs and themes of its own, and what named them na
                   {"document", doc.to_json()},
                   {"theme_map", {{old_output, {{"bg", bg.id}}}}}};
     from.entries.push_back(entry);
+    // A song whose theme chip picks the output's background.
+    seventhslide::model::SignageEntry song;
+    song.id = 8;
+    song.uid = std::string(32, 'c');
+    song.item_type = "song";
+    song.data = {{"title", "Hymn"},
+                 {"verse_order", "TH1 V1"},
+                 {"theme_map",
+                  {{"active", "a1"},
+                   {"arrangements",
+                    nlohmann::json::array({{{"id", "a1"},
+                                            {"order", "TH1 V1"},
+                                            {"chips", {{"TH1", {{old_output, {{"song", {{"bg", bg.id}}}}}}}}}}})}}}};
+    from.entries.push_back(song);
     from.mix.outputs[old_output].gain_db = -3.0;
 
     const auto nothing_coming = [](const std::string&) { return false; };
@@ -130,8 +144,8 @@ TEST_CASE("A duplicate has outputs and themes of its own, and what named them na
                                   / new_url.substr(prefix.size())));
     CHECK(std::filesystem::exists(seventhslide::theme::theme_assets_dir(media.path) / picture));
 
-    // The entry is new, its slides and picks on the new output.
-    REQUIRE(copy.entries.size() == 1);
+    // The entries are new, their slides and picks on the new output.
+    REQUIRE(copy.entries.size() == 2);
     CHECK(copy.entries.front().id == 0);
     CHECK(copy.entries.front().uid.empty());
     const auto read = seventhslide::freeform::load_document(copy.entries.front().data.at("document"),
@@ -142,6 +156,9 @@ TEST_CASE("A duplicate has outputs and themes of its own, and what named them na
     const auto& picks = copy.entries.front().data.at("theme_map");
     CHECK(picks.contains(new_output));
     CHECK(picks.at(new_output).at("bg") == new_bg.id);
+    CHECK(copy.entries.back().id == 0);
+    CHECK(copy.entries.back().data.at("theme_map").at("arrangements").at(0).at("chips").at("TH1")
+          == nlohmann::json{{new_output, {{"song", {{"bg", new_bg.id}}}}}});
     CHECK(copy.mix.output(new_output).gain_db == -3.0);
     CHECK_FALSE(copy.mix.outputs.contains(old_output));
 

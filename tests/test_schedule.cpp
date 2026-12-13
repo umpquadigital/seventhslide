@@ -22,6 +22,7 @@
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/signage/schedule.hpp>
 #include <seventhslide/sync/changed.hpp>
+#include <seventhslide/theme/theme_picks.hpp>
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -152,6 +153,68 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
     // Nor do entries play together.
     CHECK_FALSE(rundown.linkItems({QVariant::fromValue(entries[0].id), QVariant::fromValue(entries[1].id)})
                     .isEmpty());
+}
+
+TEST_CASE("A song's copy keeps its play order and its theme chips, on the program's outputs and themes",
+          "[app][signage][schedule]")
+{
+    ProgramOpen t;
+    const QString main = QStringLiteral("Main");
+    // A background in ``themes``' Main, told apart by its colour.
+    const auto make_bg = [&](seventhslide::app::ThemeController* themes, const char* name,
+                             const char* color) {
+        const auto made = themes->create(main, QStringLiteral("bg"), QString::fromUtf8(name),
+                                         {{QStringLiteral("background_type"), QStringLiteral("color")},
+                                          {QStringLiteral("background_color"), QString::fromUtf8(color)}});
+        REQUIRE_FALSE(made.contains(QStringLiteral("error")));
+        return made.value(QStringLiteral("id")).toString().toStdString();
+    };
+    auto* library_themes = t.facade.library_show().themes();
+    const auto library_dusk = make_bg(library_themes, "Dusk", "#ff0000");
+    const auto library_only = make_bg(library_themes, "Library only", "#00ff00");
+    auto* program_themes = t.show().themes();
+    const auto program_dusk = make_bg(program_themes, "Dusk", "#303030");
+    const auto program_default = make_bg(program_themes, "Lobby", "#123456");
+    REQUIRE(program_themes->setDefault(main, QStringLiteral("song"), QStringLiteral("bg"),
+                                       QString::fromStdString(program_default))
+                .isEmpty());
+
+    const auto library_main = t.facade.library_show().session().outputs().front().id;
+    const auto program_main = t.show().session().outputs().front().id;
+    const auto bg = [](const std::string& output, const std::string& id) {
+        return nlohmann::json{{output, {{"song", {{"bg", id}}}}}};
+    };
+    seventhslide::model::Song song;
+    song.title = "Evening hymn";
+    song.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
+    song.verse_order = "TH1 V1 TH2 C1";
+    song.theme_map = {{"active", "a1"},
+                      {"arrangements",
+                       nlohmann::json::array({{{"id", "a1"},
+                                               {"name", "Default"},
+                                               {"order", "TH1 V1 TH2 C1"},
+                                               {"chips",
+                                                {{"TH1", bg(library_main, library_dusk)},
+                                                 {"TH2", bg(library_main, library_only)}}}}})}};
+    const auto song_id = t.facade.song_repo()->insert(song);
+    t.facade.refresh_library();
+
+    REQUIRE(t.rundown().addSong(static_cast<qint64>(song_id)));
+    const auto entries = t.entries();
+    REQUIRE(entries.size() == 1);
+    CHECK(entries.front().data.at("verse_order") == "TH1 V1 TH2 C1");
+    const auto& chips = entries.front().data.at("theme_map").at("arrangements").at(0).at("chips");
+    CHECK(chips.at("TH1") == bg(program_main, program_dusk));
+    // The program has no theme of its name: its own default.
+    CHECK(chips.at("TH2") == bg(program_main, std::string(seventhslide::theme::k_inherit_above)));
+
+    // What the program show plays.
+    auto& session = t.show().session();
+    REQUIRE(session.select_service_item(0));
+    const auto& built = session.focused_stack().program.last_build().outputs.front();
+    REQUIRE(built.slide_count() >= 2);
+    CHECK(built.theme_for_slide(0).background.color == "#303030");
+    CHECK(built.theme_for_slide(built.slide_count() - 1).background.color == "#123456");
 }
 
 TEST_CASE("An entry's copy is edited, moved and removed in the program, never in the library",
