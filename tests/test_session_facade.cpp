@@ -184,7 +184,10 @@ TEST_CASE("A stack's auto-advance steps on its show's clock, an interval from wh
     since.start();
     REQUIRE(show.stacks()->setAutoAdvance(stack, true, 1, false, false, false).isEmpty());
     REQUIRE(seventhslide::test::wait_until([&] { return line() == 1; }, 5000));
-    CHECK(since.elapsed() >= 1000);
+    // Both clocks count whole milliseconds, and this one started before the
+    // show's clock read when auto-advance was set: the step comes more than
+    // 999 ms after it.
+    CHECK(since.elapsed() >= 999);
     CHECK(moved.count() == 1);
     CHECK(show.stacks()->advancingStackIds().contains(stack));
     // The line it stepped to, presented once.
