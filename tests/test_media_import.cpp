@@ -31,7 +31,9 @@
 #include <seventhslide/library/library.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -320,6 +322,78 @@ TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loos
     REQUIRE(fs::exists(moved.front()));
     REQUIRE(facade.media_repo()->get_file(MediaKind::Image, names.front()));
     REQUIRE_FALSE(facade.media_repo()->list_linked_filenames(MediaKind::Image).contains(names.front()));
+}
+
+TEST_CASE("Every new file the library takes in asks the import note once", "[app][media][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    auto& media = *facade.media();
+    std::vector<QStringList> asked;
+    std::int64_t last_bytes = 0;
+    media.set_import_note([&](const QStringList& titles, std::int64_t bytes) {
+        asked.push_back(titles);
+        last_bytes = bytes;
+        return QStringLiteral("Over the limit");
+    });
+    QSignalSpy errors(&media, &MediaController::errorOccurred);
+    const auto images = facade.media_root() / "images";
+    fs::create_directories(images);
+
+    SECTION("An import")
+    {
+        const auto src = dir.path / "slide.png";
+        write_png(src);
+        const auto result = wait_for_import(media, media.import_files(MediaKind::Image, {qpath(src)}));
+        REQUIRE(result.value(QStringLiteral("ok")).toBool());
+        REQUIRE(asked == std::vector<QStringList>{{QStringLiteral("slide.png")}});
+        REQUIRE(last_bytes == static_cast<std::int64_t>(fs::file_size(src)));
+    }
+    SECTION("A Freeform's own file")
+    {
+        const auto src = dir.path / "slide.png";
+        write_png(src);
+        const auto result = wait_for_import(
+            media, media.importer().import_freeform_media(MediaKind::Image, {qpath(src)}, "deck-1"));
+        REQUIRE(result.value(QStringLiteral("ok")).toBool());
+        REQUIRE(asked == std::vector<QStringList>{{QStringLiteral("slide.png")}});
+        REQUIRE(last_bytes == static_cast<std::int64_t>(fs::file_size(src)));
+    }
+    SECTION("A file adopted alone, and not one taking another's place")
+    {
+        write_png(images / "staged-a.png");
+        QString error;
+        const auto first = media.importer().adopt_staged(MediaKind::Image, images / "staged-a.png", ".png",
+                                                         "First", std::nullopt, std::nullopt, error);
+        REQUIRE(first);
+        REQUIRE(asked == std::vector<QStringList>{{QStringLiteral("First")}});
+        REQUIRE(last_bytes == static_cast<std::int64_t>(fs::file_size(images / *first)));
+
+        write_png(images / "staged-b.png");
+        const auto second = media.importer().adopt_staged(MediaKind::Image, images / "staged-b.png", ".png",
+                                                          "Second", std::nullopt, *first, error);
+        REQUIRE(second);
+        REQUIRE(asked.size() == 1);
+    }
+    SECTION("Files adopted together")
+    {
+        write_png(images / "staged-a.png");
+        write_png(images / "staged-b.png");
+        const std::vector<seventhslide::app::MediaImporter::StagedMedia> files{
+            {.kind = MediaKind::Image, .staged = images / "staged-a.png", .extension = ".png", .title = "A"},
+            {.kind = MediaKind::Image, .staged = images / "staged-b.png", .extension = ".png", .title = "B"}};
+        std::vector<fs::path> moved;
+        const auto names = media.importer().adopt_staged_batch(files, moved);
+        REQUIRE(asked.empty());
+        media.importer().announce_adopted(files, names);
+        REQUIRE(asked == std::vector<QStringList>{{QStringLiteral("A"), QStringLiteral("B")}});
+        REQUIRE(last_bytes
+                == static_cast<std::int64_t>(fs::file_size(moved[0]) + fs::file_size(moved[1])));
+    }
+    REQUIRE(errors.size() == static_cast<qsizetype>(asked.size()));
+    REQUIRE(errors.front().front().toString() == QStringLiteral("Over the limit"));
 }
 
 TEST_CASE("Each import reports once, in the order it was started", "[app][media][import]")
