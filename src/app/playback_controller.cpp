@@ -21,11 +21,6 @@ namespace seventhslide::app {
 
 namespace {
 
-/// The longest a video object waits on a new picture before the tick gives
-/// up on it (mpv took under a second in every test; a held frame may never
-/// change).
-constexpr qint64 k_object_picture_wait_ms = 3000;
-
 /// One of each output's fades, by output id.
 [[nodiscard]] session::ByOutput<int> each_ms(const session::ByOutput<model::AudioFades>& fades,
                                              int model::AudioFades::*field)
@@ -72,6 +67,7 @@ PlaybackController::PlaybackController(session::Session& session,
     , session_(session)
     , resources_(resources)
     , mixer_(mixer)
+    , objects_(session, resources, mixer)
 {
     tick_ = new QTimer(this);
     tick_->setInterval(33); // ~30 fps frame pulls for preview + audience
@@ -92,14 +88,12 @@ PlaybackController::~PlaybackController()
         deck.place(mixer_, {});
         deck.player().unload();
     }
-    for (auto& [key, player] : object_players_) {
-        release_object_player(player);
-    }
 }
 
 void PlaybackController::set_output_host(render::OutputWindowHost* host)
 {
     windows_ = host;
+    objects_.set_output_host(host);
     if (windows_ != nullptr) {
         windows_->set_source_frames("content", content_frames_);
     }
@@ -544,7 +538,9 @@ void PlaybackController::sync_backends()
     if (any_audio_playing() || any_audio_opening() || any_leaving()) {
         start_tick();
     }
-    sync_object_videos();
+    if (objects_.sync(leaving_clock_.elapsed())) {
+        start_tick();
+    }
 }
 
 session::ByOutput<int> PlaybackController::take_in_ms(const MediaDeck& deck,
@@ -631,130 +627,6 @@ const session::StackRuntime* PlaybackController::cued_runtime(std::uint64_t medi
         }
     }
     return nullptr;
-}
-
-bool PlaybackController::object_playing(std::string_view key) const
-{
-    const auto it = object_players_.find(key);
-    return it != object_players_.end() && it->second.playing;
-}
-
-void PlaybackController::release_object_player(ObjectPlayer& player)
-{
-    player.place(mixer_, {});
-    player.av->unload();
-}
-
-void PlaybackController::sync_object_videos()
-{
-    const auto wanted = session_.object_videos();
-    const qint64 now = leaving_clock_.elapsed();
-    // Those no slide shows: stopped, their last picture kept for the change.
-    for (auto it = object_players_.begin(); it != object_players_.end();) {
-        const bool shown = std::any_of(wanted.begin(), wanted.end(), [&](const auto& w) {
-            return w.video.key == it->first;
-        });
-        if (shown) {
-            ++it;
-            continue;
-        }
-        // As long as the change its stack makes now.
-        const int change_ms = session_.transition_ms_on(it->second.stack_id);
-        release_object_player(it->second);
-        held_objects_.hold(it->first, now + std::max(0, change_ms));
-        it = object_players_.erase(it);
-    }
-    for (const auto& [stack_id, video] : wanted) {
-        auto it = object_players_.find(video.key);
-        // Another showing starts it over; so does Loop, which a loaded player
-        // cannot take.
-        if (it != object_players_.end()
-            && (it->second.run != video.run || it->second.loop != video.loop)) {
-            release_object_player(it->second);
-            object_players_.erase(it);
-            it = object_players_.end();
-        }
-        if (it == object_players_.end()) {
-            const auto path = resources_.resolve_media_path(model::k_videos_subdir, video.filename);
-            if (path.empty()) {
-                qWarning("SeventhSlide: video file not found in the media folder: %s",
-                         video.filename.c_str());
-                continue;
-            }
-            ObjectPlayer player;
-            static_cast<AvPlayer&>(player) = AvPlayer::make_video();
-            player.path = path.string();
-            player.loop = video.loop;
-            player.run = video.run;
-            if (!player.av->load(player.path, video.loop)) {
-                qWarning("SeventhSlide: mpv failed to load video: %s", player.path.c_str());
-                continue;
-            }
-            player.picture_due_ms = now + k_object_picture_wait_ms;
-            held_objects_.forget(video.key);
-            it = object_players_.emplace(video.key, std::move(player)).first;
-        }
-        auto& player = it->second;
-        player.stack_id = stack_id;
-        // Its sound on its stack's strip, as a Media item's.
-        player.place(mixer_, stack_id);
-        if (video.mute != player.muted) {
-            player.muted = video.mute;
-            player.sound->fade_level(video.mute ? 0.0f : 1.0f, std::chrono::milliseconds(0));
-        }
-        if (video.plays != player.playing) {
-            player.playing = video.plays;
-            if (video.plays) {
-                player.av->play();
-            } else {
-                // Stepped back past its click: at its start again, for the
-                // click to come.
-                player.av->pause();
-                player.av->seek(0.0);
-                player.picture_due_ms = now + k_object_picture_wait_ms;
-            }
-        }
-    }
-    if (object_videos_active() || !held_objects_.empty()) {
-        start_tick();
-    }
-}
-
-bool PlaybackController::object_videos_active() const
-{
-    const qint64 now = leaving_clock_.elapsed();
-    return std::any_of(object_players_.begin(), object_players_.end(), [now](const auto& entry) {
-        const auto& player = entry.second;
-        if (!player.picture->has_media()) {
-            return false;
-        }
-        return (player.playing && !player.av->ended()) || now < player.picture_due_ms;
-    });
-}
-
-bool PlaybackController::publish_object_frames()
-{
-    bool moved = false;
-    for (auto& [key, player] : object_players_) {
-        if (player.playing) {
-            player.av->keep_in_step();
-        }
-        QImage frame = player.picture->current_frame();
-        if (frame.isNull()) {
-            continue;
-        }
-        auto& shown = object_frames_[key].image;
-        if (shown.cacheKey() != frame.cacheKey()) {
-            shown = std::move(frame);
-            player.picture_due_ms = 0;
-            moved = true;
-        }
-    }
-    moved = held_objects_.expire(leaving_clock_.elapsed(), object_frames_) || moved;
-    if (moved && windows_ != nullptr) {
-        windows_->set_source_frames("video", object_frames_);
-    }
-    return moved;
 }
 
 void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime& st)
@@ -1081,11 +953,11 @@ void PlaybackController::on_tick()
     const bool audio = any_audio_playing();
     const bool opening = any_audio_opening();
     const bool background = bg_video_player_ && bg_video_player_->has_media();
-    const bool objects = object_videos_active() || !held_objects_.empty();
+    const auto objects = objects_.tick(leaving_clock_.elapsed());
     tick_leaving();
     const bool leaving = any_leaving();
-    const bool active = videos || audio || opening || background || objects || leaving;
-    bool frame_changed = publish_object_frames();
+    const bool active = videos || audio || opening || background || objects.active || leaving;
+    bool frame_changed = objects.moved;
     for (auto& [instance, deck] : decks_) {
         if (deck.video && shown(deck)) {
             deck.av->keep_in_step();
@@ -1145,7 +1017,7 @@ void PlaybackController::on_tick()
     // Still clips need ticks only until their pictures arrive, or until the
     // player gives up on a file; audio only while it plays or opens, and a
     // background video always.
-    if (videos && shown_videos_settled() && !audio && !opening && !background && !objects
+    if (videos && shown_videos_settled() && !audio && !opening && !background && !objects.active
         && !leaving) {
         announce_ends();
         stop_tick();

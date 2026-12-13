@@ -30,6 +30,7 @@
 #include "audio_transport.hpp"
 #include "av_player.hpp"
 #include "held_pictures.hpp"
+#include "object_videos.hpp"
 #include "show_resources.hpp"
 
 #include <seventhslide/render/mpv_media_player.hpp>
@@ -128,15 +129,12 @@ public:
     /// The video objects' latest pictures, by ``scene::video_object_key``.
     [[nodiscard]] const render::SourceFrames& object_frames() const noexcept
     {
-        return object_frames_;
+        return objects_.frames();
     }
     /// Video objects with a player right now (tests).
-    [[nodiscard]] std::size_t object_player_count() const noexcept
-    {
-        return object_players_.size();
-    }
+    [[nodiscard]] std::size_t object_player_count() const noexcept { return objects_.count(); }
     /// Whether the video object with source ``key`` is playing (tests).
-    [[nodiscard]] bool object_playing(std::string_view key) const;
+    [[nodiscard]] bool object_playing(std::string_view key) const { return objects_.playing(key); }
     /// The video or audio stack ``stack_id``'s Program plays has its file
     /// open: false while it opens, and for a file that will not.
     [[nodiscard]] bool program_media_open(std::string_view stack_id) const;
@@ -317,32 +315,6 @@ private:
     /// gave up): nothing to pull until something changes.
     [[nodiscard]] bool shown_videos_settled() const noexcept;
 
-    /// A video object's player (4.7's 6): its picture and its sound, as the
-    /// content video's, one for each object the slides show.
-    /// A muted one stays on its strip at no level: the mixer reading it is
-    /// what runs the sound's clock, which the picture follows.
-    struct ObjectPlayer : AvPlayer {
-        std::string path;
-        std::string stack_id;
-        bool muted = false;
-        bool loop = false;
-        /// ``SceneObjectVideo::run``: another starts the clip over.
-        std::uint64_t run = 0;
-        bool playing = false;
-        /// Tick until a new picture comes (``leaving_clock_``), or this
-        /// passes; 0 when it has come.
-        qint64 picture_due_ms = 0;
-    };
-    /// Give each video object the slides show a player, started or held on
-    /// its first picture as the slide says; stop the ones no slide shows.
-    void sync_object_videos();
-    void release_object_player(ObjectPlayer& player);
-    /// Read the video objects' pictures; true when one moved. Pictures of
-    /// objects gone stay until their slide's change is over.
-    bool publish_object_frames();
-    /// A video object is playing, or waiting on its first picture.
-    [[nodiscard]] bool object_videos_active() const;
-
     void ensure_bg_video_player();
     [[nodiscard]] bool any_audio_playing() const;
     /// A stack's audio file is still opening: its length may arrive on any
@@ -395,12 +367,8 @@ private:
     /// Each live audio item's fades on each output, by its instance, as of
     /// the last sync.
     std::map<std::uint64_t, session::ByOutput<model::AudioFades>> last_fades_;
-    /// By ``scene::video_object_key``.
-    std::map<std::string, ObjectPlayer, std::less<>> object_players_;
-    render::SourceFrames object_frames_;
-    /// The pictures of objects no slide shows any more, kept (by
-    /// ``leaving_clock_``) for the outgoing side of their change.
-    HeldPictures held_objects_;
+    /// The video objects on the slides, on ``leaving_clock_``.
+    ObjectVideos objects_;
 };
 
 } // namespace seventhslide::app

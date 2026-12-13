@@ -37,4 +37,12 @@ struct AvPlayer {
     void place(audio::Mixer& mixer, std::string_view stack_id);
 };
 
+/// What one tick of a part of playback did (ObjectVideos, BackgroundVideo).
+struct PlayerTick {
+    /// It still has something to move or to wait on: the ticks go on.
+    bool active = false;
+    /// A picture it shows changed.
+    bool moved = false;
+};
+
 }  // namespace seventhslide::app
