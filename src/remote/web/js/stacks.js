@@ -182,7 +182,7 @@ function closeStackMoreMenu() {
 /// live, then what is cued), everything else focuses; the strip looks
 /// identical either way, so an incidental modifier press changes nothing on
 /// screen while the room is watching. Touch has no modifier, so there the
-/// menu's Clear Stack and the Preview's Clear are the only routes - which is
+/// menu's Clear stack and the Preview's Clear are the only routes - which is
 /// the safer default for a phone held mid-service anyway.
 function bindStackTab(btn) {
   const id = btn.dataset.stackId;

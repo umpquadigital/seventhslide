@@ -229,7 +229,7 @@ export function wireController() {
 
   // The Stacks section only means anything while more than one stack is up,
   // which is the same moment the strip appears.
-  // Clear Stack clears what is live on this device's stack: nothing to do
+  // Clear stack clears what is live on this device's stack: nothing to do
   // while nothing is.
   wireMenu($('ctrlSettingsBtn'), $('ctrlDropdown'), {
     onOpen: () => {
@@ -239,7 +239,7 @@ export function wireController() {
     },
   });
 
-  // "Clear Stack" acts on the focused stack, what is live on it. The menu
+  // "Clear stack" acts on the focused stack, what is live on it. The menu
   // already hangs off its own row of controls, so a label that rewrote itself
   // on every switch would only add movement to a header built to hold still.
   $('menuClearStack').onclick = () => {

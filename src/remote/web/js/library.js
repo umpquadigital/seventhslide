@@ -13,34 +13,37 @@ import {
 } from './bible.js';
 
 /* Each tab, as the console's LibraryTab: what it is called, what its
-   search and its empty list say, whether it has folders, and how one of its
+   search field and its empty list say, whether it has folders, and how one of its
    rows is drawn and played (``row`` answers ``{ el, key, play }``). Bibles
    is bible.js's. The first STRIP_TABS are on the strip; the rest are behind
    its arrow. */
 const TABS = [
-  { kind: 'songs', label: 'Songs', empty: 'No songs', row: songRow },
+  { kind: 'songs', label: 'Songs', search: 'Search songs…', empty: 'No songs', row: songRow },
   {
-    kind: 'freeform', label: 'Freeform', empty: 'No Freeform items',
+    kind: 'freeform', label: 'Freeform', search: 'Search Freeform…', empty: 'No Freeform items',
     emptyFolder: 'No Freeform items in this folder', folders: true, row: freeformRow,
   },
   { kind: 'bibles', label: 'Bibles' },
   {
-    kind: 'videos', label: 'Videos', empty: 'No videos', emptyFolder: 'No media in this folder',
-    folders: true, row: (r) => mediaRow(r, 'videos', 'playVideo'),
+    kind: 'videos', label: 'Videos', search: 'Search videos…', empty: 'No videos',
+    emptyFolder: 'No media in this folder', folders: true, row: (r) => mediaRow(r, 'videos', 'playVideo'),
   },
   {
-    kind: 'images', label: 'Images', empty: 'No images', emptyFolder: 'No media in this folder',
-    folders: true, row: (r) => mediaRow(r, 'images', 'playImage'),
+    kind: 'images', label: 'Images', search: 'Search images…', empty: 'No images',
+    emptyFolder: 'No media in this folder', folders: true, row: (r) => mediaRow(r, 'images', 'playImage'),
   },
   {
-    kind: 'audio', label: 'Audio', empty: 'No audio', emptyFolder: 'No media in this folder',
-    folders: true, row: audioRow,
+    kind: 'audio', label: 'Audio', search: 'Search audio…', empty: 'No audio',
+    emptyFolder: 'No media in this folder', folders: true, row: audioRow,
   },
   {
-    kind: 'web', label: 'Browser', empty: 'No web pages',
+    kind: 'web', label: 'Browser', search: 'Search browser…', empty: 'No web pages',
     emptyFolder: 'No web pages in this folder', folders: true, row: webRow,
   },
-  { kind: 'live', label: 'Live', empty: 'No live sources found', row: liveRow, live: true },
+  {
+    kind: 'live', label: 'Live', search: 'Search Live…', empty: 'No live sources found',
+    row: liveRow, live: true,
+  },
 ];
 
 // How many tabs the strip shows; the rest are behind its arrow. One fewer
@@ -172,7 +175,7 @@ export function syncLibToolbar() {
     const q = lib.queries[lib.kind] || '';
     const input = $('libSearch');
     if (input.value !== q) input.value = q;
-    input.placeholder = `Search ${tab().label}…`;
+    input.placeholder = tab().search;
     $('libSearchClear').hidden = !q;
   }
 }
