@@ -40,7 +40,7 @@ constexpr std::array<KindInfo, 6> k_kinds{{
     // card attached is a live row with a missing device.
     {DestinationKind::Bmd, "bmd", "Blackmagic", true, false, false,
      [] { return bmd_runtime_available(); }},
-    {DestinationKind::Vcam, "vcam", "Virtual Camera", true, true, false,
+    {DestinationKind::Vcam, "vcam", "Virtual camera", true, true, false,
      [] { return virtual_camera_implemented(); }},
     // Where FFmpeg was built with libsrt.
     {DestinationKind::Srt, "srt", "SRT", true, true, false, [] { return stream::srt_supported(); }},

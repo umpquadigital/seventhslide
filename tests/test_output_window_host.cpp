@@ -610,7 +610,7 @@ TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
     REQUIRE(listed.front().toMap().value(QStringLiteral("type")).toString()
             == QStringLiteral("vcam"));
     REQUIRE(listed.front().toMap().value(QStringLiteral("name")).toString()
-            == QStringLiteral("Virtual Camera 1"));
+            == QStringLiteral("Virtual camera 1"));
     REQUIRE_FALSE(listed.front().toMap().value(QStringLiteral("enabled")).toBool());
 
     const auto devices = seventhslide::render::list_virtual_camera_devices();
@@ -1117,7 +1117,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     REQUIRE_FALSE(host.set_destination_audio(QStringLiteral("d"), false));
 
     REQUIRE(keys(v) == fields(""));
-    REQUIRE(v.value(QStringLiteral("name")).toString() == QStringLiteral("Virtual Camera 1"));
+    REQUIRE(v.value(QStringLiteral("name")).toString() == QStringLiteral("Virtual camera 1"));
     REQUIRE(v.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("/dev/video99"));
     REQUIRE(v.value(QStringLiteral("missing")).toBool());
 

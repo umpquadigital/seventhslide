@@ -34,7 +34,7 @@ inline constexpr std::string_view k_libraries_dirname = "libraries";
 /// ``<data dir>/libraries/default``.
 inline constexpr std::string_view k_default_library_id = "default";
 /// Name given to that library when the registry is first written.
-inline constexpr std::string_view k_default_library_name = "Default Library";
+inline constexpr std::string_view k_default_library_name = "Default library";
 
 /// ``<root>/sync``: the files the computers trade to keep the library in sync
 /// (each computer's change files, the snapshots), as ``sync::FolderStore``

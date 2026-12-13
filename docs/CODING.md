@@ -1003,7 +1003,8 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
 - What the app says is in sentence case: a button, a menu item, a card's
   title, a heading, a placeholder and a file chooser's filter start with a
   capital and go on in lower case ("Check now", "Import songs", "Search
-  images…").
+  images…"). So do the web remote and the names the app gives what it makes
+  ("Virtual camera 1", "Default library").
 - A window, a Settings page, a panel, a tab or a theme tier is a name,
   written as it is titled ("Service Settings", "Libraries & Profiles",
   "Output Default"), as are the app's states (Live, Preview, Blank) and a
