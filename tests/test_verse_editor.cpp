@@ -17,6 +17,7 @@
 
 using seventhslide::app::apply_verse_editor_spacing;
 using seventhslide::app::insert_verse_break;
+using seventhslide::app::insert_verse_plain_text;
 using seventhslide::app::load_verse_document;
 using seventhslide::app::plain_lyric_preview;
 using seventhslide::app::set_verse_chord;
@@ -616,4 +617,58 @@ TEST_CASE("Words after a slide break at the end are not italic", "[app][verse_ed
     typing.insertText(QStringLiteral("world"));
     CHECK(verse_document_markup(&doc)
           == QStringLiteral("Hello\n[---][---]\nworld\n[---][---]\nend"));
+}
+
+// Ctrl+V puts the clipboard's words in as if typed.
+TEST_CASE("Words pasted as plain text are put in as typed", "[app][verse_editor]")
+{
+    seventhslide::test::ensure_qt_application();
+    QTextDocument doc;
+    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    const QString label = QStringLiteral("Slide break");
+
+    SECTION("each line a line: Windows line ends and Word's line breaks")
+    {
+        load_verse_document(&doc, QString(), label);
+        const QString text = QStringLiteral("'Tis almost time,\r\nI hear the people say,\r\n");
+        const int after = insert_verse_plain_text(&doc, 0, 0, text);
+        CHECK(verse_document_markup(&doc)
+              == QStringLiteral("'Tis almost time,\nI hear the people say,"));
+        CHECK(doc.blockCount() == 3);
+        CHECK(after == doc.characterCount() - 1);
+
+        load_verse_document(&doc, QString(), label);
+        static_cast<void>(insert_verse_plain_text(
+            &doc, 0, 0, QStringLiteral("'Tis almost time,\vI hear the people say,")));
+        CHECK(verse_document_markup(&doc)
+              == QStringLiteral("'Tis almost time,\nI hear the people say,"));
+    }
+
+    SECTION("in place of the selection, in the format of the text before it")
+    {
+        load_verse_document(&doc, QStringLiteral("<b>Amazing</b> grace"), label);
+        const int after = insert_verse_plain_text(&doc, 7, 13, QStringLiteral("ly"));
+        CHECK(verse_document_markup(&doc) == QStringLiteral("<b>Amazingly</b>"));
+        CHECK(after == 9);
+    }
+
+    SECTION("not on the chord of the word before")
+    {
+        load_verse_document(&doc, QStringLiteral("[G]Amazing"), label);
+        static_cast<void>(insert_verse_plain_text(&doc, 7, 7, QStringLiteral(" grace")));
+        CHECK(verse_chord_at(&doc, 3) == QStringLiteral("G"));
+        CHECK(verse_chord_at(&doc, 10).isEmpty());
+    }
+
+    SECTION("lines it starts lose their leading spaces and tabs")
+    {
+        load_verse_document(&doc, QStringLiteral("Amazing"), label);
+        static_cast<void>(insert_verse_plain_text(
+            &doc, 7, 7, QStringLiteral(" grace,\n\t\thow\tsweet\n    the sound")));
+        CHECK(verse_document_markup(&doc)
+              == QStringLiteral("Amazing grace,\nhow sweet\nthe sound"));
+        load_verse_document(&doc, QString(), label);
+        static_cast<void>(insert_verse_plain_text(&doc, 0, 0, QStringLiteral("  Amazing")));
+        CHECK(verse_document_markup(&doc) == QStringLiteral("Amazing"));
+    }
 }

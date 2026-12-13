@@ -206,6 +206,19 @@ Item {
         panel.captureVerseEditor()
     }
 
+    /// Paste the clipboard's words as plain text, as if typed: a paste's own
+    /// fonts, colours and layout are not the song's.
+    function pasteVerseText() {
+        if (panel.dialog.selectedVerse < 0 || panel.dialog.selectedVerse >= panel.dialog.verses.length)
+            return
+        const text = Clipboard.text()
+        if (!text.length)
+            return
+        if (VerseEditor.inBreak(verseEditorPane.textEdit))
+            VerseEditor.placeCursorAfterBreak(verseEditorPane.textEdit)
+        VerseEditor.insertPlain(verseEditorPane.textEdit, text)
+    }
+
     function insertForcedBreak() {
         if (panel.dialog.selectedVerse < 0 || panel.dialog.selectedVerse >= panel.dialog.verses.length)
             return

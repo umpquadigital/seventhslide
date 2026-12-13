@@ -22,6 +22,11 @@ void toggle_verse_format(QTextDocument* doc, int start, int end, const QString& 
 [[nodiscard]] bool verse_has_format(const QTextDocument* doc, int start, int end, const QString& tag);
 
 void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label);
+/// Put ``text`` in place of ``start`` .. ``end`` as typed words: in the format
+/// of the text before it, with no chord. Each line it starts loses its
+/// leading spaces and its tabs are spaces. Returns the position after it.
+[[nodiscard]] int insert_verse_plain_text(QTextDocument* doc, int start, int end,
+                                          const QString& text);
 void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chord);
 void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width = -1.0);
 /// Make each line break inside a line (U+2028, as a pasted ``<br>`` or
