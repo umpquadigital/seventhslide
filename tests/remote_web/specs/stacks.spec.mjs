@@ -106,7 +106,7 @@ test('Blank acts on every output whichever tab shows; Shift+B on the device\'s s
     'no stack blank or frozen');
 });
 
-test('Clear Stack clears the device\'s stack; Clear all clears every one', async ({ remote, observer }) => {
+test('Clear stack clears the device\'s stack; Clear all clears every one', async ({ remote, observer }) => {
   await playBoth(remote);
   await remote.openControllerMenu();
   await remote.clearStack.click();

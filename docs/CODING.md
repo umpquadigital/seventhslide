@@ -1009,8 +1009,9 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   "Output Default"), as are the app's states (Live, Preview, Blank) and a
   control named in a sentence ("Use New to make one.").
 - `tools/ui_wording.py`, which CI runs, fails on a capitalised word after a
-  `qsTr()` string's first that is not a name, a proper noun or an acronym it
-  lists.
+  `qsTr()` string's first, or the first of the web remote's page text, its
+  labels, placeholders and titles, and its scripts' strings that read as
+  words, that is not a name, a proper noun or an acronym it lists.
 
 ### Models
 
