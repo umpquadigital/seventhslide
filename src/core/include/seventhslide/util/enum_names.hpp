@@ -5,6 +5,7 @@
 //
 // Plain C++20 (no Qt).
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string_view>
@@ -40,6 +41,17 @@ template <class E, std::size_t N>
         }
     }
     return table[0].value;
+}
+
+/// The names of ``table``, in its order.
+template <class E, std::size_t N>
+[[nodiscard]] constexpr std::array<std::string_view, N> names(const Named<E> (&table)[N]) noexcept
+{
+    std::array<std::string_view, N> out{};
+    for (std::size_t i = 0; i < N; ++i) {
+        out[i] = table[i].name;
+    }
+    return out;
 }
 
 /// The enumerator ``name`` names in ``table``; nullopt for a name it lacks.

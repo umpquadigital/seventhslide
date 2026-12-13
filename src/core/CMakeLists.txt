@@ -159,6 +159,7 @@ add_library(seventhslide_core STATIC
     freeform/paint.cpp
     freeform/tokens.cpp
 
+    theme/body_fields.cpp
     theme/element_editor.cpp
     theme/element_properties.cpp
     theme/resolved_theme.cpp
