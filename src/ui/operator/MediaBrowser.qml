@@ -368,13 +368,13 @@ LibraryTab {
         root.entrySelection.release()
     }
 
-    function beginMarqueeFrom(item, mx, my, additive) {
+    function marqueeStarting() {
+        root.interacted()
         root.selectedParent = false
         root.dragging = false
         root.pendingMove = null
         if (root.serviceHost && root.serviceHost.libAddDragActive)
             root.serviceHost.cancelLibAddDrag()
-        root.entrySelection.beginMarquee(item, mx, my, additive)
     }
 
     function updateMarqueeFrom(item, mx, my) {
@@ -1031,14 +1031,6 @@ LibraryTab {
 
     function browserScrollView() {
         return root.iconsMode ? iconGrid : listView
-    }
-
-    function isOverEntryAt(mapItem, mx, my) {
-        const view = root.browserScrollView()
-        if (!view)
-            return false
-        const p = mapItem.mapToItem(view, mx, my)
-        return MultiSelect.isOverListRow(view, p.x, p.y)
     }
 
     function captureBrowserScroll() {
@@ -1709,46 +1701,9 @@ LibraryTab {
     }
 
     // Empty space draws a marquee.
-    MouseArea {
-        anchors.fill: parent
-        anchors.margins: -root.marqueeBleed
-        z: 20
-        hoverEnabled: false
-        acceptedButtons: Qt.LeftButton
-        preventStealing: true
-        onPressed: function (mouse) {
-            const view = root.browserScrollView()
-            if (view) {
-                const p = mapToItem(view, mouse.x, mouse.y)
-                if (p.x > view.width - Style.scrollGutter(view)
-                        && p.x <= view.width
-                        && p.y >= 0 && p.y <= view.height) {
-                    mouse.accepted = false
-                    return
-                }
-            }
-            if (root.isOverEntryAt(this, mouse.x, mouse.y)) {
-                mouse.accepted = false
-                return
-            }
-            root.interacted()
-            const toggle = MultiSelect.isToggle(mouse.modifiers)
-            if (!toggle)
-                root.clearSelection()
-            root.beginMarqueeFrom(this, mouse.x, mouse.y, toggle)
-        }
-        onPositionChanged: function (mouse) {
-            if (!pressed || !root.marqueeActive)
-                return
-            root.updateMarqueeFrom(this, mouse.x, mouse.y)
-        }
-        onReleased: function (mouse) {
-            if (root.marqueeActive) {
-                root.updateMarqueeFrom(this, mouse.x, mouse.y)
-                root.endMarquee()
-            }
-        }
-        onCanceled: root.endMarquee()
-        onWheel: function (wheel) { wheel.accepted = false }
+    ListMarqueeArea {
+        selection: root.entrySelection
+        bleed: root.marqueeBleed
+        onStarting: root.marqueeStarting()
     }
 }

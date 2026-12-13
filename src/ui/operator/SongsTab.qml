@@ -262,10 +262,10 @@ LibraryTab {
     }
 
     // Empty space draws a marquee.
-    LibraryMarqueeArea {
-        libraryTab: tab
-        list: songList
+    ListMarqueeArea {
         selection: tab.songSelection
+        bleed: tab.marqueeBleed
+        onStarting: tab.marqueeStarting()
     }
 
     /// The song editor, made the first time it is asked for.

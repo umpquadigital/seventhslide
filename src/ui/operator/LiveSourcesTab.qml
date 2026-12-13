@@ -313,10 +313,10 @@ LibraryTab {
         }
     }
 
-    LibraryMarqueeArea {
-        libraryTab: root
-        list: list
+    ListMarqueeArea {
         selection: root.selection
+        bleed: root.marqueeBleed
+        onStarting: root.marqueeStarting()
     }
 
     // Why the list is empty.

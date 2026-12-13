@@ -112,6 +112,13 @@ Item {
     }
     /// Add what is selected to the open service.
     function addToService() {}
+    /// A marquee begins in the tab's empty space (ListMarqueeArea): a press
+    /// there ends a search edit and any drag out.
+    function marqueeStarting() {
+        tab.interacted()
+        tab.libDragging = false
+        tab.cancelLibAdd()
+    }
 
     // The search field's keys. Each returns whether the tab used the key.
     function searchKeyPressed(key) {

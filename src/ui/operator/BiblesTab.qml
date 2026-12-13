@@ -375,10 +375,10 @@ LibraryTab {
     }
 
     // Empty space draws a marquee.
-    LibraryMarqueeArea {
-        libraryTab: tab
-        list: verseList
+    ListMarqueeArea {
         selection: tab.verseSelection
+        bleed: tab.marqueeBleed
+        onStarting: tab.marqueeStarting()
     }
 
     // The translation picker, at the start of the toolbar.

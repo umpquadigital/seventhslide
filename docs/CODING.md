@@ -1030,7 +1030,8 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
 ### Shared interaction
 
 - `ListSelection` (click, Ctrl, Shift and marquee over keyed rows) handles
-  selection in every multi-select list.
+  selection in every multi-select list, and `ListMarqueeArea` is the empty
+  space a marquee starts in.
 - `js/Reorder.js` decides where a dragged row lands.
 - `ReorderDrag` and `ReorderMouseArea` implement drag-to-reorder lists.
 - `MultiSelect.autoScrollView` handles edge scrolling.

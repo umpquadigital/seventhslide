@@ -152,11 +152,13 @@ Rectangle {
         return String(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.ItemTypeRole) || "")
     }
 
-    function beginItemMarqueeFrom(item, mx, my, additive) {
+    /// A marquee begins in the rundown's empty space: it ends a library
+    /// search edit and any row drag.
+    function itemMarqueeStarting() {
+        root.interacted()
         itemList.dragFromIndex = -1
         itemList.dropInsertIndex = -1
         itemList.hideDragGhost()
-        root.itemSelection.beginMarquee(item, mx, my, additive)
     }
 
     function openDividerDialog(mode) {
@@ -742,44 +744,9 @@ Rectangle {
                 ghost: dragGhost
             }
 
-            MouseArea {
-                id: itemMarqueeLayer
-                anchors.fill: parent
-                z: 20
-                hoverEnabled: false
-                acceptedButtons: Qt.LeftButton
-                preventStealing: true
-                onPressed: function (mouse) {
-                    const p = mapToItem(itemList, mouse.x, mouse.y)
-                    if (p.x > itemList.width - Style.scrollGutter(itemList)
-                            && p.x <= itemList.width
-                            && p.y >= 0 && p.y <= itemList.height) {
-                        mouse.accepted = false
-                        return
-                    }
-                    if (MultiSelect.isOverListRow(itemList, p.x, p.y)) {
-                        mouse.accepted = false
-                        return
-                    }
-                    root.interacted()
-                    const toggle = MultiSelect.isToggle(mouse.modifiers)
-                    if (!toggle)
-                        root.itemSelection.clear()
-                    root.beginItemMarqueeFrom(this, mouse.x, mouse.y, toggle)
-                }
-                onPositionChanged: function (mouse) {
-                    if (!pressed || !root.itemSelection.marqueeActive)
-                        return
-                    root.itemSelection.updateMarquee(this, mouse.x, mouse.y)
-                }
-                onReleased: function (mouse) {
-                    if (root.itemSelection.marqueeActive) {
-                        root.itemSelection.updateMarquee(this, mouse.x, mouse.y)
-                        root.itemSelection.endMarquee()
-                    }
-                }
-                onCanceled: root.itemSelection.endMarquee()
-                onWheel: function (wheel) { wheel.accepted = false }
+            ListMarqueeArea {
+                selection: root.itemSelection
+                onStarting: root.itemMarqueeStarting()
             }
         }
     }

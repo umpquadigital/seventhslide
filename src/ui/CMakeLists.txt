@@ -57,7 +57,6 @@ qt_add_qml_module(seventhslide_ui
         operator/LibraryPanel.qml
         operator/LibraryTab.qml
         operator/LibraryRowPress.qml
-        operator/LibraryMarqueeArea.qml
         operator/SongsTab.qml
         operator/BiblesTab.qml
         operator/MediaBrowser.qml
@@ -142,6 +141,7 @@ qt_add_qml_module(seventhslide_ui
         controls/LazyPage.qml
         controls/ListSelection.qml
         controls/ListInsertGuard.qml
+        controls/ListMarqueeArea.qml
         controls/ReorderDrag.qml
         controls/ReorderMouseArea.qml
         controls/MenuDismissArea.qml
