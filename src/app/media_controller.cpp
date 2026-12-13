@@ -59,17 +59,6 @@ const QString k_view_mode_setting = QStringLiteral("mediaBrowser/viewMode");
                                                               : QStringLiteral("list");
 }
 
-/// Delete the thumbs of one file of ``kind``.
-void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
-                   std::string_view filename)
-{
-    if (kind == db::MediaKind::Image) {
-        remove_media_thumbs(media_dir, filename);
-    } else if (kind == db::MediaKind::Video) {
-        remove_video_thumbs(media_dir, filename);
-    }
-}
-
 /// Why a file imported as ``kind`` was not, as its error says it after its
 /// name ("notes.txt: ..."), as file_importer.hpp's reasons are. Each kind's
 /// words are whole, for a translation to word as its language does.

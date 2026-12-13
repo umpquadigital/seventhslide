@@ -5,6 +5,7 @@
 // Generated at import (and lazily on first UI request) so library / gallery
 // browsing does not decode full-resolution originals after a restart.
 
+#include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/library/library.hpp>
 
 #include <QImage>
@@ -89,5 +90,9 @@ bool ensure_video_thumbs(const std::filesystem::path& media_dir,
 
 void remove_video_thumbs(const std::filesystem::path& media_dir,
                          std::string_view video_filename);
+
+/// Delete the thumbs of library file ``filename`` of ``kind`` (audio has none).
+void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
+                   std::string_view filename);
 
 } // namespace seventhslide::app

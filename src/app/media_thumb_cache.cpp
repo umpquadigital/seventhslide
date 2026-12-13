@@ -355,4 +355,14 @@ void remove_video_thumbs(const std::filesystem::path& media_dir,
     }
 }
 
+void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
+                   std::string_view filename)
+{
+    if (kind == db::MediaKind::Image) {
+        remove_media_thumbs(media_dir, filename);
+    } else if (kind == db::MediaKind::Video) {
+        remove_video_thumbs(media_dir, filename);
+    }
+}
+
 } // namespace seventhslide::app
