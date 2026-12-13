@@ -9,7 +9,8 @@ import "../js/MultiSelect.js" as MultiSelect
 // column or a stack's tab (``dragStarted``: the tab begins it with what it
 // carries; Shift held at a tab's drop sends it live), and a media tab's own
 // moves in its folders (MediaBrowserEntryArea). The press state is the
-// tab's (``pressX``, ``libDragging``), so one drag runs at a time.
+// tab's (``pressX``, ``libDragging``), so one drag runs at a time. A press
+// gives the tab the keys.
 MouseArea {
     id: press
     required property LibraryTab libraryTab
@@ -21,8 +22,6 @@ MouseArea {
     property bool canDrag: true
     /// A double-click selects the row alone before it is ``activated``.
     property bool activatesAlone: true
-    /// What takes the keyboard after a press; null for nothing.
-    property Item focusTarget: null
     /// The press selected: how ``selection`` took it ("select", "keep",
     /// "toggle", "range"), or "none" for a row with no key.
     signal rowPressed(string mode)
@@ -44,8 +43,7 @@ MouseArea {
         tab.pressMs = Date.now()
         press.rowPressed(press.key === null ? "none"
                                             : press.selection.press(press.key, mouse.modifiers))
-        if (press.focusTarget)
-            press.focusTarget.forceActiveFocus()
+        tab.forceActiveFocus()
     }
     onPositionChanged: function (mouse) {
         if (!press.pressed)

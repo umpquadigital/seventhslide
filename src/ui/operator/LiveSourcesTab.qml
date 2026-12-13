@@ -115,6 +115,12 @@ LibraryTab {
         return { kind: "live", sources: sources }
     }
 
+    /// The current source alone, played as its double-click plays it.
+    function activateSelected(live) {
+        if (root.selection.current !== null)
+            root.play(root.selection.current, live)
+    }
+
     function dragLabel() {
         return root.selectedKeys.length > 1 ? qsTr("%n source(s)", "", root.selectedKeys.length)
                                             : root.selectedName

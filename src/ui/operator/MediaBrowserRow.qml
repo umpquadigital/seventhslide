@@ -140,7 +140,6 @@ Item {
             filename: rowWrap.filename
             name: rowWrap.name
             index: rowWrap.index
-            focusTarget: rowWrap.ListView.view
         }
     }
 }

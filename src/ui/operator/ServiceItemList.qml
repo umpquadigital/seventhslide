@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
+import "../js/ListKeys.js" as ListKeys
 import "../js/MultiSelect.js" as MultiSelect
 
 // The open service's items: one row each, selected, reordered by drag, and
@@ -14,7 +15,9 @@ import "../js/MultiSelect.js" as MultiSelect
 // of the Controller's stack tabs is sent there instead, once (the panel's
 // trackRowStackDrop and finishItemDrag), with Shift held at the drop: live. A
 // schedule's entry says beneath its title how long it plays and when, or what
-// keeps it from playing.
+// keeps it from playing. A press gives the list the keys (ListKeys): Return
+// is a double-click on the current row, F2 edits it. Delete is not a key
+// here: an entry taken out of the rundown cannot be put back.
 ListView {
         id: itemList
     /// Untyped, since ServicePanel makes this type and Qt refuses the cycle;
@@ -38,6 +41,21 @@ ListView {
         // A model given once the view is made makes its first row current.
         onModelChanged: currentIndex = -1
         ScrollBar.vertical: AppScrollBar {}
+        // A folded panel's list keeps the keys it had but answers none.
+        Keys.onPressed: function (event) {
+            if (!itemList.visible || !itemList.panel.show)
+                return
+            const picked = itemList.panel.itemSelection
+            if (ListKeys.isActivate(event)) {
+                const row = picked.rowOfKey(picked.current)
+                if (row >= 0)
+                    itemList.panel.show.live.selectServiceItem(row, !!(event.modifiers & Qt.ShiftModifier))
+                event.accepted = true
+            } else if (ListKeys.isEdit(event)) {
+                itemList.panel.toolEditItem()
+                event.accepted = true
+            }
+        }
         ListInsertGuard {
             view: itemList
         }
@@ -354,6 +372,7 @@ ListView {
                     property real pressLocalY: 0
 
                     onPressed: function(mouse) {
+                        itemList.forceActiveFocus()
                         itemList.panel.interacted()
                         rowDrag.dragging = false
                         rowDrag.pressLocalX = mouse.x
@@ -515,6 +534,7 @@ ListView {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            onPressed: itemList.forceActiveFocus()
                             onClicked: {
                                 itemList.panel.itemSelection.selectOnly(row.itemId)
                             }

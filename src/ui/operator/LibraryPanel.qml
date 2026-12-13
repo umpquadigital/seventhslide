@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 import "../js/LibraryTabs.js" as LibraryTabs
+import "../js/ListKeys.js" as ListKeys
 
 // The Library panel: a tab strip, a toolbar with a search field, and the tab
 // showing. The toolbar and search work through the LibraryTab interface, so
@@ -20,18 +21,13 @@ Item {
     signal requestSaveAsFreeform(int songId, string name)
     signal requestSaveBibleAsFreeform(int verseStart, int verseEnd, string name)
 
+    // The keys when no list has them. The tab with the keys answers the list
+    // keys itself (LibraryTab); the add key goes on to the window (Main.qml),
+    // from the search field too.
     focus: true
-    // Insert adds, or Ctrl+Return (Command+Return) where there is no Insert
-    // key, as on a Mac's.
-    Keys.onPressed: function (event) {
-        const add = event.key === Qt.Key_Insert
-                    || ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                        && (event.modifiers & Qt.ControlModifier))
-        if (add && root.canAdd) {
-            root.toolAdd()
-            event.accepted = true
-        }
-    }
+    /// The keys are the panel's, its tab's or its search field's.
+    readonly property bool hasKeys: root.activeFocus || root.activeTab.activeFocus
+                                    || libSearchInput.activeFocus
 
     /// The tab showing, as an index into ``tabs``, which has them in their
     /// default order; Settings arranges the strip (``shownTabIds``).
@@ -103,6 +99,8 @@ Item {
     /// A tab-strip click: leave the tab showing and enter ``idx``, with
     /// nothing selected anywhere.
     function selectTab(idx) {
+        // The keys go with the tab, so a hidden one keeps none.
+        const hadKeys = root.activeTab.activeFocus
         root.clearFieldFocus()
         root.activeTab.leave()
         root.tabIndex = idx
@@ -111,6 +109,8 @@ Item {
         root.clearSelection()
         root.activeTab.enter()
         root.syncSearchField()
+        if (hadKeys)
+            root.activeTab.forceActiveFocus()
     }
 
     /// Blur the library search field and drop any text selection.
@@ -152,6 +152,9 @@ Item {
         target: root.activeTab
         function onSearchChanged() {
             root.syncSearchField()
+        }
+        function onDeleteAsked() {
+            root.toolDelete()
         }
     }
 
@@ -373,6 +376,7 @@ Item {
 
                     TextInput {
                         id: libSearchInput
+                        objectName: "librarySearch"
                         anchors.left: searchGlyph.right
                         // The clear button shows only with text in the field.
                         anchors.right: searchClear.visible ? searchClear.left : parent.right
@@ -394,13 +398,13 @@ Item {
                             if (root.activeTab.searchKeyPressed(event.key))
                                 event.accepted = true
                         }
+                        // Ctrl+Return goes on to add, as in a list. (A key's
+                        // own handler is accepted unless it says otherwise.)
                         Keys.onReturnPressed: function (event) {
-                            if (root.activeTab.searchSubmitted())
-                                event.accepted = true
+                            event.accepted = !ListKeys.isAdd(event) && root.activeTab.searchSubmitted()
                         }
                         Keys.onEnterPressed: function (event) {
-                            if (root.activeTab.searchSubmitted())
-                                event.accepted = true
+                            event.accepted = !ListKeys.isAdd(event) && root.activeTab.searchSubmitted()
                         }
                         Keys.onEscapePressed: function (event) {
                             if (root.activeTab.searchEscaped())

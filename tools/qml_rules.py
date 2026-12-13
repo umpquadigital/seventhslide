@@ -3,9 +3,10 @@
 
 Rules about content live in C++, and the views call them (docs/CODING.md,
 "Content rules in C++"). Once a rule has moved, a second copy in a view
-drifts from the C++ one without any test noticing. Each entry of RULES names
-a rule, the C++ that owns it, the folders it is checked in, and a pattern that
-only a copy of it would write. This fails on every match in the QML and
+drifts from the C++ one without any test noticing; so does a rule one shared
+JavaScript file owns (js/ListKeys.js). Each entry of RULES names a rule, the
+code that owns it, the folders it is checked in, and a pattern that only a
+copy of it would write. This fails on every match in the QML and
 JavaScript of those folders, unless ALLOWED names the file for that rule, and
 on an ALLOWED entry that matches nothing. Comments are not read; strings and
 regular expressions are.
@@ -111,6 +112,11 @@ RULES = [
          VIEWS,
          # A provider's scheme written out.
          re.compile(r"\bimage:/")),
+    Rule("a list key's test",
+         "js/ListKeys.js (isActivate, isAdd, isDelete, isEdit, isUp)",
+         ("src/ui/operator",),
+         # A list's Return, Insert, Delete, F2 or Backspace read from a key event.
+         re.compile(r"\bQt\.Key_(?:Return|Enter|Insert|Delete|F2|Backspace)\b")),
 ]
 
 # (rule name, file): why it may write the pattern.

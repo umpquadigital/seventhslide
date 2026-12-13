@@ -9,6 +9,7 @@
 #include "fake_pointer_confinement.hpp"
 #include "fake_tool.hpp"
 #include "fake_web_renderer.hpp"
+#include "live_controller.hpp"
 #include "live_library_controller.hpp"
 #include "live_sources.hpp"
 #include "web_sources.hpp"
@@ -42,11 +43,14 @@
 #include <seventhslide/exchange/bundle_io.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/stack.hpp>
+#include <seventhslide/session/session.hpp>
 
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 using seventhslide::test::centre_of;
@@ -90,25 +94,59 @@ QObject* active_tab(QObject* panel)
     return tab;
 }
 
+/// The AppDialog open under ``root``, or none.
+QObject* open_card(QObject* root)
+{
+    for (QObject* o : root->findChildren<QObject*>()) {
+        if (QByteArray(o->metaObject()->className()).startsWith("AppDialog_QMLTYPE_")
+            && o->property("open").toBool()) {
+            return o;
+        }
+    }
+    return nullptr;
+}
+
 /// Ask the toolbar to delete, and accept the confirm it shows.
 void delete_confirmed(QObject* panel)
 {
     call(panel, "toolDelete");
-    QObject* confirm = nullptr;
-    const auto found_open = [&] {
-        for (QObject* o : panel->findChildren<QObject*>()) {
-            if (QByteArray(o->metaObject()->className()).startsWith("AppDialog_QMLTYPE_")
-                && o->property("open").toBool()) {
-                confirm = o;
-            }
-        }
-        return confirm != nullptr;
-    };
-    REQUIRE(wait_until(found_open, 5000));
+    REQUIRE(wait_until([&] { return open_card(panel) != nullptr; }, 5000));
+    QObject* confirm = open_card(panel);
     REQUIRE(confirm != nullptr);
     call(confirm, "submit");
     REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
     CHECK_FALSE(confirm->property("open").toBool());
+}
+
+/// The main stack's ``side``, when it holds something.
+const seventhslide::session::StackRuntime* main_stack(SessionFacade& facade,
+                                                       seventhslide::session::StackSide side)
+{
+    const std::string stack_id(seventhslide::model::k_default_stack_id);
+    const auto* runtime = facade.library_show().session().runtime({stack_id, side});
+    return runtime != nullptr && runtime->occupied() ? runtime : nullptr;
+}
+
+/// What the main stack shows on ``side``, by its title, or nothing.
+QString shown_on_main(SessionFacade& facade, seventhslide::session::StackSide side)
+{
+    const auto* runtime = main_stack(facade, side);
+    return runtime == nullptr ? QString() : facade.library_show().live()->title_of_stack(*runtime);
+}
+
+/// What the main stack has been sent, cued or live: its Preview when it cues
+/// there.
+const seventhslide::session::StackRuntime* sent_runtime(SessionFacade& facade)
+{
+    const auto* cued = main_stack(facade, seventhslide::session::StackSide::Preview);
+    return cued != nullptr ? cued : main_stack(facade, seventhslide::session::StackSide::Program);
+}
+
+/// The title of what the main stack has been sent, or nothing.
+QString sent_to_main(SessionFacade& facade)
+{
+    const auto* runtime = sent_runtime(facade);
+    return runtime == nullptr ? QString() : facade.library_show().live()->title_of_stack(*runtime);
 }
 
 /// The MediaBrowser whose ``is_kind`` flag (isImage, isAudio, isFreeform...) is set.
@@ -205,6 +243,198 @@ TEST_CASE("Library toolbar on songs", "[ui][library-tools]")
     REQUIRE(convert.size() == 1);
     CHECK(convert.front().at(0).toLongLong() == lib.songs[1]);
     CHECK(convert.front().at(1).toString() == QStringLiteral("Bravo (edit)"));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// Every list of the library answers the same keys once a press gives it them:
+// Return does what a double-click does (live with Shift), Insert or
+// Ctrl+Return adds, Delete asks, F2 edits; a media tab adds Backspace for up.
+TEST_CASE("The library's lists answer the list keys", "[ui][library-tools][keys]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    const auto folder = facade.media_repo()
+                            ->folders(seventhslide::db::MediaKind::Image)
+                            .create("Backgrounds");
+    REQUIRE(folder > 0);
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 0));
+    laid_out(ui.window());
+    auto* songs = facade.library()->property("songs").value<QAbstractItemModel*>();
+    QQuickItem* list = list_view_of(panel, songs);
+    REQUIRE(list != nullptr);
+    auto* w = ui.window();
+    const int songs_before = songs->rowCount();
+
+    // Return sends the song, as a double-click does; Shift+Return straight
+    // live.
+    click(w, centre_of(row_of(list, 1)));
+    QTest::keyClick(w, Qt::Key_Return);
+    REQUIRE(wait_until([&] { return sent_to_main(facade) == QStringLiteral("Bravo"); }, 5000));
+    CHECK(sent_to_main(facade) == QStringLiteral("Bravo"));
+    click(w, centre_of(row_of(list, 2)));
+    QTest::keyClick(w, Qt::Key_Return, Qt::ShiftModifier);
+    REQUIRE(wait_until(
+        [&] {
+            return shown_on_main(facade, seventhslide::session::StackSide::Program)
+                   == QStringLiteral("Charlie");
+        },
+        5000));
+    CHECK(shown_on_main(facade, seventhslide::session::StackSide::Program)
+          == QStringLiteral("Charlie"));
+
+    // Delete asks first, and nothing goes until it is answered.
+    QTest::keyClick(w, Qt::Key_Delete);
+    REQUIRE(wait_until([&] { return open_card(panel) != nullptr; }, 5000));
+    QObject* confirm = open_card(panel);
+    REQUIRE(confirm != nullptr);
+    CHECK(songs->rowCount() == songs_before);
+    REQUIRE(QMetaObject::invokeMethod(confirm, "close"));
+    REQUIRE(wait_until([&] { return !confirm->property("open").toBool(); }, 5000));
+    CHECK(songs->rowCount() == songs_before);
+
+    // F2 edits the song.
+    click(w, centre_of(row_of(list, 0)));
+    QTest::keyClick(w, Qt::Key_F2);
+    REQUIRE(wait_until(
+        [&] {
+            QObject* made = qml_object(panel, "SongEditDialog");
+            return made != nullptr && made->property("open").toBool();
+        },
+        5000));
+    QObject* editor = qml_object(panel, "SongEditDialog");
+    REQUIRE(editor != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(editor, "close"));
+    REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
+
+    // Ctrl+Return in the search field adds, as it does in the list.
+    auto* search = panel->findChild<QQuickItem*>(QStringLiteral("librarySearch"));
+    REQUIRE(search != nullptr);
+    click(w, centre_of(row_of(list, 3)));
+    search->forceActiveFocus();
+    REQUIRE(search->hasActiveFocus());
+    const int items_before = rundown_titles(facade).size();
+    QTest::keyClick(w, Qt::Key_Return, Qt::ControlModifier);
+    REQUIRE(rundown_titles(facade).size() == items_before + 1);
+    CHECK(rundown_titles(facade).back() == QStringLiteral("Delta"));
+    // So does Insert.
+    REQUIRE(search->hasActiveFocus());
+    QTest::keyClick(w, Qt::Key_Insert);
+    REQUIRE(rundown_titles(facade).size() == items_before + 2);
+    CHECK(rundown_titles(facade).back() == QStringLiteral("Delta"));
+
+    // A tab hidden with the keys keeps them but answers none.
+    click(w, centre_of(row_of(list, 0)));
+    auto* songs_tab = qobject_cast<QQuickItem*>(active_tab(panel));
+    REQUIRE(songs_tab != nullptr);
+    const QString sent = sent_to_main(facade);
+    REQUIRE(sent != QStringLiteral("Alpha"));
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    REQUIRE(songs_tab->hasActiveFocus());
+    QTest::keyClick(w, Qt::Key_Return);
+    QCoreApplication::processEvents();
+    CHECK(sent_to_main(facade) == sent);
+
+    // A tab left from the strip keeps no keys: the next one has them.
+    REQUIRE(panel->setProperty("tabIndex", 0));
+    click(w, centre_of(row_of(list, 0)));
+    REQUIRE(QMetaObject::invokeMethod(panel, "selectTab", Q_ARG(QVariant, 4)));
+    QObject* browser = browser_of(panel, "isImage");
+    REQUIRE(browser != nullptr);
+    REQUIRE(wait_until([&] { return qobject_cast<QQuickItem*>(browser)->hasActiveFocus(); }, 5000));
+    CHECK(qobject_cast<QQuickItem*>(browser)->hasActiveFocus());
+
+    // In a media tab Return goes into a folder and Backspace back up.
+    QQuickItem* files =
+        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
+    REQUIRE(files != nullptr);
+    click(w, centre_of(row_of(files, 0)));
+    REQUIRE(browser->property("selectedFolderId").toLongLong() == folder);
+    QTest::keyClick(w, Qt::Key_Return);
+    REQUIRE(wait_until([&] { return browser->property("currentFolderId").toLongLong() == folder; },
+                       5000));
+    CHECK(browser->property("currentFolderId").toLongLong() == folder);
+    QTest::keyClick(w, Qt::Key_Backspace);
+    REQUIRE(wait_until([&] { return browser->property("currentFolderId").toLongLong() < 0; },
+                       5000));
+    CHECK(browser->property("currentFolderId").toLongLong() < 0);
+
+    // A file: Return sends it, Insert adds it.
+    laid_out(w);
+    click(w, centre_of(row_of(files, 1)));
+    REQUIRE(browser->property("selectedFilename").toString() == QStringLiteral("a.png"));
+    QTest::keyClick(w, Qt::Key_Return);
+    const auto image_sent = [&] {
+        const auto* runtime = sent_runtime(facade);
+        return runtime != nullptr && runtime->content_kind() == seventhslide::model::ContentKind::Image;
+    };
+    REQUIRE(wait_until(image_sent, 5000));
+    CHECK(image_sent());
+    QTest::keyClick(w, Qt::Key_Insert);
+    REQUIRE(rundown_titles(facade).size() == items_before + 3);
+    CHECK(rundown_titles(facade).back().contains(QStringLiteral("a.png")));
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// The rundown answers Return and F2 once pressed in; Delete is not one of its
+// keys, as an entry taken out cannot be put back.
+TEST_CASE("The rundown answers Return and F2, not Delete", "[ui][library-tools][keys]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    OperatorUi ui(facade);
+    QObject* column = ui.find_component("ServicePanel");
+    REQUIRE(column != nullptr);
+    laid_out(ui.window());
+    QQuickItem* list = list_view_of(column, facade.library_show().rundown()->items());
+    REQUIRE(list != nullptr);
+    auto* w = ui.window();
+    const int before = rundown_titles(facade).size();
+
+    click(w, centre_of(row_of(list, 2)));
+    QTest::keyClick(w, Qt::Key_Return);
+    REQUIRE(wait_until([&] { return sent_to_main(facade) == QStringLiteral("Charlie"); }, 5000));
+    CHECK(sent_to_main(facade) == QStringLiteral("Charlie"));
+
+    QTest::keyClick(w, Qt::Key_Delete);
+    CHECK(rundown_titles(facade).size() == before);
+    CHECK(open_card(column) == nullptr);
+
+    // Insert there adds what the library has selected.
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 0));
+    laid_out(w);
+    QQuickItem* songs = list_view_of(panel, facade.library()->property("songs").value<QObject*>());
+    REQUIRE(songs != nullptr);
+    click(w, centre_of(row_of(songs, 3)));
+    click(w, centre_of(row_of(list, 2)));
+    QTest::keyClick(w, Qt::Key_Insert);
+    REQUIRE(rundown_titles(facade).size() == before + 1);
+    CHECK(rundown_titles(facade).back() == QStringLiteral("Delta"));
+
+    QTest::keyClick(w, Qt::Key_F2);
+    REQUIRE(wait_until(
+        [&] {
+            QObject* made = qml_object(column, "SongEditDialog");
+            return made != nullptr && made->property("open").toBool();
+        },
+        5000));
+    QObject* editor = qml_object(column, "SongEditDialog");
+    REQUIRE(editor != nullptr);
+    CHECK(editor->property("open").toBool());
+    REQUIRE(QMetaObject::invokeMethod(editor, "close"));
+    REQUIRE(wait_until([&] { return !editor->property("visible").toBool(); }, 5000));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

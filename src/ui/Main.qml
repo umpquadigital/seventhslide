@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
+import "js/ListKeys.js" as ListKeys
 
 Window {
     id: root
@@ -30,6 +31,15 @@ Window {
     function blurFields() {
         libraryPanel.clearFieldFocus()
         controller.clearFieldFocus()
+    }
+
+    /// The Controller was worked (a press, or a step through its slides) or
+    /// the window's own space pressed: a library tab or the rundown gives up
+    /// the list keys, so Return there sends nothing again; the library panel
+    /// holds the keys, as when nothing was picked.
+    function dropListKeys() {
+        if (libraryPanel.activeTab.activeFocus || servicePanel.hasListKeys)
+            libraryPanel.forceActiveFocus()
     }
 
     /// Where the panels sit, kept on this computer.
@@ -178,6 +188,16 @@ Window {
                 }
             }
             root.blurFields()
+            root.dropListKeys()
+        }
+        // The add key (ListKeys.isAdd) adds the library's selection to the
+        // service from the library, its search field or the rundown.
+        Keys.onPressed: function (event) {
+            if (ListKeys.isAdd(event) && (libraryPanel.hasKeys || servicePanel.hasListKeys)
+                    && libraryPanel.visible && libraryPanel.canAdd) {
+                libraryPanel.toolAdd()
+                event.accepted = true
+            }
         }
 
         ColumnLayout {
@@ -202,7 +222,10 @@ Window {
                     height: controller.place ? controller.place.height : 0
                     session: root.session
                     show: root.show
-                    onInteracted: root.blurFields()
+                    onInteracted: {
+                        root.blurFields()
+                        root.dropListKeys()
+                    }
                 }
 
                 DockPanel {

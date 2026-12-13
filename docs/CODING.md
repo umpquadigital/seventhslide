@@ -1069,6 +1069,25 @@ what several share.
   give it their `view`. `ReorderMouseArea` is the press on a row of a list of
   equal rows.
 - `MultiSelect.autoScrollView` handles edge scrolling.
+- A list the operator picks rows in takes the keys when a row or its empty
+  space is pressed, answers them only while it shows, and gives them up to
+  the library panel when the Controller is worked (pressed, or stepped
+  through its slides). Its keys are
+  `js/ListKeys.js`'s, one map for each kind of list:
+  - A library tab (`LibraryTab.listKeys`): Return (Shift: live) is a
+    double-click on the current row (`activateSelected`); Delete or
+    Ctrl+Backspace (Command+Backspace) asks to delete, as the Delete button
+    does; F2 edits or renames. A media tab also goes up a folder with
+    Backspace, Alt+Up or Ctrl+Up.
+  - The rundown: Return is a double-click on the current entry and F2 edits
+    it. Delete is not a key there, since an entry taken out cannot be put
+    back.
+  - Insert, or Ctrl+Return where there is no Insert key, adds the library's
+    selection to the service from a library tab, the library's search field
+    or the rundown (`Main.qml`).
+
+  `tools/qml_rules.py` fails on another test of those keys in an operator
+  panel.
 - A press becomes a drag once the pointer has moved `Style.dragStart`; a
   library row needs twice that (`LibraryTab.dragThreshold`). No view writes a distance of its own
   (`tools/drag_threshold.py`, which CI runs).

@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import SeventhSlide
+import "../js/ListKeys.js" as ListKeys
 import "../js/MultiSelect.js" as MultiSelect
 import "../js/Reorder.js" as Reorder
 
@@ -592,45 +593,27 @@ LibraryTab {
         root.clearSelection()
     }
 
-    /// Up a folder: Backspace, Alt+Up (Windows Explorer's), or Ctrl+Up
-    /// (Command+Up, the Finder's).
-    function isUpKey(event) {
-        return event.key === Qt.Key_Backspace
-               || (event.key === Qt.Key_Up && (event.modifiers & (Qt.AltModifier | Qt.ControlModifier)))
-    }
-
-    /// Add to the service: Insert, or Ctrl+Return (Command+Return) where
-    /// there is no Insert key, as on a Mac's.
-    function isAddKey(event) {
-        return event.key === Qt.Key_Insert
-               || ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                   && (event.modifiers & Qt.ControlModifier))
-    }
-
-    /// The list and icon views' keys: isUpKey goes up, isAddKey adds to the
-    /// service, Return opens or plays the selection.
-    function handleBrowserKey(event) {
-        if (root.isUpKey(event)) {
+    /// A media tab's own key, up a folder (ListKeys.isUp), before the
+    /// library's.
+    function listKeyPressed(event) {
+        if (ListKeys.isUp(event)) {
             root.goUp()
-            event.accepted = true
-            return
+            return true
         }
-        if (root.isAddKey(event)) {
-            root.addToService()
-            event.accepted = true
-            return
-        }
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            if (root.selectedParent)
-                root.goUp()
-            else if (root.selectedFolderId >= 0)
-                root.enterFolder(root.selectedFolderId)
-            else if (root.isItemLibrary && root.selectedItemId >= 0)
-                root.activateEntry("file", root.selectedItemId, "")
-            else if (root.selectedFilename.length)
-                root.activateEntry("file", -1, root.selectedFilename)
-            event.accepted = true
-        }
+        return root.listKeys(event)
+    }
+
+    /// Return: what a double-click does (activateEntry) on the parent row, a
+    /// folder or a file (``live``: Shift held).
+    function activateSelected(live) {
+        if (root.selectedParent)
+            root.goUp()
+        else if (root.selectedFolderId >= 0)
+            root.activateEntry("folder", root.selectedFolderId, "", live)
+        else if (root.isItemLibrary && root.selectedItemId >= 0)
+            root.activateEntry("file", root.selectedItemId, "", live)
+        else if (root.selectedFilename.length)
+            root.activateEntry("file", -1, root.selectedFilename, live)
     }
 
     function goUp() {
@@ -1387,13 +1370,6 @@ LibraryTab {
         return root.dropInsertKey === (kind + ":" + entryId + ":" + edge)
     }
 
-    Keys.onPressed: function (event) {
-        if (root.isUpKey(event)) {
-            root.goUp()
-            event.accepted = true
-        }
-    }
-
     Timer {
         id: dragScrollTimer
         interval: 16
@@ -1449,7 +1425,6 @@ LibraryTab {
             clip: true
             model: root.browserModel
             spacing: Style.listGap
-            focus: true
             interactive: !root.dragging && !root.marqueeActive
             boundsBehavior: Flickable.StopAtBounds
             // The browser's keys are its own; the current row is only the
@@ -1460,7 +1435,6 @@ LibraryTab {
             // A model given once the view is made makes its first row current.
             onModelChanged: currentIndex = -1
             ScrollBar.vertical: AppScrollBar {}
-            Keys.onPressed: function (event) { root.handleBrowserKey(event) }
             delegate: MediaBrowserRow {
                 browser: root
             }
@@ -1502,8 +1476,6 @@ LibraryTab {
             // A model given once the view is made makes its first tile current.
             onModelChanged: currentIndex = -1
             ScrollBar.vertical: AppScrollBar {}
-            focus: true
-            Keys.onPressed: function (event) { root.handleBrowserKey(event) }
             /// The width shown: the view's, less what it runs past the edge.
             readonly property real shownW: parent ? parent.width : 0
             // Column count from the full viewport so reserving a gutter
@@ -1524,7 +1496,6 @@ LibraryTab {
                 browser: root
                 cellW: iconGrid.tileW
                 previewH: iconGrid.previewH
-                focusTarget: iconGrid
             }
             // Where the note centres: the tiles' extent, as wide as they run.
             // Over the tiles, as a view's tiles stand at z 1.

@@ -3,13 +3,17 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import SeventhSlide
+import "../js/ListKeys.js" as ListKeys
 
 // One tab of the library panel: Songs, Freeform, Bibles, Videos, Images, Audio,
 // and behind the strip's arrow Browser and Live.
-// LibraryPanel runs its toolbar, search field and Insert key through this
+// LibraryPanel runs its toolbar, search field and add key through this
 // interface and never asks which tab is showing; each tab sets what it offers
-// and overrides the actions it has.
-Item {
+// and overrides the actions it has. A press on a row or in the tab's empty
+// space gives the tab the keys, which it answers as every list of the
+// library does (ListKeys) while it shows; the add key goes on to the window
+// (Main.qml), which adds from the rundown too.
+FocusScope {
     id: tab
 
     required property SessionFacade session
@@ -86,6 +90,9 @@ Item {
 
     /// A press in the tab: the panel ends a search-field edit.
     signal interacted()
+    /// Delete was pressed with something deletable selected: the panel asks
+    /// first, as its Delete button does.
+    signal deleteAsked()
 
     visible: tab.current
 
@@ -115,6 +122,41 @@ Item {
     }
     /// Add what is selected to the open service.
     function addToService() {}
+    /// Return on the selection: what a double-click on its current row does,
+    /// leaving the rest selected; ``live`` with Shift held.
+    function activateSelected(live) {}
+
+    /// A key pressed while the tab has the keys; true when it was used. A tab
+    /// with keys of its own (a media tab's up a folder) answers them first
+    /// and hands the rest to ``listKeys``.
+    function listKeyPressed(event) {
+        return tab.listKeys(event)
+    }
+    /// The library's list keys (ListKeys) but the add key: a key that is one
+    /// of them is used even when there is nothing for it to do.
+    function listKeys(event) {
+        if (ListKeys.isActivate(event)) {
+            tab.activateSelected(!!(event.modifiers & Qt.ShiftModifier))
+            return true
+        }
+        if (ListKeys.isDelete(event)) {
+            if (tab.canDelete)
+                tab.deleteAsked()
+            return true
+        }
+        if (ListKeys.isEdit(event)) {
+            if (tab.canEdit)
+                tab.editSelected()
+            return true
+        }
+        return false
+    }
+    // A hidden tab, or one in a folded panel, keeps the keys it had but
+    // answers none of the list keys.
+    Keys.onPressed: function (event) {
+        if (tab.visible && tab.listKeyPressed(event))
+            event.accepted = true
+    }
     /// A marquee begins in the tab's empty space (ListMarqueeArea): a press
     /// there ends a search edit and any drag out.
     function marqueeStarting() {
@@ -176,7 +218,10 @@ Item {
         enabled: tab.marqueeSelection !== null
         selection: tab.marqueeSelection
         bleed: tab.marqueeBleed
-        onStarting: tab.marqueeStarting()
+        onStarting: {
+            tab.forceActiveFocus()
+            tab.marqueeStarting()
+        }
     }
 
     Connections {

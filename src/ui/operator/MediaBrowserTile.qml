@@ -14,8 +14,6 @@ Item {
     /// The icon grid's cell width and preview height.
     required property real cellW
     required property int previewH
-    /// What takes the keyboard back after a press: the icon view.
-    required property Item focusTarget
     required property string kind
     required property var entryId
     required property string name
@@ -156,7 +154,6 @@ Item {
             filename: tile.filename
             name: tile.name
             index: tile.index
-            focusTarget: tile.focusTarget
         }
     }
 }

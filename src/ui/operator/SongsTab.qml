@@ -164,6 +164,11 @@ LibraryTab {
         return { kind: "songs", songIds: tab.selectedSongIds.slice() }
     }
 
+    function activateSelected(live) {
+        if (tab.songSelection.current !== null)
+            tab.show.live.playSong(tab.songSelection.current, live)
+    }
+
     function dragLabel() {
         if (tab.selectedSongIds.length <= 1)
             return tab.selectedSongTitle

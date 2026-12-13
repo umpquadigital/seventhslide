@@ -274,6 +274,13 @@ LibraryTab {
         return { kind: "bible", ranges: ranges }
     }
 
+    /// The current verse alone, as its double-click plays it.
+    function activateSelected(live) {
+        const verse = tab.verseSelection.current
+        if (tab.session && verse !== null)
+            tab.show.live.playBible(verse, verse, live)
+    }
+
     function dragLabel() {
         const book = tab.session && tab.session.bibles.selectedBibleBook
                      ? String(tab.session.bibles.selectedBibleBook) : ""

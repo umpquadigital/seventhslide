@@ -27,6 +27,8 @@ Rectangle {
     /// Whose stack tabs a dragged row can be dropped on; null for none.
     property ControllerColumn controllerColumn: null
 
+    /// The rundown has the keys (ServiceItemList's Return and F2).
+    readonly property bool hasListKeys: itemList.activeFocus
     /// A press in the panel: the window ends a search being typed elsewhere.
     signal interacted()
     /// A change to the rundown was refused; the window says why.
@@ -151,9 +153,10 @@ Rectangle {
         return String(MultiSelect.modelValue(itemList.model, row, ServiceItemModel.ItemTypeRole) || "")
     }
 
-    /// A marquee begins in the rundown's empty space: it ends a library
-    /// search edit and any row drag.
+    /// A marquee begins in the rundown's empty space: the rundown takes the
+    /// keys, and a library search edit and any row drag end.
     function itemMarqueeStarting() {
+        itemList.forceActiveFocus()
         root.interacted()
         itemList.endRowDrag()
     }
