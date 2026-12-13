@@ -583,14 +583,6 @@ Item {
         }
     }
 
-    // What an empty tab says, where a media tab says it.
-    component TabEmptyNote: Text {
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: 24
-        color: Style.textMuted
-        font.pixelSize: Style.fontUi
-    }
-
     // A library toolbar button. Pressing one ends a search-field edit.
     // Drawn as the Service toolbar's buttons beside it are.
     component LibToolBtn: IconToolButton {

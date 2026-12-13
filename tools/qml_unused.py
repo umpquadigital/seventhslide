@@ -13,7 +13,9 @@ the rest does. This fails on each of these that no other source names:
 - a JS file under src/ui: ``Name.js`` in an import (``import "x/Name.js" as
   Y`` in QML, ``.import`` in JS);
 - a class in src/app marked QML_ELEMENT, QML_SINGLETON or QML_NAMED_ELEMENT:
-  its QML name, as for a QML file, or its C++ name.
+  its QML name, as for a QML file, or its C++ name;
+- an inline ``component Name: ...`` of a QML file: its name, as for a QML
+  file, in the rest of its own file, or ``File.Name`` in another.
 
 The users are the .qml, .js, .cpp, .hpp and .mm files under src and tests,
 comments and forward declarations (``class Name;``) left out; a file does
@@ -107,6 +109,27 @@ def native_types(sources: dict[str, str]) -> list[tuple[str, list[str], list[re.
     return out
 
 
+INLINE = re.compile(r"^\s*component\s+(\w+)\s*:", re.MULTILINE)
+
+
+def inline_components(sources: dict[str, str]) -> list[str]:
+    """Each inline component of a QML file under src/ui that nothing uses."""
+    out = []
+    for path in sorted(p for p in sources if p.startswith(UI) and p.endswith(".qml")):
+        text = sources[path]
+        stem = pathlib.PurePosixPath(path).stem
+        for m in INLINE.finditer(text):
+            name = m.group(1)
+            rest = text[:m.start()] + text[m.end():]
+            if qml_use(name).search(rest):
+                continue
+            outside = re.compile(rf"\b{re.escape(stem)}\.{re.escape(name)}\b")
+            if any(outside.search(t) for p, t in sources.items() if p != path):
+                continue
+            out.append(f"{path}: component {name}: nothing uses it")
+    return out
+
+
 def main() -> int:
     sources = {rel: code(text) for rel, text in source_files(("src", "tests"), SUFFIXES)}
     # Which sources hold each word: only those can name it.
@@ -130,6 +153,7 @@ def main() -> int:
         users = set().union(*(holding.get(n, set()) for n in names)) - own
         if not any(u.search(sources[path]) for path in sorted(users) for u in uses):
             problems.append(f"{label}: no source names it")
+    problems += inline_components(sources)
     return report("qml unused", problems)
 
 
