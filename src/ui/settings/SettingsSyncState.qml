@@ -357,8 +357,9 @@ QtObject {
             break
         case "join":
             state.noticeShown(qsTr("Joining"),
-                              qsTr("The library is coming. It opens here once all of it has arrived; "
-                                   + "its row in the list of libraries shows how it is getting on."))
+                              qsTr("The library is coming. The bar at the bottom of the window shows "
+                                   + "how it is getting on. Once it has arrived, open it from Libraries "
+                                   + "& Profiles."))
             break
         }
     }

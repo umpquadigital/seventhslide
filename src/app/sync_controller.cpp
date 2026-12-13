@@ -420,25 +420,10 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     state_soon_.setInterval(250);
     connect(&state_soon_, &QTimer::timeout, this, [this] {
         // A library joined here may be opened once all of it is here
-        // (``all_here``), and one joined since this computer started opens
-        // then, unless something is live.
+        // (``all_here``). Nothing opens it by itself: the operator does.
         for (auto& entry : held_) {
             if (entry.second->arriving && all_here(*entry.second)) {
                 mark_arriving(*entry.second, false);
-            }
-        }
-        for (auto it = to_open_.begin(); it != to_open_.end();) {
-            auto* held = held_for_id(*it);
-            if (held == nullptr) {
-                it = to_open_.erase(it);
-                continue;
-            }
-            if (!held->arriving && held->sync->report().arrived && !facade_.anything_live()) {
-                const auto id = *it;
-                it = to_open_.erase(it);
-                (void)facade_.libraries()->switchLibrary(q(id));
-            } else {
-                ++it;
             }
         }
         follow_log();
@@ -811,6 +796,11 @@ void SyncController::mark_arriving(Held& held, bool arriving)
     (void)set_mark(arriving_mark(held.root), arriving ? "Joined here: not all of the library has arrived yet.\n" : "");
     // For this run: a mark that will not go is seen again at the next start.
     held.arriving = arriving;
+    // The states say it (``state_of``), and are worked out again: neither
+    // ``state_soon_``, which clears it, nor the open check goes through
+    // ``changed``.
+    states_.reset();
+    open_.reset();
 }
 
 void SyncController::mark_viewing(Held& held)
@@ -965,7 +955,6 @@ void SyncController::let_go(const std::string& id, bool for_good)
     } else {
         node_->let_go(uid);
     }
-    to_open_.erase(id);
 }
 
 void SyncController::discard(const std::string& id)
@@ -1302,6 +1291,8 @@ QVariantMap SyncController::state_of(const Held& held) const
         state = QStringLiteral("uptodate");
         text = tr("Up to date");
     }
+    const auto* registry = facade_.open_library().registry();
+    const auto* entry = registry != nullptr ? registry->find(held.id) : nullptr;
     const bool trouble = state == QStringLiteral("problem") || state == QStringLiteral("removed")
                          || state == QStringLiteral("full") || state == QStringLiteral("missing")
                          || state == QStringLiteral("blocked") || ask_apart;
@@ -1314,6 +1305,8 @@ QVariantMap SyncController::state_of(const Held& held) const
             {QStringLiteral("askApart"), ask_apart},
             {QStringLiteral("askNow"), ask_apart && !live_now_ && !ask_grace_.isActive()},
             {QStringLiteral("active"), active(held)},
+            {QStringLiteral("arriving"), held.arriving},
+            {QStringLiteral("name"), entry != nullptr ? q(entry->name) : QString()},
             {QStringLiteral("missing"), nowhere},
             {QStringLiteral("elsewhere"), elsewhere}};
 }
@@ -1360,9 +1353,6 @@ QVariantMap SyncController::openLibrary() const
         return *open_;
     }
     QVariantMap out;
-    const auto* registry = facade_.open_library().registry();
-    const auto* entry = registry != nullptr && facade_.ready() ? registry->active() : nullptr;
-    out[QStringLiteral("name")] = entry != nullptr ? q(entry->name) : QString();
     const auto* held = open_held();
     // One it cannot hold is synced all the same, with its problem: what
     // to do is to stop syncing it.
@@ -1370,12 +1360,17 @@ QVariantMap SyncController::openLibrary() const
     out[QStringLiteral("synced")] = held != nullptr || unheld;
     if (unheld) {
         out.insert(libraryStates().value(q(open_id())).toMap());
+    } else if (held != nullptr) {
+        out.insert(libraryStates().value(q(held->id)).toMap());
     }
+    // Over the state's: none until the window is ready.
+    const auto* registry = facade_.open_library().registry();
+    const auto* entry = registry != nullptr && facade_.ready() ? registry->active() : nullptr;
+    out[QStringLiteral("name")] = entry != nullptr ? q(entry->name) : QString();
     if (held == nullptr) {
         open_ = out;
         return out;
     }
-    out.insert(libraryStates().value(q(held->id)).toMap());
     const auto read = held->list();
     const auto& list = read.known();
     const auto& me = held->sync->machine();
@@ -1450,7 +1445,7 @@ QString SyncController::import_note(const QStringList& titles, std::int64_t byte
 
 QString SyncController::why_not_open(const std::string& id) const
 {
-    // A library joined here is opened once all of it is here: opened part
+    // A library joined here may be opened once all of it is here: opened part
     // way, what has not come yet (its outputs, a profile, its settings) is
     // missing from the window, and what the window makes of the gap would
     // go to every computer.
@@ -1470,7 +1465,7 @@ QString SyncController::why_not_open(const std::string& id) const
         return tr("Sync is still opening this library. Try again in a moment.");
     }
     return tr("This library is still on its way from the other computers. It can be opened once it "
-              "has arrived: its line here says how it is getting on.");
+              "has arrived: the bar at the bottom of the window shows how it is getting on.");
 }
 
 link::LibrarySync* SyncController::open_sync() const
@@ -1653,7 +1648,6 @@ QString SyncController::joinLibrary(const QString& code)
                 if (auto* joined = held_for_id(id)) {
                     mark_arriving(*joined, true);
                 }
-                to_open_.insert(id);
                 reply["id"] = id;
                 if (!node_->sync_automatically()) {
                     node_->sync_now();

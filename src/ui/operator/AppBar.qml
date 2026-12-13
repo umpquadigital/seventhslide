@@ -8,11 +8,12 @@ import SeventhSlide
 // two, its icon turning while something is under way (opens Settings ›
 // Sync), Live (on, the enabled destinations send; off, only those that
 // ignore it), how many fonts the library is missing (opens Settings › Fonts),
-// a ring while media imports, exports, converts or downloads (opens the list
-// of them); then Layout ▾ (Edit mode, which panels show, Reset layout),
-// Collaboration (while the open library syncs, a dot on its icon for a
-// message not read yet), Update available (while a newer SeventhSlide is out;
-// opens Settings › Updates & Tools) and Settings.
+// a ring while media imports, exports, converts or downloads, or a library
+// joined here is still coming (opens the list of them); then Layout ▾ (Edit
+// mode, which panels show, Reset layout), Collaboration (while the open
+// library syncs, a dot on its icon for a message not read yet), Update
+// available (while a newer SeventhSlide is out; opens Settings › Updates &
+// Tools) and Settings.
 // An output's state is its card's coloured border, not here.
 Rectangle {
     id: bar
@@ -42,14 +43,32 @@ Rectangle {
     readonly property bool downloading: !!bar.session && bar.session.download.downloading
     /// A Freeform file or a service's package being read or brought in.
     readonly property bool bringing: !!bar.session && bar.session.freeformImport.busy
+    /// The libraries joined here that have not all come yet
+    /// (``SyncController.libraryStates``, ``arriving``), by name: each its
+    /// ``title`` (name), ``note`` (its state in words) and ``trouble``.
+    readonly property var joins: {
+        if (!bar.sync)
+            return []
+        const states = bar.sync.libraryStates
+        const out = []
+        for (const id in states) {
+            const state = states[id]
+            if (state.arriving)
+                out.push({ id: id, title: state.name, running: true, note: state.text,
+                           trouble: !!state.trouble })
+        }
+        return out.sort((a, b) => a.title.localeCompare(b.title))
+    }
+    readonly property bool joining: bar.joins.length > 0
     readonly property bool working: bar.importing || bar.exporting || bar.converting
-                                    || bar.downloading || bar.bringing
+                                    || bar.downloading || bar.bringing || bar.joining
     /// How many kinds of work are going on, for the button's words.
     readonly property int workKinds: (bar.importing ? 1 : 0) + (bar.exporting ? 1 : 0)
                                      + (bar.converting ? 1 : 0) + (bar.downloading ? 1 : 0)
-                                     + (bar.bringing ? 1 : 0)
+                                     + (bar.bringing ? 1 : 0) + (bar.joining ? 1 : 0)
     /// 0 to 1 across all of it: each conversion and download counting once,
-    /// and imports, then exports, once between them.
+    /// and imports, then exports, once between them. A library being joined
+    /// counts not at all: how far it is is not known.
     readonly property real workProgress: {
         if (!bar.working)
             return 0
@@ -299,8 +318,8 @@ Rectangle {
         }
     }
 
-    // Imports, exports, conversions and downloads: a ring filling across them
-    // all, the list above it.
+    // Imports, exports, conversions, downloads and libraries being joined: a
+    // ring filling across them all, the list above it.
     BarButton {
         id: jobsButton
         objectName: "jobsButton"
@@ -316,7 +335,8 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             value: bar.workProgress
         }
-        // What is going on, without how far: the list says that.
+        // What is going on, without how far: the list says that, where it is
+        // known.
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: {
@@ -332,6 +352,10 @@ Rectangle {
                 if (bar.converting) {
                     const n = bar.session.convert.jobs.length
                     return n > 1 ? qsTr("Converting %1 files").arg(n) : qsTr("Converting")
+                }
+                if (bar.joining) {
+                    const n = bar.joins.length
+                    return n > 1 ? qsTr("Joining %1 libraries").arg(n) : qsTr("Joining a library")
                 }
                 const n = bar.downloading ? bar.session.download.jobs.length : 0
                 return n > 1 ? qsTr("Downloading %1 links").arg(n) : qsTr("Downloading")
@@ -393,6 +417,25 @@ Rectangle {
             model: bar.downloading ? bar.session.download.jobs : []
             delegate: JobRow {
                 onStopRequested: id => bar.session.download.cancelDownload(id)
+            }
+        }
+        MenuRule {
+            visible: bar.joining && bar.workKinds > 1
+        }
+        MenuHeading {
+            visible: bar.joining
+            text: qsTr("Joining")
+        }
+        // Each with its state, not how far it is; stopped from Libraries &
+        // Profiles (Stop syncing), not here.
+        Repeater {
+            model: bar.joins
+            delegate: JobRow {
+                id: joinRow
+                note: joinRow.modelData.note
+                noteWarning: joinRow.modelData.trouble
+                measured: false
+                stoppable: false
             }
         }
     }
@@ -577,19 +620,29 @@ Rectangle {
         }
     }
 
-    // One piece of work in the list: its name, how far it is (or Waiting), a
-    // bar, and × to stop it (``stopRequested``) where it can be.
+    // One piece of work in the list: its name, a note under it where it has
+    // one, how far it is (or Waiting) and a bar where that is known
+    // (``measured``), and × to stop it (``stopRequested``) where it can be.
     component JobRow: Item {
         id: job
         required property var modelData
         property bool stoppable: true
+        /// A line or more under the name: what is going on, or what is wrong
+        /// (``noteWarning``).
+        property string note: ""
+        property bool noteWarning: false
+        /// How far it is is known: when not, no percentage and no bar.
+        property bool measured: true
         signal stopRequested(var id)
         readonly property bool running: !!job.modelData.running
         readonly property real value: job.modelData.progress || 0
+        // By the note, not the line's visible: in the list while it is closed,
+        // nothing is visible, and the list is placed by the rows' heights.
+        readonly property real noteHeight: job.note.length > 0 ? noteText.height + 2 : 0
 
         width: parent ? parent.width : implicitWidth
         implicitWidth: 332
-        implicitHeight: job.running ? 40 : 30
+        implicitHeight: (job.running && job.measured ? 40 : 30) + job.noteHeight
 
         Text {
             id: title
@@ -608,10 +661,26 @@ Rectangle {
             anchors.right: job.stoppable ? stop.left : parent.right
             anchors.rightMargin: job.stoppable ? 4 : 10
             anchors.baseline: title.baseline
-            text: job.running ? qsTr("%1%").arg(Math.round(job.value * 100)) : qsTr("Waiting")
+            text: !job.measured ? ""
+                  : job.running ? qsTr("%1%").arg(Math.round(job.value * 100)) : qsTr("Waiting")
             color: job.running ? Style.textCaption : Style.textFaint
             font.pixelSize: Style.fontSmall
             font.features: { "tnum": 1 }
+        }
+        Text {
+            id: noteText
+            visible: job.note.length > 0
+            anchors.left: title.left
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.top: title.bottom
+            anchors.topMargin: 2
+            text: job.note
+            color: job.noteWarning ? Style.textWarning : Style.textCaption
+            font.pixelSize: Style.fontSmall
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
+            elide: Text.ElideRight
         }
         // A light ×, as a menu's own glyphs are, lit under the pointer.
         Rectangle {
@@ -641,12 +710,12 @@ Rectangle {
             }
         }
         Rectangle {
-            visible: job.running
+            visible: job.running && job.measured
             anchors.left: parent.left
             anchors.leftMargin: 10
             anchors.right: parent.right
             anchors.rightMargin: 10
-            y: 29
+            y: 29 + job.noteHeight
             height: 3
             radius: 1.5
             color: Style.controlEdge

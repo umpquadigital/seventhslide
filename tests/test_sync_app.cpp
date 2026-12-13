@@ -238,13 +238,19 @@ void join(AppComputer& church, AppComputer& joiner, const QString& role)
     const auto code = invite.value(QStringLiteral("code")).toString();
     CHECK_THAT(joiner.sync->readInvite(code).value(QStringLiteral("text")).toString().toStdString(),
                ContainsSubstring(role == QStringLiteral("viewer") ? "as a viewer" : "as an editor"));
-    const auto before = joiner.facade.libraries()->activeLibraryId();
     REQUIRE(joiner.sync->joinLibrary(code).isEmpty());
     const auto joined = joiner.await(QStringLiteral("join"));
     INFO("join: " << joined.value(QStringLiteral("error")).toString().toStdString());
     REQUIRE(joined.value(QStringLiteral("ok")).toBool());
-    // It opens once it is all here.
-    REQUIRE(wait_until([&] { return joiner.facade.libraries()->activeLibraryId() != before; }, 30000));
+    // Opened as soon as it may be: once it is all here.
+    const auto id = joined.value(QStringLiteral("id")).toString();
+    REQUIRE(wait_until([&] { return joiner.facade.libraries()->switchLibrary(id).isEmpty(); }, 30000));
+}
+
+/// Whether library ``id`` is joined on ``c`` and not all here yet.
+bool arriving(const AppComputer& c, const QString& id)
+{
+    return c.sync->libraryStates().value(id).toMap().value(QStringLiteral("arriving")).toBool();
 }
 
 }  // namespace
@@ -285,7 +291,7 @@ TEST_CASE("A library put online here is joined on another computer, and edits re
     CHECK(laptop_connected);
 }
 
-TEST_CASE("A library joined here opens only once all of it is here, and adds nothing of its own",
+TEST_CASE("A library joined here can be opened only once all of it is here, and adds nothing of its own",
           "[syncapp]")
 {
     AppComputer church(QStringLiteral("Church PC"));
@@ -318,6 +324,7 @@ TEST_CASE("A library joined here opens only once all of it is here, and adds not
         }
     });
     const auto release = qScopeGuard([&] { let_go = true; });
+    const auto own = laptop.facade.libraries()->activeLibraryId();
     REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
     const auto joined = laptop.await(QStringLiteral("join"));
     REQUIRE(joined.value(QStringLiteral("ok")).toBool());
@@ -329,11 +336,15 @@ TEST_CASE("A library joined here opens only once all of it is here, and adds not
     // Well past the hold: still not opened, with its file still to come.
     run_events_for(1500);
     CHECK_FALSE(laptop.facade.libraries()->switchLibrary(id).isEmpty());
+    CHECK(arriving(laptop, id));
     let_go = true;
 
-    // The operator opens it at the first chance: by then all of it is here,
-    // the church's output among it.
-    REQUIRE(wait_until([&] { return laptop.facade.libraries()->switchLibrary(id).isEmpty(); }, 60000));
+    // All of it here, it is not opened by itself: the laptop's own library
+    // stays open.
+    REQUIRE(wait_until([&] { return !arriving(laptop, id); }, 60000));
+    CHECK(laptop.facade.libraries()->activeLibraryId() == own);
+    // The operator opens it: the church's output is among what came.
+    REQUIRE(laptop.facade.libraries()->switchLibrary(id).isEmpty());
     REQUIRE(laptop.facade.library_show().session().outputs().size() == 1);
     CHECK(laptop.facade.library_show().session().outputs().front().id == main_id);
     const auto media_path = church.text("SELECT path FROM sync_media");
@@ -3246,11 +3257,92 @@ TEST_CASE("A join goes on until the computer the invite came from is reached, th
 
     // The laptop restarts, then the church PC comes back where it was.
     laptop.start();
+    REQUIRE(arriving(laptop, id));
     church.start(port);
     REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("uptodate"); }, 60000));
+    REQUIRE(wait_until([&] { return !arriving(laptop, id); }));
     REQUIRE(laptop.facade.libraries()->switchLibrary(id).isEmpty());
     settle(church, laptop);
     seventhslide::test::check_same_records(laptop.db(), church.db());
+}
+
+TEST_CASE("A library being joined shows in the bar's list of work, its row in Settings says it is on its way, "
+          "and nothing opens it once it has come",
+          "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    const auto name = church.facade.libraries()->activeLibraryName();
+    REQUIRE(church.sync->admin()->invite(QStringLiteral("editor"), 7, k_password).isEmpty());
+    const auto code = church.await(QStringLiteral("invite")).value(QStringLiteral("code")).toString();
+    const auto port = church.sync->port();
+    church.sync.reset();  // the church PC is switched off: the join waits for it
+
+    seventhslide::test::OperatorUi ui(laptop.facade, QStringLiteral("songs"), laptop.sync.get());
+    REQUIRE(ui.window() != nullptr);
+    QObject* bar = ui.find_component("AppBar");
+    REQUIRE(bar != nullptr);
+    auto* button = ui.window()->findChild<QQuickItem*>(QStringLiteral("jobsButton"));
+    REQUIRE(button != nullptr);
+    const auto words = [&] {
+        QStringList out;
+        for (const auto* item : button->findChildren<QQuickItem*>()) {
+            if (item->inherits("QQuickText")) {
+                out << item->property("text").toString();
+            }
+        }
+        return out;
+    };
+    const auto own = laptop.facade.libraries()->activeLibraryId();
+    CHECK_FALSE(button->isVisible());
+
+    REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
+    const auto joined = laptop.await(QStringLiteral("join"));
+    REQUIRE(joined.value(QStringLiteral("ok")).toBool());
+    const auto id = joined.value(QStringLiteral("id")).toString();
+
+    // In the bar: the ring, what it is, and in its list the library by name,
+    // with how it is getting on.
+    REQUIRE(wait_until([&] { return button->isVisible(); }));
+    CHECK(words().contains(QStringLiteral("Joining a library")));
+    const auto join_row = [&] {
+        const auto joins = bar->property("joins").toList();
+        return joins.size() == 1 ? joins.front().toMap() : QVariantMap();
+    };
+    REQUIRE(wait_until([&] {
+        return join_row().value(QStringLiteral("note")).toString()
+               == QStringLiteral("Trying to reach the computer the invite came from");
+    }));
+    CHECK(join_row().value(QStringLiteral("title")).toString() == name);
+    CHECK_FALSE(join_row().value(QStringLiteral("trouble")).toBool());
+
+    // Its row in Libraries & Profiles says only that it is on its way.
+    QObject* dialog = ui.find_component("AppSettingsDialog");
+    REQUIRE(dialog != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openPage", Q_ARG(QVariant, QStringLiteral("library"))));
+    auto* panel = qobject_cast<QQuickItem*>(ui.built_component("SettingsLibraryPanel"));
+    REQUIRE(panel != nullptr);
+    const auto subtitle = [&] {
+        for (auto* row : seventhslide::test::visible_qml_items_of(panel, "PickRow")) {
+            if (row->property("rowId").toString() == id) {
+                return row->property("subtitle").toString();
+            }
+        }
+        return QString();
+    };
+    REQUIRE(wait_until([&] { return subtitle() == QStringLiteral("On its way"); }));
+
+    // The church PC comes back: all of it comes, its row in the bar goes, and
+    // the laptop's own library stays open.
+    church.start(port);
+    REQUIRE(wait_until([&] { return !button->isVisible(); }, 60000));
+    CHECK_FALSE(arriving(laptop, id));
+    CHECK_FALSE(subtitle().isEmpty());
+    CHECK(subtitle() != QStringLiteral("On its way"));
+    CHECK(laptop.facade.libraries()->activeLibraryId() == own);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
 }
 
 TEST_CASE("Stopping says when it could not be done, and when no other computer heard", "[syncapp]")

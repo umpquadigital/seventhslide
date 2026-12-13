@@ -132,7 +132,10 @@ class SyncController : public QObject {
     /// "apart" while it is to be asked),
     /// ``text`` (for the operator),
     /// ``viewOnly``, ``active`` (something under way now: a sync, a file going
-    /// either way), ``missing`` (how many files no computer has),
+    /// either way), ``arriving`` (joined here, and not all of it here yet:
+    /// it cannot be opened, and the bar shows it coming), ``name`` (the
+    /// library's, as the list of libraries has it), ``missing`` (how many
+    /// files no computer has),
     /// ``elsewhere`` (how many are on their way to another computer),
     /// ``tooLarge`` (what is too large to sync, in words, whatever the state;
     /// the state is "problem" for it once nothing passing outranks it) and
@@ -277,9 +280,9 @@ public:
     Q_INVOKABLE QString putOnline(const QString& passphrase);
     /// Join the library ``code`` invites to, as a new library on this
     /// computer; gives its registry ``id``. The computers the invite names
-    /// are tried until one is reached (``link::Reach``). It opens once it is
-    /// all here, unless something is live, and cannot be opened before it
-    /// has arrived.
+    /// are tried until one is reached (``link::Reach``). It cannot be opened
+    /// before all of it is here (``arriving``), and is not opened by itself
+    /// after: the operator opens it.
     Q_INVOKABLE QString joinLibrary(const QString& code);
     /// Stop syncing library ``id`` here: this computer leaves its member list
     /// (waiting a while for a computer connected now to take that), and the
@@ -415,8 +418,6 @@ private:
     std::map<std::string, std::unique_ptr<Held>> held_;
     /// By registry id.
     std::map<std::string, Unheld> unheld_;
-    /// Joins started here, to open once they are all here.
-    std::set<std::string> to_open_;
     /// Something was live at the last look: nothing opens by itself
     /// (``askNow``), nor until ``ask_grace_`` runs out after.
     bool live_now_ = false;
