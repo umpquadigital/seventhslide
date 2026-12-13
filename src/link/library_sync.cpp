@@ -1091,10 +1091,14 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
 void LibrarySync::record_machine(model::SignageMachine machine)
 {
     QMetaObject::invokeMethod(context_, [this, work = work_.get(), machine = std::move(machine)] {
-        if (!work->db) {
-            return;
-        }
         try {
+            // Not before the library has arrived: a row then would stop the
+            // join, or pass for the library having come. Let go of, not kept:
+            // an editor that heard it records it, and this computer does at
+            // the next new thing the machine says.
+            if (!work->arrived()) {
+                return;
+            }
             if (db::SignageRepository(*work->db).record_machine(machine)) {
                 QMetaObject::invokeMethod(this, [this] { schedule_sync(); }, Qt::QueuedConnection);
             }
@@ -1213,7 +1217,12 @@ void LibrarySync::write_send(NewSend what, std::function<void(std::string)> done
                 problem = "The library is not open on this computer.";
             } else {
                 try {
-                    add_send(*work->db, work->me, uid_, what);
+                    // Not before the library has arrived (``record_machine``).
+                    if (!work->arrived()) {
+                        problem = "This library has not all arrived on this computer yet.";
+                    } else {
+                        add_send(*work->db, work->me, uid_, what);
+                    }
                 } catch (const std::exception& ex) {
                     qCWarning(lc_library_sync).noquote() << "A Send could not be kept:" << ex.what();
                     problem = util::message_for_people(ex);

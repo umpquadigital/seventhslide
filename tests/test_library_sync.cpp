@@ -11,6 +11,7 @@
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/library_sync.hpp>
 #include <seventhslide/library/machine_store.hpp>
+#include <seventhslide/model/signage_machine.hpp>
 #include <seventhslide/link/sync_node.hpp>
 #include <seventhslide/link/sync_turns.hpp>
 #include <seventhslide/sync/envelope.hpp>
@@ -33,6 +34,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <functional>
+#include <initializer_list>
 #include <iostream>
 #include <map>
 #include <vector>
@@ -89,6 +91,58 @@ struct Online {
     }
     std::vector<std::int64_t> sent() { return sync->store().sequences(Numbered::Changes, "church"); }
 };
+
+/// Once ``sync``'s thread has done what was asked of it before this.
+void wait_for_library_thread(LibrarySync& sync)
+{
+    auto done = std::make_shared<std::atomic<bool>>(false);
+    sync.read_auto_send([done](const std::set<std::string>&) { done->store(true); });
+    REQUIRE(wait_until([&] { return done->load(); }));
+}
+
+/// What ``sql`` counts in the library at ``root``, read through a connection
+/// of its own.
+int count_in(const std::filesystem::path& root, const std::string& sql)
+{
+    auto db = Database::open_file(seventhslide::library::database_file(root));
+    return db.query_int(sql, -1);
+}
+
+/// What a signage machine the church's library does not have said it has.
+seventhslide::model::SignageMachine foyer_screen()
+{
+    seventhslide::model::SignageMachine m;
+    m.machine_id = "foyer";
+    m.name = "Foyer screen";
+    m.reported_at = "2026-12-01T09:00:00Z";
+    return m;
+}
+
+/// Why ``sync`` would not send the foyer screen a Stop; empty when it did.
+std::string send_stop(LibrarySync& sync)
+{
+    const auto problem = std::make_shared<std::optional<std::string>>();
+    sync.write_send({"foyer", {}, nullptr, {}, 0}, [problem](std::string why) { *problem = std::move(why); });
+    REQUIRE(wait_until([&] { return problem->has_value(); }));
+    return **problem;
+}
+
+/// All of ``church``'s files of ``kinds``, and its admin keys, put in ``to``,
+/// which has none of them yet: what the link brings a computer joining.
+/// ``copy_files`` takes one kind, and only the files ``to`` lacks.
+void bring_files(Computer& church, seventhslide::sync::SyncStore& to, std::initializer_list<Numbered> kinds)
+{
+    for (const auto kind : kinds) {
+        for (const auto& machine : church.store.machines(kind)) {
+            for (const auto n : church.store.sequences(kind, machine)) {
+                to.write(kind, machine, n, church.store.read(kind, machine, n));
+            }
+        }
+    }
+    for (const auto& fp : church.store.admin_keys()) {
+        to.write_admin_key(fp, church.store.read_admin_key(fp));
+    }
+}
 
 }  // namespace
 
@@ -279,16 +333,7 @@ TEST_CASE("Joining waits while the library's files go on coming, and not once th
     auto sync = std::make_unique<LibrarySync>(dir.path / "laptop", church.uid, laptop, [] { return true; }, options);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
-    for (const auto kind : {Numbered::Members, Numbered::Changes}) {
-        for (const auto& machine : church.store.machines(kind)) {
-            for (const auto n : church.store.sequences(kind, machine)) {
-                sync->store().write(kind, machine, n, church.store.read(kind, machine, n));
-            }
-        }
-    }
-    for (const auto& fp : church.store.admin_keys()) {
-        sync->store().write_admin_key(fp, church.store.read_admin_key(fp));
-    }
+    bring_files(church, sync->store(), {Numbered::Members, Numbered::Changes});
     sync->schedule_sync();
     QElapsedTimer timer;
     timer.start();
@@ -314,6 +359,91 @@ TEST_CASE("Joining waits while the library's files go on coming, and not once th
         CHECK(timer.elapsed() < 3000);
     }
     CHECK(sync->report().files_applied == static_cast<int>(church.store.sequences(Numbered::Changes, "church").size()));
+}
+
+TEST_CASE("Nothing but sync writes a library before it has arrived: a signage machine heard while it comes "
+          "does not stop the join",
+          "[librarysync][signage]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    seventhslide::test::TempDir dir;
+    const auto root = dir.path / "laptop";
+    Identity laptop{"laptop", "Laptop", SigningKey::generate()};
+    // The link has files on their way until this test says, and the wait for
+    // them never runs out: the join waits.
+    const auto busy = std::make_shared<std::atomic<bool>>(true);
+    auto options = quick();
+    const auto start = std::chrono::steady_clock::now();
+    options.clock = [start] { return start; };
+    auto sync = std::make_unique<LibrarySync>(root, church.uid, laptop, [busy] { return busy->load(); }, options);
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
+    bring_files(church, sync->store(), {Numbered::Members, Numbered::Changes});
+    sync->schedule_sync();
+    // An editor on the list already, as a status heard now finds it.
+    const auto list = sync->members();
+    REQUIRE(list.has_value());
+    REQUIRE(list->find("laptop") != nullptr);
+    CHECK(list->find("laptop")->role == Role::Editor);
+
+    SECTION("what a signage machine has")
+    {
+        sync->record_machine(foyer_screen());
+        wait_for_library_thread(*sync);
+    }
+    SECTION("a Send")
+    {
+        CHECK_THAT(send_stop(*sync), ContainsSubstring("not all arrived"));
+    }
+    CHECK_FALSE(sync->report().joined);
+    CHECK(count_in(root, "SELECT COUNT(*) FROM signage_machines") == 0);
+    CHECK(count_in(root, "SELECT COUNT(*) FROM signage_sends") == 0);
+
+    // The files have come: it joins, and the library has arrived.
+    busy->store(false);
+    sync->schedule_sync();
+    REQUIRE(wait_until([&] {
+        const auto report = sync->report();
+        return report.joined || !report.problem.empty();
+    }));
+    CHECK(sync->report().problem.empty());
+    REQUIRE(sync->report().joined);
+    CHECK(sync->report().arrived);
+    // From now on what a machine has is written.
+    const auto foyer = "SELECT COUNT(*) FROM signage_machines WHERE machine_id = 'foyer'";
+    REQUIRE(count_in(root, foyer) == 0);
+    sync->record_machine(foyer_screen());
+    wait_for_library_thread(*sync);
+    CHECK(count_in(root, foyer) == 1);
+}
+
+TEST_CASE("A library joined with nothing yet to take in has not arrived, and is written by nothing but sync",
+          "[librarysync][signage]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    seventhslide::test::TempDir dir;
+    const auto root = dir.path / "laptop";
+    Identity laptop{"laptop", "Laptop", SigningKey::generate()};
+    auto sync = std::make_unique<LibrarySync>(root, church.uid, laptop, nullptr, quick());
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
+    // The member list alone: joined, with no snapshot or change file to take.
+    bring_files(church, sync->store(), {Numbered::Members});
+    sync->schedule_sync();
+    REQUIRE(wait_until([&] {
+        const auto report = sync->report();
+        return report.joined || !report.problem.empty();
+    }));
+    REQUIRE(sync->report().joined);
+    REQUIRE_FALSE(sync->report().arrived);
+
+    sync->record_machine(foyer_screen());
+    wait_for_library_thread(*sync);
+    CHECK(count_in(root, "SELECT COUNT(*) FROM signage_machines") == 0);
+    CHECK_THAT(send_stop(*sync), ContainsSubstring("not all arrived"));
+    CHECK(count_in(root, "SELECT COUNT(*) FROM signage_sends") == 0);
 }
 
 TEST_CASE("A library is held where this computer founded or joined it under its id there, and that id is forgotten "

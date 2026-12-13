@@ -33,7 +33,8 @@
 // ``Peer::share_signage_status``). Any node keeps the signage machines heard
 // so, while they are connected (``found_machines``); one that edits a library
 // writes what a machine has (``model::SignageMachine``) to the library when it
-// differs from its row (``LibrarySync::record_machine``).
+// differs from its row (``LibrarySync::record_machine``), once the library has
+// arrived here.
 //
 // A library this computer is apart from the others in (``sync/housekeeping.hpp``)
 // syncs no more, and its host decides (``apart``): to take the library as the
