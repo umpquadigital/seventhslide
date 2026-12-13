@@ -278,6 +278,7 @@ qt_add_qml_module(seventhslide_ui
         js/Stacks.js
         js/ListKeys.js
         js/ChordLabels.js
+        js/TextKeys.js
 )
 
 target_link_libraries(seventhslide_ui

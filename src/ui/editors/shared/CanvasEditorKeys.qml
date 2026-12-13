@@ -45,11 +45,11 @@ QtObject {
             return true
         }
         if (event.matches(StandardKey.Undo)) {
-            keys.editor.undo()
+            keys.run(keys.editor.undo())
             return true
         }
         if (event.matches(StandardKey.Redo)) {
-            keys.editor.redo()
+            keys.run(keys.editor.redo())
             return true
         }
         if (event.matches(StandardKey.Copy)) {

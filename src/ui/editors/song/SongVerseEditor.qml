@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
+import "../../js/TextKeys.js" as TextKeys
 
 // The song editor's selected verse, as the right pane of the lyrics well: its
 // words (its tools are over the well, SongVersePicker and SongVerseTools).
@@ -104,16 +105,9 @@ WellPane {
                         event.accepted = true
                         return
                     }
-                    if (!(event.modifiers & Qt.ControlModifier))
-                        return
-                    if (event.key === Qt.Key_B) {
-                        verseEditor.panel.applyLyricFormat("b")
-                        event.accepted = true
-                    } else if (event.key === Qt.Key_I) {
-                        verseEditor.panel.applyLyricFormat("i")
-                        event.accepted = true
-                    } else if (event.key === Qt.Key_U) {
-                        verseEditor.panel.applyLyricFormat("u")
+                    const flag = TextKeys.styleFlag(event)
+                    if (flag.length) {
+                        verseEditor.panel.applyLyricFormat(({ bold: "b", italic: "i", underline: "u" })[flag])
                         event.accepted = true
                     }
                 }
