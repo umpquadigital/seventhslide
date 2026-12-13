@@ -1687,6 +1687,54 @@ TEST_CASE("A click on a box on the stage picks it", "[ui][slide-editor]")
     CHECK(click_box() == box);
 }
 
+TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slide-editor][theme]")
+{
+    // The stage shows a theme as one picture of the whole design; a move
+    // lifts the box out of it into a layer of its own that follows the
+    // pointer, so its words go with the outline, not only on the drop.
+    EditorWindow w;
+    w.open_theme("song");
+    const QString box = QStringLiteral("te_lyrics");
+    REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 400, 300, 800, 300)).isEmpty());
+    w.objects()->selectObject(box);
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    REQUIRE(quick != nullptr);
+    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    QQuickItem* canvas = nullptr;
+    for (auto* item : w.dialog->findChildren<QQuickItem*>()) {
+        if (QByteArray(item->metaObject()->className()).startsWith("CanvasStage_QMLTYPE_")) {
+            canvas = item;
+        }
+    }
+    REQUIRE(canvas != nullptr);
+    const auto lifted_layer = [&]() -> QQuickItem* {
+        for (auto* image : seventhslide::test::visible_items_of(quick->contentItem(), "QQuickImage")) {
+            if (image->property("source").toString().contains(QStringLiteral("layer=lifted"))) {
+                return image;
+            }
+        }
+        return nullptr;
+    };
+    const double sc = canvas->width() / 1920.0;
+    const QPoint from = canvas->mapToScene(QPointF(800 * sc, 450 * sc)).toPoint();
+    QTest::mousePress(quick, Qt::LeftButton, {}, from);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(quick, from + QPoint(10 * i, 0));
+        QTest::qWait(10);
+    }
+    CHECK(w.state->property("draftLifted").toBool());
+    QQuickItem* layer = lifted_layer();
+    REQUIRE(layer != nullptr);
+    CHECK(layer->x() > 40);
+    // The theme itself is edited on the drop, and the whole draft shown.
+    CHECK(w.selection().value(QStringLiteral("x")).toInt() == 400);
+    QTest::mouseRelease(quick, Qt::LeftButton, {}, from + QPoint(80, 0));
+    QTest::qWait(0);
+    CHECK_FALSE(w.state->property("draftLifted").toBool());
+    CHECK(lifted_layer() == nullptr);
+    CHECK(w.selection().value(QStringLiteral("x")).toInt() > 400);
+}
+
 // The footer's Cancel asks before unsaved work goes, as Escape does.
 TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
 {

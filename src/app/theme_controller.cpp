@@ -894,6 +894,18 @@ void ThemeController::update_draft_preview(const QString& output_name,
                                            nlohmann::json style,
                                            const QString& suppress_id)
 try {
+    apply_designer_elements(style);
+    show_draft(output_name, kind, context, std::move(style), suppress_id);
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
+}
+
+void ThemeController::show_draft(const QString& output_name,
+                                 const QString& kind,
+                                 const QString& context,
+                                 nlohmann::json style,
+                                 const QString& suppress_id)
+try {
     const auto* oc = find_output(output_name);
     const geom::CanvasSize canvas = oc != nullptr ? model::output_canvas(*oc) : geom::k_reference_canvas;
     const int cw = canvas.width;
@@ -902,7 +914,6 @@ try {
     if (!draft.is_object()) {
         draft = nlohmann::json::object();
     }
-    apply_designer_elements(draft);
 
     const scene::DraftContext ctx = draft_context_for(kind, context);
 
@@ -930,8 +941,34 @@ try {
         draft, ctx, cw, ch, output, &previews_.measurer(), true, suppress_id.toStdString());
     ++draft_revision_;
     emit draftChanged();
+    // The layers of a drag are the draft before it: the stage shows the new
+    // draft instead, already painted while it was hidden.
+    drop_draft_lift();
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
+}
+
+void ThemeController::lift_draft(const std::vector<theme::Element>& elements,
+                                 const std::set<std::string>& ids)
+{
+    auto layers = scene::split_draft_layers(draft_frame_, elements, ids);
+    if (!layers) {
+        return;
+    }
+    draft_layers_ = std::move(*layers);
+    draft_lifted_ = true;
+    ++lift_revision_;
+    emit liftChanged();
+}
+
+void ThemeController::drop_draft_lift()
+{
+    if (!draft_lifted_) {
+        return;
+    }
+    draft_lifted_ = false;
+    draft_layers_ = {};
+    emit liftChanged();
 }
 
 QImage ThemeController::render_draft_preview(const QSize& size) const
@@ -939,13 +976,21 @@ QImage ThemeController::render_draft_preview(const QSize& size) const
     return finish_preview(prepare_draft_preview(size));
 }
 
-PreviewJob ThemeController::prepare_draft_preview(const QSize& size) const
+PreviewJob ThemeController::prepare_draft_preview(const QSize& size, const QString& layer) const
 {
     // The whole design, the sample body and stand-ins included, each at its
     // own place in the stack: the stage draws only chrome over it.
     const QSize want = size_or(
         size, QSize(640, std::max(1, 640 * draft_canvas_.height / std::max(1, draft_canvas_.width))));
-    return {.still = still_of(draft_frame_, want, false, previews_)};
+    const scene::SceneFrame* frame = &draft_frame_;
+    if (layer == QLatin1String("under")) {
+        frame = &draft_layers_.under;
+    } else if (layer == QLatin1String("lifted")) {
+        frame = &draft_layers_.lifted;
+    } else if (layer == QLatin1String("over")) {
+        frame = &draft_layers_.over;
+    }
+    return {.still = still_of(*frame, want, false, previews_)};
 }
 
 QImage ThemeController::render_preview(const QString& id, const QSize& size) const
@@ -964,7 +1009,7 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     }
 
     if (path.isEmpty() || path == QLatin1String("draft")) {
-        return prepare_draft_preview(size);
+        return prepare_draft_preview(size, QUrlQuery(query).queryItemValue(QStringLiteral("layer")));
     }
     if (path == QLatin1String("grid")) {
         QUrlQuery gq(query);

@@ -569,6 +569,18 @@ public:
     /// until a call names another or none; the session's own repaints (an
     /// edit, a setting) keep leaving it out.
     Q_INVOKABLE void refreshDraft(const QString& suppress_id = {});
+    /// A move of the elements ``ids`` on the stage begins: the draft is split
+    /// around them (its show's ``themes.draftLifted``), so the stage can move
+    /// them with the pointer over what is under and over them. Left whole
+    /// when the split would not paint truly.
+    Q_INVOKABLE void liftDraft(const QStringList& ids);
+    /// The draft painted with the elements at ``geometries`` (as
+    /// ``objects.setGeometries`` takes them): a gesture shown as it goes, its
+    /// words wrapping. Nothing is edited; ``refreshDraft`` paints the theme
+    /// as it is again.
+    Q_INVOKABLE void previewGeometries(const QVariantList& geometries);
+    /// The move is over: the stage shows the whole draft again.
+    Q_INVOKABLE void dropLift();
     /// Copy a local file into the theme's ``slot`` (bg | bg_video); the draft
     /// takes it when the copy is done.
     Q_INVOKABLE void uploadAsset(const QString& slot, const QString& local_path);

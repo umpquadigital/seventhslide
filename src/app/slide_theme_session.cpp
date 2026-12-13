@@ -9,6 +9,7 @@
 #include "refusals.hpp"
 #include "freeform_slide_render.hpp"
 #include "media_controller.hpp"
+#include "object_geometry_qml.hpp"
 #include "qvariant_json.hpp"
 #include "requested_size.hpp"
 #include "rich_line_variant.hpp"
@@ -17,6 +18,7 @@
 #include "theme_controller.hpp"
 
 #include <seventhslide/canvas/layout.hpp>
+#include <seventhslide/canvas/object_list.hpp>
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -46,6 +48,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <set>
 #include <utility>
 
 namespace seventhslide::app {
@@ -144,6 +147,44 @@ void SlideThemeSession::refreshDraft(const QString& suppress_id)
 {
     suppress_id_ = suppress_id;
     repaint_draft();
+}
+
+void SlideThemeSession::liftDraft(const QStringList& ids)
+{
+    if (!owner_.text_theme_mode()) {
+        return;
+    }
+    std::set<std::string> lifted;
+    for (const auto& id : ids) {
+        lifted.insert(id.toStdString());
+    }
+    owner_.themes_->lift_draft(owner_.theme_editor_.current(), lifted);
+}
+
+void SlideThemeSession::previewGeometries(const QVariantList& geometries)
+{
+    const auto ctx = owner_.theme_editor_.context();
+    if (!owner_.text_theme_mode() || !ctx) {
+        return;
+    }
+    // A copy of the elements at the gesture's geometry, in whole pixels as
+    // the editor keeps them; the theme itself is edited once, when the
+    // gesture ends.
+    theme::ElementSet set = owner_.theme_editor_.set();
+    if (!canvas::list_set_geometries(set.at(*ctx), geometries_from_qml(geometries),
+                                     freeform::GeometryUnits::WholePixels)
+             .ok) {
+        return;
+    }
+    auto style = owner_.theme_editor_.design().style;
+    style[std::string(theme::k_elements_key)] = set.to_json();
+    owner_.themes_->show_draft(owner_.theme_output_, owner_.theme_kind_, owner_.context(),
+                               std::move(style), suppress_id_);
+}
+
+void SlideThemeSession::dropLift()
+{
+    owner_.themes_->drop_draft_lift();
 }
 
 void SlideThemeSession::repaint_draft()

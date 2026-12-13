@@ -34,6 +34,40 @@ Rectangle {
     onStageScaleChanged: stage.dialog.stageScale = stage.stageScale
     Component.onCompleted: stage.dialog.stageScale = stage.stageScale
 
+    /// A move of a lifted draft: its middle layer follows the pointer.
+    readonly property bool liftedMove: stage.dialog.draftLifted && canvasStage.handle === "move"
+    /// How far a move has taken the lifted layer, in stage px, whole device
+    /// pixels so the words stay sharp.
+    readonly property point liftShift: {
+        const p = canvasStage.preview
+        if (!stage.liftedMove || !p)
+            return Qt.point(0, 0)
+        const from = stage.dialog.objectById(p.id)
+        if (!from)
+            return Qt.point(0, 0)
+        const dpr = Screen.devicePixelRatio
+        return Qt.point(Math.round((p.x - from.x) * stage.stageScale * dpr) / dpr,
+                        Math.round((p.y - from.y) * stage.stageScale * dpr) / dpr)
+    }
+    /// Any other drag on a text theme paints the draft where it is going,
+    /// once a frame at most, the newest geometry winning.
+    Timer {
+        id: gesturePaint
+        interval: 16
+        onTriggered: {
+            if (canvasStage.dragging && !stage.liftedMove)
+                stage.dialog.previewGeometries(canvasStage.previewRects)
+        }
+    }
+    Connections {
+        target: canvasStage
+        function onPreviewRectsChanged() {
+            if (stage.dialog.isTextTheme && canvasStage.dragging && !stage.liftedMove
+                    && !gesturePaint.running)
+                gesturePaint.start()
+        }
+    }
+
     function objRect(obj) {
         const previewed = obj ? canvasStage.previewById[obj.id] : undefined
         if (previewed)
@@ -137,18 +171,35 @@ Rectangle {
                 visible: stage.dialog.isTheme
                 cellPx: 24
             }
-            Image {
-                id: draftRaster
-                anchors.fill: parent
-                visible: stage.dialog.isTheme
-                fillMode: Image.Stretch
-                asynchronous: false
-                cache: false
-                // Painted at the size it shows, words and all: a full-size
-                // raster squeezed by the GPU shimmers and goes jagged.
-                sourceSize: Qt.size(slide.width * Screen.devicePixelRatio, slide.height * Screen.devicePixelRatio)
-                smooth: true
-                source: stage.dialog.isTheme && stage.dialog.show ? "image://themepreview/draft?r=" + stage.dialog.draftRevision + "&show=" + encodeURIComponent(stage.dialog.show.id) : ""
+            // A theme's design, raster and all. While a drag lifts elements
+            // out of it, three layers stand in for it: what is under them,
+            // the elements, and what is over them. The middle one goes with
+            // the pointer, so a move needs no painting until it lands.
+            Repeater {
+                model: ["", "under", "lifted", "over"]
+                delegate: Image {
+                    required property string modelData
+                    readonly property bool whole: modelData.length === 0
+                    readonly property int revision: whole ? stage.dialog.draftRevision : stage.dialog.liftRevision
+                    x: modelData === "lifted" ? stage.liftShift.x : 0
+                    y: modelData === "lifted" ? stage.liftShift.y : 0
+                    width: slide.width
+                    height: slide.height
+                    visible: stage.dialog.isTheme && whole !== stage.dialog.draftLifted
+                    fillMode: Image.Stretch
+                    asynchronous: false
+                    cache: false
+                    // Painted at the size it shows, words and all: a full-size
+                    // raster squeezed by the GPU shimmers and goes jagged.
+                    sourceSize: Qt.size(slide.width * Screen.devicePixelRatio, slide.height * Screen.devicePixelRatio)
+                    smooth: true
+                    // The whole draft stays loaded under a lift: a move
+                    // that changes nothing shows it again as it was.
+                    source: (whole ? stage.dialog.isTheme : visible) && stage.dialog.show
+                            ? "image://themepreview/draft?" + (whole ? "" : "layer=" + modelData + "&")
+                              + "r=" + revision + "&show=" + encodeURIComponent(stage.dialog.show.id)
+                            : ""
+                }
             }
             Rectangle {
                 anchors.fill: parent
@@ -829,8 +880,20 @@ Rectangle {
                     stage.edit.objects.setGeometries(geometries)
                     stage.edit.objects.endGesture()
                 }
-                onDragFinished: function (moved) { stage.dialog.stageDragging = false }
-                onDraggingChanged: stage.dialog.stageDragging = canvasStage.dragging
+                onDragFinished: function (moved) {
+                    stage.dialog.stageDragging = false
+                    gesturePaint.stop()
+                    if (moved)
+                        stage.dialog.dragEnded()
+                }
+                onDraggingChanged: {
+                    stage.dialog.stageDragging = canvasStage.dragging
+                    // The selection is what the drag carries; its preview is
+                    // not published yet when ``dragging`` turns on.
+                    if (canvasStage.dragging)
+                        stage.dialog.dragBegan(canvasStage.handle === "move",
+                                               canvasStage.effectiveSelectedIds())
+                }
                 onDoubleClicked: function (objectId) {
                     const obj = stage.dialog.objectById(objectId)
                     if (obj)
