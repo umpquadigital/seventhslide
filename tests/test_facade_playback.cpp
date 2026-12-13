@@ -2060,8 +2060,12 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     };
     facade.library_show().live()->play_song(demo_song());
     REQUIRE(QTest::qWaitFor(playing, 5000));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return !facade.library_show().playback()->background_frame().isNull(); }, 5000));
     facade.library_show().stacks()->clearAllStacks();
     REQUIRE(QTest::qWaitFor([&] { return !playing(); }, 5000));
+    // Its last picture goes with it.
+    CHECK(facade.library_show().playback()->background_frame().isNull());
 }
 
 TEST_CASE("A background video plays beside a content video an output leaves out",
