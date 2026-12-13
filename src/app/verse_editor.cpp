@@ -40,6 +40,7 @@ constexpr int k_gap_pct_prop = QTextFormat::UserProperty + 87;
 constexpr int k_gap_space_prop = QTextFormat::UserProperty + 88;
 constexpr int k_line_format_prop = QTextFormat::UserProperty + 89;
 const QChar k_empty_chord_holder(0x200B);
+const QColor k_lyric_fg(0xd4, 0xd4, 0xd4);
 const QColor k_break_bg(36, 32, 24);
 const QColor k_break_fg(0x88, 0x88, 0x88);
 // Room for a ~10px chord label + a small gap above the lyric. First-block
@@ -63,6 +64,15 @@ constexpr qreal k_chord_line_height = 118.0;
     };
     const quint32 h = qHash(chord.trimmed().toLower());
     return pal[h % std::size(pal)];
+}
+
+/// What a line's words start in, with no style of their own.
+[[nodiscard]] QTextCharFormat lyric_base_format(const QTextDocument* doc)
+{
+    QTextCharFormat base;
+    base.setFont(doc->defaultFont());
+    base.setForeground(k_lyric_fg);
+    return base;
 }
 
 [[nodiscard]] bool is_break_block(const QTextBlock& block)
@@ -502,9 +512,7 @@ void load_verse_document(QTextDocument* doc, const QString& markup, const QStrin
     if (!doc) {
         return;
     }
-    QTextCharFormat base;
-    base.setFont(doc->defaultFont());
-    base.setForeground(QColor(0xd4, 0xd4, 0xd4));
+    const QTextCharFormat base = lyric_base_format(doc);
     const QString label = break_label.isEmpty() ? QStringLiteral("Slide break") : break_label;
 
     doc->setDefaultFont(base.font());
@@ -915,15 +923,13 @@ int place_after_verse_break(QTextDocument* doc, int pos)
     QTextCursor cursor(doc);
     cursor.setPosition(block.position());
     cursor.movePosition(QTextCursor::EndOfBlock);
-    if (!block.next().isValid()) {
-        cursor.insertBlock();
+    if (!block.next().isValid() || is_break_block(block.next())) {
+        // A line of its own after this break, not in its label's italic,
+        // which what is typed on the new line would take, and be saved in.
+        cursor.insertBlock(QTextBlockFormat(), lyric_base_format(doc));
         clear_break_format(cursor);
     } else {
         cursor.setPosition(block.next().position());
-        if (is_break_block(cursor.block())) {
-            cursor.insertBlock();
-            clear_break_format(cursor);
-        }
     }
     return cursor.position();
 }

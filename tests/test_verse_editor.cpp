@@ -587,3 +587,33 @@ TEST_CASE("Pasted paragraph layout does not stay in the verse editor", "[app][ve
         CHECK(brk.blockFormat().background().color() == QColor(36, 32, 24));
     }
 }
+
+// The line made after a slide break at the verse's end is not in the break
+// label's italic, which what is typed or pasted on it would be saved in.
+TEST_CASE("Words after a slide break at the end are not italic", "[app][verse_editor]")
+{
+    seventhslide::test::ensure_qt_application();
+    QTextDocument doc;
+    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+    load_verse_document(&doc, QStringLiteral("Hello\n[---][---]"), QStringLiteral("Slide break"));
+    const QTextBlock brk = doc.begin().next();
+    REQUIRE(seventhslide::app::verse_pos_in_break(&doc, brk.position()));
+
+    const int pos = seventhslide::app::place_after_verse_break(&doc, brk.position() + 2);
+    QTextCursor typing(&doc);
+    typing.setPosition(pos);
+    CHECK_FALSE(typing.charFormat().fontItalic());
+    typing.insertText(QStringLiteral("world"));
+    CHECK(verse_document_markup(&doc) == QStringLiteral("Hello\n[---][---]\nworld"));
+
+    // Between two breaks: a new line, and the second break stays whole.
+    load_verse_document(&doc, QStringLiteral("Hello\n[---][---]\n[---][---]\nend"),
+                        QStringLiteral("Slide break"));
+    const int between =
+        seventhslide::app::place_after_verse_break(&doc, doc.begin().next().position());
+    typing.setPosition(between);
+    CHECK_FALSE(typing.charFormat().fontItalic());
+    typing.insertText(QStringLiteral("world"));
+    CHECK(verse_document_markup(&doc)
+          == QStringLiteral("Hello\n[---][---]\nworld\n[---][---]\nend"));
+}
