@@ -44,6 +44,8 @@ FontStyle chord_font(const FontStyle& lyric, const ChordStyle& style)
     FontStyle font = lyric;
     font.size_px = lyric.size_px * clamped(style).size_pct / 100.0;
     font.bold = true;
+    // A chord is named as written whatever case the words are in: Am is not AM.
+    font.text_case = canvas::TextCase::None;
     return font;
 }
 

@@ -6,6 +6,7 @@
 
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/layout/box_font.hpp>
+#include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/qt_font_faces.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
@@ -354,4 +355,33 @@ TEST_CASE("A line's font is its type over its box's, with the box's spacing", "[
     // A box with no size still measures at a pixel.
     box.font_size = 0;
     CHECK(seventhslide::layout::make_font_style(box).size_px == 1.0);
+}
+
+TEST_CASE("Words are measured in their box's case", "[layout][metrics][case]")
+{
+    using seventhslide::canvas::TextCase;
+    seventhslide::test::ensure_qt_application();
+    FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    QtTextMeasurer measurer(fonts);
+
+    const FontStyle typed{.family = "Liberation Sans", .size_px = 48.0};
+    FontStyle upper = typed;
+    upper.text_case = TextCase::Upper;
+    FontStyle lower = typed;
+    lower.text_case = TextCase::Lower;
+
+    const double as_typed = measurer.measure_width("A mighty fortress", typed);
+    CHECK(measurer.measure_width("A mighty fortress", upper) > as_typed);
+    CHECK(measurer.measure_width("A mighty fortress", upper)
+          == Catch::Approx(measurer.measure_width("A MIGHTY FORTRESS", typed)));
+    CHECK(measurer.measure_width("A MIGHTY FORTRESS", lower)
+          == Catch::Approx(measurer.measure_width("a mighty fortress", typed)));
+
+    // A line's font takes its box's case; a chord's never does.
+    seventhslide::canvas::TextBox box;
+    box.text_case = TextCase::Upper;
+    const auto font = seventhslide::layout::make_font_style(box);
+    CHECK(font.text_case == TextCase::Upper);
+    CHECK(seventhslide::layout::chord_font(font, {}).text_case == TextCase::None);
 }

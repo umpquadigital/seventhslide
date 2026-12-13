@@ -229,6 +229,42 @@ TEST_CASE("Main theme Holy line wraps at EB Garamond 110", "[layout][wrap][regre
     REQUIRE(frame.text->lines.size() > 1);
 }
 
+TEST_CASE("A song wraps as its box's case shows it", "[layout][wrap][case]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+
+    const std::string line = "A mighty fortress is our God, a bulwark never failing";
+    seventhslide::layout::FontStyle style{.family = "Liberation Sans", .size_px = 60};
+    const double typed_w = measurer.measure_width(line, style);
+    style.text_case = seventhslide::canvas::TextCase::Upper;
+    const double upper_w = measurer.measure_width(line, style);
+    REQUIRE(upper_w > typed_w + 20);
+
+    // A box wide enough for the line as typed, and not for it in capitals.
+    auto theme = resolved_from_flat({
+        {"width_px", static_cast<int>((typed_w + upper_w) / 2)},
+        {"height_px", 600},
+        {"font_family", "Liberation Sans"},
+        {"font_size", 60},
+        {"follow_lines", 0},
+        {"balance_wrapped_lines", false},
+    });
+    const std::string lyrics = "---[Verse:1]---\n" + line + "\n";
+    const auto typed = compute_song_layout(theme, measurer, lyrics, "v1");
+    REQUIRE_FALSE(typed.lines.empty());
+    CHECK(typed.lines[0].wrap_fragments.size() <= 1);
+
+    theme.song.text_case = seventhslide::canvas::TextCase::Upper;
+    const auto upper = compute_song_layout(theme, measurer, lyrics, "v1");
+    REQUIRE_FALSE(upper.lines.empty());
+    CHECK(upper.lines[0].wrap_fragments.size() > 1);
+    // The words are kept as typed.
+    CHECK(upper.lines[0].text.find("A mighty fortress") != std::string::npos);
+}
+
 TEST_CASE("needs_verse_gap separates verses only when fluid slides ask for it", "[layout][song]")
 {
     using seventhslide::build::needs_verse_gap;

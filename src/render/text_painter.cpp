@@ -97,6 +97,7 @@ namespace {
     if (tracking != 0.0) {
         out.font.setLetterSpacing(QFont::AbsoluteSpacing, tracking);
     }
+    layout::apply_text_case(out.font, style.text_case);
     out.face_is_bold = style.bold;
     out.face_is_italic = style.italic;
     out.resolved = false;
@@ -597,8 +598,9 @@ void paint_overlay_box_live(QPainter& painter,
     const QColor color = css_color_or(box.font_color, QColor(Qt::white));
     // Box bold and italic are already on the runs; autofit may have shrunk
     // the type (the runs carry their own sizes, scaled with it).
-    const auto base = make_style(box.font_family, box.font_size * laid_out.font_scale, false,
-                                 false, box.letter_spacing * laid_out.font_scale);
+    auto base = make_style(box.font_family, box.font_size * laid_out.font_scale, false, false,
+                           box.letter_spacing * laid_out.font_scale);
+    base.text_case = box.text_case;
 
     double top = rect.top();
     if (is_bottom_align(box.vertical_align)) {
@@ -634,9 +636,8 @@ void paint_overlay_box_live(QPainter& painter,
                                       css_color_or(layout::k_default_chord_color, color)));
             }
             for (const auto& chord : row.chords) {
-                auto chord_style = base;
+                auto chord_style = layout::chord_font(base, box.chords);
                 chord_style.size_px = chord.size_px;
-                chord_style.bold = true;
                 draw_text(p, QPointF(left + chord.x, top + row.y + chord.baseline),
                           QString::fromStdString(chord.text),
                           resolve_span_font(faces, chord_style), outline);

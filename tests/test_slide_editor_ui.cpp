@@ -339,6 +339,30 @@ TEST_CASE("The sidebar gives a text box a fill and a line", "[ui][slide-editor][
     CHECK(frame_drawn);
 }
 
+TEST_CASE("The sidebar sets the case a text box's words show in", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    // Text options starts folded.
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    const auto id = w.selection().value(QStringLiteral("id")).toString();
+    REQUIRE(w.objects()->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    CHECK(w.control("sideTextCase")->property("visible").toBool());
+    CHECK(w.shown("sideTextCase").toString() == QStringLiteral("none"));
+
+    w.pick("sideTextCase", QStringLiteral("upper"));
+
+    CHECK(w.selection().value(QStringLiteral("text_case")).toString() == QStringLiteral("upper"));
+    CHECK(w.shown("sideTextCase").toString() == QStringLiteral("upper"));
+
+    // A clock has the control too.
+    REQUIRE(w.objects()->insert(QStringLiteral("clock")).isEmpty());
+    CHECK(w.control("sideTextCase")->property("visible").toBool());
+    w.pick("sideTextCase", QStringLiteral("lower"));
+    CHECK(w.selection().value(QStringLiteral("text_case")).toString() == QStringLiteral("lower"));
+}
+
 TEST_CASE("The sidebar gives a text box its effects, and the stage draws them as the output does",
           "[ui][slide-editor][effects]")
 {

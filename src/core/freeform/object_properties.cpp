@@ -509,6 +509,7 @@ constexpr std::array k_properties = {
                  return EditResult::success();
              },
              read_member<&Object::letter_spacing>, k_letter_spacing_range},
+    enum_row<&canvas::text_case_from_string, &Object::text_case>("text_case", "invalid case"),
     number_row<&Object::opacity>("opacity", "expected an opacity", k_share_range),
     reading(fit_row<&Object::object_fit>("object_fit"),
             [](const Seen& s) -> json { return painted_object_fit(s.obj); }),

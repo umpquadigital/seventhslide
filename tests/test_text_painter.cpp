@@ -1551,3 +1551,53 @@ TEST_CASE("A turned text box turns its words", "[render][text][rotation]")
     CHECK(lit(turned, QRect(200, 150, 50, 100)) > 0);
     CHECK(lit(turned, QRect(150, 150, 45, 100)) == 0);
 }
+
+TEST_CASE("A box's words paint in its case, and its chords as written", "[render][case]")
+{
+    using seventhslide::canvas::TextCase;
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+    const auto* faces = &measurer.faces();
+
+    // A title or Freeform box, laid out first as a built frame is.
+    const auto overlay_image = [&](const char* text, TextCase text_case) {
+        seventhslide::layout::OverlayScene overlay;
+        seventhslide::layout::OverlayBox box;
+        box.x = 20;
+        box.y = 20;
+        box.w = 300;
+        box.h = 360;
+        box.font_family = "Liberation Sans";
+        box.font_size = 36;
+        box.show_chords = true;
+        box.text_case = text_case;
+        box.lines.push_back(seventhslide::model::parse_inline_markup(text));
+        box.layout = seventhslide::layout::lay_out_overlay(box, measurer);
+        overlay.boxes.push_back(std::move(box));
+        return paint_onto_black([&](QPainter& p) { paint_overlay_scene(p, overlay, {.faces = faces}); });
+    };
+    const QImage cased = overlay_image("[Am]A mighty fortress is our God", TextCase::Upper);
+    REQUIRE(count_ink(cased) > 0);
+    CHECK(same_pixels(cased, overlay_image("[Am]A MIGHTY FORTRESS IS OUR GOD", TextCase::None)));
+    CHECK_FALSE(same_pixels(cased, overlay_image("[Am]A mighty fortress is our God", TextCase::None)));
+
+    // A song's body box.
+    const auto body_image = [&](const char* text, TextCase text_case) {
+        SceneTextContent content;
+        content.box = {30, 30, 740, 340, "Liberation Sans", 40};
+        content.box.text_case = text_case;
+        SceneTextLine chords;
+        chords.has_chords = true;
+        chords.chords = parse_chord_line(text);
+        content.lines = {chords};
+        seventhslide::scene::measure_text_content(content, measurer);
+        return paint_onto_black([&](QPainter& p) { paint_text_content(p, content, {.faces = faces}); });
+    };
+    const QImage body = body_image("[Am]A mighty [Dm]fortress", TextCase::Upper);
+    REQUIRE(count_ink(body) > 0);
+    CHECK(same_pixels(body, body_image("[Am]A MIGHTY [Dm]FORTRESS", TextCase::None)));
+    CHECK(same_pixels(body_image("[Am]A MIGHTY [Dm]FORTRESS", TextCase::Lower),
+                      body_image("[Am]a mighty [Dm]fortress", TextCase::None)));
+}

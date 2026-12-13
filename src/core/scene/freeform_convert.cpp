@@ -185,6 +185,7 @@ void apply_scene_box_style(freeform::Object& obj, const SceneTextBoxStyle& box)
     obj.line_height = box.line_height > 0 ? box.line_height : 1.2;
     obj.line_gap = 0;
     obj.letter_spacing = box.letter_spacing;
+    obj.text_case = box.text_case;
 }
 
 [[nodiscard]] freeform::Object text_from_overlay(freeform::Document& doc, const layout::OverlayBox& box)

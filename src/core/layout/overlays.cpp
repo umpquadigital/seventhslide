@@ -281,6 +281,43 @@ std::map<std::string, std::string> song_template_vars(const model::Song& song,
     return vars;
 }
 
+namespace {
+
+/// ``span`` with its tokens filled in, onto ``out``; text left empty adds
+/// nothing. A key is a run of its own that keeps its case: in a title shown
+/// in capitals, Bb is not BB.
+void append_filled(model::RichLine& out,
+                   const model::TextSpan& span,
+                   const std::map<std::string, std::string>& values)
+{
+    const auto push = [&](std::string text, bool keep_case) {
+        if (text.empty()) {
+            return;
+        }
+        model::TextSpan run = span;
+        run.text = std::move(text);
+        run.style.keep_case = keep_case;
+        out.push_back(std::move(run));
+    };
+    const std::string_view text = span.text;
+    std::size_t done = 0;
+    for (auto t = next_token(text, 0); t; t = next_token(text, t->end)) {
+        if (t->key != "key" && t->key != "written-key") {
+            continue;
+        }
+        const auto value = token_value(values, t->key);
+        if (!value) {
+            continue;
+        }
+        push(substitute_variables(text.substr(done, t->begin - done), values), false);
+        push(std::string(util::trim_view(*value)), true);
+        done = t->end;
+    }
+    push(substitute_variables(text.substr(done), values), false);
+}
+
+}  // namespace
+
 OverlayScene build_overlay_scene(
     const std::vector<OverlayBox>& templates,
     const std::map<std::string, std::string>& token_values)
@@ -303,13 +340,13 @@ OverlayScene build_overlay_scene(
             std::string joined;
             for (const auto& sp : ln) {
                 model::TextSpan run = sp;
-                run.text = substitute_variables(sp.text, token_values);
                 if (run.style.size_pct <= 0) {
                     run.style.size_pct = 100;
                 }
-                joined += run.text;
-                if (!run.text.empty()) {
-                    out.push_back(std::move(run));
+                const auto first = out.size();
+                append_filled(out, run, token_values);
+                for (auto i = first; i < out.size(); ++i) {
+                    joined += out[i].text;
                 }
             }
             if (!value_nonempty(joined)) {

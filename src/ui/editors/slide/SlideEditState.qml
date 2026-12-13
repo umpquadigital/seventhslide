@@ -255,6 +255,15 @@ QtObject {
         const n = Number(obj && obj.letter_spacing)
         return isNaN(n) ? 0 : n
     }
+    /// The case a box's words show in (``text_case``), as a font's capitalization.
+    function objectCapitalization(obj) {
+        const c = obj && obj.text_case
+        if (c === "upper")
+            return Font.AllUppercase
+        if (c === "lower")
+            return Font.AllLowercase
+        return Font.MixedCase
+    }
     function objectLineGap(obj) {
         const n = Number(obj && obj.line_gap)
         return isNaN(n) ? 0 : Math.max(0, n)

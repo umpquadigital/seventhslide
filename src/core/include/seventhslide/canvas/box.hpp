@@ -53,6 +53,7 @@ struct BoxType {
     double line_height = k_default_line_height;
     int line_gap = 0;
     double letter_spacing = 0.0;
+    TextCase text_case = TextCase::None;
 
     [[nodiscard]] bool operator==(const BoxType&) const noexcept = default;
 };
@@ -104,6 +105,7 @@ struct TextBox {
     std::string valign = "middle";
     double line_height = 1.2;
     double letter_spacing = 0.0;
+    TextCase text_case = TextCase::None;
     double opacity = 1.0;
     Fill fill;
     Line line;

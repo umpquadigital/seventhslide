@@ -40,6 +40,8 @@ class OverlayTextItem : public SessionBoundPaintedItem {
     /// Room above each line, in design pixels: what a linked box's text does not hold.
     Q_PROPERTY(QVariantList gapsAbove READ gapsAbove WRITE setGapsAbove NOTIFY textChanged)
     Q_PROPERTY(qreal letterSpacing READ letterSpacing WRITE setLetterSpacing NOTIFY textChanged)
+    /// none | upper | lower (canvas::TextCase's stored names).
+    Q_PROPERTY(QString textCase READ textCase WRITE setTextCase NOTIFY textChanged)
     // Chords: shown over their words when on, in this style.
     Q_PROPERTY(bool showChords READ showChords WRITE setShowChords NOTIFY textChanged)
     Q_PROPERTY(int chordSizePct READ chordSizePct WRITE setChordSizePct NOTIFY textChanged)
@@ -89,6 +91,8 @@ public:
     void setGapsAbove(const QVariantList& gaps);
     [[nodiscard]] qreal letterSpacing() const { return letter_spacing_; }
     void setLetterSpacing(qreal spacing);
+    [[nodiscard]] QString textCase() const { return text_case_; }
+    void setTextCase(const QString& text_case);
     [[nodiscard]] bool showChords() const { return show_chords_; }
     void setShowChords(bool on);
     [[nodiscard]] int chordSizePct() const { return chord_size_pct_; }
@@ -126,6 +130,7 @@ private:
     int line_gap_ = 0;
     QVariantList gaps_above_;
     qreal letter_spacing_ = 0.0;
+    QString text_case_ = QStringLiteral("none");
     bool show_chords_ = false;
     int chord_size_pct_ = layout::k_default_chord_size_pct;
     int chord_gap_pct_ = layout::k_default_chord_gap_pct;

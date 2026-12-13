@@ -691,3 +691,34 @@ TEST_CASE("A chord word wider than a box is cut to fit it", "[scene][metrics][ch
         CHECK(row.width <= 100);
     }
 }
+
+TEST_CASE("A title box wraps as its case shows its words", "[layout][overlay][case]")
+{
+    seventhslide::test::ensure_qt_application();
+    seventhslide::fonts::FontRegistry fonts;
+    seventhslide::test::use_shipped_fonts(fonts);
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+
+    const std::string line = "a mighty fortress is our god";
+    FontStyle style{.family = "Liberation Sans", .size_px = 40};
+    const double typed_w = measurer.measure_width(line, style);
+    style.text_case = seventhslide::canvas::TextCase::Upper;
+    const double upper_w = measurer.measure_width(line, style);
+    REQUIRE(upper_w > typed_w + 20);
+
+    // Wide enough for the line as typed, and not for it in capitals.
+    OverlayBox box;
+    box.w = (typed_w + upper_w) / 2;
+    box.h = 600;
+    box.font_family = "Liberation Sans";
+    box.font_size = 40;
+    box.lines.push_back(parse_inline_markup(line));
+    const auto typed = lay_out_overlay(box, measurer);
+    CHECK(typed.rows.size() == 1);
+    box.text_case = seventhslide::canvas::TextCase::Upper;
+    const auto upper = lay_out_overlay(box, measurer);
+    CHECK(upper.rows.size() == 2);
+    // The rows keep the words as typed; paint shows them in capitals.
+    REQUIRE_FALSE(upper.rows.front().runs.empty());
+    CHECK(upper.rows.front().runs.front().text.starts_with("a mighty"));
+}

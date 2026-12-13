@@ -39,6 +39,9 @@ void write_typeface(nlohmann::json& j, const BoxType& t)
     j["font_color"] = t.font_color;
     j["text_align"] = t.text_align;
     j["vertical_align"] = t.vertical_align;
+    if (t.text_case != TextCase::None) {
+        j["text_case"] = std::string(to_string(t.text_case));
+    }
 }
 
 
@@ -535,6 +538,7 @@ void from_json(const nlohmann::json& j, Object& v)
     v.line_height = num_or(j, "line_height", k_default_line_height);
     v.line_gap = int_or(j, "line_gap", 0);
     v.letter_spacing = num_or(j, "letter_spacing", 0);
+    v.text_case = text_case_from_string(str_or(j, "text_case"));
     v.filename = str_or(j, "filename");
     v.object_fit = str_or(j, "object_fit", "contain");
     v.shape_kind = geom::shape_kind_from_string(str_or(j, "shape_kind", "rectangle"));

@@ -1146,6 +1146,33 @@ TEST_CASE("document_from_build copies theme letter_spacing", "[freeform][convert
     REQUIRE(doc.decks[0].slides[0].objects[0].letter_spacing == Catch::Approx(4.5));
 }
 
+TEST_CASE("document_from_build copies the theme's case", "[freeform][convert][case]")
+{
+    ApproxTextMeasurer measurer;
+    SlideBuildInput in;
+    in.kind = BuildKind::Song;
+    in.selection.kind = ContentKind::Song;
+    in.song.title = "Case";
+    in.song.lyrics = "---[Verse:1]---\nHello\n";
+    in.song.verse_order = "v1";
+    OutputConfig oc;
+    oc.name = "Main";
+    oc.id = "out-main";
+    oc.canvas_width = 1920;
+    oc.canvas_height = 1080;
+    th::set_look(oc, {{"font_size", 48}, {"text_case", "upper"}});
+    in.outputs.push_back(oc);
+
+    const auto built = build_slides(in, measurer);
+    FreeformConvertOptions opts;
+    opts.name = "Case";
+    const auto doc = document_from_build(built, in.outputs, measurer, opts);
+    REQUIRE_FALSE(doc.decks.empty());
+    REQUIRE_FALSE(doc.decks[0].slides.empty());
+    REQUIRE_FALSE(doc.decks[0].slides[0].objects.empty());
+    CHECK(doc.decks[0].slides[0].objects[0].text_case == seventhslide::canvas::TextCase::Upper);
+}
+
 TEST_CASE("A deck stored as a mirror of another opens as its own", "[freeform][edit]")
 {
     auto doc = make_document("x", {"out-main", "out-stage"});

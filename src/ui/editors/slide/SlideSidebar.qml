@@ -1332,6 +1332,20 @@ Item {
                         step: 0.5
                     }
                 }
+                // Shown in capitals or small letters, kept as typed. Chords keep theirs.
+                SidebarRow {
+                    label: qsTr("Case")
+                    SidebarChoice {
+                        objectName: "sideTextCase"
+                        dialog: side.dialog
+                        prop: "text_case"
+                        options: [
+                            { value: "none", label: qsTr("As typed") },
+                            { value: "upper", label: qsTr("UPPERCASE") },
+                            { value: "lower", label: qsTr("lowercase") }
+                        ]
+                    }
+                }
                 SidebarRow {
                     visible: side.runs
                     label: qsTr("Line gap")

@@ -45,6 +45,10 @@ struct ResolvedQtFont {
 /// ascent as one, so the ink never starts above it.
 [[nodiscard]] FontMetrics vertical_metrics(const QFont& font);
 
+/// Show ``font``'s words in ``text_case``. Measuring and paint both go
+/// through the font, so a row is measured in the case it is drawn in.
+void apply_text_case(QFont& font, canvas::TextCase text_case);
+
 /**
  * Process-wide-friendly face cache keyed by family + bold/italic (+ path).
  *

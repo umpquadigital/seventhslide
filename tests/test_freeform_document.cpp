@@ -712,6 +712,40 @@ TEST_CASE("indicator gap is stored only when set and read back in range", "[free
     CHECK_FALSE(stored_object(json, 1).contains("indicator_gap"));
 }
 
+TEST_CASE("A box's case is stored only when set, by a text box, an indicator and a clock",
+          "[freeform][document]")
+{
+    auto doc = make_document("x", {"out-main"});
+    REQUIRE(add_object(doc, "out-main", 0, make_text_object(doc, {1920, 1080})));
+    REQUIRE(add_object(doc, "out-main", 0, make_indicator_object(doc, {1920, 1080})));
+    REQUIRE(add_object(doc, "out-main", 0, make_clock_object(doc, {1920, 1080})));
+    auto& objects = doc.decks[0].slides[0].objects;
+    auto json = doc.to_json();
+    for (const auto& o : json.at("decks").at(0).at("slides").at(0).at("objects")) {
+        CHECK_FALSE(o.contains("text_case"));
+    }
+    CHECK(Document::from_json(json).decks[0].slides[0].objects[0].text_case
+          == seventhslide::canvas::TextCase::None);
+
+    objects[0].text_case = seventhslide::canvas::TextCase::Upper;
+    objects[1].text_case = seventhslide::canvas::TextCase::Lower;
+    objects[2].text_case = seventhslide::canvas::TextCase::Upper;
+    json = doc.to_json();
+    auto& stored = json.at("decks").at(0).at("slides").at(0).at("objects");
+    CHECK(stored.at(0).at("text_case") == "upper");
+    CHECK(stored.at(1).at("text_case") == "lower");
+    CHECK(stored.at(2).at("text_case") == "upper");
+    const auto read = Document::from_json(json);
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        CHECK(read.decks[0].slides[0].objects[i].text_case == objects[i].text_case);
+    }
+
+    // A name it does not know shows the words as typed.
+    stored.at(0)["text_case"] = "title";
+    CHECK(Document::from_json(json).decks[0].slides[0].objects[0].text_case
+          == seventhslide::canvas::TextCase::None);
+}
+
 TEST_CASE("clock object json round-trips without baked time", "[freeform][document]")
 {
     auto doc = make_document("x", {"out-main"});

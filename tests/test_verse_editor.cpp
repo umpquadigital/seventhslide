@@ -248,7 +248,7 @@ TEST_CASE("The guided verse editor carries every field of a text style", "[app][
 
     TextStyle every;
     auto& [s_bold, s_italic, s_underline, s_size_pct, s_size_px, s_rise_pct, s_color, s_font,
-           s_gap_pct, s_gap_space, s_line] = every;
+           s_gap_pct, s_gap_space, s_keep_case, s_line] = every;
     s_bold = true;
     s_italic = true;
     s_underline = true;
@@ -260,6 +260,8 @@ TEST_CASE("The guided verse editor carries every field of a text style", "[app][
     s_font = "Georgia";
     s_gap_pct = 50;
     s_gap_space = true;
+    // Nor is a kept case: only a key filled into a title has one.
+    s_keep_case = false;
     auto& [l_align, l_before_pct, l_after_pct, l_indent_pct, l_line_pct] = s_line;
     l_align = "center";
     l_before_pct = 50;
