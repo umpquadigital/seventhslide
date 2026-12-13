@@ -89,7 +89,7 @@ PlaybackController::~PlaybackController()
     session_.set_players({});
     // The mixer's clock may be reading these players right now.
     for (auto& [instance, deck] : decks_) {
-        place(deck, {});
+        deck.place(mixer_, {});
         deck.player().unload();
     }
     for (auto& [key, player] : object_players_) {
@@ -172,7 +172,7 @@ std::size_t PlaybackController::count_decks(bool video, MediaDeck::State state) 
 
 bool PlaybackController::any_leaving() const noexcept
 {
-    return !content_frames_until_.empty()
+    return !held_content_.empty()
            || std::any_of(decks_.begin(), decks_.end(), [](const auto& entry) {
                   return entry.second.state == MediaDeck::State::Leaving;
               });
@@ -224,11 +224,8 @@ media::IMediaPlayer* PlaybackController::player_for(std::uint64_t media_instance
     if (it == decks_.end()) {
         MediaDeck deck;
         deck.video = kind == model::ContentKind::Video;
-        deck.sound = std::make_unique<audio::AudioFilePlayer>();
-        if (deck.video) {
-            deck.picture = std::make_unique<render::MpvMediaPlayer>();
-            deck.av = std::make_unique<VideoWithSound>(*deck.picture, *deck.sound);
-        } else {
+        static_cast<AvPlayer&>(deck) = deck.video ? AvPlayer::make_video() : AvPlayer::make_sound();
+        if (!deck.video) {
             deck.transport = std::make_unique<AudioTransport>(
                 *deck.sound, [this, media_instance](bool play) { transport(media_instance, play); });
         }
@@ -236,22 +233,6 @@ media::IMediaPlayer* PlaybackController::player_for(std::uint64_t media_instance
         it = decks_.emplace(media_instance, std::move(deck)).first;
     }
     return &it->second.player();
-}
-
-void PlaybackController::place(MediaDeck& deck, std::string_view stack_id)
-{
-    if (deck.strip == stack_id) {
-        return;
-    }
-    if (deck.strip.empty()) {
-        mixer_.add_source(stack_id, deck.sound.get(),
-                          deck.video ? model::k_item_type_video : model::k_item_type_audio);
-    } else if (stack_id.empty()) {
-        mixer_.remove_source(deck.sound.get());
-    } else {
-        mixer_.move_source(deck.sound.get(), stack_id);
-    }
-    deck.strip = std::string(stack_id);
 }
 
 PlaybackController::Decks::iterator PlaybackController::end_deck(Decks::iterator it, bool gone)
@@ -305,13 +286,13 @@ PlaybackController::Decks::iterator PlaybackController::release(Decks::iterator 
                                                                qint64 keep_picture_ms)
 {
     auto& deck = it->second;
-    place(deck, {});
+    deck.place(mixer_, {});
     deck.player().unload();
     if (deck.video) {
         // Its last picture stays for the outgoing side of its change; a cued
         // one was on no output.
         const auto key = scene::content_video_key(it->first);
-        content_frames_until_[key] = leaving_clock_.elapsed() + keep_picture_ms;
+        held_content_.hold(key, leaving_clock_.elapsed() + keep_picture_ms);
         cued_frames_.erase(key);
     }
     return decks_.erase(it);
@@ -511,7 +492,7 @@ void PlaybackController::sync_backends()
             fade_sound(deck, 1.0f, take_in_ms(deck, st->id));
         }
         deck.state = MediaDeck::State::Live;
-        content_frames_until_.erase(scene::content_video_key(instance));
+        held_content_.forget(scene::content_video_key(instance));
         if (deck.video) {
             sync_video(deck, *st);
         } else {
@@ -619,13 +600,14 @@ void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
         // Off the stack's strip as any sound that stops goes, its next block
         // fading out there (what that reads ahead, the seek below takes
         // back), and on to the cue strip by the sync below.
-        place(deck, {});
+        deck.place(mixer_, {});
     }
     if (was_shown && deck.video) {
         // The outputs' outgoing side may still paint its last picture.
-        content_frames_until_[scene::content_video_key(st.media_instance())] =
-            leaving_clock_.elapsed()
-            + std::max<qint64>(k_keep_last_picture_ms, session_.transition_ms_on(st.id));
+        held_content_.hold(scene::content_video_key(st.media_instance()),
+                           leaving_clock_.elapsed()
+                               + std::max<qint64>(k_keep_last_picture_ms,
+                                                  session_.transition_ms_on(st.id)));
     }
     if (was_shown && deck.player().has_media()) {
         // Back where it was taken off (or where the Preview moved it since).
@@ -659,10 +641,7 @@ bool PlaybackController::object_playing(std::string_view key) const
 
 void PlaybackController::release_object_player(ObjectPlayer& player)
 {
-    if (!player.sound_stack.empty()) {
-        mixer_.remove_source(player.sound.get());
-        player.sound_stack.clear();
-    }
+    player.place(mixer_, {});
     player.av->unload();
 }
 
@@ -682,7 +661,7 @@ void PlaybackController::sync_object_videos()
         // As long as the change its stack makes now.
         const int change_ms = session_.transition_ms_on(it->second.stack_id);
         release_object_player(it->second);
-        object_frames_until_[it->first] = now + std::max(0, change_ms);
+        held_objects_.hold(it->first, now + std::max(0, change_ms));
         it = object_players_.erase(it);
     }
     for (const auto& [stack_id, video] : wanted) {
@@ -703,9 +682,7 @@ void PlaybackController::sync_object_videos()
                 continue;
             }
             ObjectPlayer player;
-            player.picture = std::make_unique<render::MpvMediaPlayer>();
-            player.sound = std::make_unique<audio::AudioFilePlayer>();
-            player.av = std::make_unique<VideoWithSound>(*player.picture, *player.sound);
+            static_cast<AvPlayer&>(player) = AvPlayer::make_video();
             player.path = path.string();
             player.loop = video.loop;
             player.run = video.run;
@@ -714,20 +691,13 @@ void PlaybackController::sync_object_videos()
                 continue;
             }
             player.picture_due_ms = now + k_object_picture_wait_ms;
-            object_frames_until_.erase(video.key);
+            held_objects_.forget(video.key);
             it = object_players_.emplace(video.key, std::move(player)).first;
         }
         auto& player = it->second;
         player.stack_id = stack_id;
         // Its sound on its stack's strip, as a Media item's.
-        if (player.sound_stack != stack_id) {
-            if (player.sound_stack.empty()) {
-                mixer_.add_source(stack_id, player.sound.get(), model::k_item_type_video);
-            } else {
-                mixer_.move_source(player.sound.get(), stack_id);
-            }
-            player.sound_stack = stack_id;
-        }
+        player.place(mixer_, stack_id);
         if (video.mute != player.muted) {
             player.muted = video.mute;
             player.sound->fade_level(video.mute ? 0.0f : 1.0f, std::chrono::milliseconds(0));
@@ -745,7 +715,7 @@ void PlaybackController::sync_object_videos()
             }
         }
     }
-    if (object_videos_active() || !object_frames_until_.empty()) {
+    if (object_videos_active() || !held_objects_.empty()) {
         start_tick();
     }
 }
@@ -780,15 +750,7 @@ bool PlaybackController::publish_object_frames()
             moved = true;
         }
     }
-    const qint64 now = leaving_clock_.elapsed();
-    for (auto it = object_frames_until_.begin(); it != object_frames_until_.end();) {
-        if (now < it->second) {
-            ++it;
-            continue;
-        }
-        moved = object_frames_.erase(it->first) > 0 || moved;
-        it = object_frames_until_.erase(it);
-    }
+    moved = held_objects_.expire(leaving_clock_.elapsed(), object_frames_) || moved;
     if (moved && windows_ != nullptr) {
         windows_->set_source_frames("video", object_frames_);
     }
@@ -800,7 +762,7 @@ void PlaybackController::sync_audio(MediaDeck& deck, const session::StackRuntime
     const bool cued = deck.state == MediaDeck::State::Cued;
     deck.stack_id = st.id;
     // Its sound on the strip of the stack playing it, or its cue strip.
-    place(deck, cued ? audio::cue_strip_id(st.id) : st.id);
+    deck.place(mixer_, cued ? audio::cue_strip_id(st.id) : st.id);
     const auto& playback = st.playback();
     const auto path = resources_.resolve_media_path(model::k_audio_subdir, playback.filename);
     if (path.empty()) {
@@ -928,7 +890,7 @@ void PlaybackController::sync_video(MediaDeck& deck, const session::StackRuntime
     const bool cued = deck.state == MediaDeck::State::Cued;
     deck.stack_id = st.id;
     // Its sound on the strip of the stack showing it, or its cue strip.
-    place(deck, cued ? audio::cue_strip_id(st.id) : st.id);
+    deck.place(mixer_, cued ? audio::cue_strip_id(st.id) : st.id);
     const auto& v = st.playback();
     const std::filesystem::path path = resources_.resolve_media_path(model::k_videos_subdir, v.filename);
     if (path.empty()) {
@@ -1011,15 +973,7 @@ bool PlaybackController::publish_content_frames()
         }
     }
     // A video let go keeps its last picture until its change is over.
-    const qint64 now = leaving_clock_.elapsed();
-    for (auto it = content_frames_until_.begin(); it != content_frames_until_.end();) {
-        if (now < it->second) {
-            ++it;
-            continue;
-        }
-        moved = content_frames_.erase(it->first) > 0 || moved;
-        it = content_frames_until_.erase(it);
-    }
+    moved = held_content_.expire(leaving_clock_.elapsed(), content_frames_) || moved;
     // Published every time: a destination that started since the last tick
     // still needs the held pictures, and a presenter ignores a repeat itself.
     if (windows_ != nullptr) {
@@ -1127,7 +1081,7 @@ void PlaybackController::on_tick()
     const bool audio = any_audio_playing();
     const bool opening = any_audio_opening();
     const bool background = bg_video_player_ && bg_video_player_->has_media();
-    const bool objects = object_videos_active() || !object_frames_until_.empty();
+    const bool objects = object_videos_active() || !held_objects_.empty();
     tick_leaving();
     const bool leaving = any_leaving();
     const bool active = videos || audio || opening || background || objects || leaving;
