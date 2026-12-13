@@ -385,7 +385,7 @@ ListView {
                         }
                         const cy = rowDrag.mapToItem(itemList.contentItem, mouse.x, mouse.y).y
                         // Sideways too: the stack tabs may be beside the list.
-                        const threshold = itemList.panel.itemDragThreshold
+                        const threshold = Style.dragStart
                         // Not from a chevron press (no row to drag).
                         const sideways = Math.abs(mouse.x - rowDrag.pressLocalX) > threshold
                         if (!rowDrag.dragging && itemList.dragFromIndex >= 0

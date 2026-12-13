@@ -21,12 +21,15 @@ Item {
     property bool current: false
     /// The panel's padding round the tab: a marquee may start in it.
     property real marqueeBleed: 0
-    // A press on a row may become a drag onto the service (LibraryRowPress).
+    // A press on a row may become a drag (LibraryRowPress).
     property bool libDragging: false
     property real pressX: 0
     property real pressY: 0
     property real pressMs: 0
-    readonly property real dragThreshold: 12
+    /// A row's drag starts at twice the distance a reorder's does (and twice
+    /// that again just after the press, MultiSelect.shouldStartDrag), so a
+    /// click never arms a service ghost.
+    readonly property real dragThreshold: Style.dragStart * 2
 
     /// Its name where it is remembered (the tab showing, per computer).
     property string tabId

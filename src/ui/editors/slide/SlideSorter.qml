@@ -597,7 +597,7 @@ Rectangle {
                     }
                     if (!pressOnSlide)
                         return
-                    if (!sorterPane.sorterDragging && Math.abs(mouse.y - pressY) > 6)
+                    if (!sorterPane.sorterDragging && Math.abs(mouse.y - pressY) > Style.dragStart)
                         sorterPane.sorterDragging = true
                     if (sorterPane.sorterDragging)
                         updateDrop(mouse.x, mouse.y)

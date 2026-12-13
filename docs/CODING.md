@@ -1034,6 +1034,9 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
 - `js/Reorder.js` decides where a dragged row lands.
 - `ReorderDrag` and `ReorderMouseArea` implement drag-to-reorder lists.
 - `MultiSelect.autoScrollView` handles edge scrolling.
+- A press becomes a drag once the pointer has moved `Style.dragStart`; a
+  library row needs twice that (`LibraryTab.dragThreshold`). No view writes a distance of its own
+  (`tools/drag_threshold.py`, which CI runs).
 
 ### Shared controls
 

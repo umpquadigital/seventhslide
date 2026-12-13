@@ -84,7 +84,7 @@ Item {
                     return
                 const dx = mouse.x - titleArea.pressAt.x
                 const dy = mouse.y - titleArea.pressAt.y
-                if (!titleArea.dragging && dx * dx + dy * dy > 25) {
+                if (!titleArea.dragging && dx * dx + dy * dy > Style.dragStart * Style.dragStart) {
                     titleArea.dragging = true
                     titleArea.moved = true
                     panel.area.beginPanelDrag(panel.dockId, panel.title)

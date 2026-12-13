@@ -53,7 +53,6 @@ Rectangle {
 
     property real itemPressX: 0
     property real itemPressY: 0
-    readonly property real itemDragThreshold: 6
 
     readonly property bool hasItemSelection: root.selectedItemIds.length > 0
     readonly property int itemSelectionCount: root.selectedItemIds.length

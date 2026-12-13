@@ -287,7 +287,7 @@ Rectangle {
                                     return
                                 const cy = titleDrag.mapToItem(outputList.contentItem, mouse.x, mouse.y).y
                                 if (!titleDrag.dragging
-                                        && Math.abs(cy - titleDrag.pressContentY) > 6) {
+                                        && Math.abs(cy - titleDrag.pressContentY) > Style.dragStart) {
                                     titleDrag.dragging = true
                                     outputList.showDragGhost(
                                                 cardShell.name,

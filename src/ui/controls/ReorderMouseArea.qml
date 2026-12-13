@@ -39,7 +39,7 @@ MouseArea {
         if (!area.pressed)
             return
         const y = area.mapToItem(area.rows, mouse.x, mouse.y).y
-        if (!area._dragging && Math.abs(y - area._pressRowsY) > 5) {
+        if (!area._dragging && Math.abs(y - area._pressRowsY) > Style.dragStart) {
             area._dragging = true
             area.dragStarted()
             area.reorder.start(area.label, area.icon, area.index + 1, area._pressX, area._pressY)

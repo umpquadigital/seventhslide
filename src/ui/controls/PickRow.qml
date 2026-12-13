@@ -180,7 +180,7 @@ Rectangle {
             const dy = mouse.y - area.pressY
             if (area.dragging) {
                 row.dragMoved(mouse.x, mouse.y)
-            } else if (dx * dx + dy * dy > 36) {
+            } else if (dx * dx + dy * dy > Style.dragStart * Style.dragStart) {
                 area.dragging = true
                 row.dragStarted(mouse.x, mouse.y)
             }

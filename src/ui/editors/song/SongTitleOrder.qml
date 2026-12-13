@@ -271,7 +271,8 @@ GroupList {
                                         return
                                     const dx = mouse.x - chipDragArea.pressX
                                     const dy = mouse.y - chipDragArea.pressY
-                                    if (!chipDragArea.dragging && (dx * dx + dy * dy) > 36) {
+                                    if (!chipDragArea.dragging
+                                            && dx * dx + dy * dy > Style.dragStart * Style.dragStart) {
                                         chipDragArea.dragging = true
                                         group.dialog.beginChipOrderDrag(chip.index)
                                         group.panel.clearFieldFocus()

@@ -183,6 +183,9 @@ QtObject {
     /// A one-line list row. Two-line rows, dividers and nested rows size
     /// themselves.
     readonly property int listRowH: 32
+    /// How far the pointer moves from a press before the press becomes a
+    /// drag. Every drag starts at this distance (tools/drag_threshold.py).
+    readonly property int dragStart: 6
     /// Also-play sets. A linked row's chain icon takes its set's color,
     /// cycling through these in rundown order so neighboring sets differ.
     readonly property var linkSetColors: ["#2fb3a0", "#e0a43a", "#a084e8", "#e0707e"]
