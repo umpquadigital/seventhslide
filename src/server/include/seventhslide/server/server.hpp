@@ -107,6 +107,8 @@ struct ServerOptions {
     int hold_again_ms = 60 * 1000;
     /// As ``link::SyncNode::Options::auto_send`` (tests wait less).
     link::AutoSender::Waits auto_send;
+    /// As ``link::SyncNode::Options::sync_now_quiet_ms`` (tests wait less).
+    int sync_now_quiet_ms = 3000;
 };
 
 /// The library ``text`` names among ``uids``: the whole uid or enough of its

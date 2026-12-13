@@ -1273,7 +1273,7 @@ TEST_CASE("Joined while not syncing automatically, a server waits for the librar
 
     REQUIRE(host.join(invite_to_reach(church, founded.admin))["ok"] == true);
     // Longer than syncing would wait with nothing moving: nobody has come yet.
-    run_events_for(3500);
+    run_events_for(1000);
     CHECK_FALSE(host->node().paused());
 
     church.link.connect_to("127.0.0.1", host->port(), std::nullopt);
@@ -1281,12 +1281,7 @@ TEST_CASE("Joined while not syncing automatically, a server waits for the librar
     INFO("church closed: " << why(church));
     CHECK(host->library(church.uid)->store().sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1});
     // All of it here: it waits to be asked again.
-    QElapsedTimer waited;
-    waited.start();
-    while (!host->node().paused() && waited.elapsed() < 10000) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-    }
-    CHECK(host->node().paused());
+    CHECK(seventhslide::test::wait_until([&] { return host->node().paused(); }, seventhslide::test::scaled(10000)));
 }
 
 TEST_CASE("A server says where it is on its libraries' lists, and invites name it there", "[server]")

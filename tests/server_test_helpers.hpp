@@ -69,6 +69,7 @@ struct ServerHost {
         options.apart_retry_ms = apart_retry_ms;
         options.hold_again_ms = hold_again_ms;
         options.auto_send = auto_send;
+        options.sync_now_quiet_ms = 300;
         server = std::make_unique<Server>(std::move(options));
     }
     void stop() { server.reset(); }
