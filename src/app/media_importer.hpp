@@ -4,7 +4,11 @@
 // GUI thread, FileImporter), taken from a conversion or a download, adopted
 // with a Freeform import, or copied into a Freeform document's own folder.
 //
-// MediaController owns one (``importer()``) and hands it its own state.
+// Every library file comes in through ``place_file``: an opaque name of its
+// own, moved into place, registered, and filed in its folder while that
+// folder exists. What follows - the size note, the thumbnails, the listing -
+// is ``announce_placed``'s. MediaController owns one (``importer()``) and
+// hands it its own state.
 
 #include "file_importer.hpp"
 
@@ -113,11 +117,37 @@ public:
     void announce_adopted(const std::vector<StagedMedia>& files, const std::vector<std::string>& filenames);
 
 private:
+    /// A file put in place: where it is, its name and its title.
+    struct Placed {
+        db::MediaKind kind = db::MediaKind::Image;
+        std::filesystem::path path;
+        std::string filename;
+        std::string title;
+    };
+
     /// Where an import's files go once they are copied.
     struct ImportTarget {
         db::MediaKind kind = db::MediaKind::Image;
         std::optional<std::int64_t> folder_id;
     };
+
+    /// ``staged`` (in ``kind``'s media folder) moved to a new opaque name
+    /// ending in ``extension`` and registered titled ``title``, filed in
+    /// ``folder_id`` while that folder exists (one deleted meanwhile: loose).
+    /// Inside the caller's transaction. Nullopt when the move fails, with
+    /// ``staged`` left where it was; a database error throws, the moved file
+    /// taken off the disk first.
+    [[nodiscard]] std::optional<Placed> place_file(db::MediaKind kind,
+                                                   const std::filesystem::path& staged,
+                                                   std::string_view extension,
+                                                   std::string_view title,
+                                                   std::optional<std::int64_t> folder_id);
+    /// Once ``placed`` is in: the size note for them all (unless ``note`` is
+    /// false), their thumbnails, and each kind's listing read again. A
+    /// Freeform's own files (``owner``) are listed nowhere: their thumbnails
+    /// are made from its folder.
+    void announce_placed(const std::vector<Placed>& placed, const std::string& owner = {},
+                         bool note = true);
 
     /// Move a copied batch into the library and report it. Runs from the
     /// event loop, so it never lets an exception out.
@@ -126,11 +156,15 @@ private:
     /// name of its own in the owner's folder, and nothing registered.
     void finish_freeform_import(db::MediaKind kind, const std::string& owner,
                                 const std::string& title, ImportBatch batch) noexcept;
-    /// Rename staged files into place, register them, refresh the browser.
-    /// Fills ``errors`` and returns the names the files now have.
+    /// Place a batch's copied files, register them and announce them. Fills
+    /// ``errors`` and returns the names the files now have.
     [[nodiscard]] QStringList commit_import(const ImportTarget& target,
                                             ImportBatch& batch,
                                             QStringList& errors);
+    /// A copied batch for ``dir``: each of ``local_paths``, refused before it
+    /// is copied when it is not a file of ``kind``.
+    [[nodiscard]] ImportBatch batch_for(db::MediaKind kind, std::filesystem::path dir,
+                                        const QStringList& local_paths);
 
     MediaController& media_;
     qint64 last_id_ = 0;

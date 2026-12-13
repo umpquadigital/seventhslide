@@ -299,7 +299,10 @@ Every folder table (image, video, audio, Freeform and web page folders) is a
 
 Each media kind has a file registry (`image_files`, `video_files`,
 `audio_files`) that stores each file under an opaque name that never changes.
-Renaming a file changes only its title.
+Renaming a file changes only its title. Every way a file comes into the
+library (an import, a conversion, a download, a Freeform import) places it
+through `MediaImporter::place_file` and announces it through
+`announce_placed`: the size note, the thumbnails and the listing.
 
 The differences between media kinds are defined in `db/media_kind.hpp`. Code
 asks it (for example, `hidden_when_in_use(kind)`) rather than testing for a
