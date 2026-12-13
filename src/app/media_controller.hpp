@@ -19,6 +19,7 @@
 #include "media_kind_qml.hpp"
 #include "media_library.hpp"
 #include "media_thumb_cache.hpp"
+#include "media_thumb_warmer.hpp"
 #include "off_gui.hpp"
 #include "open_library.hpp"
 #include "qml_ids.hpp"
@@ -31,7 +32,6 @@
 #include <QThreadPool>
 
 #include <array>
-#include <atomic>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -43,12 +43,10 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -289,17 +287,6 @@ public:
     /// The listing of ``kind``'s folders, read again (a folder made elsewhere).
     void refresh_folders(db::MediaKind kind);
 
-    /// Background-generate disk thumbs for filenames of ``kind`` currently listed (existing libraries),
-    /// or for the files of a Freeform's ``owner`` (freeform/own_media.hpp).
-    void schedule_warm_media_thumbs(db::MediaKind kind, std::vector<std::string> filenames,
-                                    const std::string& owner = {});
-    /// From the warming pool: video ``filename``'s thumbs are there, so its
-    /// row can show them. Rebuilds the video listing on the GUI thread (once
-    /// for however many land meanwhile); for a Freeform's own video
-    /// (``own``), which no listing shows, bumps ``filesRevision``.
-    void post_video_thumbs_made(const std::shared_ptr<std::atomic<bool>>& cancelled,
-                                const std::string& filename, bool own = false);
-
     [[nodiscard]] db::MediaRepository* media_repo() noexcept { return media_repo_.get(); }
 
     /// What the library calls ``filename``: its display name, else the
@@ -331,7 +318,8 @@ public:
     /// browsers; the caller does that with ``refresh`` after the new root is set.
     void on_library_switched();
     /// Drop queued thumbnail jobs and stop the running one after its current
-    /// file. Call before the media folder they write into goes away.
+    /// file (MediaThumbWarmer::cancel). Call before the media folder they
+    /// write into goes away.
     void cancel_thumb_warmers();
 
 
@@ -483,6 +471,9 @@ private:
     /// Nothing known of any file, and no look under way told: a library
     /// opened, switched or closed.
     void forget_file_status();
+    /// The warmer made listed videos ``filenames``' thumbnails: their rows
+    /// show them.
+    void video_thumbs_made_for(const std::vector<std::string>& filenames);
 
     OpenLibrary& library_;
     /// Every image-provider URL carries this, so same-named media in a new
@@ -491,22 +482,10 @@ private:
     int files_revision_ = 0;
     /// What sync knows of the files not here (``arrivalsChanged`` follows it).
     MediaArrivals arrivals_;
-    /// Thumbnail warming runs here, one job at a time. Each job holds the
-    /// cancel flag of the batch it was queued in by shared_ptr, so the flag
-    /// outlives this object for as long as any job can read it.
-    QThreadPool warm_thumbs_pool_;
-    std::shared_ptr<std::atomic<bool>> warm_thumbs_cancelled_ =
-        std::make_shared<std::atomic<bool>>(false);
-    /// Images and videos this library has already queued for warming. A browser rebuild
-    /// (every search keystroke, every folder change) queues only the rest; an
-    /// import queues its files again, as they may replace older ones.
-    std::unordered_set<std::string> warm_queued_;
-    /// A rebuild for new video thumbs is queued and has not run yet.
-    std::atomic<bool> video_thumbs_posted_{false};
-    /// Videos whose thumbs the warming pool has seen made since the last
-    /// rebuild, each with its batch's cancel flag.
-    std::mutex video_thumbs_made_mutex_;
-    std::vector<std::pair<std::shared_ptr<std::atomic<bool>>, std::string>> video_thumbs_made_;
+    /// Makes the thumbnails a listing shows and an import brings. A browser
+    /// rebuild queues only the files it has not queued; an import queues its
+    /// files again, as they may replace older ones.
+    MediaThumbWarmer warmer_{library_};
     /// By kind: what is known of each listed file, the files being looked at
     /// (by the look that is to tell), and the generation, moved each time the
     /// registry is read again: a row known from before is looked at again

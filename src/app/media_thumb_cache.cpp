@@ -290,6 +290,13 @@ std::filesystem::path video_thumb_path(const std::filesystem::path& media_dir,
            / std::to_string(max_edge) / (leaf + ".jpg");
 }
 
+bool video_thumbs_made(const std::filesystem::path& media_dir, std::string_view video_filename)
+{
+    std::error_code ec;
+    return std::filesystem::is_regular_file(
+        video_thumb_path(media_dir, video_filename, k_media_thumb_tier_sm), ec);
+}
+
 bool ensure_video_thumbs(const std::filesystem::path& media_dir,
                          const std::filesystem::path& source_path,
                          std::string_view video_filename,

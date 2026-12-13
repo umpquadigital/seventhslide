@@ -13,6 +13,7 @@
 #include "qvariant_json.hpp"
 #include "local_file_path.hpp"
 #include "media_thumb_cache.hpp"
+#include "media_thumb_warmer.hpp"
 #include "qml_ids.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
@@ -56,23 +57,6 @@ const QString k_view_mode_setting = QStringLiteral("mediaBrowser/viewMode");
 {
     return mode.trimmed().toLower() == QLatin1String("icons") ? QStringLiteral("icons")
                                                               : QStringLiteral("list");
-}
-
-/// Whether ``kind``'s files have thumbnails: an image's own picture, a
-/// video's frame. Sound shows its glyph.
-[[nodiscard]] constexpr bool has_thumbs(db::MediaKind kind) noexcept
-{
-    return kind == db::MediaKind::Image || kind == db::MediaKind::Video;
-}
-
-/// Whether a video's thumbs are on disk. Until they are, its row has no
-/// thumb URL and shows the glyph, so a file with no picture never asks.
-[[nodiscard]] bool video_thumbs_made(const std::filesystem::path& media_dir,
-                                     std::string_view filename)
-{
-    std::error_code ec;
-    return std::filesystem::is_regular_file(
-        video_thumb_path(media_dir, filename, k_media_thumb_tier_sm), ec);
 }
 
 /// Delete the thumbs of one file of ``kind``.
@@ -146,7 +130,7 @@ void MediaController::refresh(db::MediaKind kind)
 void MediaController::on_library_switched()
 {
     ++library_revision_;
-    warm_queued_.clear();
+    warmer_.forget_all();
     forget_file_status();
     set_arrivals({});
 }
@@ -161,7 +145,7 @@ void MediaController::files_arrived(db::MediaKind kind, const std::vector<std::s
     std::vector<std::string> paths;
     paths.reserve(names.size());
     for (const auto& name : names) {
-        warm_queued_.erase(name);
+        warmer_.forget(name);
         paths.push_back(subdir + name);
         probing_[k].erase(name);
         auto& status = file_status_[k][name];
@@ -197,11 +181,7 @@ void MediaController::refresh_listing(db::MediaKind kind, Reread what)
 
 void MediaController::cancel_thumb_warmers()
 {
-    warm_thumbs_pool_.clear();
-    warm_thumbs_cancelled_->store(true);
-    // Jobs queued from now on belong to a new batch.
-    warm_thumbs_cancelled_ = std::make_shared<std::atomic<bool>>(false);
-    warm_queued_.clear();
+    warmer_.cancel();
 }
 
 void MediaController::attach(db::Database& db)
@@ -246,11 +226,15 @@ MediaController::MediaController(OpenLibrary& library, QObject* parent)
         connect(lib, &FolderLibrary::errorOccurred, this, &MediaController::errorOccurred);
         connect(this, &MediaController::changed, lib, &FolderLibrary::changed);
     }
-    // One warmer at a time: the work is mostly disk, and a pool sized to the
-    // CPU only competes with the UI for it.
-    warm_thumbs_pool_.setMaxThreadCount(1);
     probe_pool_.setMaxThreadCount(1);
     connect(&arrivals_, &MediaArrivals::changed, this, &MediaController::arrivalsChanged);
+    connect(&warmer_, &MediaThumbWarmer::videoThumbsMade, this,
+            &MediaController::video_thumbs_made_for);
+    connect(&warmer_, &MediaThumbWarmer::ownThumbsMade, this, [this] {
+        // A Freeform's own video: no listing shows it, the editor does.
+        ++files_revision_;
+        emit filesArrived();
+    });
 }
 
 MediaLibrary* MediaController::library(MediaKindQml::Kind kind)
@@ -271,8 +255,7 @@ qint64 MediaController::folder_id(db::MediaKind kind) const noexcept
 
 MediaController::~MediaController()
 {
-    cancel_thumb_warmers();
-    warm_thumbs_pool_.waitForDone();
+    warmer_.cancel();
     probe_pool_.waitForDone();
 }
 
@@ -690,7 +673,7 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
                 && (looking == probing_[k].end() || looking->second.generation != generation)) {
                 probe.push_back(file.filename);
             }
-            if (warm_queued_.insert(file.filename).second) {
+            if (warmer_.queue_first(file.filename)) {
                 warm_filenames.push_back(file.filename);
             }
         }
@@ -703,101 +686,25 @@ FolderLibrary::FileRows MediaController::media_file_rows(db::MediaKind kind)
             .then = [this, kind, unknown = std::move(probe),
                      warm = std::move(warm_filenames)]() mutable {
                 probe_files(kind, std::move(unknown));
-                schedule_warm_media_thumbs(kind, std::move(warm));
+                warmer_.warm(kind, std::move(warm));
             }};
 }
 
-void MediaController::schedule_warm_media_thumbs(db::MediaKind kind,
-                                                 std::vector<std::string> filenames,
-                                                 const std::string& owner)
+void MediaController::video_thumbs_made_for(const std::vector<std::string>& filenames)
 {
-    if (filenames.empty()) {
-        return;
-    }
-    const auto media_dir = library_.media_root();
-    if (media_dir.empty()) {
-        return;
-    }
-    // Queued, not dropped, until cancel_thumb_warmers: closing a library
-    // cancels its batch, so a job never writes into an outgoing library's
-    // media folder past the file it is on.
-    // ``this`` outlives every job: the destructor waits for the pool.
-    // A Freeform's own files are in its owner's folder; their thumbnails are
-    // kept by name with the library's, as their names are unique too.
-    const auto dir = owner.empty() ? media_dir / db::media_subdir(kind)
-                                   : freeform::own_media_dir(media_dir, owner);
-    warm_thumbs_pool_.start([this, media_dir, dir, kind, own = !owner.empty(),
-                             filenames = std::move(filenames), cancelled = warm_thumbs_cancelled_] {
-        for (const auto& fn : filenames) {
-            if (cancelled->load()) {
-                return;
-            }
-            const auto source = dir / fn;
-            if (kind == db::MediaKind::Image) {
-                ensure_media_thumbs_all_tiers(media_dir, source, fn);
-                continue;
-            }
-            // A listed video's row is told its thumbs are there, made now
-            // or before; a Freeform's own only when they are new.
-            const bool had = own && video_thumbs_made(media_dir, fn);
-            if (ensure_video_thumbs(media_dir, source, fn) && !had) {
-                post_video_thumbs_made(cancelled, fn, own);
-            }
+    const auto k = db::media_index(db::MediaKind::Video);
+    auto& known = file_status_[k];
+    bool moved = false;
+    for (const auto& name : filenames) {
+        auto& status = known[name];
+        if (!status.present || !status.thumbs_ready) {
+            status = {true, true, files_generation_[k]};
+            moved = true;
         }
-    });
-}
-
-void MediaController::post_video_thumbs_made(const std::shared_ptr<std::atomic<bool>>& cancelled,
-                                             const std::string& filename, bool own)
-{
-    if (own) {
-        // A Freeform's own video: no listing shows it, the editor does.
-        QMetaObject::invokeMethod(
-            this,
-            [this, cancelled] {
-                if (!cancelled->load()) {
-                    ++files_revision_;
-                    emit filesArrived();
-                }
-            },
-            Qt::QueuedConnection);
-        return;
     }
-    {
-        const std::lock_guard lock(video_thumbs_made_mutex_);
-        video_thumbs_made_.emplace_back(cancelled, filename);
+    if (moved) {
+        refresh_listing(db::MediaKind::Video, Reread::FoldersOnly);
     }
-    // One rebuild for however many thumbs land before the GUI thread gets to it.
-    if (video_thumbs_posted_.exchange(true)) {
-        return;
-    }
-    QMetaObject::invokeMethod(
-        this,
-        [this] {
-            video_thumbs_posted_.store(false);
-            std::vector<std::pair<std::shared_ptr<std::atomic<bool>>, std::string>> made;
-            {
-                const std::lock_guard lock(video_thumbs_made_mutex_);
-                made.swap(video_thumbs_made_);
-            }
-            const auto k = db::media_index(db::MediaKind::Video);
-            auto& known = file_status_[k];
-            bool moved = false;
-            for (const auto& [batch_cancelled, name] : made) {
-                if (batch_cancelled->load()) {
-                    continue;  // of a library since closed
-                }
-                auto& status = known[name];
-                if (!status.present || !status.thumbs_ready) {
-                    status = {true, true, files_generation_[k]};
-                    moved = true;
-                }
-            }
-            if (moved) {
-                refresh_listing(db::MediaKind::Video, Reread::FoldersOnly);
-            }
-        },
-        Qt::QueuedConnection);
 }
 
 void MediaController::setMediaViewMode(const QString& mode)
@@ -920,8 +827,8 @@ QString MediaController::mediaThumbUrl(MediaKindQml::Kind kind, const QString& f
         if (const auto place = place_of(*mk, ref); place && place->own) {
             std::error_code ec;
             if (std::filesystem::is_regular_file(place->path, ec)
-                && warm_queued_.insert(place->leaf).second) {
-                schedule_warm_media_thumbs(*mk, {place->leaf}, place->own->owner);
+                && warmer_.queue_first(place->leaf)) {
+                warmer_.warm(*mk, {place->leaf}, place->own->owner);
             }
         }
     }
@@ -1114,10 +1021,7 @@ std::optional<std::string> MediaController::adopt_staged(
             emit errorOccurred(note);
         }
     }
-    warm_queued_.insert(filename);
-    if (has_thumbs(kind)) {
-        schedule_warm_media_thumbs(kind, {filename});
-    }
+    warmer_.warm(kind, {filename});
     refresh_listing(kind, Reread::Files);
     if (replacing) {
         emit filesReplaced();
@@ -1167,13 +1071,10 @@ void MediaController::announce_adopted(const std::vector<StagedMedia>& files,
         const auto size = std::filesystem::file_size(
             library_.media_root() / db::media_subdir(files[i].kind) / filenames[i], ec);
         bytes += ec ? 0 : static_cast<std::int64_t>(size);
-        warm_queued_.insert(filenames[i]);
         by_kind[files[i].kind].push_back(filenames[i]);
     }
     for (auto& [kind, names] : by_kind) {
-        if (has_thumbs(kind)) {
-            schedule_warm_media_thumbs(kind, std::move(names));
-        }
+        warmer_.warm(kind, std::move(names));
     }
     for (const auto kind : kinds) {
         refresh_listing(kind, Reread::Files);
@@ -1288,16 +1189,13 @@ void MediaController::finish_freeform_import(db::MediaKind kind, const std::stri
             const auto size = std::filesystem::file_size(dest, ec);
             bytes += ec ? 0 : static_cast<std::int64_t>(size);
             warm.push_back(own.name);
-            warm_queued_.insert(own.name);
         }
         if (import_note_ && !titles.isEmpty()) {
             if (const auto note = import_note_(titles, bytes); !note.isEmpty()) {
                 emit errorOccurred(note);
             }
         }
-        if (has_thumbs(kind) && !warm.empty()) {
-            schedule_warm_media_thumbs(kind, std::move(warm), owner);
-        }
+        warmer_.warm(kind, std::move(warm), owner);
     } catch (const std::exception& ex) {
         errors.push_back(app::report_entry_error(__func__, ex));
     }
@@ -1406,18 +1304,15 @@ QStringList MediaController::commit_import(const ImportTarget& target,
         const auto size = std::filesystem::file_size(p.path, ec);
         bytes += ec ? 0 : static_cast<std::int64_t>(size);
         warm.push_back(p.filename);
-        warm_queued_.insert(p.filename);
     }
     if (import_note_) {
         if (const auto note = import_note_(titles, bytes); !note.isEmpty()) {
             emit errorOccurred(note);
         }
     }
-    if (has_thumbs(target.kind)) {
-        // Thumbs are the expensive half of an import (decode and scale, three
-        // tiers per file), so they go to the warming pool too.
-        schedule_warm_media_thumbs(target.kind, std::move(warm));
-    }
+    // Thumbs are the expensive half of an import (decode and scale, three
+    // tiers per file), so they go to the warming pool too.
+    warmer_.warm(target.kind, std::move(warm));
     refresh_listing(target.kind, Reread::Files);
     return filenames;
 }

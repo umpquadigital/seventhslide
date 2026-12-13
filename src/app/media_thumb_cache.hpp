@@ -74,6 +74,11 @@ void remove_media_thumbs(const std::filesystem::path& media_dir,
                                                      std::string_view video_filename,
                                                      int max_edge);
 
+/// Whether a video's thumbs are on disk. Until they are, its row has no
+/// thumb URL and shows the glyph, so a file with no picture never asks.
+[[nodiscard]] bool video_thumbs_made(const std::filesystem::path& media_dir,
+                                     std::string_view video_filename);
+
 /// Ensure every tier of a video's thumb exists and is not older than the
 /// video: one frame (grab_video_frame) makes all three. False when the video
 /// has no picture SeventhSlide can decode.

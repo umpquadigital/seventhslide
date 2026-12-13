@@ -111,6 +111,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     function_image_provider.cpp
     media_thumb_provider.cpp
     media_thumb_cache.cpp
+    media_thumb_warmer.cpp
     video_frame.cpp
     web_library_controller.cpp
     source_routing.cpp
