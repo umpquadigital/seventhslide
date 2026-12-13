@@ -35,6 +35,11 @@
 // starts from the newest snapshot rather than replaying every change file.
 // It waits while the library's files go on coming (``files_coming``), and
 // joins anyway once none has come for a while (``Options::join_wait_ms``).
+// Until the library has arrived (``Report::arrived``), nothing but sync
+// writes its database: a record there before the join would stop it, and
+// one after it would pass for the library having come. Until then, what a
+// signage machine has (``record_machine``) is let go of, and a Send
+// (``write_send``) is refused.
 //
 // A signage machine keeps the member list of a library alone
 // (``Options::list_only``): no database is opened, no media folder made, and
@@ -185,7 +190,8 @@ public:
 
     /// Keep what signage machine ``machine`` said it has, on the library's
     /// thread, when it differs from its row (``db::SignageRepository::record_machine``);
-    /// what was written goes with the next sync. Nothing without a database.
+    /// what was written goes with the next sync. Nothing until the library
+    /// has arrived here.
     void record_machine(model::SignageMachine machine);
     /// The programs whose changes are sent by themselves, by uid
     /// (``db::SignageRepository::auto_send_programs``), read on the library's
@@ -225,7 +231,8 @@ public:
     /// (``signage::is_ahead``, by this computer's clock or the machine's,
     /// whichever is later; one that does not is let go of). It goes with the
     /// next sync, and is read back (``sends``). ``done`` gets why it could
-    /// not, for people, or nothing.
+    /// not, for people, or nothing. It is refused until the library has
+    /// arrived here.
     void write_send(NewSend send, std::function<void(std::string)> done);
     /// The newest Send the library has for each machine, as last read
     /// (``read_sends``): what this computer hands on.
