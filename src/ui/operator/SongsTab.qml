@@ -98,10 +98,9 @@ LibraryTab {
                                               : qsTr("Export the song to a folder"),
                                folder => exporter.exportSongXml(ids, folder))
         } else if (id === "images") {
-            const what = ids.length > 1
-                         ? qsTr("The %1 selected songs, a PNG image per slide, in one ZIP file.").arg(ids.length)
-                         : qsTr("\u201c%1\u201d, a PNG image per slide, in a ZIP file.").arg(tab.selectedSongTitle)
-            tab.exportImages(what, ids.length > 1 ? qsTr("Songs") : tab.selectedSongTitle,
+            const several = ids.length > 1
+            tab.exportImages(tab.dragLabel(), several ? "" : qsTr("Song"),
+                             several ? qsTr("Songs") : tab.selectedSongTitle,
                              (outputId, file) => exporter.exportSongImages(ids, outputId, file))
         } else if (id === "sheets") {
             const choices = exporter.songSheetChoices(ids)

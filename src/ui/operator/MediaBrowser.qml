@@ -485,11 +485,14 @@ LibraryTab {
         if (id === "images" && root.isFreeform) {
             const items = root.keysInListOrder("item").map(Number)
             const single = items.length === 1 && !folders.length
-            const name = (single && root.itemName(items[0])) || qsTr("Freeform")
-            const what = single
-                         ? qsTr("\u201c%1\u201d, a PNG image per slide, in a ZIP file.").arg(name)
-                         : qsTr("The selected Freeform items, a PNG image per slide, in one ZIP file.")
-            root.exportImages(what, name, (outputId, file) =>
+            const oneFolder = !items.length && folders.length === 1
+            const name = (single && root.itemName(items[0]))
+                         || (oneFolder && root.folderName(folders[0])) || qsTr("Freeform")
+            const subject = single || oneFolder ? name
+                            : !folders.length ? qsTr("%1 items").arg(items.length)
+                            : !items.length ? qsTr("%1 folders").arg(folders.length)
+                            : qsTr("%1 items and %2 folders").arg(items.length).arg(folders.length)
+            root.exportImages(subject, qsTr("Freeform"), name, (outputId, file) =>
                               exporter.exportFreeformImages(items, folders, outputId, file))
         } else if (id === "file" && root.isFreeform) {
             const items = root.keysInListOrder("item").map(Number)
