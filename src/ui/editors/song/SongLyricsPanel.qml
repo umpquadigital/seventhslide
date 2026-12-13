@@ -151,7 +151,7 @@ Item {
         if (panel.dialog.verseEditorLoading)
             return
         panel.dialog.verseEditorLoading = true
-        VerseEditor.sanitizeBreaks(verseEditorPane.textEdit, panel.dialog.verseBreakLabel())
+        VerseEditor.sanitize(verseEditorPane.textEdit, panel.dialog.verseBreakLabel())
         VerseEditor.applySpacing(verseEditorPane.textEdit)
         panel.dialog.draftContent = VerseEditor.markup(verseEditorPane.textEdit)
         panel.dialog.verseEditorLoading = false

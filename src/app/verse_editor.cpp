@@ -789,6 +789,36 @@ void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width)
     doc->setUndoRedoEnabled(undo);
 }
 
+void split_verse_soft_breaks(QTextDocument* doc)
+{
+    if (!doc) {
+        return;
+    }
+    // From the end, so the positions still to visit stay where they were.
+    // A break takes one position as the line separator did, so text after it
+    // keeps its position too. The new line copies the line's block and char
+    // formats, so its <p=...> settings carry to both halves.
+    QTextCursor cursor(doc);
+    bool editing = false;
+    for (int pos = doc->characterCount() - 1; pos >= 0; --pos) {
+        if (doc->characterAt(pos) != QChar::LineSeparator) {
+            continue;
+        }
+        if (!editing) {
+            // Only once there is one: even an empty edit says the text changed.
+            cursor.beginEditBlock();
+            editing = true;
+        }
+        cursor.setPosition(pos);
+        cursor.setPosition(pos + 1, QTextCursor::KeepAnchor);
+        cursor.removeSelectedText();
+        cursor.insertBlock();
+    }
+    if (editing) {
+        cursor.endEditBlock();
+    }
+}
+
 void sanitize_verse_breaks(QTextDocument* doc, const QString& break_label)
 {
     if (!doc) {
