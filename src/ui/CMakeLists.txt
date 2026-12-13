@@ -151,6 +151,23 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SlideStage.qml
         editors/slide/SlideSorter.qml
         editors/slide/SlideSidebar.qml
+        editors/slide/SidebarLyricLinesSection.qml
+        editors/slide/SidebarChordsSection.qml
+        editors/slide/SidebarCitationsSection.qml
+        editors/slide/SidebarFillSection.qml
+        editors/slide/SidebarOutlineSection.qml
+        editors/slide/SidebarEffectsSection.qml
+        editors/slide/SidebarShapeSection.qml
+        editors/slide/SidebarPictureSection.qml
+        editors/slide/SidebarTableSection.qml
+        editors/slide/SidebarVideoSection.qml
+        editors/slide/SidebarTextSection.qml
+        editors/slide/SidebarLiveSection.qml
+        editors/slide/SidebarShownOnSection.qml
+        editors/slide/SidebarGeometrySection.qml
+        editors/slide/SidebarSlidePane.qml
+        editors/slide/SidebarBuildPane.qml
+        editors/slide/SidebarNotesPane.qml
         editors/slide/SidebarSection.qml
         editors/slide/SidebarRow.qml
         editors/slide/SidebarLineType.qml
