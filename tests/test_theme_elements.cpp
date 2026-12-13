@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using seventhslide::freeform::ObjectType;
@@ -683,6 +684,29 @@ TEST_CASE("Each theme body option is one row with its own names", "[theme][eleme
         REQUIRE(row.range.has_value() == ranged);
         REQUIRE(row.choices.empty() == (row.kind != BodyFieldKind::Choice));
     }
+    // The names stored themes and the designer already use.
+    const std::set<std::pair<std::string_view, std::string_view>> names = {
+        {"active_line", "active_line"},
+        {"other_lines", "other_lines"},
+        {"show_chords", "show_chords"},
+        {"chord_size_pct", "chord_size_pct"},
+        {"chord_gap_pct", "chord_gap_pct"},
+        {"chord_color", "chord_color"},
+        {"chord_shapes", "chord_shapes"},
+        {"verse_numbers", "verse_numbers"},
+        {"verse_font_family", "verse_font_family"},
+        {"verse_font_size", "verse_font_size"},
+        {"verse_font_bold", "verse_font_bold"},
+        {"verse_font_italic", "verse_font_italic"},
+        {"verse_color", "verse_color"},
+        {"verse_valign", "verse_valign"},
+        {"verse_margin_right_pct", "verse_margin_pct"},
+    };
+    std::set<std::pair<std::string_view, std::string_view>> table;
+    for (const auto& row : seventhslide::theme::body_fields()) {
+        table.emplace(row.stored, row.designer);
+    }
+    REQUIRE(table == names);
 }
 
 TEST_CASE("Every theme body option keeps its value through every path", "[theme][elements][body]")
@@ -751,7 +775,9 @@ TEST_CASE("Every theme body option keeps its value through every path", "[theme]
         const auto moved = ElementSet::from_json(style.at(std::string(k_elements_key)));
         const auto& moved_list = lyrics ? moved.song : moved.bible;
         REQUIRE(moved_list.size() == 1);
-        REQUIRE(moved_list.front().body == resized.body);
+        // Each binding stores its own options: what the element keeps of
+        // the other's goes with it.
+        REQUIRE(moved_list.front().body == nlohmann::json(resized).get<Element>().body);
 
         // The box the theme paints with has it.
         set.canvas = small;
