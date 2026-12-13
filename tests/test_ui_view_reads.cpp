@@ -394,8 +394,7 @@ TEST_CASE("Settings: the Fonts page says what is missing and draws each face", "
                 VALUES ('one', '{"objects":[{"font_family":"Gotham"}]}'))");
     facade.fonts()->refresh();
     OperatorUi ui(facade);
-    REQUIRE(QTest::qWaitFor([&] { return seventhslide::db::FontRepository(*db).bundled_taken(); },
-                            seventhslide::test::scaled(20000)));
+    REQUIRE(seventhslide::test::took_shipped_fonts(*db));
 
     // The bar says so, and goes to where it is put right.
     QObject* dialog = ui.find_component("AppSettingsDialog");

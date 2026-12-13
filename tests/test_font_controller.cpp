@@ -84,7 +84,7 @@ struct Library {
     /// Until the library has had its copy of the shipped fonts.
     void wait_for_shipped()
     {
-        REQUIRE(QTest::qWaitFor([this] { return rows().bundled_taken(); }, seventhslide::test::scaled(20000)));
+        REQUIRE(seventhslide::test::took_shipped_fonts(*facade.open_library().database()));
         settle();
     }
     /// The library as one from before the shipped fonts were copied in, with
@@ -590,9 +590,7 @@ TEST_CASE("Files waiting for nothing to be live go when the program does", "[fon
     {
         SessionFacade facade;
         REQUIRE(facade.init_libraries(dir.path / "data"));
-        REQUIRE(QTest::qWaitFor(
-            [&] { return FontRepository(*facade.open_library().database()).bundled_taken(); },
-            seventhslide::test::scaled(20000)));
+        REQUIRE(seventhslide::test::took_shipped_fonts(*facade.open_library().database()));
         settle();
         folder = facade.media_root() / "fonts";
         shipped = files_in(folder);

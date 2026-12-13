@@ -344,7 +344,8 @@ the same font added on two computers becomes a single record.
   fonts the program ships (`third_party/fonts`), which each library takes
   once. A library that a test creates takes none
   (`FontController::set_takes_shipped_for_tests`), unless the test turns the copy on
-  (`tests/shipped_fonts.hpp`).
+  (`tests/shipped_fonts.hpp`). A test that needs the copy in what it draws
+  waits for it with `took_shipped_fonts`.
 - Slides use the library's fonts and no others. `fonts::FontRegistry` maps a
   family to its file, and `app::FontController` (`session.fonts`) fills the
   registry.
