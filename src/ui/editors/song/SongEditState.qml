@@ -377,9 +377,7 @@ QtObject {
             state.rawOrder = String(cur.order)
             state.orderChips = SongText.orderTokens(String(cur.order))
         }
-        state.selectedThemeCode = ""
-        state.selectedThemeIndex = -1
-        state.themeMapEditor.themeMap = {}
+        state.clearThemePick()
         state.ensureThemeChip()
     }
 
@@ -488,14 +486,19 @@ QtObject {
         return out
     }
 
+    /// No theme change picked, and none in the map editor.
+    function clearThemePick() {
+        state.selectedThemeCode = ""
+        state.selectedThemeIndex = -1
+        state.themeMapEditor.themeMap = {}
+    }
+
     /// Keep a theme change loaded in the map editor while the order has one:
     /// the one picked if it is still there, else the first. Nothing otherwise.
     function ensureThemeChip() {
         const codes = state.themeChipCodes()
         if (!codes.length) {
-            state.selectedThemeCode = ""
-            state.selectedThemeIndex = -1
-            state.themeMapEditor.themeMap = {}
+            state.clearThemePick()
             return
         }
         const cur = String(state.selectedThemeCode || "").toUpperCase()
@@ -1054,15 +1057,19 @@ QtObject {
             return
         state.persistActiveArrangement()
         state.activeArrangementId = want
-        const a = state.findArrangement(want)
+        state.loadArrangement(state.findArrangement(want))
+    }
+
+    /// Show arrangement ``a`` (``{order, chips}``): its order, with its
+    /// first chip picked, and its theme changes, the first loaded in the map
+    /// editor.
+    function loadArrangement(a) {
         const orderText = String((a && a.order) || "").trim()
         state.orderChips = SongText.orderTokens(orderText)
         state.rawOrder = state.orderChips.join(" ")
         state.chipMaps = SongText.chipMaps((a && a.chips) || {})
         state.selectedOrderIndex = state.orderChips.length ? 0 : -1
-        state.selectedThemeCode = ""
-        state.selectedThemeIndex = -1
-        state.themeMapEditor.themeMap = {}
+        state.clearThemePick()
         state.ensureThemeChip()
         state.followThemePick()
     }
@@ -1140,17 +1147,7 @@ QtObject {
             return
         state.arrangements = next
         state.activeArrangementId = String(next[0].id)
-        const a = next[0]
-        const orderText = String(a.order || "").trim()
-        state.orderChips = SongText.orderTokens(orderText)
-        state.rawOrder = state.orderChips.join(" ")
-        state.chipMaps = SongText.chipMaps(a.chips || {})
-        state.selectedOrderIndex = state.orderChips.length ? 0 : -1
-        state.selectedThemeCode = ""
-        state.selectedThemeIndex = -1
-        state.themeMapEditor.themeMap = {}
-        state.ensureThemeChip()
-        state.followThemePick()
+        state.loadArrangement(next[0])
     }
 
     function addVerse() {
