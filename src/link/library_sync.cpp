@@ -70,8 +70,6 @@ void give_back_memory()
 constexpr int k_settle_ms = 300;
 /// ...but no longer than this after the first thing that did.
 constexpr qint64 k_longest_wait_ms = 2000;
-/// How often the library's thread looks for an edit made here.
-constexpr int k_edit_check_ms = 1000;
 /// A sync that could not read the member list is tried again after this...
 constexpr int k_list_retry_first_ms = 2000;
 /// ...and twice as long each time after, up to this.
@@ -590,7 +588,7 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
         if (work->options.watch_edits) {
             // On this thread: the database is looked at where it is used.
             auto* edits = new QTimer(context_);
-            edits->setInterval(k_edit_check_ms);
+            edits->setInterval(work->options.edit_check_ms);
             connect(edits, &QTimer::timeout, context_, [this, work] {
                 const int before = work->data_version;
                 const bool settled = work->edit_settled();

@@ -99,6 +99,8 @@ public:
         bool list_only = false;
         /// How long an edit here settles before it is sent.
         int edit_settle_ms = 1500;
+        /// How often the library's thread looks for an edit made here.
+        int edit_check_ms = 1000;
         /// Joining gives up waiting for the link after this long with none of
         /// the library's files coming.
         qint64 join_wait_ms = 60LL * 1000;

@@ -142,6 +142,7 @@ public:
         options.library.box_params = link_fixture::k_quick;
         options.library.watch_edits = true;
         options.library.edit_settle_ms = 200;
+        options.library.edit_check_ms = 100;
         options.library.join_wait_ms = seventhslide::test::scaled(times_.join_wait_ms);
         options.library.clock = [looks = join_looks_, this] {
             looks->fetch_add(1);

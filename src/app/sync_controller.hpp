@@ -180,6 +180,12 @@ public:
         /// Files arriving for the open library are told to the window this
         /// long after the first of them.
         int arrived_ms = 250;
+        /// How long an edit in the window settles before it is sent
+        /// (``link::LibrarySync::Options``; tests wait less).
+        int edit_settle_ms = 1500;
+        /// How often the libraries look for an edit in the window
+        /// (``link::LibrarySync::Options``; tests look more often).
+        int edit_check_ms = 1000;
     };
 
     SyncController(SessionFacade& facade, Options options, QObject* parent = nullptr);
