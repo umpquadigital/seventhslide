@@ -20,7 +20,7 @@ const QString k_lang = QStringLiteral("lang");
 
 int AuthorListModel::rowCount(const QModelIndex& parent) const
 {
-    return parent.isValid() ? 0 : count();
+    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
 }
 
 QVariant AuthorListModel::data(const QModelIndex& index, int role) const
@@ -46,6 +46,7 @@ QHash<int, QByteArray> AuthorListModel::roleNames() const
 
 void AuthorListModel::load(const QVariantList& authors)
 {
+    reset_pick();
     beginResetModel();
     rows_.clear();
     for (const auto& entry : authors) {
@@ -89,6 +90,7 @@ void AuthorListModel::remove(int row)
     rows_.erase(rows_.begin() + row);
     endRemoveRows();
     emit countChanged();
+    removed(row);
 }
 
 void AuthorListModel::move(int from, int to)
@@ -99,9 +101,15 @@ void AuthorListModel::move(int from, int to)
     beginMoveRows({}, from, from, {}, move_destination(from, to));
     move_element(rows_, static_cast<std::size_t>(from), static_cast<std::size_t>(to));
     endMoveRows();
+    moved(from, to);
 }
 
-QString AuthorListModel::nameAt(int row) const
+bool AuthorListModel::empty_at(int row) const
+{
+    return has_row(row) && name_at(row).trimmed().isEmpty();
+}
+
+QString AuthorListModel::name_at(int row) const
 {
     return has_row(row) ? rows_[static_cast<std::size_t>(row)].name : QString();
 }

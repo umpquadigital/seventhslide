@@ -151,6 +151,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     song_text.cpp
     song_keys.cpp
     author_list_model.cpp
+    picked_rows_model.cpp
     songbook_list_model.cpp
     clipboard.cpp
     platform_qml.cpp

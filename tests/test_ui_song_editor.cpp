@@ -1017,7 +1017,7 @@ TEST_CASE("The song editor credits its authors", "[ui][song-edit]")
     // Up the list, credits and all: the order the song credits them in.
     REQUIRE(QMetaObject::invokeMethod(state, "moveAuthor", Q_ARG(QVariant, -1)));
     CHECK(state->property("selectedAuthorIndex").toInt() == 0);
-    CHECK(authors->nameAt(0) == QStringLiteral("Anon"));
+    CHECK(authors->name_at(0) == QStringLiteral("Anon"));
     QTest::qWait(20);
     CHECK(checked_at(0) == QList<bool>{false, false, false, true, false});
 
@@ -1593,7 +1593,7 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     const auto author_names = [&] {
         QStringList out;
         for (int row = 0; row < authors->count(); ++row) {
-            out.push_back(authors->nameAt(row));
+            out.push_back(authors->name_at(row));
         }
         return out;
     };
@@ -1651,8 +1651,13 @@ TEST_CASE("A song editor cell being edited stays with its row", "[ui][song-edit]
     REQUIRE(books->count() == 4);
     CHECK(books->data(books->index(2), seventhslide::app::SongbookListModel::NameRole).toString()
           == QStringLiteral("Zed"));
-    CHECK(books->isEmptyAt(3));
+    CHECK(books->empty_at(3));
     CHECK(panel->property("editingSongbook").toInt() == 3);
+    // Left by Shift+Tab before its first cell with nothing typed, it goes.
+    QTest::keyClick(ui.window(), Qt::Key_Backtab, Qt::ShiftModifier);
+    QTest::qWait(20);
+    CHECK(books->count() == 3);
+    CHECK(state->property("selectedSongbookIndex").toInt() == -1);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

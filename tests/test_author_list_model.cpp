@@ -34,7 +34,7 @@ QStringList names(const AuthorListModel& model)
 {
     QStringList out;
     for (int row = 0; row < model.count(); ++row) {
-        out.push_back(model.nameAt(row));
+        out.push_back(model.name_at(row));
     }
     return out;
 }
@@ -51,12 +51,12 @@ TEST_CASE("AuthorListModel loads a song's authors as the editor shows them", "[a
                 author(QStringLiteral("Anon"))});
 
     REQUIRE(model.count() == 2);
-    CHECK(model.nameAt(0) == QStringLiteral("John Newton"));
+    CHECK(model.name_at(0) == QStringLiteral("John Newton"));
     // A credit with no type is left out; a translation keeps its language.
     CHECK(credit_types(model, 0) == QStringList{QStringLiteral("words:"), QStringLiteral("translation:es")});
     CHECK(model.data(model.index(1), AuthorListModel::NameRole).toString() == QStringLiteral("Anon"));
     CHECK(model.data(model.index(0), AuthorListModel::CreditsRole).toList().size() == 2);
-    CHECK(model.nameAt(5).isEmpty());
+    CHECK(model.name_at(5).isEmpty());
     CHECK(model.credits_at(-1).isEmpty());
 }
 
@@ -122,8 +122,93 @@ TEST_CASE("AuthorListModel saves named rows only", "[app][authors]")
     CHECK(saved[1].toMap().value(QStringLiteral("roles")).toList().size() == 1);
 
     model.remove(0);
-    CHECK(model.nameAt(0) == QStringLiteral("B"));
+    CHECK(model.name_at(0) == QStringLiteral("B"));
     model.remove(9);
     model.clear();
     CHECK(model.count() == 0);
+}
+
+TEST_CASE("AuthorListModel keeps the author picked, and an unnamed one let go of goes", "[app][authors]")
+{
+    AuthorListModel model;
+    model.load({author(QStringLiteral("Isaac Watts")), author(QStringLiteral("John Newton")),
+                author(QStringLiteral("Fanny Crosby"))});
+    QSignalSpy picks(&model, &AuthorListModel::pickedChanged);
+    CHECK(model.picked() == -1);
+
+    // An author added and left without a name goes when another is picked;
+    // the one picked below it moves up with its row.
+    model.append(QStringLiteral(" "));
+    model.setPicked(3);
+    model.pick(1);
+    CHECK(model.picked() == 1);
+    CHECK(model.count() == 3);
+    model.append(QString());
+    model.pick(3);
+    model.pick(0);
+    CHECK(names(model) == QStringList{QStringLiteral("Isaac Watts"), QStringLiteral("John Newton"),
+                                      QStringLiteral("Fanny Crosby")});
+    CHECK(model.picked() == 0);
+
+    // A named one let go of stays.
+    model.letGo();
+    CHECK(model.picked() == -1);
+    CHECK(model.count() == 3);
+    model.removeIfEmpty(1);
+    CHECK(model.count() == 3);
+
+    // The pick follows its row as rows go and move, and goes with its row.
+    model.pick(2);
+    model.remove(0);
+    CHECK(model.picked() == 1);
+    model.move(1, 0);
+    CHECK(model.picked() == 0);
+    CHECK(model.name_at(0) == QStringLiteral("Fanny Crosby"));
+    model.append(QStringLiteral("Charles Wesley"));
+    model.move(2, 0);
+    CHECK(model.picked() == 1);
+    model.remove(1);
+    CHECK(model.picked() == -1);
+
+    // A row it has not got picks nothing; loaded rows are none picked.
+    model.pick(5);
+    CHECK(model.picked() == -1);
+    model.setPicked(0);
+    model.load({author(QStringLiteral("Isaac Watts"))});
+    CHECK(model.picked() == -1);
+    CHECK_FALSE(picks.isEmpty());
+}
+
+TEST_CASE("AuthorListModel's pick: the row picked again, rows below and above it", "[app][authors]")
+{
+    AuthorListModel model;
+    model.load({author(QStringLiteral("A")), author(QStringLiteral("B")), author(QStringLiteral("C"))});
+    QSignalSpy picks(&model, &AuthorListModel::pickedChanged);
+
+    model.pick(1);
+    model.pick(1);
+    CHECK(picks.count() == 1);
+    // Out of range: nothing.
+    model.setPicked(7);
+    CHECK(model.picked() == 1);
+    model.removeIfEmpty(7);
+    CHECK(model.count() == 3);
+
+    // An empty row below the pick goes with no shift.
+    model.append(QStringLiteral("  "));
+    model.removeIfEmpty(3);
+    CHECK(model.count() == 3);
+    CHECK(model.picked() == 1);
+    // A row below the pick going leaves it; one above moves it up.
+    model.remove(2);
+    CHECK(model.picked() == 1);
+    model.remove(0);
+    CHECK(model.picked() == 0);
+    CHECK(model.name_at(0) == QStringLiteral("B"));
+
+    // Letting go with nothing picked does nothing.
+    model.letGo();
+    const auto before = picks.count();
+    model.letGo();
+    CHECK(picks.count() == before);
 }
