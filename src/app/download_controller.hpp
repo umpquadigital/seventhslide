@@ -6,7 +6,7 @@
 // A link is looked up first (``lookupUrl``: what it holds, the heights it
 // comes in), then downloaded (``downloadUrl``) into a staging folder in the
 // kind's media folder; each file yt-dlp finishes there is taken into the
-// library (MediaController::adopt_staged), and the folder goes afterwards,
+// library (MediaImporter::adopt_staged), and the folder goes afterwards,
 // whatever happened. Before either, the app's own yt-dlp is brought up to
 // date when a day has passed (YtdlpUpdater::when_fresh).
 //

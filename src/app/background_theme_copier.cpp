@@ -1,6 +1,7 @@
 #include "background_theme_copier.hpp"
 
 #include "media_controller.hpp"
+#include "media_importer.hpp"
 #include "open_library.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
@@ -163,7 +164,7 @@ void BackgroundThemeCopier::import_file(const std::string& url, bool video,
         done({}, tr("The background theme's file could not be found"));
         return;
     }
-    const qint64 id = media_.import_freeform_media(
+    const qint64 id = media_.importer().import_freeform_media(
         video ? db::MediaKind::Video : db::MediaKind::Image, {QString::fromStdString(path.string())},
         owner, title.empty() ? std::string("Background") : title);
     pending_.emplace(id, std::move(done));

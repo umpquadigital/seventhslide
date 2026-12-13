@@ -10,6 +10,7 @@
 #include "library_controller.hpp"
 #include "local_file_path.hpp"
 #include "media_controller.hpp"
+#include "media_importer.hpp"
 #include "open_library.hpp"
 #include "refusals.hpp"
 
@@ -358,7 +359,7 @@ public:
         }
     }
 
-    [[nodiscard]] const std::vector<MediaController::StagedMedia>& adopted() const noexcept { return adopted_; }
+    [[nodiscard]] const std::vector<MediaImporter::StagedMedia>& adopted() const noexcept { return adopted_; }
     [[nodiscard]] const std::vector<std::string>& adopted_names() const noexcept { return adopted_names_; }
     [[nodiscard]] const std::set<db::MediaKind>& folders_made() const noexcept { return folders_made_; }
     [[nodiscard]] qint64 service_id() const noexcept { return service_id_; }
@@ -405,7 +406,7 @@ private:
                 name_of_.emplace(need.entry, got.reuse);
                 continue;
             }
-            MediaController::StagedMedia staged;
+            MediaImporter::StagedMedia staged;
             staged.kind = need.kind;
             staged.staged = got.staged;
             staged.extension = extension_of(need.entry);
@@ -413,7 +414,7 @@ private:
             adopted_.push_back(std::move(staged));
             adopted_need.push_back(n);
         }
-        adopted_names_ = media_controller_.adopt_staged_batch(adopted_, moved_);
+        adopted_names_ = media_controller_.importer().adopt_staged_batch(adopted_, moved_);
         for (std::size_t a = 0; a < adopted_names_.size(); ++a) {
             const auto n = adopted_need[a];
             name_of_.emplace(plan_.needs[n].entry, adopted_names_[a]);
@@ -766,7 +767,7 @@ private:
     std::map<std::size_t, std::int64_t> row_folder_;
     std::map<db::MediaKind, std::int64_t> service_folders_;
     std::set<db::MediaKind> folders_made_;
-    std::vector<MediaController::StagedMedia> adopted_;
+    std::vector<MediaImporter::StagedMedia> adopted_;
     std::vector<std::string> adopted_names_;
     std::vector<fs::path> moved_;
     std::optional<std::vector<model::WebPage>> pages_;
@@ -814,7 +815,7 @@ void FreeformImportController::commit(qint64 id, const std::shared_ptr<Extracted
     // What shows the new rows is read again; the import has happened
     // whatever a refresh says.
     try {
-        media_.announce_adopted(committer.adopted(), committer.adopted_names());
+        media_.importer().announce_adopted(committer.adopted(), committer.adopted_names());
         for (const auto kind : committer.folders_made()) {
             media_.refresh_folders(kind);
         }

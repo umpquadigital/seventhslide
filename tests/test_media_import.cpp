@@ -310,7 +310,7 @@ TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loos
     write_png(staged);
 
     std::vector<fs::path> moved;
-    const auto names = media.adopt_staged_batch(
+    const auto names = media.importer().adopt_staged_batch(
         {{.kind = MediaKind::Image, .staged = staged, .extension = ".png", .title = "Slide",
           .folder_id = folder}},
         moved);

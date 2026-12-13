@@ -11,6 +11,7 @@
 #include "refusals.hpp"
 #include "freeform_slide_render.hpp"
 #include "media_controller.hpp"
+#include "media_importer.hpp"
 #include "qvariant_json.hpp"
 #include "requested_size.hpp"
 #include "rich_line_variant.hpp"
@@ -436,7 +437,7 @@ qint64 SlideEditSession::importMedia(bool video, const QString& url)
     // other import's end.
     const auto owner =
         freeform_mode() && item_id_ >= 0 ? documents_->freeform_media_owner(item_id_) : std::string();
-    return media_->import_freeform_media(kind, {url}, owner);
+    return media_->importer().import_freeform_media(kind, {url}, owner);
 }
 
 QString SlideEditSession::redo()

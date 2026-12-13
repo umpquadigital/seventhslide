@@ -4,6 +4,7 @@
 
 #include "refusals.hpp"
 #include "media_controller.hpp"
+#include "media_importer.hpp"
 #include "open_library.hpp"
 #include "tools_controller.hpp"
 #include "ytdlp_updater.hpp"
@@ -352,7 +353,7 @@ void DownloadController::on_done(qint64 id, const ToolJob& job)
             continue;
         }
         QString error;
-        const auto taken = media_.adopt_staged(download->kind, path, extension,
+        const auto taken = media_.importer().adopt_staged(download->kind, path, extension,
                                                name + extension, download->folder_id,
                                                std::nullopt, error);
         if (taken) {

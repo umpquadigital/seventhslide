@@ -14,8 +14,8 @@
 // SessionFacade owns one and exposes it as `session.media`.
 
 #include "library_models.hpp"
-#include "file_importer.hpp"
 #include "media_arrivals.hpp"
+#include "media_importer.hpp"
 #include "media_kind_qml.hpp"
 #include "media_library.hpp"
 #include "media_thumb_cache.hpp"
@@ -40,7 +40,6 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -209,11 +208,10 @@ public:
     /// Library display title for a media file (its display name, else the filename).
     Q_INVOKABLE QString mediaFileDisplayName(seventhslide::app::MediaKindQml::Kind kind, const QString& filename);
 
-    /// Copy files into ``kind``'s media folder under new opaque names, register
-    /// them titled by their source names, and file them in ``folder_id`` when
-    /// it is a folder (-1 = none). The copy runs
-    /// off the GUI thread: this returns a request id at once, and
-    /// ``importFinished`` reports that id exactly once, from the event loop.
+    /// How files come into the library (and into a Freeform's own folder).
+    [[nodiscard]] MediaImporter& importer() noexcept { return importer_; }
+
+    /// MediaImporter::import_files.
     qint64 import_files(db::MediaKind kind, const QStringList& local_paths, qint64 folder_id = -1);
 
     /// ``import_files`` for QML.
@@ -221,65 +219,14 @@ public:
                                    const QStringList& local_paths,
                                    qint64 folder_id = -1);
 
-    /// Copy pictures or videos into the folder of a Freeform document's own
-    /// files that ``owner`` has (freeform/own_media.hpp), never the
-    /// library's: nothing is registered or listed. As ``import_files``, the
-    /// copy runs off the GUI thread and ``importFinished`` reports the id
-    /// once, its ``filenames`` the files' URLs for the document to name.
-    /// Each is called what its source is, or ``title`` when one is given.
-    qint64 import_freeform_media(db::MediaKind kind, const QStringList& local_paths,
-                                 const std::string& owner, const std::string& title = {});
     /// Sync brought Freeform documents' own files: what shows them looks again.
     void own_media_arrived();
 
-    /// What to tell the operator about files just imported (``titles``,
-    /// ``bytes`` together); empty for nothing. Sync's: a synced library's
-    /// size limit they would go over.
-    using ImportNote = std::function<QString(const QStringList& titles, std::int64_t bytes)>;
+    /// MediaImporter::ImportNote.
+    using ImportNote = MediaImporter::ImportNote;
     /// Asked after each import that placed files; an empty one asks nothing.
-    void set_import_note(ImportNote note) { import_note_ = std::move(note); }
+    void set_import_note(ImportNote note) { importer_.set_note(std::move(note)); }
 
-    /// Take a file made outside the importer - a conversion's output, left
-    /// at ``staged`` (a staging name in ``kind``'s media folder) - into the
-    /// library under a new opaque name ending in ``extension``, titled
-    /// ``title``.
-    ///
-    /// Without ``replacing`` it is filed in ``folder_id`` (when that folder
-    /// still exists). With ``replacing`` (a library file of ``kind``) it takes
-    /// that file's place instead: its folder links and every use
-    /// (MediaRepository::retarget_file) move to it in the same transaction
-    /// that registers it and drops the original's row; the original's bytes
-    /// go only once that has committed, and ``filesReplaced`` says so.
-    ///
-    /// Returns the new filename, or nullopt with ``error`` set. Either way
-    /// ``staged`` is gone afterwards.
-    std::optional<std::string> adopt_staged(db::MediaKind kind,
-                                            const std::filesystem::path& staged,
-                                            std::string_view extension,
-                                            std::string_view title,
-                                            std::optional<std::int64_t> folder_id,
-                                            const std::optional<std::string>& replacing,
-                                            QString& error);
-
-    /// A file staged in ``kind``'s media folder, for ``adopt_staged_batch``.
-    struct StagedMedia {
-        db::MediaKind kind = db::MediaKind::Image;
-        std::filesystem::path staged;
-        std::string extension;
-        std::string title;
-        std::optional<std::int64_t> folder_id;
-    };
-    /// ``adopt_staged`` for many files, inside the caller's transaction:
-    /// each is moved to a new opaque name and registered (in its folder when
-    /// it has one). Returns the new names by place. Throws on a database
-    /// error; the paths each file was moved to are in ``moved`` either way,
-    /// for the caller to remove if its transaction does not commit. Nothing
-    /// is announced until ``announce_adopted``.
-    [[nodiscard]] std::vector<std::string> adopt_staged_batch(const std::vector<StagedMedia>& files,
-                                                              std::vector<std::filesystem::path>& moved);
-    /// After the caller's transaction committed: the new files' thumbs, the
-    /// listings of their kinds, and the size note.
-    void announce_adopted(const std::vector<StagedMedia>& files, const std::vector<std::string>& filenames);
     /// The data an image-folder live item or rundown row carries: the folder's
     /// name and its images in order. Nullopt when there is no such folder,
     /// or no library.
@@ -327,7 +274,7 @@ signals:
     /// The media lists, folders or search moved.
     void changed();
     void viewModeChanged();
-    /// The import ``import_files`` returned ``requestId``
+    /// The import MediaImporter returned ``requestId``
     /// for is over. ``result``: ``{ok, count, errors, filenames}``, where
     /// ``filenames`` are the imported files' names in the library and
     /// ``errors`` reads ``"<source name>: <reason>"``, one per file.
@@ -343,7 +290,7 @@ signals:
     void arrivalsChanged();
     /// What ``audio_file_fades`` says changed (an edit, or another library).
     void audioFileFadesChanged();
-    /// A file took another's place (``adopt_staged``): every row that played
+    /// A file took another's place (MediaImporter::adopt_staged): every row that played
     /// the one replaced plays it now, and whatever shows such rows reads
     /// them again.
     void filesReplaced();
@@ -351,6 +298,8 @@ signals:
 private:
     /// Each kind's library tab asks this for what only it can do.
     friend class MediaLibrary;
+    /// The importer places files in this library and announces them.
+    friend class MediaImporter;
 
     /// What a listing refresh reads again besides the folders: ``Files`` is
     /// the kind's registry (for images, the image list as well).
@@ -384,30 +333,12 @@ private:
     QString delete_media(db::MediaKind kind, const std::vector<std::string>& filenames,
                          const std::vector<std::int64_t>& folder_ids);
 
-    /// An import that cannot start: a new request id whose ``importFinished``
-    /// reports ``why`` from the event loop.
-    qint64 refuse_import(const QString& why);
-
     /// Why ``filenames`` cannot be deleted while services play them, or empty.
     /// ``in_folder`` words it for a folder delete.
     [[nodiscard]] QString in_service_refusal(db::MediaKind kind,
                                              const std::vector<std::string>& filenames,
                                              bool in_folder);
     void rebuild_media_browsers();
-
-    /// Where an import's files go once they are copied.
-    struct ImportTarget {
-        db::MediaKind kind = db::MediaKind::Image;
-        std::optional<std::int64_t> folder_id;
-    };
-
-    /// Move a copied batch into the library and report it. Runs from the
-    /// event loop, so it never lets an exception out.
-    void finish_import(const ImportTarget& target, ImportBatch batch) noexcept;
-    /// ``finish_import`` for ``import_freeform_media``: each file under a
-    /// name of its own in the owner's folder, and nothing registered.
-    void finish_freeform_import(db::MediaKind kind, const std::string& owner,
-                                const std::string& title, ImportBatch batch) noexcept;
 
     /// Where the file ``ref`` names is: a library file of ``kind`` by its
     /// name, or a Freeform's own file by its URL. Whether it is there is the
@@ -421,12 +352,6 @@ private:
         std::optional<freeform::OwnMedia> own;
     };
     [[nodiscard]] std::optional<MediaPlace> place_of(db::MediaKind kind, const std::string& ref) const;
-    /// Rename staged files into place, register them, refresh the browser.
-    /// Fills ``errors`` and returns the names the files now have.
-    [[nodiscard]] QStringList commit_import(const ImportTarget& target,
-                                            ImportBatch& batch,
-                                            QStringList& errors);
-
     /// ``kind``'s browser built again (``FolderLibrary::rebuild_browser``).
     void rebuild_media_browser(db::MediaKind kind);
     /// The shown folder's files of ``kind`` that match the search, as
@@ -502,11 +427,9 @@ private:
     /// Children of this object, so QML never takes ownership of one.
     std::array<MediaLibrary*, db::k_media_kinds.size()> libraries_{};
     QString media_view_mode_;
-    qint64 last_import_id_ = 0;
-    ImportNote import_note_;
-    /// Last, so it is destroyed first: its worker is stopped and joined before
-    /// anything a finished import would touch goes away.
-    FileImporter importer_;
+    /// Last, so it is destroyed first: its copying is stopped and joined
+    /// before anything a finished import would touch goes away.
+    MediaImporter importer_{*this};
 };
 
 } // namespace seventhslide::app

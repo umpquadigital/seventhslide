@@ -649,7 +649,7 @@ The app runs some programs alongside itself (ffmpeg, ffprobe, yt-dlp).
 asked, so creating a session starts no process. A tool is looked for only in
 folders named by their whole path: an empty or relative `PATH` entry is
 skipped. A conversion or a download is written under a staging name and then
-taken into the library through `MediaController::adopt_staged`.
+taken into the library through `MediaImporter::adopt_staged`.
 
 The app's own yt-dlp (`YtdlpUpdater`) is updated from yt-dlp's latest release
 and kept only when it matches the digest in that release's `SHA2-256SUMS`.

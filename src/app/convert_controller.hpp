@@ -5,7 +5,7 @@
 // Each file is two jobs on the media tools (ToolsController): ffprobe reads
 // it, then ffmpeg writes the new file to a staging name in the kind's media
 // folder. Only a finished file is taken into the library
-// (MediaController::adopt_staged): beside the source, or in its place with
+// (MediaImporter::adopt_staged): beside the source, or in its place with
 // Replace original. A conversion that fails or is cancelled leaves nothing
 // behind, and the source is untouched until a replacement is in place.
 //

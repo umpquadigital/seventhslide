@@ -58,6 +58,7 @@ ALLOWED = {
     "library_controller.hpp": {"BibleLibraryController"},
     # Parts of one area: they are their controller's.
     "media_library.hpp": {"MediaController"},
+    "media_importer.hpp": {"MediaController"},
     "sync_admin.hpp": {"SyncController"},
     "signage_pairing.hpp": {"SyncController"},
     "ytdlp_updater.hpp": {"ToolsController"},

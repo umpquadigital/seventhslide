@@ -5,6 +5,7 @@
 #include "refusals.hpp"
 
 #include "media_controller.hpp"
+#include "media_importer.hpp"
 #include "open_library.hpp"
 #include "qvariant_json.hpp"
 #include "tools_controller.hpp"
@@ -560,7 +561,7 @@ void ConvertController::on_written(qint64 conversion_id, const ToolJob& job)
         conversion->replace ? std::optional<std::string>{conversion->filename} : std::nullopt;
     QString error;
     const std::string extension{media::extension_of(conversion->choice)};
-    auto filename = media_.adopt_staged(conversion->out_kind, conversion->staged, extension,
+    auto filename = media_.importer().adopt_staged(conversion->out_kind, conversion->staged, extension,
                                         conversion->title, conversion->folder_id, replacing,
                                         error);
     // adopt_staged has the staged file either way.
