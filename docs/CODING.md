@@ -1109,6 +1109,13 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
 - A text field is a `DialogField`, or a kit control built on one, and several
   lines are a `DialogTextArea`. `tools/text_fields.py`, which CI runs, lists
   the few fields that a view defines itself, and why.
+- Enter in a card's field does what the card's accept does: each field
+  (`DialogField`, `NumberField`, `FadeRows` and those built on them) in an
+  `AppDialog`, or a card built on one, has `onSubmitted: <card>.submit()`
+  (`submit()` does nothing while the accept is off), or the step the field is
+  for. In a card with no accept (`acknowledge: true`), `onCommitted` keeps
+  what was typed. `tools/card_enter.py`, which CI runs, fails on a card's
+  field that does neither.
 - `AppPromptDialog` is the only name prompt.
 - A length of time kept in milliseconds and typed in seconds is a
   `DurationField` (an audio fade's, a `FadeField`), and rows an import ticks
