@@ -16,43 +16,6 @@
 
 namespace seventhslide::test {
 
-/// Run the event loop until ``done``, or ``ms`` pass: whether it came.
-template <class Done>
-bool wait_until(Done&& done, int ms = 20000)
-{
-    return QTest::qWaitFor(std::forward<Done>(done), ms);
-}
-
-template <class Done>
-bool wait_until(Done&& done, std::chrono::milliseconds timeout)
-{
-    return wait_until(std::forward<Done>(done), static_cast<int>(timeout.count()));
-}
-
-/// Run the event loop until ``busy`` has said no for a quarter of a second
-/// (a message in flight on loopback takes far less), or ``ms`` pass: whether
-/// it settled. It asks ``busy`` between runs of up to 20 ms of events, so a
-/// message answered within one run is not seen: links that keep each other
-/// alive every 150 ms settle.
-template <class Busy>
-bool settle_while(Busy&& busy, int ms = 20000)
-{
-    QElapsedTimer timer;
-    timer.start();
-    QElapsedTimer quiet;
-    quiet.start();
-    while (timer.elapsed() < ms) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        QThread::msleep(2);
-        if (busy()) {
-            quiet.restart();
-        } else if (quiet.elapsed() >= 250) {
-            return true;
-        }
-    }
-    return false;
-}
-
 /// How many times longer a test gives the code under test the times it is
 /// held to, where the code runs slower (the sanitizers' build sets it):
 /// ``SEVENTHSLIDE_TEST_TIME_SCALE``, 1 unless that is set.
@@ -72,6 +35,44 @@ inline int time_scale()
 inline int scaled(int ms)
 {
     return std::min(ms * time_scale(), 250000);
+}
+
+/// Run the event loop until ``done``, or ``ms`` pass: whether it came.
+/// Unless given, ``ms`` is 20 seconds, ``scaled``.
+template <class Done>
+bool wait_until(Done&& done, int ms = scaled(20000))
+{
+    return QTest::qWaitFor(std::forward<Done>(done), ms);
+}
+
+template <class Done>
+bool wait_until(Done&& done, std::chrono::milliseconds timeout)
+{
+    return wait_until(std::forward<Done>(done), static_cast<int>(timeout.count()));
+}
+
+/// Run the event loop until ``busy`` has said no for a quarter of a second
+/// (a message in flight on loopback takes far less), or ``ms`` pass: whether
+/// it settled. It asks ``busy`` between runs of up to 20 ms of events, so a
+/// message answered within one run is not seen: links that keep each other
+/// alive every 150 ms settle. Unless given, ``ms`` is 20 seconds, ``scaled``.
+template <class Busy>
+bool settle_while(Busy&& busy, int ms = scaled(20000))
+{
+    QElapsedTimer timer;
+    timer.start();
+    QElapsedTimer quiet;
+    quiet.start();
+    while (timer.elapsed() < ms) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(2);
+        if (busy()) {
+            quiet.restart();
+        } else if (quiet.elapsed() >= 250) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /// One time for several waits in turn: ``scaled(ms)`` from now. A test that

@@ -356,7 +356,7 @@ TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
         const bool moved = now != at;
         at = now;
         return moved;
-    }, 5000));
+    }, seventhslide::test::scaled(5000)));
     CHECK(at - paused_at < 1.0);
 }
 
