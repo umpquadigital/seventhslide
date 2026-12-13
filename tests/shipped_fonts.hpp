@@ -6,9 +6,12 @@
 // while a ``TakingShippedFonts`` lives. Made after the tests' application,
 // which turns the copy off as it starts (``QtBootstrap``,
 // ``ensure_qt_application``), and before the library opens, as the copy is
-// asked for as it opens.
+// asked for as it opens. ``took_shipped_fonts`` waits for the copy.
 
 #include "font_controller.hpp"
+#include "test_wait.hpp"
+
+#include <seventhslide/db/font_repository.hpp>
 
 namespace seventhslide::test {
 
@@ -22,5 +25,14 @@ public:
 private:
     bool before_;
 };
+
+/// Whether the library ``db`` holds took its copy of the shipped fonts within
+/// ``wait_until``'s usual time. The copy is made on a worker as the library
+/// opens; once it has come, the library's fonts are loaded again, at once
+/// when nothing is live, and nothing drawn after that is missing them.
+[[nodiscard]] inline bool took_shipped_fonts(db::Database& db)
+{
+    return wait_until([&db] { return db::FontRepository(db).bundled_taken(); });
+}
 
 }  // namespace seventhslide::test

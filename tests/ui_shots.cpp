@@ -59,7 +59,6 @@
 
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/bible_repository.hpp>
-#include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/model/signage_machine.hpp>
@@ -238,6 +237,11 @@ Library build_library(SessionFacade& facade)
     fs::remove_all(dir, ec);
     fs::create_directories(dir);
     REQUIRE(facade.open_database(dir / "library.db"));
+    // Its fonts before anything is drawn or live, as a library has them once
+    // it has opened: drawn before, its text would be in a family the library
+    // does not have yet, and the fonts would load again only once nothing is
+    // live.
+    REQUIRE(seventhslide::test::took_shipped_fonts(*facade.open_library().database()));
     const Library lib = seventhslide::test::fill_sample_library(facade);
     REQUIRE(facade.library_show().live()->selectServiceItem(0));
     REQUIRE(facade.library_show().program()->jumpToLine(2));
@@ -2165,14 +2169,11 @@ std::vector<Scene> settings_scenes()
     }
 
     // Fonts: one the library names and has none for, one it holds, and what
-    // files added came to. Nothing live, as Add fonts would refuse. The library
-    // takes its copy of the shipped fonts on a worker: the page waits for it,
-    // or a shot shows them or not by how the race went.
+    // files added came to. Fonts load again whatever is live, as Add fonts
+    // would refuse while something is.
     const auto font_page = [](F& facade, OperatorUi& ui) {
         facade.fonts()->set_may_reload([] { return true; });
         auto& db = *facade.open_library().database();
-        REQUIRE(QTest::qWaitFor([&db] { return seventhslide::db::FontRepository(db).bundled_taken(); },
-                                seventhslide::test::scaled(20000)));
         db.exec(R"(INSERT INTO freeform_items (name, document)
                    VALUES ('one', '{"objects":[{"font_family":"Gotham"}]}'))");
         seventhslide::app::FontStore store(db, facade.media_root());

@@ -596,8 +596,7 @@ TEST_CASE("A library folder holds its database, its media and what is local-only
 
     auto& db = *facade.open_library().database();
     // And the shipped fonts' copy, written in the background.
-    REQUIRE(QTest::qWaitFor([&] { return seventhslide::db::FontRepository(db).bundled_taken(); },
-                            seventhslide::test::scaled(20000)));
+    REQUIRE(seventhslide::test::took_shipped_fonts(db));
     seventhslide::app::FontStore fonts(db, facade.media_root());
     CHECK(fonts.import_file(seventhslide::test::fixture_font("SSFixtureSans-Regular.ttf")).error.empty());
     const auto library_root = facade.media_root().parent_path();
