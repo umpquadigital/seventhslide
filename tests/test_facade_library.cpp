@@ -1245,6 +1245,62 @@ TEST_CASE("SessionFacade keeps a theme change's Above through library and servic
     CHECK(bg_of(facade.library_show().rundown()->songItem(item_id).value(QStringLiteral("themeMap"))) == above);
 }
 
+TEST_CASE("A song added to a service keeps the play order and theme chips it has as it is added",
+          "[app][theme_map]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    const auto main_id = facade.library_show().session().outputs().front().id;
+    const auto chips = [&](const char* theme) {
+        return song_theme_json_with_chip({{main_id, {{"song", {{"theme", theme}}}}}});
+    };
+
+    Song lib;
+    lib.title = "Kept";
+    lib.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
+    lib.verse_order = "TH1 V1 C1";
+    lib.theme_map = chips("morning-text");
+    const auto song_id = facade.song_repo()->insert(lib);
+
+    // The profile in use plays the song its own way: that is what is copied.
+    REQUIRE(facade.profiles()->createProfile(QStringLiteral("Evening")).isEmpty());
+    qint64 evening = -1;
+    for (const auto& row : facade.profiles()->styleProfiles()) {
+        const auto m = row.toMap();
+        if (m.value(QStringLiteral("name")).toString() == QLatin1String("Evening")) {
+            evening = m.value(QStringLiteral("id")).toLongLong();
+        }
+    }
+    REQUIRE(evening >= 0);
+    REQUIRE(facade.profiles()->activateProfile(evening).isEmpty());
+    facade.song_repo()->set_verse_orders({{song_id, "TH1 C1 V1 C1"}});
+    facade.song_repo()->set_theme_maps({{song_id, chips("evening-text")}});
+    facade.refresh_library();
+
+    REQUIRE(facade.library()->createService(QStringLiteral("Evening service")) > 0);
+    REQUIRE(facade.library_show().rundown()->addSong(static_cast<qint64>(song_id)));
+    const auto item_id = facade.library_show().rundown()->items()
+                             ->data(facade.library_show().rundown()->items()->index(0),
+                                    seventhslide::app::ServiceItemModel::ItemIdRole)
+                             .toLongLong();
+    const auto copied = facade.service_repo()->get_item(item_id);
+    REQUIRE(copied);
+    CHECK(copied->data.at("verse_order") == "TH1 C1 V1 C1");
+    CHECK(copied->data.at("theme_map") == chips("evening-text"));
+
+    // What the library's song does after is not the copy's.
+    REQUIRE(facade.library()
+                ->updateSong(static_cast<qint64>(song_id), QStringLiteral("Kept"),
+                             QStringLiteral("[V1]\nOne\n\n[C1]\nTwo"), QStringLiteral("V1"),
+                             {{QStringLiteral("themeMap"), QVariantMap{}}})
+                .isEmpty());
+    REQUIRE(facade.song_repo()->get(song_id)->verse_order == "V1");
+    const auto after = facade.service_repo()->get_item(item_id);
+    REQUIRE(after);
+    CHECK(after->data == copied->data);
+}
+
 TEST_CASE("SessionFacade service song themeMap round-trip", "[app][theme_map]")
 {
     seventhslide::test::ensure_qt_application();

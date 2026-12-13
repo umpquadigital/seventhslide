@@ -5,10 +5,10 @@
 //
 // A row added is a library item's copy for the program
 // (``signage::copy_for_program``): what only means something in the library
-// goes, a Freeform item's slides go to the program's outputs, and an audio
-// file's fades come along. It plays on the program's stack for its content
-// and at its content's starting speed, from Now and Forever; the rest of
-// how it plays is ScheduleController's to set. A row reads as its entry
+// goes, a song's theme chips and a Freeform item's slides go to the
+// program's outputs, and an audio file's fades come along. It plays on the
+// program's stack for its content and at its content's starting speed, from
+// Now and Forever; the rest of how it plays is ScheduleController's to set. A row reads as its entry
 // plays (``signage::play_data``), and its copy is kept without that
 // (``signage::content_data``).
 //

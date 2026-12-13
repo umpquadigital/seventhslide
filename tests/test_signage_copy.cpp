@@ -11,6 +11,7 @@
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/model/web_page.hpp>
 #include <seventhslide/signage/copy.hpp>
+#include <seventhslide/theme/song_theme_pack.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -82,9 +83,112 @@ TEST_CASE("A song's copy keeps its words and leaves the library's behind", "[sig
     CHECK(copy.at("title") == "Amazing Grace");
     CHECK(copy.at("lyrics") == "[V1]\nline");
     CHECK(copy.at("verse_order") == "v1");
-    for (const char* gone : {"song_id", "user_modified", "stack_id", "also_play", "theme_map"}) {
+    for (const char* gone : {"song_id", "user_modified", "stack_id", "also_play"}) {
         INFO(gone);
         CHECK_FALSE(copy.contains(gone));
+    }
+    // A map that is no song's arrangements picks nothing.
+    CHECK(copy.at("theme_map") == json::object());
+}
+
+TEST_CASE("A song's theme chips go to the program's outputs and themes, else to its defaults",
+          "[signage][copy][theme_chips]")
+{
+    using seventhslide::model::ThemeEntry;
+    const std::string above{seventhslide::theme::k_inherit_above};
+
+    // The library's Main: its song themes and backgrounds.
+    auto main = output("main", "Main", 1920, 1080);
+    main.song_themes = {ThemeEntry{"lib-hymn", "Hymn"}, ThemeEntry{"lib-only", "Library only"}};
+    main.bg_themes = {ThemeEntry{"lib-dusk", "Dusk"}, ThemeEntry{"lib-night", "Night"}};
+    auto foldback = output("foldback", "Foldback", 1024, 768);
+    foldback.bg_themes = {ThemeEntry{"lib-black", "Black"}};
+    const std::vector library{main, foldback};
+
+    // The program's: the same names in any case, ids of their own, and a
+    // shape of its own, which its themes are made for.
+    auto lobby = program_output("main", 1080, 1920);
+    lobby.song_themes = {ThemeEntry{"p-hymn", "  hymn "}};
+    lobby.bg_themes = {ThemeEntry{"p-dusk", "DUSK"}, ThemeEntry{"p-dusk-2", "Dusk"}};
+    const auto pick = [](json song) { return json{{"song", std::move(song)}}; };
+
+    const auto copy_of = [&](const json& theme_map, const std::vector<OutputConfig>& to) {
+        seventhslide::model::Song song;
+        song.title = "Chips";
+        song.lyrics = "[V1]\nOne\n\n[C1]\nTwo";
+        song.verse_order = "TH1 V1 TH2 C1 TH3 V1";
+        song.theme_map = theme_map;
+        auto copy = copy_for_program("song", seventhslide::db::song_to_service_snapshot(song, false),
+                                     library, to);
+        REQUIRE(copy.data);
+        CHECK(copy.data->at("verse_order") == "TH1 V1 TH2 C1 TH3 V1");
+        return copy.data->at("theme_map");
+    };
+    const auto arrangement = [](std::string id, json chips) {
+        return json{{"id", std::move(id)}, {"name", "Default"}, {"order", "TH1 V1 TH2 C1 TH3 V1"},
+                    {"chips", std::move(chips)}};
+    };
+    json first = json::object();
+    first["TH1"] = {{"main", pick({{"theme", "lib-hymn"}, {"bg", "lib-dusk"}})}};
+    // Above stays Above; the theme it leaves unset stays unset.
+    first["TH2"] = {{"main", pick({{"bg", above}})}};
+    // Themes the program has none of are its default's.
+    first["TH3"] = {{"main", pick({{"theme", "lib-only"}, {"bg", "lib-night"}})},
+                    {"foldback", pick({{"bg", "lib-black"}})}};
+    json second = json::object();
+    // A theme the library does not have plays the program's default too.
+    second["TH1"] = {{"main", pick({{"theme", "lib-gone"}, {"bg", "lib-night"}})}};
+    const json theme_map{{"active", "a1"},
+                         {"arrangements",
+                          json::array({arrangement("a1", first), arrangement("a2", second)})}};
+
+    SECTION("each theme the program's of its name, or its default; every arrangement")
+    {
+        const auto map = copy_of(theme_map, {lobby});
+        CHECK(map.at("active") == "a1");
+        const auto& chips = map.at("arrangements").at(0).at("chips");
+        CHECK(chips.at("TH1") == json{{lobby.id, pick({{"theme", "p-hymn"}, {"bg", "p-dusk"}})}});
+        CHECK(chips.at("TH2") == json{{lobby.id, pick({{"bg", above}})}});
+        CHECK(chips.at("TH3") == json{{lobby.id, pick({{"theme", above}, {"bg", above}})}});
+        CHECK(map.at("arrangements").at(1).at("chips").at("TH1")
+              == json{{lobby.id, pick({{"theme", above}, {"bg", above}})}});
+        CHECK(map.at("arrangements").at(1).at("order") == "TH1 V1 TH2 C1 TH3 V1");
+    }
+    SECTION("a theme of the same id is kept")
+    {
+        auto shared = lobby;
+        shared.bg_themes.push_back(ThemeEntry{"lib-night", "Evening"});
+        const auto chips = copy_of(theme_map, {shared}).at("arrangements").at(0).at("chips");
+        CHECK(chips.at("TH3").at(shared.id).at("song").at("bg") == "lib-night");
+    }
+    SECTION("each program output takes one library output's picks: by id, by name, else in order")
+    {
+        auto wide = program_output("Wide", 1920, 1080);
+        wide.bg_themes = {ThemeEntry{"w-black", "Black"}};
+        auto foldback_to = program_output("FOLDBACK", 1920, 1080);
+        foldback_to.bg_themes = {ThemeEntry{"f-black", "Black"}};
+        auto by_id = output("main", "Stage", 1920, 1080);
+        by_id.bg_themes = {ThemeEntry{"s-night", "Night"}};
+
+        // Foldback by name; Wide is given what is left, Main.
+        auto chips = copy_of(theme_map, {wide, foldback_to}).at("arrangements").at(0).at("chips");
+        CHECK(chips.at("TH3")
+              == json{{wide.id, pick({{"theme", above}, {"bg", above}})},
+                      {foldback_to.id, pick({{"bg", "f-black"}})}});
+        // Main by id, before a name; Wide is given Foldback.
+        chips = copy_of(theme_map, {wide, by_id}).at("arrangements").at(0).at("chips");
+        CHECK(chips.at("TH3")
+              == json{{wide.id, pick({{"bg", "w-black"}})},
+                      {"main", pick({{"theme", above}, {"bg", "s-night"}})}});
+        // With more outputs than the library's, the rest pick nothing.
+        auto spare = program_output("Spare", 1920, 1080);
+        chips = copy_of(theme_map, {lobby, foldback_to, spare}).at("arrangements").at(0).at("chips");
+        CHECK_FALSE(chips.at("TH3").contains(spare.id));
+        CHECK(chips.at("TH3").at(foldback_to.id) == pick({{"bg", "f-black"}}));
+    }
+    SECTION("a song with no chips picks nothing")
+    {
+        CHECK(copy_of(json::object(), {lobby}) == json::object());
     }
 }
 
