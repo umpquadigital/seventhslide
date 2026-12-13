@@ -1033,7 +1033,10 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   selection in every multi-select list, and `ListMarqueeArea` is the empty
   space a marquee starts in.
 - `js/Reorder.js` decides where a dragged row lands.
-- `ReorderDrag` and `ReorderMouseArea` implement drag-to-reorder lists.
+- `ReorderDrag` is every drag-to-reorder list's drag: the row held, the slot
+  it would drop into and where its ghost goes. Rows that differ in height
+  give it their `view`. `ReorderMouseArea` is the press on a row of a list of
+  equal rows.
 - `MultiSelect.autoScrollView` handles edge scrolling.
 - A press becomes a drag once the pointer has moved `Style.dragStart`; a
   library row needs twice that (`LibraryTab.dragThreshold`). No view writes a distance of its own

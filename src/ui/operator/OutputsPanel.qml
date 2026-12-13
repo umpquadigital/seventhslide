@@ -36,11 +36,9 @@ Rectangle {
     function finishOutputDrag() {
         // Let go of the card held before the cards change.
         outputList.currentIndex = -1
-        const from = outputList.dragFromIndex
-        let insertBefore = outputList.dropInsertIndex
-        outputList.dragFromIndex = -1
-        outputList.dropInsertIndex = -1
-        outputList.hideDragGhost()
+        const from = outputList.reorder.from
+        const insertBefore = outputList.reorder.insertBefore
+        outputList.reorder.cancel()
         const to = Reorder.landing(from, insertBefore, outputList.count)
         if (!root.show || to < 0)
             return
@@ -87,30 +85,17 @@ Rectangle {
             onModelChanged: currentIndex = -1
             ScrollBar.vertical: AppScrollBar {}
 
-            property int dragFromIndex: -1
-            property int dropInsertIndex: -1
-            property bool dragActive: false
-            property string dragName: ""
-            property real dragGrabX: 16
-            property real dragGrabY: 14
-
-            function showDragGhost(name, grabX, grabY) {
-                outputList.dragActive = true
-                outputList.dragName = name
-                outputList.dragGrabX = grabX
-                outputList.dragGrabY = grabY
+            /// The card held by its title, the slot it would drop into, and
+            /// its name on the ghost.
+            readonly property ReorderDrag reorder: ReorderDrag {
+                view: outputList
+                count: outputList.count
+                onGhostMoved: function (item, x, y) {
+                    outputList.reorder.placeGhost(outputGhost, item, x, y)
+                }
             }
-
-            function moveDragGhostFrom(item, localX, localY) {
-                const p = item.mapToItem(root, localX, localY)
-                outputGhost.x = p.x - outputList.dragGrabX
-                outputGhost.y = p.y - outputList.dragGrabY
-            }
-
-            function hideDragGhost() {
-                outputList.dragActive = false
-                outputList.dragName = ""
-            }
+            /// A card is being dragged.
+            readonly property bool dragActive: outputList.reorder.active
 
             delegate: Item {
                 id: cardShell
@@ -147,7 +132,7 @@ Rectangle {
                 // 26px title band + 1px hairline + well + frame on top/bottom.
                 readonly property int cardH: (topbarH - 2) + 1 + previewH + 2 * frameW
                 height: cardH
-                readonly property bool isDragging: outputList.dragFromIndex === cardShell.index
+                readonly property bool isDragging: outputList.reorder.from === cardShell.index
                                                   && outputList.dragActive
                 opacity: cardShell.isDragging ? 0.4 : 1
 
@@ -161,7 +146,7 @@ Rectangle {
                     color: Style.dropIndicator
                     z: 30
                     visible: outputList.dragActive
-                             && outputList.dropInsertIndex === cardShell.index
+                             && outputList.reorder.insertBefore === cardShell.index
                 }
                 Rectangle {
                     anchors.left: parent.left
@@ -174,7 +159,7 @@ Rectangle {
                     z: 30
                     visible: outputList.dragActive
                              && cardShell.index === outputList.count - 1
-                             && outputList.dropInsertIndex === outputList.count
+                             && outputList.reorder.insertBefore === outputList.count
                 }
 
                 // Soft shadow (web box-shadow stand-in - no effects module).
@@ -279,8 +264,7 @@ Rectangle {
                                 titleDrag.pressContentY =
                                         titleDrag.mapToItem(outputList.contentItem, mouse.x, mouse.y).y
                                 outputList.currentIndex = cardShell.index
-                                outputList.dragFromIndex = cardShell.index
-                                outputList.dropInsertIndex = cardShell.index
+                                outputList.reorder.press(cardShell.index)
                             }
                             onPositionChanged: function (mouse) {
                                 if (!pressed)
@@ -289,15 +273,12 @@ Rectangle {
                                 if (!titleDrag.dragging
                                         && Math.abs(cy - titleDrag.pressContentY) > Style.dragStart) {
                                     titleDrag.dragging = true
-                                    outputList.showDragGhost(
-                                                cardShell.name,
-                                                titleDrag.pressLocalX,
-                                                titleDrag.pressLocalY)
-                                    outputList.moveDragGhostFrom(titleDrag, mouse.x, mouse.y)
+                                    outputList.reorder.start(cardShell.name, "", 0,
+                                                             titleDrag.pressLocalX,
+                                                             titleDrag.pressLocalY)
                                 }
                                 if (titleDrag.dragging) {
-                                    outputList.dropInsertIndex = Reorder.slotInView(outputList, cy)
-                                    outputList.moveDragGhostFrom(titleDrag, mouse.x, mouse.y)
+                                    outputList.reorder.follow(cy, titleDrag, mouse.x, mouse.y)
                                     const viewY = titleDrag.mapToItem(outputList, mouse.x, mouse.y).y
                                     MultiSelect.autoScrollView(outputList, viewY, 28, 14)
                                 }
@@ -305,19 +286,14 @@ Rectangle {
                             onReleased: function (mouse) {
                                 if (titleDrag.dragging)
                                     root.finishOutputDrag()
-                                else {
-                                    outputList.dragFromIndex = -1
-                                    outputList.dropInsertIndex = -1
-                                    outputList.hideDragGhost()
-                                }
+                                else
+                                    outputList.reorder.cancel()
                                 titleDrag.dragging = false
                                 // Let go: a held card out of view goes with it.
                                 outputList.currentIndex = -1
                             }
                             onCanceled: {
-                                outputList.dragFromIndex = -1
-                                outputList.dropInsertIndex = -1
-                                outputList.hideDragGhost()
+                                outputList.reorder.cancel()
                                 titleDrag.dragging = false
                                 outputList.currentIndex = -1
                             }
@@ -462,7 +438,7 @@ Rectangle {
             anchors.leftMargin: 10
             anchors.rightMargin: 10
             verticalAlignment: Text.AlignVCenter
-            text: outputList.dragName
+            text: outputList.reorder.label
             color: Style.cardLabel
             font.pixelSize: Style.fontCaption
             font.bold: true

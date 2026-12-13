@@ -2,18 +2,23 @@ import QtQuick
 import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
-// One drag-to-reorder over a list of equal rows: the row held, the slot it
-// would drop into, and what its floating ghost shows. Each row's
-// ReorderMouseArea drives it; the list draws the insert line at
+// One drag-to-reorder over a list: the row held, the slot it would drop
+// into, and what its floating ghost shows. A row's press drives it (a
+// ReorderMouseArea, or a list's own); the list draws the insert line at
 // ``insertBefore`` and fades row ``from`` while ``active``. The ghost's owner
-// places it on ``ghostMoved``; the list's owner moves the row on ``moved``.
+// places it on ``ghostMoved`` (``placeGhost``); the list's owner moves the row
+// on ``moved``.
 QtObject {
     id: drag
 
-    /// The list's rows, and their pitch.
+    /// The list's rows, and their pitch while they are equal.
     property int count: 0
     property real rowHeight: Style.listRowH
     property real rowGap: 0
+    /// The list, for rows that differ in height: the slot under the pointer
+    /// is the view's (Reorder.slotInView), and ``follow``'s ``y`` is in its
+    /// content. Null for equal rows (``rowHeight``, ``rowGap``).
+    property ListView view: null
 
     /// The row pressed, or -1.
     property int from: -1
@@ -50,8 +55,18 @@ QtObject {
 
     /// The pointer is at ``y`` in the rows' coordinates, and at (x, y) in ``item``.
     function follow(y, item, itemX, itemY) {
-        drag.insertBefore = Reorder.slotByPitch(drag.count, drag.rowHeight, drag.rowGap, y)
+        drag.insertBefore = drag.view
+                ? Reorder.slotInView(drag.view, y)
+                : Reorder.slotByPitch(drag.count, drag.rowHeight, drag.rowGap, y)
         drag.ghostMoved(item, itemX, itemY)
+    }
+
+    /// Put ``ghost`` under the pointer, at (x, y) in ``item``, held where the
+    /// row was grabbed.
+    function placeGhost(ghost, item, x, y) {
+        const p = item.mapToItem(ghost.parent, x, y)
+        ghost.x = p.x - drag.grabX
+        ghost.y = p.y - drag.grabY
     }
 
     function cancel() {

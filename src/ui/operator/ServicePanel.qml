@@ -156,9 +156,7 @@ Rectangle {
     /// search edit and any row drag.
     function itemMarqueeStarting() {
         root.interacted()
-        itemList.dragFromIndex = -1
-        itemList.dropInsertIndex = -1
-        itemList.hideDragGhost()
+        itemList.endRowDrag()
     }
 
     function openDividerDialog(mode) {
@@ -388,7 +386,7 @@ Rectangle {
         // Do not preview an insert line or ghost until the cursor is actually
         // tracked over the service list - otherwise a click in the library
         // flashes chrome at the top of the Service panel.
-        itemList.dropInsertIndex = -1
+        itemList.reorder.insertBefore = -1
         dragGhost.x = -10000
         dragGhost.y = -10000
         return true
@@ -459,11 +457,11 @@ Rectangle {
         dragGhost.x = gp.x - root.libAddGrabX
         dragGhost.y = gp.y - root.libAddGrabY
         if (root.trackStackDrop(root.libAddPayload, mapItem, mx, my).length) {
-            itemList.dropInsertIndex = -1
+            itemList.reorder.insertBefore = -1
             return
         }
         const at = root.libAddInsertAt(mapItem, mx, my)
-        itemList.dropInsertIndex = at
+        itemList.reorder.insertBefore = at
         if (at >= 0) {
             const viewY = mapItem.mapToItem(itemList, mx, my).y
             MultiSelect.autoScrollView(itemList, viewY, 28, 12)
@@ -475,7 +473,7 @@ Rectangle {
         root.libAddPayload = null
         root.libAddLabel = ""
         root.endStackDrop()
-        itemList.dropInsertIndex = -1
+        itemList.reorder.insertBefore = -1
         dragGhost.x = -10000
         dragGhost.y = -10000
     }
@@ -648,7 +646,7 @@ Rectangle {
         // Where it is let go, not where it last moved: the tabs may have
         // moved since.
         const overTab = mapItem
-                ? root.trackRowStackDrop(itemList.dragFromIndex, mapItem, mx, my) : ""
+                ? root.trackRowStackDrop(itemList.reorder.from, mapItem, mx, my) : ""
         const stackId = root.stackDropId
         root.endStackDrop()
         // Let go of the row held before the rows change: all that is read of
@@ -656,21 +654,17 @@ Rectangle {
         itemList.currentIndex = -1
         if (overTab.length && !stackId.length) {
             // Over a tab that cannot take it: it drops nowhere.
-            itemList.dropInsertIndex = -1
+            itemList.reorder.insertBefore = -1
         }
-        if (stackId.length && root.show && itemList.dragFromIndex >= 0) {
-            const row = itemList.dragFromIndex
-            itemList.dragFromIndex = -1
-            itemList.dropInsertIndex = -1
-            itemList.hideDragGhost()
+        if (stackId.length && root.show && itemList.reorder.from >= 0) {
+            const row = itemList.reorder.from
+            itemList.endRowDrag()
             root.show.live.selectServiceItem(row, !!live, stackId)
             return
         }
-        const from = itemList.dragFromIndex
-        let insertBefore = itemList.dropInsertIndex
-        itemList.dragFromIndex = -1
-        itemList.dropInsertIndex = -1
-        itemList.hideDragGhost()
+        const from = itemList.reorder.from
+        const insertBefore = itemList.reorder.insertBefore
+        itemList.endRowDrag()
         if (!root.show || insertBefore < 0)
             return
         const n = itemList.count
@@ -783,17 +777,17 @@ Rectangle {
 
             Text {
                 visible: itemList.dragActive && !itemList.dragIsDivider
-                         && itemList.dragDisplayNumber > 0
-                text: itemList.dragDisplayNumber + "."
+                         && itemList.reorder.rank > 0
+                text: itemList.reorder.rank + "."
                 color: itemList.dragIsLive ? Style.textStrong : Style.textMuted
                 font.pixelSize: Style.fontBody
             }
             Image {
                 visible: itemList.dragActive && !itemList.dragIsDivider
-                         && itemList.dragIconKind.length > 0
+                         && itemList.reorder.icon.length > 0
                 Layout.preferredWidth: 14
                 Layout.preferredHeight: 14
-                source: root.iconUrl(itemList.dragIconKind,
+                source: root.iconUrl(itemList.reorder.icon,
                                      itemList.dragIsLive ? Style.textStrong : Style.iconIdle)
                 sourceSize: Qt.size(14, 14)
                 smooth: true
@@ -803,13 +797,13 @@ Rectangle {
             SectionTitle {
                 visible: !root.libAddDragActive && itemList.dragActive && itemList.dragIsDivider
                 Layout.fillWidth: true
-                title: itemList.dragTitle
+                title: itemList.reorder.label
             }
             Text {
                 visible: root.libAddDragActive || !(itemList.dragActive && itemList.dragIsDivider)
                 Layout.fillWidth: true
                 text: root.stackDropName.length ? qsTr("Send to %1").arg(root.stackDropName)
-                      : (root.libAddDragActive ? root.libAddLabel : itemList.dragTitle)
+                      : (root.libAddDragActive ? root.libAddLabel : itemList.reorder.label)
                 color: itemList.dragActive && itemList.dragIsLive ? Style.textStrong : Style.text
                 font.pixelSize: Style.fontUi
                 elide: Text.ElideRight

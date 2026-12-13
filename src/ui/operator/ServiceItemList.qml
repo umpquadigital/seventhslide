@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
-import "../js/Reorder.js" as Reorder
 
 // The open service's items: one row each, selected, reordered by drag, and
 // taking drops from the library. The row live on the focused stack is blue;
@@ -50,49 +49,47 @@ ListView {
             radius: Style.radiusSmall
             color: "transparent"
             border.width: itemList.panel.libAddDragActive
-                          && itemList.dropInsertIndex >= 0 ? 1 : 0
+                          && itemList.reorder.insertBefore >= 0 ? 1 : 0
             border.color: Style.accent
             opacity: 0.7
         }
 
-        property int dragFromIndex: -1
-        property int dropInsertIndex: -1
-        property bool dragActive: false
-        property string dragTitle: ""
-        property string dragIconKind: ""
-        property int dragDisplayNumber: 0
+        /// The row held and the slot it would drop into, and what its ghost
+        /// shows: the reorder's label, icon kind and number. A drop from the
+        /// library draws its insert line at the same ``insertBefore``.
+        readonly property ReorderDrag reorder: ReorderDrag {
+            view: itemList
+            count: itemList.count
+            onGhostMoved: function (item, x, y) {
+                itemList.reorder.placeGhost(itemList.ghost, item, x, y)
+            }
+        }
+        /// A row is being dragged.
+        readonly property bool dragActive: itemList.reorder.active
+        // The rest of the ghost's face, and how many rows go with it.
         property bool dragIsDivider: false
         property bool dragIsLive: false
         property bool dragHasOverrides: false
-        property real dragGrabX: 16
-        property real dragGrabY: 16
-
         property int dragMoveCount: 1
 
-        function showDragGhost(rowItem, grabX, grabY) {
-            itemList.dragActive = true
+        /// Pick up ``rowItem`` (and the rows selected with it), grabbed at
+        /// (grabX, grabY) in it.
+        function startRowDrag(rowItem, grabX, grabY) {
             const n = (itemList.panel.selectedItemIds.length > 1
                        && itemList.panel.itemSelection.contains(rowItem.itemId))
                     ? itemList.panel.selectedItemIds.length : 1
             itemList.dragMoveCount = n
-            itemList.dragTitle = n > 1 ? qsTr("%1 items").arg(n) : rowItem.title
-            itemList.dragIconKind = n > 1 ? "" : rowItem.iconKind
-            itemList.dragDisplayNumber = n > 1 ? 0 : rowItem.displayNumber
             itemList.dragIsDivider = n > 1 ? false : rowItem.isDivider
             itemList.dragIsLive = rowItem.selected
             itemList.dragHasOverrides = n > 1 ? false : rowItem.hasOverrides && !rowItem.entry
-            itemList.dragGrabX = grabX
-            itemList.dragGrabY = grabY
+            itemList.reorder.start(n > 1 ? qsTr("%1 items").arg(n) : rowItem.title,
+                                   n > 1 ? "" : rowItem.iconKind,
+                                   n > 1 ? 0 : rowItem.displayNumber, grabX, grabY)
         }
 
-        function moveDragGhostFrom(item, localX, localY) {
-            const p = item.mapToItem(itemList.ghost.parent, localX, localY)
-            itemList.ghost.x = p.x - itemList.dragGrabX
-            itemList.ghost.y = p.y - itemList.dragGrabY
-        }
-
-        function hideDragGhost() {
-            itemList.dragActive = false
+        /// The row drag is over: nothing held, no slot, no ghost.
+        function endRowDrag() {
+            itemList.reorder.cancel()
             itemList.dragMoveCount = 1
         }
 
@@ -125,7 +122,7 @@ ListView {
             readonly property bool folderOpen: row.isImageFolder
                     && itemList.panel.isFolderExpanded(row.itemId)
             readonly property bool isDragging: itemList.dragActive
-                    && (itemList.dragFromIndex === row.itemIndex
+                    && (itemList.reorder.from === row.itemIndex
                         || (itemList.dragMoveCount > 1
                             && itemList.panel.itemSelection.contains(row.itemId)))
             readonly property bool uiSelected: itemList.panel.itemSelection.contains(row.itemId)
@@ -172,7 +169,7 @@ ListView {
                 height: 2
                 z: 3
                 visible: (itemList.dragActive || itemList.panel.libAddDragActive)
-                         && itemList.dropInsertIndex === row.itemIndex
+                         && itemList.reorder.insertBefore === row.itemIndex
                 color: Style.accent
             }
             Rectangle {
@@ -182,7 +179,7 @@ ListView {
                 height: 2
                 z: 3
                 visible: (itemList.dragActive || itemList.panel.libAddDragActive)
-                         && itemList.dropInsertIndex === row.itemIndex + 1
+                         && itemList.reorder.insertBefore === row.itemIndex + 1
                          && row.itemIndex === itemList.count - 1
                 color: Style.accent
             }
@@ -369,12 +366,11 @@ ListView {
                         // Chevron hit - expand/collapse instead of drag.
                         if (row.isImageFolder && mouse.x < 28) {
                             itemList.panel.toggleFolderExpanded(row.itemId)
-                            itemList.dragFromIndex = -1
+                            itemList.reorder.from = -1
                             return
                         }
                         itemList.currentIndex = row.itemIndex
-                        itemList.dragFromIndex = row.itemIndex
-                        itemList.dropInsertIndex = row.itemIndex
+                        itemList.reorder.press(row.itemIndex)
                     }
                     onPositionChanged: function(mouse) {
                         if (!pressed)
@@ -388,23 +384,22 @@ ListView {
                         const threshold = Style.dragStart
                         // Not from a chevron press (no row to drag).
                         const sideways = Math.abs(mouse.x - rowDrag.pressLocalX) > threshold
-                        if (!rowDrag.dragging && itemList.dragFromIndex >= 0
+                        if (!rowDrag.dragging && itemList.reorder.from >= 0
                                 && (Math.abs(cy - rowDrag.pressContentY) > threshold || sideways)) {
                             rowDrag.dragging = true
                             itemList.panel.itemSelection.keepOnRelease()
-                            itemList.showDragGhost(row, rowDrag.pressLocalX, rowDrag.pressLocalY)
-                            itemList.moveDragGhostFrom(rowDrag, mouse.x, mouse.y)
+                            itemList.startRowDrag(row, rowDrag.pressLocalX, rowDrag.pressLocalY)
                         }
                         if (rowDrag.dragging) {
-                            itemList.moveDragGhostFrom(rowDrag, mouse.x, mouse.y)
                             // Over a stack's tab it goes there, or nowhere: no
                             // place in the list.
-                            if (itemList.panel.trackRowStackDrop(itemList.dragFromIndex, rowDrag,
+                            if (itemList.panel.trackRowStackDrop(itemList.reorder.from, rowDrag,
                                                                  mouse.x, mouse.y).length) {
-                                itemList.dropInsertIndex = -1
+                                itemList.reorder.insertBefore = -1
+                                itemList.reorder.placeGhost(itemList.ghost, rowDrag, mouse.x, mouse.y)
                                 return
                             }
-                            itemList.dropInsertIndex = Reorder.slotInView(itemList, cy)
+                            itemList.reorder.follow(cy, rowDrag, mouse.x, mouse.y)
                             const viewY = rowDrag.mapToItem(itemList, mouse.x, mouse.y).y
                             MultiSelect.autoScrollView(itemList, viewY, 28, 12)
                         }
@@ -417,9 +412,7 @@ ListView {
                             itemList.panel.finishItemDrag(!!(mouse.modifiers & Qt.ShiftModifier),
                                                           rowDrag, mouse.x, mouse.y)
                         } else {
-                            itemList.dragFromIndex = -1
-                            itemList.dropInsertIndex = -1
-                            itemList.hideDragGhost()
+                            itemList.endRowDrag()
                             itemList.panel.itemSelection.release()
                         }
                         rowDrag.dragging = false
@@ -430,9 +423,7 @@ ListView {
                         if (itemList.panel.itemSelection.marqueeActive)
                             itemList.panel.itemSelection.endMarquee()
                         itemList.panel.endStackDrop()
-                        itemList.dragFromIndex = -1
-                        itemList.dropInsertIndex = -1
-                        itemList.hideDragGhost()
+                        itemList.endRowDrag()
                         rowDrag.dragging = false
                         itemList.panel.itemSelection.keepOnRelease()
                         itemList.currentIndex = -1

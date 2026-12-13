@@ -259,19 +259,10 @@ ModalWindow {
         root.close()
     }
 
-    /// Place ``ghost`` under the pointer, at (x, y) in ``item``, held at
-    /// (grabX, grabY).
-    function placeGhost(ghost, item, x, y, grabX, grabY) {
-        const p = item.mapToItem(ghost.parent, x, y)
-        ghost.x = p.x - grabX
-        ghost.y = p.y - grabY
-    }
-
     Connections {
         target: generalState.tabDrag
         function onGhostMoved(item, x, y) {
-            root.placeGhost(tabGhost, item, x, y, generalState.tabDrag.grabX,
-                            generalState.tabDrag.grabY)
+            generalState.tabDrag.placeGhost(tabGhost, item, x, y)
         }
     }
 
