@@ -319,12 +319,13 @@ void VerseEditor::placeCursorAfterBreak(QObject* edit) const
     edit->setProperty("cursorPosition", pos);
 }
 
-void VerseEditor::sanitizeBreaks(QObject* edit, const QString& break_label) const
+void VerseEditor::sanitize(QObject* edit, const QString& break_label) const
 {
     QTextDocument* doc = qml_text_document(edit);
     if (!doc) {
         return;
     }
+    split_verse_soft_breaks(doc);
     sanitize_verse_breaks(doc, break_label);
 }
 

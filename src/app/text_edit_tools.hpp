@@ -62,7 +62,9 @@ public:
     Q_INVOKABLE void selectBreak(QObject* edit) const;
     Q_INVOKABLE void deleteBreak(QObject* edit) const;
     Q_INVOKABLE void placeCursorAfterBreak(QObject* edit) const;
-    Q_INVOKABLE void sanitizeBreaks(QObject* edit, const QString& breakLabel) const;
+    /// Put the document back to what the verse markup holds: each line
+    /// break a line of its own, and each slide break whole.
+    Q_INVOKABLE void sanitize(QObject* edit, const QString& breakLabel) const;
     Q_INVOKABLE QString chordAt(QObject* edit) const;
     /// ``{chord, label, color, position, length, bare}``; map to pixels with
     /// TextEdit.positionToRectangle.

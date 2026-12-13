@@ -10,6 +10,7 @@
 #include <QTextBlockFormat>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextDocumentFragment>
 
 #include <string>
 
@@ -18,6 +19,7 @@ using seventhslide::app::insert_verse_break;
 using seventhslide::app::load_verse_document;
 using seventhslide::app::plain_lyric_preview;
 using seventhslide::app::set_verse_chord;
+using seventhslide::app::split_verse_soft_breaks;
 using seventhslide::app::toggle_verse_format;
 using seventhslide::app::verse_chord_at;
 using seventhslide::app::verse_chord_marks;
@@ -467,4 +469,56 @@ TEST_CASE("verse format reads and toggles over the range, the caret, and breaks"
     const QString marked = verse_document_markup(&doc);
     CHECK(marked.contains(QStringLiteral("[---]")));
     CHECK(marked.contains(QStringLiteral("<i>Hello</i>")));
+}
+
+// A pasted <br> and Shift+Enter put a line separator (U+2028) inside a line,
+// which the editor draws as a new line; it is made one, so it is saved as one.
+TEST_CASE("A line break inside a line becomes a line of its own", "[app][verse_editor]")
+{
+    seventhslide::test::ensure_qt_application();
+    QTextDocument doc;
+    doc.setDefaultFont(QFont(QStringLiteral("Sans Serif"), 12));
+
+    SECTION("a pasted verse keeps its lines")
+    {
+        load_verse_document(&doc, QString(), QStringLiteral("Slide break"));
+        QTextCursor paste(&doc);
+        paste.insertFragment(QTextDocumentFragment::fromHtml(
+            QStringLiteral("<p>'Tis almost time,<br>I hear the <b>people</b> say,<br>"
+                           "The stars are growing dim</p>")));
+        REQUIRE(doc.blockCount() == 1);
+        // The editor's cursor, at the start of the second line.
+        QTextCursor caret(&doc);
+        caret.setPosition(static_cast<int>(doc.toPlainText().indexOf(QStringLiteral("I hear"))));
+        split_verse_soft_breaks(&doc);
+        REQUIRE(doc.blockCount() == 3);
+        REQUIRE(verse_document_markup(&doc)
+                == QStringLiteral("'Tis almost time,\nI hear the <b>people</b> say,\n"
+                                  "The stars are growing dim"));
+        // It stays at the start of that line, now a line of its own.
+        CHECK(caret.blockNumber() == 1);
+        CHECK(caret.positionInBlock() == 0);
+    }
+
+    SECTION("Shift+Enter in a line with its own settings gives both halves them")
+    {
+        load_verse_document(&doc, QStringLiteral("<p=align:center>Amazing grace"),
+                            QStringLiteral("Slide break"));
+        QTextCursor enter(&doc);
+        enter.setPosition(7);
+        enter.deleteChar();  // the space
+        enter.insertText(QString(QChar::LineSeparator));
+        split_verse_soft_breaks(&doc);
+        REQUIRE(verse_document_markup(&doc)
+                == QStringLiteral("<p=align:center>Amazing\n<p=align:center>grace"));
+    }
+
+    SECTION("a document with none is left alone")
+    {
+        load_verse_document(&doc, QStringLiteral("Amazing\ngrace"), QStringLiteral("Slide break"));
+        int changes = 0;
+        QObject::connect(&doc, &QTextDocument::contentsChanged, [&changes] { ++changes; });
+        split_verse_soft_breaks(&doc);
+        REQUIRE(changes == 0);
+    }
 }

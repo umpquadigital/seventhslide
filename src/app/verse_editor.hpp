@@ -24,6 +24,9 @@ void toggle_verse_format(QTextDocument* doc, int start, int end, const QString& 
 void insert_verse_break(QTextDocument* doc, int pos, const QString& break_label);
 void set_verse_chord(QTextDocument* doc, int start, int end, const QString& chord);
 void apply_verse_editor_spacing(QTextDocument* doc, qreal text_width = -1.0);
+/// Make each line break inside a line (U+2028, as a pasted ``<br>`` or
+/// Shift+Enter gives) a line of its own, as the markup writes it.
+void split_verse_soft_breaks(QTextDocument* doc);
 void sanitize_verse_breaks(QTextDocument* doc, const QString& break_label);
 [[nodiscard]] bool verse_pos_in_break(const QTextDocument* doc, int pos);
 void delete_verse_break_at(QTextDocument* doc, int pos);
