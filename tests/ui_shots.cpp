@@ -740,6 +740,37 @@ std::vector<Scene> scenes()
                          songs->property("songSelection").value<QObject*>(), "set",
                          Q_ARG(QVariant, both), Q_ARG(QVariant, first), Q_ARG(QVariant, first)));
                  }});
+    // Export as images from the Songs tab: one song, two songs, and one song
+    // with an output picked.
+    const auto export_songs = [](F& facade, OperatorUi& ui, const L& lib, int count, const char* output) {
+        QObject* songs = component(ui, "SongsTab");
+        QVariantList ids;
+        for (int i = 0; i < count; ++i)
+            ids.push_back(QVariant::fromValue<qint64>(lib.first_song + i));
+        REQUIRE(QMetaObject::invokeMethod(songs->property("songSelection").value<QObject*>(), "set",
+                                          Q_ARG(QVariant, ids), Q_ARG(QVariant, ids.front()),
+                                          Q_ARG(QVariant, ids.front())));
+        call(songs, "exportChosen", QStringLiteral("images"));
+        QObject* ask = seventhslide::test::qml_object(songs, "ExportImagesDialog");
+        REQUIRE(ask != nullptr);
+        REQUIRE(ask->property("open").toBool());
+        if (output != nullptr) {
+            const QString id = facade.library_show().outputSettings()
+                                   ->getOutputSettings(QString::fromLatin1(output))
+                                   .value(QStringLiteral("id")).toString();
+            REQUIRE_FALSE(id.isEmpty());
+            set(ask, "outputId", id);
+        }
+    };
+    s.push_back({"library_export_images", [export_songs](F& facade, OperatorUi& ui, const L& lib) {
+                     export_songs(facade, ui, lib, 1, nullptr);
+                 }});
+    s.push_back({"library_export_images_songs", [export_songs](F& facade, OperatorUi& ui, const L& lib) {
+                     export_songs(facade, ui, lib, 2, nullptr);
+                 }});
+    s.push_back({"library_export_images_output", [export_songs](F& facade, OperatorUi& ui, const L& lib) {
+                     export_songs(facade, ui, lib, 1, "Main");
+                 }});
     s.push_back({"main_songs_lyrics_search", [](F&, OperatorUi& ui, const L&) {
                      set(component(ui, "SongsTab"), "search", QStringLiteral("taught my heart"));
                  }});

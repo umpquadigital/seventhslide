@@ -116,9 +116,9 @@ LibraryTab {
             return
         const ranges = tab.verseRuns().map(r => ({ verseStart: r.start, verseEnd: r.end }))
         const label = tab.dragLabel()
-        tab.exportImages(qsTr("%1, a PNG image per slide, in a ZIP file.").arg(label), label,
-                         (outputId, file) => tab.session.exporter.exportBibleImages(ranges, outputId,
-                                                                                    file))
+        tab.exportImages(label, ranges.length > 1 ? qsTr("Bible passages") : qsTr("Bible passage"),
+                         label, (outputId, file) =>
+                         tab.session.exporter.exportBibleImages(ranges, outputId, file))
     }
 
     function addToService() {

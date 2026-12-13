@@ -123,13 +123,14 @@ Item {
 
     // Exports, which the tabs start through these and session.exporter.
 
-    /// Ask which output's slides and where the ZIP file goes, saying
-    /// ``what`` is exported and naming the file for ``fileTitle``; then
+    /// Ask which output's slides and where the ZIP file goes, showing what
+    /// is exported (``subject``, and what it is as ``detail``) under this
+    /// tab's glyph and naming the file for ``fileTitle``; then
     /// ``start(outputId, file)`` starts the export and returns its request id.
-    function exportImages(what, fileTitle, start) {
+    function exportImages(subject, detail, fileTitle, start) {
         tab._exportStart = start
         const ask = imageExportLoader.load() as ExportImagesDialog
-        ask.openFor(what, fileTitle)
+        ask.openFor(subject, detail, ContentTypes.ofTab(tab.tabId)?.icon ?? "image", fileTitle)
     }
 
     /// Ask for a folder (titling the chooser ``title``); then

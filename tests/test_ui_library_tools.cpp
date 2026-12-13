@@ -878,6 +878,17 @@ TEST_CASE("Library toolbar on Freeform", "[ui][library-tools]")
                                           Q_ARG(QVariant, model->data(model->index(r, 0), MediaBrowserModel::IdRole)),
                                           Q_ARG(QVariant, r > 0)));
     }
+    // Both exported as images: counted, under the tab's glyph, the file
+    // named for the tab.
+    REQUIRE(QMetaObject::invokeMethod(browser, "exportChosen", Q_ARG(QVariant, QStringLiteral("images"))));
+    QObject* ask = qml_object(browser, "ExportImagesDialog");
+    REQUIRE(ask != nullptr);
+    CHECK(ask->property("open").toBool());
+    CHECK(ask->property("subject").toString() == QStringLiteral("2 items"));
+    CHECK(ask->property("detail").toString() == QStringLiteral("Freeform"));
+    CHECK(ask->property("icon").toString() == QStringLiteral("freeform"));
+    CHECK(ask->property("fileTitle").toString() == QStringLiteral("Freeform"));
+    REQUIRE(QMetaObject::invokeMethod(ask, "close"));
     QVariant refused;
     REQUIRE(QMetaObject::invokeMethod(browser, "deleteSelected", Q_RETURN_ARG(QVariant, refused)));
     CHECK(refused.toString().isEmpty());
@@ -2391,6 +2402,9 @@ TEST_CASE("Library toolbar: New folder is in the create menu, and each tab expor
     REQUIRE(ask != nullptr);
     CHECK(ask->property("open").toBool());
     CHECK(ask->property("fileTitle").toString() == QStringLiteral("Alpha"));
+    CHECK(ask->property("subject").toString() == QStringLiteral("Alpha"));
+    CHECK(ask->property("detail").toString() == QStringLiteral("Song"));
+    CHECK(ask->property("icon").toString() == QStringLiteral("song"));
     REQUIRE(QMetaObject::invokeMethod(ask, "close"));
 
     // Sheets to print ask whether to print chords, in which order and, for
