@@ -19,8 +19,9 @@ Item {
     property ServicePanel serviceHost: null
     /// The tab showing. Set by the panel.
     property bool current: false
-    /// The panel's padding round the tab: a marquee may start in it.
-    property real marqueeBleed: 0
+    /// The panel's padding round the tab (its margins): a marquee may start
+    /// in it.
+    readonly property real marqueeBleed: tab.anchors.margins
     // A press on a row may become a drag (LibraryRowPress).
     property bool libDragging: false
     property real pressX: 0

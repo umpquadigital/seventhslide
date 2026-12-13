@@ -2357,6 +2357,43 @@ TEST_CASE("A page cued in Preview is worked in the Preview well, the live one le
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("A marquee starts in the Live tab's padding, as in every library tab",
+          "[ui][library-tools][live][selection]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    facade.liveLibrary()->set_finder([] {
+        return std::vector<seventhslide::model::LiveSource>{{"ndi", "STAGE (Camera 1)"},
+                                                            {"ndi", "STAGE (Camera 2)"}};
+    });
+    seventhslide::test::FakeLiveReceivers receivers;
+    facade.set_live_receiver_factory(receivers.factory());
+
+    OperatorUi ui(facade, QStringLiteral("live"));
+    laid_out(ui.window());
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    QObject* tab = panel->property("activeTab").value<QObject*>();
+    REQUIRE(tab != nullptr);
+    auto* list = qobject_cast<QQuickItem*>(tab->findChild<QObject*>(QStringLiteral("liveSourceList")));
+    REQUIRE(list != nullptr);
+    REQUIRE(wait_until([&] { return list->property("count").toInt() == 2; }, 5000));
+
+    auto* w = ui.window();
+    click(w, centre_of(row_of(list, 1)));
+    REQUIRE(tab->property("selectedKeys").toList().size() == 1);
+    // Below the list, in the padding round it (Style.wellPad, 6 px), up into
+    // the first row: both rows.
+    const QPoint padding = seventhslide::test::point_in(
+        list, [](QSizeF size) { return QPointF(size.width() / 2, size.height() + 3); });
+    seventhslide::test::drag(w, padding, centre_of(row_of(list, 0)));
+    CHECK(tab->property("selectedKeys").toList().size() == 2);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Library toolbar on Live: sources found are played and put in the service",
           "[ui][library-tools][live]")
 {

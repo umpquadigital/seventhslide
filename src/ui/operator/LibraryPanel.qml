@@ -471,7 +471,6 @@ Item {
                 tabId: "songs"
                 anchors.fill: parent
                 anchors.margins: Style.wellPad
-                marqueeBleed: Style.wellPad
                 current: root.activeTab === songsTab
                 session: root.session
                 show: root.show
@@ -487,7 +486,6 @@ Item {
                 tabId: "freeform"
                 anchors.fill: parent
                 anchors.margins: Style.wellPad
-                marqueeBleed: Style.wellPad
                 current: root.activeTab === freeformBrowser
                 session: root.session
                 show: root.show
@@ -501,7 +499,6 @@ Item {
                 tabId: "bibles"
                 anchors.fill: parent
                 anchors.margins: Style.wellPad
-                marqueeBleed: Style.wellPad
                 current: root.activeTab === biblesTab
                 session: root.session
                 show: root.show
@@ -518,7 +515,6 @@ Item {
                 tabId: "videos"
                 anchors.fill: parent
                 anchors.margins: Style.wellPad
-                marqueeBleed: Style.wellPad
                 current: root.activeTab === videoBrowser
                 session: root.session
                 show: root.show
@@ -532,7 +528,6 @@ Item {
                 tabId: "images"
                 anchors.fill: parent
                 anchors.margins: Style.wellPad
-                marqueeBleed: Style.wellPad
                 current: root.activeTab === imageBrowser
                 session: root.session
                 show: root.show
@@ -546,7 +541,6 @@ Item {
                 tabId: "audio"
                 anchors.fill: parent
                 anchors.margins: Style.wellPad
-                marqueeBleed: Style.wellPad
                 current: root.activeTab === audioBrowser
                 session: root.session
                 show: root.show
@@ -560,7 +554,6 @@ Item {
                 tabId: "browser"
                 anchors.fill: parent
                 anchors.margins: Style.wellPad
-                marqueeBleed: Style.wellPad
                 current: root.activeTab === browserTab
                 session: root.session
                 show: root.show
