@@ -1720,9 +1720,8 @@ TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slid
     QTest::mousePress(quick, Qt::LeftButton, {}, from);
     for (int i = 1; i <= 8; ++i) {
         QTest::mouseMove(quick, from + QPoint(10 * i, 0));
-        QTest::qWait(10);
     }
-    CHECK(w.state->property("draftLifted").toBool());
+    CHECK(QTest::qWaitFor([&] { return w.state->property("draftLifted").toBool(); }));
     QQuickItem* layer = lifted_layer();
     REQUIRE(layer != nullptr);
     CHECK(layer->x() > 40);
