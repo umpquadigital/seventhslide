@@ -204,12 +204,13 @@ Item {
                             Layout.preferredWidth: panel.receivesW
                             Layout.fillHeight: true
                             ChecklistField {
+                                id: receivesField
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.leftMargin: 6
                                 anchors.rightMargin: 6
                                 anchors.verticalCenter: parent.verticalCenter
-                                manyText: qsTr("%1 item types")
+                                manyText: qsTr("%n item type(s)", "", receivesField.checkedCount)
                                 noneText: qsTr("Nothing")
                                 model: panel.dialog.receivesModel(stack.stackId).map(function (item) {
                                     item.icon = Icons.url(item.glyph, Style.iconIdle, 2)

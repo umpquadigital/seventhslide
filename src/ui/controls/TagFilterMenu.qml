@@ -30,7 +30,7 @@ AppMenu {
     readonly property string summary: menu.picked.length === 1
                                       ? String(menu.picked[0])
                                       : (menu.picked.length > 1
-                                         ? qsTr("%1 tags").arg(menu.picked.length) : "")
+                                         ? qsTr("%n tag(s)", "", menu.picked.length) : "")
 
     /// The search: the tags listed are those with these words.
     property string search: ""

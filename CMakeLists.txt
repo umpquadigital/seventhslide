@@ -262,6 +262,36 @@ if(SEVENTHSLIDE_BUILD_APP)
     add_subdirectory(src/app)
     # `seventhslide --signage`: the same program, as a signage machine.
     add_subdirectory(src/signage)
+    # The English forms of every string that counts with %n ("1 file", "3
+    # files"), built into applib as :/i18n/seventhslide_en.qm (plurals.hpp).
+    # The seventhslide_lupdate target brings src/i18n/seventhslide_en.ts up to
+    # date with the code (docs/CODING.md, "Wording"). lupdate reads the
+    # sources, not what the build makes of them, and not the sync's
+    # sync_controller.cpp and Settings pages, which word their own counts.
+    find_package(Qt6 6.8 REQUIRED COMPONENTS LinguistTools)
+    foreach(source_target IN ITEMS seventhslide_applib seventhslide_ui seventhslide_signage
+                                 seventhslide_render seventhslide_remote)
+        set_property(TARGET ${source_target} APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
+                     "${CMAKE_BINARY_DIR}/*")
+    endforeach()
+    set_property(TARGET seventhslide_applib APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
+                 "${CMAKE_SOURCE_DIR}/src/app/sync_controller.cpp")
+    set_property(TARGET seventhslide_ui APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
+                 "${CMAKE_SOURCE_DIR}/src/ui/settings/SettingsSyncPanel.qml"
+                 "${CMAKE_SOURCE_DIR}/src/ui/settings/SettingsSyncState.qml"
+                 "${CMAKE_SOURCE_DIR}/src/ui/settings/AddMachineDialog.qml")
+    # Beside applib's other resources, so the .qm is the resource's own name.
+    set(plurals_ts "${CMAKE_SOURCE_DIR}/src/i18n/seventhslide_en.ts")
+    get_target_property(applib_binary_dir seventhslide_applib BINARY_DIR)
+    set_source_files_properties("${plurals_ts}" PROPERTIES OUTPUT_LOCATION "${applib_binary_dir}")
+    qt_add_translations(seventhslide_applib
+        SOURCE_TARGETS seventhslide_applib seventhslide_ui seventhslide_signage
+                       seventhslide_render seventhslide_remote
+        PLURALS_TS_FILE "${plurals_ts}"
+        LUPDATE_TARGET seventhslide_lupdate
+        LUPDATE_OPTIONS -locations none -no-obsolete -source-language en
+        RESOURCE_PREFIX /i18n
+    )
 endif()
 
 # Shared by tests and developer tools; never part of the app.

@@ -39,8 +39,7 @@ Rectangle {
             width: parent.width
             text: {
                 const n = note.arrivals.length
-                const what = n === 1 ? qsTr("Live uses a file that is not on this computer.")
-                                     : qsTr("Live uses %1 files that are not on this computer.").arg(n)
+                const what = qsTr("Live uses %n file(s) that are not on this computer.", "", n)
                 if (!note.coming)
                     return what
                 return what + " " + (n === 1 ? qsTr("It shows once it has come.")

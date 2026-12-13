@@ -5,6 +5,7 @@
 #include "interface_setup.hpp"
 #include "library_controller.hpp"
 #include "library_registry_controller.hpp"
+#include "plurals.hpp"
 #include "pointer_confinement.hpp"
 #include "profile_controller.hpp"
 #include "qml_memory.hpp"
@@ -126,6 +127,7 @@ int main(int argc, char* argv[])
         return seventhslide::machine::run(argc, argv);
     }
     QGuiApplication app(argc, argv);
+    const seventhslide::app::EnglishPlurals plurals;
     const QFont ui_font = seventhslide::app::set_up_interface();
     std::unique_ptr<seventhslide::app::StartupCheck> check;
     if (checking) {

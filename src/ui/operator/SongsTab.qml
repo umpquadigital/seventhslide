@@ -95,7 +95,7 @@ LibraryTab {
         const ids = tab.songsInListOrder()
         const exporter = tab.session.exporter
         if (id === "xml") {
-            tab.exportToFolder(ids.length > 1 ? qsTr("Export %1 songs to a folder").arg(ids.length)
+            tab.exportToFolder(ids.length > 1 ? qsTr("Export %n songs to a folder", "", ids.length)
                                               : qsTr("Export the song to a folder"),
                                folder => exporter.exportSongXml(ids, folder))
         } else if (id === "images") {
@@ -110,7 +110,7 @@ LibraryTab {
                 return
             }
             const what = ids.length > 1
-                         ? qsTr("The %1 selected songs, as sheets to print.").arg(ids.length)
+                         ? qsTr("The %n selected songs, as sheets to print.", "", ids.length)
                          : qsTr("\u201c%1\u201d, as a sheet to print.").arg(tab.selectedSongTitle)
             tab._exportStart = (options, target) => exporter.exportSongSheets(ids, options, target)
             const ask = sheetExportLoader.load() as ExportSongSheetsDialog
@@ -121,7 +121,7 @@ LibraryTab {
     function deleteText() {
         const n = Math.max(1, tab.selectedSongIds.length)
         if (n > 1)
-            return qsTr("Permanently delete %1 songs from the library?").arg(n)
+            return qsTr("Permanently delete %n songs from the library?", "", n)
         return qsTr("Permanently delete this song from the library?")
     }
 
@@ -167,7 +167,7 @@ LibraryTab {
     function dragLabel() {
         if (tab.selectedSongIds.length <= 1)
             return tab.selectedSongTitle
-        return qsTr("%1 songs").arg(tab.selectedSongIds.length)
+        return qsTr("%n song(s)", "", tab.selectedSongIds.length)
     }
 
     LibraryList {
@@ -304,8 +304,7 @@ LibraryTab {
         if (said.length === 0)
             return
         importReport.title = result.count === 0 ? qsTr("Nothing was imported")
-                           : result.count === 1 ? qsTr("1 song imported")
-                                                : qsTr("%1 songs imported").arg(result.count)
+                           : qsTr("%n song(s) imported", "", result.count)
         importReport.ask(said.join("\n"))
     }
 

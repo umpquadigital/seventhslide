@@ -165,7 +165,7 @@ jobs:
             libmpv-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev \
             libswscale-dev libavdevice-dev libssl-dev libpipewire-0.3-dev \
             libgl-dev libegl-dev libxkbcommon-dev fonts-liberation \
-            libwayland-dev wayland-protocols libxfixes-dev
+            libwayland-dev wayland-protocols libxfixes-dev qt6-tools-dev qt6-l10n-tools
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -235,7 +235,8 @@ jobs:
             qt6-qthttpserver-devel qt6-qtwebsockets-devel qt6-qtsvg-devel \
             mpv-devel ffmpeg-free-devel liberation-sans-fonts \
             pipewire-devel openssl-devel qt6-qtwebengine-devel \
-            wayland-devel wayland-protocols-devel libXfixes-devel qt6-qtbase-private-devel
+            wayland-devel wayland-protocols-devel libXfixes-devel qt6-qtbase-private-devel \
+            qt6-qttools-devel
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

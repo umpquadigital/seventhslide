@@ -320,10 +320,10 @@ AppDialog {
     title: {
         const many = root.sources.length
         if (root.kind === "video")
-            return many > 1 ? qsTr("Convert %1 videos").arg(many) : qsTr("Convert video")
+            return many > 1 ? qsTr("Convert %n videos", "", many) : qsTr("Convert video")
         if (root.kind === "audio")
-            return many > 1 ? qsTr("Convert %1 audio files").arg(many) : qsTr("Convert audio")
-        return many > 1 ? qsTr("Convert %1 images").arg(many) : qsTr("Convert image")
+            return many > 1 ? qsTr("Convert %n audio files", "", many) : qsTr("Convert audio")
+        return many > 1 ? qsTr("Convert %n images", "", many) : qsTr("Convert image")
     }
     cardWidth: Style.modalWideW
     acceptLabel: qsTr("Convert")
@@ -407,9 +407,9 @@ AppDialog {
                             if (root.single)
                                 return root.first.title
                             const n = root.sources.length
-                            return root.kind === "video" ? qsTr("%1 videos").arg(n)
-                                 : root.kind === "audio" ? qsTr("%1 audio files").arg(n)
-                                 : qsTr("%1 images").arg(n)
+                            return root.kind === "video" ? qsTr("%n video(s)", "", n)
+                                 : root.kind === "audio" ? qsTr("%n audio file(s)", "", n)
+                                 : qsTr("%n image(s)", "", n)
                         }
                         color: Style.textStrong
                         font.pixelSize: Style.fontBody

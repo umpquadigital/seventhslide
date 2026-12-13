@@ -20,7 +20,8 @@ These are the requirements for building on Linux. For macOS, see
 
 All of these are required. The Qt modules you need are Core, Gui, Qml, Quick,
 QuickControls2, QuickLayouts, QuickDialogs2, Sql, Network, HttpServer,
-WebSockets and Svg. Qt Sql is included in `qt6-qtbase-devel` /
+WebSockets and Svg, and Qt's LinguistTools (`lrelease`, for the English plural
+forms in `src/i18n`). Qt Sql is included in `qt6-qtbase-devel` /
 `qt6-base-dev`. The FFmpeg libraries you need are libavformat, libavcodec,
 libavutil, libswresample, libswscale and libavdevice.
 
@@ -66,7 +67,8 @@ sudo dnf install cmake ninja-build gcc-c++ \
   qt6-qthttpserver-devel qt6-qtwebsockets-devel qt6-qtsvg-devel \
   mpv-devel ffmpeg-free-devel liberation-sans-fonts \
   pipewire-devel openssl-devel qt6-qtwebengine-devel \
-  wayland-devel wayland-protocols-devel libXfixes-devel qt6-qtbase-private-devel
+  wayland-devel wayland-protocols-devel libXfixes-devel qt6-qtbase-private-devel \
+  qt6-qttools-devel
 ```
 
 You can use RPM Fusion's `ffmpeg-devel` instead of `ffmpeg-free-devel`. It
@@ -117,7 +119,7 @@ sudo apt-get install cmake ninja-build g++ pkg-config \
   libmpv-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev \
   libswscale-dev libavdevice-dev libssl-dev libpipewire-0.3-dev \
   libgl-dev libegl-dev libxkbcommon-dev fonts-liberation \
-  libwayland-dev wayland-protocols libxfixes-dev
+  libwayland-dev wayland-protocols libxfixes-dev qt6-tools-dev qt6-l10n-tools
 ```
 
 ## Building
@@ -145,6 +147,7 @@ A build produces these targets:
 | `seventhslide_tests_*`           | The Catch2 tests, one program per layer (see [Tests](#tests))            |
 | `seventhslide_tests_dev`         | Benchmarks and screenshots; built only on request                        |
 | `seventhslide_bench_sync_memory` | The sync memory and timing benchmarks; built only on request             |
+| `seventhslide_lupdate`           | `src/i18n/seventhslide_en.ts` brought up to date with the code           |
 | `macos_app`                      | macOS only: an app bundle and disk image for another Mac (see [macOS](#macos)) |
 
 ### CMake options

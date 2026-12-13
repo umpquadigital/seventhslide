@@ -168,6 +168,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     already_running.cpp
     start_failure.cpp
     startup_check.cpp
+    plurals.cpp
 )
 
 # Brand art ships with the packaging files.

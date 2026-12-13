@@ -235,7 +235,7 @@ AppDialog {
                         if (!root.info)
                             return ""
                         if (root.info.playlist)
-                            return qsTr("A playlist of %1 items").arg((root.info.entries || []).length)
+                            return qsTr("A playlist of %n item(s)", "", (root.info.entries || []).length)
                         return root.info.uploader || ""
                     }
                     color: Style.textCaption

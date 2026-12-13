@@ -126,15 +126,13 @@ Rectangle {
         case "full":
             return qsTr("Over size limit")
         case "missing":
-            return bar.syncState.missing === 1 ? qsTr("1 file missing")
-                                               : qsTr("%1 files missing").arg(bar.syncState.missing)
+            return qsTr("%n file(s) missing", "", bar.syncState.missing)
         case "blocked":
             return qsTr("Sync held up")
         case "apart":
             return qsTr("Apart too long")
         case "elsewhere":
-            return bar.syncState.elsewhere === 1 ? qsTr("Waiting for 1 file")
-                                                 : qsTr("Waiting for %1 files").arg(bar.syncState.elsewhere)
+            return qsTr("Waiting for %n file(s)", "", bar.syncState.elsewhere)
         case "starting":
             return qsTr("Starting")
         case "joining":
@@ -319,8 +317,7 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: bar.missingFonts === 1 ? qsTr("1 font missing")
-                                         : qsTr("%1 fonts missing").arg(bar.missingFonts)
+            text: qsTr("%n font(s) missing", "", bar.missingFonts)
             color: Style.textWarning
             font.pixelSize: Style.fontSmall
         }
@@ -359,14 +356,14 @@ Rectangle {
                     return qsTr("Importing")
                 if (bar.converting) {
                     const n = bar.session.convert.jobs.length
-                    return n > 1 ? qsTr("Converting %1 files").arg(n) : qsTr("Converting")
+                    return n > 1 ? qsTr("Converting %n file(s)", "", n) : qsTr("Converting")
                 }
                 if (bar.joining) {
                     const n = bar.joins.length
-                    return n > 1 ? qsTr("Joining %1 libraries").arg(n) : qsTr("Joining a library")
+                    return n > 1 ? qsTr("Joining %n libraries", "", n) : qsTr("Joining a library")
                 }
                 const n = bar.downloading ? bar.session.download.jobs.length : 0
-                return n > 1 ? qsTr("Downloading %1 links").arg(n) : qsTr("Downloading")
+                return n > 1 ? qsTr("Downloading %n link(s)", "", n) : qsTr("Downloading")
             }
             color: jobsButton.on ? Style.onInk : Style.textCaption
             font.pixelSize: Style.fontSmall

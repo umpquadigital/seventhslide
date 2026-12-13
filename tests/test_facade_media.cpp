@@ -439,17 +439,17 @@ TEST_CASE("A video or an audio file a service plays is not deleted, and the refu
     auto* videos = facade.media()->library(MediaKindQml::Video);
     auto* sounds = facade.media()->library(MediaKindQml::Audio);
     CHECK(videos->delete_file(QStringLiteral("clip.mp4"))
-          == QStringLiteral("This video is used by 1 service item(s); remove it from those "
-                            "services first."));
+          == QStringLiteral("This video is used by 1 service item; remove it from that "
+                            "service first."));
     CHECK(sounds->delete_file(QStringLiteral("hymn.mp3"))
-          == QStringLiteral("This audio file is used by 1 service item(s); remove it from those "
-                            "services first."));
+          == QStringLiteral("This audio file is used by 1 service item; remove it from that "
+                            "service first."));
 
     const auto clips = videos->createFolder(QStringLiteral("Clips"));
     REQUIRE(clips >= 0);
     REQUIRE(videos->moveItems({QStringLiteral("clip.mp4")}, clips).isEmpty());
     CHECK(videos->deleteFolder(clips)
-          == QStringLiteral("1 video(s) in this folder are used by service items; remove them "
+          == QStringLiteral("1 video in this folder is used by service items; remove it "
                             "from those services first."));
     CHECK(facade.media_repo()->get_file(MediaKind::Video, "clip.mp4").has_value());
 }
@@ -483,14 +483,14 @@ TEST_CASE("Videos and folders deleted together go all at once or not at all",
     };
 
     CHECK(videos->deleteItems({QStringLiteral("a.mp4"), QStringLiteral("used.mp4")}, folders)
-          == QStringLiteral("This video is used by 1 service item(s); remove it from those "
-                            "services first."));
+          == QStringLiteral("This video is used by 1 service item; remove it from that "
+                            "service first."));
     CHECK(kept());
 
     // The folder holding it refuses the same way, the file beside it kept.
     (void)repo->add_folder_item(MediaKind::Video, folder, "used.mp4");
     CHECK(videos->deleteItems({QStringLiteral("a.mp4")}, folders)
-          == QStringLiteral("1 video(s) in this folder are used by service items; remove them "
+          == QStringLiteral("1 video in this folder is used by service items; remove it "
                             "from those services first."));
     CHECK(kept());
     repo->unlink_filename_from_folders(MediaKind::Video, "used.mp4");

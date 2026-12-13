@@ -560,8 +560,7 @@ QtObject {
             return ""
         if (n === 0)
             return qsTr("On the network, no receivers connected yet")
-        return n === 1 ? qsTr("1 receiver connected")
-                       : qsTr("%1 receivers connected").arg(n)
+        return qsTr("%n receiver(s) connected", "", n)
     }
 
     function destBmdDeviceLabel(dest) {

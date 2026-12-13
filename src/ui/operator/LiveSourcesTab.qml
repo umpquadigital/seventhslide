@@ -116,7 +116,7 @@ LibraryTab {
     }
 
     function dragLabel() {
-        return root.selectedKeys.length > 1 ? qsTr("%1 sources").arg(root.selectedKeys.length)
+        return root.selectedKeys.length > 1 ? qsTr("%n source(s)", "", root.selectedKeys.length)
                                             : root.selectedName
     }
 

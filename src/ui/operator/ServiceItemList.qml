@@ -82,7 +82,7 @@ ListView {
             itemList.dragIsDivider = n > 1 ? false : rowItem.isDivider
             itemList.dragIsLive = rowItem.selected
             itemList.dragHasOverrides = n > 1 ? false : rowItem.hasOverrides && !rowItem.entry
-            itemList.reorder.start(n > 1 ? qsTr("%1 items").arg(n) : rowItem.title,
+            itemList.reorder.start(n > 1 ? qsTr("%n item(s)", "", n) : rowItem.title,
                                    n > 1 ? "" : rowItem.iconKind,
                                    n > 1 ? 0 : rowItem.displayNumber, grabX, grabY)
         }
