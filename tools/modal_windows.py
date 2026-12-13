@@ -31,7 +31,7 @@ ALLOWED = {
     "src/ui/controls/ColorPicker.qml": "the colour sheet, a card over the field it edits",
     "src/ui/editors/slide/SlideEditorWindow.qml": "the slide editor fills the window with no scrim, "
                                                   "and its stage margin is a click of its own",
-    "src/ui/operator/ServicePanel.qml": "a dragged row's ghost, over every panel",
+    "src/ui/controls/DragGhost.qml": "a dragged row's ghost, over every panel",
 }
 SHELL = re.compile(r"(?<![\w.])WindowShell\s*\{")
 ROOT = re.compile(r"^\s*([A-Z]\w*)\s*\{", re.M)

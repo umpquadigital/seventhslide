@@ -142,6 +142,7 @@ qt_add_qml_module(seventhslide_ui
         controls/ListSelection.qml
         controls/ListInsertGuard.qml
         controls/ListMarqueeArea.qml
+        controls/DragGhost.qml
         controls/ReorderDrag.qml
         controls/ReorderMouseArea.qml
         controls/MenuDismissArea.qml

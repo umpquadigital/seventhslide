@@ -1,6 +1,7 @@
 // A row dragged while its list scrolls far from it keeps its drag: the list
 // keeps the row while it is held, so the drop lands where it is let go, and
-// lets it go after. A held row its model drops ends its drag.
+// lets it go after. A held row its model drops ends its drag. A row dragged
+// out of its panel shows its ghost over the panels it crosses.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -153,6 +154,72 @@ TEST_CASE("A media browser row dragged far from where it was still drops", "[ui]
         seventhslide::db::MediaKind::Image, folder);
     CHECK(moved == std::vector<std::string>{"img299.png"});
     CHECK(list->property("currentIndex").toInt() == -1);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("A media row dragged out of the Library shows its ghost over the panels it crosses",
+          "[ui][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    const auto images = dir.path / "media" / "images";
+    std::filesystem::create_directories(images);
+    for (int i = 0; i < 3; ++i) {
+        const auto name = QStringLiteral("img%1.png").arg(i).toStdString();
+        QImage img(32, 18, QImage::Format_RGB32);
+        img.fill(Qt::darkCyan);
+        REQUIRE(img.save(QString::fromStdString((images / name).string())));
+        facade.media_repo()->upsert_file(seventhslide::db::MediaKind::Image, name, name);
+    }
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    laid_out(qobject_cast<QQuickItem*>(panel)->window());
+    QObject* browser = nullptr;
+    for (QObject* o : panel->findChildren<QObject*>()) {
+        if (seventhslide::test::is_qml_type(o, "MediaBrowser") && o->property("isImage").toBool()) {
+            browser = o;
+        }
+    }
+    REQUIRE(browser != nullptr);
+    QQuickItem* list = list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
+    REQUIRE(list != nullptr);
+    REQUIRE(list->property("count").toInt() == 3);
+    auto* controller = qobject_cast<QQuickItem*>(ui.find_component("ControllerColumn"));
+    REQUIRE(controller != nullptr);
+
+    QQuickWindow* w = list->window();
+    const QPoint from = centre_of(row_of(list, 2));
+    lift(list, from);
+    REQUIRE(browser->property("dragging").toBool());
+    // Out of the Library panel, which clips what is in it, over the Controller.
+    const QPoint at = from - QPoint(0, 40);
+    const QPoint to = centre_of(controller);
+    for (int i = 1; i <= 8; ++i) {
+        QTest::mouseMove(w, at + (to - at) * i / 8);
+    }
+    REQUIRE(browser->property("dragging").toBool());
+    QQuickItem* ghost = nullptr;
+    for (QQuickItem* item : w->contentItem()->childItems()) {
+        if (seventhslide::test::is_qml_type(item, "DragGhost") && item->isVisible()) {
+            ghost = item;
+        }
+    }
+    REQUIRE(ghost != nullptr);
+    CHECK_FALSE(ghost->property("label").toString().isEmpty());
+    const QRectF shown = ghost->mapRectToScene(QRectF(QPointF(0, 0), ghost->size()));
+    INFO("ghost at " << shown.x() << "," << shown.y() << " " << shown.width() << "x" << shown.height());
+    CHECK(shown.contains(QPointF(to)));
+
+    QTest::mouseRelease(w, Qt::LeftButton, {}, to);
+    CHECK_FALSE(browser->property("dragging").toBool());
+    CHECK_FALSE(ghost->isVisible());
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

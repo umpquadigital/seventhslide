@@ -356,8 +356,6 @@ QtObject {
     readonly property color inheritWell: "#161616"
     /// A divider row in the rundown.
     readonly property color dividerRow: "#181818"
-    /// A dragged row's ghost.
-    readonly property color dragGhostBg: "#e0252525"
     /// Drop shadow under menus and cards.
     readonly property color shadow: "#000000"
     /// Behind a colour swatch.

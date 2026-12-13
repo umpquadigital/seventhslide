@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import QtQuick.Window
 import SeventhSlide
 import "../js/MultiSelect.js" as MultiSelect
 import "../js/Stacks.js" as Stacks
@@ -387,8 +386,7 @@ Rectangle {
         // tracked over the service list - otherwise a click in the library
         // flashes chrome at the top of the Service panel.
         itemList.reorder.insertBefore = -1
-        dragGhost.x = -10000
-        dragGhost.y = -10000
+        dragGhost.hide()
         return true
     }
 
@@ -474,8 +472,7 @@ Rectangle {
         root.libAddLabel = ""
         root.endStackDrop()
         itemList.reorder.insertBefore = -1
-        dragGhost.x = -10000
-        dragGhost.y = -10000
+        dragGhost.hide()
     }
 
     /// Whether ``payload`` (a Library drag's) is one item a stack can take:
@@ -745,76 +742,23 @@ Rectangle {
         }
     }
 
-    // Floating drag ghost that follows the cursor. It sits on the window, so
-    // a row dragged in from the Library shows over any panel.
-    Rectangle {
+    // What follows the pointer: a rundown row, or what the Library carries in.
+    DragGhost {
         id: dragGhost
-        parent: Window.window ? Window.window.contentItem : root
         visible: itemList.dragActive || root.libAddDragActive
-        x: -10000
-        y: -10000
-        z: 2000
         // A Library row has a width of its own, for a Service panel that is
         // collapsed or narrow while it goes to a stack's tab.
         width: itemList.dragActive ? itemList.width : Math.max(itemList.width, 220)
-        height: itemList.dragActive
-                ? (itemList.dragIsDivider ? 26 : Style.listRowH)
-                : Style.listRowH
-        radius: Style.radiusSmall
-        opacity: 0.92
-        color: itemList.dragActive
-               ? (itemList.dragIsDivider ? Style.dividerRow
-                  : (itemList.dragIsLive ? Style.liveRow : Style.panelRowSel))
-               : Style.panelRowSel
-        border.width: 1
-        border.color: Style.accent
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: itemList.dragActive && itemList.dragIsDivider ? 8 : 10
-            anchors.rightMargin: 10
-            spacing: 6
-
-            Text {
-                visible: itemList.dragActive && !itemList.dragIsDivider
-                         && itemList.reorder.rank > 0
-                text: itemList.reorder.rank + "."
-                color: itemList.dragIsLive ? Style.textStrong : Style.textMuted
-                font.pixelSize: Style.fontBody
-            }
-            Image {
-                visible: itemList.dragActive && !itemList.dragIsDivider
-                         && itemList.reorder.icon.length > 0
-                Layout.preferredWidth: 14
-                Layout.preferredHeight: 14
-                source: root.iconUrl(itemList.reorder.icon,
-                                     itemList.dragIsLive ? Style.textStrong : Style.iconIdle)
-                sourceSize: Qt.size(14, 14)
-                smooth: true
-                asynchronous: false
-                cache: true
-            }
-            SectionTitle {
-                visible: !root.libAddDragActive && itemList.dragActive && itemList.dragIsDivider
-                Layout.fillWidth: true
-                title: itemList.reorder.label
-            }
-            Text {
-                visible: root.libAddDragActive || !(itemList.dragActive && itemList.dragIsDivider)
-                Layout.fillWidth: true
-                text: root.stackDropName.length ? qsTr("Send to %1").arg(root.stackDropName)
-                      : (root.libAddDragActive ? root.libAddLabel : itemList.reorder.label)
-                color: itemList.dragActive && itemList.dragIsLive ? Style.textStrong : Style.text
-                font.pixelSize: Style.fontUi
-                elide: Text.ElideRight
-            }
-            Text {
-                visible: itemList.dragActive && itemList.dragHasOverrides && !itemList.dragIsDivider
-                text: "●"
-                color: Style.overrideDot
-                font.pixelSize: Style.fontMicro
-            }
-        }
+        label: root.stackDropName.length ? qsTr("Send to %1").arg(root.stackDropName)
+               : (root.libAddDragActive ? root.libAddLabel : itemList.reorder.label)
+        rank: itemList.dragActive ? itemList.reorder.rank : 0
+        iconSource: itemList.dragActive && itemList.reorder.icon.length
+                    ? root.iconUrl(itemList.reorder.icon,
+                                   itemList.dragIsLive ? Style.textStrong : Style.iconIdle)
+                    : ""
+        live: itemList.dragActive && itemList.dragIsLive
+        divider: !root.libAddDragActive && itemList.dragActive && itemList.dragIsDivider
+        marked: itemList.dragActive && itemList.dragHasOverrides
     }
 
     // A service toolbar button. Pressing one ends a library search edit.

@@ -374,7 +374,7 @@ ModalWindow {
         }
 
         // The row being dragged, following the pointer; the row itself fades.
-        DragGhost {
+        TabGhost {
             id: tabGhost
             width: Math.min(modalBox.body.width, 420)
             visible: generalState.tabDrag.active
@@ -832,7 +832,7 @@ ModalWindow {
 
     /// One page of the window: made the first time it shows, and kept.
     /// A dragged row: its tile and its name, like the rows it lifts from.
-    component DragGhost: Rectangle {
+    component TabGhost: Rectangle {
         id: ghost
         property string iconSource: ""
         property string label: ""

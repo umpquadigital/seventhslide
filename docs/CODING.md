@@ -1106,7 +1106,9 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
 - Windows that the bar or several panels open (Settings, Collaboration, the
   Output window) belong to `Main.qml`. A panel asks for one with a signal.
 - Something dragged across panels draws its ghost on the window, not in the
-  panel it left, because a panel clips its contents.
+  panel it left, because a panel clips its contents. A dragged row's ghost
+  is a `DragGhost`, which puts itself there, with one face for the rundown
+  and the library.
 - A dialog with anything inside it that claims `focus: true` must be a
   `FocusScope`, so that a closed dialog cannot hold the window's keys.
 - The library panel's tabs are `LibraryTab`s (`SongsTab`, `BiblesTab`,

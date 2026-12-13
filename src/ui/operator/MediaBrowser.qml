@@ -231,8 +231,6 @@ LibraryTab {
     readonly property bool dragging: root.libDragging
     property string dragGhostLabel: ""
     property bool dropApplied: false
-    property real ghostX: 0
-    property real ghostY: 0
     /// Edge auto-scroll while dragging (list + icon grid).
     readonly property real dragScrollEdge: 36
     readonly property real dragScrollStep: 14
@@ -1095,14 +1093,12 @@ LibraryTab {
             return
         const mx = root.dragPointerRootX
         const my = root.dragPointerRootY
-        root.ghostX = mx - dragGhost.width / 2
-        root.ghostY = my - dragGhost.height / 2
+        root.placeGhost(mx, my)
 
         if (root.hoverServiceAddFrom(root, mx, my, root.dragGhostLabel)) {
             root.dropHighlightId = null
             root.dropInsertKey = ""
-            root.ghostX = -10000
-            root.ghostY = -10000
+            dragGhost.hide()
             root.dragScrollDir = 0
             return
         }
@@ -1193,16 +1189,14 @@ LibraryTab {
         const g = mapItem.mapToItem(root, mx, my)
         root.dragPointerRootX = g.x
         root.dragPointerRootY = g.y
-        root.ghostX = g.x - dragGhost.width / 2
-        root.ghostY = g.y - dragGhost.height / 2
+        root.placeGhost(g.x, g.y)
 
         if (root.hoverServiceAddFrom(mapItem, mx, my, label)) {
             root.dropHighlightId = null
             root.dropInsertKey = ""
             root.dragScrollDir = 0
             // Hide local ghost while the service host ghost tracks the cursor.
-            root.ghostX = -10000
-            root.ghostY = -10000
+            dragGhost.hide()
             return
         }
 
@@ -1425,30 +1419,20 @@ LibraryTab {
         function onHeightChanged() { root.applyRestoredBrowserScroll() }
     }
 
-    Rectangle {
+    /// Put the ghost's middle under the pointer, at (x, y) in the browser.
+    function placeGhost(x, y) {
+        const p = root.mapToItem(dragGhost.parent, x, y)
+        dragGhost.x = p.x - dragGhost.width / 2
+        dragGhost.y = p.y - dragGhost.height / 2
+    }
+
+    // What follows the pointer while entries move here; the Service panel's
+    // takes over while they are over the service or a stack's tab.
+    DragGhost {
         id: dragGhost
         visible: root.dragging
-        enabled: false
-        z: 10000
-        x: root.ghostX
-        y: root.ghostY
         width: Math.min(root.iconsMode ? root.iconTileW : 200, Math.max(80, root.width - 16))
-        height: root.iconsMode ? 36 : root.rowHeight
-        radius: Style.radiusSmall
-        color: Style.dragGhostBg
-        border.width: 1
-        border.color: Style.listAccentSel
-        opacity: 0.95
-        Text {
-            anchors.fill: parent
-            anchors.margins: 8
-            verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: root.iconsMode ? Text.AlignHCenter : Text.AlignLeft
-            text: root.dragGhostLabel
-            color: Style.text
-            font.pixelSize: Style.fontBody
-            elide: Text.ElideRight
-        }
+        label: root.dragGhostLabel
     }
 
     Item {
