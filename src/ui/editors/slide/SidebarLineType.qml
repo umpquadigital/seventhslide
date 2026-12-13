@@ -8,7 +8,7 @@ import SeventhSlide
 // own. The font's "Same as box" hands the family back.
 SidebarSection {
     id: sec
-    required property var side
+    required property var side // SlideSidebar
     /// ``active_line`` | ``other_lines``: the properties' prefix.
     required property string line
     readonly property var sel: sec.side.sel

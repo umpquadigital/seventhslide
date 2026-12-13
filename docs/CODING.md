@@ -1263,6 +1263,12 @@ The editor is built in layers. From the document up:
   takes its limits and writes it back, so a row states only its label, the
   property name and how it is shown. Which sections are shown follows
   `theme::object_controls` (`slideEdit.objects.supports`).
+- Each of the sidebar's sections is a file of its own built on
+  `SidebarSection` (`SidebarFillSection.qml`, `SidebarLineType.qml`). It
+  takes the sidebar as `required property var side // SlideSidebar` and reads
+  the selection as `sec.side.<name>`. The Build and Notes tabs are
+  `SidebarBuildPane.qml` and `SidebarNotesPane.qml`, each a
+  `SidebarSlidePane` taking the `SlideEditState` alone.
 
 ### From document to screen
 
@@ -1302,7 +1308,7 @@ A new part of an object touches these places, in this order:
 3. The property table.
 4. The painter.
 5. The stage's item.
-6. A sidebar section.
+6. A sidebar section's rows (a new section is a file of its own).
 
 A part that names a file is also one row of `canvas/media_refs.hpp`, with the
 walk in `freeform/media_refs.hpp` beside it.

@@ -1,0 +1,95 @@
+import QtQuick
+import SeventhSlide
+
+// A theme's passage box: citations
+SidebarSection {
+    id: sec
+    required property var side // SlideSidebar
+    visible: sec.side.passage
+    dialog: sec.side.dialog
+    sectionId: "citations"
+    title: qsTr("Citations")
+    SidebarRow {
+        label: qsTr("Verse numbers")
+        SidebarToggle {
+            objectName: "sideVerseNumbers"
+            dialog: sec.dialog
+            prop: "verse_numbers"
+        }
+    }
+    SidebarRow {
+        visible: !!sec.side.sel.verse_numbers
+        label: qsTr("Font")
+        SidebarChoice {
+            objectName: "sideVerseFont"
+            dialog: sec.dialog
+            prop: "verse_font_family"
+            fieldWidth: 130
+            options: sec.side.session ? sec.side.session.fonts.families : []
+        }
+    }
+    SidebarRow {
+        visible: !!sec.side.sel.verse_numbers
+        label: qsTr("Size")
+        SidebarNumber {
+            objectName: "sideVerseSize"
+            dialog: sec.dialog
+            prop: "verse_font_size"
+        }
+    }
+    SidebarRow {
+        visible: !!sec.side.sel.verse_numbers
+        label: qsTr("Style")
+        SidebarStyle {
+            objectName: "sideVerseStyle"
+            dialog: sec.dialog
+            prefix: "verse_font_"
+            parts: ["bold", "italic"]
+        }
+    }
+    SidebarRow {
+        visible: !!sec.side.sel.verse_numbers
+        label: qsTr("Color")
+        SidebarColor {
+            objectName: "sideVerseColor"
+            dialog: sec.dialog
+            prop: "verse_color"
+            letter: "A"
+            dialogTitle: qsTr("Citation color")
+        }
+    }
+    SidebarRow {
+        visible: !!sec.side.sel.verse_numbers
+        label: qsTr("Placing")
+        SidebarChoice {
+            objectName: "sideVerseValign"
+            dialog: sec.dialog
+            prop: "verse_valign"
+            options: [
+                { value: "super", label: qsTr("Raised") },
+                { value: "middle", label: qsTr("Middle") },
+                { value: "baseline", label: qsTr("Baseline") }
+            ]
+        }
+    }
+    SidebarRow {
+        visible: !!sec.side.sel.verse_numbers
+        label: qsTr("Gap")
+        SidebarNumber {
+            objectName: "sideVerseGapPct"
+            dialog: sec.dialog
+            prop: "verse_margin_pct"
+            unit: "%"
+            step: 5
+        }
+    }
+    SidebarRow {
+        label: qsTr("Run on verses")
+        SidebarToggle {
+            objectName: "sideRunOnVerses"
+            dialog: sec.dialog
+            from: "setting"
+            prop: "bible_fluid_verses"
+        }
+    }
+}
