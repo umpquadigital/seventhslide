@@ -430,6 +430,97 @@ TEST_CASE("designer draft omits only the box it is editing", "[theme][draft_prev
     REQUIRE_FALSE(has_clock(designer_bg));
 }
 
+TEST_CASE("A drag splits the designer draft around the elements it moves",
+          "[theme][draft_preview][paint_order]")
+{
+    using seventhslide::scene::paint_order;
+    using seventhslide::scene::split_draft_layers;
+    const auto song = designed({{"font_size", 40},
+                                {"background_type", "color"},
+                                {"background_color", "#102030"}},
+                               {{ElementContext::Song, th::indicator_element()}});
+    const auto frame = draft_frame(song, "song", 1920, 1080, "preview", nullptr, true);
+    const auto elements = seventhslide::theme::ElementSet::from_json(
+                              song.at(std::string(seventhslide::theme::k_elements_key)))
+                              .song;
+    const auto whole = paint_order(frame);
+    REQUIRE(whole.size() >= 3);
+
+    // One element at a time: it alone is lifted, what paints before it is
+    // under and what paints after it is over, so the three paint as the
+    // frame does. The background stays under.
+    for (const auto& el : elements) {
+        INFO(el.object.id);
+        const auto layers = split_draft_layers(frame, elements, {el.object.id});
+        REQUIRE(layers.has_value());
+        const auto under = paint_order(layers->under);
+        const auto lifted = paint_order(layers->lifted);
+        const auto over = paint_order(layers->over);
+        CHECK(under.size() + lifted.size() + over.size() == whole.size());
+        for (const auto& step : under) {
+            CHECK(step.z < el.object.z);
+        }
+        for (const auto& step : lifted) {
+            CHECK(step.z == el.object.z);
+        }
+        for (const auto& step : over) {
+            CHECK(step.z > el.object.z);
+        }
+        CHECK(layers->under.background == frame.background);
+        CHECK(layers->lifted.background == seventhslide::scene::SceneBackground{});
+        CHECK(layers->over.background == seventhslide::scene::SceneBackground{});
+    }
+
+    // The body goes with the element it is laid out in.
+    const auto body = std::find_if(elements.begin(), elements.end(), [](const auto& el) {
+        return el.binding == seventhslide::theme::ElementBinding::Lyrics;
+    });
+    REQUIRE(body != elements.end());
+    REQUIRE(frame.text.has_value());
+    const auto body_layers = split_draft_layers(frame, elements, {body->object.id});
+    REQUIRE(body_layers.has_value());
+    CHECK(body_layers->lifted.text == frame.text);
+    CHECK_FALSE(body_layers->under.text.has_value());
+    CHECK_FALSE(body_layers->over.text.has_value());
+
+    // An object goes by its id, and the body stays where it is.
+    const auto has = [](const seventhslide::scene::SceneFrame& layer, std::string_view id) {
+        return std::any_of(layer.objects.begin(), layer.objects.end(),
+                           [id](const auto& so) { return so.id == id; });
+    };
+    const auto indicator = split_draft_layers(frame, elements, {"te_indicator"});
+    REQUIRE(indicator.has_value());
+    CHECK(has(indicator->lifted, "te_indicator"));
+    CHECK_FALSE(has(indicator->under, "te_indicator"));
+    CHECK_FALSE(has(indicator->over, "te_indicator"));
+    CHECK_FALSE(indicator->lifted.text.has_value());
+
+    // Nothing to lift: there is no layer to move.
+    CHECK_FALSE(split_draft_layers(frame, elements, {}).has_value());
+    CHECK_FALSE(split_draft_layers(frame, elements, {"no_such_element"}).has_value());
+
+    // Neighbours in the stack lift together; with something between them a
+    // moved layer would draw it in the wrong place, so nothing is lifted.
+    auto by_z = elements;
+    std::sort(by_z.begin(), by_z.end(),
+              [](const auto& a, const auto& b) { return a.object.z < b.object.z; });
+    REQUIRE(by_z.size() >= 3);
+    CHECK(split_draft_layers(frame, elements, {by_z[0].object.id, by_z[1].object.id}).has_value());
+    const int lo = by_z.front().object.z;
+    const int hi = by_z.back().object.z;
+    REQUIRE(std::any_of(whole.begin(), whole.end(),
+                        [&](const auto& step) { return step.z > lo && step.z < hi; }));
+    CHECK_FALSE(
+        split_draft_layers(frame, elements, {by_z.front().object.id, by_z.back().object.id})
+            .has_value());
+
+    // Painting clips to the canvas, so an element reaching past it is not
+    // lifted either: its cut-off part would show only on the drop.
+    auto off_edge = elements;
+    off_edge.front().object.x = -50;
+    CHECK_FALSE(split_draft_layers(frame, off_edge, {off_edge.front().object.id}).has_value());
+}
+
 TEST_CASE("theme draft honors the element switches", "[theme][draft_preview][show]")
 {
     nlohmann::json style = {

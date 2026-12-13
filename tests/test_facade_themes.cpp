@@ -1583,3 +1583,52 @@ TEST_CASE("The box being typed into stays out of the draft through the edits mad
     edit->theme()->refreshDraft({});
     CHECK(in_draft());
 }
+
+TEST_CASE("A drag on a theme's stage shows the draft as it goes and edits nothing",
+          "[app][theme][paint_order]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    facade.set_outputs({make_main()});
+    auto* edit = facade.slideEdit();
+    open_text_theme(facade);
+    auto* objects = edit->objects();
+    REQUIRE(objects->insert(QStringLiteral("text"), {{QStringLiteral("binding"), QStringLiteral("static")}})
+                .isEmpty());
+    const QString id = objects->selection().value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    REQUIRE(objects->setText(id, QStringLiteral("Welcome"), false, false, false).isEmpty());
+    const auto at = [&](double x) {
+        return QVariantList{QVariantMap{{QStringLiteral("id"), id},
+                                        {QStringLiteral("x"), x},
+                                        {QStringLiteral("y"), 300.0},
+                                        {QStringLiteral("w"), 400.0},
+                                        {QStringLiteral("h"), 200.0},
+                                        {QStringLiteral("rotation"), 0.0}}};
+    };
+    REQUIRE(objects->setGeometries(at(100)).isEmpty());
+    auto* themes = facade.library_show().themes();
+
+    // A move lifts the box out of the draft until it is dropped.
+    edit->theme()->liftDraft({id});
+    CHECK(themes->draftLifted());
+    edit->theme()->dropLift();
+    CHECK_FALSE(themes->draftLifted());
+
+    // Any other drag paints the draft where it is going, which ends a lift;
+    // the theme is left as it was until the drag lands.
+    const auto before = themes->draft_frame();
+    edit->theme()->liftDraft({id});
+    edit->theme()->previewGeometries(at(140));
+    CHECK_FALSE(themes->draft_frame() == before);
+    CHECK_FALSE(themes->draftLifted());
+    edit->theme()->refreshDraft({});
+    CHECK(themes->draft_frame() == before);
+
+    // A box reaching past the canvas stays in the draft: painting clips a
+    // lifted layer, so the part outside would show only on the drop.
+    REQUIRE(objects->setGeometries(at(-50)).isEmpty());
+    edit->theme()->liftDraft({id});
+    CHECK_FALSE(themes->draftLifted());
+}

@@ -221,6 +221,8 @@ void SlideEditSession::close_document()
     if (theme_ && theme_->pending_upload_ >= 0) {
         themes_->drop_draft_upload(std::exchange(theme_->pending_upload_, -1));
     }
+    // A drag cut short by the window closing leaves no layers behind.
+    themes_->drop_draft_lift();
     if (animations_) {
         animations_->stop();
     }

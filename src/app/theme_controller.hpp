@@ -64,6 +64,11 @@ class ThemeController : public QObject {
     /// (``song``, ``bible``, ``media``, ``bg``).
     Q_PROPERTY(QVariantList kinds READ kinds CONSTANT)
     Q_PROPERTY(int draftRevision READ draftRevision NOTIFY draftChanged)
+    /// The draft is split around elements being dragged (``lift_draft``):
+    /// the stage shows its three layers instead of the whole draft.
+    Q_PROPERTY(bool draftLifted READ draftLifted NOTIFY liftChanged)
+    /// Bumps each time the draft is split anew.
+    Q_PROPERTY(int liftRevision READ liftRevision NOTIFY liftChanged)
     /// A background file is being copied into a theme.
     Q_PROPERTY(bool copyingAsset READ copyingAsset NOTIFY assetCopyChanged)
     /// 0 to 1 across every background copy still running.
@@ -195,8 +200,26 @@ public:
                               nlohmann::json style,
                               const QString& suppress_id = {});
 
+    /// ``update_draft_preview`` with the elements ``style`` already holds,
+    /// not the designer's: a gesture shown where it is going, nothing edited.
+    void show_draft(const QString& output_name,
+                    const QString& kind,
+                    const QString& context,
+                    nlohmann::json style,
+                    const QString& suppress_id = {});
+
+    /// Split the draft around the elements ``ids`` names, of ``elements``
+    /// (the context being edited), for a move (``scene::split_draft_layers``).
+    /// Nothing changes when the split would not paint truly.
+    void lift_draft(const std::vector<theme::Element>& elements, const std::set<std::string>& ids);
+    /// The move is over: the stage shows the whole draft again. A new draft
+    /// ends a lift too.
+    void drop_draft_lift();
+
     [[nodiscard]] int libraryRevision() const noexcept { return previews_.theme_revision(); }
     [[nodiscard]] int draftRevision() const noexcept { return draft_revision_; }
+    [[nodiscard]] bool draftLifted() const noexcept { return draft_lifted_; }
+    [[nodiscard]] int liftRevision() const noexcept { return lift_revision_; }
     /// The frame the designer stage paints (``render_draft_preview``): the
     /// design with its sample body and stand-ins, as last pushed. GUI thread;
     /// the next ``update_draft_preview`` replaces it.
@@ -216,7 +239,8 @@ public:
     /// shows the pair (either "" for none: the stock design, the default
     /// fill); each for an output of this controller's show (the provider
     /// finds the show by the URL's ``show``). Gallery thumbs and looks are
-    /// LRU-cached; ``draft`` / ``grid`` are never cached. Text-theme thumbs
+    /// LRU-cached; ``draft`` / ``grid`` are never cached. ``draft?layer=``
+    /// ``under``, ``lifted`` or ``over`` is one layer of a lifted draft. Text-theme thumbs
     /// isolate typography on a checkerboard; a look has none.
     [[nodiscard]] QImage render_preview(const QString& id, const QSize& size) const;
     /// ``render_preview``, prepared here and painted by whoever finishes it
@@ -246,6 +270,7 @@ public:
 signals:
     void libraryChanged();
     void draftChanged();
+    void liftChanged();
     /// A call failed with no return value to say so (see entry_error.hpp);
     /// SessionFacade forwards it to the shell.
     void errorOccurred(const QString& message);
@@ -260,8 +285,10 @@ signals:
     void outputsEdited();
 
 private:
-    /// ``render_draft_preview``, prepared (see preview_job.hpp).
-    [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size) const;
+    /// ``render_draft_preview``, prepared (see preview_job.hpp); with
+    /// ``layer`` (under, lifted, over), that layer of a lifted draft.
+    [[nodiscard]] PreviewJob prepare_draft_preview(const QSize& size,
+                                                   const QString& layer = {}) const;
     [[nodiscard]] const model::OutputConfig* find_output(const QString& name) const;
     [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& name);
     /// Keep the session's outputs, as they are now, as the show's; throws
@@ -312,6 +339,10 @@ private:
     /// What the draft frame was last built from: the same again (an edit's
     /// own refresh and the editor's after it) builds nothing.
     nlohmann::json draft_inputs_;
+    /// The draft split around the elements being moved (``lift_draft``).
+    scene::DraftLayers draft_layers_{};
+    bool draft_lifted_ = false;
+    int lift_revision_ = 0;
     /// Rendered gallery thumbs by key; cleared whenever a theme changes.
     /// Shared with the preview jobs in flight, which finish on Qt's image
     /// thread and may outlive the controller (a show closed meanwhile).

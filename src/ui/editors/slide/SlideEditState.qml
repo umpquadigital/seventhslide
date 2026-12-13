@@ -885,6 +885,29 @@ QtObject {
             state.edit.theme.refreshDraft(state.textEditing ? state.textEditId : "")
     }
     readonly property int draftRevision: state.show ? state.show.themes.draftRevision : 0
+    /// A move on a text theme's stage lifts what it moves out of the draft:
+    /// the stage shows what is under it, the moved elements and what is over
+    /// them as three layers, and moves the middle one with the pointer.
+    readonly property bool draftLifted: !!(state.show && state.show.themes.draftLifted)
+    readonly property int liftRevision: state.show ? state.show.themes.liftRevision : 0
+    /// A drag of the elements ``ids`` on the stage has begun; ``moving`` when
+    /// it moves them rather than resizing or turning them.
+    function dragBegan(moving, ids) {
+        if (moving && state.edit && state.isTextTheme)
+            state.edit.theme.liftDraft(ids)
+    }
+    /// The draft painted with the elements at ``geometries``: a drag not
+    /// lifted, shown as it goes. The theme is edited when the drag ends.
+    function previewGeometries(geometries) {
+        if (state.edit && state.isTextTheme)
+            state.edit.theme.previewGeometries(geometries)
+    }
+    /// A drag is over and its edit, if any, has landed (and painted the
+    /// draft again): the stage shows the whole draft.
+    function dragEnded() {
+        if (state.edit && state.isTextTheme)
+            state.edit.theme.dropLift()
+    }
     /// The tint over a selected stand-in on a theme's stage: a media area, or
     /// a picture not chosen yet. The raster paints the stand-in itself, at its
     /// place in the stack; this is chrome that says what kind of box it is.

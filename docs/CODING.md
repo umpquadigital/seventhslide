@@ -1185,6 +1185,17 @@ text item cannot show (`drawsAsOutput`) is drawn the way the output draws it.
 Tables are the exception: the stage draws them in QML, and the output draws
 them with `table_painter`.
 
+A theme's stage is one raster of the whole design that core paints
+(`image://themepreview/draft`), with QML drawing only the chrome over it.
+While a drag moves elements, the draft is split into three layers around
+them (`scene::split_draft_layers`): what paints under them, the elements
+themselves, and what paints over them. The stage moves the middle layer with
+the pointer. Any other drag, or a move the split refuses (something stacked
+between the moved elements, or one reaching past the canvas), repaints the
+whole draft at most once a frame at the drag's geometry
+(`slideEdit.theme.previewGeometries`). The drop repaints the whole draft as
+edited.
+
 A paragraph's own alignment, spacing, line height and indent are not a part.
 They are stored as a `<p=...>` at the start of the paragraph's line of markup
 (`model::LineFormat`), so they follow the line through every edit.

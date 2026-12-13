@@ -2,6 +2,8 @@
 
 #include "seventhslide/build/bible_layout.hpp"
 #include "seventhslide/build/song_layout.hpp"
+#include "seventhslide/canvas/layout.hpp"
+#include "seventhslide/canvas/object_list.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/song_key.hpp"
 #include "seventhslide/model/content.hpp"
@@ -9,6 +11,7 @@
 #include "seventhslide/model/rich_text.hpp"
 #include "seventhslide/parse/lyrics_blocks.hpp"
 #include "seventhslide/scene/chrome_text.hpp"
+#include "seventhslide/scene/paint_order.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/scene/scene_builder.hpp"
 #include "seventhslide/scene/text_metrics.hpp"
@@ -19,6 +22,8 @@
 #include <cstddef>
 #include <iterator>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -439,6 +444,73 @@ namespace {
 }
 
 }  // namespace
+
+std::optional<DraftLayers> split_draft_layers(const SceneFrame& frame,
+                                              const std::vector<theme::Element>& elements,
+                                              const std::set<std::string>& lifted_ids)
+{
+    std::set<int> lifted_z;
+    for (const auto& el : elements) {
+        if (!lifted_ids.contains(el.object.id)) {
+            continue;
+        }
+        const auto box = canvas::aabb(canvas::rect_of(el.object));
+        if (box.x < 0 || box.y < 0 || box.x + box.w > frame.canvas_width
+            || box.y + box.h > frame.canvas_height) {
+            return std::nullopt;
+        }
+        lifted_z.insert(el.object.z);
+    }
+    // Each layer starts as the frame with nothing in its stack; the steps
+    // below each go back into one of them.
+    SceneFrame empty = frame;
+    empty.text.reset();
+    empty.overlay.boxes.clear();
+    empty.objects.clear();
+    empty.image.reset();
+    empty.video.reset();
+    empty.web.reset();
+    empty.live.reset();
+    empty.media_stand_in.reset();
+    DraftLayers out{.under = empty, .lifted = empty, .over = empty};
+    out.lifted.background = SceneBackground{};
+    out.over.background = SceneBackground{};
+
+    enum class Stage { Under, Lifted, Over };
+    Stage at = Stage::Under;
+    for (const auto& step : paint_order(frame)) {
+        const bool lifted = step.part == PaintPart::Object
+                                ? lifted_ids.contains(frame.objects[step.index].id)
+                                : lifted_z.contains(step.z);
+        if (lifted && at == Stage::Over) {
+            return std::nullopt;
+        }
+        at = lifted ? Stage::Lifted : at == Stage::Under ? Stage::Under : Stage::Over;
+        SceneFrame& to = at == Stage::Lifted ? out.lifted : at == Stage::Over ? out.over : out.under;
+        switch (step.part) {
+        case PaintPart::Body:
+            to.text = frame.text;
+            break;
+        case PaintPart::TitleBox:
+            to.overlay.boxes.push_back(frame.overlay.boxes[step.index]);
+            break;
+        case PaintPart::Media:
+            to.image = frame.image;
+            to.video = frame.video;
+            to.web = frame.web;
+            to.live = frame.live;
+            to.media_stand_in = frame.media_stand_in;
+            break;
+        case PaintPart::Object:
+            to.objects.push_back(frame.objects[step.index]);
+            break;
+        }
+    }
+    if (at == Stage::Under) {
+        return std::nullopt;
+    }
+    return out;
+}
 
 SceneFrame build_theme_draft_frame(const nlohmann::json& style,
                                    DraftContext context,

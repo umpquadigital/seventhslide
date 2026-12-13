@@ -13,8 +13,10 @@
 #include <nlohmann/json.hpp>
 
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace seventhslide::scene {
 
@@ -80,6 +82,32 @@ enum class DraftContext {
     bool designer_stage = false,
     std::string_view suppress_id = {});
 
+
+/// A draft frame in three layers, for a drag on the designer stage: what
+/// paints under the elements being dragged (the background with it), those
+/// elements alone, and what paints over them. The stage moves the middle
+/// layer with the pointer, so a drag shows the elements going with it.
+struct DraftLayers {
+    SceneFrame under;
+    SceneFrame lifted;
+    SceneFrame over;
+};
+
+/**
+ * ``frame`` (a draft built from ``elements``) split around the elements
+ * ``lifted_ids`` names, so the three paint exactly as the frame does.
+ *
+ * An object is found in the frame by its id; the body, a title box and the
+ * media area by the z of the element they are laid out in. ``lifted`` and
+ * ``over`` have no background of their own. None when a moved layer would
+ * not show the drag truly: nothing in the frame is lifted, something not
+ * lifted stacks between lifted elements, or a lifted element reaches past
+ * the canvas (painting clips it).
+ */
+[[nodiscard]] std::optional<DraftLayers> split_draft_layers(
+    const SceneFrame& frame,
+    const std::vector<theme::Element>& elements,
+    const std::set<std::string>& lifted_ids);
 
 /// Drop background-surface keys so a text theme previews on transparency
 /// (gallery thumbs checkerboard that; the designer stage paints the grid in QML),
