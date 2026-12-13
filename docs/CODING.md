@@ -1137,8 +1137,10 @@ The editor is built in layers. From the document up:
   the stored form while it has its default value. `freeform::Object` adds the
   cue fields, and `theme::Element` wraps an object with a binding.
 - `canvas::ObjectEditor` implements the editing that both share: selection,
-  gestures and undo. `freeform::Editor` and the theme's element editor derive
-  from it.
+  gestures and undo, geometry, properties by the ribbon's names, typed text,
+  a whole box's run style and an object's transition. `freeform::Editor` and
+  the theme's element editor derive from it, and the slide editor's canvas
+  drives whichever is open through `CanvasCommands`.
   - An edit returns an `EditResult` and either commits in full or changes
     nothing.
   - An edit that would take the document past what a stored one may hold

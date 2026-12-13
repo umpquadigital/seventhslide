@@ -743,6 +743,9 @@ private:
 
     [[nodiscard]] bool freeform_mode() const noexcept { return mode_ == SlideEditMode::Freeform; }
     [[nodiscard]] bool text_theme_mode() const noexcept { return mode_ == SlideEditMode::TextTheme; }
+    /// Objects can be edited on a canvas: a Freeform item or a text theme is
+    /// open (what CanvasCommands drives).
+    [[nodiscard]] bool canvas_open() const noexcept { return freeform_mode() || text_theme_mode(); }
     /// The kind of the text theme open (song, Bible or media themes).
     [[nodiscard]] theme::ThemeKind text_theme_kind() const noexcept;
     [[nodiscard]] bool theme_mode() const noexcept

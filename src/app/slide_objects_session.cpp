@@ -46,7 +46,6 @@
 #include <QTime>
 #include <QTimer>
 
-#include <tuple>
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -175,35 +174,19 @@ QString SlideObjectsSession::insert(const QString& type, const QVariantMap& opti
 QString SlideObjectsSession::setText(const QString& object_id, const QString& text, bool bold,
                                      bool italic, bool underline)
 {
-    if (owner_.text_theme_mode()) {
-        return apply(owner_.theme_editor_.set_text(object_id.toStdString(),
-                                                   sanitize_editor_plain(text.toStdString()), bold,
-                                                   italic, underline));
-    }
-    if (!owner_.freeform_mode()) {
+    if (!owner_.canvas_open()) {
         return refusal::nothing_open();
     }
-    auto& ed = owner_.freeform_;
     const auto id = object_id.toStdString();
-    if (ed.selected_id() != id) {
-        ed.select(id, false);
-    }
-    const auto* obj = ed.selected_item();
-    if (obj == nullptr) {
+    if (owner_.freeform_mode() && canvas_->find_object(id) == nullptr) {
         return tr("That object is no longer on the slide.");
     }
-    // The flags that changed, each its own step; the text last, so the box
-    // reads as typed.
-    for (const auto& [name, now, want] : {std::tuple{"bold", obj->bold, bold},
-                                          std::tuple{"italic", obj->italic, italic},
-                                          std::tuple{"underline", obj->underline, underline}}) {
-        if (now != want) {
-            if (const auto r = ed.set_property(name, want); !r) {
-                return QString::fromStdString(r.error);
-            }
-        }
+    // A theme's draft may carry the Qt HTML chrome a TextEdit leaked.
+    auto words = text.toStdString();
+    if (owner_.text_theme_mode()) {
+        words = sanitize_editor_plain(words);
     }
-    return apply(ed.set_text(text.toStdString()));
+    return apply(canvas_->set_text(id, std::move(words), bold, italic, underline));
 }
 
 QString SlideObjectsSession::applyTextAttrs(const QVariantMap& attrs)
@@ -215,19 +198,16 @@ QString SlideObjectsSession::applyTextAttrs(const QVariantMap& attrs)
         // A Freeform box takes its style through its markup (setText).
         return tr("Only a theme's text box takes a style for the whole box.");
     }
-    return apply(owner_.theme_editor_.apply_text_attrs(span_attrs_from_qml(attrs)));
+    return apply(canvas_->apply_text_attrs(span_attrs_from_qml(attrs)));
 }
 
 QString SlideObjectsSession::setTransition(const QString& type, int duration_ms)
 {
-    const auto spec = spec_from_qml(type, duration_ms).value_or(model::Transition{});
-    if (owner_.text_theme_mode()) {
-        return apply(owner_.theme_editor_.set_transition(spec));
-    }
-    if (!owner_.freeform_mode()) {
+    if (!owner_.canvas_open()) {
         return refusal::nothing_open();
     }
-    return apply(owner_.freeform_.set_object_transition(spec));
+    const auto spec = spec_from_qml(type, duration_ms).value_or(model::Transition{});
+    return apply(canvas_->set_transition(spec));
 }
 
 QVariantList SlideObjectsSession::parseRichLines(const QString& text, bool bold, bool italic,
@@ -303,11 +283,7 @@ bool SlideObjectsSession::hasSelection() const
 
 QString SlideObjectsSession::selectedType() const
 {
-    if (owner_.text_theme_mode()) {
-        const auto* el = owner_.theme_editor_.selected_item();
-        return el ? QString::fromUtf8(canvas::to_string(el->object.type)) : QString();
-    }
-    const auto* obj = owner_.freeform_mode() ? owner_.freeform_.selected_item() : nullptr;
+    const auto* obj = owner_.canvas_open() ? canvas_->selected_object() : nullptr;
     return obj ? QString::fromUtf8(canvas::to_string(obj->type)) : QString();
 }
 
