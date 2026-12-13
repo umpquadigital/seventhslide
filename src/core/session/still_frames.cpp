@@ -1,6 +1,6 @@
 #include "seventhslide/session/still_frames.hpp"
 
-#include "seventhslide/freeform/doc_edit.hpp"
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/scene/freeform_convert.hpp"
 
 #include <utility>
@@ -98,20 +98,12 @@ std::optional<freeform::Document> freeform_from_service_item(const model::Servic
                                                              const StackBuildContext& ctx)
 {
     switch (item.kind()) {
-    case model::ContentKind::Freeform: {
-        const auto it = item.data.find("document");
-        if (it == item.data.end()) {
+    case model::ContentKind::Freeform:
+        if (json::find(item.data, "document") == nullptr) {
             return std::nullopt;
         }
-        // Named as the row is (``freeform_item_data``'s name), as it plays.
-        const auto named = item.data.find("name");
-        const auto name = named != item.data.end() && named->is_string() ? named->get<std::string>() : item.title();
-        auto doc = freeform::load_document(*it, name.empty() ? "Untitled" : name);
-        if (doc && doc->name.empty()) {
-            doc->name = name.empty() ? "Untitled" : name;
-        }
-        return doc;
-    }
+        // Named as the row is, as it plays.
+        return freeform_row(item).document;
     case model::ContentKind::Song:
     case model::ContentKind::Bible:
         break;

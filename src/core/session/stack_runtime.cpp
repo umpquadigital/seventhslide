@@ -3,6 +3,7 @@
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/model/library.hpp"
 #include "seventhslide/model/output_library.hpp"
 #include "seventhslide/model/static_media.hpp"
 #include "seventhslide/model/live_source.hpp"
@@ -60,6 +61,16 @@ namespace {
 }
 
 } // namespace
+
+FreeformRow freeform_row(const model::ServiceItem& item)
+{
+    FreeformRow row;
+    row.name = model::freeform_name_or_untitled(json::str_or(item.data, "name"));
+    static const auto none = nlohmann::json::object();
+    const auto* doc = json::find(item.data, "document");
+    row.document = freeform::load_document(doc != nullptr ? *doc : none, row.name);
+    return row;
+}
 
 scene::SceneFrameRequest frame_request(const build::OutputRuntime& rt,
                                        const std::vector<model::OutputConfig>& outputs,
@@ -523,16 +534,13 @@ void StackRuntime::load_service_item_content(const model::ServiceItem& item)
         sync_bible_chrome();
         return;
     case model::ContentKind::Freeform: {
+        auto row = freeform_row(item);
         freeform_ = {};
-        freeform_.name = json::str_or(item.data, "name");
-        if (freeform_.name.empty()) {
-            freeform_.name = item.title();
-        }
-        const auto doc = item.data.is_object() ? item.data.find("document") : item.data.end();
+        freeform_.name = std::move(row.name);
         // An unreadable snapshot plays nothing; the rundown row is left as stored.
-        auto loaded = freeform::load_document(
-            doc != item.data.end() ? *doc : nlohmann::json::object(), freeform_.name);
-        freeform_.document = loaded ? std::move(*loaded) : freeform::Document{};
+        if (row.document) {
+            freeform_.document = std::move(*row.document);
+        }
         return;
     }
     case model::ContentKind::Image:

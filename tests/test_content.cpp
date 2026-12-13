@@ -208,7 +208,9 @@ TEST_CASE("ServiceItem freeform title strips markup", "[model][content]")
         return item;
     };
     REQUIRE(freeform({{"name", "<b>Welcome</b>  "}}).title() == "Welcome");
-    REQUIRE(freeform({{"name", "<b></b>"}}).title() == "Freeform");
+    REQUIRE(freeform({{"name", "<b></b>"}}).title() == "Untitled");
+    REQUIRE(freeform({{"name", ""}}).title() == "Untitled");
+    REQUIRE(freeform(nlohmann::json::object()).title() == "Untitled");
     // Angle brackets that are not a tag are part of the name.
     REQUIRE(freeform({{"name", "Kids <3 VBS"}}).title() == "Kids <3 VBS");
     REQUIRE(freeform({{"name", "Cue card"}}).title() == "Cue card");

@@ -1440,11 +1440,9 @@ try {
         };
         if (kind == model::ContentKind::Freeform) {
             // A Freeform row's document names its own files, known now.
-            if (const auto doc = item.data.find("document"); doc != item.data.end()) {
-                if (auto loaded = freeform::load_document(*doc, item.title())) {
-                    std::map<std::string, exchange::FileToPack, std::less<>> found;
-                    find_files(job->media, *loaded, found, &sync_paths);
-                }
+            if (const auto loaded = session::freeform_row(item).document) {
+                std::map<std::string, exchange::FileToPack, std::less<>> found;
+                find_files(job->media, *loaded, found, &sync_paths);
             }
         } else if (kind == model::ContentKind::Image || kind == model::ContentKind::Video
                    || kind == model::ContentKind::Audio) {

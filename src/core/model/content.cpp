@@ -1,6 +1,7 @@
 #include <seventhslide/model/content.hpp>
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/model/library.hpp"
 #include <seventhslide/model/rich_text.hpp>
 #include "seventhslide/music/transpose.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -144,7 +145,7 @@ std::string ServiceItem::title() const
         // The name with markup tags stripped, trimmed.
         out = util::trim(strip_markup_tags(str_or(data, "name")));
         if (out.empty()) {
-            out = "Freeform";
+            out = k_untitled_freeform_name;
         }
         break;
     case ContentKind::Video:

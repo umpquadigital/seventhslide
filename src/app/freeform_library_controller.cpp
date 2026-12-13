@@ -23,6 +23,7 @@
 #include <seventhslide/freeform/compile.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/own_media.hpp>
+#include <seventhslide/model/library.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -221,7 +222,7 @@ session::LiveFreeformContent FreeformLibraryController::live_content(std::int64_
                                                                      freeform::Document document)
 {
     if (document.name.empty()) {
-        document.name = "Freeform";
+        document.name = model::k_untitled_freeform_name;
     }
     session::LiveFreeformContent live;
     live.name = document.name;
@@ -236,7 +237,7 @@ qint64 FreeformLibraryController::add_document(freeform::Document doc, std::stri
         return -1;
     }
     model::FreeformItem item;
-    item.name = doc.name.empty() ? "Untitled" : doc.name;
+    item.name = doc.name.empty() ? std::string(model::k_untitled_freeform_name) : doc.name;
     if (owner.empty()) {
         owner = freeform::new_own_media_owner();
     }
@@ -359,7 +360,7 @@ try {
     }
     const auto trimmed = name.trimmed();
     model::FreeformItem item;
-    item.name = trimmed.isEmpty() ? "Untitled" : trimmed.toStdString();
+    item.name = trimmed.isEmpty() ? std::string(model::k_untitled_freeform_name) : trimmed.toStdString();
     item.folder_id = folders_.folder();
     auto doc = freeform::make_document(item.name, outputs);
     freeform::normalize(doc);
