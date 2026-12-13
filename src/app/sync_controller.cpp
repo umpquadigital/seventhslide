@@ -278,6 +278,8 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     node.sync_now_reach_ms = options_.sync_now_reach_ms;
     node.sync_now_answer_ms = options_.sync_now_answer_ms;
     node.library.watch_edits = true;  // the window's
+    node.library.edit_settle_ms = options_.edit_settle_ms;
+    node.library.edit_check_ms = options_.edit_check_ms;
     node.library.box_params = options_.box_params;
     node_ = std::make_unique<link::SyncNode>(
         sync::Identity{machine->machine_id(), computerName().toStdString(),

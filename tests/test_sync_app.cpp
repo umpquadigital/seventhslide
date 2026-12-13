@@ -121,6 +121,8 @@ struct AppComputer {
         o.sync_now_reach_ms = sync_now_reach_ms;
         o.sync_now_answer_ms = sync_now_answer_ms;
         return o;
+        o.edit_settle_ms = 200;
+        o.edit_check_ms = 100;
     }
 
     /// Its sync started, or started again as SeventhSlide would be
@@ -839,7 +841,7 @@ TEST_CASE("Not syncing automatically, a computer syncs at Sync Now, then waits a
     laptop.db().exec("UPDATE services SET name = 'Evensong'");
     // Nothing says an edit was seen while paused: past the look for edits and
     // the moment one settles.
-    run_events_for(3000);
+    run_events_for(seventhslide::test::scaled(800));
     settle(church, laptop);
     CHECK(church.text("SELECT name FROM services") == "Divine Service");
     laptop.sync->syncNow();
@@ -864,7 +866,7 @@ void edit_waiting_for_sync_now(AppComputer& church, AppComputer& laptop)
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 3000));
     laptop.db().exec("UPDATE services SET name = 'Evensong'");
     // Past the look for edits and the moment one settles.
-    run_events_for(3000);
+    run_events_for(seventhslide::test::scaled(800));
     settle(church, laptop);
     REQUIRE(church.text("SELECT name FROM services") == "Sabbath");
     // Connected, and told what the church has: one not heard from yet is not

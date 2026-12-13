@@ -62,6 +62,7 @@ LibrarySync::Options quick()
     o.box_params = k_quick;
     o.watch_edits = true;
     o.edit_settle_ms = 200;
+    o.edit_check_ms = 100;
     return o;
 }
 
