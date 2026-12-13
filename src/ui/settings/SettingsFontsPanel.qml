@@ -156,8 +156,7 @@ Item {
                         subtitle: missing
                                   ? (modelData.faces > 0 ? qsTr("Its file is not here, or is damaged")
                                                          : qsTr("Showing in %1").arg(panel.fonts.standIn))
-                                  : (modelData.faces === 1 ? qsTr("1 style")
-                                                           : qsTr("%1 styles").arg(modelData.faces))
+                                  : qsTr("%n style(s)", "", modelData.faces)
                         subtitleInk: missing ? Style.textWarning
                                              : (selected ? Style.textSoft : Style.textCaption)
                         readonly property bool shown: !!panel.family
@@ -299,9 +298,7 @@ Item {
                                 text: panel.dialog.shownUses.length === 0
                                       ? qsTr("Nothing saved in this library uses it: something shown "
                                              + "asked for it.")
-                                      : panel.dialog.shownUses.length === 1
-                                        ? qsTr("Used in 1 place")
-                                        : qsTr("Used in %1 places").arg(panel.dialog.shownUses.length)
+                                      : qsTr("Used in %n place(s)", "", panel.dialog.shownUses.length)
                                 color: Style.textCaption
                                 font.pixelSize: Style.fontSmall
                                 font.weight: panel.dialog.shownUses.length === 0 ? Font.Normal

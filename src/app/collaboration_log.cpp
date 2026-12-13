@@ -43,30 +43,23 @@ QString count_of(std::string_view kind, int n)
 {
     struct Noun {
         std::string_view kind;
-        const char* one;
-        const char* many;
+        const char* counted;
     };
     static constexpr std::array<Noun, 14> k_nouns{{
-        {"song", QT_TRANSLATE_NOOP("CollaborationLog", "1 song"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 songs")},
-        {"service", QT_TRANSLATE_NOOP("CollaborationLog", "1 service"),
-         QT_TRANSLATE_NOOP("CollaborationLog", "%1 services")},
-        {"freeform", QT_TRANSLATE_NOOP("CollaborationLog", "1 Freeform item"),
-         QT_TRANSLATE_NOOP("CollaborationLog", "%1 Freeform items")},
-        {"web_page", QT_TRANSLATE_NOOP("CollaborationLog", "1 web page"),
-         QT_TRANSLATE_NOOP("CollaborationLog", "%1 web pages")},
-        {"image", QT_TRANSLATE_NOOP("CollaborationLog", "1 image"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 images")},
-        {"video", QT_TRANSLATE_NOOP("CollaborationLog", "1 video"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 videos")},
-        {"audio", QT_TRANSLATE_NOOP("CollaborationLog", "1 audio file"),
-         QT_TRANSLATE_NOOP("CollaborationLog", "%1 audio files")},
-        {"font", QT_TRANSLATE_NOOP("CollaborationLog", "1 font"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 fonts")},
-        {"bible", QT_TRANSLATE_NOOP("CollaborationLog", "1 Bible"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 Bibles")},
-        {"folder", QT_TRANSLATE_NOOP("CollaborationLog", "1 folder"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 folders")},
-        {"output", QT_TRANSLATE_NOOP("CollaborationLog", "1 output"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 outputs")},
-        {"style_profile", QT_TRANSLATE_NOOP("CollaborationLog", "1 style profile"),
-         QT_TRANSLATE_NOOP("CollaborationLog", "%1 style profiles")},
-        {"program", QT_TRANSLATE_NOOP("CollaborationLog", "1 signage program"),
-         QT_TRANSLATE_NOOP("CollaborationLog", "%1 signage programs")},
-        {"", QT_TRANSLATE_NOOP("CollaborationLog", "1 item"), QT_TRANSLATE_NOOP("CollaborationLog", "%1 items")},
+        {"song", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln song(s)")},
+        {"service", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln service(s)")},
+        {"freeform", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln Freeform item(s)")},
+        {"web_page", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln web page(s)")},
+        {"image", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln image(s)")},
+        {"video", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln video(s)")},
+        {"audio", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln audio file(s)")},
+        {"font", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln font(s)")},
+        {"bible", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln Bible(s)")},
+        {"folder", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln folder(s)")},
+        {"output", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln output(s)")},
+        {"style_profile", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln style profile(s)")},
+        {"program", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln signage program(s)")},
+        {"", QT_TRANSLATE_N_NOOP("CollaborationLog", "%Ln item(s)")},
     }};
     const auto* noun = &k_nouns.back();
     for (const auto& each : k_nouns) {
@@ -75,7 +68,7 @@ QString count_of(std::string_view kind, int n)
             break;
         }
     }
-    return n == 1 ? say(noun->one) : say(noun->many).arg(QLocale().toString(n));
+    return QCoreApplication::translate("CollaborationLog", noun->counted, nullptr, n);
 }
 
 /// The glyph a record of ``kind`` is drawn with (``glyphs.cpp``).

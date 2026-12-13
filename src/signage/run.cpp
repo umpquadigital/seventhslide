@@ -4,6 +4,7 @@
 #include "icon_image_provider.hpp"
 #include "interface_setup.hpp"
 #include "machine_controller.hpp"
+#include "plurals.hpp"
 #include "preview_resources.hpp"
 #include "seventhslide/machine/hardware.hpp"
 #include "seventhslide/machine/machine.hpp"
@@ -247,6 +248,7 @@ int run(int argc, char** argv)
     }
 
     QGuiApplication app(argc, argv);
+    const app::EnglishPlurals plurals;
     app::set_up_interface();
     QGuiApplication::setApplicationName(QStringLiteral("SeventhSlide"));
     QGuiApplication::setOrganizationName(QStringLiteral("SeventhSlide"));

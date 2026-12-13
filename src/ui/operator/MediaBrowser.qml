@@ -478,9 +478,10 @@ LibraryTab {
             const name = (single && root.itemName(items[0]))
                          || (oneFolder && root.folderName(folders[0])) || qsTr("Freeform")
             const subject = single || oneFolder ? name
-                            : !folders.length ? qsTr("%1 items").arg(items.length)
-                            : !items.length ? qsTr("%1 folders").arg(folders.length)
-                            : qsTr("%1 items and %2 folders").arg(items.length).arg(folders.length)
+                            : !folders.length ? qsTr("%n item(s)", "", items.length)
+                            : !items.length ? qsTr("%n folder(s)", "", folders.length)
+                            : qsTr("%1 and %2").arg(qsTr("%n item(s)", "", items.length))
+                                               .arg(qsTr("%n folder(s)", "", folders.length))
             root.exportImages(subject, qsTr("Freeform"), name, (outputId, file) =>
                               exporter.exportFreeformImages(items, folders, outputId, file))
         } else if (id === "file" && root.isFreeform) {
@@ -557,8 +558,8 @@ LibraryTab {
         let text
         if (n > 1)
             text = root.foldersToMove().length
-                   ? qsTr("Delete the %1 selected items? Folders and their contents will be removed.").arg(n)
-                   : qsTr("Permanently delete the %1 selected items from the library?").arg(n)
+                   ? qsTr("Delete the %n selected items? Folders and their contents will be removed.", "", n)
+                   : qsTr("Permanently delete the %n selected items from the library?", "", n)
         else if (root.foldersToMove().length)
             text = root.kindText.deleteFolder
         else
@@ -958,7 +959,7 @@ LibraryTab {
     function serviceAddLabel(payload) {
         const n = root.selectionCount
         if (n > 1)
-            return qsTr("%1 items").arg(n)
+            return qsTr("%n item(s)", "", n)
         if (payload && payload.filenames && payload.filenames.length)
             return payload.filenames[0]
         if (payload && payload.kind === "freeform")
@@ -1184,7 +1185,7 @@ LibraryTab {
         root.libDragging = true
         if (!root.dragGhostLabel.length) {
             const n = root.selectedEntryCount
-            root.dragGhostLabel = n > 1 ? qsTr("%1 items").arg(n) : label
+            root.dragGhostLabel = n > 1 ? qsTr("%n item(s)", "", n) : label
         }
         const g = mapItem.mapToItem(root, mx, my)
         root.dragPointerRootX = g.x

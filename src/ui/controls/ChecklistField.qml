@@ -16,8 +16,11 @@ DropdownField {
     property var checkedIds: []
     /// What the field says when nothing is ticked.
     property string noneText: qsTr("Nothing")
-    /// What it says when more than ``maxNamed`` are ticked; %1 is the count.
-    property string manyText: qsTr("%1 selected")
+    /// How many of ``model`` are ticked.
+    readonly property int checkedCount: (field.model || []).filter(m => field.isChecked(m.id)).length
+    /// What it says when more than ``maxNamed`` are ticked, counting
+    /// ``checkedCount``.
+    property string manyText: qsTr("%n selected", "", field.checkedCount)
     property int maxNamed: 3
     property string actionLabel: ""
     readonly property bool menuOpen: menu.visible
@@ -36,8 +39,7 @@ DropdownField {
         }
         if (!names.length)
             return ""
-        return names.length > field.maxNamed ? field.manyText.arg(names.length)
-                                             : names.join(", ")
+        return names.length > field.maxNamed ? field.manyText : names.join(", ")
     }
 
     readonly property string _said: field.summary()

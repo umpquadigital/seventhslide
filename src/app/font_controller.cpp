@@ -692,9 +692,8 @@ void FontController::commit_adding(std::vector<AddingFile> files)
             text = tr("Added %1.").arg(parts.join(QStringLiteral(", ")));
             if (added.replaced > 0) {
                 text += QLatin1Char(' ')
-                        + (added.replaced == 1
-                               ? tr("It replaced a style the library had.")
-                               : tr("It replaced %1 styles the library had.").arg(added.replaced));
+                        + tr("It replaced %n style(s) the library had.", nullptr,
+                             static_cast<int>(added.replaced));
             }
             titles.push_back(name);
             std::error_code ec;

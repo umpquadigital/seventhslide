@@ -180,10 +180,10 @@ QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>
     }
     QStringList what;
     if (themes > 0) {
-        what << (themes == 1 ? tr("1 theme") : tr("%1 themes").arg(themes));
+        what << tr("%n theme(s)", nullptr, themes);
     }
     if (items > 0) {
-        what << (items == 1 ? tr("1 Freeform item") : tr("%1 Freeform items").arg(items));
+        what << tr("%n Freeform item(s)", nullptr, items);
     }
     const QString size = QStringLiteral("%1 × %2").arg(canvas.width).arg(canvas.height);
     return (themes + items == 1 ? tr("%1 was fitted to %2") : tr("%1 were fitted to %2"))
@@ -240,7 +240,7 @@ try {
     auto& outputs = session_.outputs();
     if (outputs.size() >= model::k_max_outputs) {
         return {{QStringLiteral("error"),
-                 tr("There may be at most %1 outputs.").arg(model::k_max_outputs)}};
+                 tr("There may be at most %n outputs.", nullptr, static_cast<int>(model::k_max_outputs))}};
     }
     auto before = outputs;
     outputs.push_back(theme::new_output(name.toStdString(), outputs, setup_.new_output_id()));

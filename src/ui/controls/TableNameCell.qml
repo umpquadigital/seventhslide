@@ -36,8 +36,7 @@ Item {
             visible: cell.itemCount >= 0
             width: parent.width
             text: cell.itemCount === 0 ? qsTr("No items")
-                : cell.itemCount === 1 ? qsTr("1 item")
-                : qsTr("%1 items").arg(cell.itemCount)
+                : qsTr("%n item(s)", "", cell.itemCount)
             color: cell.live ? Style.textSoft : Style.textCaption
             font.pixelSize: Style.fontSmall
             elide: Text.ElideRight

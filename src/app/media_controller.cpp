@@ -822,13 +822,9 @@ try {
         return tr("It is still on its way to this computer. Deleting it deletes it on every "
                   "computer that shares the library, those that have it too.");
     }
-    if (coming == 1) {
-        return tr("One of them is still on its way to this computer. Deleting deletes it on "
-                  "every computer that shares the library, those that have it too.");
-    }
-    return tr("%1 of them are still on their way to this computer. Deleting deletes them on "
-              "every computer that shares the library, those that have them too.")
-        .arg(coming);
+    return tr("%n of them are still on their way to this computer. Deleting deletes them on "
+              "every computer that shares the library, those that have them too.",
+              nullptr, static_cast<int>(coming));
 } catch (const std::exception& ex) {
     // Only a note: the confirm still asks without it.
     qWarning("SeventhSlide: could not tell which files are coming: %s", ex.what());

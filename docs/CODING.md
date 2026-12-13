@@ -1012,6 +1012,27 @@ window's panels), `editors/{song,slide,output,shared}`, `settings/` and `js/`.
   `qsTr()` string's first that is not a name, a proper noun or an acronym it
   lists.
 
+- A count is written once, with `%n` (`%Ln` for thousands grouped), and
+  given to `qsTr()` or `tr()`: `qsTr("%n file(s)", "", n)`,
+  `tr("%n file(s)", nullptr, n)`; a string kept for later is marked with
+  `QT_TRANSLATE_N_NOOP()` and given its count where it is translated. Its
+  English forms ("1 file", "3 files", and the words that agree with the
+  count: "a file that is", "files that are") are written by hand in
+  `src/i18n/seventhslide_en.ts`, which the build puts inside the program and
+  `EnglishPlurals` (`src/app/plurals.hpp`) loads at start-up. A message
+  worded otherwise for one ("Convert video", not "Convert 1 video") stays a
+  string of its own, chosen beside the counted one. After a `%n` string is added or changed, the
+  `seventhslide_lupdate` target brings the file up to date, its new forms are
+  written in, and the target is run again so the file is as lupdate writes
+  it (CI's lupdate, Qt 6.8.3's, is the reference). `tools/plural_forms.py`,
+  which CI runs, fails on a plural made by hand ("(s)" with no `%n`,
+  `qsTr("%1 files").arg(n)`, or `n === 1 ? qsTr("1 file")`), a count not
+  given, and a form missing or left with "(s)"; CI also runs the target and
+  fails on any change to the file. The sync's `sync_controller.cpp` and
+  Settings pages word their own counts and are left out of the file. The web remote has no Qt
+  translations: it writes each count's form itself, and the check refuses
+  "(s)" in its strings.
+
 ### Models
 
 - A view reads a model's rows by the model's role enum

@@ -123,6 +123,7 @@ jobs:
           python3 tools/modal_windows.py
           python3 tools/drag_threshold.py
           python3 tools/ui_wording.py
+          python3 tools/plural_forms.py
           python3 tools/qml_rules.py
 
       # Colours from Style.qml in the views, a string view made a QString as
@@ -210,6 +211,15 @@ jobs:
           cmake --build build --target seventhslide_ui_qmllint_json seventhslide_signage_qmllint_json
           python3 tools/check_qmllint.py build/seventhslide_ui_qmllint.json
           python3 tools/check_qmllint.py build/seventhslide_signage_qmllint.json
+
+      # The English forms of the strings that count are those of the code's
+      # %n strings, written as lupdate writes them: a %n string added, changed
+      # or moved to another file or class shows here as a change to the file
+      # (tools/plural_forms.py reads the forms themselves).
+      - name: Plural forms
+        run: |
+          cmake --build build --target seventhslide_lupdate
+          git diff --exit-code -- src/i18n
 
       # The web remote copies the tokens it uses from Style.qml and writes
       # no colour of its own; this holds the copy to the original.

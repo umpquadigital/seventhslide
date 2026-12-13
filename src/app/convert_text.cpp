@@ -229,7 +229,7 @@ QStringList ConvertText::formatTags(const QString& filename, const QVariantMap& 
         } else if (channels == 2) {
             tags << tr("Stereo");
         } else if (channels > 2) {
-            tags << tr("%1 channels").arg(channels);
+            tags << tr("%n channels", nullptr, channels);
         }
     }
     return tags;

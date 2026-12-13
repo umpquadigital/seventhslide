@@ -146,7 +146,7 @@ Window {
     property alias field: field
     Ui.ChecklistField {
         id: field
-        manyText: "%1 item types"
+        manyText: field.checkedCount + " item types"
         model: [{ id: "a", label: "Songs" }, { id: "b", label: "Scripture" },
                 { id: "c", label: "Images" }, { id: "d", label: "Videos" }]
     }

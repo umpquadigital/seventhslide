@@ -654,7 +654,7 @@ Item {
         copyWithoutSelection: function () { return dialog.isFreeform ? root.edit.slides.copy() : "" }
         copiedWithoutSelection: function () {
             const n = root.edit.slides.selectedCount()
-            return n > 1 ? qsTr("%1 slides copied to clipboard").arg(n) : qsTr("Slide copied to clipboard")
+            return n > 1 ? qsTr("%n slides copied to clipboard", "", n) : qsTr("Slide copied to clipboard")
         }
         onRefused: function (message) { dialog.showStatus(message) }
         onDone: function (message) { dialog.showStatus(message) }
