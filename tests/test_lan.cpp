@@ -73,7 +73,7 @@ TEST_CASE("Over the network, a library goes through a server on another computer
         }
     }
     REQUIRE(server_key.has_value());
-    REQUIRE(settle({&church}, 120000));
+    REQUIRE(settle({&church}, seventhslide::test::scaled(120000)));
     INFO("church closed: " << why(church));
     REQUIRE(church.link.peers().size() == 1);
     REQUIRE(church.link.peers().front()->ready());
@@ -88,10 +88,11 @@ TEST_CASE("Over the network, a library goes through a server on another computer
     laptop.link.connect_to(host, at->port, *server_key, {{church.uid, laptop.join_entry()}});
     QElapsedTimer waited;
     waited.start();
-    while (laptop.file("videos/lan.mp4").size() != video.size() && waited.elapsed() < 120000) {
+    while (laptop.file("videos/lan.mp4").size() != video.size()
+           && waited.elapsed() < seventhslide::test::scaled(120000)) {
         settle({&church, &laptop}, 2000);
     }
-    REQUIRE(settle({&church, &laptop}, 120000));
+    REQUIRE(settle({&church, &laptop}, seventhslide::test::scaled(120000)));
     INFO("laptop closed: " << why(laptop));
     CHECK(laptop.refused.empty());
     CHECK(laptop.file("videos/lan.mp4") == video);

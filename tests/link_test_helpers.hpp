@@ -244,7 +244,7 @@ private:
 };
 
 /// ``settle_while`` any of ``computers``' links has anything on its way.
-inline bool settle(std::initializer_list<Computer*> computers, int ms = 20000)
+inline bool settle(std::initializer_list<Computer*> computers, int ms = seventhslide::test::scaled(20000))
 {
     const std::vector<Computer*> all(computers);
     return settle_while(

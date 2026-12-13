@@ -5037,7 +5037,7 @@ void join_and_lose(Computer& church, Computer& laptop, const MemberLog::Founded&
 {
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     join_through(laptop, church.uid, code, church.key(), church.port());
-    REQUIRE(settle({&church, &laptop}, 60000));
+    REQUIRE(settle({&church, &laptop}, seventhslide::test::scaled(60000)));
     laptop.engine.join(church.uid);
     REQUIRE(laptop.sync().files_applied > 0);
     for (const auto& [path, bytes] : lost) {
@@ -5091,7 +5091,7 @@ TEST_CASE("A connection asks for a few media files at a time, and two large ones
         // The rest is still to come from it.
         CHECK_FALSE(laptop.link.has_all_of(church.uid));
     }
-    REQUIRE(settle({&church, &laptop}, 60000));
+    REQUIRE(settle({&church, &laptop}, seventhslide::test::scaled(60000)));
     INFO("laptop: " << why(laptop));
     for (const auto& [path, bytes] : files) {
         CHECK(laptop.file(path) == bytes);
@@ -5253,7 +5253,7 @@ TEST_CASE("A computer that comes later and is faster takes the files over, from 
                      });
     QElapsedTimer timer;
     timer.start();
-    REQUIRE(settle({&church, &server, &laptop}, 60000));
+    REQUIRE(settle({&church, &server, &laptop}, seventhslide::test::scaled(60000)));
     INFO("laptop: " << why(laptop));
     for (const auto& [path, bytes] : videos) {
         CHECK(laptop.file(path) == bytes);
@@ -5297,7 +5297,7 @@ TEST_CASE("Two routes about as fast do not pass files to and fro", "[link][route
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     join_through(laptop, church.uid, code, church.key(), church.port());
     laptop.link.connect_to("127.0.0.1", server.port(), server.key(), {{church.uid, laptop.join_entry()}});
-    REQUIRE(settle({&church, &server, &laptop}, 60000));
+    REQUIRE(settle({&church, &server, &laptop}, seventhslide::test::scaled(60000)));
     INFO("laptop: " << why(laptop));
     for (const auto& [path, bytes] : videos) {
         CHECK(laptop.file(path) == bytes);

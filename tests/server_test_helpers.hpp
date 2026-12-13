@@ -137,7 +137,8 @@ struct ServerHost {
 };
 
 /// Settle the computers and the server.
-inline bool settle_all(std::initializer_list<Computer*> computers, ServerHost& host, int ms = 20000)
+inline bool settle_all(std::initializer_list<Computer*> computers, ServerHost& host,
+                       int ms = seventhslide::test::scaled(20000))
 {
     const std::vector<Computer*> all(computers);
     return settle_while(

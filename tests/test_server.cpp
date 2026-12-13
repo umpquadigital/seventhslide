@@ -749,7 +749,8 @@ TEST_CASE("Admin work at the server reaches the computers", "[server]")
     const auto unused = host.admin(uid, {{"action", "invite"}, {"role", "editor"}, {"password", k_passphrase}});
     const auto unused_id = seventhslide::sync::read_invite(unused["code"].get<std::string>()).invite.id;
     // Said to the computers here, as any entry written is.
-    REQUIRE(settle_while([&] { return !church.list().invites.contains(unused_id); }, 10000));
+    REQUIRE(settle_while([&] { return !church.list().invites.contains(unused_id); },
+                         seventhslide::test::scaled(10000)));
     CHECK(host.admin(uid, {{"action", "withdraw"}, {"invite", "feedface"}, {"password", k_passphrase}})["error"]
               .get<std::string>()
               .starts_with("No invite of this library"));
