@@ -4,7 +4,6 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
-#include <seventhslide/render/static_assets.hpp>
 
 #include <QTimer>
 
@@ -68,6 +67,7 @@ PlaybackController::PlaybackController(session::Session& session,
     , resources_(resources)
     , mixer_(mixer)
     , objects_(session, resources, mixer)
+    , background_(resources)
 {
     tick_ = new QTimer(this);
     tick_->setInterval(33); // ~30 fps frame pulls for preview + audience
@@ -94,6 +94,7 @@ void PlaybackController::set_output_host(render::OutputWindowHost* host)
 {
     windows_ = host;
     objects_.set_output_host(host);
+    background_.set_output_host(host);
     if (windows_ != nullptr) {
         windows_->set_source_frames("content", content_frames_);
     }
@@ -729,14 +730,6 @@ bool PlaybackController::any_audio_opening() const
     });
 }
 
-void PlaybackController::ensure_bg_video_player()
-{
-    if (bg_video_player_) {
-        return;
-    }
-    bg_video_player_ = std::make_unique<render::MpvMediaPlayer>();
-}
-
 void PlaybackController::follow_seek()
 {
     // Audio paints nothing, so its seek moves only the clock. A cued video
@@ -856,57 +849,11 @@ bool PlaybackController::publish_content_frames()
 
 void PlaybackController::sync_background_video(const std::vector<scene::SharedSceneFrame>& frames)
 {
-    ensure_bg_video_player();
-    if (!bg_video_player_) {
-        return;
+    // A stopped one leaves the tick be: audio playing or opening still needs
+    // it, and with nothing to drive it stops itself on its next pass.
+    if (background_.sync(frames)) {
+        start_tick();
     }
-    const auto stop_background_video = [this] {
-        if (bg_video_player_->has_media()) {
-            bg_video_player_->unload();
-        }
-        bg_video_loaded_path_.clear();
-        background_video_frame_ = {};
-        if (windows_ != nullptr) {
-            windows_->set_background_video_frame({});
-        }
-        // The tick is left be: audio playing or opening still needs it, and
-        // with nothing to drive it stops itself on its next pass.
-    };
-
-    std::string url;
-    for (const auto& frame : frames) {
-        if (frame && frame->background.type == layout::BackgroundType::Video
-            && !frame->background.video.empty()) {
-            url = frame->background.video;
-            break;
-        }
-    }
-    if (url.empty()) {
-        stop_background_video();
-        return;
-    }
-
-    std::filesystem::path path;
-    const auto root = resources_.media_root();
-    if (!root.empty()) {
-        if (const auto resolved = render::resolve_static_asset(url, root)) {
-            path = *resolved;
-        }
-    }
-    const std::string load_path = path.empty() ? std::string() : path.string();
-    if (load_path.empty()) {
-        stop_background_video();
-        return;
-    }
-    if (!bg_video_player_->has_media() || bg_video_loaded_path_ != load_path) {
-        if (!bg_video_player_->load(load_path, true)) {
-            bg_video_loaded_path_.clear();
-            return;
-        }
-        bg_video_loaded_path_ = load_path;
-    }
-    bg_video_player_->play();
-    start_tick();
 }
 
 void PlaybackController::start_tick()
@@ -952,12 +899,13 @@ void PlaybackController::on_tick()
     const bool videos = any_video_shown();
     const bool audio = any_audio_playing();
     const bool opening = any_audio_opening();
-    const bool background = bg_video_player_ && bg_video_player_->has_media();
+    const auto background = background_.tick();
     const auto objects = objects_.tick(leaving_clock_.elapsed());
     tick_leaving();
     const bool leaving = any_leaving();
-    const bool active = videos || audio || opening || background || objects.active || leaving;
-    bool frame_changed = objects.moved;
+    const bool active =
+        videos || audio || opening || background.active || objects.active || leaving;
+    bool frame_changed = background.moved || objects.moved;
     for (auto& [instance, deck] : decks_) {
         if (deck.video && shown(deck)) {
             deck.av->keep_in_step();
@@ -972,19 +920,6 @@ void PlaybackController::on_tick()
         if (!deck.video && !deck.loaded_path.empty() && !deck.sound->has_media()) {
             qWarning("SeventhSlide: could not decode audio: %s", deck.loaded_path.c_str());
             deck.loaded_path.clear();
-        }
-    }
-    if (background) {
-        const auto before = background_video_frame_.cacheKey();
-        QImage fr = bg_video_player_->current_frame();
-        if (!fr.isNull()) {
-            background_video_frame_ = std::move(fr);
-        }
-        if (background_video_frame_.cacheKey() != before) {
-            frame_changed = true;
-        }
-        if (windows_ != nullptr) {
-            windows_->set_background_video_frame(background_video_frame_);
         }
     }
     if (!active) {
@@ -1017,8 +952,8 @@ void PlaybackController::on_tick()
     // Still clips need ticks only until their pictures arrive, or until the
     // player gives up on a file; audio only while it plays or opens, and a
     // background video always.
-    if (videos && shown_videos_settled() && !audio && !opening && !background && !objects.active
-        && !leaving) {
+    if (videos && shown_videos_settled() && !audio && !opening && !background.active
+        && !objects.active && !leaving) {
         announce_ends();
         stop_tick();
     }

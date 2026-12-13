@@ -12,6 +12,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     playback_controller.cpp
     av_player.cpp
     object_videos.cpp
+    background_video.cpp
     mixer_controller.cpp
     mixer_channel_model.cpp
     audio_meter_item.cpp
