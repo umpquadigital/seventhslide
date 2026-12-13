@@ -147,6 +147,23 @@ public:
     Q_INVOKABLE QVariantList songChangeLooks(const QString& outputName,
                                              const QVariantMap& chips,
                                              const QStringList& order) const;
+    /// The picture of theme ``themeId`` of ``kind`` on output ``outputName``,
+    /// as a gallery or a theme slot shows it
+    /// (``image://themepreview/theme/...``); "" when any of them is "".
+    /// ``revision`` (``libraryRevision``) is only there for a binding to
+    /// follow.
+    Q_INVOKABLE QString themeThumbUrl(const QString& outputName,
+                                      const QString& kind,
+                                      const QString& themeId,
+                                      int revision = 0) const;
+    /// The slide editor's draft (``image://themepreview/draft?...``), whole,
+    /// or the ``layer`` ("under", "lifted", "over") a drag lifts out of it.
+    /// ``revision`` (``draftRevision``, or ``liftRevision`` for a layer) is
+    /// only there for a binding to follow.
+    Q_INVOKABLE QString draftUrl(int revision = 0, const QString& layer = QString()) const;
+    /// The transparency checkerboard (``image://themepreview/grid?...``), its
+    /// cells ``cellPx`` item pixels on a side (4 at the least).
+    Q_INVOKABLE QString gridUrl(int cellPx) const;
 
     // For C++ alone (the slide editor, and tests): QML does not call these.
 

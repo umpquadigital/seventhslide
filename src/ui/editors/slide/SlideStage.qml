@@ -169,6 +169,7 @@ Rectangle {
             TransparencyGrid {
                 anchors.fill: parent
                 visible: stage.dialog.isTheme
+                show: stage.dialog.show
                 cellPx: 24
             }
             // A theme's design, raster and all. While a drag lifts elements
@@ -196,9 +197,7 @@ Rectangle {
                     // The whole draft stays loaded under a lift: a move
                     // that changes nothing shows it again as it was.
                     source: (whole ? stage.dialog.isTheme : visible) && stage.dialog.show
-                            ? "image://themepreview/draft?" + (whole ? "" : "layer=" + modelData + "&")
-                              + "r=" + revision + "&show=" + encodeURIComponent(stage.dialog.show.id)
-                            : ""
+                            ? stage.dialog.show.themes.draftUrl(revision, modelData) : ""
                 }
             }
             Rectangle {

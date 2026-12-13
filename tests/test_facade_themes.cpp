@@ -576,6 +576,39 @@ TEST_CASE("SessionFacade theme gallery preview cache hits and invalidates", "[ap
     REQUIRE(after != first);
 }
 
+TEST_CASE("ThemeController writes the URL of each theme picture it paints", "[app][theme]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto* themes = facade.library_show().themes();
+    const auto created =
+        themes->create(QStringLiteral("Main"), QStringLiteral("bg"), QStringLiteral("Named"));
+    const QString tid = created.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(tid.isEmpty());
+    const QString prefix = QStringLiteral("image://themepreview/");
+    const QString show = QStringLiteral("&show=library");
+    const QString rev = QString::number(themes->libraryRevision());
+
+    const QString thumb = themes->themeThumbUrl(QStringLiteral("Main"), QStringLiteral("bg"), tid);
+    CHECK(thumb == prefix + QStringLiteral("theme/Main/bg/") + tid + QStringLiteral("?r=") + rev + show);
+    CHECK_FALSE(themes->render_preview(thumb.mid(prefix.size()), QSize(160, 90)).isNull());
+    CHECK(themes->themeThumbUrl(QStringLiteral("Main Hall/2"), QStringLiteral("bg"), tid)
+              .startsWith(prefix + QStringLiteral("theme/Main%20Hall%2F2/bg/")));
+    CHECK(themes->themeThumbUrl({}, QStringLiteral("bg"), tid).isEmpty());
+    CHECK(themes->themeThumbUrl(QStringLiteral("Main"), QStringLiteral("bg"), {}).isEmpty());
+
+    CHECK(themes->draftUrl()
+          == prefix + QStringLiteral("draft?r=") + QString::number(themes->draftRevision()) + show);
+    CHECK(themes->draftUrl(0, QStringLiteral("lifted"))
+          == prefix + QStringLiteral("draft?layer=lifted&r=") + QString::number(themes->liftRevision())
+                 + show);
+
+    CHECK(themes->gridUrl(24) == prefix + QStringLiteral("grid?cell=24"));
+    CHECK(themes->gridUrl(1) == prefix + QStringLiteral("grid?cell=4"));
+    CHECK_FALSE(themes->render_preview(themes->gridUrl(24).mid(prefix.size()), QSize(96, 54)).isNull());
+}
+
 // The song editor's Changes cards: each theme change as the outputs will
 // play it, its Previous and Above settled, painted as the output shows it.
 TEST_CASE("ThemeController shows each theme change of a song as it plays", "[app][theme_map]")

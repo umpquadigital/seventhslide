@@ -852,6 +852,41 @@ QVariantList ThemeController::songChangeLooks(const QString& outputName,
     return out;
 }
 
+QString ThemeController::themeThumbUrl(const QString& outputName,
+                                       const QString& kind,
+                                       const QString& themeId,
+                                       int /*revision*/) const
+{
+    if (show_id_.isEmpty() || outputName.isEmpty() || kind.isEmpty() || themeId.isEmpty()) {
+        return {};
+    }
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("r"), QString::number(libraryRevision()));
+    query.addQueryItem(QStringLiteral("show"), show_id_);
+    return QStringLiteral("image://themepreview/theme/")
+           + QString::fromUtf8(QUrl::toPercentEncoding(outputName)) + QLatin1Char('/')
+           + QString::fromUtf8(QUrl::toPercentEncoding(kind)) + QLatin1Char('/')
+           + QString::fromUtf8(QUrl::toPercentEncoding(themeId)) + QLatin1Char('?')
+           + query.toString(QUrl::FullyEncoded);
+}
+
+QString ThemeController::draftUrl(int /*revision*/, const QString& layer) const
+{
+    QUrlQuery query;
+    if (!layer.isEmpty()) {
+        query.addQueryItem(QStringLiteral("layer"), layer);
+    }
+    query.addQueryItem(QStringLiteral("r"),
+                       QString::number(layer.isEmpty() ? draft_revision_ : lift_revision_));
+    query.addQueryItem(QStringLiteral("show"), show_id_);
+    return QStringLiteral("image://themepreview/draft?") + query.toString(QUrl::FullyEncoded);
+}
+
+QString ThemeController::gridUrl(int cellPx) const
+{
+    return QStringLiteral("image://themepreview/grid?cell=%1").arg(std::max(4, cellPx));
+}
+
 QVariantMap ThemeController::style_settings(const nlohmann::json& style) const
 {
     const auto b = theme::read_theme_behavior(style);
