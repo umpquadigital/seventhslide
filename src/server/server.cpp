@@ -199,6 +199,7 @@ Server::Server(ServerOptions options, QObject* parent)
     node.syncs_at_once = options_.syncs_at_once;
     node.library.box_params = options_.box_params;
     node.auto_send = options_.auto_send;
+    node.sync_now_quiet_ms = options_.sync_now_quiet_ms;
     node_ = std::make_unique<link::SyncNode>(
         sync::Identity{machines_->machine_id(), name, library::load_computer_key(options_.data)}, node);
     if (!node_->listening()) {
