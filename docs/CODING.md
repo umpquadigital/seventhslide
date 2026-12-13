@@ -1110,6 +1110,10 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   `LiveSourcesTab`, and `MediaBrowser` for the media tabs). Each tab owns its
   toolbar actions, search, selection, and create and export choices.
   `LibraryPanel` works only through that interface.
+- A library row takes the mouse through `LibraryRowPress` (press, drag, a
+  marquee widened, double-click). Its drag goes to the service by default;
+  the media tabs move rows among their folders by replacing the tab's
+  `rowDragMoved`, `rowReleased` and `rowCanceled`.
 
 ### qmllint and delegates
 

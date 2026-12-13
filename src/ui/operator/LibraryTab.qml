@@ -283,4 +283,23 @@ Item {
         if (tab.serviceHost)
             tab.serviceHost.cancelLibAddDrag()
     }
+
+    // A row's press (LibraryRowPress), whose drag goes to the service or a
+    // stack's tab here; a tab that moves rows itself replaces these. ``item``
+    // is the row's press, at whose (``mx``, ``my``) the pointer is.
+
+    /// The row's drag moved.
+    function rowDragMoved(item, mx, my) {
+        tab.updateLibAdd(item, mx, my)
+    }
+    /// The press ended: a drop while ``libDragging``. ``live``: Shift held.
+    function rowReleased(item, mx, my, live) {
+        if (tab.libDragging)
+            tab.finishLibAdd(item, mx, my, live)
+    }
+    /// The press was taken away, or became a double-click.
+    function rowCanceled() {
+        if (tab.libDragging)
+            tab.cancelLibAdd()
+    }
 }

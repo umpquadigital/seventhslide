@@ -227,14 +227,12 @@ LibraryTab {
     property var dropHighlightId: null
     property string dropInsertKey: ""
     property var pendingMove: null
-    property bool dragging: false
+    /// An entry is being dragged (the row press's ``libDragging``).
+    readonly property bool dragging: root.libDragging
     property string dragGhostLabel: ""
     property bool dropApplied: false
     property real ghostX: 0
     property real ghostY: 0
-    property real dragPressX: 0
-    property real dragPressY: 0
-    property real dragPressMs: 0
     /// Edge auto-scroll while dragging (list + icon grid).
     readonly property real dragScrollEdge: 36
     readonly property real dragScrollStep: 14
@@ -356,33 +354,25 @@ LibraryTab {
             root.entrySelection.selectOnly(key)
     }
 
-    function applyEntryPress(kind, entryId, filename, rowIndex, modifiers) {
-        if (kind === "parent") {
-            root.selectParent()
-            return "select"
-        }
-        return root.entrySelection.press(root.entryKey(kind, entryId, filename), modifiers)
-    }
-
-    function collapsePressSelection() {
-        root.entrySelection.release()
-    }
-
     function marqueeStarting() {
         root.interacted()
         root.selectedParent = false
-        root.dragging = false
+        root.libDragging = false
         root.pendingMove = null
         if (root.serviceHost && root.serviceHost.libAddDragActive)
             root.serviceHost.cancelLibAddDrag()
     }
 
-    function updateMarqueeFrom(item, mx, my) {
-        root.entrySelection.updateMarquee(item, mx, my)
+    // An entry's press (MediaBrowserEntryArea): its drag moves entries here,
+    // or carries them out. ``item`` is the entry's press.
+    function rowDragMoved(item, mx, my) {
+        root.updateDragAt(item, mx, my, (item as MediaBrowserEntryArea).name)
     }
-
-    function endMarquee() {
-        root.entrySelection.endMarquee()
+    function rowReleased(item, mx, my, live) {
+        root.finishDrag(item, mx, my, live)
+    }
+    function rowCanceled() {
+        root.clearDrag()
     }
 
     // ---- Library actions: the library toolbar, on this tab ----
@@ -882,6 +872,7 @@ LibraryTab {
     /// A press on the entry at ``row`` that may become a drag.
     function beginDragFrom(kind, entryId, filename, row) {
         root.holdRow(row)
+        root.dragGhostLabel = ""
         root.dropApplied = false
         root.dropHighlightId = null
         root.dropInsertKey = ""
@@ -1019,14 +1010,14 @@ LibraryTab {
         root.pendingMove = null
         root.dropHighlightId = null
         root.dropInsertKey = ""
-        root.dragging = false
+        root.libDragging = false
         root.dragGhostLabel = ""
         root.dropApplied = false
         root.dragScrollDir = 0
         if (root.serviceHost && root.serviceHost.libAddDragActive)
             root.serviceHost.cancelLibAddDrag()
         if (root.marqueeActive)
-            root.endMarquee()
+            root.entrySelection.endMarquee()
     }
 
     function browserScrollView() {
@@ -1194,8 +1185,8 @@ LibraryTab {
     function updateDragAt(mapItem, mx, my, label) {
         if (!root.pendingMove)
             return
-        if (!root.dragging) {
-            root.dragging = true
+        root.libDragging = true
+        if (!root.dragGhostLabel.length) {
             const n = root.selectedEntryCount
             root.dragGhostLabel = n > 1 ? qsTr("%1 items").arg(n) : label
         }
@@ -1347,7 +1338,7 @@ LibraryTab {
                 root.pendingMove = null
                 root.dropHighlightId = null
                 root.dropInsertKey = ""
-                root.dragging = false
+                root.libDragging = false
                 root.dragGhostLabel = ""
                 root.dropApplied = true
                 root.dragScrollDir = 0
