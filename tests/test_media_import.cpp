@@ -294,6 +294,34 @@ TEST_CASE("An image imported into a folder deleted meanwhile lands loose", "[app
     REQUIRE(errors.isEmpty());
 }
 
+TEST_CASE("A file adopted with others into a folder deleted meanwhile lands loose",
+          "[app][media][import]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    auto& media = *facade.media();
+    const auto folder = media.library(MediaKindQml::Image)->createFolder(QStringLiteral("Gone"));
+    REQUIRE(folder > 0);
+    REQUIRE(media.library(MediaKindQml::Image)->deleteFolder(folder).isEmpty());
+    fs::create_directories(facade.media_root() / "images");
+    const auto staged = facade.media_root() / "images" / "staged-slide.png";
+    write_png(staged);
+
+    std::vector<fs::path> moved;
+    const auto names = media.adopt_staged_batch(
+        {{.kind = MediaKind::Image, .staged = staged, .extension = ".png", .title = "Slide",
+          .folder_id = folder}},
+        moved);
+
+    REQUIRE(names.size() == 1);
+    REQUIRE(moved.size() == 1);
+    REQUIRE(fs::exists(moved.front()));
+    REQUIRE(facade.media_repo()->get_file(MediaKind::Image, names.front()));
+    REQUIRE_FALSE(facade.media_repo()->list_linked_filenames(MediaKind::Image).contains(names.front()));
+}
+
 TEST_CASE("Each import reports once, in the order it was started", "[app][media][import]")
 {
     seventhslide::test::ensure_qt_application();

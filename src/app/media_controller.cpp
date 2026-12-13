@@ -1049,7 +1049,8 @@ std::vector<std::string> MediaController::adopt_staged_batch(const std::vector<S
         }
         moved.push_back(dest);
         media_repo_->upsert_file(file.kind, filename, file.title);
-        if (file.folder_id) {
+        // A folder deleted meanwhile: the file lands loose instead.
+        if (file.folder_id && library_for(file.kind).folder_browser().contains(*file.folder_id)) {
             (void)media_repo_->add_folder_item(file.kind, *file.folder_id, filename);
         }
         names.push_back(filename);
