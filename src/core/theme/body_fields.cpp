@@ -231,9 +231,9 @@ template <auto... Path>
                 v = mapping.font_size(v);
             },
         .map_stored =
-            [](json& stored, const geom::CanvasMapping& mapping) {
-                if (stored.is_number()) {
-                    stored = mapping.font_size(seventhslide::json::int_value(stored, 0));
+            [](json& value, const geom::CanvasMapping& mapping) {
+                if (value.is_number()) {
+                    value = mapping.font_size(seventhslide::json::int_value(value, 0));
                 }
             },
     };
@@ -364,12 +364,12 @@ template <auto... Path>
                 }
             },
         .map_stored =
-            [](json& stored, const geom::CanvasMapping& mapping) {
-                if (!stored.is_object()) {
+            [](json& value, const geom::CanvasMapping& mapping) {
+                if (!value.is_object()) {
                     return;
                 }
-                const auto it = stored.find("size");
-                if (it != stored.end() && it->is_number() && it->get<double>() > 0) {
+                const auto it = value.find("size");
+                if (it != value.end() && it->is_number() && it->get<double>() > 0) {
                     *it = std::max(1, mapping.font_size(seventhslide::json::int_value(*it, 0)));
                 }
             },
