@@ -22,6 +22,15 @@ EditResult Editor::set_text(std::string text)
     });
 }
 
+EditResult Editor::set_text(std::string_view id, std::string text, bool bold, bool italic,
+                            bool underline)
+{
+    if (const auto* obj = find(id); obj != nullptr && obj->cue_linked) {
+        return EditResult::fail("linked to cues");
+    }
+    return Base::set_text(id, std::move(text), bold, italic, underline);
+}
+
 EditResult Editor::set_slide_notes(std::string notes)
 {
     const auto* slide = current_slide();
@@ -276,14 +285,6 @@ EditResult Editor::set_slide_background_transition(std::optional<model::Transiti
             return EditResult::fail("unknown slide");
         }
         slide->background_transition = std::move(spec);
-        return EditResult::success();
-    });
-}
-
-EditResult Editor::set_object_transition(model::Transition spec)
-{
-    return mutate_selected([&](Object& obj) {
-        obj.transition = spec;
         return EditResult::success();
     });
 }

@@ -4,6 +4,8 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/canvas/object_list.hpp>
 #include <seventhslide/geom/shape_path.hpp>
+#include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/model/transition.hpp>
 #include <seventhslide/theme/element_editor.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
@@ -168,6 +170,43 @@ TEST_CASE("theme editor field clamps and text persist", "[theme][editor]")
     REQUIRE(ed.selected_item()->object.text == "Hello");
     REQUIRE(ed.selected_item()->object.bold);
     REQUIRE(ed.selected_item()->object.underline);
+}
+
+TEST_CASE("A theme's typed text is one step, and the same text again none", "[theme][editor]")
+{
+    Editor ed;
+    ed.load(ElementSet{});
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
+    const auto id = ed.selected_id();
+    const auto before = ed.selected_item()->object.text;
+    ed.clear_selection();
+
+    REQUIRE(ed.set_text(id, "Hello", true, true, false));
+    CHECK(ed.selected_ids().empty());
+    REQUIRE(ed.set_text(id, "Hello", true, true, false));
+    REQUIRE(ed.undo());
+    CHECK(ed.find(id)->object.text == before);
+    CHECK_FALSE(ed.find(id)->object.bold);
+    CHECK_FALSE(ed.find(id)->object.italic);
+}
+
+TEST_CASE("A theme's whole-box style and transition go to the selected element",
+          "[theme][editor]")
+{
+    Editor ed;
+    ed.load(ElementSet{});
+    REQUIRE(ed.insert(ObjectType::Text, ElementBinding::Static));
+    REQUIRE(ed.set_text(ed.selected_id(), "One", false, false, false));
+
+    seventhslide::model::SpanAttrs attrs;
+    attrs.bold = true;
+    REQUIRE(ed.apply_text_attrs(attrs));
+    CHECK(ed.selected_item()->object.bold);
+    CHECK(ed.selected_item()->object.text == "One");
+
+    const seventhslide::model::Transition fade{seventhslide::model::TransitionType::Fade, 300};
+    REQUIRE(ed.set_transition(fade));
+    CHECK(ed.selected_item()->object.transition == fade);
 }
 
 TEST_CASE("theme editor gesture coalesces geometry into one undo", "[theme][editor]")

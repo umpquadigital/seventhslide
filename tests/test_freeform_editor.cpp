@@ -8,6 +8,8 @@
 #include <seventhslide/freeform/limits.hpp>
 #include <seventhslide/freeform/object_properties.hpp>
 #include <seventhslide/freeform/tokens.hpp>
+#include <seventhslide/geom/shape_path.hpp>
+#include <seventhslide/model/rich_text.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -687,6 +689,84 @@ TEST_CASE("Editor cue-linked overlays style without changing cue text", "[freefo
     REQUIRE(ed.selected_item()->text.find("World") != std::string::npos);
 }
 
+TEST_CASE("Typing into a box sets its words and flags as one step, selected or not",
+          "[freeform][editor][text]")
+{
+    Editor ed;
+    ed.load(two_outputs(), "out-main");
+    REQUIRE(ed.add_text());
+    const auto id = ed.selected_item()->id;
+    const auto before = ed.selected_item()->text;
+    ed.clear_selection();
+
+    REQUIRE(ed.set_text(id, "Typed", true, false, true));
+    CHECK(ed.selected_ids().empty());
+    const auto* box = ed.find(id);
+    REQUIRE(box != nullptr);
+    CHECK(box->text == "Typed");
+    CHECK(box->bold);
+    CHECK_FALSE(box->italic);
+    CHECK(box->underline);
+
+    REQUIRE(ed.undo());
+    box = ed.find(id);
+    REQUIRE(box != nullptr);
+    CHECK(box->text == before);
+    CHECK_FALSE(box->bold);
+    CHECK_FALSE(box->underline);
+
+    // The same words and flags again leave no step.
+    REQUIRE(ed.redo());
+    REQUIRE(ed.set_text(id, "Typed", true, false, true));
+    REQUIRE(ed.undo());
+    CHECK(ed.find(id)->text == before);
+}
+
+TEST_CASE("Typing reaches only a text box that is there and not linked to cues",
+          "[freeform][editor][text]")
+{
+    Editor ed;
+    ed.load(two_outputs(), "out-main");
+    REQUIRE(ed.add_shape(seventhslide::geom::ShapeKind::Rectangle));
+    const auto shape = ed.selected_item()->id;
+    CHECK(ed.set_text(shape, "typed", false, false, false).error == "not a text object");
+    CHECK(ed.set_text("missing", "typed", false, false, false).error == "object not found");
+
+    REQUIRE(ed.set_line_control(true));
+    REQUIRE(ed.add_text());
+    const auto box = ed.selected_item()->id;
+    REQUIRE(ed.rename_cue("Owned"));
+    REQUIRE(ed.set_cue_linked(true));
+    CHECK(ed.set_text(box, "typed", true, false, false).error == "linked to cues");
+    CHECK_FALSE(ed.find(box)->bold);
+    CHECK(ed.find(box)->text != "typed");
+}
+
+TEST_CASE("A whole-box style rewrites a Freeform box's words", "[freeform][editor][text]")
+{
+    Editor ed;
+    ed.load(two_outputs(), "out-main");
+    REQUIRE(ed.add_text());
+    const auto id = ed.selected_item()->id;
+    REQUIRE(ed.set_text(id, "One <b>two</b>", false, false, false));
+
+    seventhslide::model::SpanAttrs attrs;
+    attrs.italic = true;
+    REQUIRE(ed.apply_text_attrs(attrs));
+    const auto* box = ed.selected_item();
+    const auto lines =
+        seventhslide::model::parse_editor_lines(box->text, box->bold, box->italic, box->underline);
+    REQUIRE(lines.size() == 1);
+    std::string words;
+    for (const auto& run : lines.front()) {
+        CAPTURE(run.text);
+        CHECK(run.style.italic);
+        CHECK(run.style.bold == (run.text.find("two") != std::string::npos));
+        words += run.text;
+    }
+    CHECK(words == "One two");
+}
+
 TEST_CASE("Editor object transitions default Cut", "[freeform][editor][transition]")
 {
     using seventhslide::model::Transition;
@@ -699,11 +779,11 @@ TEST_CASE("Editor object transitions default Cut", "[freeform][editor][transitio
     REQUIRE(ed.selected_item()->transition == Transition{});
 
     Transition dissolve{TransitionType::Fade, 400};
-    REQUIRE(ed.set_object_transition(dissolve));
+    REQUIRE(ed.set_transition(dissolve));
     REQUIRE(ed.selected_item()->transition.plays());
     REQUIRE(ed.selected_item()->transition.duration_ms == 400);
 
-    REQUIRE(ed.set_object_transition(Transition{}));
+    REQUIRE(ed.set_transition(Transition{}));
     REQUIRE_FALSE(ed.selected_item()->transition.plays());
 }
 
