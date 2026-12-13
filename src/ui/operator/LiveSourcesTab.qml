@@ -304,12 +304,7 @@ LibraryTab {
         }
 
         MarqueeRect {
-            view: list
-            active: root.selection.marqueeActive
-            contentX1: root.selection.marqueeX1
-            contentY1: root.selection.marqueeY1
-            contentX2: root.selection.marqueeX2
-            contentY2: root.selection.marqueeY2
+            selection: root.selection
         }
     }
 

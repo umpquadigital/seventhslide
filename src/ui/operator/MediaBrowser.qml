@@ -1472,10 +1472,7 @@ LibraryTab {
             MarqueeRect {
                 view: listView
                 active: root.marqueeActive && !root.iconsMode
-                contentX1: root.entrySelection.marqueeX1
-                contentY1: root.entrySelection.marqueeY1
-                contentX2: root.entrySelection.marqueeX2
-                contentY2: root.entrySelection.marqueeY2
+                selection: root.entrySelection
             }
         }
 
@@ -1542,10 +1539,7 @@ LibraryTab {
             MarqueeRect {
                 view: iconGrid
                 active: root.marqueeActive && root.iconsMode
-                contentX1: root.entrySelection.marqueeX1
-                contentY1: root.entrySelection.marqueeY1
-                contentX2: root.entrySelection.marqueeX2
-                contentY2: root.entrySelection.marqueeY2
+                selection: root.entrySelection
             }
         }
     }

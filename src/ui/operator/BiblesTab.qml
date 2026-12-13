@@ -353,12 +353,7 @@ LibraryTab {
         }
 
         MarqueeRect {
-            view: verseList
-            active: tab.verseSelection.marqueeActive
-            contentX1: tab.verseSelection.marqueeX1
-            contentY1: tab.verseSelection.marqueeY1
-            contentX2: tab.verseSelection.marqueeX2
-            contentY2: tab.verseSelection.marqueeY2
+            selection: tab.verseSelection
         }
 
         Text {

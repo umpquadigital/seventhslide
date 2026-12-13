@@ -531,11 +531,6 @@ ListView {
         }
 
     MarqueeRect {
-        view: itemList
-        active: itemList.panel.itemSelection.marqueeActive
-        contentX1: itemList.panel.itemSelection.marqueeX1
-        contentY1: itemList.panel.itemSelection.marqueeY1
-        contentX2: itemList.panel.itemSelection.marqueeX2
-        contentY2: itemList.panel.itemSelection.marqueeY2
+        selection: itemList.panel.itemSelection
     }
 }

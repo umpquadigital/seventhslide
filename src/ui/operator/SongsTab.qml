@@ -241,12 +241,7 @@ LibraryTab {
         }
 
         MarqueeRect {
-            view: songList
-            active: tab.songSelection.marqueeActive
-            contentX1: tab.songSelection.marqueeX1
-            contentY1: tab.songSelection.marqueeY1
-            contentX2: tab.songSelection.marqueeX2
-            contentY2: tab.songSelection.marqueeY2
+            selection: tab.songSelection
         }
 
         Text {
