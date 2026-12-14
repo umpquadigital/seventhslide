@@ -171,6 +171,40 @@ TEST_CASE("A library put online sends everything, then each edit made in the win
     REQUIRE(wait_until([&] { return o.sent().size() == 3; }));
 }
 
+TEST_CASE("A library's size, which a computer joining is told, is its newest snapshot's parts and the media "
+          "that fit",
+          "[librarysync]")
+{
+    seventhslide::test::QtBootstrap qt;
+    seventhslide::test::TempDir dir;
+    const auto root = dir.path / "library";
+    std::filesystem::create_directories(seventhslide::library::media_root(root) / "images");
+    auto window = Database::open_file(seventhslide::library::database_file(root));
+    seventhslide::db::ensure_schema(window);
+    seventhslide::test::fill_library(window);
+    seventhslide::test::write_file_bytes(seventhslide::library::media_root(root) / "images" / "ab12.png",
+                                         std::string(1234, 'l'));
+    const Identity me{"church", "Church PC", SigningKey::generate()};
+    const auto uid = seventhslide::db::library_uid(window);
+    FolderStore store(seventhslide::library::sync_root(root));
+    MemberLog(store, me, uid).found(k_passphrase, k_quick);
+    auto options = quick();
+    options.snapshot_after = 1;
+    LibrarySync sync(root, uid, me, nullptr, options);
+    sync.share_everything();
+    REQUIRE(wait_until([&] { return sync.report().snapshots_written > 0 && !sync.busy(); }));
+
+    const auto report = sync.report();
+    std::int64_t parts = 0;
+    for (const auto& part : sync.store().parts()) {
+        parts += part.size;
+    }
+    CHECK(parts > 0);
+    CHECK(report.media.used >= 1234);
+    CHECK(report.size == parts + report.media.used);
+    CHECK(sync.size() == report.size);
+}
+
 TEST_CASE("What a library cannot do is said in words for people", "[librarysync]")
 {
     Online c;
@@ -439,6 +473,8 @@ TEST_CASE("A library joined with nothing yet to take in has not arrived, and is 
     }));
     REQUIRE(sync->report().joined);
     REQUIRE_FALSE(sync->report().arrived);
+    // It offers a computer joining no size of its own yet.
+    CHECK(sync->size() == 0);
 
     sync->record_machine(foyer_screen());
     wait_for_library_thread(*sync);

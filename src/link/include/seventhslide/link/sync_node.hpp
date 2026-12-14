@@ -463,6 +463,8 @@ private:
         std::optional<sync::Picture> pictured_as;
         /// Likewise the addresses.
         std::optional<std::vector<std::string>> addressed_as;
+        /// The library's size last told the peers (``LibrarySync::size``).
+        std::int64_t told_size = 0;
     };
 
     LibrarySync& hold_as(const std::string& uid, const std::filesystem::path& root, std::string machine);

@@ -49,6 +49,11 @@ struct SyncedLibrary {
     /// others know when old files may go (``sync/housekeeping.hpp``); none
     /// while it applies nothing (apart from the others). May be empty.
     std::function<std::optional<std::map<std::string, std::int64_t>>()> applied;
+    /// The library's size here, as far as a computer joining goes
+    /// (``LibrarySync::Report::size``), said to every peer with what it has,
+    /// so one joining knows how much is to come; 0 (or no function) while
+    /// this computer has none to say.
+    std::function<std::int64_t()> size;
     /// How far the files in ``store`` vouch for each computer's, for every
     /// connection's gate. ``Link::add_library`` makes it, and it is read
     /// again off the window's thread whenever files are stored.

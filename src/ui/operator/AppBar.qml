@@ -45,7 +45,8 @@ Rectangle {
     readonly property bool bringing: !!bar.session && bar.session.freeformImport.busy
     /// The libraries joined here that have not all come yet
     /// (``SyncController.libraryStates``, ``arriving``), by name: each its
-    /// ``title`` (name), ``note`` (its state in words) and ``trouble``.
+    /// ``title`` (name), ``note`` (its state in words), ``trouble``, and
+    /// ``progress`` once how far it has come is known (``measured``).
     readonly property var joins: {
         if (!bar.sync)
             return []
@@ -55,7 +56,8 @@ Rectangle {
             const state = states[id]
             if (state.arriving)
                 out.push({ id: id, title: state.name, running: true, note: state.text,
-                           trouble: !!state.trouble })
+                           trouble: !!state.trouble, progress: state.progress,
+                           measured: state.progress !== undefined })
         }
         return out.sort((a, b) => a.title.localeCompare(b.title))
     }
@@ -66,9 +68,10 @@ Rectangle {
     readonly property int workKinds: (bar.importing ? 1 : 0) + (bar.exporting ? 1 : 0)
                                      + (bar.converting ? 1 : 0) + (bar.downloading ? 1 : 0)
                                      + (bar.bringing ? 1 : 0) + (bar.joining ? 1 : 0)
-    /// 0 to 1 across all of it: each conversion and download counting once,
-    /// and imports, then exports, once between them. A library being joined
-    /// counts not at all: how far it is is not known.
+    /// 0 to 1 across all of it: each conversion, download and library being
+    /// joined counting once, and imports, then exports, once between them. A
+    /// library being joined counts not at all until how far it has come is
+    /// known: as 0, the ring would fall back when one starts.
     readonly property real workProgress: {
         if (!bar.working)
             return 0
@@ -77,12 +80,17 @@ Rectangle {
         const c = bar.converting ? bar.session.convert.jobs.length : 0
         const d = bar.downloading ? bar.session.download.jobs.length : 0
         const b = bar.bringing ? 1 : 0
-        if (i + e + c + d + b === 0)
+        const joins = bar.joins.filter(join => join.measured)
+        const j = joins.reduce((sum, join) => sum + join.progress, 0)
+        const others = i + e + c + d + b
+        if (others + joins.length === 0)
             return 0
+        if (others === 0)
+            return j / joins.length
         return (bar.session.media.importProgress * i + bar.session.exporter.progress * e
                 + bar.session.convert.progress * c + bar.session.download.progress * d
-                + bar.session.freeformImport.progress * b)
-               / (i + e + c + d + b)
+                + bar.session.freeformImport.progress * b + j)
+               / (others + joins.length)
     }
 
     /// Families text asks for that the library has no font for, shown in a
@@ -426,15 +434,15 @@ Rectangle {
             visible: bar.joining
             text: qsTr("Joining")
         }
-        // Each with its state, not how far it is; stopped from Libraries &
-        // Profiles (Stop syncing), not here.
+        // Each with its state, and how far it has come once that is known;
+        // stopped from Libraries & Profiles (Stop syncing), not here.
         Repeater {
             model: bar.joins
             delegate: JobRow {
                 id: joinRow
                 note: joinRow.modelData.note
                 noteWarning: joinRow.modelData.trouble
-                measured: false
+                measured: joinRow.modelData.measured
                 stoppable: false
             }
         }

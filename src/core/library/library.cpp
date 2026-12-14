@@ -137,6 +137,27 @@ bool link_media(const fs::path& from, const fs::path& to)
     return all && !ec;
 }
 
+std::int64_t media_bytes(const fs::path& media, bool coming)
+{
+    std::int64_t total = 0;
+    std::error_code ec;
+    for (auto it = fs::recursive_directory_iterator(media, ec); !ec && it != fs::end(it); it.increment(ec)) {
+        // A file gone meanwhile (one coming, named once whole) is passed by.
+        std::error_code entry_ec;
+        if (it->is_directory(entry_ec) && it->path().filename() == k_thumbs_dirname) {
+            it.disable_recursion_pending();
+            continue;
+        }
+        if (it->is_regular_file(entry_ec) && (coming || it->path().extension() != ".part")) {
+            const auto size = it->file_size(entry_ec);
+            if (!entry_ec) {
+                total += static_cast<std::int64_t>(size);
+            }
+        }
+    }
+    return total;
+}
+
 std::string slugify(std::string_view name)
 {
     std::string out;

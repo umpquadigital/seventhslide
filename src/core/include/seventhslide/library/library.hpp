@@ -13,6 +13,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -83,6 +84,10 @@ inline constexpr std::string_view k_staging_suffix = ".part";
 /// whole yet (``is_local_only``, a file sync is still fetching). Whether every
 /// one is there.
 [[nodiscard]] bool link_media(const std::filesystem::path& from, const std::filesystem::path& to);
+/// The bytes the media files in ``media`` (a library's ``media_root``) take
+/// on the disk: not thumbnails; a file sync is still fetching (``*.part``), as
+/// far as it has come, only with ``coming``.
+[[nodiscard]] std::int64_t media_bytes(const std::filesystem::path& media, bool coming);
 
 /// Filesystem-safe lowercase id fragment for a display name ("" when nothing survives).
 [[nodiscard]] std::string slugify(std::string_view name);

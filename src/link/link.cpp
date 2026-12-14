@@ -552,6 +552,17 @@ bool Link::nobody_has(const std::string& library, const std::string& path) const
     return asked;
 }
 
+std::int64_t Link::library_size(const std::string& library) const
+{
+    std::int64_t size = 0;
+    for (const auto* peer : peers_) {
+        if (peer->ready() && !peer->is_closed()) {
+            size = std::max(size, peer->library_size(library));
+        }
+    }
+    return size;
+}
+
 std::optional<std::string> Link::coming_through(const std::string& library, const std::string& path) const
 {
     for (const auto* peer : peers_) {

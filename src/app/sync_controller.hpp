@@ -133,7 +133,9 @@ class SyncController : public QObject {
     /// ``text`` (for the operator),
     /// ``viewOnly``, ``active`` (something under way now: a sync, a file going
     /// either way), ``arriving`` (joined here, and not all of it here yet:
-    /// it cannot be opened, and the bar shows it coming), ``name`` (the
+    /// it cannot be opened, and the bar shows it coming), ``progress`` (how
+    /// far that has come, 0 to 1, ``join_progress``; not given while it is
+    /// not known), ``name`` (the
     /// library's, as the list of libraries has it), ``missing`` (how many
     /// files no computer has),
     /// ``elsewhere`` (how many are on their way to another computer),
@@ -332,6 +334,10 @@ private:
     [[nodiscard]] Held* open_held() const;
     /// Tell the window what of the open library's files not here is coming.
     void follow_arrivals();
+    /// Work out again how far each library joined here has come
+    /// (``join_progress``), measuring what of it is here off the window's
+    /// thread, a measure at a time.
+    void follow_joins();
     /// Everything of ``held``'s library the connected computers have is here
     /// and taken in: joined, records in, and nothing still coming or waiting
     /// for its media (``Link::has_all_of``). A file no computer has does not
