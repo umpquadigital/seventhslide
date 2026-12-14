@@ -23,6 +23,15 @@ QtObject {
     property ThemeMapEditor themeMapEditor
     readonly property AuthorListModel authorModel: AuthorListModel {}
     readonly property SongbookListModel songbookModel: SongbookListModel {}
+    /// The play order, the chip picked in it, and each theme change's map:
+    /// the one open is the map editor's.
+    readonly property SongPlayOrder playOrder: SongPlayOrder {
+        id: playOrder
+        onThemeLoaded: {
+            if (state.themeMapEditor)
+                state.themeMapEditor.themeMap = Object.assign({}, playOrder.themeMap())
+        }
+    }
 
     /// The verse editor should reload from ``draftContent``: asked whenever
     /// the draft is loaded from another verse, also one that comes to the
@@ -69,14 +78,9 @@ QtObject {
 
     property string rawLyrics: ""
     property string rawOrder: ""
-    property int selectedOrderIndex: -1
-    /// The verse the picked chip plays, or "" when the pick is a title, a
-    /// theme change or nothing. Every chip of that verse shows as picked, so
-    /// picking a verse shows each place it plays.
-    readonly property string selectedOrderVerse: {
-        const code = String(state.orderChips[state.selectedOrderIndex] || "").toUpperCase()
-        return SongText.isTitleCode(code) || SongText.isThemeCode(code) ? "" : code
-    }
+    property alias selectedOrderIndex: playOrder.picked
+    /// The verse the picked chip plays (SongPlayOrder.pickedVerse).
+    readonly property alias selectedOrderVerse: playOrder.pickedVerse
     property string titleText: ""
     property bool verseBreakSnapping: false
 
@@ -94,7 +98,7 @@ QtObject {
     property string tab: "lyrics" // lyrics | authors | topics
     property string lyricsMode: "guided" // guided | raw
     property var verses: []          // [{label, content}, ...]
-    property var orderChips: []      // ["V1", "C1", ...]
+    property alias orderChips: playOrder.chips      // ["V1", "C1", ...]
     property int selectedVerse: -1
     onSelectedVerseChanged: state.verseEditorReloadRequested()
     property string draftContent: ""
@@ -130,32 +134,18 @@ QtObject {
     readonly property int selectedAuthorIndex: state.authorModel.picked
     /// The songbook picked in the Details table, or -1.
     readonly property int selectedSongbookIndex: state.songbookModel.picked
-    property var chipMaps: ({})          // { TH1: { outputId: { text?, bg? } } }
+    property alias chipMaps: playOrder.maps          // { TH1: { outputId: { text?, bg? } } }
     property var arrangements: []        // [{id, name, order, chips}]
     property string activeArrangementId: ""
-    property string selectedThemeCode: ""
-    /// A theme change was picked in the order (or added) since a verse or the
-    /// title was: the Lyrics page's well shows the theme changes and their
-    /// themes in place of the verses and their words.
-    property bool themeChipOpen: false
-    readonly property bool showingThemes: state.themeChipOpen && state.themeChipList.length > 0
-    /// Where in the play order the selected theme change was picked: a chip
-    /// can play more than once, and what its Previous takes depends on where.
-    property int selectedThemeIndex: -1
-    /// ``selectedThemeIndex`` while it still holds the selected chip, else the
-    /// chip's first place in the play order; -1 when it has none.
-    readonly property int selectedThemePlace: state.themeChipPlace(state.selectedThemeCode,
-                                                                   state.selectedThemeIndex)
-    readonly property var themeChipList: {
-        const chips = state.orderChips
-        const out = []
-        for (let i = 0; i < chips.length; ++i) {
-            const c = String(chips[i] || "")
-            if (SongText.isThemeCode(c))
-                out.push({ code: c.toUpperCase(), orderIndex: i })
-        }
-        return out
-    }
+    readonly property alias selectedThemeCode: playOrder.themeCode
+    /// The Lyrics page's well shows the theme changes and their themes in
+    /// place of the verses and their words (SongPlayOrder.themeOpen).
+    property alias themeChipOpen: playOrder.themeOpen
+    readonly property alias showingThemes: playOrder.showingThemes
+    /// Where in the play order the selected theme change was picked
+    /// (SongPlayOrder.themePlace): what its Previous takes depends on where.
+    readonly property alias selectedThemePlace: playOrder.themePlace
+    readonly property alias themeChipList: playOrder.themeChips
     readonly property string activeArrangementName: {
         for (let i = 0; i < state.arrangements.length; ++i) {
             if (String(state.arrangements[i].id) === state.activeArrangementId)
@@ -176,7 +166,7 @@ QtObject {
     /// What the selected theme change's Previous takes, by output: what the
     /// change before it in the play order played with.
     readonly property var previousThemeMap: SongText.previousThemeMap(
-        state.chipMapsAsEdited(), state.orderChips.map(String), state.selectedThemePlace)
+        state.chipMapsAsEdited(), state.orderChips, state.selectedThemePlace)
     /// The song's key as the editor shows it (SongKeys.describe): whether
     /// the Key field names one, the key it is played in, the shapes a capo
     /// gives. The lyrics are read only while a library song's Key field is
@@ -377,8 +367,7 @@ QtObject {
             state.rawOrder = String(cur.order)
             state.orderChips = SongText.orderTokens(String(cur.order))
         }
-        state.clearThemePick()
-        state.ensureThemeChip()
+        state.playOrder.resetTheme()
     }
 
     function findArrangement(id) {
@@ -430,91 +419,17 @@ QtObject {
                                                                               : stored
     }
 
+    /// Keep the selected theme change's map as its editor holds it.
     function flushSelectedChipMap() {
-        if (SongText.isThemeCode(String(state.selectedThemeCode || "").toUpperCase()))
-            state.chipMaps = state.chipMapsAsEdited()
+        state.playOrder.keepThemeMap(state.themeMapEditor.themeMap || {})
     }
 
     /// The chip maps with the selected chip's as its editor holds it, leaving
-    /// the editor as it is.
+    /// the editor as it is. A binding that reads it follows the maps, the
+    /// chip selected and the editor's map.
     function chipMapsAsEdited() {
-        const code = String(state.selectedThemeCode || "").toUpperCase()
-        if (!SongText.isThemeCode(code))
-            return state.chipMaps
-        const maps = Object.assign({}, state.chipMaps)
-        maps[code] = Object.assign({}, state.themeMapEditor.themeMap || {})
-        return maps
-    }
-
-    /// Select theme chip ``code``, the one at ``orderIndex`` in the play order
-    /// when given, and load its map into the editor.
-    function syncThemeMapFromChip(code, orderIndex) {
-        const id = String(code || "").toUpperCase()
-        state.selectedThemeCode = SongText.isThemeCode(id) ? id : ""
-        if (orderIndex !== undefined)
-            state.selectedThemeIndex = orderIndex
-        if (!state.selectedThemeCode.length) {
-            state.themeMapEditor.themeMap = {}
-            return
-        }
-        state.themeMapEditor.themeMap = Object.assign({}, (state.chipMaps && state.chipMaps[id]) || {})
-    }
-
-    /// ``orderIndex`` when the play order has theme chip ``code`` there, else
-    /// the chip's first place in it; -1 when it has none.
-    function themeChipPlace(code, orderIndex) {
-        const want = String(code || "").toUpperCase()
-        if (!want.length)
-            return -1
-        const at = function (i) { return String(state.orderChips[i] || "").toUpperCase() === want }
-        if (orderIndex >= 0 && orderIndex < state.orderChips.length && at(orderIndex))
-            return orderIndex
-        for (let i = 0; i < state.orderChips.length; ++i) {
-            if (at(i))
-                return i
-        }
-        return -1
-    }
-
-    function themeChipCodes() {
-        const out = []
-        for (let i = 0; i < state.orderChips.length; ++i) {
-            const c = String(state.orderChips[i] || "").toUpperCase()
-            if (SongText.isThemeCode(c))
-                out.push(c)
-        }
-        return out
-    }
-
-    /// No theme change picked, and none in the map editor.
-    function clearThemePick() {
-        state.selectedThemeCode = ""
-        state.selectedThemeIndex = -1
-        state.themeMapEditor.themeMap = {}
-    }
-
-    /// Keep a theme change loaded in the map editor while the order has one:
-    /// the one picked if it is still there, else the first. Nothing otherwise.
-    function ensureThemeChip() {
-        const codes = state.themeChipCodes()
-        if (!codes.length) {
-            state.clearThemePick()
-            return
-        }
-        const cur = String(state.selectedThemeCode || "").toUpperCase()
-        state.syncThemeMapFromChip(codes.indexOf(cur) >= 0 ? cur : codes[0])
-    }
-
-    /// After the order changed under the pick: while the well shows the
-    /// theme changes, the order's pick is the picked change, so the strip and
-    /// the well agree; with no change left, the well shows the verses again.
-    function followThemePick() {
-        if (!state.themeChipOpen)
-            return
-        if (state.selectedThemePlace >= 0)
-            state.selectedOrderIndex = state.selectedThemePlace
-        else
-            state.themeChipOpen = false
+        return state.playOrder.mapsWith(state.chipMaps, state.selectedThemeCode,
+                                        Object.assign({}, state.themeMapEditor.themeMap || {}))
     }
 
     /// Credit author ``index`` with ``type`` (``words``, ``music``, ...), or
@@ -808,36 +723,12 @@ QtObject {
         return String(code || "")
     }
 
-    function nextThemeChipCode() {
-        return SongText.nextThemeCode(state.orderChips.map(String))
-    }
-
-    /// Add ``code`` at the end of the order and pick it there: a change
-    /// added shows the theme changes (addThemeChip), anything else the verses.
-    function insertOrderChip(code) {
-        const next = state.orderChips.slice()
-        next.push(code)
-        state.orderChips = next
-        state.selectedOrderIndex = next.length - 1
-        state.themeChipOpen = false
-        state.orderChipAdded()
-    }
-
     /// Pick chip ``index`` in the order: a theme change shows the theme
     /// changes in the well with it picked, a verse the verses with it picked.
     function selectOrderChip(index) {
-        if (index < 0 || index >= state.orderChips.length)
-            return
-        const code = String(state.orderChips[index] || "")
-        state.selectedOrderIndex = index
-        if (SongText.isThemeCode(code)) {
-            state.flushSelectedChipMap()
-            state.syncThemeMapFromChip(code, index)
-            state.themeChipOpen = true
-            return
-        }
-        state.themeChipOpen = false
-        if (SongText.isTitleCode(code))
+        state.flushSelectedChipMap()
+        const code = state.playOrder.pick(index)
+        if (!code.length)
             return
         const vi = state.findVerseIndexByCode(code)
         if (vi >= 0)
@@ -886,9 +777,7 @@ QtObject {
     /// Move the order's pick to verse ``index``'s first chip, which marks
     /// every place it plays, or to nothing when it is not in the order.
     function pickVerseInOrder(index) {
-        state.selectedOrderIndex = state.orderChips.map(function (c) {
-            return String(c || "").toUpperCase()
-        }).indexOf(state.verseCodeAt(index))
+        state.playOrder.pickVerse(state.verseCodeAt(index))
     }
 
     /// Add verse `index` to the order before chip `at`, or at the end when
@@ -896,15 +785,7 @@ QtObject {
     function addToVerseOrder(index, at) {
         if (index < 0 || index >= state.verses.length)
             return
-        const code = state.verseCodeAt(index)
-        const next = state.orderChips.slice()
-        const pos = at === undefined || at < 0 || at > next.length ? next.length : at
-        next.splice(pos, 0, code)
-        state.orderChips = next
-        if (state.selectedOrderIndex >= pos)
-            state.selectedOrderIndex += 1
-        if (state.selectedThemeIndex >= pos)
-            state.selectedThemeIndex += 1
+        state.playOrder.insert(state.verseCodeAt(index), at === undefined ? -1 : at)
     }
 
     function verseCodeAt(index) {
@@ -962,14 +843,7 @@ QtObject {
     /// Move chip ``from`` to slot ``insertBefore``. What is picked in the
     /// order, and the theme change picked, move with their chips.
     function moveOrderChip(from, insertBefore) {
-        const to = Reorder.landing(from, insertBefore, state.orderChips.length)
-        if (to < 0)
-            return
-        state.orderChips = Reorder.moved(state.orderChips, from, to)
-        if (state.selectedOrderIndex >= 0)
-            state.selectedOrderIndex = Reorder.indexAfterMove(state.selectedOrderIndex, from, to)
-        if (state.selectedThemeIndex >= 0)
-            state.selectedThemeIndex = Reorder.indexAfterMove(state.selectedThemeIndex, from, to)
+        state.playOrder.move(from, insertBefore)
     }
 
     function beginChipOrderDrag(index) {
@@ -1006,47 +880,22 @@ QtObject {
         state.chipDropBefore = false
     }
 
+    /// Add a title chip at the end of the order, picked; the verses show.
     function addTitleChip() {
-        state.insertOrderChip("T1")
+        state.playOrder.append("T1")
+        state.orderChipAdded()
     }
 
+    /// Add a theme change at the end of the order, picked, with its map open;
+    /// the theme changes show.
     function addThemeChip() {
-        const code = state.nextThemeChipCode()
-        const maps = Object.assign({}, state.chipMaps)
-        maps[code] = {}
-        state.chipMaps = maps
-        state.insertOrderChip(code)
         state.flushSelectedChipMap()
-        state.syncThemeMapFromChip(code, state.orderChips.length - 1)
-        state.themeChipOpen = true
+        state.playOrder.appendTheme()
+        state.orderChipAdded()
     }
 
     function removeOrderChip(index) {
-        if (index < 0 || index >= state.orderChips.length)
-            return
-        const code = String(state.orderChips[index] || "").toUpperCase()
-        const next = state.orderChips.slice()
-        next.splice(index, 1)
-        state.orderChips = next
-        if (state.selectedOrderIndex === index)
-            state.selectedOrderIndex = Math.min(index, next.length - 1)
-        else if (state.selectedOrderIndex > index)
-            state.selectedOrderIndex -= 1
-        if (state.selectedThemeIndex > index)
-            state.selectedThemeIndex -= 1
-        if (SongText.isThemeCode(code)) {
-            // Its picks go with its last place in the order: a chip that
-            // still plays elsewhere keeps them.
-            const stillPlays = next.some(function (c) { return String(c || "").toUpperCase() === code })
-            if (!stillPlays) {
-                const maps = Object.assign({}, state.chipMaps)
-                delete maps[code]
-                state.chipMaps = maps
-            }
-            if (String(state.selectedThemeCode || "").toUpperCase() === code)
-                state.ensureThemeChip()
-        }
-        state.followThemePick()
+        state.playOrder.remove(index)
     }
 
     function selectArrangement(id) {
@@ -1064,14 +913,8 @@ QtObject {
     /// first chip picked, and its theme changes, the first loaded in the map
     /// editor.
     function loadArrangement(a) {
-        const orderText = String((a && a.order) || "").trim()
-        state.orderChips = SongText.orderTokens(orderText)
+        state.playOrder.load(String((a && a.order) || ""), (a && a.chips) || {})
         state.rawOrder = state.orderChips.join(" ")
-        state.chipMaps = SongText.chipMaps((a && a.chips) || {})
-        state.selectedOrderIndex = state.orderChips.length ? 0 : -1
-        state.clearThemePick()
-        state.ensureThemeChip()
-        state.followThemePick()
     }
 
     function beginNewArrangement() {

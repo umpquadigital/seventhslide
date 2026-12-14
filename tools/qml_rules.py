@@ -123,6 +123,11 @@ RULES = [
          # Ctrl+B, Ctrl+I or Ctrl+U read from a key event, or a shortcut's.
          re.compile(r"\bQt\.Key_[BIU]\b|\bStandardKey\.(?:Bold|Italic|Underline)\b"
                     r"|[\"']Ctrl\+[BIU][\"']")),
+    Rule("a song's play order and what is picked in it",
+         "SongPlayOrder (song_play_order.hpp)",
+         ("src/ui",),
+         # A pick shifted by hand, or a theme change's code made of TH and a number.
+         re.compile(r"\bselected(?:Order|Theme)Index\s*(?:\+=|-=)|([\"'])TH\1\s*\+")),
 ]
 
 # (rule name, file): why it may write the pattern.

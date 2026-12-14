@@ -21,13 +21,13 @@ using seventhslide::app::SongText;
 
 TEST_CASE("SongText: the next theme chip is the lowest number free", "[app][songtext]")
 {
-    CHECK(SongText::nextThemeCode({}) == QStringLiteral("TH1"));
-    CHECK(SongText::nextThemeCode({QStringLiteral("V1"), QStringLiteral("TH1"), QStringLiteral("C1")})
+    CHECK(SongText::next_theme_code({}) == QStringLiteral("TH1"));
+    CHECK(SongText::next_theme_code({QStringLiteral("V1"), QStringLiteral("TH1"), QStringLiteral("C1")})
           == QStringLiteral("TH2"));
     // Any case; a gap is filled first; a title chip (T1) or a verse is not one.
-    CHECK(SongText::nextThemeCode({QStringLiteral("th1"), QStringLiteral("TH3"), QStringLiteral("T2")})
+    CHECK(SongText::next_theme_code({QStringLiteral("th1"), QStringLiteral("TH3"), QStringLiteral("T2")})
           == QStringLiteral("TH2"));
-    CHECK(SongText::nextThemeCode({QStringLiteral("THX"), QStringLiteral("TH")}) == QStringLiteral("TH1"));
+    CHECK(SongText::next_theme_code({QStringLiteral("THX"), QStringLiteral("TH")}) == QStringLiteral("TH1"));
 }
 
 TEST_CASE("SongText: a chord on the first line, and a forced break that is not one", "[app][songtext]")

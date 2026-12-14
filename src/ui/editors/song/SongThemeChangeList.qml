@@ -134,11 +134,7 @@ WellPane {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        listPane.dialog.flushSelectedChipMap()
-                        listPane.dialog.selectedOrderIndex = cell.place
-                        listPane.dialog.syncThemeMapFromChip(cell.chipCode, cell.place)
-                    }
+                    onClicked: listPane.dialog.selectOrderChip(cell.place)
                 }
 
                 // A slide in the change's look.

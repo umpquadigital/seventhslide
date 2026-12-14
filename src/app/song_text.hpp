@@ -92,7 +92,7 @@ public:
     Q_INVOKABLE [[nodiscard]] static QStringList orderTokens(const QString& order);
     /// The theme chip a play order (``chips``) does not have yet: ``TH`` and
     /// the lowest number none of its theme chips uses.
-    Q_INVOKABLE [[nodiscard]] static QString nextThemeCode(const QStringList& chips);
+    [[nodiscard]] static QString next_theme_code(const QStringList& chips);
     /// Whether the first line of ``lyrics`` has a chord (layout::has_chords;
     /// a forced break, ``[---][---]``, is not one).
     Q_INVOKABLE [[nodiscard]] static bool firstLineHasChord(const QString& lyrics);

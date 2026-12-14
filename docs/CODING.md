@@ -972,6 +972,10 @@ what several share.
   picked book takes its place, is `src/app/bible_reference.hpp`, which
   `BibleLibraryController.suggestBibleBooks` / `withBibleBook` and the
   remote's `suggestBibleBooks` call.
+- The song editor's play order is a `SongPlayOrder` (`song_play_order.hpp`):
+  its chips, the chip picked and the verse it plays, the theme change open,
+  and each theme change's map, kept on their chips as chips are added, taken
+  out and moved. The editor's state keeps only the drags and the verses.
 - A date or time typed into a field is read by `DateText`: the order of the
   date's fields, a date from them (`dateOf`), a time as the locale or people
   write one (`parseTime`), and a time's example in the locale's words.

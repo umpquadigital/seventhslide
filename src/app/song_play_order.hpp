@@ -6,7 +6,7 @@
 // picks on the chips they were on. The song editor's state creates one
 // (``SongPlayOrder {}``); its map editor, a view, loads ``themeMap()`` on
 // ``themeLoaded`` and hands its map back to ``keepThemeMap``. Codes follow
-// SongText (isThemeCode, isTitleCode, nextThemeCode).
+// SongText (isThemeCode, isTitleCode, next_theme_code).
 
 #include <QObject>
 #include <QString>

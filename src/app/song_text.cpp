@@ -252,7 +252,7 @@ QStringList SongText::orderTokens(const QString& order)
     return out;
 }
 
-QString SongText::nextThemeCode(const QStringList& chips)
+QString SongText::next_theme_code(const QStringList& chips)
 {
     std::set<int> taken;
     for (const auto& chip : chips) {

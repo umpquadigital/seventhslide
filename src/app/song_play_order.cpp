@@ -121,7 +121,7 @@ void SongPlayOrder::append(const QString& code)
 
 QString SongPlayOrder::appendTheme()
 {
-    const auto code = SongText::nextThemeCode(chips_);
+    const auto code = SongText::next_theme_code(chips_);
     auto maps = maps_;
     maps.insert(code, QVariantMap{});
     setMaps(maps);
