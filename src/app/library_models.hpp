@@ -99,6 +99,8 @@ struct MediaBrowserEntry {
     std::string filename;       ///< File only.
     int count = 0;              ///< Folder direct item count.
     std::string thumb_url;      ///< ``image://mediathumb`` thumb for images and videos; empty for sound/folder.
+
+    [[nodiscard]] bool operator==(const MediaBrowserEntry&) const = default;
 };
 
 class MediaBrowserModel : public QAbstractListModel {
@@ -120,8 +122,9 @@ public:
     [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
     /// The rows now. ``view`` names what they are a view of (a folder and a
-    /// search): the same one changes by the rows that changed, and stays
-    /// where it is scrolled; another starts over, from the top.
+    /// search): the same one changes by the rows that changed, a row in
+    /// another place moving there, and stays where it is scrolled; another
+    /// starts over, from the top.
     void set_entries(std::vector<MediaBrowserEntry> entries, const QString& view = {});
     /// Ordered entry ids for ``folder`` or ``file`` kinds (skips parent / id < 0).
     Q_INVOKABLE QVariantList entryIds(const QString& kind_filter) const;

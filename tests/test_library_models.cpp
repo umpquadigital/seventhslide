@@ -13,6 +13,7 @@
 #include <QObject>
 #include <QPersistentModelIndex>
 #include <QString>
+#include <QVariant>
 
 #include <algorithm>
 #include <random>
@@ -160,6 +161,38 @@ TEST_CASE("MediaBrowserModel rename does not reset the model", "[app][library-mo
     REQUIRE(resets == 2);
     model.set_entries({make_file(3, "0.jpg", "First")}, QStringLiteral("7/fir"));
     REQUIRE(resets == 3);
+}
+
+TEST_CASE("A MediaBrowserModel row put in another place moves there", "[app][library-models]")
+{
+    seventhslide::test::ensure_qt_application();
+    MediaBrowserModel model;
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
+    model.set_entries({make_file(1, "a.jpg", "Alpha"), make_file(2, "b.jpg", "Beta"),
+                       make_file(3, "c.jpg", "Gamma"), make_file(4, "d.jpg", "Delta")},
+                      QStringLiteral("7/"));
+    int resets = 0;
+    int moves = 0;
+    int others = 0;
+    int changes = 0;
+    QObject::connect(&model, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    QObject::connect(&model, &QAbstractItemModel::rowsMoved, [&] { ++moves; });
+    QObject::connect(&model, &QAbstractItemModel::rowsInserted, [&] { ++others; });
+    QObject::connect(&model, &QAbstractItemModel::rowsRemoved, [&] { ++others; });
+    QObject::connect(&model, &QAbstractItemModel::dataChanged, [&] { ++changes; });
+    const QPersistentModelIndex gamma = model.index(2);
+
+    // Gamma put first: it moves, and no row reads otherwise.
+    model.set_entries({make_file(3, "c.jpg", "Gamma"), make_file(1, "a.jpg", "Alpha"),
+                       make_file(2, "b.jpg", "Beta"), make_file(4, "d.jpg", "Delta")},
+                      QStringLiteral("7/"));
+    CHECK(resets == 0);
+    CHECK(moves == 1);
+    CHECK(others == 0);
+    CHECK(changes == 0);
+    CHECK(gamma.row() == 0);
+    const QVariantList ids = model.entryIds(QStringLiteral("file"));
+    CHECK(ids == QVariantList{qint64{3}, qint64{1}, qint64{2}, qint64{4}});
 }
 
 TEST_CASE("kept_rows keeps as many rows as hold their order", "[app][library-models]")

@@ -253,9 +253,12 @@ void MediaBrowserModel::set_entries(std::vector<MediaBrowserEntry> entries, cons
         endResetModel();
         return;
     }
-    RowSteps::replace(*this, entries_, std::move(entries), [](const MediaBrowserEntry& e) {
-        return std::tuple<int, std::int64_t, std::string>{static_cast<int>(e.kind), e.id, e.filename};
-    });
+    RowSteps::replace(
+        *this, entries_, std::move(entries),
+        [](const MediaBrowserEntry& e) {
+            return std::tuple<int, std::int64_t, std::string>{static_cast<int>(e.kind), e.id, e.filename};
+        },
+        Reordered::Carried);
 }
 
 QVariantList MediaBrowserModel::entryIds(const QString& kind_filter) const

@@ -1,10 +1,12 @@
 // A row that comes into a library list while it is scrolled takes its place
-// with no empty slot left in the list, above or below where it is scrolled.
+// with no empty slot left in the list, above or below where it is scrolled. A
+// row moved to another place moves there, and the list stays where it is.
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "library_controller.hpp"
 #include "media_controller.hpp"
+#include "media_library.hpp"
 #include "operator_ui.hpp"
 #include "facade_all.hpp"
 #include "test_qt_app.hpp"
@@ -19,10 +21,12 @@
 #include <QAbstractItemModel>
 #include <QByteArray>
 #include <QHash>
+#include <QObject>
 #include <QPointer>
 #include <QQuickItem>
 #include <QString>
 #include <QTest>
+#include <QVariant>
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +38,8 @@
 #include <vector>
 
 using seventhslide::app::SessionFacade;
+using seventhslide::test::point_in;
+using seventhslide::test::row_of;
 using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
@@ -308,6 +314,133 @@ TEST_CASE("A song that comes into the Songs list above the rows showing leaves n
             },
             0);
     }
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("A media row dragged to another place in its scrolled list moves there, and the list "
+          "stays where it is",
+          "[ui][library-tools][drag]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    constexpr auto kind = seventhslide::db::MediaKind::Image;
+    // A folder's files keep the order they are put in: "img000" .. "img119".
+    const auto folder = facade.media_repo()->folders(kind).create("Backgrounds");
+    REQUIRE(folder > 0);
+    for (int n = 0; n < 120; ++n) {
+        const auto name = "img" + three_digits(n) + ".png";
+        facade.media_repo()->upsert_file(kind, name, name);
+        (void)facade.media_repo()->add_folder_item(kind, folder, name);
+    }
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    facade.media()->library_for(kind).setFolder(folder);
+
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    auto* model = facade.media()->browser(kind);
+    // Tall enough that the list shows rows clear of both edges that scroll a drag.
+    ui.window()->resize(ui.window()->width(), 1400);
+    laid_out(ui.window());
+    QQuickItem* list = list_view_of(panel, model);
+    REQUIRE(list != nullptr);
+    // The way up, then the files.
+    REQUIRE(model->rowCount() == 121);
+    scroll_to(list, most_of(list) / 2);
+    check_rows_close_up(list, *model);
+
+    // The first row showing; the target, the first clear of the top edge
+    // that scrolls a drag; the row dragged, the last clear of the bottom one.
+    const qreal top = list->property("contentY").toReal();
+    constexpr qreal clear_of_edge = 40;
+    int in_view = -1;
+    int target = -1;
+    int moving = -1;
+    for (int i = 0; i < model->rowCount(); ++i) {
+        QQuickItem* row = made_row(list, i);
+        if (row == nullptr) {
+            continue;
+        }
+        if (in_view < 0 && row->y() >= top) {
+            in_view = i;
+        }
+        if (target < 0 && row->y() >= top + clear_of_edge) {
+            target = i;
+        }
+        if (row->y() + row->height() <= top + list->height() - clear_of_edge) {
+            moving = i;
+        }
+    }
+    REQUIRE(in_view >= 10);
+    REQUIRE(target >= in_view);
+    INFO("rows " << in_view << ", " << target << ", " << moving << " in a list "
+                 << list->height() << " high");
+    REQUIRE(moving >= target + 2);
+    const QString moved = row_text(*model, moving, "filename");
+    const QString before = row_text(*model, target, "filename");
+    // The rows showing stay where they are.
+    const QPointer<QQuickItem> showing(made_row(list, in_view));
+    const qreal showing_at = showing->y() - top;
+
+    // A row out of sight above the view, moved with the one dragged.
+    int above = -1;
+    SECTION("the row dragged") {}
+    SECTION("the row dragged and one out of sight above") {
+        above = in_view - 3;
+        QObject* browser = nullptr;
+        for (QObject* o : panel->findChildren<QObject*>()) {
+            if (seventhslide::test::is_qml_type(o, "MediaBrowser") && o->property("isImage").toBool()) {
+                browser = o;
+            }
+        }
+        REQUIRE(browser != nullptr);
+        REQUIRE(QMetaObject::invokeMethod(browser, "selectFile",
+                                          Q_ARG(QVariant, row_text(*model, above, "filename")),
+                                          Q_ARG(QVariant, false)));
+        REQUIRE(QMetaObject::invokeMethod(browser, "selectFile", Q_ARG(QVariant, moved),
+                                          Q_ARG(QVariant, true)));
+    }
+    const QString lifted = above >= 0 ? row_text(*model, above, "filename") : QString();
+
+    int resets = 0;
+    int moves = 0;
+    QObject::connect(model, &QAbstractItemModel::modelReset, [&] { ++resets; });
+    QObject::connect(model, &QAbstractItemModel::rowsMoved, [&] { ++moves; });
+    // Let go near the top of the target: what moves goes before it.
+    seventhslide::test::drag(ui.window(), point_in(row_of(list, moving), QPointF(40, 12)),
+                             point_in(row_of(list, target), QPointF(40, 3)));
+    laid_out(ui.window());
+
+    const auto items = facade.media_repo()->list_folder_items(kind, folder);
+    REQUIRE(items.size() == 120);
+    const auto file_at = [&](int row) {
+        return QString::fromStdString(items[static_cast<std::size_t>(row - 1)].filename);
+    };
+    if (above < 0) {
+        CHECK(row_text(*model, target, "filename") == moved);
+        CHECK(row_text(*model, target + 1, "filename") == before);
+        CHECK(file_at(target) == moved);
+        CHECK(moves == 1);
+        CHECK(list->property("contentY").toReal() == top);
+    } else {
+        // The row from above leaves its place, so the target is a row
+        // higher, then the two go before it, in the list's order.
+        CHECK(row_text(*model, target - 1, "filename") == lifted);
+        CHECK(row_text(*model, target, "filename") == moved);
+        CHECK(row_text(*model, target + 1, "filename") == before);
+        CHECK(file_at(target - 1) == lifted);
+        CHECK(file_at(target) == moved);
+        CHECK(moves >= 1);
+    }
+    CHECK(resets == 0);
+    REQUIRE(showing != nullptr);
+    CHECK(showing->y() - list->property("contentY").toReal() == showing_at);
+    check_rows_close_up(list, *model);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

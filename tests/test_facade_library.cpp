@@ -4,12 +4,15 @@
 #include "session_facade_fixture.hpp"
 #include "bible_library_controller.hpp"
 #include "db_test_helpers.hpp"
+#include "library_models.hpp"
 #include "refusals.hpp"
 #include "song_text.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
+#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/service_repository.hpp>
+#include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/music/key.hpp>
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/sync/changed.hpp>
@@ -765,16 +768,44 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     const auto freeform = count_changes(facade.freeformLibrary()->browser());
     const auto web = count_changes(facade.webLibrary()->browser());
 
-    // A setting: only the Freeform tiles, drawn in the outputs' themes
-    // (once).
+    // A setting: only the Freeform tiles, drawn in the outputs' themes, are
+    // built again (once). The CCLI number is not in them: none is redrawn.
     seventhslide::sync::Changed setting;
     setting.add("app_settings", "ccli_licence_number");
+    const auto built = facade.freeformLibrary()->browser_builds();
     facade.reload_after_sync(setting);
+    CHECK(facade.freeformLibrary()->browser_builds() == built + 1);
     CHECK(*songs == 0);
     CHECK(*images == 0);
     CHECK(*videos == 0);
     CHECK(*audio == 0);
+    CHECK(*freeform == 0);
+    CHECK(*web == 0);
+
+    // The theme priority, which the tiles are drawn by: the tile is redrawn,
+    // in one change.
+    auto* tiles = facade.freeformLibrary()->browser();
+    REQUIRE(tiles->rowCount() == 1);
+    const auto tile = [tiles] {
+        return tiles->data(tiles->index(0), seventhslide::app::MediaBrowserModel::ThumbUrlRole)
+            .toString();
+    };
+    const QString drawn = tile();
+    auto priority = facade.open_library().settings().theme_priority;
+    REQUIRE(priority.size() > 1);
+    std::reverse(priority.begin(), priority.end());
+    auto* config = facade.open_library().config();
+    REQUIRE(config != nullptr);
+    config->set_setting(seventhslide::model::k_setting_theme_priority, priority);
+    seventhslide::sync::Changed order;
+    order.add("app_settings", seventhslide::model::k_setting_theme_priority);
+    facade.reload_after_sync(order);
+    CHECK(tile() != drawn);
     CHECK(*freeform == 1);
+    CHECK(*songs == 0);
+    CHECK(*images == 0);
+    CHECK(*videos == 0);
+    CHECK(*audio == 0);
     CHECK(*web == 0);
 
     // A setting and a Freeform item together: the tiles are still built once.

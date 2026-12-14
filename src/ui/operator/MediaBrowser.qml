@@ -241,8 +241,6 @@ LibraryTab {
     /// Cursor position in root coords (stable while content scrolls under a held drag).
     property real dragPointerRootX: 0
     property real dragPointerRootY: 0
-    /// Preserve viewport after model reset on drop/reorder.
-    property real restoreContentY: -1
 
     FontMetrics {
         id: captionMetrics
@@ -1008,30 +1006,6 @@ LibraryTab {
         return root.iconsMode ? iconGrid : listView
     }
 
-    function captureBrowserScroll() {
-        const view = root.browserScrollView()
-        if (!view)
-            return
-        root.restoreContentY = view.contentY
-    }
-
-    function applyRestoredBrowserScroll() {
-        if (root.restoreContentY < 0)
-            return
-        const view = root.browserScrollView()
-        if (!view)
-            return
-        const y = root.restoreContentY
-        const maxY = Math.max(0, view.contentHeight - view.height)
-        view.contentY = Math.max(0, Math.min(maxY, y))
-    }
-
-    function releaseBrowserScrollCapture() {
-        // Keep restoreContentY armed briefly so contentHeight settling
-        // after beginResetModel can re-clamp without jumping to top.
-        restoreScrollClear.restart()
-    }
-
     function updateDragScrollFromRoot() {
         const view = root.browserScrollView()
         if (!view || !root.dragging) {
@@ -1226,10 +1200,7 @@ LibraryTab {
             if (!next || next.length !== ordered.length)
                 return false
             root.dropApplied = true
-            root.captureBrowserScroll()
             root.library.reorderFolders(root.currentFolderId, next)
-            root.applyRestoredBrowserScroll()
-            root.releaseBrowserScrollCapture()
             root.clearSelection()
             return true
         }
@@ -1240,10 +1211,7 @@ LibraryTab {
             if (!next || next.length !== ordered.length)
                 return false
             root.dropApplied = true
-            root.captureBrowserScroll()
             root.library.reorderItems(root.currentFolderId, next)
-            root.applyRestoredBrowserScroll()
-            root.releaseBrowserScrollCapture()
             root.clearSelection()
             return true
         }
@@ -1290,24 +1258,19 @@ LibraryTab {
         }
 
         root.dropApplied = true
-        root.captureBrowserScroll()
         // Each library keys its rows its own way: media files by name.
         const items = root.isItemLibrary ? fileIds : files
         if (items.length)
             root.reportActionError(qsTr("Could not move"), root.library.moveItems(items, dest))
         for (let i = 0; i < folders.length; ++i)
             root.library.moveFolder(folders[i], dest)
-        root.applyRestoredBrowserScroll()
-        root.releaseBrowserScrollCapture()
         root.clearSelection()
     }
 
     /// ``live``: Shift was held at the drop (a stack's tab takes it live).
     function finishDrag(mapItem, mx, my, live) {
-        root.captureBrowserScroll()
         if (!root.dragging) {
             root.clearDrag()
-            root.releaseBrowserScrollCapture()
             return
         }
         // Library -> service (or a stack's tab) takes priority when the drop
@@ -1322,20 +1285,19 @@ LibraryTab {
                 root.dragGhostLabel = ""
                 root.dropApplied = true
                 root.dragScrollDir = 0
-                root.applyRestoredBrowserScroll()
-                root.releaseBrowserScrollCapture()
                 return
             }
         }
         // Where it is let go, read while the row held is still made (it may
-        // be ``mapItem``); then the row is let go before the rows change.
+        // be ``mapItem``); then the row and the drag are let go before the
+        // rows change, so the view, moving again, keeps its rows close up
+        // (ListInsertGuard).
         const hit = root.hitTestDropTarget(mapItem, mx, my)
         root.holdRow(-1)
+        root.libDragging = false
         if (root.dropInsertKey && root.dropInsertKey.length) {
             if (root.applyReorderDrop(root.dropInsertKey)) {
                 root.clearDrag()
-                root.applyRestoredBrowserScroll()
-                root.releaseBrowserScrollCapture()
                 const v = root.browserScrollView()
                 if (v)
                     v.cancelFlick()
@@ -1349,8 +1311,6 @@ LibraryTab {
         else if (root.dropHighlightId !== null && root.dropHighlightId !== undefined)
             root.applyDropOn("folder", root.dropHighlightId)
         root.clearDrag()
-        root.applyRestoredBrowserScroll()
-        root.releaseBrowserScrollCapture()
         const view = root.browserScrollView()
         if (view)
             view.cancelFlick()
@@ -1376,26 +1336,6 @@ LibraryTab {
         repeat: true
         running: root.dragging && root.dragScrollDir !== 0
         onTriggered: root.applyDragScrollStep()
-    }
-
-    Timer {
-        id: restoreScrollClear
-        interval: 80
-        onTriggered: root.restoreContentY = -1
-    }
-
-    Connections {
-        target: listView
-        enabled: !root.iconsMode && root.restoreContentY >= 0
-        function onContentHeightChanged() { root.applyRestoredBrowserScroll() }
-        function onHeightChanged() { root.applyRestoredBrowserScroll() }
-    }
-
-    Connections {
-        target: iconGrid
-        enabled: root.iconsMode && root.restoreContentY >= 0
-        function onContentHeightChanged() { root.applyRestoredBrowserScroll() }
-        function onHeightChanged() { root.applyRestoredBrowserScroll() }
     }
 
     /// Put the ghost's middle under the pointer, at (x, y) in the browser.
