@@ -1121,7 +1121,10 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
     };
     if (stored_size) {
         // On the finishing thread, since it reads files. A clear means another
-        // library or a changed theme: what was painted is not stored.
+        // library or a changed theme: what was painted is not stored. A thumb is
+        // shown as read back from the disk whenever it is there, so it looks
+        // the same painted now as read back later, or by another view asking
+        // at the same moment; painted, only when it could not be kept.
         job.store = [draft = draft_shared, context, width = cw, height = ch, name = oc->name, root,
                      want, paint_size, checkerboard, cache = preview_cache_,
                      generation](const std::function<QImage()>& paint) {
@@ -1140,10 +1143,16 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
                 return kept;
             }
             QImage painted = paint();
-            if (!painted.isNull() && cache->generation() == generation) {
+            if (painted.isNull()) {
+                return painted;
+            }
+            if (cache->generation() == generation) {
                 (void)write_thumb_jpeg(painted, std::max(painted.width(), painted.height()), thumb_path);
             }
-            return painted;
+            // The name is the design's, so a file there, this one's or another
+            // request's, shows it.
+            QImage kept = load_theme_thumb(thumb_path, want);
+            return kept.isNull() ? painted : kept;
         };
     }
     return job;
