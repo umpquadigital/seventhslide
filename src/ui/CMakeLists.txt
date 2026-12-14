@@ -150,6 +150,7 @@ qt_add_qml_module(seventhslide_ui
         editors/shared/CanvasEditorKeys.qml
         editors/slide/SlideEditorWindow.qml
         editors/slide/SlideEditState.qml
+        editors/slide/SlideMediaImports.qml
         editors/slide/SlideStage.qml
         editors/slide/TransparencyGrid.qml
         editors/slide/SlideSorter.qml

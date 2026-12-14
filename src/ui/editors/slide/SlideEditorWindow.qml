@@ -593,7 +593,7 @@ Item {
             }
         }
         fileMode: FileDialog.OpenFile
-        nameFilters: root.mediaFilters(dialog.mediaUseIsVideo(mediaFileDialog.forWhat))
+        nameFilters: root.mediaFilters(dialog.imports.isVideo(mediaFileDialog.forWhat))
         onAccepted: {
             dialog.importMediaFile(selectedFile.toString(), mediaFileDialog.forWhat)
             root.forceActiveFocus()

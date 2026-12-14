@@ -662,11 +662,16 @@ QtObject {
     property int cueInlineRenameIndex: -1
     property bool cueInlineRenameFocused: false
     property string cueInlineRenameDraft: ""
-    /// The imports under way, by request id: what each file is for.
-    property var pendingImports: ({})
-    /// Imported files waiting for a text edit or a drag on the stage to end
-    /// before they change the selection.
-    property var heldMedia: []
+    /// The files being brought in, and those waiting for typing or a drag
+    /// on the stage to end before they change the selection.
+    readonly property SlideMediaImports imports: SlideMediaImports {
+        session: state.session
+        edit: state.edit
+        active: state.active
+        held: state.textEditing || state.stageDragging
+        onArrived: function (entry, filename) { state.useImportedMedia(entry, filename) }
+        onFailed: function (message) { state.showStatus(message) }
+    }
 
     function toggleLineControl() {
         if (!state.edit || !state.isFreeform)
@@ -702,25 +707,6 @@ QtObject {
     function importSlideBackground(url, video) {
         state.importMediaFile(url, video ? "background_video" : "background_image")
     }
-    /// Whether a file for ``use`` (as mediaFileAsked's) is a video.
-    function mediaUseIsVideo(use) {
-        return use === "video" || use === "video_file" || use === "background_video"
-    }
-    /// The property of the selection a file for ``use`` sets; "" when it
-    /// makes something new instead.
-    function mediaUseProperty(use) {
-        switch (use) {
-        case "element":
-        case "video_file":
-            return "filename"
-        case "fill":
-            return "fill_picture_file"
-        case "poster":
-            return "video_poster"
-        default:
-            return ""
-        }
-    }
     /// A file from disk, into a Freeform item's own files first (never the
     /// library's; a theme's go into the library), then used as ``use`` says:
     /// background_image | background_video (the slide's background), or as
@@ -729,12 +715,13 @@ QtObject {
     function importMediaFile(url, use) {
         if (!state.session || !state.edit || !url)
             return
-        const objectId = state.mediaUseProperty(use).length ? String(state.sel.id || "") : ""
-        if (state.mediaUseProperty(use).length && !objectId.length) {
+        const forSelection = state.imports.propertyFor(use).length > 0
+        const objectId = forSelection ? String(state.sel.id || "") : ""
+        if (forSelection && !objectId.length) {
             state.showStatus(qsTr("Select the object the file is for."))
             return
         }
-        const video = state.mediaUseIsVideo(use)
+        const video = state.imports.isVideo(use)
         // A theme's pictures are the library's; a Freeform item's are its own.
         const id = state.isFreeform
             ? state.edit.importMedia(video, String(url))
@@ -744,47 +731,11 @@ QtObject {
             state.showStatus(qsTr("The file could not be brought in."))
             return
         }
-        state.pendingImports[String(id)] = {
-            use: String(use),
-            video: video,
-            slideId: state.edit.slides.currentId,
-            objectId: objectId
-        }
+        state.imports.start(id, use, objectId)
     }
-    function finishMediaImport(requestId, result) {
-        const key = String(requestId)
-        const pending = state.pendingImports[key]
-        if (!pending)
-            return
-        delete state.pendingImports[key]
-        const names = (result && result.filenames) ? result.filenames : []
-        if (names && names.length) {
-            // The file is in either way; it is used only if the operator is
-            // still on the slide it was chosen for. A Freeform item's own
-            // file nothing names goes when the editor closes.
-            if (state.active && state.edit.slides.currentId === pending.slideId)
-                state.useImportedMedia(pending, String(names[0]))
-            return
-        }
-        const errs = (result && result.errors) ? result.errors : []
-        state.showStatus(errs && errs.length ? String(errs[0])
-                         : pending.video ? qsTr("Could not import that video.")
-                         : qsTr("Could not import that image."))
-    }
-    /// Typing or a drag on the stage is under way: what changes the
-    /// selection waits for it to end.
-    readonly property bool mediaHeld: state.textEditing || state.stageDragging
-    onMediaHeldChanged: state.useHeldMedia()
-    function useHeldMedia() {
-        if (state.mediaHeld || !state.heldMedia.length)
-            return
-        const held = state.heldMedia
-        state.heldMedia = []
-        for (let i = 0; i < held.length; ++i) {
-            if (state.active && state.edit.slides.currentId === held[i].pending.slideId)
-                state.useImportedMedia(held[i].pending, held[i].filename)
-        }
-    }
+    /// The file ``filename`` that ``pending`` ({use, objectId}) was for is
+    /// in: it is used, or, while typing or a drag on the stage is under way
+    /// and it would change the selection, kept until that ends.
     function useImportedMedia(pending, filename) {
         switch (pending.use) {
         case "background_image":
@@ -794,10 +745,8 @@ QtObject {
             state.report(state.edit.slides.setBackground("video", filename))
             return
         }
-        if (state.mediaHeld) {
-            state.heldMedia = state.heldMedia.concat([{ pending: pending, filename: filename }])
+        if (state.imports.hold(pending, filename))
             return
-        }
         if (pending.use === "video") {
             state.insertVideo(filename)
             return
@@ -806,7 +755,7 @@ QtObject {
             state.insertImage(filename)
             return
         }
-        const prop = state.mediaUseProperty(pending.use)
+        const prop = state.imports.propertyFor(pending.use)
         // The object it was chosen for, if it is still there; what is
         // selected now is selected again after.
         if (!prop.length || !pending.objectId.length || !state.objectById(pending.objectId))
@@ -970,8 +919,7 @@ QtObject {
     /// reaches whatever is open by then.
     function end() {
         // Dropped first: the edit ending would otherwise use what it held.
-        state.pendingImports = {}
-        state.heldMedia = []
+        state.imports.clear()
         state.endTextEdit(false)
         state.cancelCueInlineRename()
     }
@@ -982,8 +930,7 @@ QtObject {
     }
     function cancel() {
         // Dropped first: the edit ending would otherwise use what it held.
-        state.pendingImports = {}
-        state.heldMedia = []
+        state.imports.clear()
         state.endTextEdit(false)
         state.cancelCueInlineRename()
         if (state.edit)
@@ -999,8 +946,7 @@ QtObject {
             return false
         if (!state.report(state.edit.save()))
             return false
-        state.pendingImports = {}
-        state.heldMedia = []
+        state.imports.clear()
         state.finished()
         return true
     }
@@ -1015,12 +961,6 @@ QtObject {
                 state.nameDraft = state.edit.name
             if (state.isTheme && !state.textEditing && !state.stageDragging)
                 state.refreshDraft()
-        }
-    }
-    readonly property Connections mediaWatch: Connections {
-        target: state.session ? state.session.media : null
-        function onImportFinished(requestId, result) {
-            state.finishMediaImport(requestId, result)
         }
     }
     readonly property Timer statusTimer: Timer {
