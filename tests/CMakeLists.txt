@@ -374,6 +374,7 @@ seventhslide_add_tests(app APP
         test_song_list_model.cpp
         test_song_keys.cpp
         test_song_text.cpp
+        test_song_play_order.cpp
         test_linked_chords.cpp
         test_bible_reference.cpp
         test_date_text.cpp

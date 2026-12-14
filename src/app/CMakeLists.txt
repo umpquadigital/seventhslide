@@ -149,6 +149,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     store_problems.cpp
     preview_resources.cpp
     song_text.cpp
+    song_play_order.cpp
     song_keys.cpp
     author_list_model.cpp
     picked_rows_model.cpp
