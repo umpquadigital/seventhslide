@@ -80,9 +80,9 @@ ALLOWED = {
                                                "flight"),
     "test_color_picker.cpp": (60, 0, "the picker's clicks, through the click helper"),
     "test_destination_format.cpp": (360, 0, "keepalive ticks that must send nothing new"),
-    "test_discovery.cpp": (45650, 0, "Reach's retries, back-off and forgetting, on intervals the "
-                                     "tests shorten, and what must not be heard, and the settles of "
-                                     "its computers' links (settle, settle_all: 250 ms each)"),
+    "test_discovery.cpp": (33250, 0, "Reach's forgetting, on intervals the tests shorten, what must "
+                                     "not be heard, tried or introduced, and the settles of its "
+                                     "computers' links (settle, settle_all: 250 ms each)"),
     "test_facade_library.cpp": (50, 0, "the shipped Bibles' copy let settle before a count"),
     "test_facade_media.cpp": (500, 0, "the thumbnail warmer's look for a file not there, which "
                                       "changes nothing"),

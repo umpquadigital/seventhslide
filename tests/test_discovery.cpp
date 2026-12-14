@@ -11,7 +11,10 @@
 #include "link_test_helpers.hpp"
 #include "test_wait.hpp"
 
+#include <QElapsedTimer>
+#include <QObject>
 #include <QSslSocket>
+#include <QString>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
@@ -114,6 +117,30 @@ void drop_all(std::initializer_list<Computer*> computers)
     }
     REQUIRE(settle(computers));
 }
+
+/// When each of ``c``'s connections closed, in ms from this one's making,
+/// for a reason that holds ``reason`` (for any, when it is empty).
+class Closings {
+public:
+    explicit Closings(Computer& c, QString reason = {})
+    {
+        since_.start();
+        QObject::connect(&c.link, &seventhslide::link::Link::peer_closed, &context_,
+                         [this, reason = std::move(reason)](seventhslide::link::Peer*, const QString& why) {
+                             if (reason.isEmpty() || why.contains(reason)) {
+                                 at_.push_back(static_cast<double>(since_.nsecsElapsed()) / 1e6);
+                             }
+                         });
+    }
+    [[nodiscard]] std::size_t count() const { return at_.size(); }
+    /// The ms from the first to the ``n``th (from 1).
+    [[nodiscard]] double first_to(std::size_t n) const { return at_.at(n - 1) - at_.front(); }
+
+private:
+    QElapsedTimer since_;
+    std::vector<double> at_;
+    QObject context_;
+};
 
 }  // namespace
 
@@ -416,17 +443,14 @@ TEST_CASE("An address that answers with another key is tried again only after a 
     REQUIRE(laptop.list().find("pretend") != nullptr);
     drop_all({&church, &laptop, &pretend});
     church.link.remove_library(church.uid);  // the church itself is not wanted here
-    laptop.closed.clear();
 
+    Closings wrong(laptop, QStringLiteral("not the one expected"));
     Reach reach(laptop.link, {}, quick_reach());
     reach.start();
-    run_events_for(2500);
-    const auto wrong = std::ranges::count_if(laptop.closed, [](const QString& w) {
-        return w.contains(QStringLiteral("not the one expected"));
-    });
-    // 0.3 s, then 0.6, 1.2: four tries at most in 2.5 s, not one each check.
-    CHECK(wrong >= 2);
-    CHECK(wrong <= 4);
+    REQUIRE(wait_until([&] { return wrong.count() >= 3; }));
+    // Tried again 0.3 s after, then 0.6 (quick_reach), not at each check, 0.2 s
+    // apart. A busy computer only makes it longer.
+    CHECK(wrong.first_to(3) >= 900);
     // Never connected to it. A try still on its way when the time is up (a
     // handshake can take a while on a busy computer) is not a connection.
     const auto* to_pretend = laptop.link.peer_with(pretend.key());
@@ -871,15 +895,18 @@ TEST_CASE("Connected some other way, a computer heard on the network moves there
             REQUIRE(gone.listen(near_by));
             dead = gone.serverPort();
         }
+        // Tried at once, whichever key is the higher.
+        options.lan_grace_ms = 0;
+        Closings failed(laptop);
         Reach reach(laptop.link, laptop.root.path / "addresses.json", options);
         reach.start();
         reach.heard(church.key().fingerprint(), near_by, dead);
-        run_events_for(2500);
+        REQUIRE(wait_until([&] { return failed.count() >= 3; }));
         CHECK(laptop.link.peers().front() == through_the_router);
         CHECK(through_the_router->ready());
         CHECK(ready_peers(laptop) == 1);
-        // First wait 1.5 s for the higher key, or 0.3 s, 0.6, 1.2: never each check.
-        CHECK(laptop.closed.size() <= 4);
+        // Tried again 0.3 s after, then 0.6: never at each check.
+        CHECK(failed.first_to(3) >= 900);
         CHECK(church.closed.empty());
     }
     SECTION("a transfer under way goes on over the new one")
@@ -945,13 +972,16 @@ TEST_CASE("Addresses further off wait for the network at the start, and give way
         // second).
         options.startup_wait_ms = 2000;
         Reach reach(laptop.link, {}, options);
+        QElapsedTimer started;
+        started.start();
         reach.start();
         // On this network: reached at once. Further off: not yet.
         REQUIRE(wait_until([&] { return ready_peers(laptop) == 1; }, 1800));
         CHECK(laptop.link.peer_with(church.key()) != nullptr);
         CHECK(laptop.link.peer_with(far.key()) == nullptr);
-        run_events_for(2400);
-        CHECK_FALSE(laptop.closed.size() + laptop.link.peers().size() == 1);  // tried by now
+        // Tried once the wait is over (where nothing answers: the attempt stays).
+        CHECK(wait_until([&] { return laptop.link.peer_with(far.key()) != nullptr; }));
+        CHECK(started.elapsed() >= 2000);
     }
     SECTION("an attempt further off, once it is heard here")
     {
@@ -1318,12 +1348,10 @@ TEST_CASE("A connection refused at once leaves nothing of itself to the next che
         SKIP("This system does not refuse the broadcast address at once");
     }
 
-    int refusals = 0;
-    QObject::connect(&laptop.link, &seventhslide::link::Link::peer_closed,
-                     [&refusals](seventhslide::link::Peer*, const QString&) { ++refusals; });
     Reach reach(laptop.link, laptop.root.path / "addresses.json", quick_reach());
     reach.start();
     reach.set_typed_addresses(church.key().fingerprint(), {"255.255.255.255:9"});
+    Closings refusals(laptop);
     // Tried again as any address that does not answer is: after 300 ms, then
     // twice as long each time (quick_reach), each refused peer deleted before
     // the next check. Noted as an attempt after it had closed, one was never
@@ -1331,9 +1359,8 @@ TEST_CASE("A connection refused at once leaves nothing of itself to the next che
     // ms apart, and the attempt kept after the peer was deleted, for a later
     // check to use (it crashed the app on a Mac).
     // It deletes what was let go of (deleteLater) as it goes.
-    run_events_for(2500);
-    CHECK(refusals >= 2);
-    CHECK(refusals <= 6);
+    REQUIRE(wait_until([&] { return refusals.count() >= 3; }));
+    CHECK(refusals.first_to(3) >= 900);
     CHECK(std::ranges::none_of(laptop.link.peers(),
                                [](const seventhslide::link::Peer* p) { return p->is_closed(); }));
 }
@@ -1350,20 +1377,16 @@ TEST_CASE("An introduction to a wrong address gets nothing, and is not tried in 
     // The stage says it takes connections where another computer does, and does
     // not reach out itself.
     stage.link.shared().listening_port = pretend.port();
-    home.closed.clear();
+    Closings wrong(home, QStringLiteral("not the one expected"));
 
     Reach home_reach(home.link, {}, reach_far());
     connect_to_church(home, church);
     connect_to_church(stage, church);
     home_reach.start();
     REQUIRE(wait_until([&] { return !home_reach.introduced_at(stage.key().fingerprint()).empty(); }));
-    run_events_for(2500);
-    const auto wrong = std::ranges::count_if(home.closed, [](const QString& w) {
-        return w.contains(QStringLiteral("not the one expected"));
-    });
-    // 0.3 s, then 0.6, 1.2: four tries at most in 2.5 s, not one each check.
-    CHECK(wrong >= 1);
-    CHECK(wrong <= 4);
+    REQUIRE(wait_until([&] { return wrong.count() >= 3; }));
+    // Tried again 0.3 s after, then 0.6, not at each check.
+    CHECK(wrong.first_to(3) >= 900);
     // A try still on its way has no key yet, and is none with the stage.
     CHECK(std::ranges::none_of(home.link.peers(), [&](const auto* p) { return p->key() == stage.key(); }));
 }
