@@ -29,13 +29,9 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-/// How long after losing a receiver, or failing to reach one, it tries again.
-constexpr auto k_retry_after = std::chrono::seconds(2);
 /// How often a stream waiting for the encoders to be tried sees whether it
 /// has been stopped.
 constexpr auto k_probe_check = std::chrono::milliseconds(20);
-/// How long a caller waits for the receiver to answer.
-constexpr int k_connect_timeout_ms = 3000;
 /// Seven MPEG-TS packets: what fits one SRT packet on an Ethernet link.
 constexpr const char* k_srt_packet_size = "1316";
 /// A sender this far behind (a stall, a suspended laptop) carries on from
@@ -85,6 +81,7 @@ std::string_view state_name(StreamState state)
 }
 
 struct SrtStreamer::Impl {
+    Options timing;
     StreamSettings settings;
     int width = 0;
     int height = 0;
@@ -186,7 +183,7 @@ void SrtStreamer::Impl::run()
             s.state = StreamState::Retrying;
             s.error = why;
         });
-        if (sleep_until(Clock::now() + k_retry_after)) {
+        if (sleep_until(Clock::now() + std::chrono::milliseconds(timing.retry_after_ms))) {
             break;
         }
     }
@@ -328,7 +325,7 @@ AVIOContext* SrtStreamer::Impl::open_connection(std::string& why)
     av_dict_set_int(&options, "latency", std::int64_t{latency_ms(settings.preset)} * 1000, 0);
     av_dict_set(&options, "pkt_size", k_srt_packet_size, 0);
     if (!listener_mode) {
-        av_dict_set_int(&options, "connect_timeout", k_connect_timeout_ms, 0);
+        av_dict_set_int(&options, "connect_timeout", timing.connect_timeout_ms, 0);
     }
     if (!settings.passphrase.empty()) {
         av_dict_set(&options, "passphrase", settings.passphrase.c_str(), 0);
@@ -486,8 +483,14 @@ void SrtStreamer::Impl::take_sound(Clock::time_point start, SoundTaken& taken,
 }
 
 SrtStreamer::SrtStreamer()
+    : SrtStreamer(Options{})
+{
+}
+
+SrtStreamer::SrtStreamer(Options options)
     : impl_(std::make_unique<Impl>())
 {
+    impl_->timing = options;
 }
 
 SrtStreamer::~SrtStreamer()

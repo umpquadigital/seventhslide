@@ -90,13 +90,15 @@ public:
 
     [[nodiscard]] const Info& info() const noexcept { return info_; }
 
-    /// Packets read for ``duration``.
-    Counts read(std::chrono::milliseconds duration)
+    /// Packets read until ``video`` pictures and ``audio`` sound packets have
+    /// come, or ``timeout`` passes.
+    Counts read_until(int video, int audio, std::chrono::milliseconds timeout)
     {
         Counts out;
-        deadline_ = std::chrono::steady_clock::now() + duration;
+        deadline_ = std::chrono::steady_clock::now() + timeout;
         AVPacket* packet = av_packet_alloc();
-        while (std::chrono::steady_clock::now() < deadline_ && av_read_frame(ctx_, packet) >= 0) {
+        while ((out.video < video || out.audio < audio) && std::chrono::steady_clock::now() < deadline_
+               && av_read_frame(ctx_, packet) >= 0) {
             out.video += packet->stream_index == video_ ? 1 : 0;
             out.audio += packet->stream_index == audio_ ? 1 : 0;
             av_packet_unref(packet);

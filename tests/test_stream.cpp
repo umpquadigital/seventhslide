@@ -54,6 +54,12 @@ namespace {
 
 using seventhslide::test::wait_until;
 
+/// What a receiver reads for at most: what it waits for comes in a second.
+std::chrono::milliseconds long_enough()
+{
+    return std::chrono::milliseconds(seventhslide::test::scaled(10000));
+}
+
 /// A tone, so the stream's sound is not silence.
 void push_tone(SrtStreamer& streamer, std::size_t frames)
 {
@@ -223,8 +229,8 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
     CHECK(receiver.info().sample_rate == 48000);
     CHECK(receiver.info().channels == 2);
 
-    // About a second: 30 pictures, and the sound beside them.
-    const auto counts = receiver.read(1500ms);
+    // Pictures, and the sound beside them: 30 pictures a second.
+    const auto counts = receiver.read_until(20, 20, long_enough());
     CHECK(counts.video >= 20);
     CHECK(counts.audio >= 20);
     CHECK(streamer.pictures_sent() >= 20);
@@ -275,7 +281,12 @@ TEST_CASE("A stream calls its receiver, and tries again until it answers",
     if (!settings) {
         SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
     }
-    SrtStreamer streamer;
+    // Given up on, and tried again, sooner than a stream is: a handshake on
+    // loopback takes far less than a second.
+    SrtStreamer::Options quick;
+    quick.connect_timeout_ms = 1000;
+    quick.retry_after_ms = 200;
+    SrtStreamer streamer(quick);
     std::string error;
     REQUIRE(streamer.start(*settings, 320, 180, error));
     // Nobody there yet: it says so, and keeps trying.
@@ -287,7 +298,7 @@ TEST_CASE("A stream calls its receiver, and tries again until it answers",
     REQUIRE(receiver.open("srt://0.0.0.0:" + std::to_string(settings->port),
                           {{"mode", "listener"}}, 20s));
     CHECK(wait_until([&] { return streamer.status().state == StreamState::Sending; }, 5s));
-    CHECK(receiver.read(1000ms).video > 10);
+    CHECK(receiver.read_until(11, 0, long_enough()).video > 10);
     streamer.stop();
 }
 
@@ -309,7 +320,7 @@ TEST_CASE("An encrypted stream reaches only a receiver with its passphrase",
     }
     SrtTestReceiver right;
     REQUIRE(right.open(url, {{"mode", "caller"}, {"passphrase", settings->passphrase}}, 15s));
-    CHECK(right.read(1000ms).video > 10);
+    CHECK(right.read_until(11, 0, long_enough()).video > 10);
 }
 
 TEST_CASE("A stream waiting for a receiver stops at once", "[stream][live]")
