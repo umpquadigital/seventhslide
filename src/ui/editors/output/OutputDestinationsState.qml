@@ -30,6 +30,9 @@ QtObject {
 
     /// A result to show: an error, or "" to clear the last one.
     signal reported(string error)
+    /// Removing destination ``id`` asks first: the table shows ``message``
+    /// and, accepted, calls ``removeDestination``.
+    signal removeAsked(string id, string message)
 
     property var destinations: []
     /// The destination whose settings show, or "" when there is none.
@@ -258,6 +261,13 @@ QtObject {
             return false
         state.reloadList()
         return true
+    }
+
+    function askRemoveDestination(id) {
+        const dest = state.destinations.find(function (d) { return d.id === id })
+        if (dest)
+            state.removeAsked(id, qsTr("Remove the destination “%1” and its settings?")
+                                  .arg(state.destTitle(dest)))
     }
 
     function removeDestination(id) {

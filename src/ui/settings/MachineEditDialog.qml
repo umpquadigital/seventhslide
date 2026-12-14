@@ -63,6 +63,20 @@ ModalWindow {
         canvasH: 1080
         shown: card.open && card.page === "destinations"
         onReported: function (error) { shell.errorText = error }
+        onRemoveAsked: function (id, message) {
+            destinationRemoveConfirm.destId = id
+            destinationRemoveConfirm.ask(message)
+        }
+    }
+    AppDialog {
+        id: destinationRemoveConfirm
+        objectName: "destinationRemoveConfirm"
+        /// The destination it asks about.
+        property string destId: ""
+        title: qsTr("Remove destination")
+        acceptLabel: qsTr("Remove")
+        danger: true
+        onAccepted: table.removeDestination(destinationRemoveConfirm.destId)
     }
 
     MachineUpdatesState {
