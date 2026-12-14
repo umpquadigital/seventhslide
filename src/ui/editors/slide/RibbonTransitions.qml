@@ -139,7 +139,7 @@ Row {
                 options: tab.gallery
                 value: String(tab.dialog.contextTransition.type)
                 onPicked: function (v) {
-                    tab.dialog.edit.theme.setContextTransition(
+                    tab.dialog.setContextTransition(
                         v, Number(tab.dialog.contextTransition.ms),
                         String(tab.dialog.contextTransition.direction))
                 }
@@ -156,7 +156,7 @@ Row {
                 enabled: tab.dialog.contextTransition.type !== "cut"
                 value: Number(tab.dialog.contextTransition.ms)
                 onCommit: function (n) {
-                    tab.dialog.edit.theme.setContextTransition(
+                    tab.dialog.setContextTransition(
                         String(tab.dialog.contextTransition.type), n,
                         String(tab.dialog.contextTransition.direction))
                 }
@@ -171,7 +171,7 @@ Row {
                 options: tab.directions
                 value: String(tab.dialog.contextTransition.direction)
                 onPicked: function (v) {
-                    tab.dialog.edit.theme.setContextTransition(
+                    tab.dialog.setContextTransition(
                         String(tab.dialog.contextTransition.type),
                         Number(tab.dialog.contextTransition.ms), v)
                 }

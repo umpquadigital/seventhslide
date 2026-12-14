@@ -212,3 +212,32 @@ TEST_CASE("AuthorListModel's pick: the row picked again, rows below and above it
     model.letGo();
     CHECK(picks.count() == before);
 }
+
+TEST_CASE("AuthorListModel's revision goes up with every change to its rows", "[app][authors]")
+{
+    AuthorListModel model;
+    QSignalSpy revised(&model, &AuthorListModel::revisionChanged);
+    int last = model.revision();
+    const auto went_up = [&] {
+        const bool up = model.revision() > last;
+        last = model.revision();
+        return up;
+    };
+
+    model.load({author(QStringLiteral("A")), author(QStringLiteral("B"))});
+    CHECK(went_up());
+    model.setName(0, QStringLiteral("Ada"));
+    CHECK(went_up());
+    model.toggleCredit(1, QStringLiteral("music"));
+    CHECK(went_up());
+    model.move(0, 1);
+    CHECK(went_up());
+    model.append(QString());
+    CHECK(went_up());
+    model.remove(2);
+    CHECK(went_up());
+    // Picking a row changes none.
+    model.setPicked(0);
+    CHECK_FALSE(went_up());
+    CHECK(revised.count() == 6);
+}

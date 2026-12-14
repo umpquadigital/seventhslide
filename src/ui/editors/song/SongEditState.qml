@@ -92,7 +92,15 @@ QtObject {
     /// that show closes.
     property ShowConsole itemShow: null
     property var songId: -1
-    property string errorText: ""
+    /// Why the last edit or Save was refused, shown in the footer until an
+    /// edit changes what Save would write.
+    readonly property EditorError error: EditorError {
+        id: editorError
+        form: state.form
+    }
+    readonly property alias errorText: editorError.text
+    /// What Save would write while the editor is open (``savedForm``).
+    readonly property string form: state.open ? state.savedForm() : ""
     /// What Save would have written when the song was opened (``savedForm``).
     property string loadedForm: ""
     property string tab: "lyrics" // lyrics | authors | topics
@@ -247,7 +255,7 @@ QtObject {
         state.keyText = data.key ? String(data.key) : ""
         state.loadPlay(data)
         state.libraryPlay = data.libraryPlay || ({})
-        state.errorText = ""
+        state.error.clear()
         state.tab = "lyrics"
         state.loadedForm = state.savedForm()
         state.open = true
@@ -268,7 +276,7 @@ QtObject {
         state.loadFields(data.title || "", data.lyrics || "", data.verseOrder || "")
         state.loadDetails(data)
         state.loadThemeMap(data)
-        state.errorText = ""
+        state.error.clear()
         state.tab = "lyrics"
         state.loadedForm = state.savedForm()
         state.open = true
@@ -286,7 +294,7 @@ QtObject {
         state.loadFields("", "", "")
         state.clearDetails()
         state.loadThemeMap(null)
-        state.errorText = ""
+        state.error.clear()
         state.tab = "lyrics"
         state.loadedForm = state.savedForm()
         state.open = true
@@ -482,6 +490,10 @@ QtObject {
 
     /// Details as Save keeps them, the theme map aside.
     function detailFields() {
+        // The rows' revisions are read so that a binding over the form
+        // follows the authors and songbooks.
+        if (state.authorModel.revision < 0 || state.songbookModel.revision < 0)
+            return ({})
         return {
             authors: state.authorModel.authors(),
             songbooks: state.songbookModel.songbooks(),
@@ -649,7 +661,7 @@ QtObject {
         state.cancelVerseOrderDrag()
         state.cancelChipOrderDrag()
         state.open = false
-        state.errorText = ""
+        state.error.clear()
         state.selectedVerse = -1
     }
 
@@ -688,7 +700,7 @@ QtObject {
         state.commitDraft()
         const r = SongText.renumberVerse(state.verses, state.orderChips, index, typeName, number)
         if (r.error) {
-            state.errorText = r.error
+            state.error.report(r.error)
             return
         }
         if (!r.changed)
@@ -997,7 +1009,7 @@ QtObject {
         state.commitDraft()
         const n = SongText.nextFreeVerseNumber(state.verses, "Verse", 1, -1)
         if (n < 0) {
-            state.errorText = SongText.verseNumbersTaken("Verse")
+            state.error.report(SongText.verseNumbersTaken("Verse"))
             return
         }
         const label = SongText.makeVerseLabel("Verse", n)
@@ -1022,7 +1034,7 @@ QtObject {
         const type = SongText.verseTypeName(state.verses[from].label)
         const n = SongText.nextFreeVerseNumber(state.verses, type, 1, -1)
         if (n < 0) {
-            state.errorText = SongText.verseNumbersTaken(type)
+            state.error.report(SongText.verseNumbersTaken(type))
             return
         }
         const copy = { label: SongText.makeVerseLabel(type, n), content: state.verses[from].content }
@@ -1130,28 +1142,28 @@ QtObject {
                 const err = state.session.library.updateSong(
                             state.songId, state.titleText, state.rawLyrics, state.rawOrder, meta)
                 if (err.length) {
-                    state.errorText = err
+                    state.error.report(err)
                     return false
                 }
             } else {
                 const result = state.session.library.createSong(
                             state.titleText, state.rawLyrics, state.rawOrder, meta)
                 if (result && result.error) {
-                    state.errorText = result.error
+                    state.error.report(result.error)
                     return false
                 }
             }
             return true
         }
         if (!state.itemShow) {
-            state.errorText = qsTr("The rundown this song came from has closed.")
+            state.error.report(qsTr("The rundown this song came from has closed."))
             return false
         }
         const err = state.itemShow.rundown.updateSongItem(
                     state.itemId, state.titleText, state.rawLyrics, state.rawOrder,
                     state.packedThemeMap(), state.playFields())
         if (err.length) {
-            state.errorText = err
+            state.error.report(err)
             return false
         }
         return true

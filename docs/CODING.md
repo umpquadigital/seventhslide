@@ -1014,6 +1014,30 @@ what several share.
   in `src/link`, `src/server` and `src/signage`, and on a refusal written as a
   literal in `src/app`.
 
+### Errors in editors
+
+- Every editor (the song, slide and output editors, and the slide editor's
+  Fields card) shows why its last edit or Save was refused in its footer:
+  WindowShell's, the slide editor's own bar, the foot of the Fields card. The
+  error stays until an edit goes through. No timer clears it, and an editor
+  opens without one.
+- The editor's `EditorError` (`editors/shared/EditorError.qml`) holds it,
+  and the state names it `errorText` with an alias. An edit that answers (a
+  command's `""` or its refusal) goes through `report`. An editor whose edits
+  are its own until Save (the song editor, the output's General page) binds
+  `form` to what Save would write, so that an edit changing it clears the
+  error. The form is compared once the edit is done (`Qt.callLater`), so a
+  pick that moves it and back is no edit.
+- The slide editor also shows what its session refuses on its own
+  (`errorOccurred`). A theme-wide edit answers only a refusal, so it goes
+  through `SlideEditState.themeEdit`, which clears the error when the
+  document moves on.
+- Picking something, or showing another page, is no edit: the error stays.
+- News that is no error, such as what Copy put on the clipboard, is the slide
+  editor's `statusMessage`, shown for a moment while there is no error.
+- `tools/qml_rules.py` fails on an `errorText` written or declared in
+  `src/ui/editors`, and on a timer that clears an error.
+
 ### Wording
 
 - What the app says is in sentence case: a button, a menu item, a card's

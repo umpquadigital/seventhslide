@@ -2,6 +2,22 @@
 
 namespace seventhslide::app {
 
+PickedRowsModel::PickedRowsModel(QObject* parent)
+    : QAbstractListModel(parent)
+{
+    connect(this, &QAbstractListModel::dataChanged, this, &PickedRowsModel::bump);
+    connect(this, &QAbstractListModel::rowsInserted, this, &PickedRowsModel::bump);
+    connect(this, &QAbstractListModel::rowsRemoved, this, &PickedRowsModel::bump);
+    connect(this, &QAbstractListModel::rowsMoved, this, &PickedRowsModel::bump);
+    connect(this, &QAbstractListModel::modelReset, this, &PickedRowsModel::bump);
+}
+
+void PickedRowsModel::bump()
+{
+    ++revision_;
+    emit revisionChanged();
+}
+
 void PickedRowsModel::setPicked(int row)
 {
     if ((row != -1 && !has(row)) || row == picked_) {

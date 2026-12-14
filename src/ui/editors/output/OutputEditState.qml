@@ -28,7 +28,14 @@ QtObject {
     property string outputName: ""
     /// The id of the output ``outputName`` names; set as the editor loads it.
     property string outputId: ""
-    property string errorText: ""
+    /// Why the last edit or Save was refused, shown in the footer until an
+    /// edit goes through: General's fields changed, or a command that
+    /// answers "".
+    readonly property EditorError error: EditorError {
+        id: editorError
+        form: state.generalKey()
+    }
+    readonly property alias errorText: editorError.text
 
     property string tab: "general" // general | a theme kind (themeKinds) | destinations
 
@@ -51,7 +58,7 @@ QtObject {
         canvasW: state.canvasSize.width
         canvasH: state.canvasSize.height
         shown: state.open && state.tab === "destinations"
-        onReported: function (error) { state.errorText = error }
+        onReported: function (error) { state.error.report(error) }
     }
     property string editName: ""
     /// The canvas as its fields hold it.
@@ -107,7 +114,7 @@ QtObject {
         state.show = show
         state.outputName = name
         state.outputId = ""
-        state.errorText = ""
+        state.error.clear()
         state.tab = startTab
         if (state.isThemeTab(state.tab))
             state.kind = state.tab
@@ -123,13 +130,13 @@ QtObject {
 
     function close() {
         state.open = false
-        state.errorText = ""
+        state.error.clear()
     }
 
     function loadGeneral() {
         const d = state.show.outputSettings.getOutputSettings(state.outputName)
         if (!d || !d.name) {
-            state.errorText = qsTr("Output not found")
+            state.error.report(qsTr("Output not found"))
             state.loadedGeneral = state.generalKey()
             return
         }
@@ -244,7 +251,7 @@ QtObject {
         const result = state.show.outputSettings.updateOutputSettings(state.outputName,
                                                                       state.generalForm())
         if (result && result.error) {
-            state.errorText = result.error
+            state.error.report(result.error)
             return
         }
         const next = (result && result.name) ? result.name : state.outputName
@@ -258,7 +265,6 @@ QtObject {
     }
 
     function switchTab(id) {
-        state.errorText = ""
         state.tab = id
         if (id === "destinations")
             state.destState.loadDestinations()
@@ -307,9 +313,10 @@ QtObject {
     function createNew() {
         const created = state.show.themes.create(state.outputName, state.kind, qsTr("Untitled"))
         if (created && created.error) {
-            state.errorText = created.error
+            state.error.report(created.error)
             return
         }
+        state.error.clear()
         state.selectedId = created.id
         state.reloadThemes()
         state.enterDesign(created.id)
@@ -321,9 +328,10 @@ QtObject {
         const created = state.show.themes.create(
                     state.outputName, state.kind, "", {}, "", state.selectedId)
         if (created && created.error) {
-            state.errorText = created.error
+            state.error.report(created.error)
             return
         }
+        state.error.clear()
         state.selectedId = created.id
         state.reloadThemes()
     }
@@ -337,11 +345,9 @@ QtObject {
     }
 
     function confirmDeleteTheme() {
-        const err = state.show.themes.remove(state.outputName, state.kind, state.selectedId)
-        if (err.length) {
-            state.errorText = err
+        if (!state.error.report(state.show.themes.remove(state.outputName, state.kind,
+                                                         state.selectedId)))
             return
-        }
         state.selectedId = ""
         state.reloadThemes()
     }
@@ -349,12 +355,9 @@ QtObject {
     function setDefault(cat, field) {
         if (!state.selectedId)
             return
-        const err = state.show.themes.setDefault(
-                    state.outputName, cat, field, state.selectedId)
-        if (err.length) {
-            state.errorText = err
+        if (!state.error.report(state.show.themes.setDefault(state.outputName, cat, field,
+                                                             state.selectedId)))
             return
-        }
         state.defaults = state.show.themes.categoryDefaults(state.outputName) || {}
         state.closeGalleryMenus()
     }
@@ -365,9 +368,9 @@ QtObject {
             return
         state.selectedId = tid
         state.closeGalleryMenus()
-        state.errorText = ""
+        state.error.clear()
         if (!state.session.slideEdit.openTheme(state.show.themes, state.outputName, state.kind, tid))
-            state.errorText = qsTr("Could not open the theme")
+            state.error.report(qsTr("Could not open the theme"))
     }
 
 }

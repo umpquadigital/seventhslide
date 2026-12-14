@@ -129,9 +129,22 @@ QtObject {
     /// Stage pixels per canvas pixel, as the stage lays out.
     property real stageScale: 1
     property bool stageDragging: false
+    /// News that is no error (what Copy put on the clipboard), shown in the
+    /// footer for a moment while there is no error.
     property string statusMessage: ""
-    /// Why the last edit was refused; shown in the footer until the next edit.
-    property string errorText: ""
+    /// Why the last edit was refused; shown in the footer until an edit goes
+    /// through.
+    readonly property EditorError error: EditorError {
+        id: editorError
+    }
+    /// What the session refuses on its own: a theme-wide edit, an upload.
+    readonly property Connections editWatch: Connections {
+        target: state.edit
+        function onErrorOccurred(message) {
+            state.report(message)
+        }
+    }
+    readonly property alias errorText: editorError.text
     property string nameDraft: ""
     property bool nameSuppress: false
 
@@ -196,8 +209,7 @@ QtObject {
 
     /// An edit's answer: "" clears the footer's error, else it shows there.
     function report(err) {
-        state.errorText = String(err || "")
-        return !state.errorText.length
+        return state.error.report(err)
     }
     function showStatus(msg) {
         state.statusMessage = String(msg || "")
@@ -670,7 +682,7 @@ QtObject {
         active: state.active
         held: state.textEditing || state.stageDragging
         onArrived: function (entry, filename) { state.useImportedMedia(entry, filename) }
-        onFailed: function (message) { state.showStatus(message) }
+        onFailed: function (message) { state.report(message) }
     }
 
     function toggleLineControl() {
@@ -718,7 +730,7 @@ QtObject {
         const forSelection = state.imports.propertyFor(use).length > 0
         const objectId = forSelection ? String(state.sel.id || "") : ""
         if (forSelection && !objectId.length) {
-            state.showStatus(qsTr("Select the object the file is for."))
+            state.report(qsTr("Select the object the file is for."))
             return
         }
         const video = state.imports.isVideo(use)
@@ -728,7 +740,7 @@ QtObject {
             : state.session.media.importMedia(video ? MediaKind.Video : MediaKind.Image, [String(url)], -1)
         // Nothing to bring it in with: no import is under way to wait for.
         if (id < 0) {
-            state.showStatus(qsTr("The file could not be brought in."))
+            state.report(qsTr("The file could not be brought in."))
             return
         }
         state.imports.start(id, use, objectId)
@@ -833,9 +845,25 @@ QtObject {
     /// The span each number in ``settings`` is held to, by its key.
     readonly property var settingRanges: state.edit && state.isTheme ? state.edit.theme.settingRanges : ({})
     function setting(key) { return state.settings[key] }
+    /// A theme-wide edit (``change``), which answers only a refusal, through
+    /// ``errorOccurred``: one that went through moves the document on, and
+    /// that clears the error.
+    function themeEdit(change) {
+        if (!state.edit || !state.isTheme)
+            return
+        const before = state.edit.revision
+        change()
+        if (state.edit.revision !== before)
+            state.error.clear()
+    }
     function setSetting(key, value) {
-        if (state.edit && state.isTheme)
-            state.edit.theme.setSetting(key, value)
+        state.themeEdit(function () { state.edit.theme.setSetting(key, value) })
+    }
+    function setTags(tags) {
+        state.themeEdit(function () { state.edit.theme.setTags(tags) })
+    }
+    function setContextTransition(type, ms, direction) {
+        state.themeEdit(function () { state.edit.theme.setContextTransition(type, ms, direction) })
     }
     /// Paint the draft again; the box being typed into is left to QML.
     function refreshDraft() {
@@ -909,7 +937,7 @@ QtObject {
         state.sidebarTab = "properties"
         state.selectedAnimation = null
         state.drawTool = ""
-        state.errorText = ""
+        state.error.clear()
         state.statusMessage = ""
         state.nameDraft = state.edit.name
         state.zoom = 0

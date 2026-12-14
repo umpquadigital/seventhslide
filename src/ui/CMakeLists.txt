@@ -148,6 +148,7 @@ qt_add_qml_module(seventhslide_ui
         controls/ReorderMouseArea.qml
         controls/MenuDismissArea.qml
         editors/shared/CanvasEditorKeys.qml
+        editors/shared/EditorError.qml
         editors/slide/SlideEditorWindow.qml
         editors/slide/SlideEditState.qml
         editors/slide/SlideMediaImports.qml

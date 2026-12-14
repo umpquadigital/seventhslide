@@ -128,6 +128,12 @@ RULES = [
          ("src/ui",),
          # A pick shifted by hand, or a theme change's code made of TH and a number.
          re.compile(r"\bselected(?:Order|Theme)Index\s*(?:\+=|-=)|([\"'])TH\1\s*\+")),
+    Rule("an editor's error and what clears it",
+         "the editor's EditorError (editors/shared/EditorError.qml): report, clear and form",
+         ("src/ui/editors",),
+         # An error written or declared by hand, or cleared by a timer.
+         re.compile(r"\berrorText\s*=(?!=)|\bproperty\s+string\s+errorText\b"
+                    r"|\bonTriggered:[^\n]*[eE]rror")),
 ]
 
 # (rule name, file): why it may write the pattern.

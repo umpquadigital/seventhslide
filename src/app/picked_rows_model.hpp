@@ -19,11 +19,15 @@ class PickedRowsModel : public QAbstractListModel {
     /// has not got is ignored) and no row goes; ``pick`` and ``letGo`` let go
     /// of the one picked before.
     Q_PROPERTY(int picked READ picked WRITE setPicked NOTIFY pickedChanged)
+    /// Goes up with every change to the rows, so that a binding over what
+    /// they hold (``authors()``, ``songbooks()``) follows them.
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
 
 public:
-    using QAbstractListModel::QAbstractListModel;
+    explicit PickedRowsModel(QObject* parent = nullptr);
 
     [[nodiscard]] int count() const { return rowCount(); }
+    [[nodiscard]] int revision() const noexcept { return revision_; }
     [[nodiscard]] int picked() const noexcept { return picked_; }
     void setPicked(int row);
 
@@ -42,6 +46,7 @@ public:
 signals:
     void countChanged();
     void pickedChanged();
+    void revisionChanged();
 
 protected:
     /// Row ``row`` went: the pick goes with it, or moves up one with its row.
@@ -54,7 +59,10 @@ protected:
 private:
     [[nodiscard]] bool has(int row) const { return row >= 0 && row < count(); }
 
+    void bump();
+
     int picked_ = -1;
+    int revision_ = 0;
 };
 
 } // namespace seventhslide::app

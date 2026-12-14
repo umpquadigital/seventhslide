@@ -647,15 +647,20 @@ TEST_CASE("A theme's inserted picture takes a file chosen from disk", "[ui][impo
                                       Q_ARG(QVariant, png_url(dir.path / "stray.png")),
                                       Q_ARG(QVariant, QStringLiteral("element"))));
     CHECK_FALSE(facade.media()->importing());
-    CHECK_FALSE(editor.state->property("statusMessage").toString().isEmpty());
+    // Refused: it says why in the footer until an edit goes through.
+    const QString why = QStringLiteral("Select the object the file is for.");
+    CHECK(editor.state->property("errorText").toString() == why);
 
     REQUIRE(QMetaObject::invokeMethod(editor.state, "importMediaFile",
                                       Q_ARG(QVariant, png_url(dir.path / "logo.png")),
                                       Q_ARG(QVariant, QStringLiteral("object"))));
+    CHECK(editor.state->property("errorText").toString() == why);
     REQUIRE(QTest::qWaitFor([&] { return count() == before + 1; }, 10000));
     REQUIRE(facade.media()->images()->rowCount() == 1);
     CHECK(objects->selection().value(QStringLiteral("type")).toString() == QStringLiteral("image"));
     CHECK(objects->selection().value(QStringLiteral("filename")).toString() == first_library_image(facade));
+    // The picture placed is an edit that went through.
+    CHECK(editor.state->property("errorText").toString().isEmpty());
 }
 
 // Imports under way at once each land: a slide background and a picture

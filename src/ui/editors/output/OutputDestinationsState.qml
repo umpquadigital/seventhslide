@@ -124,7 +124,6 @@ QtObject {
         if (state.selectedDestId === id)
             return
         state.selectedDestId = id
-        state.reported("")
         state.loadSoundDevices()
     }
 

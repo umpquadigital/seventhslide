@@ -20,6 +20,7 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/music/key.hpp>
 
+#include <QCoreApplication>
 #include <QSignalSpy>
 #include <QVariant>
 #include <QPoint>
@@ -88,6 +89,68 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
     CHECK(saved.value(QStringLiteral("verseOrder")).toString().toLower()
           == QStringLiteral("v1 c1 v1"));
     CHECK_FALSE(dialog->property("open").toBool());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// One rule for every editor's error: it shows in the footer until an edit
+// goes through.
+TEST_CASE("The song editor's error stays until an edit goes through", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Ninety-nine";
+    for (int n = 1; n <= 99; ++n) {
+        song.lyrics += "---[Verse:" + std::to_string(n) + "]---\nLine " + std::to_string(n) + "\n";
+    }
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    QObject* shell = qml_object(dialog, "WindowShell");
+    REQUIRE(shell != nullptr);
+    QTest::qWait(20);
+    // The error weighs the edit once it is done.
+    const auto error = [&] {
+        QCoreApplication::processEvents();
+        return state->property("errorText").toString();
+    };
+
+    REQUIRE(QMetaObject::invokeMethod(state, "addVerse"));
+    const QString taken = QStringLiteral("Every Verse number up to 99 is taken.");
+    REQUIRE(error() == taken);
+    CHECK(shell->property("errorText").toString() == taken);
+
+    // Refused again, another verse picked or another page shown: nothing
+    // Save writes changed, and it stays.
+    REQUIRE(QMetaObject::invokeMethod(state, "duplicateSelectedVerse"));
+    REQUIRE(QMetaObject::invokeMethod(state, "selectVerse", Q_ARG(QVariant, 4)));
+    CHECK(error() == taken);
+    REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
+    QTest::qWait(20);
+    CHECK(error() == taken);
+
+    // A topic added is an edit: it goes.
+    REQUIRE(QMetaObject::invokeMethod(state, "addTopic", Q_ARG(QVariant, QStringLiteral("Grace"))));
+    CHECK(error().isEmpty());
+    CHECK(shell->property("errorText").toString().isEmpty());
+
+    // So is an author named, which the author list holds.
+    REQUIRE(QMetaObject::invokeMethod(state, "addVerse"));
+    REQUIRE(error() == taken);
+    REQUIRE(QMetaObject::invokeMethod(state, "addAuthor"));
+    CHECK(error() == taken);
+    REQUIRE(QMetaObject::invokeMethod(state, "finishAuthorName", Q_ARG(QVariant, 0),
+                                      Q_ARG(QVariant, QStringLiteral("Ada"))));
+    CHECK(error().isEmpty());
+
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

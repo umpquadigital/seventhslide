@@ -22,18 +22,21 @@ Item {
     /// A theme: the service's tokens, read-only.
     readonly property bool tokensOnly: root.dialog.isTheme
     property string selectedName: ""
-    property string errorText: ""
+    /// Why the last field edit was refused, under the table until a field
+    /// edit goes through.
+    readonly property EditorError error: EditorError {
+        id: fieldsError
+    }
+    readonly property alias errorText: fieldsError.text
 
     function show() {
-        root.errorText = ""
+        root.error.clear()
         card.open = true
     }
     function hide() { card.open = false }
+    /// A field edit's answer: "" clears the error, else it shows.
     function report(err) {
-        root.errorText = String(err || "")
-        if (root.errorText.length)
-            errorTimer.restart()
-        return root.errorText.length === 0
+        return root.error.report(err)
     }
     /// ``{name}`` at the caret of the box being typed into; ``hide`` makes it
     /// ``{-name}``, the form that hides its line when the field is empty.
@@ -58,12 +61,6 @@ Item {
             rows.push({ name: names[i], value: "", unused: false,
                         token: root.edit.fields.tokenFor(names[i]) })
         return rows
-    }
-
-    Timer {
-        id: errorTimer
-        interval: 3200
-        onTriggered: root.errorText = ""
     }
 
     // The insert arrow's menu, for the row that opened it.
@@ -251,7 +248,10 @@ Item {
                             width: well.valueW - 8
                             anchors.verticalCenter: parent.verticalCenter
                             text: fieldRow.value
-                            onCommitted: function (v) { root.report(root.edit.fields.set(fieldRow.name, v)) }
+                            onCommitted: function (v) {
+                                if (v !== fieldRow.value)
+                                    root.report(root.edit.fields.set(fieldRow.name, v))
+                            }
                         }
                         Item {
                             visible: !root.tokensOnly

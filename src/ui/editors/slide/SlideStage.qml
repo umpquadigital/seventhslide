@@ -884,7 +884,7 @@ Rectangle {
                 onCleared: stage.edit.objects.clearSelection()
                 onCommittedSet: function (geometries) {
                     stage.edit.objects.beginGesture()
-                    stage.edit.objects.setGeometries(geometries)
+                    stage.dialog.report(stage.edit.objects.setGeometries(geometries))
                     stage.edit.objects.endGesture()
                 }
                 onDragFinished: function (moved) {

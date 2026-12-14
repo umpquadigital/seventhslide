@@ -1824,6 +1824,98 @@ TEST_CASE("The style keys style a text box's words", "[ui][slide-editor]")
     CHECK(w.state->property("textEditDraft").toString() == QStringLiteral("Welcome"));
 }
 
+// One rule for every editor's error: it shows in the footer until an edit
+// goes through; what Copy did is news, not an error.
+// What the session refuses on its own shows in the footer too, and a
+// theme-wide edit that goes through clears it.
+TEST_CASE("A theme edit's refusal stays in the slide editor's footer until one goes through",
+          "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_theme("song");
+    const auto error = [&] { return w.state->property("errorText").toString(); };
+    const QString refused = QStringLiteral("The theme could not be changed.");
+    REQUIRE(QMetaObject::invokeMethod(w.edit(), "errorOccurred", Q_ARG(QString, refused)));
+    REQUIRE(error() == refused);
+    CHECK(w.control("slideEditorStatus")->property("text").toString() == refused);
+
+    for (const int lines : {0, 2}) {
+        REQUIRE(QMetaObject::invokeMethod(w.state, "setSetting",
+                                          Q_ARG(QVariant, QStringLiteral("follow_lines")),
+                                          Q_ARG(QVariant, lines)));
+    }
+    CHECK(error().isEmpty());
+}
+
+TEST_CASE("A refused key stays in the slide editor's footer until an edit goes through",
+          "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_freeform("Refusals");
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    REQUIRE(quick != nullptr);
+    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    REQUIRE(QMetaObject::invokeMethod(w.dialog, "forceActiveFocus"));
+    QObject* footer = w.control("slideEditorStatus");
+    const auto error = [&] { return w.state->property("errorText").toString(); };
+
+    // Nothing to undo: it says so.
+    QTest::keyClick(quick, Qt::Key_Z, Qt::ControlModifier);
+    const QString nothing = QStringLiteral("nothing to undo");
+    REQUIRE(error() == nothing);
+    CHECK(footer->property("text").toString() == nothing);
+
+    // A copy is no edit: the error stays, though the copy is news.
+    REQUIRE(w.objects()->insert(QStringLiteral("shape"), {{QStringLiteral("shapeKind"), QStringLiteral("ellipse")}}).isEmpty());
+    QTest::keyClick(quick, Qt::Key_C, Qt::ControlModifier);
+    CHECK(w.state->property("statusMessage").toString() == QStringLiteral("Copied to clipboard"));
+    CHECK(error() == nothing);
+    CHECK(footer->property("text").toString() == nothing);
+
+    // A nudge with the arrows is an edit: it goes.
+    QTest::keyClick(quick, Qt::Key_Right);
+    CHECK(error().isEmpty());
+}
+
+// The Fields card's error is the same: it stays until a field edit goes
+// through, whatever the time.
+TEST_CASE("The Fields window's error stays until a field edit goes through",
+          "[ui][slide-editor][fields]")
+{
+    EditorWindow w;
+    w.open_freeform("Fields");
+    REQUIRE(w.edit()->fields()->add(QStringLiteral("speaker")).isEmpty());
+    REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+    QObject* fields = nullptr;
+    for (QObject* o : w.dialog->findChildren<QObject*>()) {
+        if (QByteArray(o->metaObject()->className()).startsWith("FieldsWindow_QMLTYPE_")) {
+            fields = o;
+        }
+    }
+    REQUIRE(fields != nullptr);
+    const auto error = [&] { return fields->property("errorText").toString(); };
+
+    // A second field of the same name is refused.
+    QVariant went;
+    REQUIRE(QMetaObject::invokeMethod(fields, "report", Q_RETURN_ARG(QVariant, went),
+                                      Q_ARG(QVariant, w.edit()->fields()->add(QStringLiteral("speaker")))));
+    CHECK_FALSE(went.toBool());
+    const QString why = error();
+    REQUIRE_FALSE(why.isEmpty());
+
+    // The row's value committed as it was is no edit; changed, it is.
+    QObject* list = w.control("fieldsList");
+    QQuickItem* row = nullptr;
+    REQUIRE(QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)));
+    REQUIRE(row != nullptr);
+    QObject* value = row->findChild<QObject*>(QStringLiteral("fieldValue"));
+    REQUIRE(value != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(value, "committed", Q_ARG(QString, QString())));
+    CHECK(error() == why);
+    REQUIRE(QMetaObject::invokeMethod(value, "committed", Q_ARG(QString, QStringLiteral("Dan"))));
+    CHECK(error().isEmpty());
+}
+
 // A cue just inserted is open for its words: typing goes into it.
 TEST_CASE("A cue just inserted takes what is typed", "[ui][slide-editor][cues]")
 {

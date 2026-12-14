@@ -326,6 +326,45 @@ TEST_CASE("An output's canvas is picked by name, or typed as a custom size",
     CHECK(ui.warnings().empty());
 }
 
+// One rule for every editor's error: it shows in the footer until an edit
+// goes through.
+TEST_CASE("The output editor's error stays until a General edit goes through",
+          "[ui][output-edit][general]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    GeneralTab tab(ui);
+    QObject* shell = qml_object(tab.dialog, "WindowShell");
+    REQUIRE(shell != nullptr);
+    const auto error = [&] { return tab.state->property("errorText").toString(); };
+
+    tab.type_size(0, "9000");
+    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    const QString too_large = QStringLiteral("The canvas can be up to 7680 × 4320");
+    REQUIRE(error() == too_large);
+    CHECK(shell->property("errorText").toString() == too_large);
+
+    // Refused again, or another page shown and General again: it stays.
+    REQUIRE(QMetaObject::invokeMethod(tab.state, "saveGeneral"));
+    CHECK(error() == too_large);
+    for (const char* page : {"song", "general"}) {
+        REQUIRE(QMetaObject::invokeMethod(tab.state, "switchTab",
+                                          Q_ARG(QVariant, QString::fromLatin1(page))));
+    }
+    CHECK(error() == too_large);
+
+    // A field changed is an edit: it goes.
+    tab.type_size(0, "1920");
+    CHECK(error().isEmpty());
+    CHECK(shell->property("errorText").toString().isEmpty());
+
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Each theme library's page in the output window has its own content's icon",
           "[ui][output-edit][themes]")
 {

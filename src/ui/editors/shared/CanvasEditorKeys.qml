@@ -24,8 +24,8 @@ QtObject {
     /// What to say when that copy went through.
     property var copiedWithoutSelection: function () { return qsTr("Slide copied to clipboard") }
 
-    /// A command was refused; ``message`` says why.
-    signal refused(string message)
+    /// An edit's answer: "" when it went through, else why it was refused.
+    signal answered(string error)
     /// A clipboard command went through; ``message`` says what it did.
     signal done(string message)
 
@@ -64,15 +64,15 @@ QtObject {
                 return false
             const err = keys.editor.copySelected()
             if (err.length) {
-                keys.refused(err)
+                keys.answered(err)
                 return true
             }
-            keys.clipboard(keys.editor.deleteSelected(), qsTr("Cut to clipboard"))
+            keys.clipboard(keys.editor.deleteSelected(), qsTr("Cut to clipboard"), true)
             return true
         }
         if (event.matches(StandardKey.Paste)) {
             if (keys.editor.canPaste)
-                keys.clipboard(keys.editor.paste(), qsTr("Pasted"))
+                keys.clipboard(keys.editor.paste(), qsTr("Pasted"), true)
             return true
         }
         if (event.matches(StandardKey.SelectAll)) {
@@ -132,14 +132,15 @@ QtObject {
     }
 
     function run(err) {
-        if (err.length)
-            keys.refused(err)
+        keys.answered(err)
     }
 
-    function clipboard(err, message) {
-        if (err.length)
-            keys.refused(err)
-        else
+    /// A clipboard command's answer, ``message`` saying what it did when it
+    /// went through; ``edits``: it changed the document (Cut, Paste).
+    function clipboard(err, message, edits) {
+        if (err.length || edits)
+            keys.answered(err)
+        if (!err.length)
             keys.done(message)
     }
 }

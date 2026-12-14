@@ -269,11 +269,11 @@ Item {
                         clip: true
                         placeholder: qsTr("Add a tag")
                         tags: root.edit && dialog.isTheme ? root.edit.theme.tags : []
-                        onAdded: function (text) { root.edit.theme.setTags(root.edit.theme.tags.concat([text])) }
+                        onAdded: function (text) { dialog.setTags(root.edit.theme.tags.concat([text])) }
                         onRemoved: function (index) {
                             const next = root.edit.theme.tags.slice()
                             next.splice(index, 1)
-                            root.edit.theme.setTags(next)
+                            dialog.setTags(next)
                         }
                     }
                     RibbonButton {
@@ -656,7 +656,7 @@ Item {
             const n = root.edit.slides.selectedCount()
             return n > 1 ? qsTr("%n slides copied to clipboard", "", n) : qsTr("Slide copied to clipboard")
         }
-        onRefused: function (message) { dialog.showStatus(message) }
+        onAnswered: function (error) { dialog.report(error) }
         onDone: function (message) { dialog.showStatus(message) }
     }
     Keys.onPressed: function (event) {
