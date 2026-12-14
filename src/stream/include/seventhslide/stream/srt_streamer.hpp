@@ -11,9 +11,9 @@
 // holds from a DriftBuffer in 10 ms blocks, as the buffer is made to be read,
 // and each picture is sent with the sound taken since the last, so the two
 // stay together however unevenly they arrive. A connection that is lost, or
-// a receiver that cannot be reached, is tried again every two seconds until
-// stopped; each connection starts its encoders afresh so the receiver has a
-// keyframe at once.
+// a receiver that cannot be reached, is tried again every two seconds
+// (``Options``) until stopped; each connection starts its encoders afresh so
+// the receiver has a keyframe at once.
 // Seam: plain C++20 (FFmpeg behind it).
 
 #include "seventhslide/stream/encoder_catalog.hpp"
@@ -58,7 +58,17 @@ public:
     /// Told the status changed; called on the streaming thread.
     using StatusListener = std::function<void()>;
 
+    /// How long it waits; tests shorten them.
+    struct Options {
+        /// How long after losing a receiver, or failing to reach one, it
+        /// tries again.
+        int retry_after_ms = 2000;
+        /// How long a caller waits for the receiver to answer.
+        int connect_timeout_ms = 3000;
+    };
+
     SrtStreamer();
+    explicit SrtStreamer(Options options);
     ~SrtStreamer();
     SrtStreamer(const SrtStreamer&) = delete;
     SrtStreamer& operator=(const SrtStreamer&) = delete;
