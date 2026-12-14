@@ -16,7 +16,9 @@
 #include <seventhslide/model/library.hpp>
 #include <seventhslide/model/web_page.hpp>
 
+#include <QDir>
 #include <QFile>
+#include <QString>
 #include <QStringList>
 #include <QVariant>
 
@@ -150,9 +152,16 @@ TEST_CASE("MediaBrowser asks the library it shows, never the media controller's 
 {
     // Every tab's folder calls are its library's (FolderLibrary); a call
     // made on session.media by a media name would be a second way in.
-    QFile qml(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/operator/MediaBrowser.qml"));
-    REQUIRE(qml.open(QIODevice::ReadOnly | QIODevice::Text));
-    const auto text = QString::fromUtf8(qml.readAll());
+    // MediaBrowser and the layers it is built on.
+    const QDir operators(QStringLiteral(SEVENTHSLIDE_UI_QML_DIR "/operator"));
+    const auto files = operators.entryList({QStringLiteral("MediaBrowser*.qml")}, QDir::Files);
+    REQUIRE(files.contains(QStringLiteral("MediaBrowser.qml")));
+    QString text;
+    for (const auto& name : files) {
+        QFile qml(operators.filePath(name));
+        REQUIRE(qml.open(QIODevice::ReadOnly | QIODevice::Text));
+        text += QString::fromUtf8(qml.readAll());
+    }
     for (const char* call : {"setMediaFolder", "mediaFolderUp", "mediaFolderParentId",
                              "createMediaFolder", "renameMediaFolder", "deleteMediaFolder",
                              "moveMediaFolder", "moveMediaFiles", "reorderMediaFolderItems",

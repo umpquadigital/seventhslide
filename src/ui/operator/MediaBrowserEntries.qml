@@ -68,7 +68,6 @@ LibraryTab {
     /// Visual-only selection for the ".." parent row (double-click still goes up).
     /// Exclusive with entries.
     property bool selectedParent: false
-    readonly property int selectedItemCount: root.selectedItemIds.length
 
     readonly property int selectionCount: root.selectedEntryCount
                                           + (root.selectedParent ? 1 : 0)
@@ -90,69 +89,11 @@ LibraryTab {
                                  : root.isFreeform ? root.session.freeformLibrary
                                  : root.session.media.library(root.kind)
 
-    /// The words and glyph each kind shows. ``serviceItem`` / ``serviceFolder``
-    /// are the payload kinds a selected file / folder adds to a service.
-    readonly property var kindText: ({
-        freeform: {
-            searchPlaceholder: qsTr("Search Freeform…"),
-            glyph: "freeform",
-            emptyRoot: qsTr("No Freeform items"),
-            emptyFolder: qsTr("No Freeform items in this folder"),
-            deleteOne: qsTr("Permanently delete this Freeform item from the library?"),
-            deleteFolder: qsTr("Delete this folder and all Freeform items inside it?"),
-            serviceFolder: "freeform_folder"
-        },
-        web: {
-            searchPlaceholder: qsTr("Search browser…"),
-            glyph: "web",
-            emptyRoot: qsTr("No web pages"),
-            emptyFolder: qsTr("No web pages in this folder"),
-            deleteOne: qsTr("Delete this web page from the library?"),
-            deleteFolder: qsTr("Delete this folder and all web pages inside it?"),
-            serviceItem: "web",
-            serviceFolder: "web_folder"
-        },
-        image: {
-            searchPlaceholder: qsTr("Search images…"),
-            glyph: "image",
-            emptyRoot: qsTr("No images"),
-            emptyFolder: qsTr("No images in this folder"),
-            deleteOne: qsTr("Permanently delete this image from the library?"),
-            deleteFolder: qsTr("Delete this folder and all images inside it from disk?"),
-            renameTitle: qsTr("Rename image"),
-            importTitle: qsTr("Import images"),
-            filterLabel: qsTr("Images"),
-            serviceItem: "image",
-            serviceFolder: "image_folder"
-        },
-        video: {
-            searchPlaceholder: qsTr("Search videos…"),
-            glyph: "video",
-            emptyRoot: qsTr("No videos"),
-            emptyFolder: qsTr("No videos in this folder"),
-            deleteOne: qsTr("Delete this video? The file will be removed from disk."),
-            deleteFolder: qsTr("Delete this folder and all videos inside it from disk?"),
-            renameTitle: qsTr("Rename video"),
-            importTitle: qsTr("Import videos"),
-            filterLabel: qsTr("Videos"),
-            serviceItem: "video",
-            serviceFolder: "video_folder"
-        },
-        audio: {
-            searchPlaceholder: qsTr("Search audio…"),
-            glyph: "audio",
-            emptyRoot: qsTr("No audio"),
-            emptyFolder: qsTr("No audio in this folder"),
-            deleteOne: qsTr("Delete this audio file? The file will be removed from disk."),
-            deleteFolder: qsTr("Delete this folder and all audio inside it from disk?"),
-            renameTitle: qsTr("Rename audio file"),
-            importTitle: qsTr("Import audio"),
-            filterLabel: qsTr("Audio"),
-            serviceItem: "audio",
-            serviceFolder: "audio_folder"
-        }
-    })[root.isFreeform ? "freeform" : root.isWeb ? "web" : root.isImage ? "image"
-       : root.isVideo ? "video" : "audio"]
+    /// The words and glyph the kind shows, and what it adds to a service
+    /// (ContentTypes' ``browser``).
+    readonly property var kindText: ContentTypes.of(root.isFreeform ? "freeform" : root.isWeb ? "web"
+                                                    : root.isImage ? "image" : root.isVideo ? "video"
+                                                    : "audio").browser
 
     readonly property var browserModel: root.library ? root.library.browser : null
     readonly property var currentFolderId: root.library ? root.library.folderId : -1
@@ -176,12 +117,10 @@ LibraryTab {
         }
     }
 
-    function isFileSelected(fn) {
-        return root.entrySelection.contains(root.entryKey("file", -1, fn))
-    }
-
-    function isFolderSelected(id) {
-        return root.entrySelection.contains(root.entryKey("folder", id, ""))
+    /// Whether the entry ``kind`` ``entryId`` ``filename`` is selected, as
+    /// entryKey() names it.
+    function isSelected(kind, entryId, filename) {
+        return root.entrySelection.contains(root.entryKey(kind, entryId, filename))
     }
 
     function selectParent() {
@@ -194,16 +133,8 @@ LibraryTab {
         root.pick(root.entryKey("file", -1, fn), multi)
     }
 
-    function isItemSelected(id) {
-        return root.entrySelection.contains(root.entryKey("file", id, ""))
-    }
-
     function selectItem(id, multi) {
         root.pick(root.entryKey("file", id, ""), multi)
-    }
-
-    function isEntryFileSelected(filename, entryId) {
-        return root.entrySelection.contains(root.entryKey("file", entryId, filename))
     }
 
     function selectFolder(id, multi) {
@@ -355,30 +286,6 @@ LibraryTab {
         return root.session.media.arrival(root.kind, filename, root.session.media.arrivalsRevision)
     }
 
-    function filesToMove() {
-        if (root.selectedFilenames.length)
-            return root.selectedFilenames.slice()
-        if (root.selectedFilename.length)
-            return [root.selectedFilename]
-        return []
-    }
-
-    function foldersToMove() {
-        if (root.selectedFolderIds.length)
-            return root.selectedFolderIds.slice()
-        if (root.selectedFolderId >= 0)
-            return [root.selectedFolderId]
-        return []
-    }
-
-    function itemsToMove() {
-        if (root.selectedItemIds.length)
-            return root.selectedItemIds.slice()
-        if (root.selectedItemId >= 0)
-            return [root.selectedItemId]
-        return []
-    }
-
     /// The ids of the files named ``list`` that the browser shows, in its
     /// order.
     function fileIdsForFilenames(list) {
@@ -417,14 +324,14 @@ LibraryTab {
             const e = root.browserEntry(rows[i])
             if (!e || e.kind === "parent")
                 continue
-            if (e.kind === "folder" && root.isFolderSelected(e.entryId)) {
+            if (e.kind === "folder" && root.isSelected("folder", e.entryId, "")) {
                 items.push({ kind: root.kindText.serviceFolder, folderIds: [e.entryId] })
             } else if (e.kind === "file") {
-                if (root.isFreeform && root.isItemSelected(e.entryId))
+                if (root.isFreeform && root.isSelected("file", e.entryId, ""))
                     items.push({ kind: "freeform", freeformId: e.entryId })
-                else if (root.isWeb && root.isItemSelected(e.entryId))
+                else if (root.isWeb && root.isSelected("file", e.entryId, ""))
                     items.push({ kind: "web", pageIds: [e.entryId] })
-                else if (!root.isItemLibrary && root.isFileSelected(e.filename))
+                else if (!root.isItemLibrary && root.isSelected("file", -1, e.filename))
                     items.push({ kind: root.kindText.serviceItem, filenames: [e.filename] })
             }
         }

@@ -11,8 +11,8 @@ import SeventhSlide
 // moves (MediaBrowserMove), and here the views.
 MediaBrowserMove {
     id: root
-    list: listView
-    grid: iconGrid
+    entryList: listView
+    entryGrid: iconGrid
 
     // What the list or the icon view says with nothing to show.
     component EmptyNote: Text {
@@ -29,9 +29,6 @@ MediaBrowserMove {
     entrySelection.tileWidth: iconGrid.tileW
     entrySelection.tileHeight: root.iconTileH
 
-    readonly property int rowHeight: Style.listRowH
-    readonly property int listThumbW: 40
-    readonly property int listThumbH: 22
     /// Minimum icon tile width. Column count is taken from the full
     /// Flickable width so a scrollbar gutter cannot drop a column (same
     /// approach as the controller image gallery). Tiles then stretch to
@@ -49,15 +46,6 @@ MediaBrowserMove {
     FontMetrics {
         id: captionMetrics
         font.pixelSize: Style.fontCaption
-    }
-
-    /// Browser tiles have their own solid glyphs (tile/folder, tile/video, ...).
-    function iconSvg(kind, ink) {
-        return Icons.url("tile/" + kind, ink)
-    }
-
-    function fileGlyphKind() {
-        return root.kindText.glyph
     }
 
     /// Rows the view showing has. A view's ``count`` follows the model as it
@@ -154,7 +142,9 @@ MediaBrowserMove {
             delegate: MediaBrowserTile {
                 browser: root
                 cellW: iconGrid.tileW
+                cellH: root.iconTileH
                 previewH: iconGrid.previewH
+                captionLineH: root.iconCaptionLineH
             }
             // Where the note centres: the tiles' extent, as wide as they run.
             // Over the tiles, as a view's tiles stand at z 1.

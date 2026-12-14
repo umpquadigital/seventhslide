@@ -8,9 +8,9 @@ import SeventhSlide
 // itself and is not dragged.
 LibraryRowPress {
     id: area
-    /// Untyped, since MediaBrowser makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
-    required property var browser // MediaBrowser
+    /// Typed as the layer MediaBrowser is built on, since MediaBrowser makes
+    /// this type and Qt refuses the cycle.
+    required property MediaBrowserMove browser
     // The entry, as its view's model gives it.
     required property string kind
     required property var entryId

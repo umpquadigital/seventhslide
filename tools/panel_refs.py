@@ -8,7 +8,7 @@ error - this is the check that catches it, for every panel in src/ui.
 
 A delegate that the object it reaches into creates cannot name that type (Qt
 refuses the cycle), so it holds it untyped and says what it is in a comment:
-``required property var browser // MediaBrowser``. Its ``browser.X`` names are
+``required property var panel // ServicePanel``. Its ``panel.X`` names are
 checked against that type and the QML types it is built on.
 
     python3 tools/panel_refs.py                 # every panel with a typed `dialog`

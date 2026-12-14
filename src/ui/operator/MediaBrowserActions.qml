@@ -36,7 +36,7 @@ MediaBrowserEntries {
     offersViewToggle: true
     addableSelectionCount: root.selectedEntryCount
     canEdit: root.selectedEntryCount === 1
-    canDuplicate: root.isItemLibrary && root.selectedItemCount > 0
+    canDuplicate: root.isItemLibrary && root.selectedItemIds.length > 0
     canDelete: root.selectedEntryCount > 0
     // Files only: a folder is not one thing to convert.
     canConvert: !root.isItemLibrary && root.selectedFilenames.length > 0
@@ -195,39 +195,36 @@ MediaBrowserEntries {
             root.webPageDialog().openFor(root.session.webLibrary.page(id))
     }
 
+    /// Duplicate the selected items of the item library (Freeform, web
+    /// pages). Duplicating a row is each library's own, as it keys its rows.
     function duplicateSelected() {
         if (!root.canDuplicate || !root.session)
             return
-        const ids = root.itemsToMove()
-        for (let i = 0; i < ids.length; ++i)
-            root.duplicateItem(ids[i])
+        const ids = root.selectedItemIds
+        for (let i = 0; i < ids.length; ++i) {
+            if (root.isWeb)
+                root.session.webLibrary.duplicateItem(ids[i])
+            else
+                root.session.freeformLibrary.duplicateItem(ids[i])
+        }
     }
 
-    // Duplicating a row is each library's own, as it keys its rows. Typed,
-    // so qmllint checks the calls.
-    /// Duplicate item ``id`` of the item library (Freeform, web pages).
-    function duplicateItem(id: var) {
-        if (root.isWeb)
-            root.session.webLibrary.duplicateItem(id)
-        else
-            root.session.freeformLibrary.duplicateItem(id)
-    }
     /// What the delete confirm asks, and what it does to files still on their
     /// way here.
     function deleteText() {
         const n = root.selectionCount
         let text
         if (n > 1)
-            text = root.foldersToMove().length
+            text = root.selectedFolderIds.length
                    ? qsTr("Delete the %n selected items? Folders and their contents will be removed.", "", n)
                    : qsTr("Permanently delete the %n selected items from the library?", "", n)
-        else if (root.foldersToMove().length)
+        else if (root.selectedFolderIds.length)
             text = root.kindText.deleteFolder
         else
             text = root.kindText.deleteOne
         if (root.isItemLibrary || !root.session)
             return text
-        const note = root.session.media.arrivingDeleteNote(root.kind, root.filesToMove(), root.foldersToMove())
+        const note = root.session.media.arrivingDeleteNote(root.kind, root.selectedFilenames, root.selectedFolderIds)
         return note.length ? text + " " + note : text
     }
 
@@ -236,8 +233,8 @@ MediaBrowserEntries {
     function deleteSelected() {
         if (!root.canDelete || !root.session || !root.library)
             return ""
-        const doomed = root.isItemLibrary ? root.itemsToMove() : root.filesToMove()
-        const err = root.library.deleteItems(doomed, root.foldersToMove())
+        const doomed = root.isItemLibrary ? root.selectedItemIds : root.selectedFilenames
+        const err = root.library.deleteItems(doomed, root.selectedFolderIds)
         if (err.length)
             return err
         root.clearSelection()

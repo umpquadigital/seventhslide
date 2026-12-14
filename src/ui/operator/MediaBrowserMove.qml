@@ -1,5 +1,6 @@
 import QtQuick
 import SeventhSlide
+import "../js/MultiSelect.js" as MultiSelect
 import "../js/Reorder.js" as Reorder
 
 // How a media tab's entries move (MediaBrowser, built on this): a drag of the
@@ -9,11 +10,15 @@ import "../js/Reorder.js" as Reorder
 MediaBrowserActions {
     id: root
     /// The views the entries show in, as MediaBrowser makes them.
-    property ListView list: null
-    property GridView grid: null
+    property ListView entryList: null
+    property GridView entryGrid: null
+    /// The view showing.
+    readonly property Flickable shownView: root.iconsMode ? root.entryGrid : root.entryList
 
     property var dropHighlightId: null
     property string dropInsertKey: ""
+    /// What a press may drag: ``{files, folders, fileIds, name}``, ``name``
+    /// the pressed entry's; null with no press.
     property var pendingMove: null
     /// An entry is being dragged (the row press's ``libDragging``).
     readonly property bool dragging: root.libDragging
@@ -39,10 +44,7 @@ MediaBrowserActions {
     // An entry's press (MediaBrowserEntryArea): its drag moves entries here,
     // or carries them out. ``item`` is the entry's press.
     function rowDragMoved(item, mx, my) {
-        root.updateDragAt(item, mx, my, (item as MediaBrowserEntryArea).name)
-    }
-    function rowReleased(item, mx, my, live) {
-        root.finishDrag(item, mx, my, live)
+        root.updateDragAt(item, mx, my, root.pendingMove ? root.pendingMove.name : "")
     }
     function rowCanceled() {
         root.clearDrag()
@@ -53,12 +55,15 @@ MediaBrowserActions {
     /// item made, so a drag that scrolls it far out of view still has its
     /// mouse.
     function holdRow(row) {
-        root.grid.currentIndex = root.iconsMode ? row : -1
-        root.list.currentIndex = root.iconsMode ? -1 : row
+        root.entryGrid.currentIndex = root.iconsMode ? row : -1
+        root.entryList.currentIndex = root.iconsMode ? -1 : row
     }
 
     /// A press on the entry at ``row`` that may become a drag.
     function beginDragFrom(kind, entryId, filename, row) {
+        const name = row >= 0 ? String(MultiSelect.modelValue(root.browserModel, row,
+                                                              MediaBrowserModel.NameRole) || "")
+                              : ""
         root.holdRow(row)
         root.dragGhostLabel = ""
         root.dropApplied = false
@@ -66,30 +71,32 @@ MediaBrowserActions {
         root.dropInsertKey = ""
         if (kind === "file") {
             if (root.isItemLibrary) {
-                if (!root.isItemSelected(entryId))
+                if (!root.isSelected("file", entryId, ""))
                     root.selectItem(entryId, false)
-            } else if (!root.isFileSelected(filename)) {
+            } else if (!root.isSelected("file", -1, filename)) {
                 root.selectFile(filename, false)
             }
         } else if (kind === "folder") {
-            if (!root.isFolderSelected(entryId))
+            if (!root.isSelected("folder", entryId, ""))
                 root.selectFolder(entryId, false)
         }
-        const folders = root.foldersToMove()
+        const folders = root.selectedFolderIds
         if (root.isItemLibrary) {
-            const ids = root.itemsToMove()
+            const ids = root.selectedItemIds
             root.pendingMove = {
                 files: [],
                 folders: folders.slice(),
-                fileIds: ids.length ? ids : (kind === "file" ? [entryId] : [])
+                fileIds: ids.length ? ids : (kind === "file" ? [entryId] : []),
+                name: name
             }
         } else {
-            const files = root.filesToMove()
+            const files = root.selectedFilenames
             const list = files.length ? files : (kind === "file" && filename ? [filename] : [])
             root.pendingMove = {
                 files: list,
                 folders: folders.length ? folders : (kind === "folder" ? [entryId] : []),
-                fileIds: root.fileIdsForFilenames(list)
+                fileIds: root.fileIdsForFilenames(list),
+                name: name
             }
         }
     }
@@ -143,12 +150,8 @@ MediaBrowserActions {
             root.entrySelection.endMarquee()
     }
 
-    function browserScrollView() {
-        return root.iconsMode ? root.grid : root.list
-    }
-
     function updateDragScrollFromRoot() {
-        const view = root.browserScrollView()
+        const view = root.shownView
         if (!view || !root.dragging) {
             root.dragScrollDir = 0
             return
@@ -173,7 +176,7 @@ MediaBrowserActions {
     function applyDragScrollStep() {
         if (!root.dragging || root.dragScrollDir === 0)
             return
-        const view = root.browserScrollView()
+        const view = root.shownView
         if (!view)
             return
         // Within the content, which may start short of 0 or past it.
@@ -273,10 +276,11 @@ MediaBrowserActions {
         return null
     }
 
+    /// The entry of the view showing at (``mx``, ``my``) in ``mapItem``, as
+    /// entryAt() gives it.
     function hitTestDropTarget(mapItem, mx, my) {
-        const view = root.browserScrollView()
-        return root.entryAt(view.contentItem.children,
-                            mapItem.mapToItem(view.contentItem, mx, my))
+        const view = root.shownView
+        return root.entryAt(view.contentItem.children, mapItem.mapToItem(view.contentItem, mx, my))
     }
 
     function updateDragAt(mapItem, mx, my, label) {
@@ -408,8 +412,9 @@ MediaBrowserActions {
         root.clearSelection()
     }
 
-    /// ``live``: Shift was held at the drop (a stack's tab takes it live).
-    function finishDrag(mapItem, mx, my, live) {
+    /// The press of ``mapItem`` ended at (``mx``, ``my``) in it: a drop
+    /// while dragging. ``live``: Shift was held (a stack's tab takes it live).
+    function rowReleased(mapItem, mx, my, live) {
         if (!root.dragging) {
             root.clearDrag()
             return
@@ -439,9 +444,7 @@ MediaBrowserActions {
         if (root.dropInsertKey && root.dropInsertKey.length) {
             if (root.applyReorderDrop(root.dropInsertKey)) {
                 root.clearDrag()
-                const v = root.browserScrollView()
-                if (v)
-                    v.cancelFlick()
+                root.shownView.cancelFlick()
                 return
             }
         }
@@ -452,17 +455,14 @@ MediaBrowserActions {
         else if (root.dropHighlightId !== null && root.dropHighlightId !== undefined)
             root.applyDropOn("folder", root.dropHighlightId)
         root.clearDrag()
-        const view = root.browserScrollView()
-        if (view)
-            view.cancelFlick()
+        root.shownView.cancelFlick()
     }
 
-    function dropTargetId(kind, entryId) {
-        if (kind === "parent")
-            return -1
-        if (kind === "folder")
-            return entryId
-        return null
+    /// Whether a drop now goes into the entry ``kind`` ``entryId``: the
+    /// parent row, or a folder.
+    function dropsInto(kind, entryId) {
+        return kind === "parent" ? root.dropHighlightId === "parent"
+                                 : kind === "folder" && root.dropHighlightId === entryId
     }
 
     function insertMarkerFor(kind, entryId, edge) {

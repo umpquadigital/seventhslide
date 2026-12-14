@@ -8,9 +8,9 @@ import SeventhSlide
 Item {
     id: rowWrap
     /// The browser this entry belongs to: its selection, drag and actions.
-    /// Untyped, since MediaBrowser makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
-    required property var browser // MediaBrowser
+    /// Typed as the layer MediaBrowser is built on, since MediaBrowser makes
+    /// this type and Qt refuses the cycle.
+    required property MediaBrowserMove browser
     required property string kind
     required property var entryId
     required property string name
@@ -18,8 +18,11 @@ Item {
     required property int count
     required property string thumbUrl
     required property int index
+    /// The thumbnail's size, 16:9 or near it.
+    readonly property int thumbW: 40
+    readonly property int thumbH: 22
     width: ListView.view.width - Style.scrollGutter(ListView.view)
-    height: rowWrap.browser.rowHeight
+    height: Style.listRowH
 
     Rectangle {
         id: row
@@ -27,17 +30,8 @@ Item {
         radius: Style.radiusSmall
         readonly property bool selected: rowWrap.kind === "parent"
             ? rowWrap.browser.selectedParent
-            : (rowWrap.kind === "folder"
-               ? rowWrap.browser.isFolderSelected(rowWrap.entryId)
-               : (rowWrap.kind === "file"
-                  ? rowWrap.browser.isEntryFileSelected(rowWrap.filename, rowWrap.entryId)
-                  : false))
-        readonly property bool dropHere: {
-            const tid = rowWrap.browser.dropTargetId(rowWrap.kind, rowWrap.entryId)
-            if (tid === null)
-                return false
-            return rowWrap.browser.dropHighlightId === tid || (tid === -1 && rowWrap.browser.dropHighlightId === "parent")
-        }
+            : rowWrap.browser.isSelected(rowWrap.kind, rowWrap.entryId, rowWrap.filename)
+        readonly property bool dropHere: rowWrap.browser.dropsInto(rowWrap.kind, rowWrap.entryId)
         color: row.dropHere ? Style.panelRowSelHover
              : Style.panelRowBg(row.selected, rowHover.containsMouse)
         border.width: row.dropHere ? 1 : 0
@@ -68,8 +62,8 @@ Item {
             anchors.left: parent.left
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            width: rowWrap.browser.listThumbW
-            height: rowWrap.browser.listThumbH
+            width: rowWrap.thumbW
+            height: rowWrap.thumbH
             radius: 2
             color: Style.thumbWell
             clip: true
@@ -82,7 +76,7 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: true
-                sourceSize: Qt.size(rowWrap.browser.listThumbW * 2, rowWrap.browser.listThumbH * 2)
+                sourceSize: Qt.size(rowWrap.thumbW * 2, rowWrap.thumbH * 2)
             }
             // The glyph until the thumbnail is in, and in its place when
             // there is none (sound, or a file that cannot be read).
@@ -93,10 +87,10 @@ Item {
                 height: width
                 source: {
                     if (rowWrap.kind === "parent")
-                        return rowWrap.browser.iconSvg("parent", Style.parentGlyph)
+                        return Icons.url("tile/parent", Style.parentGlyph)
                     if (rowWrap.kind === "folder")
-                        return rowWrap.browser.iconSvg("folder", Style.folderInk)
-                    return rowWrap.browser.iconSvg(rowWrap.browser.fileGlyphKind(), Style.textCaption)
+                        return Icons.url("tile/folder", Style.folderInk)
+                    return Icons.url("tile/" + rowWrap.browser.kindText.glyph, Style.textCaption)
                 }
                 fillMode: Image.PreserveAspectFit
                 cache: true

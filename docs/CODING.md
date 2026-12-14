@@ -1211,6 +1211,14 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   `LiveSourcesTab`, and `MediaBrowser` for the media tabs). Each tab owns its
   toolbar actions, search, selection, and create and export choices.
   `LibraryPanel` works only through that interface.
+- `MediaBrowser` is built in layers, each a file on the one before:
+  `MediaBrowserEntries` (the kind, its library and the selection),
+  `MediaBrowserActions` (the toolbar's actions and their dialogs),
+  `MediaBrowserMove` (moving entries) and `MediaBrowser` (the views). A
+  layer uses only itself and the layers under it. Its rows, tiles and their
+  presses take the browser as a `MediaBrowserMove`, the layer under the one
+  that makes them, so qmllint checks what they use. What a media tab says
+  for its kind is that kind's `browser` in `ContentTypes.qml`.
 - A library row takes the mouse through `LibraryRowPress` (press, drag, a
   marquee widened, double-click). Its drag goes to the service by default;
   the media tabs move rows among their folders by replacing the tab's

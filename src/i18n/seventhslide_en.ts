@@ -285,7 +285,21 @@
     </message>
 </context>
 <context>
-    <name>MediaBrowser</name>
+    <name>MediaBrowserActions</name>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n folder(s)</source>
+        <translation>
+            <numerusform>%n folder</numerusform>
+            <numerusform>%n folders</numerusform>
+        </translation>
+    </message>
     <message numerus="yes">
         <source>Delete the %n selected items? Folders and their contents will be removed.</source>
         <translation>
@@ -300,6 +314,9 @@
             <numerusform>Permanently delete the %n selected items from the library?</numerusform>
         </translation>
     </message>
+</context>
+<context>
+    <name>MediaBrowserEntries</name>
     <message numerus="yes">
         <source>%n item(s)</source>
         <translation>
@@ -307,11 +324,14 @@
             <numerusform>%n items</numerusform>
         </translation>
     </message>
+</context>
+<context>
+    <name>MediaBrowserMove</name>
     <message numerus="yes">
-        <source>%n folder(s)</source>
+        <source>%n item(s)</source>
         <translation>
-            <numerusform>%n folder</numerusform>
-            <numerusform>%n folders</numerusform>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
         </translation>
     </message>
 </context>

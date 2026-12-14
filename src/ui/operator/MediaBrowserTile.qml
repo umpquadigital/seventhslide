@@ -8,12 +8,17 @@ import SeventhSlide
 Item {
     id: tile
     /// The browser this entry belongs to: its selection, drag and actions.
-    /// Untyped, since MediaBrowser makes this type and Qt refuses the cycle;
-    /// tools/panel_refs.py checks the names used on it.
-    required property var browser // MediaBrowser
-    /// The icon grid's cell width and preview height.
+    /// Typed as the layer MediaBrowser is built on, since MediaBrowser makes
+    /// this type and Qt refuses the cycle.
+    required property MediaBrowserMove browser
+    /// The icon grid's cell width, its cell height less the gap, its preview
+    /// height and the height of a caption line, which every tile lays its
+    /// lines out at, so all are the same height and a row's names start
+    /// level.
     required property real cellW
+    required property int cellH
     required property int previewH
+    required property int captionLineH
     required property string kind
     required property var entryId
     required property string name
@@ -31,17 +36,11 @@ Item {
     readonly property int captionPadBottom: 5
     width: tile.cellW
     // Its parts, as the browser adds them up for the icon grid's cells.
-    height: tile.browser.iconTileH
+    height: tile.cellH
     readonly property bool selected: tile.kind === "parent"
         ? tile.browser.selectedParent
-        : (tile.kind === "folder"
-           ? tile.browser.isFolderSelected(tile.entryId)
-           : (tile.kind === "file"
-              ? tile.browser.isEntryFileSelected(tile.filename, tile.entryId)
-              : false))
-    readonly property bool dropHere: (tile.kind === "folder"
-            && tile.browser.dropHighlightId === tile.entryId)
-        || (tile.kind === "parent" && tile.browser.dropHighlightId === "parent")
+        : tile.browser.isSelected(tile.kind, tile.entryId, tile.filename)
+    readonly property bool dropHere: tile.browser.dropsInto(tile.kind, tile.entryId)
 
     Rectangle {
         anchors.fill: parent
@@ -107,10 +106,10 @@ Item {
                         height: width
                         source: {
                             if (tile.kind === "parent")
-                                return tile.browser.iconSvg("parent", Style.parentGlyph)
+                                return Icons.url("tile/parent", Style.parentGlyph)
                             if (tile.kind === "folder")
-                                return tile.browser.iconSvg("folder", Style.folderInk)
-                            return tile.browser.iconSvg(tile.browser.fileGlyphKind(), Style.textCaption)
+                                return Icons.url("tile/folder", Style.folderInk)
+                            return Icons.url("tile/" + tile.browser.kindText.glyph, Style.textCaption)
                         }
                         fillMode: Image.PreserveAspectFit
                         cache: true
@@ -135,7 +134,7 @@ Item {
                 leftPadding: tile.captionPadX
                 rightPadding: tile.captionPadX
                 lineHeightMode: Text.FixedHeight
-                lineHeight: tile.browser.iconCaptionLineH
+                lineHeight: tile.captionLineH
                 horizontalAlignment: Text.AlignHCenter
                 text: tile.kind === "parent" ? ".." : tile.name
                 color: Style.text
