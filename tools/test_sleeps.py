@@ -192,7 +192,8 @@ ALLOWED = {
     "test_ui_view_reads.cpp": (1060, 0, "settles after clicks, keys and drags, its own and the click "
                                         "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                         "draw"),
-    "test_video_player.cpp": (8470, 0, "four seconds of play, each call timed, and a settle"),
+    "test_video_player.cpp": (470, 0, "a beat between a playing video's timed calls, a settle, and the "
+                                     "moment a failing or a destroyed player is left alone"),
     "test_video_with_sound.cpp": (6099, 0, "a second of play after each settling, over which the "
                                            "picture must stay in step with its sound, and the "
                                            "ticks of a sound waiting for its picture"),

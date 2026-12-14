@@ -213,7 +213,10 @@ Run time_player_calls()
     double before = 0.0;
     QElapsedTimer clock;
     clock.start();
-    while (clock.elapsed() < 4000) {
+    // Until it has gone round and played on a while past where its sound
+    // comes in (0.5 s): 4 s at most.
+    bool played_on = false;
+    while (clock.elapsed() < 4000 && !played_on) {
         // As the playback tick asks.
         double position = 0.0;
         timed("current_frame", [&] { (void)p.current_frame(); });
@@ -226,6 +229,8 @@ Run time_player_calls()
         // session sends play again after each live change.
         timed("set_speed", [&] { p.set_speed(1.0); });
         timed("play again", [&] { p.play(); });
+        // Gone round by a tick before, and since played on.
+        played_on = run.looped && position > 1.0;
         // Past the 2 s sought to, then back near the start: it has gone round.
         run.looped = run.looped || (before > 2.05 && position < 1.0);
         before = position;
