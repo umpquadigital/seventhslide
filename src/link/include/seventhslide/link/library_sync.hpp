@@ -174,6 +174,8 @@ public:
     /// -1 for no limit. The link fetches no file a change brings that is
     /// larger, before storing the change.
     [[nodiscard]] std::int64_t media_room() const;
+    /// ``Report::size``, for the link to tell a computer joining.
+    [[nodiscard]] std::int64_t size() const;
 
     /// Sync soon: what arrived is applied once a moment has passed with
     /// nothing more.
@@ -319,6 +321,14 @@ public:
         bool apart = false;
         /// The media against the size limit (``SyncEngine::media_use``).
         sync::MediaUse media;
+        /// The library's size here, in bytes, as far as a computer joining
+        /// goes: the newest snapshot's parts
+        /// (``SyncEngine::newest_parts_bytes``) and the media that fit
+        /// (``media.used``). What a computer joining takes from here is
+        /// those; change files and the member list are small beside them, and
+        /// left out. 0 until the library has arrived here: a computer still
+        /// joining offers no size. As of the last open or sync.
+        std::int64_t size = 0;
         /// The records here too large to sync, as of the last sync
         /// (``SyncResult::too_large``).
         std::vector<sync::TooLarge> too_large;

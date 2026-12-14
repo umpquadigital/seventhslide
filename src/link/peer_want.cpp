@@ -115,6 +115,13 @@ Peer::Have Peer::read_have(const json& message)
     if (message.contains("applied")) {
         have.applied = numbers_by_machine(message, "applied", 0);
     }
+    if (message.contains("size")) {
+        const auto& size = message.at("size");
+        if (!size.is_number_integer() || size.get<std::int64_t>() < 0) {
+            malformed("a have whose size is not one");
+        }
+        have.size = size.get<std::int64_t>();
+    }
     for (const auto& s : bounded_list(message, "snapshots", k_have_most)) {
         if (!s.is_array() || s.size() != 2 || !s[0].is_string() || !sync::is_machine_id(s[0].get<std::string>())) {
             malformed("a have whose snapshot is not one");
@@ -447,6 +454,9 @@ json Peer::have(const SyncedLibrary& lib) const
              {"snapshots", std::move(snapshots)}};
     if (const auto applied = lib.applied ? lib.applied() : std::nullopt) {
         out["applied"] = *applied;
+    }
+    if (const auto size = lib.size ? lib.size() : 0; size > 0) {
+        out["size"] = size;
     }
     return out;
 }

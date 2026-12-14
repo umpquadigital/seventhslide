@@ -158,6 +158,10 @@ public:
     /// one at least shares the library, and each that does said it has not
     /// got it. False while one may still have it, or none is connected.
     [[nodiscard]] bool nobody_has(const std::string& library, const std::string& path) const;
+    /// The largest size a connected computer said ``library`` is there
+    /// (``SyncedLibrary::size``): how much a computer joining it has to come.
+    /// 0 for none.
+    [[nodiscard]] std::int64_t library_size(const std::string& library) const;
     /// Why this computer last could not keep something of ``library`` that
     /// came, while it waits to be tried again (``Peer::not_taken``); empty
     /// when nothing waits so.

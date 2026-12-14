@@ -408,6 +408,9 @@ public:
                  const std::function<void()>& before_commit = {});
     /// The newest snapshot in the store (``older``): the others' library.
     [[nodiscard]] std::optional<SnapshotName> newest_snapshot();
+    /// The bytes of the newest snapshot's parts, as its index gives them: what
+    /// a computer joining takes of it. 0 for none, or none that reads.
+    [[nodiscard]] std::int64_t newest_parts_bytes();
     /// The machine id this library here sends under
     /// (``db::SyncBookkeeping::sender``); none before it first synced.
     [[nodiscard]] std::optional<std::string> sends_as() { return book_.sender(); }

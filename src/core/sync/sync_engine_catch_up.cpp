@@ -683,4 +683,18 @@ std::optional<SnapshotName> SyncEngine::newest_snapshot()
     return it != all.end() ? std::optional(*it) : std::nullopt;
 }
 
+std::int64_t SyncEngine::newest_parts_bytes()
+{
+    const auto newest = newest_snapshot();
+    const auto* label = newest ? newest_label(*newest) : nullptr;
+    if (label == nullptr) {
+        return 0;
+    }
+    std::int64_t bytes = 0;
+    for (const auto& part : label->parts) {
+        bytes += part.size;
+    }
+    return bytes;
+}
+
 }  // namespace seventhslide::sync

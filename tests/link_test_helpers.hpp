@@ -104,6 +104,8 @@ struct Computer {
     std::vector<QString> troubles;
     /// The room the library's size limit leaves; -1 for no limit.
     std::int64_t room = -1;
+    /// The library's size, as it tells a computer joining; 0 for none.
+    std::int64_t size = 0;
 
     Computer(const std::string& machine, const std::string& name, const QHostAddress& listen_on = QHostAddress::LocalHost)
         : me{machine, name, SigningKey::generate()}, db(new_library()),
@@ -132,7 +134,8 @@ struct Computer {
         link.add_library({uid, me.machine, through ? std::move(through) : shared_store, media, pieces,
                           [this] { return missing_media(engine); },
                           [this] { return room; },
-                          [this] { return seventhslide::db::SyncBookkeeping(db).applied(); }});
+                          [this] { return seventhslide::db::SyncBookkeeping(db).applied(); },
+                          [this] { return size; }});
     }
     const seventhslide::crypto::PublicKey& key() const { return me.key.public_key(); }
     quint16 port() const { return link.port(); }

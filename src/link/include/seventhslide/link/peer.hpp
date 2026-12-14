@@ -403,6 +403,9 @@ public:
     /// Whether the other end said it has not got media file ``path`` of
     /// ``library`` (until it next says what it has, and is asked again).
     [[nodiscard]] bool said_missing(const std::string& library, const std::string& path) const;
+    /// The size the other end last said ``library`` is there
+    /// (``SyncedLibrary::size``); 0 for none.
+    [[nodiscard]] std::int64_t library_size(const std::string& library) const;
     /// Whether the other end said ``path`` of ``library`` is on its way to it.
     [[nodiscard]] bool says_coming(const std::string& library, const std::string& path) const;
 
@@ -619,6 +622,9 @@ private:
         /// How far it applied each computer's change files; none while it
         /// applies nothing (``SyncedLibrary::applied``).
         std::optional<std::map<std::string, std::int64_t>> applied;
+        /// The library's size there (``SyncedLibrary::size``); 0 when it
+        /// said none.
+        std::int64_t size = 0;
 
         [[nodiscard]] const std::map<std::string, std::int64_t>& last(sync::Numbered kind) const;
         /// How far ``machine``'s change files were let go of there; 0 for

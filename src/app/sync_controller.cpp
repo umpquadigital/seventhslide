@@ -7,6 +7,7 @@
 #include "session_facade.hpp"
 #include "signage_machines_controller.hpp"
 #include "entry_error.hpp"
+#include "join_progress.hpp"
 #include "refusals.hpp"
 #include "store_problems.hpp"
 #include "sync_off.hpp"
@@ -17,6 +18,7 @@
 #include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/library/machine_store.hpp>
+#include <seventhslide/link/off_thread.hpp>
 #include <seventhslide/link/peer.hpp>
 #include <seventhslide/platform/computer_name.hpp>
 #include <seventhslide/sync/admin_key.hpp>
@@ -34,11 +36,14 @@
 #include <QPainterPath>
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QThreadPool>
 #include <QUrl>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -228,6 +233,16 @@ struct SyncController::Held {
     fs::path root;
     /// Joined here, and not all of it has arrived yet (``arriving_mark``).
     bool arriving = false;
+    /// While arriving: how far it has come (``follow_joins``); none while
+    /// that is not known.
+    std::optional<double> progress;
+    /// The size the others say it is (``Link::library_size``), kept once
+    /// said: the computer it came from may go before the join ends.
+    std::int64_t size = 0;
+    /// The bytes of it here, as last measured (``joining_bytes_here``); none
+    /// before the first measure. And whether a measure is under way.
+    std::optional<std::int64_t> here;
+    bool measuring = false;
     /// Whether it is marked as one this computer only views
     /// (``viewing_mark``); none until its list says.
     std::optional<bool> viewing;
@@ -413,6 +428,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
             changed();
         }
         follow_arrivals();
+        follow_joins();
     });
     activity_.start();
 
@@ -1296,19 +1312,66 @@ QVariantMap SyncController::state_of(const Held& held) const
     const bool trouble = state == QStringLiteral("problem") || state == QStringLiteral("removed")
                          || state == QStringLiteral("full") || state == QStringLiteral("missing")
                          || state == QStringLiteral("blocked") || ask_apart;
-    return {{QStringLiteral("state"), state},
-            {QStringLiteral("text"), text},
-            {QStringLiteral("trouble"), trouble},
-            {QStringLiteral("tooLarge"), too_large},
-            {QStringLiteral("snapshotProblem"), no_snapshot},
-            {QStringLiteral("viewOnly"), me != nullptr && !sync::edits(me->role)},
-            {QStringLiteral("askApart"), ask_apart},
-            {QStringLiteral("askNow"), ask_apart && !live_now_ && !ask_grace_.isActive()},
-            {QStringLiteral("active"), active(held)},
-            {QStringLiteral("arriving"), held.arriving},
-            {QStringLiteral("name"), entry != nullptr ? q(entry->name) : QString()},
-            {QStringLiteral("missing"), nowhere},
-            {QStringLiteral("elsewhere"), elsewhere}};
+    QVariantMap out{{QStringLiteral("state"), state},
+                    {QStringLiteral("text"), text},
+                    {QStringLiteral("trouble"), trouble},
+                    {QStringLiteral("tooLarge"), too_large},
+                    {QStringLiteral("snapshotProblem"), no_snapshot},
+                    {QStringLiteral("viewOnly"), me != nullptr && !sync::edits(me->role)},
+                    {QStringLiteral("askApart"), ask_apart},
+                    {QStringLiteral("askNow"), ask_apart && !live_now_ && !ask_grace_.isActive()},
+                    {QStringLiteral("active"), active(held)},
+                    {QStringLiteral("arriving"), held.arriving},
+                    {QStringLiteral("name"), entry != nullptr ? q(entry->name) : QString()},
+                    {QStringLiteral("missing"), nowhere},
+                    {QStringLiteral("elsewhere"), elsewhere}};
+    if (held.arriving && held.progress) {
+        out.insert(QStringLiteral("progress"), *held.progress);
+    }
+    return out;
+}
+
+void SyncController::follow_joins()
+{
+    const auto percent = [](const std::optional<double>& p) { return p ? static_cast<int>(*p * 100) : -1; };
+    for (const auto& [id, held] : held_) {
+        if (!held->arriving) {
+            continue;
+        }
+        const auto& uid = held->sync->uid();
+        if (const auto size = node_->link().library_size(uid); size > 0) {
+            held->size = size;
+        }
+        // Missing once joined (none before), and no computer has them.
+        std::int64_t not_coming = 0;
+        for (const auto& file : held->sync->missing_media()) {
+            if (node_->link().nobody_has(uid, file.path)) {
+                not_coming += file.size;
+            }
+        }
+        const auto progress = held->here ? join_progress(*held->here, held->size, not_coming) : std::nullopt;
+        // The window is told when the whole percent moves, not each second.
+        if (percent(progress) != percent(held->progress)) {
+            held->progress = progress;
+            changed();
+        }
+        // Measured once a size is said, and again while something moves: a
+        // join waiting on a computer that is off walks no folder each second.
+        if (!held->measuring && held->size > 0 && (!held->here || active(*held))) {
+            held->measuring = true;
+            link::run_off_thread(
+                this, *QThreadPool::globalInstance(),
+                [store = held->sync->shared_store(), media = held->sync->media()] {
+                    return joining_bytes_here(*store, media);
+                },
+                [this, id](std::int64_t here) {
+                    if (auto* again = held_for_id(id)) {
+                        again->here = here;
+                        again->measuring = false;
+                    }
+                });
+        }
+    }
 }
 
 bool SyncController::active(const Held& held) const

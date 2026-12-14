@@ -269,6 +269,26 @@ void pair_server(Computer& church, Computer& server, const MemberLog::Founded& f
 
 }  // namespace
 
+TEST_CASE("A computer joining is told the library's size by the computers it joins through, and told again "
+          "when it changes",
+          "[link]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    CHECK(laptop.link.library_size(church.uid) == 0);
+    church.size = 5000;
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    join_through(laptop, church.uid, code, church.key(), church.port());
+    REQUIRE(seventhslide::test::wait_until([&] { return laptop.link.library_size(church.uid) == 5000; }));
+    // The church says nothing of the laptop's size, which has none to say.
+    CHECK(church.link.library_size(church.uid) == 0);
+
+    church.size = 7000;
+    church.link.library_changed(church.uid);
+    REQUIRE(seventhslide::test::wait_until([&] { return laptop.link.library_size(church.uid) == 7000; }));
+}
+
 TEST_CASE("A computer joins a library over the link, and the two stay in step", "[link]")
 {
     Computer church{"church", "Church PC"};

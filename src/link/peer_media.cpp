@@ -59,6 +59,13 @@ bool Peer::said_missing(const std::string& library, const std::string& path) con
     return st != state_.end() && st->second.missing_there.contains(item("media", path));
 }
 
+std::int64_t Peer::library_size(const std::string& library) const
+{
+    const auto st = state_.find(library);
+    return st != state_.end() && allowed_.contains(library) && st->second.their_have ? st->second.their_have->size
+                                                                                     : 0;
+}
+
 bool Peer::says_coming(const std::string& library, const std::string& path) const
 {
     const auto st = state_.find(library);

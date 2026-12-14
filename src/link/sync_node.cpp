@@ -51,26 +51,6 @@ QString q(const std::string& s)
 /// How often the disk is looked at.
 constexpr int k_disk_check_ms = 10 * 60 * 1000;
 
-/// What the library's media takes on the disk: its files, not the
-/// thumbnails or a transfer under way.
-std::int64_t media_bytes(const std::filesystem::path& media)
-{
-    namespace fs = std::filesystem;
-    std::int64_t total = 0;
-    std::error_code ec;
-    for (auto it = fs::recursive_directory_iterator(media, ec); !ec && it != fs::end(it);
-         it.increment(ec)) {
-        if (it->is_directory(ec) && it->path().filename() == library::k_thumbs_dirname) {
-            it.disable_recursion_pending();
-            continue;
-        }
-        if (it->is_regular_file(ec) && it->path().extension() != ".part") {
-            total += static_cast<std::int64_t>(it->file_size(ec));
-        }
-    }
-    return total;
-}
-
 /// Whether ``a`` and ``b`` are the same addresses, in whatever order: the
 /// order they are found in says nothing.
 bool same_addresses(const std::vector<std::string>& a, const std::vector<std::string>& b)
@@ -968,6 +948,13 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
         }
         // The list may name this computer now, or by another name.
         follow_self(uid);
+        // Its size, which a computer joining goes by, can change with nothing
+        // written to the store (the library opened, or media come): told.
+        const auto size = lib->size();
+        if (const auto held = held_.find(uid); held != held_.end() && held->second.told_size != size) {
+            held->second.told_size = size;
+            link_->library_changed(uid);
+        }
         if (!refreshing_.contains(uid)) {
             if (const auto report = lib->report(); report.apart) {
                 emit apart(uid);
@@ -1110,7 +1097,7 @@ void SyncNode::share(const std::string& uid)
     auto* lib = held.sync.get();
     link_->add_library({uid, lib->machine(), lib->shared_store(), lib->media(), lib->pieces(),
                         [lib] { return lib->missing_media(); }, [lib] { return lib->media_room(); },
-                        [lib] { return lib->applied_files(); }});
+                        [lib] { return lib->applied_files(); }, [lib] { return lib->size(); }});
 }
 
 void SyncNode::let_go(const std::string& uid)
@@ -1482,7 +1469,7 @@ json SyncNode::status() const
                    {"missing_media", lib->missing_media().size()},
                    {"media_coming", link_->media_coming(uid).size()},
                    {"media_going", link_->media_going(uid).size()},
-                   {"media_bytes", media_bytes(lib->media())},
+                   {"media_bytes", library::media_bytes(lib->media(), false)},
                    {"size_limit", list.size_limit},
                    {"size_used", report.media.used},
                    {"over_limit", report.media.over.size()},

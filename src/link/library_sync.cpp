@@ -140,6 +140,8 @@ struct LibrarySync::Work {
         bool list_unreadable = false;
         std::optional<std::vector<db::MediaDigest>> missing;
         std::optional<sync::MediaUse> media;
+        /// ``Report::size``, as this sync found it.
+        std::optional<std::int64_t> size;
         std::map<std::string, std::int64_t> applied;
         /// The computers files here wait on that the gate refuses
         /// (``SyncResult::waiting_on``).
@@ -509,6 +511,7 @@ struct LibrarySync::Work {
             out.not_applied_count = result.not_applied.size() + result.not_applied_more;
             out.unsent = unsent_after(result);
             out.arrived = arrived();
+            out.size = out.arrived ? eng.newest_parts_bytes() + result.media.used : 0;
             out.applied = db::SyncBookkeeping(opened_db()).applied();
             // Only those it refuses: one whose files are on their way, or will
             // be once a connection is back, is not waited on for good.
@@ -580,6 +583,9 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
                 try {
                     report_.media = work->engine->media_use();
                     take_missing(work->engine->missing_media(report_.media));
+                    if (report_.arrived) {
+                        report_.size = work->engine->newest_parts_bytes() + report_.media.used;
+                    }
                 } catch (const std::exception&) {
                     // the first sync says what is wrong
                 }
@@ -798,6 +804,9 @@ void LibrarySync::run_sync()
             }
             if (outcome.media) {
                 report_.media = std::move(*outcome.media);
+            }
+            if (outcome.size) {
+                report_.size = *outcome.size;
             }
             if (outcome.joined && outcome.problem.empty()) {
                 report_.applied = outcome.applied;
@@ -1432,6 +1441,12 @@ LibrarySync::Report LibrarySync::report() const
 {
     const std::lock_guard lock(mutex_);
     return report_;
+}
+
+std::int64_t LibrarySync::size() const
+{
+    const std::lock_guard lock(mutex_);
+    return report_.size;
 }
 
 std::int64_t LibrarySync::media_room() const

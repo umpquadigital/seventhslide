@@ -12,6 +12,7 @@
 #include "facade_all.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
+#include "join_progress.hpp"
 #include "operator_ui.hpp"
 #include "shipped_fonts.hpp"
 #include "song_list_model.hpp"
@@ -324,6 +325,9 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
         }
     });
     const auto release = qScopeGuard([&] { let_go = true; });
+    seventhslide::test::OperatorUi ui(laptop.facade, QStringLiteral("songs"), laptop.sync.get());
+    QObject* bar = ui.find_component("AppBar");
+    REQUIRE(bar != nullptr);
     const auto own = laptop.facade.libraries()->activeLibraryId();
     REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
     const auto joined = laptop.await(QStringLiteral("join"));
@@ -333,6 +337,26 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     REQUIRE(entry != nullptr);
     const auto mark = seventhslide::library::sync_root(entry->root) / "arriving";
     CHECK(std::filesystem::exists(mark));
+    // How far it has come, by the size the church says it is: known, and
+    // short of all of it while its file is held. The bar's row for it shows
+    // it.
+    const auto progress = [&] {
+        return laptop.sync->libraryStates().value(id).toMap().value(QStringLiteral("progress"));
+    };
+    REQUIRE(wait_until([&] { return progress().isValid(); }));
+    CHECK(progress().toDouble() >= 0.0);
+    CHECK(progress().toDouble() < 1.0);
+    // Half the file's bytes here, under another name: measured as they come
+    // (the file still on its way keeps it moving), and still short of all.
+    std::filesystem::create_directories(seventhslide::library::media_root(entry->root));
+    write_file_bytes(seventhslide::library::media_root(entry->root) / "half.bin",
+                     std::string(12 * 1000 * 1000, 'h'));
+    REQUIRE(wait_until([&] { return progress().toDouble() >= 0.4; }));
+    CHECK(progress().toDouble() < 1.0);
+    REQUIRE(wait_until([&] {
+        const auto joins = bar->property("joins").toList();
+        return joins.size() == 1 && joins.front().toMap().value(QStringLiteral("measured")).toBool();
+    }));
     // Well past the hold: still not opened, with its file still to come.
     run_events_for(1500);
     CHECK_FALSE(laptop.facade.libraries()->switchLibrary(id).isEmpty());
@@ -358,6 +382,42 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     run_events_for(2000);
     CHECK(church.text("SELECT COUNT(*) FROM outputs") == "1");
     CHECK(laptop.text("SELECT COUNT(*) FROM outputs") == "1");
+}
+
+TEST_CASE("How far a join has come is the bytes here of the size said, less the files no computer has",
+          "[syncapp]")
+{
+    using seventhslide::app::join_progress;
+    CHECK_FALSE(join_progress(0, 0, 0));
+    CHECK(join_progress(0, 100, 0) == 0.0);
+    CHECK(join_progress(50, 100, 0) == 0.5);
+    // The two ends do not measure to the byte: never past all of it.
+    CHECK(join_progress(150, 100, 0) == 1.0);
+    // A file no computer has will not come: off the size.
+    CHECK(join_progress(40, 100, 20) == 0.5);
+    CHECK_FALSE(join_progress(0, 100, 100));
+}
+
+TEST_CASE("What is here of a library being joined is its snapshot parts and media files, each coming as far "
+          "as it has come",
+          "[syncapp]")
+{
+    seventhslide::test::TempDir dir;
+    seventhslide::sync::FolderStore store(dir.path / "sync");
+    const auto media = dir.path / "media";
+    // Nothing yet, not even the folders.
+    CHECK(seventhslide::app::joining_bytes_here(store, media) == 0);
+
+    std::filesystem::create_directories(dir.path / "sync" / "snapshot_parts");
+    write_file_bytes(dir.path / "sync" / "snapshot_parts" / (std::string(64, 'a') + ".json"), std::string(10, 'p'));
+    std::filesystem::create_directories(media / "images");
+    std::filesystem::create_directories(media / "videos");
+    std::filesystem::create_directories(media / "thumbs");
+    write_file_bytes(media / "images" / "a.png", std::string(7, 'i'));
+    write_file_bytes(media / "videos" / "b.mp4.part", std::string(5, 'v'));
+    // Made here, not fetched.
+    write_file_bytes(media / "thumbs" / "a.png", std::string(3, 't'));
+    CHECK(seventhslide::app::joining_bytes_here(store, media) == 10 + 7 + 5);
 }
 
 TEST_CASE("The bar shows how the open library syncs, and opens the Sync page", "[syncapp]")
