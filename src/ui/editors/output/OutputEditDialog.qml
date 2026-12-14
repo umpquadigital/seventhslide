@@ -63,6 +63,24 @@ ModalWindow {
         onAccepted: outputEditState.confirmDeleteTheme()
     }
 
+    AppDialog {
+        id: destinationRemoveConfirm
+        objectName: "destinationRemoveConfirm"
+        /// The destination it asks about.
+        property string destId: ""
+        title: qsTr("Remove destination")
+        acceptLabel: qsTr("Remove")
+        danger: true
+        onAccepted: outputEditState.destState.removeDestination(destinationRemoveConfirm.destId)
+    }
+    Connections {
+        target: outputEditState.destState
+        function onRemoveAsked(id, message) {
+            destinationRemoveConfirm.destId = id
+            destinationRemoveConfirm.ask(message)
+        }
+    }
+
     WindowShell {
         id: modalBox
         anchors.centerIn: parent

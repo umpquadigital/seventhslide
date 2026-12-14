@@ -8,10 +8,11 @@ import SeventhSlide
 // The destinations table: one dark well split in two, as Settings > Libraries
 // & Profiles is, for the Output window's Destinations page and a signage
 // machine's destinations (Settings › Signage). Over the well, as Settings'
-// Stacks has them: Up and Down for the one selected, then Delete, and New, a
-// menu of the types its editor has, saying why one cannot be used. On the
-// left of the well the destinations, each with its type, and a switch to stop
-// sending to it without losing its setup. On the right, under its type, the
+// Stacks has them: Up and Down for the one selected, then Remove, which asks
+// first (``removeAsked``, which the window shows), and New, a menu of the
+// types its editor has, saying why one cannot be used. On the left of the
+// well the destinations, each with its type, and a switch to stop sending to
+// it without losing its setup. On the right, under its type, the
 // settings of the one selected (display, NDI, virtual camera, Blackmagic) and
 // its format (the size it is sent at; an NDI source can be sound alone).
 // What only this computer's own have (Live, the NDI transport, a window
@@ -67,7 +68,7 @@ Item {
         anchors.fill: parent
         spacing: 14
 
-        // Up and Down for the one selected, then Delete and New, over the well.
+        // Up and Down for the one selected, then Remove and New, over the well.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -90,11 +91,12 @@ Item {
             }
             Item { Layout.fillWidth: true }
             AppButton {
+                objectName: "destinationRemove"
                 size: "control"
                 hint: qsTr("Remove")
                 iconSource: Icons.url("trash", ink)
                 enabled: panel.dest !== null
-                onClicked: panel.dialog.removeDestination(panel.dest.id)
+                onClicked: panel.dialog.askRemoveDestination(panel.dest.id)
             }
             AppButton {
                 id: newButton

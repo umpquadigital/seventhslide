@@ -778,6 +778,69 @@ TEST_CASE("Up and Down over the destinations reorder the one selected",
     CHECK(ui.warnings().empty());
 }
 
+// Remove asks first, as deleting a theme does: Cancel keeps the destination.
+TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path / "data"));
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    OperatorUi ui(facade);
+    DestinationsTab tab(ui);
+    REQUIRE(tab.dests->setProperty("shown", true));
+
+    QStringList ids;
+    for (const char* name : {"Booth", "Stage"}) {
+        call(tab.dests, "addDestination", QStringLiteral("display"));
+        ids << tab.text("selectedDestId");
+        call(tab.dests, "setDestinationName", ids.back(), QString::fromLatin1(name));
+    }
+    REQUIRE(ids.size() == 2);
+    QTest::qWait(50);
+
+    const auto count = [&] { return tab.dests->property("destinations").toList().size(); };
+    QQuickItem* remove = nullptr;
+    for (auto* item : visible_qml_items_of(tab.panel, "AppButton")) {
+        if (item->objectName() == QStringLiteral("destinationRemove")) {
+            remove = item;
+        }
+    }
+    REQUIRE(remove != nullptr);
+    auto* confirm = ui.window()->findChild<QQuickItem*>(QStringLiteral("destinationRemoveConfirm"));
+    REQUIRE(confirm != nullptr);
+    const auto press = [&](QQuickItem* item) {
+        click(ui.window(), centre_of(item));
+        QTest::qWait(20);
+    };
+    const auto confirm_button = [&](const QString& label) {
+        REQUIRE(confirm->property("open").toBool());
+        QQuickItem* text = visible_text_under(confirm, label);
+        REQUIRE(text != nullptr);
+        return text;
+    };
+
+    // Stage, the last added, is selected; Remove names it and waits.
+    press(remove);
+    REQUIRE(confirm->property("open").toBool());
+    CHECK(confirm->property("blurb").toString().contains(QStringLiteral("Stage")));
+    CHECK(count() == 2);
+
+    press(confirm_button(QStringLiteral("Cancel")));
+    CHECK_FALSE(confirm->property("open").toBool());
+    CHECK(count() == 2);
+
+    press(remove);
+    press(confirm_button(QStringLiteral("Remove")));
+    CHECK_FALSE(confirm->property("open").toBool());
+    REQUIRE(count() == 1);
+    CHECK(tab.dests->property("destinations").toList().front().toMap().value(QStringLiteral("id"))
+          == ids[0]);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("A destination matches the output or is sent smaller or as sound alone",
           "[ui][output-edit][destinations]")
 {
