@@ -261,9 +261,6 @@ namespace seventhslide::link {
 /// opening (``hello`` with ``app``, then perhaps ``update_now``), read before
 /// the versions are compared.
 inline constexpr int k_protocol_version = 13;
-/// How long a connection whose other end speaks another protocol stays open
-/// after its hello, for an ``update_now`` that may follow it.
-inline constexpr int k_opening_grace_ms = 2000;
 /// The longest SeventhSlide version a hello or ``update_now`` may say.
 inline constexpr std::size_t k_longest_version = 64;
 /// A signage machine's status (``signage_status``), as it sealed it with its

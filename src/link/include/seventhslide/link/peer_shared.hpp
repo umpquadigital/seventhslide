@@ -49,6 +49,11 @@ inline constexpr std::int64_t k_large_media = 16 * 1024 * 1024;
 /// The most parts of a snapshot one connection asks for at once: from the one
 /// that sent its index.
 inline constexpr std::size_t k_parts_at_once = 4;
+/// How long a connection whose other end speaks another protocol stays open
+/// after its hello, for an ``update_now`` that may follow it
+/// (``PeerShared::opening_grace_ms``); and how long one closing has to finish
+/// sending what it said last (``~Peer``).
+inline constexpr int k_opening_grace_ms = 2000;
 /// The most parts a snapshot's index may name: 16 GiB of records in parts of
 /// about 4 MiB (``sync::k_snapshot_part_bytes``). Ten Bibles and 2,000 songs
 /// make some 13, and a hundred Bibles some 250. An index naming more is
@@ -105,6 +110,9 @@ struct PeerShared {
     /// real computer needs for that is a moment, and it holds a place meanwhile
     /// (``k_max_unadmitted``).
     int handshake_ms = 5000;
+    /// How long one that speaks another protocol stays open after its hello
+    /// (``k_opening_grace_ms``; tests shorten it).
+    int opening_grace_ms = k_opening_grace_ms;
     /// The libraries this computer joins through the computer with this key
     /// (``Reach``): a connection that computer makes offers them in its hello,
     /// as one this computer makes does. Empty for none.

@@ -3227,12 +3227,12 @@ TEST_CASE("A computer that speaks another protocol is refused, saying which to u
     }
     SECTION("an earlier one, which says nothing more: closed in a moment")
     {
+        church.link.shared().opening_grace_ms = 200;
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), "Raw", here - 1);
-        REQUIRE(seventhslide::test::wait_until([&] { return !church.closed.empty(); },
-                                               seventhslide::link::k_opening_grace_ms + 3000));
-        raw.read();
+        REQUIRE(raw.run_until_closed());
+        REQUIRE_FALSE(church.closed.empty());
         CHECK(raw.first("have") == nullptr);
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("an earlier SeventhSlide"));
         CHECK(heard == std::vector<std::string>{""});

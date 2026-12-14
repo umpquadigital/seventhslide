@@ -607,7 +607,7 @@ void Peer::take_hello(const json& message)
                                     .arg(runs);
         // The opening's last part, an ``update_now``, may follow the hello:
         // closed once anything more comes, or in a moment.
-        QTimer::singleShot(k_opening_grace_ms, this, &Peer::close_after_opening);
+        QTimer::singleShot(shared_.opening_grace_ms, this, &Peer::close_after_opening);
         return;
     }
     machine_ = text_of(message, "machine");
