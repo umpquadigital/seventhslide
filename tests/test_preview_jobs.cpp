@@ -251,7 +251,10 @@ TEST_CASE("Previews laid out on several threads at once match the GUI thread's",
         }
     }
     facade.library_show().themes()->clear_previews();
-    const QImage theme_here = facade.library_show().themes()->render_preview(theme, size);
+    // Painted here too, not read back from a stored JPEG.
+    auto theme_here_job = facade.library_show().themes()->prepare_preview(theme, size);
+    theme_here_job.store = {};
+    const QImage theme_here = seventhslide::app::finish_preview(theme_here_job);
     const QImage tile_here = facade.freeformLibrary()->render_freeform_library_thumb(id, size);
     REQUIRE_FALSE(theme_here.isNull());
     REQUIRE_FALSE(tile_here.isNull());
@@ -338,6 +341,35 @@ TEST_CASE("A theme thumb painted once comes back from the disk", "[app][previews
     CHECK(painted_for(QSize(960, 540)));
     CHECK(painted_for(QSize(960, 540)));
     CHECK(stored_theme_thumbs(tmp.path) == 2);
+}
+
+TEST_CASE("A theme thumb looks the same painted as read back from the disk", "[app][previews]")
+{
+    seventhslide::test::ensure_qt_application();
+    // At a size it is kept at, and at one it is kept larger than.
+    for (const QSize size : {QSize(320, 180), QSize(200, 113)}) {
+        CAPTURE(size.width());
+        seventhslide::test::TempDir tmp;
+        SessionFacade facade;
+        REQUIRE(facade.open_memory_database());
+        facade.set_media_root(tmp.path);
+        auto& themes = *facade.library_show().themes();
+        const QString url = text_theme_url(facade, QStringLiteral("Main"));
+
+        // Two views asking at once: neither finds it, the first paints it.
+        const auto first_job = themes.prepare_preview(url, size);
+        const auto second_job = themes.prepare_preview(url, size);
+        REQUIRE(first_job.store);
+        REQUIRE(second_job.store);
+        const QImage first = finish_elsewhere(first_job);
+        const QImage second = finish_elsewhere(second_job);
+        REQUIRE_FALSE(first.isNull());
+        CHECK(stored_theme_thumbs(tmp.path) == 1);
+        CHECK(second == first);
+        // And the next time, from the disk alone.
+        themes.clear_previews();
+        CHECK(finish_elsewhere(themes.prepare_preview(url, size)) == first);
+    }
 }
 
 // A thumb outlives the session, so it must not be painted from a decode that

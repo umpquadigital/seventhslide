@@ -3410,6 +3410,8 @@ std::vector<Scene> dialog_scenes()
                          map, "openPicker", Q_ARG(QVariant, QString::fromStdString(out.id)),
                          Q_ARG(QVariant, QString::fromStdString(out.name)),
                          Q_ARG(QVariant, QVariant(slot))));
+                     // Its cards once their thumbs are in.
+                     wait_for_pictures(ui);
                  }});
     // The theme picker's tag menu, as the song editor opens the picker,
     // one tag picked.
