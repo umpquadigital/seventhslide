@@ -124,13 +124,14 @@ struct RawPeer {
     }
 
     /// Connect, running the event loop meanwhile: the computer at the other
-    /// end answers from this same thread.
+    /// end answers from this same thread. False once it is turned away.
     bool connect_to(quint16 port)
     {
         socket.connectToHostEncrypted("127.0.0.1", port);
         QElapsedTimer timer;
         timer.start();
-        while (!socket.isEncrypted() && timer.elapsed() < 5000) {
+        while (!socket.isEncrypted() && socket.state() != QAbstractSocket::UnconnectedState
+               && timer.elapsed() < seventhslide::test::scaled(5000)) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
         }
         return socket.isEncrypted();
@@ -193,12 +194,23 @@ struct RawPeer {
     }
     /// Run everything until a ``type`` message has come, for up to ``ms``;
     /// whether it came.
-    bool run_until(const std::string& type, int ms = 5000)
+    bool run_until(const std::string& type, int ms = seventhslide::test::scaled(5000))
     {
         return seventhslide::test::wait_until(
             [&] {
                 read();
                 return first(type) != nullptr;
+            },
+            ms);
+    }
+    /// Run everything until the other end has closed the connection, for up
+    /// to ``ms``, reading what came before it; whether it did.
+    bool run_until_closed(int ms = seventhslide::test::scaled(5000))
+    {
+        return seventhslide::test::wait_until(
+            [&] {
+                read();
+                return !connected();
             },
             ms);
     }
@@ -870,17 +882,15 @@ TEST_CASE("Nothing a computer on the network sends brings a SeventhSlide down", 
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, code, 1);
-        raw.run({&church});
         // Taken as no name: the invite still lets it in.
-        CHECK(raw.first("have") != nullptr);
+        CHECK(raw.run_until("have"));
     }
     SECTION("a machine id that would leave the folder")
     {
         RawPeer raw("../../escape");
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, code);
-        raw.run({&church});
-        CHECK_FALSE(raw.connected());
+        REQUIRE(raw.run_until_closed());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("machine id"));
     }
     SECTION("values of the wrong kind everywhere")
@@ -895,8 +905,7 @@ TEST_CASE("Nothing a computer on the network sends brings a SeventhSlide down", 
         raw.send({{"type", "have"}, {"library", church.uid}, {"changes", {{"church", "many"}}}});
         raw.run({&church});
         raw.send({{"type", 7}});
-        raw.run({&church});
-        CHECK_FALSE(raw.connected());
+        CHECK(raw.run_until_closed());
     }
     SECTION("files said to be coming that are not files, or too many")
     {
@@ -904,22 +913,20 @@ TEST_CASE("Nothing a computer on the network sends brings a SeventhSlide down", 
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, code);
-        raw.run({&church});
+        REQUIRE(raw.run_until("have"));
         std::vector<std::string> paths{"../../etc/passwd"};
         if (too_many) {
             paths.assign(1001, "images/a.png");
         }
         raw.send({{"type", "coming"}, {"library", church.uid}, {"paths", paths}});
-        raw.run({&church});
-        CHECK_FALSE(raw.connected());
+        CHECK(raw.run_until_closed());
     }
     SECTION("frames that are not frames")
     {
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
         raw.socket.write(QByteArray("\xff\xff\xff\xff\x07garbage", 12));
-        raw.run({&church});
-        CHECK_FALSE(raw.connected());
+        CHECK(raw.run_until_closed());
     }
     SECTION("a message nested deeper than any")
     {
@@ -1642,10 +1649,10 @@ TEST_CASE("A viewer is not sent the locked admin key, even when it asks", "[link
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin));
         raw.send({{"type", "want"}, {"library", church.uid}, {"admin_keys", {fingerprint}}});
-        raw.run({&church});
+        // Said missing, in its place.
+        REQUIRE(raw.run_until("missing"));
         CHECK(raw.first("admin_key") == nullptr);
         const auto* missing = raw.first("missing");
-        REQUIRE(missing != nullptr);
         CHECK(missing->value("kind", "") == "admin_key");
     }
     SECTION("joining as an editor")
@@ -1654,8 +1661,7 @@ TEST_CASE("A viewer is not sent the locked admin key, even when it asks", "[link
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
         raw.send({{"type", "want"}, {"library", church.uid}, {"admin_keys", {fingerprint}}});
-        raw.run({&church});
-        CHECK(raw.first("admin_key") != nullptr);
+        CHECK(raw.run_until("admin_key"));
     }
 }
 
@@ -1890,8 +1896,7 @@ TEST_CASE("A join entry gets in only the computer it adds, and a stranger hears 
                     {"version", seventhslide::link::k_protocol_version},
                     {"machine", "thief"},
                     {"libraries", nlohmann::json::array({offered})}});
-        thief.run({&church});
-        CHECK_FALSE(thief.connected());
+        REQUIRE(thief.run_until_closed());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("shares no library"));
     }
     SECTION("its own entry, on its own key")
@@ -1899,7 +1904,7 @@ TEST_CASE("A join entry gets in only the computer it adds, and a stranger hears 
         RawPeer laptop("laptop");
         REQUIRE(laptop.connect_to(church.port()));
         laptop.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-        laptop.run({&church});
+        CHECK(laptop.run_until("have"));
         CHECK(laptop.connected());
     }
     SECTION("a code already used, however it was come by")
@@ -1914,8 +1919,7 @@ TEST_CASE("A join entry gets in only the computer it adds, and a stranger hears 
         RawPeer late("late");
         REQUIRE(late.connect_to(church.port()));
         late.hello(church.uid, code);
-        late.run({&church});
-        CHECK_FALSE(late.connected());
+        CHECK(late.run_until_closed());
         REQUIRE_FALSE(church.closed.empty());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("shares no library"));
         CHECK(late.first("member") == nullptr);
@@ -1939,9 +1943,8 @@ TEST_CASE("A join entry gets in only the computer it adds, and a stranger hears 
         RawPeer laptop("laptop");
         REQUIRE(laptop.connect_to(church.port()));
         laptop.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-        laptop.run({&church});
+        REQUIRE(laptop.run_until("offer"));
         const auto* offer = laptop.first("offer");
-        REQUIRE(offer != nullptr);
         CHECK(offer->value("name", "") == "Church PC");
     }
 }
@@ -1976,8 +1979,7 @@ TEST_CASE("Media nobody asked for is let go by, and an expired invite gets no co
         RawPeer raw("late");
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, church.members().invite(Role::Editor, "2000-01-01T00:00:00Z", founded.admin));
-        raw.run({&church});
-        CHECK_FALSE(raw.connected());
+        REQUIRE(raw.run_until_closed());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("shares no library"));
     }
     SECTION("a withdrawn invite")
@@ -1988,8 +1990,7 @@ TEST_CASE("Media nobody asked for is let go by, and an expired invite gets no co
         RawPeer raw("late");
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, code);
-        raw.run({&church});
-        CHECK_FALSE(raw.connected());
+        REQUIRE(raw.run_until_closed());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("shares no library"));
     }
 }
@@ -2196,16 +2197,16 @@ void send_part(RawPeer& raw, const std::string& uid, const std::string& sha256, 
     }
 }
 
-/// Run ``raw`` and ``c`` until ``done``, for 20 seconds at most
-/// (``scaled``): whether it came to be.
-bool run_until(RawPeer& raw, Computer& c, const std::function<bool()>& done)
+/// Run everything, ``raw`` reading what comes, until ``done``, for 20
+/// seconds at most (``scaled``): whether it came to be.
+bool run_until(RawPeer& raw, const std::function<bool()>& done)
 {
-    QElapsedTimer timer;
-    timer.start();
-    while (!done() && timer.elapsed() < seventhslide::test::scaled(20000)) {
-        raw.run({&c}, 100);
-    }
-    return done();
+    return seventhslide::test::wait_until(
+        [&] {
+            raw.read();
+            return done();
+        },
+        seventhslide::test::scaled(20000));
 }
 
 /// The parts every ``want`` ``raw`` got asked for, in turn.
@@ -2390,7 +2391,7 @@ TEST_CASE("A snapshot is stored once its parts are; a bad part is blamed on its 
     const auto second = std::ranges::find(s.parts, asked[1], &seventhslide::sync::SnapshotPartRef::sha256)
                         - s.parts.begin();
     send_part(bad, s.church.uid, asked[0], s.part_text(static_cast<std::size_t>(first)));
-    REQUIRE(run_until(bad, s.laptop, [&] { return !s.laptop.store.parts().empty(); }));
+    REQUIRE(run_until(bad, [&] { return !s.laptop.store.parts().empty(); }));
     bad.run({&s.laptop});
     // A part is kept as it comes; the snapshot is not, while one is missing.
     CHECK(parts_in(s.laptop.store) == std::vector<std::string>{asked[0]});
@@ -2403,7 +2404,7 @@ TEST_CASE("A snapshot is stored once its parts are; a bad part is blamed on its 
     auto damaged = s.part_text(static_cast<std::size_t>(second));
     damaged[damaged.size() / 2] ^= 1;
     send_part(bad, s.church.uid, asked[1], damaged);
-    REQUIRE(run_until(bad, s.laptop, [&] { return !s.laptop.refused.empty(); }));
+    REQUIRE(run_until(bad, [&] { return !s.laptop.refused.empty(); }));
     bad.run({&s.laptop});
     REQUIRE(s.laptop.refused.size() == 1);
     CHECK_THAT(s.laptop.refused.front().toStdString(), ContainsSubstring("not the part its snapshot names"));
@@ -2462,7 +2463,7 @@ TEST_CASE("What came of a part let go of part way is let go of too, and the part
     auto damaged = text(other);
     damaged[damaged.size() / 2] ^= 1;
     send_part(raw, s.church.uid, other, damaged);
-    REQUIRE(run_until(raw, s.laptop, [&] { return !s.laptop.refused.empty(); }));
+    REQUIRE(run_until(raw, [&] { return !s.laptop.refused.empty(); }));
     for (auto offset = seventhslide::link::k_max_bytes_frame; offset < size; offset += seventhslide::link::k_max_bytes_frame) {
         piece(offset);
     }
@@ -2475,8 +2476,7 @@ TEST_CASE("What came of a part let go of part way is let go of too, and the part
     raw.send({{"type", "have"},
               {"library", s.church.uid},
               {"snapshots", nlohmann::json::array({nlohmann::json::array({s.name.machine, s.name.files})})}});
-    raw.run({&s.laptop});
-    REQUIRE(raw.first("want") != nullptr);
+    REQUIRE(raw.run_until("want"));
     raw.send({{"type", "snapshot"},
               {"library", s.church.uid},
               {"machine", s.name.machine},
@@ -2627,9 +2627,8 @@ TEST_CASE("Only the newest snapshot another computer has is fetched, one at a ti
               {"library", s.church.uid},
               {"snapshots", nlohmann::json::array({nlohmann::json::array({s.name.machine, s.name.files - 1}),
                                                    nlohmann::json::array({s.name.machine, s.name.files})})}});
-    raw.run({&s.laptop});
+    REQUIRE(raw.run_until("want"));
     const auto* want = raw.first("want");
-    REQUIRE(want != nullptr);
     CHECK(want->at("snapshots") == nlohmann::json::array({nlohmann::json::array({s.name.machine, s.name.files})}));
     s.send_index(raw, s.name, s.index);
     s.parts_asked(raw);
@@ -2853,7 +2852,7 @@ TEST_CASE("A part this computer cannot write is not blamed on its sender", "[lin
     const auto asked = s.parts_asked(raw);
     const auto n = std::ranges::find(s.parts, asked[0], &seventhslide::sync::SnapshotPartRef::sha256) - s.parts.begin();
     send_part(raw, s.church.uid, asked[0], s.part_text(static_cast<std::size_t>(n)));
-    REQUIRE(run_until(raw, s.laptop, [&] { return !s.laptop.troubles.empty(); }));
+    REQUIRE(run_until(raw, [&] { return !s.laptop.troubles.empty(); }));
     CHECK_THAT(s.laptop.troubles.front().toStdString(), ContainsSubstring("could not be written"));
     CHECK(s.laptop.refused.empty());
     CHECK_FALSE(s.stored());
@@ -2868,7 +2867,7 @@ TEST_CASE("A part this computer cannot write is not blamed on its sender", "[lin
         }
     }
     clock.advance(s.laptop.link.shared().unanswered_ms);
-    REQUIRE(run_until(raw, s.laptop, [&] {
+    REQUIRE(run_until(raw, [&] {
         return std::ranges::any_of(raw.got, [](const nlohmann::json& m) {
             return m.value("type", "") == "want" && !m.value("snapshots", nlohmann::json::array()).empty();
         });
@@ -2921,7 +2920,7 @@ TEST_CASE("A part sent again while it is checked and written is written once", "
     }
     // Another after them: once it is written, so is what came before, in turn.
     send_part(raw, s.church.uid, asked[1], s.church.store.read_part(asked[1]));
-    REQUIRE(run_until(raw, s.laptop, [&] {
+    REQUIRE(run_until(raw, [&] {
         const auto here = parts_in(s.laptop.store);
         return std::ranges::find(here, asked[1]) != here.end();
     }));
@@ -2939,7 +2938,7 @@ TEST_CASE("A snapshot's parts another connection was fetching when it paused or 
     s.offer(office);
     const auto asked = s.parts_asked(office);
     send_part(office, s.church.uid, asked[0], s.church.store.read_part(asked[0]));
-    REQUIRE(run_until(office, s.laptop, [&] { return !s.laptop.store.parts().empty(); }));
+    REQUIRE(run_until(office, [&] { return !s.laptop.store.parts().empty(); }));
 
     // Another has it too; while the first fetches it, it is not asked for.
     RawPeer pew("pew");
@@ -2958,7 +2957,7 @@ TEST_CASE("A snapshot's parts another connection was fetching when it paused or 
         office.socket.abort();
     }
     pew.got.clear();
-    REQUIRE(run_until(pew, s.laptop, [&] { return pew.first("want") != nullptr; }));
+    REQUIRE(run_until(pew, [&] { return pew.first("want") != nullptr; }));
     REQUIRE(pew.first("want")->at("snapshots").size() == 1);
     s.send_index(pew, s.name, s.index);
     std::set<std::string> sent;
@@ -2990,7 +2989,7 @@ TEST_CASE("A snapshot whose sender sends no part for a while is fetched from ano
     REQUIRE(clock.looked());
     clock.advance(s.laptop.link.shared().unanswered_ms);
     pew.got.clear();
-    REQUIRE(run_until(pew, s.laptop, [&] { return pew.first("want") != nullptr; }));
+    REQUIRE(run_until(pew, [&] { return pew.first("want") != nullptr; }));
     REQUIRE(pew.first("want")->at("snapshots").size() == 1);
     s.send_index(pew, s.name, s.index);
     std::set<std::string> sent;
@@ -3094,8 +3093,7 @@ TEST_CASE("A computer takes no more in pieces at once than one file may be", "[l
     RawPeer raw("raw");
     REQUIRE(raw.connect_to(church.port()));
     raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    raw.run({&church});
-    REQUIRE(raw.first("have") != nullptr);
+    REQUIRE(raw.run_until("have"));
     // A snapshot newer than any the church has, and a change file of its own
     // past its last: it asks for both.
     const auto next = church.store.sequences(Numbered::Changes, "church").back() + 1;
@@ -3103,12 +3101,13 @@ TEST_CASE("A computer takes no more in pieces at once than one file may be", "[l
               {"library", church.uid},
               {"changes", {{"church", next}}},
               {"snapshots", nlohmann::json::array({nlohmann::json::array({"raw", 1000})})}});
-    raw.run({&church});
+    REQUIRE(raw.run_until("want"));
     const auto* want = raw.first("want");
-    REQUIRE(want != nullptr);
     REQUIRE(want->at("snapshots").size() == 1);
     REQUIRE(want->at("changes").size() == 1);
-    const auto piece = [&](std::int64_t number, std::int64_t size) {
+    // One that ``closes`` the connection is waited on until it has; one that
+    // must not is given a moment to.
+    const auto piece = [&](std::int64_t number, std::int64_t size, bool closes = false) {
         const bool snapshot = number == 1000;
         raw.send({{"type", "piece"},
                   {"library", church.uid},
@@ -3118,14 +3117,17 @@ TEST_CASE("A computer takes no more in pieces at once than one file may be", "[l
                   {"offset", 0},
                   {"size", size}});
         raw.send_bytes(QByteArray(static_cast<qsizetype>(seventhslide::link::k_max_bytes_frame), '{'));
-        raw.run({&church});
+        if (closes) {
+            REQUIRE(raw.run_until_closed());
+        } else {
+            raw.run({&church});
+        }
     };
 
     SECTION("one larger than any sent in pieces")
     {
         const LoggedWarnings logged;
-        piece(1000, k_largest_store_file + 1);
-        CHECK_FALSE(raw.connected());
+        piece(1000, k_largest_store_file + 1, true);
         REQUIRE_FALSE(church.closed.empty());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("larger than any sent in pieces"));
         // Said, with what it was and its size.
@@ -3146,8 +3148,7 @@ TEST_CASE("A computer takes no more in pieces at once than one file may be", "[l
         piece(1000, k_largest_store_file);
         REQUIRE(raw.connected());
         const LoggedWarnings logged;
-        piece(next, k_largest_store_file - seventhslide::link::k_max_bytes_frame + 1);
-        CHECK_FALSE(raw.connected());
+        piece(next, k_largest_store_file - seventhslide::link::k_max_bytes_frame + 1, true);
         REQUIRE_FALSE(church.closed.empty());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("more of files in pieces"));
         INFO(logged.all());
@@ -3169,9 +3170,8 @@ TEST_CASE("A computer that sends a file too large is said once, whatever size it
         raw.send({{"type", "have"},
                   {"library", church.uid},
                   {"snapshots", nlohmann::json::array({nlohmann::json::array({"raw", 1000})})}});
-        raw.run({&church});
+        REQUIRE(raw.run_until("want"));
         const auto* want = raw.first("want");
-        REQUIRE(want != nullptr);
         REQUIRE(want->at("snapshots").size() == 1);
         raw.send({{"type", "piece"},
                   {"library", church.uid},
@@ -3181,8 +3181,7 @@ TEST_CASE("A computer that sends a file too large is said once, whatever size it
                   {"offset", 0},
                   {"size", size}});
         raw.send_bytes(QByteArray(static_cast<qsizetype>(seventhslide::link::k_max_bytes_frame), '{'));
-        raw.run({&church});
-        REQUIRE_FALSE(raw.connected());
+        REQUIRE(raw.run_until_closed());
     }
     INFO(logged.all());
     CHECK(logged.count({"Raw sent", "snapshot/raw/1000"}) == 1);
@@ -3279,8 +3278,7 @@ TEST_CASE("A computer not yet let in holds little open, and learns nothing", "[l
         const char header[] = {static_cast<char>(n >> 24), static_cast<char>(n >> 16),
                                static_cast<char>(n >> 8), static_cast<char>(n), 0};
         raw.socket.write(header, sizeof header);
-        raw.run({&church});
-        CHECK_FALSE(raw.connected());
+        REQUIRE(raw.run_until_closed());
         REQUIRE_FALSE(church.closed.empty());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("not a sync message"));
     }
@@ -3289,8 +3287,7 @@ TEST_CASE("A computer not yet let in holds little open, and learns nothing", "[l
         church.link.set_hello_timeout(300);
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
-        raw.run({&church}, 1200);
-        CHECK_FALSE(raw.connected());
+        REQUIRE(raw.run_until_closed());
         REQUIRE_FALSE(church.closed.empty());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("did not say who it is"));
     }
@@ -3304,15 +3301,15 @@ TEST_CASE("A computer not yet let in holds little open, and learns nothing", "[l
         }
         RawPeer extra("extra");
         (void)extra.connect_to(church.port());
-        extra.run({&church}, 300);
-        CHECK_FALSE(extra.connected());
+        CHECK(extra.run_until_closed());
+        // Those already waiting are kept: the church closed none of them.
+        CHECK(static_cast<int>(church.link.peers().size()) == seventhslide::link::k_max_unadmitted_per_address);
         for (const auto& raw : waiting) {
             CHECK(raw->connected());
         }
         // One let in makes room for another.
         waiting.front()->hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-        waiting.front()->run({&church});
-        REQUIRE(waiting.front()->first("have") != nullptr);
+        REQUIRE(waiting.front()->run_until("have"));
         RawPeer next("next");
         REQUIRE(next.connect_to(church.port()));
         next.run({&church}, 300);
@@ -3322,16 +3319,14 @@ TEST_CASE("A computer not yet let in holds little open, and learns nothing", "[l
     {
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
-        raw.run({&church}, 200);
+        REQUIRE(raw.run_until("hello"));
         const auto* hello = raw.first("hello");
-        REQUIRE(hello != nullptr);
         CHECK(hello->at("libraries").empty());
         raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-        raw.run({&church});
+        REQUIRE(raw.run_until("offer"));
         const auto* offer = raw.first("offer");
-        REQUIRE(offer != nullptr);
         CHECK(offer->at("library") == church.uid);
-        CHECK(raw.first("have") != nullptr);
+        CHECK(raw.run_until("have"));
     }
 }
 
@@ -4049,9 +4044,8 @@ TEST_CASE("Connections that go away, however many, leave the door open", "[link]
     RawPeer raw("office");
     REQUIRE(raw.connect_to(port));
     raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-    raw.run({&church});
+    CHECK(raw.run_until("have"));
     CHECK(raw.connected());
-    CHECK(raw.first("have") != nullptr);
 }
 
 TEST_CASE("Those hanging back from many addresses give way to a real computer", "[link][hardening]")
@@ -4195,13 +4189,17 @@ TEST_CASE("One that never finishes TLS goes before one that has yet to say hello
     Computer church{"church", "Church PC"};
     (void)put_online(church);
     church.link.set_handshake_timeout(300);
-    church.link.set_hello_timeout(5000);
+    church.link.set_hello_timeout(60000);
     QTcpSocket plain;
     plain.connectToHost(QHostAddress::LocalHost, church.port());
     RawPeer raw("raw");
     REQUIRE(raw.connect_to(church.port()));
-    run_events_for(800);
-    CHECK(plain.state() == QAbstractSocket::UnconnectedState);
+    // At the handshake's time, well before hello's.
+    CHECK(seventhslide::test::wait_until([&] { return plain.state() == QAbstractSocket::UnconnectedState; },
+                                         seventhslide::test::scaled(3000)));
+    // Past the keep-alive's next looks (every 100 ms here), the other is still
+    // there: the handshake's time is not its time.
+    run_events_for(300);
     CHECK(raw.connected());
 }
 
@@ -4210,6 +4208,7 @@ TEST_CASE("Those that stay, saying nothing, hold only their share, and are count
     Computer church{"church", "Church PC"};
     (void)put_online(church);
     church.link.set_hello_timeout(600);
+    church.link.set_handshake_timeout(60000);
     const auto port = church.port();
 
     // Plain connections that never begin TLS, all from one address.
@@ -4223,9 +4222,8 @@ TEST_CASE("Those that stay, saying nothing, hold only their share, and are count
     // And they are not this computer's work.
     CHECK_FALSE(church.link.busy());
 
-    // Gone at the timeout, with room again.
-    run_events_for(900);
-    CHECK(church.link.peers().empty());
+    // Gone at hello's timeout, well before the handshake's, with room again.
+    CHECK(seventhslide::test::wait_until([&] { return church.link.peers().empty(); }, seventhslide::test::scaled(5000)));
     idle.clear();
     RawPeer raw("office");
     CHECK(raw.connect_to(port));
@@ -4243,11 +4241,9 @@ TEST_CASE("A connection silent for long is closed; one that answers stays", "[li
         RawPeer raw("raw");
         REQUIRE(raw.connect_to(church.port()));
         raw.hello(church.uid, church.members().invite(Role::Editor, k_expires, founded.admin));
-        raw.run({&church}, 300);
-        REQUIRE(raw.first("have") != nullptr);
-        raw.run({&church}, 1500);  // reading, saying nothing
+        REQUIRE(raw.run_until("have"));
+        REQUIRE(raw.run_until_closed());  // reading, saying nothing
         CHECK(raw.first("ping") != nullptr);
-        CHECK_FALSE(raw.connected());
         REQUIRE_FALSE(church.closed.empty());
         CHECK_THAT(church.closed.back().toStdString(), ContainsSubstring("Nothing heard"));
     }
@@ -6699,7 +6695,7 @@ TEST_CASE("Every ask ends when what was asked cannot be read where it is", "[lin
                   {"library", church.uid},
                   {"changes", nlohmann::json::array({nlohmann::json::array({"church", 2}),
                                                       nlohmann::json::array({"church", 3})})}});
-        REQUIRE(run_until(raw, church, [&] {
+        REQUIRE(run_until(raw, [&] {
             return got_of(raw, "missing", "church", 2) == 1 && got_of(raw, "missing", "church", 3) == 1;
         }));
         CHECK(got_of(raw, "change", "church", 2) == 0);
