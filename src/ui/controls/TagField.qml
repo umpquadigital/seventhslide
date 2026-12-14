@@ -15,6 +15,8 @@ Rectangle {
     property string placeholder: ""
     signal added(string text)
     signal removed(int index)
+    /// Words are typed that are not a chip yet.
+    readonly property bool typing: input.text.trim().length > 0
 
     /// Test seam: tests focus the field without a click.
     function focusInput() { input.forceActiveFocus() }

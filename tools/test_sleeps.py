@@ -178,7 +178,7 @@ ALLOWED = {
                                        "draw"),
     "test_ui_shows.cpp": (150, 0, "settles after clicks, keys and drags, its own and the click and "
                                   "drag helpers' (ui_test_helpers.hpp), and a window let draw"),
-    "test_ui_song_editor.cpp": (1570, 0, "settles after clicks, keys and drags, its own and the "
+    "test_ui_song_editor.cpp": (1610, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
     "test_ui_stack_drop.cpp": (650, 0, "settles after clicks, keys and drags, its own and the click "

@@ -1782,6 +1782,51 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     }
 }
 
+// Save is there only while there is something to save: an edit not saved yet,
+// or words being typed that Save keeps.
+TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Unchanged";
+    song.lyrics = "---[Verse:1]---\nOne";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    QObject* shell = qml_object(dialog, "WindowShell");
+    REQUIRE(shell != nullptr);
+    QTest::qWait(20);
+    const auto can_save = [&] { return shell->property("acceptEnabled").toBool(); };
+    CHECK_FALSE(can_save());
+
+    REQUIRE(state->setProperty("titleText", QStringLiteral("Changed")));
+    CHECK(can_save());
+    REQUIRE(state->setProperty("titleText", QStringLiteral("Unchanged")));
+    CHECK_FALSE(can_save());
+
+    // A topic typed and not added yet is kept by Save.
+    REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
+    QTest::qWait(20);
+    QObject* field = qml_object(dialog, "TagField");
+    REQUIRE(field != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+    QTest::keyClick(ui.window(), Qt::Key_H);
+    CHECK(can_save());
+    QTest::keyClick(ui.window(), Qt::Key_Backspace);
+    CHECK_FALSE(can_save());
+
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][song-edit]")
 {
     seventhslide::test::ensure_qt_application();

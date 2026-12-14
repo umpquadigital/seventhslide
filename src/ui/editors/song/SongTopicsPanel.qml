@@ -13,6 +13,8 @@ ScrollPage {
     /// The song editor's state. Every `panel.dialog.` below is this panel's
     /// interface to it.
     required property SongEditState dialog
+    /// A topic is being typed, not added yet.
+    readonly property bool typing: topicField.typing
 
     PageHeader {
         width: panel.columnWidth
@@ -26,6 +28,7 @@ ScrollPage {
         text: qsTr("Topics")
     }
     TagField {
+        id: topicField
         width: panel.columnWidth
         tags: panel.dialog.topics
         placeholder: qsTr("Add a topic…")

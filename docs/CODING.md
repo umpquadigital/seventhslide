@@ -954,6 +954,10 @@ what several share.
   pickers, confirmations, file choosers, focus and keys. The state asks for
   those through signals named `...Asked` or `...Requested`. The dialog binds
   the view facts the state needs (a stage's size, a drag in progress) into it.
+- Save is enabled only while there is something to save: what Save would
+  write differs from what the editor opened with, or typing that Save keeps
+  is under way (a slide's text box, a name or cell open, a topic typed). A
+  page that keeps each change as it is made has a lone Close instead.
 - Panels take their state as `required property SomethingState dialog`.
   `tools/panel_refs.py`, which CI runs, checks that every `dialog.X` they use
   exists.

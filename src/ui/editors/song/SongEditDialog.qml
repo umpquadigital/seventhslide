@@ -109,6 +109,7 @@ ModalWindow {
         onPageActivated: function (id) { root.showTab(id) }
         note: songEditState.libraryMode ? "" : qsTr("Changes are saved to this service only")
         errorText: songEditState.errorText
+        acceptEnabled: songEditState.dirty || detailsPanel.typing || topicsPanel.typing
         onCanceled: root.cancel()
         onAccepted: root.save()
 
@@ -127,11 +128,13 @@ ModalWindow {
                 focusSink: modalClickAway
             }
             SongDetailsPanel {
+                id: detailsPanel
                 anchors.fill: parent
                 visible: songEditState.tab === "authors" && songEditState.libraryMode
                 dialog: songEditState
             }
             SongTopicsPanel {
+                id: topicsPanel
                 anchors.fill: parent
                 visible: songEditState.tab === "topics" && songEditState.libraryMode
                 dialog: songEditState

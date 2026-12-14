@@ -365,6 +365,30 @@ TEST_CASE("The output editor's error stays until a General edit goes through",
     CHECK(ui.warnings().empty());
 }
 
+// General's Save is there only while a change to it is not saved yet.
+TEST_CASE("The output editor's Save waits for a General change", "[ui][output-edit][general]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    GeneralTab tab(ui);
+    QObject* shell = qml_object(tab.dialog, "WindowShell");
+    REQUIRE(shell != nullptr);
+    const auto can_save = [&] { return shell->property("acceptEnabled").toBool(); };
+    CHECK_FALSE(can_save());
+
+    const std::string width = tab.size_fields().at(0)->property("text").toString().toStdString();
+    tab.type_size(0, "1280");
+    CHECK(can_save());
+    tab.type_size(0, width);
+    CHECK_FALSE(can_save());
+
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 TEST_CASE("Each theme library's page in the output window has its own content's icon",
           "[ui][output-edit][themes]")
 {

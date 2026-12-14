@@ -239,10 +239,13 @@ QtObject {
         return JSON.stringify(form)
     }
 
-    /// Whether closing now would lose a change to General: the other pages
-    /// keep each change as it is made.
+    /// A change to General is not saved yet: the other pages keep each
+    /// change as it is made.
+    readonly property bool dirty: state.open && state.generalKey() !== state.loadedGeneral
+
+    /// Whether closing now would lose a change to General.
     function hasChanges() {
-        return state.open && state.generalKey() !== state.loadedGeneral
+        return state.dirty
     }
 
     function saveGeneral() {

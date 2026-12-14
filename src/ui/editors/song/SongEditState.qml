@@ -1124,9 +1124,12 @@ QtObject {
         return JSON.stringify([state.titleText, lyrics, order, rest])
     }
 
+    /// Whether closing now would lose anything: Save has something to write.
+    readonly property bool dirty: state.open && state.form !== state.loadedForm
+
     /// Whether closing now would lose anything.
     function hasChanges() {
-        return state.open && state.savedForm() !== state.loadedForm
+        return state.dirty
     }
 
     /// Write the song back; false (with ``errorText`` set) when it was

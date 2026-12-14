@@ -29,6 +29,9 @@ ScrollPage {
     /// ("name", "entry" or "tune").
     property int editingSongbook: -1
     property string editingField: ""
+    /// A name or a songbook cell is open for typing: it is kept when it
+    /// closes, Save closing it too.
+    readonly property bool typing: panel.editingIndex >= 0 || panel.editingSongbook >= 0
     /// A credit's column, header and rows alike: all as wide as the widest
     /// name (with a column head's padding), and no narrower than 98, so the
     /// check marks stay evenly spaced in any language.

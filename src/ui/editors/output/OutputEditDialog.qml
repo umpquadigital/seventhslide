@@ -87,6 +87,7 @@ ModalWindow {
             outputEditState.switchTab(id)
         }
         closeOnly: outputEditState.tab !== "general"
+        acceptEnabled: outputEditState.dirty
         errorText: outputEditState.errorText
         onCanceled: root.cancel()
         onAccepted: outputEditState.saveGeneral()
