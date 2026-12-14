@@ -921,6 +921,11 @@ what several share.
 - A file's type name is its file name, wherever the file sits.
 - Delete any QML file, JS file or C++ QML type that nothing but CMake refers
   to (`tools/qml_unused.py`, which CI runs).
+- A QML file is at most 800 lines. One that does more than one job is split
+  by job: a view-model (`*State.qml`), a pane or section of its own, or a
+  layer it is built on (`MediaBrowser`). `tools/qml_size.py`, which CI runs,
+  fails on a longer file; the longer files it lists at their length may
+  shrink, and their entries are lowered with them, but not grow.
 
 ### Colors, glyphs and displayed values
 

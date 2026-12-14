@@ -114,8 +114,8 @@ jobs:
       # content rule, are C++'s; an audio fade set is typed in one place; a
       # setting's row is a SettingRow; a footer is FooterButtons; a time is a
       # DurationField and rows to tick a TickList; a window is a ModalWindow; a
-      # drag starts at Style's distance. And what it owes the operator: an
-      # icon-only button says what it does.
+      # drag starts at Style's distance; a QML file stays short enough to read.
+      # And what it owes the operator: an icon-only button says what it does.
       - name: Views
         run: |
           python3 tools/menu_state.py
@@ -132,6 +132,7 @@ jobs:
           python3 tools/ui_wording.py
           python3 tools/plural_forms.py
           python3 tools/qml_rules.py
+          python3 tools/qml_size.py
 
       # Colours from Style.qml in the views, a string view made a QString as
       # docs/CODING.md spells it, a failure shown in words for people, a
