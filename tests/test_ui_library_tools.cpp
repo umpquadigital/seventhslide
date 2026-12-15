@@ -63,6 +63,7 @@ using seventhslide::app::MediaBrowserModel;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::qml_object;
 using seventhslide::test::row_of;
+using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::wait_until;
@@ -919,6 +920,48 @@ TEST_CASE("Library toolbar on images", "[ui][library-tools]")
     CHECK_FALSE(left.contains(QStringLiteral("c.png")));
     CHECK(left.contains(QStringLiteral("d.png")));
     CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("A media tab's Convert says Convert, and is off while a folder is selected",
+          "[ui][library-tools][convert]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    (void)build(facade, dir.path);
+    REQUIRE(facade.media_repo()->folders(seventhslide::db::MediaKind::Image).create("Backgrounds")
+            > 0);
+    facade.refresh_library();
+    facade.media()->setMediaViewMode(QStringLiteral("list"));
+    OperatorUi ui(facade);
+    QObject* panel = ui.find_component("LibraryPanel");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->setProperty("tabIndex", 4));
+    laid_out(ui.window());
+    QObject* browser = browser_of(panel, "isImage");
+    REQUIRE(browser != nullptr);
+    QQuickItem* list =
+        list_view_of(browser, facade.media()->browser(seventhslide::db::MediaKind::Image));
+    REQUIRE(list != nullptr);
+    auto* w = ui.window();
+    QQuickItem* convert = visible_button_under(w->contentItem(), QStringLiteral("convertButton"));
+    REQUIRE(convert != nullptr);
+    CHECK(convert->property("hint").toString() == QStringLiteral("Convert"));
+
+    // The folder is the first row, the files after it.
+    click(w, centre_of(row_of(list, 1)));
+    REQUIRE(browser->property("selectedFilenames").toStringList().size() == 1);
+    CHECK(panel->property("canConvert").toBool());
+    CHECK(convert->isEnabled());
+
+    click(w, centre_of(row_of(list, 0)), k_ctrl);
+    REQUIRE(browser->property("selectedEntryCount").toInt() == 2);
+    REQUIRE(browser->property("selectedFilenames").toStringList().size() == 1);
+    CHECK_FALSE(panel->property("canConvert").toBool());
+    CHECK_FALSE(convert->isEnabled());
+    CHECK(convert->property("hint").toString() == QStringLiteral("Convert"));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
