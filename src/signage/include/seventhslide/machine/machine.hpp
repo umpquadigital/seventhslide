@@ -26,15 +26,14 @@
 // when it starts, before it goes on with a Send it had not done as it said
 // when it ended (``EditionsIn::resume``); how it went is in its status.
 //
-// It keeps itself at the version its editors run (``MachineUpdater``): it
-// hears which that is from each editor of its library on its network, as the
-// connection opens, whatever protocol that one speaks. Update Now, how its
-// updates are set and when to check for one are an editor's to say
-// (``Peer::update_asked``, ``update_settings_set``, ``update_check_asked``),
-// the first from its own network alone. While an
-// update is installed it plays nothing; installed, the program ends, for the
-// service that keeps it running to start the new one, which plays what this
-// one did.
+// It updates itself from SeventhSlide's releases on GitHub, on a release
+// channel of its own (``MachineUpdater``), whatever the computers of its
+// library run. Update Now, how its updates are set and when to check for one
+// are an editor's to say (``Peer::update_asked``, ``update_settings_set``,
+// ``update_check_asked``), the first from its own network alone, whatever
+// protocol that editor speaks. While an update is installed it plays
+// nothing; installed, the program ends, for the service that keeps it
+// running to start the new one, which plays what this one did.
 //
 // Its data folder holds:
 //
@@ -183,8 +182,6 @@ struct MachineOptions {
     IPlayer* player = nullptr;
     /// How it updates itself: ``kept`` and ``busy`` are the machine's own.
     MachineUpdater::Options updates;
-    /// How often it hears again what the computers connected run.
-    int hear_again_ms = 30 * 1000;
     /// How often a library that could not be read is tried again.
     int hold_again_ms = 60 * 1000;
 };
@@ -278,15 +275,10 @@ private:
     /// Have the node hold its library, unless it does, or could not for what
     /// only a person can put right. Whether it holds it now and did not.
     bool hold_library();
-    /// Keep itself at its editors' version.
+    /// Update itself, as its editors say.
     void start_updates();
-    /// The key's fingerprint of ``peer``, an editor of its library on its own
-    /// network; none for any other.
-    [[nodiscard]] std::optional<std::string> editor_here(const link::Peer& peer) const;
-    /// Have the updater count no editor that left its library.
-    void keep_listed_editors();
-    /// What ``peer`` runs counts, if it is such an editor.
-    void hear_version(const link::Peer& peer);
+    /// Whether ``peer`` is an editor of its library on its own network.
+    [[nodiscard]] bool editor_here(const link::Peer& peer) const;
     /// What went wrong is ``why`` (empty: nothing): said, if it is news.
     void set_problem(std::string why);
     /// Play again what it played when it last stopped, unless it was stopped
@@ -335,9 +327,6 @@ private:
     std::unique_ptr<MachineUpdater> updater_;
     std::unique_ptr<link::SyncNode> node_;
     std::unique_ptr<link::PairingHost> pairing_;
-    /// How often the versions of those connected are heard again: one may
-    /// turn out to be on this network, or become an editor, while connected.
-    QTimer hear_again_;
     std::optional<HeldLibrary> held_;
     /// Why the node does not hold its library; empty while it does.
     std::string unheld_;

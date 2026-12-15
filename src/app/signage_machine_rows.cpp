@@ -271,7 +271,7 @@ QVariantMap machine_update_map(const nlohmann::json& status)
         return {};
     }
     QVariantMap out;
-    for (const auto* key : {"state", "version", "why", "from", "checked", "trouble"}) {
+    for (const auto* key : {"state", "version", "why", "from", "channel", "checked", "trouble"}) {
         out.insert(QString::fromLatin1(key), q(json::str_or(*said, key)));
     }
     out.insert(QStringLiteral("checking"), json::bool_or(*said, "checking", false));

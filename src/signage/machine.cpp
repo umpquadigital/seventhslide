@@ -417,10 +417,9 @@ void Machine::start_updates()
     connect(updater_.get(), &MachineUpdater::installed, this, &Machine::updated);
 
     auto& link = node_->link();
-    connect(&link, &link::Link::opening_read, this, [this](link::Peer* peer) { hear_version(*peer); });
     connect(&link, &link::Link::update_asked, this, [this](link::Peer* peer, const std::string& version) {
         if (editor_here(*peer)) {
-            updater_->update_now(version, peer->app());
+            updater_->update_now(version);
         }
     });
     connect(&link, &link::Link::update_settings_set, this,
@@ -434,55 +433,17 @@ void Machine::start_updates()
             updater_->check();
         }
     });
-    hear_again_.setInterval(options_.hear_again_ms);
-    connect(&hear_again_, &QTimer::timeout, this, [this] {
-        keep_listed_editors();
-        for (const auto* peer : node_->link().peers()) {
-            hear_version(*peer);
-        }
-    });
-    hear_again_.start();
 }
 
-std::optional<std::string> Machine::editor_here(const link::Peer& peer) const
+bool Machine::editor_here(const link::Peer& peer) const
 {
     auto* lib = held_ ? node_->library(held_->uid) : nullptr;
     const auto& key = peer.key();
     if (lib == nullptr || !key || !node_->reach().close_by(peer)) {
-        return std::nullopt;
+        return false;
     }
     const auto list = lib->members();
-    if (list && std::ranges::any_of(list->on_list(*key), [](const sync::Member* m) { return sync::edits(m->role); })) {
-        return key->fingerprint();
-    }
-    return std::nullopt;
-}
-
-void Machine::keep_listed_editors()
-{
-    auto* lib = held_ ? node_->library(held_->uid) : nullptr;
-    const auto list = lib != nullptr ? lib->members() : std::nullopt;
-    if (!list) {
-        return;
-    }
-    std::set<std::string> editors;
-    for (const auto& [id, member] : list->members) {
-        if (member.removed || !sync::edits(member.role)) {
-            continue;
-        }
-        editors.insert(member.key.fingerprint());
-    }
-    updater_->keep_editors(editors);
-}
-
-void Machine::hear_version(const link::Peer& peer)
-{
-    if (peer.app().empty()) {
-        return;
-    }
-    if (const auto who = editor_here(peer)) {
-        updater_->heard(*who, peer.app());
-    }
+    return list && std::ranges::any_of(list->on_list(*key), [](const sync::Member* m) { return sync::edits(m->role); });
 }
 
 void Machine::follow_pairing()
@@ -613,7 +574,6 @@ json Machine::leave()
     save_registry();
     follow_pairing();
     problem_.clear();
-    updater_->forget_editors();
     node_->editions()->forget(uid);
     // Its program plays no more, nor does what was being made ready of it.
     cancel_preparing();

@@ -3,8 +3,8 @@ import SeventhSlide
 
 // The Updates page of a signage machine's Edit window (MachineEditDialog): the
 // SeventhSlide the machine runs, its checks for a newer one, whether it
-// installs one by itself and when, which the machine keeps, at once, and the
-// newer release it found, installed from here.
+// installs one by itself, when and from which release channel, which the
+// machine keeps, at once, and the newer release it found, installed from here.
 QtObject {
     id: state
 
@@ -50,8 +50,8 @@ QtObject {
             return qsTr("Checking for updates…")
         if (state.checkFailed)
             return state.update.trouble
-        if (state.update.state === "ahead")
-            return qsTr("Newer than the computers on its network. Update them.")
+        if (state.cannotCheck)
+            return state.update.why
         const when = DateText.momentText(state.update.checked)
         if (!when.length)
             return qsTr("Not checked yet.")
@@ -60,8 +60,10 @@ QtObject {
     }
     readonly property bool checkFailed: !state.checking && !!state.update.trouble
                                         && state.update.trouble.length > 0
-    /// Connected here, and not already at it.
-    readonly property bool canCheck: state.editable && state.found && !state.checking
+    /// It cannot update itself, so does not check: ``update.why`` says why.
+    readonly property bool cannotCheck: state.update.state === "cannot" && !state.update.version
+    /// Connected here, able to, and not already at it.
+    readonly property bool canCheck: state.editable && state.found && !state.checking && !state.cannotCheck
                                      && !["downloading", "installing"].includes(state.update.state)
 
     /// The newer release it may install, or is installing; empty for none.
@@ -104,6 +106,13 @@ QtObject {
 
     /// It installs updates by itself.
     readonly property bool automatic: !!state.machine && state.machine.updateAutomatic
+    /// The release channel it takes updates from, ``stable`` or ``beta``;
+    /// empty while it has not said.
+    readonly property string channel: String(state.update.channel || "")
+    /// Connected here, and said; the release being downloaded or installed
+    /// stays the one it was.
+    readonly property bool canSetChannel: state.editable && state.found && state.channel.length > 0
+                                          && !["downloading", "installing"].includes(state.update.state)
     /// Its update hours, and each end as its field shows it: as the machine
     /// has it, unless it is being typed.
     readonly property var hours: state.machine ? state.machine.updateHours : null
@@ -134,6 +143,12 @@ QtObject {
     function setAutomatic(on) {
         if (state.machine)
             state.reported(state.machines.setUpdateAutomatic(state.machine.machine, on))
+    }
+    /// Take betas as well as final releases, or (``beta`` off) final releases
+    /// only.
+    function setChannel(beta) {
+        if (state.machine)
+            state.reported(state.machines.setUpdateChannel(state.machine.machine, beta))
     }
     /// The fields not being typed, as the machine's own hours are; a new pair
     /// starts as 2 to 5 in the morning.

@@ -11,6 +11,7 @@
 
 #include "app_updater.hpp"
 #include "file_test_helpers.hpp"
+#include "http_stub.hpp"
 #include "signed_release.hpp"
 #include "silent_server.hpp"
 #include "test_qt_app.hpp"
@@ -21,11 +22,8 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
-#include <QHostAddress>
 #include <QSettings>
 #include <QSignalSpy>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -153,38 +151,6 @@ std::string one_release(long long size, bool signed_sums = true)
     return R"([{"tag_name": "v9.0.0", "html_url": ")" + base + R"(/tag/v9.0.0", "assets": [)"
            + assets + "]}]";
 }
-
-/// An HTTP server on this computer that answers every request with
-/// ``response``, and keeps the last request it read.
-class HttpStub {
-public:
-    explicit HttpStub(QByteArray response)
-        : response_(std::move(response))
-    {
-        REQUIRE(server_.listen(QHostAddress::LocalHost));
-        QObject::connect(&server_, &QTcpServer::newConnection, &server_, [this] {
-            QTcpSocket* socket = server_.nextPendingConnection();
-            QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
-                request += socket->readAll();
-                if (request.contains("\r\n\r\n")) {
-                    socket->write(response_);
-                    socket->disconnectFromHost();
-                }
-            });
-        });
-    }
-
-    [[nodiscard]] QUrl url() const
-    {
-        return QUrl(QStringLiteral("http://127.0.0.1:%1/repos/releases").arg(server_.serverPort()));
-    }
-
-    QByteArray request;
-
-private:
-    QTcpServer server_;
-    QByteArray response_;
-};
 
 } // namespace
 
@@ -399,7 +365,7 @@ TEST_CASE("A check names SeventhSlide to GitHub, and says when GitHub holds it b
     Fixture f;
     for (const char* status : {"403 Forbidden", "429 Too Many Requests"}) {
         INFO(status);
-        HttpStub github(QByteArray("HTTP/1.1 ") + status
+        seventhslide::test::HttpStub github(QByteArray("HTTP/1.1 ") + status
                         + "\r\nContent-Type: application/json\r\nContent-Length: 2\r\n"
                           "Connection: close\r\n\r\n{}");
         f.updater.set_releases_url(github.url());

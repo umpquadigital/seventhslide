@@ -274,6 +274,19 @@ TEST_CASE("The stable channel offers final versions, the beta channel betas too"
     CHECK(default_channel(v("1.4.0-beta.1")) == Channel::beta);
 }
 
+TEST_CASE("A channel is kept by its name, written alone one way", "[update]")
+{
+    for (const Channel channel : {Channel::stable, Channel::beta}) {
+        CHECK(parse_channel(channel_name(channel)) == channel);
+    }
+    CHECK(channel_name(Channel::stable) == "stable");
+    CHECK(channel_name(Channel::beta) == "beta");
+    for (const auto* other : {"", "Beta", "STABLE", " beta", "nightly"}) {
+        INFO(other);
+        CHECK_FALSE(parse_channel(other).has_value());
+    }
+}
+
 TEST_CASE("Only a newer release is offered", "[update]")
 {
     const auto releases = fixture_releases();

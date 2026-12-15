@@ -701,6 +701,7 @@ TEST_CASE("The Signage page says what each machine runs, and an editor tells it 
     CHECK_FALSE(machines.checkNow(QStringLiteral("lobby")).isEmpty());
     CHECK_FALSE(machines.setUpdateAutomatic(QStringLiteral("lobby"), false).isEmpty());
     CHECK_FALSE(machines.setUpdateHours(QStringLiteral("lobby"), {}, {}).isEmpty());
+    CHECK_FALSE(machines.setUpdateChannel(QStringLiteral("lobby"), true).isEmpty());
 
     std::map<std::string, SignageMachinesController::Heard> found;
     std::vector<std::string> told;
@@ -739,7 +740,8 @@ TEST_CASE("The Signage page says what each machine runs, and an editor tells it 
     const std::string ours(seventhslide::version_string());
     found["lobby"] = {{{"app", "0.0.1"},
                        {"update", {{"state", "waiting"}, {"version", ours}, {"why", ""}, {"from", "02:00"},
-                                   {"checking", true}, {"checked", "2026-11-30T09:00:00Z"}, {"trouble", "None."}}},
+                                   {"channel", "stable"}, {"checking", true}, {"checked", "2026-11-30T09:00:00Z"},
+                                   {"trouble", "None."}}},
                        {"update_settings", {{"automatic", false}, {"hours", {{"from", "02:00"}, {"to", "05:00"}}}}}},
                       true, {}, {}};
     machines.refresh();
@@ -747,6 +749,7 @@ TEST_CASE("The Signage page says what each machine runs, and an editor tells it 
     CHECK_FALSE(row().value(QStringLiteral("otherProtocol")).toBool());
     CHECK(row().value(QStringLiteral("update")).toMap().value(QStringLiteral("state")) == QStringLiteral("waiting"));
     CHECK(row().value(QStringLiteral("update")).toMap().value(QStringLiteral("from")) == QStringLiteral("02:00"));
+    CHECK(row().value(QStringLiteral("update")).toMap().value(QStringLiteral("channel")) == QStringLiteral("stable"));
     CHECK(row().value(QStringLiteral("update")).toMap().value(QStringLiteral("checking")).toBool());
     CHECK(row().value(QStringLiteral("update")).toMap().value(QStringLiteral("checked"))
           == QStringLiteral("2026-11-30T09:00:00Z"));
@@ -764,6 +767,9 @@ TEST_CASE("The Signage page says what each machine runs, and an editor tells it 
     const seventhslide::update::UpdateHours night{2 * 60, 5 * 60};
     CHECK(set
           == std::vector<seventhslide::update::UpdateSettings>{{true, night}, {false, std::nullopt}});
+    // Its channel, the others as they are.
+    CHECK(machines.setUpdateChannel(QStringLiteral("lobby"), true) == QStringLiteral("It is not connected."));
+    CHECK(set.back() == seventhslide::update::UpdateSettings{false, night, seventhslide::update::Channel::beta});
     set.clear();
     for (const auto& [app, versions] :
          std::map<std::string, QString>{{ours, QStringLiteral("same")}, {"99.0.0", QStringLiteral("newer")}, {"x", {}}}) {

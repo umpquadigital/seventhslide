@@ -453,6 +453,21 @@ std::optional<Release> parse_release(std::string_view json_text, const Repositor
     return release_of(nlohmann::json::parse(json_text, nullptr, false), repo);
 }
 
+std::string_view channel_name(Channel channel) noexcept
+{
+    return channel == Channel::beta ? "beta" : "stable";
+}
+
+std::optional<Channel> parse_channel(std::string_view name) noexcept
+{
+    for (const Channel channel : {Channel::stable, Channel::beta}) {
+        if (name == channel_name(channel)) {
+            return channel;
+        }
+    }
+    return std::nullopt;
+}
+
 Channel default_channel(const Version& running) noexcept
 {
     return running.is_beta() ? Channel::beta : Channel::stable;

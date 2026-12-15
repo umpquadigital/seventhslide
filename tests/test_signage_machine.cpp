@@ -675,12 +675,12 @@ TEST_CASE("A signage machine says on its screens how its updates stand", "[signa
 {
     seventhslide::test::ensure_qt_application();
     OlderMachine older;
-    older.releases.publish(editors_version());
+    older.releases.publish(OlderMachine::k_newer);
     OnNetwork net(nullptr, older.options());
     MachineController controller(*net.machine);
     MachineWindow shown(controller);
     REQUIRE(seventhslide::test::wait_until([&] { return !older.installer.asked.empty(); }, 30000));
-    const auto version = QString::fromStdString(editors_version());
+    const auto version = QString::fromLatin1(OlderMachine::k_newer);
     CHECK(shown.text("headline") == QStringLiteral("Updating to SeventhSlide %1…").arg(version));
     CHECK(shown.item("headline")->isVisible());
     CHECK(shown.text("updateText").contains(QStringLiteral("Installing SeventhSlide %1.").arg(version)));
@@ -748,7 +748,7 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
 
     // As an update is installed.
     OlderMachine older;
-    older.releases.publish(editors_version());
+    older.releases.publish(OlderMachine::k_newer);
     OnNetwork net(nullptr, older.options());
     MachineController updating(*net.machine);
     MachineWindow second(updating);

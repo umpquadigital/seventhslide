@@ -32,6 +32,19 @@ QNetworkRequest github_api_request(const QUrl& url)
     return request;
 }
 
+QNetworkReply* get_release_list(QNetworkAccessManager& network, const QUrl& url, std::chrono::milliseconds timeout)
+{
+    // Thirty releases with their notes; far less than this.
+    constexpr qint64 k_max_list_bytes = 8LL * 1024 * 1024;
+    return get_small(network, github_api_request(url), k_max_list_bytes, timeout);
+}
+
+bool github_limited(const QNetworkReply& reply)
+{
+    const int code = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    return code == 403 || code == 429;
+}
+
 SignedReleaseFetch::SignedReleaseFetch(QNetworkAccessManager& network, Spec spec, QObject* parent)
     : QObject(parent)
     , network_(network)

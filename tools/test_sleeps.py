@@ -132,7 +132,8 @@ ALLOWED = {
     "test_signage_send.cpp": (5450, 0, "a Send refused, one older and one dated ahead, none of which "
                                        "must play, and the settles of the server and its computers "
                                        "(settle_all, 250 ms each)"),
-    "test_signage_updates.cpp": (1200, 0, "updates over which nothing must be sent or installed"),
+    "test_signage_updates.cpp": (1500, 0, "updates over which nothing must be sent, asked for or "
+                                          "installed"),
     "test_slide_editor_ui.cpp": (940, 0, "settles after clicks, keys and drags, its own and the "
                                          "click and drag helpers' (ui_test_helpers.hpp), and a "
                                          "window let draw"),
@@ -169,7 +170,7 @@ ALLOWED = {
     "test_ui_output_general.cpp": (120, 0, "settles after clicks, keys and drags, its own and the "
                                            "click and drag helpers' (ui_test_helpers.hpp), and a "
                                            "window let draw"),
-    "test_ui_programs.cpp": (1600, 0, "settles after clicks, keys and drags, its own and the click "
+    "test_ui_programs.cpp": (1610, 0, "settles after clicks, keys and drags, its own and the click "
                                       "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                       "draw"),
     "test_ui_selection.cpp": (1160, 0, "settles after clicks, keys and drags, its own and the click "
