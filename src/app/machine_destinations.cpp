@@ -409,6 +409,11 @@ QString MachineDestinations::setFormat(const QString& dest_id, int max_height, b
     });
 }
 
+QString MachineDestinations::setKeepAspect(const QString& /*dest_id*/, bool /*keep*/)
+{
+    return tr("A signage machine has no windows on a desktop.");
+}
+
 QString MachineDestinations::setStream(const QString& /*dest_id*/, const QVariantMap& /*changes*/)
 {
     return tr("A signage machine streams nothing.");

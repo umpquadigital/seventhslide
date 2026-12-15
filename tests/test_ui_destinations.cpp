@@ -1193,6 +1193,54 @@ TEST_CASE("A destination's Ignore Live sends it while Live is off", "[ui][destin
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("A window destination's Lock aspect ratio switch keeps its shape",
+          "[ui][destinations][window]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path / "data"));
+    seventhslide::render::OutputWindowHost host;
+    host.set_live(false);
+    facade.set_output_host(&host);
+    OperatorUi ui(facade);
+    DestinationsTab tab(ui);
+    REQUIRE(tab.dests->setProperty("shown", true));
+
+    call(tab.dests, "addDestination", QStringLiteral("window"));
+    const QString id = tab.text("selectedDestId");
+    REQUIRE_FALSE(id.isEmpty());
+    seventhslide::test::laid_out(ui.window());
+    const auto keeping = [&] { return host.registry().find(id)->keep_aspect; };
+    REQUIRE(keeping());
+
+    QQuickItem* label = visible_text_under(tab.panel, QStringLiteral("Lock aspect ratio"));
+    REQUIRE(label != nullptr);
+    QQuickItem* row = label->parentItem();
+    while (row != nullptr
+           && !QString::fromLatin1(row->metaObject()->className()).startsWith(QStringLiteral("SettingRow"))) {
+        row = row->parentItem();
+    }
+    REQUIRE(row != nullptr);
+    const auto toggles = visible_qml_items_of(row, "ToggleSwitch");
+    REQUIRE(toggles.size() == 1);
+    QQuickItem* toggle = into_view(toggles.front());
+    CHECK(toggle->property("checked").toBool());
+
+    click(ui.window(), centre_of(toggle));
+    CHECK_FALSE(keeping());
+    CHECK_FALSE(toggle->property("checked").toBool());
+    click(ui.window(), centre_of(toggle));
+    CHECK(keeping());
+
+    // Not a display's to have.
+    call(tab.dests, "addDestination", QStringLiteral("display"));
+    seventhslide::test::laid_out(ui.window());
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Lock aspect ratio")) == nullptr);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 // The New menu greys Blackmagic out without a usable driver. With none
 // installed it says to install Desktop Video; with one that is installed but
 // cannot be used (too old, not answering) it gives the driver's own reason.

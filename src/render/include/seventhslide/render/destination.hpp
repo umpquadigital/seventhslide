@@ -123,6 +123,9 @@ struct Destination {
     /// output's mix plays on while its window is open, such as the
     /// projector's own HDMI audio. Empty for none.
     QString audio_device;
+    /// window: its contents keep the shape of the output's canvas as the
+    /// operator resizes it (OutputWindow::set_keep_aspect).
+    bool keep_aspect = false;
 };
 
 }  // namespace seventhslide::render

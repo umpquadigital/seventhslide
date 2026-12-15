@@ -164,6 +164,10 @@ public:
     /// kinds only), which turns ``audio`` on. Takes effect at once, without
     /// reopening it: receivers stay connected.
     bool set_destination_format(const QString& dest_id, int max_height, bool video);
+    /// A window on the desktop: keep its contents in its output's shape as
+    /// the operator resizes it, fitting it to that shape now. Takes effect
+    /// at once on an open window.
+    bool set_destination_keep_aspect(const QString& dest_id, bool keep);
     /// SRT: how it streams and to where. Checked (``stream::validate``); a
     /// running stream starts again with them.
     bool set_destination_stream(const QString& dest_id, const stream::StreamSettings& settings);

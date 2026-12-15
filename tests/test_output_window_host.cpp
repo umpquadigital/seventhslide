@@ -27,6 +27,7 @@
 #include <QTest>
 #include <QWindow>
 
+#include <cstdlib>
 #include <filesystem>
 #include <set>
 #include <string>
@@ -1122,8 +1123,9 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     REQUIRE(v.value(QStringLiteral("missing")).toBool());
 
     // A window has its own sound device, as a display does, and nothing to
-    // be missing.
-    REQUIRE(keys(w) == fields("audioDevice,soundPlaying"));
+    // be missing. Its record does not say it keeps its shape: it does not.
+    REQUIRE(keys(w) == fields("audioDevice,keepAspect,soundPlaying"));
+    REQUIRE_FALSE(w.value(QStringLiteral("keepAspect")).toBool());
     REQUIRE(w.value(QStringLiteral("name")).toString() == QStringLiteral("Window 1"));
     REQUIRE(w.value(QStringLiteral("type")).toString() == QStringLiteral("window"));
     REQUIRE(w.value(QStringLiteral("audioDevice")).toString() == QStringLiteral("hdmi-2"));
@@ -1353,6 +1355,70 @@ TEST_CASE("A window destination opens on the desktop where it was left", "[rende
     again.replace_destinations(host.destination_records());
     CHECK(again.registry().find(id)->bounds == kept);
     CHECK(again.registry().find(id)->kind == seventhslide::render::DestinationKind::Window);
+}
+
+TEST_CASE("A window destination keeps its output's shape", "[render][window]")
+{
+    seventhslide::test::ensure_qt_application();
+    REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
+
+    OutputWindowHost host;
+    const QString out = QStringLiteral("out-main");
+    const auto present = [&](int w, int h) {
+        SceneFrame frame;
+        frame.output_id = out.toStdString();
+        frame.mode = SceneMode::Song;
+        frame.canvas_width = w;
+        frame.canvas_height = h;
+        host.present(out, seventhslide::scene::share_frame(frame));
+    };
+    present(1920, 1080);
+
+    // A new one keeps it; only a window can.
+    const QString id = host.add_destination(out, QStringLiteral("window"));
+    CHECK(host.registry().find(id)->keep_aspect);
+    const QString display = host.add_destination(out, QStringLiteral("display"));
+    CHECK_FALSE(host.set_destination_keep_aspect(display, true));
+    CHECK_FALSE(host.last_error().isEmpty());
+
+    REQUIRE(host.set_destination_keep_aspect(id, false));
+    REQUIRE(host.set_destination_enabled(id, true));
+    QPointer<seventhslide::render::OutputWindow> win = host.window(out);
+    REQUIRE(win != nullptr);
+    const QRect avail = win->screen()->availableGeometry();
+    const QRect square(avail.x() + 20, avail.y() + 20, 300, 300);
+    win->setGeometry(square);
+    CHECK(win->geometry() == square);
+
+    // Turned on, it takes the output's shape at its width; the place is kept.
+    REQUIRE(host.set_destination_keep_aspect(id, true));
+    CHECK(win->geometry() == QRect(square.topLeft(), QSize(300, 169)));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return host.registry().find(id)->bounds == QStringLiteral("%1,%2,300,169")
+                                                              .arg(square.x())
+                                                              .arg(square.y()); },
+        3000));
+
+    // The output's shape changes: so does the window's, within its screen.
+    present(1080, 1920);
+    CHECK(std::abs(win->width() * 16 - win->height() * 9) < 16);
+    CHECK(win->height() <= avail.height());
+    CHECK(win->geometry().bottom() <= avail.bottom());
+
+    // Off, it is left as it is, and that is kept with its record.
+    const QRect tall = win->geometry();
+    REQUIRE(host.set_destination_keep_aspect(id, false));
+    present(1920, 1080);
+    CHECK(win->geometry() == tall);
+    OutputWindowHost again;
+    again.replace_destinations(host.destination_records());
+    CHECK_FALSE(again.registry().find(id)->keep_aspect);
+    REQUIRE(host.set_destination_keep_aspect(id, true));
+    again.replace_destinations(host.destination_records());
+    CHECK(again.registry().find(id)->keep_aspect);
+
+    REQUIRE(host.set_destination_enabled(id, false));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
 
 TEST_CASE("A desktop window opens where it was left while it can be reached", "[render][window]")

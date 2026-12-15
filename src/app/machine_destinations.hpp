@@ -105,6 +105,8 @@ public:
     QString setAlpha(const QString& dest_id, bool alpha) override;
     QString setAudio(const QString& dest_id, bool audio) override;
     QString setFormat(const QString& dest_id, int max_height, bool video) override;
+    /// Refused: a machine has no window on a desktop.
+    QString setKeepAspect(const QString& dest_id, bool keep) override;
     /// Refused: a machine streams nothing.
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;
     [[nodiscard]] QVariantList streamCodecs() const override;

@@ -1,4 +1,5 @@
 #include "output_window_mac.hpp"
+#include "output_window_shape.hpp"
 
 #include <seventhslide/render/output_window.hpp>
 
@@ -15,7 +16,9 @@ namespace seventhslide::render {
 
 namespace {
 
-/// Qt's NSWindow for ``window``; nil until it is shown, or not under Cocoa.
+/// Qt's NSWindow for ``window``; nil before Qt has made it (asking for its
+/// view would make it then, out of turn), until it is shown, or not under
+/// Cocoa.
 [[nodiscard]] NSWindow* ns_window(QWindow& window);
 
 /// Only Qt's Cocoa platform is the real desktop. Under another (offscreen, as
@@ -28,7 +31,7 @@ namespace {
 
 NSWindow* ns_window(QWindow& window)
 {
-    if (!on_cocoa()) {
+    if (!on_cocoa() || window.handle() == nullptr) {
         return nil;
     }
     // Qt's NSView for the window; its NSWindow once shown.
@@ -78,6 +81,21 @@ void keep_above_outputs(QWindow& window)
     [ns setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces
                               | NSWindowCollectionBehaviorFullScreenAuxiliary];
     [ns orderFrontRegardless];
+}
+
+void hold_window_aspect(QWindow& window, QSize aspect)
+{
+    NSWindow* ns = ns_window(window);
+    if (ns == nil) {
+        return;
+    }
+    // The two are one setting: each cancels the other. Increments of a
+    // point let go of the shape.
+    if (aspect.isEmpty()) {
+        [ns setContentResizeIncrements:NSMakeSize(1.0, 1.0)];
+    } else {
+        [ns setContentAspectRatio:NSMakeSize(aspect.width(), aspect.height())];
+    }
 }
 
 QString display_uuid(const QScreen& screen)

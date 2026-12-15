@@ -46,6 +46,9 @@ The following dependencies are optional:
   provide this under Wayland, and XFixes under X11. Both need Qt's private
   Gui headers. aqt's Qt includes them; with a distribution's Qt, install
   `qt6-qtbase-private-devel` / `qt6-base-private-dev`.
+- Xlib (`libX11-devel` / `libx11-dev`). Linux only. With it, a window
+  destination whose aspect ratio is locked keeps it as you resize the window
+  under X11.
 
 The first time you configure the build, CMake downloads the remaining
 dependencies with `FetchContent`, so you need network access. These are

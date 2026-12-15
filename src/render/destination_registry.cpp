@@ -104,6 +104,8 @@ Destination& DestinationRegistry::add(const QString& output_id, DestinationKind 
     d.output_id = output_id;
     d.kind = kind;
     d.enabled = false;
+    // A new window opens in its output's shape, and keeps it.
+    d.keep_aspect = kind == DestinationKind::Window;
     choose_target(d);
     d.name = unique_title(d.kind, output_id);
     destinations_.push_back(std::move(d));
@@ -408,6 +410,7 @@ nlohmann::json DestinationRegistry::records() const
             {"audio_device", d.audio_device.toStdString()},
             {"max_height", d.max_height},
             {"video", d.video},
+            {"keep_aspect", d.keep_aspect},
         };
         if (d.kind == DestinationKind::Srt) {
             o["stream"] = stream_record(d.stream);
@@ -460,6 +463,7 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         // No height limit: as the output is.
         d.max_height = std::max(0, json::int_or(o, "max_height", 0));
         d.video = json::bool_or(o, "video", true);
+        d.keep_aspect = d.kind == DestinationKind::Window && json::bool_or(o, "keep_aspect", false);
         if (!destination_kind_sizable(d.kind)) {
             d.max_height = 0;
         }

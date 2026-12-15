@@ -6,6 +6,8 @@
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 
+#include "output_window_shape.hpp"
+
 #if defined(Q_OS_MACOS)
 #include "output_window_mac.hpp"
 #endif
@@ -18,6 +20,7 @@
 #include <QScreen>
 
 #include <algorithm>
+#include <numeric>
 
 namespace seventhslide::render {
 
@@ -73,6 +76,20 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     connect(this, &QWindow::yChanged, this, moved);
     connect(this, &QWindow::widthChanged, this, moved);
     connect(this, &QWindow::heightChanged, this, moved);
+    // Qt states the size hints anew for another screen. Moved there as it
+    // is made, it is held once shown (show_on_desktop).
+    connect(this, &QWindow::screenChanged, this, [this] {
+        if (!aspect_.isEmpty() && handle() != nullptr) {
+            hold_window_aspect(*this, aspect_);
+        }
+    });
+    // Maximized when the shape was taken, it is fitted once restored.
+    connect(this, &QWindow::windowStateChanged, this, [this](Qt::WindowState state) {
+        if (state == Qt::WindowNoState && !aspect_.isEmpty()) {
+            fit_to_aspect();
+            hold_window_aspect(*this, aspect_);
+        }
+    });
 
     update_title();
     sync_view_geometry();
@@ -131,6 +148,10 @@ void OutputWindow::show_on_desktop()
     // this; Wayland has no such request, and its compositor decides.
     setProperty("_q_showWithoutActivating", true);
     showNormal();
+    // Shown, Qt has stated its size hints: the shape goes back with them.
+    if (!aspect_.isEmpty()) {
+        hold_window_aspect(*this, aspect_);
+    }
 }
 
 void OutputWindow::apply_stacking()
@@ -162,6 +183,66 @@ void OutputWindow::set_max_height(int max_height)
     view_->set_max_height(max_height);
 }
 
+void OutputWindow::set_keep_aspect(bool keep)
+{
+    if (!desktop_ || keep == keep_aspect_) {
+        return;
+    }
+    keep_aspect_ = keep;
+    follow_aspect();
+}
+
+void OutputWindow::follow_aspect()
+{
+    QSize want;
+    if (keep_aspect_) {
+        // Until a frame tells it, the shape it kept so far.
+        want = aspect_;
+        const scene::SceneFrame* frame = current_frame();
+        if (frame != nullptr && frame->canvas_width > 0 && frame->canvas_height > 0) {
+            const int d = std::gcd(frame->canvas_width, frame->canvas_height);
+            want = QSize(frame->canvas_width / d, frame->canvas_height / d);
+        }
+    }
+    if (want == aspect_) {
+        return;
+    }
+    aspect_ = want;
+    fit_to_aspect();
+    // Not shown yet, it is held once it is (show_on_desktop).
+    if (handle() != nullptr) {
+        hold_window_aspect(*this, aspect_);
+    }
+}
+
+void OutputWindow::fit_to_aspect()
+{
+    if (aspect_.isEmpty() || windowStates().testAnyFlags(Qt::WindowMaximized | Qt::WindowFullScreen)) {
+        return;
+    }
+    QRect place(position(),
+                QSize(width(), qRound(static_cast<double>(width()) * aspect_.height()
+                                      / aspect_.width())));
+    if (QScreen* s = screen()) {
+        // Its frame within the screen's free area, and moved up where it
+        // grew past the bottom.
+        const QRect room = s->availableGeometry().marginsRemoved(frameMargins());
+        if (!room.isEmpty()) {
+            place.setSize(place.size().scaled(place.size().boundedTo(room.size()),
+                                              Qt::KeepAspectRatio));
+            if (place.bottom() > room.bottom()) {
+                place.moveBottom(room.bottom());
+            }
+            if (place.top() < room.top()) {
+                place.moveTop(room.top());
+            }
+        }
+    }
+    if (place != geometry()) {
+        setGeometry(place);
+    }
+}
+
 ScenePresenter* OutputWindow::presenter() const noexcept
 {
     return view_->presenter();
@@ -170,6 +251,7 @@ ScenePresenter* OutputWindow::presenter() const noexcept
 void OutputWindow::presentation_changed()
 {
     update_title();
+    follow_aspect();
     view_->refresh();
 }
 
@@ -257,8 +339,23 @@ void OutputWindow::closeEvent(QCloseEvent* event)
         this, [this] { emit closeRequested(destination_id_); }, Qt::QueuedConnection);
 }
 
+#if defined(Q_OS_WIN)
+bool OutputWindow::nativeEvent(const QByteArray& event_type, void* message, qintptr* result)
+{
+    if (keep_aspect_while_sizing(message, aspect_)) {
+        *result = 1;  // TRUE: the rectangle was changed
+        return true;
+    }
+    return QQuickWindow::nativeEvent(event_type, message, result);
+}
+#endif
+
 #if !defined(Q_OS_MACOS)
 void keep_above_outputs(QWindow& /*window*/) {}
+#endif
+
+#if !defined(Q_OS_MACOS) && !defined(SEVENTHSLIDE_RENDER_X11)
+void hold_window_aspect(QWindow& /*window*/, QSize /*aspect*/) {}
 #endif
 
 }  // namespace seventhslide::render

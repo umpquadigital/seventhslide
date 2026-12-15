@@ -71,7 +71,7 @@ inline constexpr std::array<render::DestinationKind, 6> k_destination_menu_kinds
 /// ``title`` (``registry.titles()``): {id, output, type, enabled, ignoreLive,
 /// screenKey, targetKey, name, alpha, audio, audioCapable, sizable,
 /// soundAloneCapable, maxHeight, video, conflictOutput}, and of its kind
-/// modeKey, audioDevice or stream. Not how it runs (screenLabel, live, closed,
+/// modeKey, audioDevice (a window's with keepAspect) or stream. Not how it runs (screenLabel, live, closed,
 /// missing, and its kind's status), which is whoever runs it's to add.
 [[nodiscard]] QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
                                                   const render::Destination& d, const QString& title);
