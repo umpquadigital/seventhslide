@@ -193,8 +193,6 @@ Item {
                     required property int index
                     required property string name
                     required property string value
-                    required property bool unused
-                    required property string token
                     readonly property bool selected: !root.tokensOnly && root.selectedName === fieldRow.name
                     // Follows the document, which usage() alone does not.
                     readonly property int uses: root.edit && root.edit.revision >= 0 && !root.tokensOnly

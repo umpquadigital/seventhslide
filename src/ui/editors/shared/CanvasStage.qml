@@ -14,8 +14,7 @@ Item {
     property real scaleFactor: 1
     /// Back-to-front ``{id,x,y,w,h,rotation,locked}`` in canvas pixels.
     property var objects: []
-    property string selectedId: ""
-    /// When empty, ``selectedId`` is treated as a single-item selection.
+    /// The ids of the objects selected.
     property var selectedIds: []
     /// When set, clicks inside that box are left for the in-place TextEdit.
     property string editingId: ""
@@ -29,8 +28,6 @@ Item {
                                      && intern.handle !== "pending"
                                      && intern.handle !== "marquee"
     readonly property string handle: intern.handle
-    readonly property real snapV: intern.snapV
-    readonly property real snapH: intern.snapH
     readonly property var preview: intern.preview
     readonly property var previewRects: intern.previewRects
     /// ``previewRects`` by object id.
@@ -53,7 +50,6 @@ Item {
     signal selected(string objectId, bool additive)
     signal marqueeSelected(var ids, bool additive)
     signal cleared()
-    signal committed(string objectId, real x, real y, real w, real h, real rotation)
     signal committedSet(var geometries)
     signal doubleClicked(string objectId)
     signal dragFinished(bool moved)
@@ -90,11 +86,7 @@ Item {
     }
 
     function effectiveSelectedIds() {
-        if (root.selectedIds && root.selectedIds.length)
-            return root.selectedIds
-        if (root.selectedId && root.selectedId.length)
-            return [root.selectedId]
-        return []
+        return root.selectedIds || []
     }
 
     function isSelected(objectId) {
@@ -199,17 +191,10 @@ Item {
             root.dragFinished(moved)
             return
         }
-        if (moved && rects && rects.length) {
+        if (moved && rects && rects.length)
             root.committedSet(rects)
-            if (rects.length === 1 && id) {
-                const p = rects[0]
-                root.committed(id, p.x, p.y, p.w, p.h, p.rotation || 0)
-            }
-        } else if (moved && preview && id) {
-            root.committed(id, preview.x, preview.y, preview.w, preview.h,
-                           preview.rotation || 0)
+        else if (moved && preview && id)
             root.committedSet([preview])
-        }
         root.dragFinished(moved)
     }
 

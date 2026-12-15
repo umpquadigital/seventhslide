@@ -579,7 +579,6 @@ Rectangle {
                                    && !box.obj.locked
                         showContent: !box.themeMode && !box.drawsAsOutput && box.textLike
                         contentOpacity: box.objectOpacity
-                        outlineWhenUnselected: false
                         contentHtml: !box.themeMode && box.textLike ? stage.dialog.objectRichHtml(box.obj, box.sc) : ""
                         selectedTint: box.themeMode ? stage.dialog.stageStandInTint(box.obj) : "transparent"
                         fontColor: String(box.obj.font_color)
@@ -592,8 +591,6 @@ Rectangle {
                         lineHeight: stage.dialog.objectLineHeight(box.obj)
                         textAlign: String(box.obj.align)
                         vAlign: String(box.obj.valign)
-                        wrapMode: Text.WordWrap
-                        contentMargins: 0
                     }
                 }
             }
@@ -867,7 +864,6 @@ Rectangle {
                 canvasHeight: stage.dialog.canvasH
                 scaleFactor: stage.stageScale
                 objects: stage.dialog.canvasObjects
-                selectedId: stage.dialog.hasSel ? String(stage.dialog.sel.id) : ""
                 selectedIds: stage.edit ? stage.edit.objects.selectedIds : []
                 editingId: stage.dialog.textEditing ? stage.dialog.textEditId : ""
                 snapThreshold: stage.snapThreshold

@@ -103,11 +103,6 @@ QtObject {
     property var themes: []
     property var defaults: ({})
 
-    readonly property int controlH: Math.max(26, Math.ceil(state.controlMetrics.height) + 10)
-    readonly property FontMetrics controlMetrics: FontMetrics {
-        font.pixelSize: Style.fontUi
-    }
-
     function openFor(show, name, startTab = "general") {
         if (!show || !name)
             return

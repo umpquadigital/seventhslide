@@ -162,10 +162,6 @@ QtObject {
     signal fieldsAsked()
     signal cueRenameStarted(int row)
     signal keyFocusRequested()
-    /// The editor closed (saved or cancelled).
-    signal finished()
-
-    readonly property int controlH: Style.controlH
     readonly property CanvasRichEdit richEdit: CanvasRichEdit {
         fonts: state.session ? state.session.fonts : null
     }
@@ -658,12 +654,6 @@ QtObject {
             state.report(state.edit.objects.insert("image", { filename: filename }))
         }
     }
-    function deleteSelected() {
-        if (!state.hasSel || !state.edit)
-            return
-        state.endTextEdit(false)
-        state.report(state.edit.objects.deleteSelected())
-    }
 
     // ---- slides, cues, fields --------------------------------------------
     property int cueInlineRenameIndex: -1
@@ -958,7 +948,6 @@ QtObject {
         state.cancelCueInlineRename()
         if (state.edit)
             state.edit.cancel()
-        state.finished()
     }
     /// Save, typing and a cue rename in progress included. False, with the
     /// reason in the footer, when it was refused.
@@ -970,7 +959,6 @@ QtObject {
         if (!state.report(state.edit.save()))
             return false
         state.imports.clear()
-        state.finished()
         return true
     }
     readonly property Connections editorWatch: Connections {

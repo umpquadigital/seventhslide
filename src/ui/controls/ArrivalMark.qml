@@ -10,8 +10,6 @@ Row {
 
     /// ``session.media.arrival(...)``: ``{state, progress, text}``, or empty.
     property var arrival: ({})
-    /// The words beside the ring; without them, only the ring.
-    property bool showText: true
     /// Widest the mark may be: the words are cut short to fit.
     property real maxWidth: 1e6
     property color ink: Style.textMuted
@@ -30,7 +28,6 @@ Row {
     }
     Text {
         anchors.verticalCenter: parent.verticalCenter
-        visible: mark.showText
         width: Math.min(implicitWidth, Math.max(0, mark.maxWidth - ring.width - mark.spacing))
         text: mark.arrival && mark.arrival.text ? String(mark.arrival.text) : ""
         // It may hold another computer's name.
