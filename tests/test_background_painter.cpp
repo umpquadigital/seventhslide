@@ -22,7 +22,6 @@
 
 using seventhslide::render::BackgroundImageCache;
 using seventhslide::render::background_hides_stacks;
-using seventhslide::render::canvas_background_covers_viewport;
 using seventhslide::render::fit_canvas;
 using seventhslide::render::cover_source;
 using seventhslide::render::paint_background;
@@ -303,7 +302,7 @@ TEST_CASE("transparency checkerboard alternates and composites", "[render]")
     REQUIRE(composed.pixel(16, 16) == grid.pixel(16, 16));
 }
 
-TEST_CASE("A covering opaque background paints once, with identical pixels", "[render]")
+TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[render]")
 {
     seventhslide::test::ensure_qt_application();
 
@@ -315,17 +314,14 @@ TEST_CASE("A covering opaque background paints once, with identical pixels", "[r
         }
     }
 
-    // What render_scene_frame_image did before: the viewport pass, then the
-    // canvas pass over it.
-    const auto two_passes = [](const SceneFrame& frame, const QImage* bg_video) {
+    const auto alone = [](const SceneFrame& frame, const QImage* bg_video) {
         QImage img(frame.canvas_width, frame.canvas_height, QImage::Format_ARGB32_Premultiplied);
         img.fill(Qt::black);
         QPainter painter(&img);
         painter.setRenderHint(QPainter::Antialiasing, true);
         painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-        const QRectF rect(0, 0, frame.canvas_width, frame.canvas_height);
-        paint_background(painter, frame.background, rect, {}, bg_video);
-        paint_background(painter, frame.background, rect, {}, bg_video);
+        paint_background(painter, frame.background,
+                         QRectF(0, 0, frame.canvas_width, frame.canvas_height), {}, bg_video);
         painter.end();
         return img;
     };
@@ -339,37 +335,135 @@ TEST_CASE("A covering opaque background paints once, with identical pixels", "[r
     SECTION("video frame")
     {
         frame.background.type = seventhslide::layout::BackgroundType::Video;
-        REQUIRE(canvas_background_covers_viewport(frame.background, exact, &video));
         REQUIRE(background_hides_stacks(frame.background, exact, &video));
         seventhslide::render::SceneResources res;
         res.background_video_frame = &video;
         const QImage once = render_scene_frame_image(frame, 320, 180, QColor(Qt::black), res);
-        REQUIRE(once == two_passes(frame, &video));
+        REQUIRE(once == alone(frame, &video));
     }
 
     SECTION("opaque colour")
     {
         frame.background.type = seventhslide::layout::BackgroundType::Color;
         frame.background.color = "#336699";
-        REQUIRE(canvas_background_covers_viewport(frame.background, exact, nullptr));
         REQUIRE(background_hides_stacks(frame.background, exact, nullptr));
-        const QImage once = render_scene_frame_image(frame, 320, 180);
-        REQUIRE(once == two_passes(frame, nullptr));
+        REQUIRE(render_scene_frame_image(frame, 320, 180) == alone(frame, nullptr));
     }
 
-    SECTION("translucent colour, images and letterboxed canvases keep both passes")
+    SECTION("translucent colour, at its own strength")
     {
         frame.background.type = seventhslide::layout::BackgroundType::Color;
         frame.background.color = "#80336699";
-        REQUIRE_FALSE(canvas_background_covers_viewport(frame.background, exact, nullptr));
         REQUIRE_FALSE(background_hides_stacks(frame.background, exact, nullptr));
+        REQUIRE(render_scene_frame_image(frame, 320, 180) == alone(frame, nullptr));
+    }
+
+    SECTION("images and letterboxed canvases do not hide the stacks")
+    {
         frame.background.type = seventhslide::layout::BackgroundType::Image;
-        REQUIRE_FALSE(canvas_background_covers_viewport(frame.background, exact, nullptr));
         REQUIRE_FALSE(background_hides_stacks(frame.background, exact, nullptr));
         frame.background.type = seventhslide::layout::BackgroundType::Video;
         const auto letterboxed = fit_canvas(320, 180, 400, 180);
-        REQUIRE_FALSE(canvas_background_covers_viewport(frame.background, letterboxed, &video));
         REQUIRE_FALSE(background_hides_stacks(frame.background, letterboxed, &video));
+    }
+}
+
+TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[render]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const auto root = std::filesystem::path(tmp.path().toStdString());
+    std::filesystem::create_directories(root / "images");
+    QImage picture(160, 90, QImage::Format_RGB32);
+    picture.fill(QColor(0, 200, 0));
+    REQUIRE(picture.save(QString::fromStdString((root / "images" / "bg.png").string()), "PNG"));
+    BackgroundImageCache cache;
+    cache.set_static_root(root);
+    REQUIRE(cache.ensure("/static/images/bg.png"));
+
+    // A 16:9 canvas in a taller viewport: 320x180 centred in 320x240, with
+    // bars 30 high above and below.
+    SceneFrame frame;
+    frame.mode = SceneMode::Song;
+    frame.canvas_width = 320;
+    frame.canvas_height = 180;
+    const QColor letterbox(255, 0, 255);
+    const auto bars_are = [](const QImage& img, QRgb want) {
+        for (const int y : {0, 15, 29, 210, 225, 239}) {
+            for (const int x : {0, 160, 319}) {
+                if (img.pixel(x, y) != want) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    seventhslide::render::SceneResources res;
+    res.cache = &cache;
+
+    SECTION("a picture stays on the canvas")
+    {
+        frame.background.type = seventhslide::layout::BackgroundType::Image;
+        frame.background.image = "/static/images/bg.png";
+        const QImage img = render_scene_frame_image(frame, 320, 240, letterbox, res);
+        CHECK(bars_are(img, letterbox.rgb()));
+        CHECK(nearly_rgb(img.pixel(160, 120), 0, 200, 0, 8));
+    }
+
+    SECTION("a video's frame stays on the canvas")
+    {
+        QImage video(160, 90, QImage::Format_RGB32);
+        video.fill(QColor(0, 0, 200));
+        res.background_video_frame = &video;
+        frame.background.type = seventhslide::layout::BackgroundType::Video;
+        frame.background.color = "#000000";
+        const QImage img = render_scene_frame_image(frame, 320, 240, letterbox, res);
+        CHECK(bars_are(img, letterbox.rgb()));
+        CHECK(nearly_rgb(img.pixel(160, 120), 0, 0, 200, 8));
+    }
+
+    SECTION("a colour fills the bars")
+    {
+        frame.background.type = seventhslide::layout::BackgroundType::Color;
+        frame.background.color = "#336699";
+        const QImage img = render_scene_frame_image(frame, 320, 240, letterbox, res);
+        CHECK(bars_are(img, qRgb(0x33, 0x66, 0x99)));
+        CHECK(img.pixel(160, 120) == qRgb(0x33, 0x66, 0x99));
+    }
+
+    SECTION("a colour fading to another is one colour, bars and canvas alike")
+    {
+        frame.background.type = seventhslide::layout::BackgroundType::Color;
+        frame.background.color = "#ffffff";
+        SceneBackground from;
+        from.type = seventhslide::layout::BackgroundType::Color;
+        from.color = "#000000";
+        auto pres = seventhslide::render::ScenePresentation::still(frame);
+        pres.background_outgoing = &from;
+        pres.background_progress = 0.5;
+        const QImage img =
+            seventhslide::render::render_scene_presentation_image(pres, 320, 240, letterbox, res);
+        CHECK(img.pixel(160, 10) == img.pixel(160, 120));
+        CHECK(img.pixel(160, 120) != qRgb(0, 0, 0));
+        CHECK(img.pixel(160, 120) != qRgb(255, 255, 255));
+    }
+
+    SECTION("a colour on the stack below shows in the bars around a picture")
+    {
+        SceneFrame lower;
+        lower.mode = SceneMode::Image;
+        lower.canvas_width = 320;
+        lower.canvas_height = 180;
+        lower.background.type = seventhslide::layout::BackgroundType::Color;
+        lower.background.color = "#ff0000";
+        frame.background.type = seventhslide::layout::BackgroundType::Image;
+        frame.background.image = "/static/images/bg.png";
+        frame.stacked_below.push_back(seventhslide::scene::share_frame(std::move(lower)));
+        const QImage img = render_scene_frame_image(frame, 320, 240, letterbox, res);
+        CHECK(bars_are(img, qRgb(255, 0, 0)));
+        CHECK(nearly_rgb(img.pixel(160, 120), 0, 200, 0, 8));
     }
 }
 
@@ -404,11 +498,10 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
         return img.pixel(img.width() / 2, img.height() / 2);
     };
 
-    SECTION("transparent on an exact fit skips the viewport pass and shows the stack")
+    SECTION("transparent on an exact fit shows the stack")
     {
         SceneBackground bg;
         bg.type = seventhslide::layout::BackgroundType::Transparent;
-        REQUIRE(canvas_background_covers_viewport(bg, exact, nullptr));
         REQUIRE_FALSE(background_hides_stacks(bg, exact, nullptr));
 
         SceneFrame top;
@@ -459,7 +552,6 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
         SceneBackground bg;
         bg.type = seventhslide::layout::BackgroundType::Video;
         bg.color.clear();
-        REQUIRE(canvas_background_covers_viewport(bg, exact, nullptr));
         REQUIRE_FALSE(background_hides_stacks(bg, exact, nullptr));
 
         SceneFrame top;
@@ -474,7 +566,6 @@ TEST_CASE("A no-op top background leaves the stacks underneath visible", "[rende
         SceneBackground bg;
         bg.type = seventhslide::layout::BackgroundType::Video;
         bg.color = "#0000ff";
-        REQUIRE(canvas_background_covers_viewport(bg, exact, nullptr));
         REQUIRE(background_hides_stacks(bg, exact, nullptr));
 
         SceneFrame top;

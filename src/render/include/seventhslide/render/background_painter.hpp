@@ -138,30 +138,13 @@ void paint_background(QPainter& painter,
                       const QImage* video_frame = nullptr);
 
 /**
- * True when the viewport background pass would not change the picture.
- *
- * The canvas already fills the viewport, and the fill is either opaque (the
- * canvas pass paints over the viewport pass completely) or a no-op (neither
- * pass paints). Video frames are treated as opaque. Image backgrounds may
- * carry alpha and never qualify. Only valid at full painter opacity.
- *
- * This does not mean the stacks underneath are covered. A transparent fill,
- * and a video with neither a frame nor a poster, paint nothing: skipping the
- * viewport pass is safe, and whatever was painted before this background stays
- * visible. Stack culling uses ``background_hides_stacks``.
- */
-[[nodiscard]] bool canvas_background_covers_viewport(const scene::SceneBackground& bg,
-                                                     const CanvasFit& fit,
-                                                     const QImage* video_frame);
-
-/**
  * True when ``bg`` paints opaque pixels over the whole viewport, so layers
  * stacked underneath would be invisible.
  *
  * False for a transparent fill, a video that has neither a frame nor an
  * opaque poster, an image (it may carry alpha), a translucent color, and
- * any fit that is not exact. A no-op fill still returns false here: it skips
- * the redundant viewport pass and leaves the stacks showing.
+ * any fit that is not exact. A no-op fill paints nothing, and leaves the
+ * stacks showing.
  */
 [[nodiscard]] bool background_hides_stacks(const scene::SceneBackground& bg,
                                            const CanvasFit& fit,

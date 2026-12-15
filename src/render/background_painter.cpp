@@ -353,35 +353,7 @@ namespace {
     return false;
 }
 
-/// ``paint_background`` leaves the destination untouched.
-[[nodiscard]] bool background_paints_nothing(const scene::SceneBackground& bg,
-                                            const QImage* video_frame)
-{
-    switch (bg.type) {
-    case layout::BackgroundType::Transparent:
-        return true;
-    case layout::BackgroundType::Video:
-        return !has_video_frame(video_frame) && bg.color.empty();
-    case layout::BackgroundType::Color:
-    case layout::BackgroundType::Image:
-        break;
-    }
-    return false;
-}
-
 }  // namespace
-
-bool canvas_background_covers_viewport(const scene::SceneBackground& bg,
-                                       const CanvasFit& fit,
-                                       const QImage* video_frame)
-{
-    if (!canvas_fills_viewport(fit)) {
-        return false;
-    }
-    // Same pixels as painting both passes: an opaque fill covers the viewport
-    // pass, and a no-op fill paints in neither pass.
-    return background_paints_opaque(bg, video_frame) || background_paints_nothing(bg, video_frame);
-}
 
 bool background_hides_stacks(const scene::SceneBackground& bg,
                              const CanvasFit& fit,

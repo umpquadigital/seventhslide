@@ -86,9 +86,9 @@ namespace {
 /// Tracked per size because destinations on one output need not be the same
 /// size, and the transition decision answers for the dearest of them; the
 /// letterbox makes no difference worth telling apart. Kept apart from the
-/// shapes' buffers, which go when no destination asks for them: a window
-/// whose letterbox follows the background keeps what its size was learned to
-/// cost.
+/// shapes' buffers, which go when no destination asks for them: a
+/// destination whose letterbox changes (NDI's alpha switched) keeps what its
+/// size was learned to cost.
 ///
 /// ``fade_ms`` is the cheapest *transition* frame seen at this size. A fade
 /// frame reuses the cached runs of each side's content (SceneFadeLayers), so

@@ -1,7 +1,6 @@
 #include <seventhslide/render/output_window.hpp>
 
 #include <seventhslide/geom/canvas.hpp>
-#include <seventhslide/render/css_color.hpp>
 
 #include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/presenter_view.hpp>
@@ -46,7 +45,6 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QScreen* scre
         setGeometry(primary->geometry());
     }
 
-    apply_letterbox_color();
     update_title();
     sync_view_geometry();
 }
@@ -76,7 +74,6 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     connect(this, &QWindow::widthChanged, this, moved);
     connect(this, &QWindow::heightChanged, this, moved);
 
-    apply_letterbox_color();
     update_title();
     sync_view_geometry();
 }
@@ -172,7 +169,6 @@ ScenePresenter* OutputWindow::presenter() const noexcept
 
 void OutputWindow::presentation_changed()
 {
-    apply_letterbox_color();
     update_title();
     view_->refresh();
 }
@@ -188,28 +184,11 @@ QImage OutputWindow::snapshot()
     const QSize px = view_->pixel_size();
     ScenePresenter* presenter = view_->presenter();
     if (presenter != nullptr && presenter->has_content()) {
-        return presenter->surface(px, letterbox_);
+        return presenter->surface(px, Qt::black);
     }
     QImage img(px, QImage::Format_ARGB32_Premultiplied);
-    img.fill(letterbox_);
+    img.fill(Qt::black);
     return img;
-}
-
-void OutputWindow::apply_letterbox_color()
-{
-    // A colour (or video) background carries on into the bars, so a canvas
-    // narrower than the screen reads as one picture.
-    QColor color(Qt::black);
-    const scene::SceneFrame* frame = current_frame();
-    if (frame != nullptr
-        && (frame->background.type == layout::BackgroundType::Color
-            || frame->background.type == layout::BackgroundType::Video)
-        && !frame->background.color.empty()) {
-        color = css_color_or(frame->background.color, color);
-    }
-    letterbox_ = color;
-    setColor(letterbox_);
-    view_->set_letterbox(letterbox_);
 }
 
 void OutputWindow::update_title()
