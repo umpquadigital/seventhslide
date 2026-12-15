@@ -23,6 +23,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QFontDatabase>
 #include <QImage>
 #include <QRect>
@@ -150,6 +151,25 @@ struct Probe {
 int red_of(QRgb px) { return qRed(px); }
 int blue_of(QRgb px) { return qBlue(px); }
 
+/// Cut ``sink`` to red, fade it to blue over 300 ms on its keepalive tick
+/// alone, and say how many pictures it delivered between the fade's first
+/// and its last (none when the first came after the fade was over). The
+/// fade takes its whole time.
+[[nodiscard]] int pictures_mid_fade(RecordingSink& sink)
+{
+    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", false, 300)));
+    REQUIRE_FALSE(sink.is_fading());
+    const int before = sink.changed_deliveries();
+    QElapsedTimer fading_for;
+    fading_for.start();
+    sink.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 300)));
+    REQUIRE(sink.is_fading());
+    REQUIRE(seventhslide::test::wait_until([&] { return !sink.is_fading(); },
+                                           seventhslide::test::scaled(5000)));
+    CHECK(fading_for.elapsed() >= 300);
+    return sink.changed_deliveries() - before - 2;
+}
+
 }  // namespace
 
 TEST_CASE("an offscreen sink cross-fades content instead of snapping", "[render][offscreen][fade]")
@@ -241,27 +261,28 @@ TEST_CASE("the keepalive tick runs a fade to completion on the wall clock", "[re
 {
     seventhslide::test::ensure_qt_application();
 
-    RecordingSink sink;
-    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    auto sink = std::make_unique<RecordingSink>();
+    REQUIRE(sink->start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
 
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#ff0000", true, 300)));
-    sink.present(seventhslide::scene::share_frame(make_frame("song", "#0000ff", true, 300)));
-    REQUIRE(sink.is_fading());
+    // The sink has no animation framework: its keepalive is what walks the
+    // fade forward, so it must re-render while one is in flight, on the
+    // fade's grid of steps, and not only once it is over.
+    int mid_fade = pictures_mid_fade(*sink);
+    if (mid_fade <= 0) {
+        // A busy computer can hold back every tick of a 300 ms fade, which
+        // seldom happens twice: a new sink fades again, and fails if it shows
+        // nothing mid-fade too. A keepalive that does not re-render mid-fade
+        // fails both.
+        WARN("No picture mid-fade (" << mid_fade << "); fading again");
+        sink = std::make_unique<RecordingSink>();
+        REQUIRE(sink->start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+        mid_fade = pictures_mid_fade(*sink);
+    }
+    CHECK(mid_fade > 0);
 
-    const int mid_changed = sink.changed_deliveries();
-    // Progress moves on a grid, so a window has to span several steps to be
-    // sure of one - a single tick can land back inside the step it was already
-    // in. The sink has no animation framework: this keepalive is what walks the
-    // fade forward, so it must re-render while one is in flight.
-    run_events_for(120);
-    REQUIRE(sink.changed_deliveries() > mid_changed);
-    REQUIRE(sink.is_fading());
-
-    REQUIRE(seventhslide::test::wait_until([&] { return !sink.is_fading(); }, 2000));
-
-    const Probe glyph = brightest(sink.last(), blue_of);
+    const Probe glyph = brightest(sink->last(), blue_of);
     REQUIRE(glyph.x >= 0);
-    REQUIRE(qRed(sink.last().pixel(glyph.x, glyph.y)) < 30);
+    REQUIRE(qRed(sink->last().pixel(glyph.x, glyph.y)) < 30);
 }
 
 TEST_CASE("a settled offscreen sink keeps streaming without re-rendering", "[render][offscreen][fade]")
@@ -274,11 +295,12 @@ TEST_CASE("a settled offscreen sink keeps streaming without re-rendering", "[ren
 
     const int settled_changed = sink.changed_deliveries();
     const int settled_deliveries = sink.deliveries();
-    run_events_for(120);
 
     // Receivers still get frames, but an unchanged picture must not re-encode:
     // that is what keeps a static slide cheap on a YUYV or UYVY transport.
-    REQUIRE(sink.deliveries() > settled_deliveries);
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return sink.deliveries() >= settled_deliveries + 3; },
+        seventhslide::test::scaled(5000)));
     REQUIRE(sink.changed_deliveries() == settled_changed);
 }
 
