@@ -104,7 +104,7 @@ ALLOWED = {
                                  "lock"),
     "test_ndi_output.cpp": (650, 0, "the keepalive ticks of a real NDI sender, which say nothing"),
     "test_off_gui.cpp": (150, 0, "a report that must not come back after its pool is done"),
-    "test_offscreen_fade.cpp": (280, 0, "a fade's ticks, which must change nothing"),
+    "test_offscreen_fade.cpp": (40, 0, "ticks holding one video frame, which must change nothing"),
     "test_presenter_view.cpp": (300, 0, "ticks over which the view must not draw again"),
     "test_release_notes.cpp": (300, 0, "a fetch that must not start"),
     "test_remote_server.cpp": (13500, 1, "a patch that must not reach another device, a token's two "
@@ -191,8 +191,9 @@ ALLOWED = {
                                         "and drag helpers' (ui_test_helpers.hpp), and a window let "
                                         "draw"),
     "test_video_player.cpp": (8470, 0, "four seconds of play, each call timed, and a settle"),
-    "test_video_with_sound.cpp": (6066, 0, "a second of play after each settling, over which the "
-                                           "picture must stay in step with its sound"),
+    "test_video_with_sound.cpp": (6099, 0, "a second of play after each settling, over which the "
+                                           "picture must stay in step with its sound, and the "
+                                           "ticks of a sound waiting for its picture"),
     "test_webengine.cpp": (3060, 0, "what Chromium must not draw over the page, and a page read on "
                                     "demand that must not be read meanwhile, in the hidden tests "
                                     "CI's webengine job runs"),
