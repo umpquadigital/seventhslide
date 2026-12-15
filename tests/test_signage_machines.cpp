@@ -257,13 +257,15 @@ TEST_CASE("A machine's destinations are set up once, against what it last said i
     CHECK(repo.load_machine_destinations("lobby").at(1).value("id", std::string()) == ndi.toStdString());
 
     // What it has not: no other screen, device or sound output, no NDI name
-    // twice, no Live, no camera, no stream, no mode but the device's own.
+    // twice, no Live, no camera, no stream, no mode but the device's own, no
+    // window on a desktop.
     CHECK_FALSE(editor.setScreen(screen, QStringLiteral("serial:X")).isEmpty());
     CHECK_FALSE(editor.setBmdDevice(deck, QStringLiteral("deck-9")).isEmpty());
     CHECK_FALSE(editor.setBmdMode(deck, QStringLiteral("1080p50")).isEmpty());
     CHECK_FALSE(editor.setIgnoreLive(screen, true).isEmpty());
     CHECK_FALSE(editor.setCamera(screen, QStringLiteral("/dev/video9")).isEmpty());
     CHECK_FALSE(editor.setStream(screen, {}).isEmpty());
+    CHECK_FALSE(editor.setKeepAspect(screen, true).isEmpty());
     const auto other = editor.add(machine, QStringLiteral("ndi")).value(QStringLiteral("id")).toString();
     CHECK_FALSE(editor.setNdiName(other, QStringLiteral("lobby out")).isEmpty());
     CHECK(editor.remove(other).isEmpty());

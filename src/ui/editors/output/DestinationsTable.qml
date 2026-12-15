@@ -491,6 +491,17 @@ Item {
                                         }
                                     }
                                 }
+                                // A window on the desktop keeps its output's
+                                // shape as the operator resizes it.
+                                SettingRow {
+                                    visible: panel.destType === "window"
+                                    label: qsTr("Lock aspect ratio")
+                                    ToggleSwitch {
+                                        checked: !!(panel.dest && panel.dest.keepAspect)
+                                        onToggled: panel.dialog.setDestinationKeepAspect(panel.dest.id,
+                                                                                        !panel.dest.keepAspect)
+                                    }
+                                }
                             }
 
                             // What is happening, or why not.

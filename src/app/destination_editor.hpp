@@ -77,6 +77,8 @@ public:
     /// ``sizable``), and with ``video`` false as sound alone (a row's
     /// ``soundAloneCapable``).
     Q_INVOKABLE virtual QString setFormat(const QString& dest_id, int max_height, bool video) = 0;
+    /// A window on the desktop: keep its output's shape as it is resized.
+    Q_INVOKABLE virtual QString setKeepAspect(const QString& dest_id, bool keep) = 0;
     /// SRT: what changed of how it streams, by a row's ``stream`` names and
     /// "passphrase".
     Q_INVOKABLE virtual QString setStream(const QString& dest_id, const QVariantMap& changes) = 0;

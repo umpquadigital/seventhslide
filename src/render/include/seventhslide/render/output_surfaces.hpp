@@ -67,7 +67,7 @@ public:
     [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
                                   QString& error);
     /// Give ``dest``'s open window or sink its format (``max_height``,
-    /// ``video``) now, without reopening it.
+    /// ``video``, ``keep_aspect``) now, without reopening it.
     void apply_format(const Destination& dest);
     /// Close ``dest_id``'s window. False when it had none.
     bool close_window(const QString& dest_id);

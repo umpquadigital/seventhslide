@@ -229,6 +229,7 @@ if(NOT PKG_CONFIG_FOUND)
     set(WAYLAND_CLIENT_FOUND OFF)
     set(SEVENTHSLIDE_WAYLAND_CONFINEMENT_DEPS OFF)
     set(XFIXES_FOUND OFF)
+    set(XLIB_FOUND OFF)
     return()
 endif()
 
@@ -262,3 +263,9 @@ else()
     set(SEVENTHSLIDE_WAYLAND_CONFINEMENT_DEPS OFF)
 endif()
 pkg_check_modules(XFIXES QUIET IMPORTED_TARGET xfixes>=5.0 x11)
+
+# A desktop output window keeping its output's shape under X11
+# (src/render/output_window_x11.cpp): the window manager's aspect hint, set
+# through Xlib (libx11-dev / libX11-devel). Optional; without it the window
+# is only fitted to the shape when the shape changes.
+pkg_check_modules(XLIB QUIET IMPORTED_TARGET x11)

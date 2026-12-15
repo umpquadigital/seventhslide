@@ -250,8 +250,11 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
         m.insert(QStringLiteral("modeKey"), d.mode_key);
         break;
     case render::DestinationKind::Display:
+        m.insert(QStringLiteral("audioDevice"), d.audio_device);
+        break;
     case render::DestinationKind::Window:
         m.insert(QStringLiteral("audioDevice"), d.audio_device);
+        m.insert(QStringLiteral("keepAspect"), d.keep_aspect);
         break;
     case render::DestinationKind::Srt:
         m.insert(QStringLiteral("stream"), stream_row(d.stream));

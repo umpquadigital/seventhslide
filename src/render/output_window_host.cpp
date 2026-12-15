@@ -373,6 +373,26 @@ bool OutputWindowHost::set_destination_format(const QString& dest_id, int max_he
     return commit(*dest, false);
 }
 
+bool OutputWindowHost::set_destination_keep_aspect(const QString& dest_id, bool keep)
+{
+    last_error_.clear();
+    Destination* dest = registry_.find(dest_id);
+    if (dest == nullptr) {
+        last_error_ = QStringLiteral("Invalid destination");
+        return false;
+    }
+    if (dest->kind != DestinationKind::Window) {
+        last_error_ = QStringLiteral("Only a window on the desktop keeps its output's shape.");
+        return false;
+    }
+    if (dest->keep_aspect == keep) {
+        return true;
+    }
+    dest->keep_aspect = keep;
+    surfaces_.apply_format(*dest);
+    return commit(*dest, false);
+}
+
 bool OutputWindowHost::set_destination_stream(const QString& dest_id,
                                               const stream::StreamSettings& settings)
 {

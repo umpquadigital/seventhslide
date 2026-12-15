@@ -319,6 +319,14 @@ QtObject {
         state.reloadList()
     }
 
+    function setDestinationKeepAspect(id, keep) {
+        if (!state.editor || !id)
+            return
+        const err = state.editor.setKeepAspect(id, keep)
+        state.reported(err)
+        state.reloadList()
+    }
+
     function setDestinationNdiName(id, name) {
         if (!state.editor || !id)
             return

@@ -1599,6 +1599,7 @@ runs the tests on every pull request, as the release workflow
 `MSVC` branches may not build. The Windows code is:
 
 - `src/app/pointer_confinement_windows.cpp`
+- `src/render/output_window_win.cpp`
 - `cmake/SeventhSlideWindows.cmake`
 - `packaging/windows`
 - the `windows-msvc`, `windows-mingw`, `windows-ci` and `windows-exe` presets

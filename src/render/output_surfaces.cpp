@@ -66,16 +66,19 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
         existing->set_presenter(presenter_for(dest.output_id));
         existing->set_max_height(dest.max_height);
+        existing->set_keep_aspect(dest.keep_aspect);
         return;
     }
     auto* win = new OutputWindow(dest.output_id, output_name, geometry, dest.id);
+    // Before its shape: a window fitted to it is kept where it was fitted.
+    connect(win, &OutputWindow::placeChanged, this, &OutputSurfaces::windowPlaceChanged);
     win->set_presenter(presenter_for(dest.output_id));
     win->set_max_height(dest.max_height);
+    win->set_keep_aspect(dest.keep_aspect);
     if (pointer_hidden_) {
         win->setCursor(Qt::BlankCursor);
     }
     connect(win, &OutputWindow::closeRequested, this, &OutputSurfaces::closeRequested);
-    connect(win, &OutputWindow::placeChanged, this, &OutputSurfaces::windowPlaceChanged);
     windows_.insert(dest.id, win);
     win->create();
     win->show_on_desktop();
@@ -110,6 +113,7 @@ void OutputSurfaces::apply_format(const Destination& dest)
 {
     if (OutputWindow* win = windows_.value(dest.id, nullptr)) {
         win->set_max_height(dest.max_height);
+        win->set_keep_aspect(dest.keep_aspect);
     }
     if (OffscreenSink* s = sink(dest.id)) {
         s->set_max_height(dest.max_height);

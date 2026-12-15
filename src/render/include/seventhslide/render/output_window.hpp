@@ -87,6 +87,13 @@ public:
     /// own), and stretch that to fill the screen.
     void set_max_height(int max_height);
 
+    /// A desktop window: keep its contents in the shape of the output's
+    /// canvas (the frame it shows) as the operator resizes it, where the
+    /// windowing system can (not Wayland), and fit it to that shape now and
+    /// whenever the shape changes: its width kept, within its screen. Off,
+    /// any shape. A full-screen window has its screen's.
+    void set_keep_aspect(bool keep);
+
     /// What the window shows, composited at the size it draws at.
     [[nodiscard]] QImage snapshot();
 
@@ -103,11 +110,19 @@ protected:
     void closeEvent(QCloseEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void exposeEvent(QExposeEvent* event) override;
+#if defined(Q_OS_WIN)
+    bool nativeEvent(const QByteArray& event_type, void* message, qintptr* result) override;
+#endif
 
 private:
     /// The frame the presenter is showing, if any.
     [[nodiscard]] const scene::SceneFrame* current_frame() const noexcept;
     void update_title();
+    /// Take the shape to keep from the frame shown, and fit to it and hold
+    /// it if it changed.
+    void follow_aspect();
+    /// Resize to ``aspect_``'s shape, its width kept, within its screen.
+    void fit_to_aspect();
     void sync_view_geometry();
     [[nodiscard]] QSize logical_size() const;
 
@@ -118,6 +133,9 @@ private:
     PresenterView* view_ = nullptr;
     bool may_close_ = false;
     bool desktop_ = false;
+    bool keep_aspect_ = false;
+    /// The shape kept, in lowest terms; empty when none is.
+    QSize aspect_;
 };
 
 /// ``window``, just shown, over every output window on its screen: a

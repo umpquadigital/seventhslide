@@ -75,6 +75,7 @@ public:
     QString setAlpha(const QString& dest_id, bool alpha) override;
     QString setAudio(const QString& dest_id, bool audio) override;
     QString setFormat(const QString& dest_id, int max_height, bool video) override;
+    QString setKeepAspect(const QString& dest_id, bool keep) override;
     QString setStream(const QString& dest_id, const QVariantMap& changes) override;
     /// Empty while this computer's encoders are being tried, on a worker
     /// (opening one can take a second).

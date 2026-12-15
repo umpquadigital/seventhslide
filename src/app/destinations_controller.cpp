@@ -296,6 +296,14 @@ QString DestinationsController::setFormat(const QString& dest_id, int max_height
         tr("The destination could not be changed."), Refresh::Sync);
 }
 
+QString DestinationsController::setKeepAspect(const QString& dest_id, bool keep)
+{
+    // The window resizes itself; the output is as it was.
+    return apply_change(
+        dest_id, [&] { return host_->set_destination_keep_aspect(dest_id, keep); },
+        tr("The destination could not be changed."), Refresh::None);
+}
+
 QString DestinationsController::setStream(const QString& dest_id, const QVariantMap& changes)
 {
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;

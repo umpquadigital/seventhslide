@@ -140,6 +140,19 @@ if(APPLE)
                                                       "-framework CoreFoundation")
 endif()
 
+# A desktop output window keeping its output's shape as it is resized
+# (output_window_shape.hpp): X11's window manager hint, through Xlib, and
+# Windows' WM_SIZING. macOS's is in output_window_mac.mm.
+target_sources(seventhslide_render PRIVATE output_window_shape.hpp)
+if(QT_FEATURE_xcb AND XLIB_FOUND)
+    target_sources(seventhslide_render PRIVATE output_window_x11.cpp)
+    target_link_libraries(seventhslide_render PRIVATE PkgConfig::XLIB)
+    target_compile_definitions(seventhslide_render PRIVATE SEVENTHSLIDE_RENDER_X11=1)
+endif()
+if(WIN32)
+    target_sources(seventhslide_render PRIVATE output_window_win.cpp)
+endif()
+
 target_include_directories(seventhslide_render
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
