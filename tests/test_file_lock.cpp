@@ -8,6 +8,7 @@
 #include <optional>
 
 #if !defined(_WIN32)
+#include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -54,6 +55,9 @@ TEST_CASE("A file lock that cannot be tried is not said to be held", "[util][fil
     CHECK(lock.take(tmp.path / "app.lock") == Got::Taken);
 }
 
+// Not on Windows: a LockFileEx lock is the process's that took it, and goes
+// as that process closes its handle, whoever else has one. Nothing it starts
+// can hold it, so no case there could fail.
 #if !defined(_WIN32)
 TEST_CASE("What a program starts does not hold its file lock", "[util][file_lock]")
 {
@@ -62,38 +66,50 @@ TEST_CASE("What a program starts does not hold its file lock", "[util][file_lock
     std::optional<FileLock> held(std::in_place);
     REQUIRE(held->take(path) == Got::Taken);
 
-    // cat echoes what it is sent: once it has, it is cat, and the program it
-    // was started from has no part in it.
+    // cat, spawned by its full path: on macOS the spawn's copy of this process
+    // is cat before posix_spawn returns. A fork's copy, or a spawn's that missed
+    // along PATH, holds what this one holds a moment past the program's start,
+    // a hold of its own and not the program's.
     int to[2];
     int from[2];
     REQUIRE(pipe(to) == 0);
     REQUIRE(pipe(from) == 0);
-    const pid_t child = fork();
-    REQUIRE(child >= 0);
-    if (child == 0) {
-        dup2(to[0], STDIN_FILENO);
-        dup2(from[1], STDOUT_FILENO);
-        for (const int fd : {to[0], to[1], from[0], from[1]}) {
-            close(fd);
-        }
-        execlp("cat", "cat", static_cast<char*>(nullptr));
-        _exit(1);
+    posix_spawn_file_actions_t actions;
+    REQUIRE(posix_spawn_file_actions_init(&actions) == 0);
+    REQUIRE(posix_spawn_file_actions_adddup2(&actions, to[0], STDIN_FILENO) == 0);
+    REQUIRE(posix_spawn_file_actions_adddup2(&actions, from[1], STDOUT_FILENO) == 0);
+    for (const int fd : {to[0], to[1], from[0], from[1]}) {
+        REQUIRE(posix_spawn_file_actions_addclose(&actions, fd) == 0);
     }
+    char cat[] = "cat";
+    char* const args[] = {cat, nullptr};
+    char* const no_environment[] = {nullptr};
+    pid_t child = -1;
+    const int spawned = posix_spawn(&child, "/bin/cat", &actions, nullptr, args, no_environment);
+    posix_spawn_file_actions_destroy(&actions);
     close(to[0]);
     close(from[1]);
-    char echoed = 0;
-    const bool started = write(to[1], "x", 1) == 1 && read(from[0], &echoed, 1) == 1;
+    REQUIRE(spawned == 0);
+
+    // cat echoes what it is sent: once it has, it has closed what it does not
+    // keep, which posix_spawn may return before (Linux).
+    const auto echoes = [&](char sent) {
+        char echoed = 0;
+        return write(to[1], &sent, 1) == 1 && read(from[0], &echoed, 1) == 1 && echoed == sent;
+    };
+    CHECK(echoes('x'));
 
     held.reset();
     FileLock next;
-    const auto got = next.take(path);
+    CHECK(next.take(path) == Got::Taken);
+    // Still running: its end is not what let the lock go.
+    CHECK(echoes('y'));
 
     close(to[1]);  // the end of what cat reads
     close(from[0]);
     int status = 0;
     REQUIRE(waitpid(child, &status, 0) == child);
-    CHECK(started);
-    CHECK(echoed == 'x');
-    CHECK(got == Got::Taken);
+    // It ended as its input did, not by a crash.
+    CHECK((WIFEXITED(status) && WEXITSTATUS(status) == 0));
 }
 #endif
