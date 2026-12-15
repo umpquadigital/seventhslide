@@ -211,7 +211,6 @@ qt_add_qml_module(seventhslide_ui
         controls/FormRow.qml
         controls/GroupHeading.qml
         controls/GroupList.qml
-        controls/GroupOpenBody.qml
         controls/GroupRow.qml
         controls/GroupDisclosureRow.qml
         controls/EmptyListNote.qml

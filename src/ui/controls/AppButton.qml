@@ -28,9 +28,6 @@ Rectangle {
     property bool toggled: false
     property string toggledKind: "" // "" | on | blank | freeze
 
-    property bool boldLabel: false
-    property bool italicLabel: false
-    property bool underlineLabel: false
     property int minWidth: 0
 
     // Split variant: divider + caret zone on the trailing edge that opens a menu.
@@ -278,9 +275,7 @@ Rectangle {
                 text: root.label
                 color: root.ink
                 font.pixelSize: root._font
-                font.bold: root.boldLabel || root._emphasis || root.size === "command"
-                font.italic: root.italicLabel
-                font.underline: root.underlineLabel
+                font.bold: root._emphasis || root.size === "command"
             }
         }
 

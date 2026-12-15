@@ -7,9 +7,8 @@ import SeventhSlide
 // fieldLongW) so right edges line up down the form.
 //
 // It adds no padding of its own: a GroupRow's insets make a one-line row
-// Style.groupRowH high, as every grouped row is, and a GroupOpenBody spaces
-// its rows to the same pitch. Only a hint or a tall control (a checklist)
-// makes a row taller.
+// Style.groupRowH high, as every grouped row is. Only a hint or a tall
+// control (a checklist) makes a row taller.
 //
 //   FormRow { label: qsTr("Name"); DialogField { implicitWidth: Style.fieldLongW } }
 Item {
@@ -20,8 +19,6 @@ Item {
     property string hint: ""
     /// Hint ink: the default, or Style.textWarning for what needs fixing.
     property color hintInk: Style.textHint
-    /// Label ink: the default, or Style.textSoft in a row opened in place.
-    property color labelInk: Style.text
     default property alias control: controlSlot.data
 
     implicitHeight: Math.max(Style.groupRowH - 12, labelCol.implicitHeight,
@@ -39,7 +36,7 @@ Item {
         Text {
             width: parent.width
             text: row.label
-            color: row.labelInk
+            color: Style.text
             font.pixelSize: Style.fontBody
             elide: Text.ElideRight
         }

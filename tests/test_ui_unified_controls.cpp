@@ -71,14 +71,11 @@ Window {
                 Ui.StatusBadge { text: "Highest" }
             }
             Ui.GroupRow { selected: true; Text { text: "Lower Thirds" } }
-            Ui.GroupOpenBody {
-                Ui.FormRow {
-                    objectName: "nameRow"
-                    width: parent.width
-                    label: "Name"
-                    Ui.DialogField { objectName: "nameField"; implicitWidth: Ui.Style.fieldLongW; text: "Lower Thirds" }
-                }
-                foot: Ui.AppButton { danger: true; size: "control"; label: "Delete Stack…" }
+            Ui.FormRow {
+                objectName: "nameRow"
+                width: parent.width
+                label: "Name"
+                Ui.DialogField { objectName: "nameField"; implicitWidth: Ui.Style.fieldLongW; text: "Lower Thirds" }
             }
         }
         Ui.ListWell {
@@ -114,7 +111,6 @@ TEST_CASE("The redesign's shared controls load together", "[ui][unified]")
     QmlScene scene;
     QQuickWindow* window = show(scene, k_all_qml);
     CHECK(visible_text_under(window->contentItem(), QStringLiteral("Grace Church")) != nullptr);
-    CHECK(visible_text_under(window->contentItem(), QStringLiteral("Delete Stack…")) != nullptr);
 }
 
 TEST_CASE("Fields and the buttons beside them share one height", "[ui][unified]")

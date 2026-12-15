@@ -14,7 +14,6 @@ Item {
     property bool editing: false
     property bool resizable: false
     property bool showContent: false
-    property bool outlineWhenUnselected: false
     property color outlineColor: Style.lyricsOutline
     property string contentHtml: ""
     /// Over a selected stand-in (a theme's media area, a picture not chosen
@@ -32,8 +31,6 @@ Item {
     required property real lineHeight
     required property string textAlign
     required property string vAlign
-    property int wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-    property int contentMargins: 4
     /// Fades only what stands in for the object's pixels. Selection chrome and
     /// resize handles stay opaque: the operator has to see and grab a faint
     /// object as easily as a solid one.
@@ -41,7 +38,6 @@ Item {
 
     readonly property bool hasText: contentHtml.length > 0
     readonly property bool showOutline: selected || editing
-                                        || (outlineWhenUnselected && showContent)
 
     visible: selected || showContent || editing
     clip: false
@@ -69,7 +65,6 @@ Item {
     // Resize handles stay outside this item so they remain grabable.
     Item {
         anchors.fill: parent
-        anchors.margins: root.contentMargins
         z: 1
         clip: true
         visible: root.showContent && !root.editing && root.hasText
@@ -113,7 +108,7 @@ Item {
                     return TextEdit.AlignRight
                 return TextEdit.AlignHCenter
             }
-            wrapMode: root.wrapMode
+            wrapMode: TextEdit.WordWrap
             property bool applyingLayout: false
             function applyCssLineHeight() {
                 if (boxText.applyingLayout)

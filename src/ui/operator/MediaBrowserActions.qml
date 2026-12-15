@@ -250,17 +250,9 @@ MediaBrowserEntries {
     function promptRenameFolder() {
         if (root.selectedFolderId < 0 || !root.session)
             return
-        let name = qsTr("Folder")
-        const flat = root.library.listFoldersFlat()
-        for (let i = 0; i < flat.length; ++i) {
-            if (flat[i].id === root.selectedFolderId) {
-                name = flat[i].name
-                break
-            }
-        }
         root.renameLockedExt = ""
         folderNameMode = "rename"
-        folderNameDialog.ask(name)
+        folderNameDialog.ask(root.folderName(root.selectedFolderId) || qsTr("Folder"))
     }
 
     function displayNameForFile(filename) {

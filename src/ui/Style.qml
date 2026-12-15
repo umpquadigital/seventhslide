@@ -598,8 +598,6 @@ QtObject {
     readonly property color groupBg: "#1a1a1a"
     readonly property color groupHover: "#1f1f1f"
     readonly property color groupSel: "#242424"
-    /// The body of a row opened in place.
-    readonly property color groupOpenBg: "#171717"
     /// A grouped list's outline, and the hairline between its rows.
     readonly property color groupEdge: "#2a2a2a"
     readonly property color groupRule: style.border

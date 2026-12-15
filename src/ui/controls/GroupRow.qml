@@ -4,8 +4,7 @@ import SeventhSlide
 
 // One row of a GroupList: whatever is declared inside, laid out left to right
 // (a tile, a title, a control...), 40 high or taller, with a hairline above
-// unless it is the first row. A row wrapped with its GroupOpenBody in a
-// Column binds ``ruleAbove`` to the wrapper's place in the list. ``interactive`` rows light up under the pointer
+// unless it is the first row. ``interactive`` rows light up under the pointer
 // and emit ``clicked``; ``selected`` marks the row that is open or chosen.
 // In a reorderable list, ``dropAbove`` / ``dropBelow`` draw the line where a
 // dragged row would land, and ``lifted`` fades the row being dragged.

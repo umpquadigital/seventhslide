@@ -55,7 +55,6 @@ Item {
     property string placeholder: ""
     property int fieldWidth: 78
     property int controlHeight: 26
-    property string fallbackColor: "#ffffff"
     property string dialogTitle: qsTr("Select color")
     /// What the card opens under; the picker's own swatch when unset.
     property Item anchorItem: null
@@ -80,8 +79,7 @@ Item {
         if (!root.enabled)
             return
         const typed = CssColor.canonical(root.liveValue)
-        const fallback = CssColor.canonical(root.fallbackColor)
-        sheet.loadColor(typed.length ? typed : (fallback.length ? fallback : "#ffffff"))
+        sheet.loadColor(typed.length ? typed : "#ffffff")
         sheet.focusBefore = root.Window.activeFocusItem
         sheet.open = true
         Qt.callLater(function () {

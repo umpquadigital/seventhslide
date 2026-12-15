@@ -773,7 +773,9 @@ TEST_CASE("The slide editor's buttons act on the whole selection", "[ui][design]
                                       Q_ARG(QVariant, 0.5)));
     CHECK(objects->selectedIds().size() == 2);
 
-    REQUIRE(QMetaObject::invokeMethod(editor.state, "deleteSelected"));
+    auto* ribbon_delete = editor.window->findChild<QObject*>(QStringLiteral("ribbonDelete"));
+    REQUIRE(ribbon_delete != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(ribbon_delete, "clicked"));
     CHECK(objects->canvasObjects().size() == before);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());

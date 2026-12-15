@@ -52,9 +52,6 @@ Rectangle {
     property var stackMenuIds: []
     property var stackMenuAnchor: null
 
-    property real itemPressX: 0
-    property real itemPressY: 0
-
     readonly property bool hasItemSelection: root.selectedItemIds.length > 0
     readonly property int itemSelectionCount: root.selectedItemIds.length
     readonly property bool canEditItem: root.itemSelectionCount === 1
@@ -233,11 +230,7 @@ Rectangle {
     }
 
     function selectionIds() {
-        if (root.selectedItemIds.length)
-            return root.selectedItemIds.slice()
-        if (root.selectedItemId >= 0)
-            return [root.selectedItemId]
-        return []
+        return root.selectedItemIds.slice()
     }
 
     function selectionLinkableIds() {

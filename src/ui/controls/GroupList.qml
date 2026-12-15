@@ -1,8 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// A grouped list in a window: rows (GroupRow, or a GroupRow followed by its
-// GroupOpenBody) stacked in one rounded block with a hairline between them.
+// A grouped list in a window: rows (GroupRows) stacked in one rounded block
+// with a hairline between them.
 // The rows are whatever is declared inside, laid out in a Column.
 Rectangle {
     id: group

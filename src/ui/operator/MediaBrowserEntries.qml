@@ -262,7 +262,7 @@ LibraryTab {
         root.session.media.mediaViewMode = root.iconsMode ? "list" : "icons"
     }
 
-    /// The name the browser shows for item ``id`` of the item library.
+    /// The name the browser shows for folder ``id``.
     function folderName(id) {
         const row = root.entrySelection.rowOfKey(root.entryKey("folder", id, ""))
         const name = row >= 0 ? MultiSelect.modelValue(root.browserModel, row, MediaBrowserModel.NameRole)
@@ -270,6 +270,7 @@ LibraryTab {
         return String(name || "")
     }
 
+    /// The name the browser shows for item ``id`` of the item library.
     function itemName(id) {
         const row = root.entrySelection.rowOfKey(root.entryKey("file", id, ""))
         const name = row >= 0 ? MultiSelect.modelValue(root.browserModel, row, MediaBrowserModel.NameRole)

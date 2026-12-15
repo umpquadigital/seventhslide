@@ -379,8 +379,6 @@ ListView {
                         rowDrag.pressLocalY = mouse.y
                         rowDrag.pressContentY =
                                 rowDrag.mapToItem(itemList.contentItem, mouse.x, mouse.y).y
-                        itemList.panel.itemPressX = mouse.x
-                        itemList.panel.itemPressY = mouse.y
                         itemList.panel.itemSelection.press(row.itemId, mouse.modifiers)
                         // Chevron hit - expand/collapse instead of drag.
                         if (row.isImageFolder && mouse.x < 28) {
