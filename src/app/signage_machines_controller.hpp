@@ -33,13 +33,13 @@
 // (signage_machine_rows.hpp), and compared with what this computer would send
 // it (EditionComparer): Up to date, or Changes not sent (``upToDate``).
 //
-// A machine updates itself to the newest SeventhSlide its editors run, so
-// what it says of that is listed too, with the version it runs. From a
-// computer connected to it an editor has it check (``checkNow``), and says
-// whether it updates by itself (``setUpdateAutomatic``) and when
-// (``setUpdateHours``); one on its own network tells it to at once
-// (``updateNow``), which reaches even a machine too old to sync with this
-// computer.
+// A machine updates itself from SeventhSlide's releases on GitHub, so what
+// it says of that is listed too, with the version it runs. From a computer
+// connected to it an editor has it check (``checkNow``), and says whether it
+// updates by itself (``setUpdateAutomatic``), when (``setUpdateHours``) and
+// from which release channel (``setUpdateChannel``); one on its own network
+// tells it to at once (``updateNow``), which reaches even a machine too old
+// to sync with this computer.
 //
 // Seam: Qt Core + Qt Sql through db/.
 
@@ -95,11 +95,11 @@ class SignageMachinesController final : public QObject {
     /// send}``; null for nothing), whether that is what was sent
     /// (``delivered``), how much of it is still to come (``fetching``:
     /// ``{parts, files}``, or null), the trouble it reports, how its updates
-    /// stand (``update``: ``{state, version, why, from, checking, checked,
-    /// trouble}``, as ``machine::MachineUpdater::status``; empty for nothing
-    /// heard), whether it updates by itself (``updateAutomatic``), and when it
-    /// may (``updateHours``: ``{from, to}``, each HH:MM; null for at any
-    /// time). ``versions``: its SeventhSlide beside
+    /// stand (``update``: ``{state, version, why, from, channel, checking,
+    /// checked, trouble}``, as ``machine::MachineUpdater::status``; empty for
+    /// nothing heard), whether it updates by itself (``updateAutomatic``),
+    /// and when it may (``updateHours``: ``{from, to}``, each HH:MM; null for
+    /// at any time). ``versions``: its SeventhSlide beside
     /// this computer's: ``older``, ``newer``, ``same``, or empty for not
     /// known. ``otherProtocol``: it speaks another protocol, so ``app`` is all
     /// that is heard of it until it or this computer is updated.
@@ -201,6 +201,9 @@ public:
     /// HH:MM on its own clock; both empty: at any time. Empty when it is
     /// told; else why not.
     Q_INVOKABLE QString setUpdateHours(const QString& machine, const QString& from, const QString& to);
+    /// Have ``machine`` take betas as well as final releases, or final
+    /// releases only. Empty when it is told; else why not.
+    Q_INVOKABLE QString setUpdateChannel(const QString& machine, bool beta);
 
 signals:
     void machinesChanged();

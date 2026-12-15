@@ -1,36 +1,42 @@
 #pragma once
 
-// A signage machine keeping itself at the version its editors run, with
-// nobody at it.
+// A signage machine updating itself from SeventhSlide's releases on GitHub,
+// with nobody at it, whatever the computers that manage it run.
 //
-// It is told of each editor of its library heard on its own network
-// (``heard``), and updates to the newest version any of them runs, never
-// past it and never back (update::standing).
-//
-// Finding an update is a check: whether an editor runs a newer version, and
-// whether that is a published release, its checksums signed
-// (app::SignedReleaseFetch, from GitHub, by its version). It checks as an
-// editor is heard to run another version, once a day, and when an editor
-// asks (``check``). A version that is not a published release is looked for
-// again after a while, and meanwhile the next newest an editor runs is
-// taken.
+// A check reads GitHub's list of releases (app::get_release_list), soon after
+// it starts, once a day, and when an editor asks (``check``). It takes the
+// newest release on its channel (``UpdateSettings::channel``, stable unless
+// set to beta) that is newer than the version it runs, and never goes back:
+// a machine on a beta set to stable takes the next final release past it.
+// A release is taken only when GitHub lists this build's package in it, with
+// its checksums (SHA2-256SUMS) and their signature, and once those checksums
+// are read and found signed with the release key for its version
+// (app::SignedReleaseFetch); else the next newest is taken, and the newest
+// says why it is not. Only the list asks GitHub's API; all else is fetched
+// from the releases' files.
 //
 // An update found is fetched and installed by itself, as soon as it is here
 // or when its update hours next begin, and never while a program is
 // arriving; or, where that is turned off (``set_settings``), it waits for an
 // editor's Update Now (``update_now``), which does not wait for the hours
-// either. It fetches this build's package from GitHub itself, kept only when
-// it has the digest the signed checksums give it (app::VerifiedDownload), so
-// no computer can hand a machine a file to install. It fetches the release it
+// either, and may name any version newer than this whose release is signed.
+// It fetches this build's package from GitHub itself, kept only when it has
+// the digest the signed checksums give it (app::VerifiedDownload), so no
+// computer can hand a machine a file to install. It fetches the release it
 // runs too, to go back to; a version that was never released has none, and is
 // replaced without. Putting the package in place is ``IUpdateInstaller``'s,
 // set up on the machine once; a machine without one says it must be updated
-// by hand.
+// by hand. A build that cannot update at all (no release key, or no package
+// of its own) asks GitHub nothing.
 //
-// A check or a fetch that fails is tried again after a while. An install that
-// fails is tried again a day later, as each try takes the screens away, and a
-// version the machine went back from (``IUpdateInstaller::went_back_from``)
-// is never installed again by itself. Update Now tries any of them at once.
+// A list that fails is tried again after a while when there is none from
+// before; else the one from before stands until the next check, so what was
+// downloaded from it still installs. GitHub refusing a network that asks too
+// often is not asked again before the next check. Checksums or a download
+// that failed are fetched again after a while. An install that fails is
+// tried again a day later, as each try takes the screens away, and a version
+// the machine went back from (``IUpdateInstaller::went_back_from``) is never
+// installed again by itself. Update Now tries any of them at once.
 //
 // Seam: Qt Core and Network.
 
@@ -43,6 +49,7 @@
 #include <seventhslide/update/update_settings.hpp>
 
 #include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -60,6 +67,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace seventhslide::machine {
 
@@ -104,6 +112,10 @@ public:
         std::optional<crypto::MinisignKey> key;
         /// Outlives this; none on a system that has no unattended install.
         IUpdateInstaller* installer = nullptr;
+        /// Where GitHub lists the releases (app::AppUpdater::k_releases_url),
+        /// and the repository its links must point into.
+        QUrl releases_url;
+        update::Repository repository;
         /// Where a release keeps its file ``name`` (update::release_file_url).
         std::function<QUrl(const update::Version& version, std::string_view name)> file_url;
         /// Where its settings are kept. A file there that cannot be read, or
@@ -115,7 +127,7 @@ public:
         /// The machine's clock.
         std::function<QTime()> clock;
         /// How often the hours are looked at, how often it checks by itself,
-        /// how long a check or a fetch that failed and an install that failed
+        /// how long a list or a fetch that failed and an install that failed
         /// each wait, and how long a version just installed runs to be kept.
         int look_ms = 60 * 1000;
         int check_ms = 24 * 60 * 60 * 1000;
@@ -125,13 +137,11 @@ public:
     };
 
     enum class State {
-        /// Nothing is known: no editor was heard, or no check came to
-        /// anything (``trouble``).
+        /// Nothing is known: no list of releases was read yet, or the newest
+        /// on its channel is not taken (``trouble`` says why).
         unknown,
-        /// No editor heard runs a newer version.
+        /// No newer release is on its channel.
         current,
-        /// It runs a newer version than every editor heard.
-        ahead,
         /// Found, and left for an editor to install.
         available,
         downloading,
@@ -140,7 +150,8 @@ public:
         installing,
         /// The last try failed; ``why`` says how.
         failed,
-        /// It cannot update itself; ``why`` says so.
+        /// It cannot update itself; ``why`` says so. With no version, it
+        /// does not check either.
         cannot,
     };
 
@@ -151,37 +162,44 @@ public:
     MachineUpdater(MachineUpdater&&) = delete;
     MachineUpdater& operator=(MachineUpdater&&) = delete;
 
-    /// The editor known by ``who``, on this network, runs ``app``.
-    void heard(const std::string& who, const std::string& app);
-    /// The editors of its library are ``who``: the others count no longer.
-    void keep_editors(const std::set<std::string>& who);
-    /// Its library was left: no editor is its own.
-    void forget_editors();
     /// Check now: a check already under way is the one asked for.
     void check();
-    /// An editor on this network, running ``app``, says to update to
-    /// ``version`` now: taken when that is newer than this, and no newer than
-    /// the newest its editors run, that one among them.
-    void update_now(const std::string& version, const std::string& app);
+    /// An editor on this network says to update to ``version`` now: taken
+    /// when that is newer than this, whatever its channel.
+    void update_now(const std::string& version);
 
     [[nodiscard]] const update::UpdateSettings& settings() const noexcept { return settings_; }
-    /// Whether it installs updates by itself, and when.
+    /// Whether it installs updates by itself, when, and from which channel.
     void set_settings(const update::UpdateSettings& settings);
+    /// The channel it takes releases from: stable until set.
+    [[nodiscard]] update::Channel channel() const noexcept
+    {
+        return settings_.channel.value_or(update::Channel::stable);
+    }
 
     [[nodiscard]] State state() const noexcept { return state_; }
     /// The newer version it found, or cannot update to; empty for none.
     [[nodiscard]] std::string version() const { return target_ ? target_->text() : std::string(); }
     [[nodiscard]] const std::string& why() const noexcept { return why_; }
-    /// A check is under way.
-    [[nodiscard]] bool checking() const noexcept { return checking_; }
-    /// When a check last came to something (ISO 8601, UTC); empty for never.
+    /// A check is under way: the list of releases, or the checksums of the
+    /// release it names.
+    [[nodiscard]] bool checking() const noexcept { return list_ != nullptr || finding_ != nullptr; }
+    /// When a list of releases was last read (ISO 8601, UTC); empty for
+    /// never.
     [[nodiscard]] const std::string& checked() const noexcept { return checked_; }
-    /// Why the last check came to nothing; empty when it did not.
-    [[nodiscard]] const std::string& trouble() const noexcept { return trouble_; }
+    /// Why the last check came to nothing, or why the newest release on its
+    /// channel is not taken; empty for neither.
+    [[nodiscard]] const std::string& trouble() const noexcept
+    {
+        if (!list_trouble_.empty()) {
+            return list_trouble_;
+        }
+        return sums_trouble_.empty() ? passed_over_ : sums_trouble_;
+    }
     /// What its status says: ``{"state": "waiting", "version": "1.4.0",
-    /// "why": "", "checking": false, "checked": "2026-11-30T09:00:00Z",
-    /// "trouble": "", "from": "02:00"}`` (``from``: when its hours next
-    /// begin).
+    /// "why": "", "channel": "stable", "checking": false, "checked":
+    /// "2026-11-30T09:00:00Z", "trouble": "", "from": "02:00"}`` (``from``:
+    /// when its hours next begin).
     [[nodiscard]] nlohmann::json status() const;
 
 signals:
@@ -195,8 +213,8 @@ signals:
     void not_installed();
 
 private:
-    /// A release that is published and signed: its checksums as they came,
-    /// and the digest they give this build's package.
+    /// A release that is signed: its checksums as they came, and the digest
+    /// they give this build's package.
     struct Found {
         update::Version version;
         std::string sums;
@@ -204,8 +222,8 @@ private:
         std::string sha256;
     };
     /// What fetching a release's checksums came to: the release, or none when
-    /// it is no published release of this build's; or ``trouble``, why it is
-    /// not known.
+    /// they are not signed for it or give this build's package no digest; or
+    /// ``trouble``, why it is not known.
     struct Sums {
         std::optional<Found> found;
         std::string trouble;
@@ -215,11 +233,18 @@ private:
     void end_trial_later();
     /// Do what there is to do now.
     void look();
-    /// Look for ``version``: whether it is a published release.
+    /// Read GitHub's list of releases, unless that is under way.
+    void list();
+    void listed(QNetworkReply* reply);
+    /// Whether ``release`` may be taken: it lists this build's package and
+    /// signed checksums, and was not put off or found unsigned.
+    [[nodiscard]] bool takes(const update::Release& release) const;
+    /// Look for ``version``: whether its checksums are signed.
     void find(const update::Version& version);
     void found(const update::Version& version, Sums sums);
-    /// A check came to something.
-    void check_done();
+    /// Whether this build updates at all: it has the release key, and a
+    /// package of its own.
+    [[nodiscard]] bool updates_at_all() const;
     /// Why it cannot update itself here; empty when it can.
     [[nodiscard]] std::string why_cannot() const;
     /// How it stands: ``state``, of ``target``.
@@ -229,7 +254,9 @@ private:
     void tell();
     /// Fetch ``release`` and the version running into the staging folder.
     void fetch(const Found& release);
-    void fetch_sums(const update::Version& version, std::function<void(Sums)> done);
+    /// Fetch the checksums of ``version``, kept in ``into`` while they come.
+    void fetch_sums(QPointer<app::SignedReleaseFetch>& into, const update::Version& version,
+                    std::function<void(Sums)> done);
     /// Put ``release`` in the staging folder, whole; ``done`` once it is.
     void stage(const Found& release, std::function<void()> done);
     void staged(const update::Version& version, bool running_too);
@@ -249,12 +276,12 @@ private:
     QTimer check_;
     /// Something failed: nothing is done until this ends.
     QTimer hold_;
-    /// A version was no published release: looked for again as this ends.
-    QTimer look_for_again_;
     library::JsonStoreFile kept_;
     update::UpdateSettings settings_;
-    /// What each editor heard runs.
-    std::map<std::string, update::Version> editors_;
+    /// The releases GitHub listed last; none before a list was read.
+    std::optional<std::vector<update::Release>> listed_;
+    /// The list is to be read again, at the next look.
+    bool list_due_ = true;
     /// The version Update Now asked for.
     std::optional<update::Version> asked_;
     /// The versions not installed by itself, why, and which failed install
@@ -265,13 +292,16 @@ private:
     };
     std::map<update::Version, PutOff> put_off_;
     int installs_failed_ = 0;
-    /// The versions that were no published release.
-    std::set<update::Version> unpublished_;
-    /// A check is to be made, and one is being made.
-    bool check_due_ = false;
-    bool checking_ = false;
+    /// The versions whose checksums were not signed for them, or give this
+    /// build's package no digest.
+    std::set<update::Version> unsigned_;
     std::string checked_;
-    std::string trouble_;
+    /// Why the last list came to nothing: only a list read clears it.
+    std::string list_trouble_;
+    /// Why the last checksums fetched came to nothing.
+    std::string sums_trouble_;
+    /// Why the newest release on its channel is not taken, as last looked.
+    std::string passed_over_;
     State state_ = State::unknown;
     std::string why_;
     std::optional<update::Version> target_;
@@ -284,6 +314,9 @@ private:
     std::optional<update::Version> working_;
     /// Its status as last told.
     nlohmann::json told_;
+    QPointer<QNetworkReply> list_;
+    /// The checksums of the release looked for, and of one being fetched.
+    QPointer<app::SignedReleaseFetch> finding_;
     QPointer<app::SignedReleaseFetch> fetch_;
     QPointer<app::VerifiedDownload> download_;
 };

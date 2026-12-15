@@ -94,7 +94,6 @@ struct OnNetwork {
         auto options = options_in(dir.path / "machine", &hardware);
         options.player = player;
         options.updates = std::move(updates);
-        options.hear_again_ms = 200;
         machine = std::make_unique<machine::Machine>(std::move(options));
         host->discovery()->set_targets({{QHostAddress::LocalHost, machine->node().discovery()->port()}});
         machine->node().discovery()->set_targets({{QHostAddress::LocalHost, host->discovery_port()}});

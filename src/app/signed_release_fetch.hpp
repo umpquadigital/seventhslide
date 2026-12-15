@@ -3,7 +3,8 @@
 // A release's checksums (SHA2-256SUMS) and their signature, fetched from
 // GitHub and taken only when the release key signed them for that release's
 // version (update/signed_release.hpp). The app's own updates and a signage
-// machine's are both found so.
+// machine's are both found so, from GitHub's list of releases, which both ask
+// for alike (``get_release_list``).
 //
 // The owner deletes one with deleteLater, never in a slot of its own
 // ``finished``. Seam: Qt Core + Qt Network. Call on the GUI thread.
@@ -33,6 +34,15 @@ namespace seventhslide::app {
 /// The request a call to GitHub's API makes: answered from where it was
 /// asked, never sent on.
 [[nodiscard]] QNetworkRequest github_api_request(const QUrl& url);
+
+/// GET GitHub's list of releases at ``url``: given up when nothing arrives
+/// for ``timeout``. The caller reads it with ``update::parse_releases``.
+[[nodiscard]] QNetworkReply* get_release_list(QNetworkAccessManager& network, const QUrl& url,
+                                              std::chrono::milliseconds timeout);
+
+/// GitHub answered ``reply`` as it answers a network that asks too often
+/// (60 times an hour, without signing in): 403 or 429.
+[[nodiscard]] bool github_limited(const QNetworkReply& reply);
 
 class SignedReleaseFetch : public QObject {
     Q_OBJECT

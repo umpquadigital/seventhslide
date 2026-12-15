@@ -134,6 +134,13 @@ enum class Channel {
     beta,
 };
 
+/// ``stable`` or ``beta``, as a channel is kept and said.
+[[nodiscard]] std::string_view channel_name(Channel channel) noexcept;
+
+/// The channel ``name`` names, exactly as ``channel_name`` writes it; none
+/// for anything else.
+[[nodiscard]] std::optional<Channel> parse_channel(std::string_view name) noexcept;
+
 /// The channel to use until the user picks one: beta for a beta, so a beta
 /// tester hears of the next beta, and stable otherwise.
 [[nodiscard]] Channel default_channel(const Version& running) noexcept;

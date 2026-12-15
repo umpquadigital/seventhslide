@@ -7,9 +7,9 @@ import SeventhSlide
 // The Updates page of a signage machine's Edit window (MachineEditDialog):
 // SeventhSlide itself, as Settings' Updates & Tools has it. First the version
 // the machine runs, Check for updates (Check now, and when it last checked),
-// Update automatically and when it may; then, apart from them, the newer
-// release it found and has not installed, over its notes. Its state and
-// actions live on MachineUpdatesState.
+// Update automatically, its release channel and when it may update; then,
+// apart from them, the newer release it found and has not installed, over its
+// notes. Its state and actions live on MachineUpdatesState.
 ScrollPage {
     id: page
 
@@ -18,7 +18,7 @@ ScrollPage {
     PageHeader {
         width: page.columnWidth
         title: qsTr("Updates")
-        text: qsTr("The machine updates to the newest SeventhSlide the computers on its network run.")
+        text: qsTr("The machine checks GitHub for a newer SeventhSlide on its release channel, and updates itself.")
     }
 
     GroupHeading {
@@ -40,7 +40,7 @@ ScrollPage {
             objectName: "machineCheckRow"
             label: qsTr("Check for updates")
             hint: page.dialog.checkState
-            hintInk: page.dialog.checkFailed ? Style.textWarning : Style.textHint
+            hintInk: page.dialog.checkFailed || page.dialog.cannotCheck ? Style.textWarning : Style.textHint
             AppButton {
                 objectName: "machineCheckButton"
                 size: "control"
@@ -57,6 +57,20 @@ ScrollPage {
                 enabled: page.dialog.found && page.dialog.editable
                 checked: page.dialog.automatic
                 onToggled: page.dialog.setAutomatic(!page.dialog.automatic)
+            }
+        }
+        SettingRow {
+            objectName: "machineChannelRow"
+            label: qsTr("Release channel")
+            hint: !page.dialog.found ? qsTr("Set from a computer connected to the machine.")
+                : page.dialog.channel === "beta" ? qsTr("Betas as well as final releases.")
+                : qsTr("Final releases only.")
+            SegmentedControl {
+                objectName: "machineChannelChoice"
+                enabled: page.dialog.canSetChannel
+                options: [qsTr("Stable"), qsTr("Beta")]
+                current: page.dialog.channel === "beta" ? 1 : 0
+                onChosen: function (index) { page.dialog.setChannel(index === 1) }
             }
         }
         SettingRow {

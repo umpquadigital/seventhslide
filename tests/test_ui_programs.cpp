@@ -607,6 +607,30 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK(told.back() == R"({"automatic":false,"hours":null})");
     CHECK(visible_named(card, "updateHoursChoice") == nullptr);
 
+    // Its release channel, as it says it has it, and none to set until it
+    // does.
+    CHECK_FALSE(enabled("machineChannelChoice"));
+    heard({{"state", "current"}, {"channel", "beta"}, {"checked", "2026-11-30T09:00:00Z"}});
+    auto* channel = visible_named(card, "machineChannelChoice");
+    CHECK(channel->property("current").toInt() == 1);
+    CHECK(hint("machineChannelRow") == "Betas as well as final releases.");
+    REQUIRE(enabled("machineChannelChoice"));
+    // Stable, on the left.
+    seventhslide::test::click(ui.window(),
+                              channel->mapToScene(QPointF(channel->width() / 4, channel->height() / 2)).toPoint());
+    CHECK(told.back() == R"({"automatic":false,"channel":"stable","hours":null})");
+    heard({{"state", "current"}, {"channel", "stable"}, {"checked", "2026-11-30T09:00:00Z"}});
+    CHECK(channel->property("current").toInt() == 0);
+    CHECK(hint("machineChannelRow") == "Final releases only.");
+    heard({{"state", "downloading"}, {"version", "0.0.2"}, {"channel", "stable"}});
+    CHECK_FALSE(enabled("machineChannelChoice"));
+    // A build that cannot update itself says so where checks would.
+    heard({{"state", "cannot"}, {"why", "This build of SeventhSlide cannot update itself. Update it by hand."},
+           {"channel", "stable"}});
+    CHECK(hint("machineCheckRow") == "This build of SeventhSlide cannot update itself. Update it by hand.");
+    CHECK_FALSE(enabled("machineCheckButton"));
+    CHECK(visible_named(card, "machineRelease") == nullptr);
+
     // One too old to sync with this computer: told to update, and no more.
     lobby.status = {{"app", "0.0.1"}};
     lobby.connected = false;
@@ -617,6 +641,8 @@ TEST_CASE("Configure Signage checks a machine's updates, says how they are set, 
     CHECK(hint("machineCheckRow") == "Too old to sync with this computer until it has updated.");
     CHECK_FALSE(enabled("machineCheckButton"));
     CHECK_FALSE(enabled("machineAutoUpdateSwitch"));
+    CHECK_FALSE(enabled("machineChannelChoice"));
+    CHECK(hint("machineChannelRow") == "Set from a computer connected to the machine.");
     CHECK(visible_named(card, "machineReleaseRow")->property("label").toString().contains(
         QString::fromUtf8(seventhslide::version_string())));
     press("machineInstallButton");

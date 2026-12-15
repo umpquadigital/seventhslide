@@ -736,20 +736,23 @@ The packages themselves are not code-signed for Windows or macOS.
 A signage machine updates itself, with nobody there (`machine::MachineUpdater`,
 `src/signage`):
 
-- It updates to the newest version an editor of its library runs that it hears
-  on its own network (`update/update_target.hpp`), as each connection opens,
-  whatever protocol that editor speaks. It never goes past it and never back.
-  An editor's Install names a version, taken only from its own network and
-  only up to the newest its editors run.
-- A check fetches the target's signed checksums. One is made as an editor is
-  heard to run another version, once a day, and when an editor asks. What it
-  found is fetched and installed by itself, or, where `UpdateSettings` turn
-  that off, waits for Install.
-  Its status says the version and how that stands; the app reads the notes of
-  that release from GitHub itself (`ReleaseNotes`, `session.releaseNotes`).
+- It updates from GitHub's releases by itself, whatever the computers that
+  manage it run. A check reads the list of releases, as the app's does
+  (`get_release_list`), soon after it starts, once a day, and when an editor
+  asks; nothing else it fetches is from GitHub's API. It takes the newest
+  release on its channel (`UpdateSettings::channel`, stable until an editor
+  sets beta) that is newer than the version it runs, and never goes back. A
+  release that does not list this build's package and signed checksums, or
+  whose checksums are not signed for it, is left alone for the next newest.
+- An editor's Install names a version, taken only from its own network, and
+  only when it is newer and its checksums are signed for it, whatever its
+  channel.
+- What it found is fetched and installed by itself, or, where `UpdateSettings`
+  turn that off, waits for Install. Its status says the version, the channel
+  and how that stands; the app reads the notes of that release from GitHub
+  itself (`ReleaseNotes`, `session.releaseNotes`).
 - It fetches that release by its version, from GitHub and no other computer,
-  with the one it runs beside it. A version that is not a published release,
-  signed, is left alone for the next newest.
+  with the one it runs beside it.
 - It installs at once, or within its update hours (`update/update_settings.hpp`),
   and never while a program is arriving.
 - How it installs is behind `IUpdateInstaller`. Linux has one
@@ -1569,7 +1572,7 @@ exists, as it does to the server.
 - Its screens are the `SeventhSlide.Signage` QML module (`src/signage/qml`):
   joining, black, and the status screen behind its PIN.
   `MachineController` is all the QML touches.
-- `MachineUpdater` keeps it at the version its editors run, and
+- `MachineUpdater` updates it from GitHub's releases on its channel, and
   `unattended_install.hpp` installs that on Linux (see "Updates").
   `docs/SIGNAGE_MACHINE.md` is how a computer is set up as one; what the
   packages install for it is in `packaging/linux/signage`.

@@ -1,6 +1,6 @@
-// A signage machine's updates, short of the machine: which version it should
-// run, its update hours, and an update staged for the root service, which
-// takes nothing staged at its word.
+// A signage machine's updates, short of the machine: how they are set, its
+// update hours, and an update staged for the root service, which takes
+// nothing staged at its word.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,7 +12,6 @@
 #include <seventhslide/update/signed_release.hpp>
 #include <seventhslide/update/staged_update.hpp>
 #include <seventhslide/update/update_settings.hpp>
-#include <seventhslide/update/update_target.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -41,19 +40,6 @@ Version v(const char* text)
 }
 
 }  // namespace
-
-TEST_CASE("A machine should run the newest version of an editor it heard, and no older one", "[update][signage]")
-{
-    CHECK(standing(v("1.3.0"), {}) == Standing{std::nullopt, false});
-    CHECK(standing(v("1.3.0"), {v("1.3.0")}) == Standing{std::nullopt, false});
-    CHECK(standing(v("1.3.0"), {v("1.2.0"), v("1.4.1"), v("1.4.0")}) == Standing{v("1.4.1"), false});
-    // A beta is older than its release.
-    CHECK(standing(v("1.4.0-beta.2"), {v("1.4.0")}) == Standing{v("1.4.0"), false});
-    CHECK(standing(v("1.4.0"), {v("1.4.0-beta.2")}) == Standing{std::nullopt, true});
-    // Ahead of every one of them, or not at all.
-    CHECK(standing(v("1.4.0"), {v("1.3.0"), v("1.2.0")}) == Standing{std::nullopt, true});
-    CHECK(standing(v("1.4.0"), {v("1.3.0"), v("1.4.0")}) == Standing{std::nullopt, false});
-}
 
 TEST_CASE("Update hours", "[update][signage]")
 {
@@ -86,10 +72,21 @@ TEST_CASE("How a machine's updates are set", "[update][signage]")
     CHECK(UpdateSettings::from_json(settings.to_json()) == settings);
     CHECK(UpdateSettings{}.automatic);
     CHECK(UpdateSettings::from_json(UpdateSettings{}.to_json()) == UpdateSettings{});
+    // Its channel, once set; none until then.
+    CHECK_FALSE(UpdateSettings{}.channel.has_value());
+    CHECK(UpdateSettings{}.to_json() == json{{"automatic", true}, {"hours", nullptr}});
+    for (const auto channel : {Channel::stable, Channel::beta}) {
+        const UpdateSettings set{true, std::nullopt, channel};
+        CHECK(set.to_json().value("channel", std::string()) == channel_name(channel));
+        CHECK(UpdateSettings::from_json(set.to_json()) == set);
+    }
     for (const auto& bad : std::vector<json>{nullptr, true, json::object(), {{"automatic", true}}, {{"hours", nullptr}},
                                              {{"automatic", 1}, {"hours", nullptr}},
                                              {{"automatic", true}, {"hours", "02:00"}},
-                                             {{"automatic", true}, {"hours", {{"from", "02:00"}}}}}) {
+                                             {{"automatic", true}, {"hours", {{"from", "02:00"}}}},
+                                             {{"automatic", true}, {"hours", nullptr}, {"channel", "nightly"}},
+                                             {{"automatic", true}, {"hours", nullptr}, {"channel", 1}},
+                                             {{"automatic", true}, {"hours", nullptr}, {"channel", nullptr}}}) {
         INFO(bad.dump());
         CHECK_FALSE(UpdateSettings::from_json(bad).has_value());
     }

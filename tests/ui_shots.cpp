@@ -1487,7 +1487,7 @@ std::vector<Scene> service_scenes()
                          heard.status["app"] = "1.3.0";
                          heard.status["update"] = {
                              {"state", "waiting"}, {"version", "1.3.1"}, {"why", ""}, {"from", "02:00"},
-                             {"checked", "2026-11-30T09:00:00Z"}};
+                             {"channel", "stable"}, {"checked", "2026-11-30T09:00:00Z"}};
                          heard.status["update_settings"] = {{"automatic", true},
                                                             {"hours", {{"from", "02:00"}, {"to", "05:00"}}}};
                          return std::map<std::string, seventhslide::app::SignageMachinesController::Heard>{

@@ -83,13 +83,19 @@ seconds.
 
 ### Updates on Linux
 
-A machine set up this way updates itself, with nobody there. It updates to the
-newest SeventhSlide that an editor of its library on its own network runs,
-never past it and never back. It downloads the release from GitHub, so it
-needs the internet, and installs it at once, or between the hours set for it in
-**Settings › Signage**: pick the machine, then **Edit** and **Updates**. With
-**Update automatically** off there, it installs nothing by itself: the release
-it finds is shown there, and **Install** installs it at once.
+A machine set up this way updates itself, with nobody there, whatever the
+computers that manage it run. It checks GitHub for the newest SeventhSlide on
+its release channel once a day, and never goes back to an older one. It
+downloads the release from GitHub, so it needs the internet, and installs it
+at once, or between the hours set for it in **Settings › Signage**: pick the
+machine, then **Edit** and **Updates**. **Release channel** there is
+**Stable**, final releases only, unless set to **Beta**. With **Update
+automatically** off, it installs nothing by itself: the release it finds is
+shown there, and **Install** installs it at once.
+
+A machine may so run a newer SeventhSlide than the computers that manage it.
+If that version speaks a newer sync protocol, the machine takes no Sends from
+them until they are updated too, and their Signage page says so.
 
 Only a release signed with SeventhSlide's release key is installed, and only a
 newer one:

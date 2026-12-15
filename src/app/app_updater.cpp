@@ -13,7 +13,6 @@
 #include <QDesktopServices>
 #include <QFile>
 #include <QNetworkAccessManager>
-#include <QNetworkRequest>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStringList>
@@ -29,9 +28,6 @@ namespace {
 const QString k_auto_key = QStringLiteral("updates/autoCheck");
 const QString k_channel_key = QStringLiteral("updates/channel");
 const QString k_checked_key = QStringLiteral("updates/checked");
-
-const QString k_stable = QStringLiteral("stable");
-const QString k_beta = QStringLiteral("beta");
 
 /// How long a check holds before the timer checks again.
 constexpr qint64 k_check_every_s = 24 * 60 * 60;
@@ -199,24 +195,18 @@ void AppUpdater::setAutoCheck(bool on)
 
 update::Channel AppUpdater::channel_value() const
 {
-    const QString stored = QSettings().value(k_channel_key).toString();
-    if (stored == k_beta) {
-        return update::Channel::beta;
-    }
-    if (stored == k_stable) {
-        return update::Channel::stable;
-    }
-    return update::default_channel(running_);
+    return update::parse_channel(QSettings().value(k_channel_key).toString().toStdString())
+        .value_or(update::default_channel(running_));
 }
 
 QString AppUpdater::channel() const
 {
-    return channel_value() == update::Channel::beta ? k_beta : k_stable;
+    return QString::fromUtf8(update::channel_name(channel_value()));
 }
 
 void AppUpdater::setChannel(const QString& channel)
 {
-    if (busy() || (channel != k_stable && channel != k_beta) || channel == this->channel()) {
+    if (busy() || !update::parse_channel(channel.toStdString()) || channel == this->channel()) {
         return;
     }
     QSettings().setValue(k_channel_key, channel);
@@ -353,10 +343,7 @@ void AppUpdater::on_timer()
 
 void AppUpdater::fetch_releases()
 {
-    const QNetworkRequest request = github_api_request(releases_url_);
-    // Thirty releases with their notes; far less than this.
-    constexpr qint64 k_max_list_bytes = 8LL * 1024 * 1024;
-    QNetworkReply* reply = get_small(network(), request, k_max_list_bytes, list_timeout_);
+    QNetworkReply* reply = get_release_list(network(), releases_url_, list_timeout_);
     reply_ = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply] { on_releases(reply); });
     report(true, tr("Checking for updates…"));
@@ -374,10 +361,7 @@ void AppUpdater::on_releases(QNetworkReply* reply)
         emit checked(false, message);
     };
     if (reply->error() != QNetworkReply::NoError) {
-        const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        // GitHub answers a network that asks too often (60 times an hour,
-        // without signing in) with 403 or 429.
-        if (code == 403 || code == 429) {
+        if (github_limited(*reply)) {
             fail(tr("GitHub is not answering checks from this network for now. SeventhSlide "
                     "will try again later."));
         } else {

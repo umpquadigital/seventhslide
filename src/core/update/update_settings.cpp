@@ -2,11 +2,17 @@
 
 #include <nlohmann/json.hpp>
 
+#include <string>
+
 namespace seventhslide::update {
 
 nlohmann::json UpdateSettings::to_json() const
 {
-    return {{"automatic", automatic}, {"hours", hours ? hours->to_json() : nlohmann::json(nullptr)}};
+    nlohmann::json out{{"automatic", automatic}, {"hours", hours ? hours->to_json() : nlohmann::json(nullptr)}};
+    if (channel) {
+        out["channel"] = std::string(channel_name(*channel));
+    }
+    return out;
 }
 
 std::optional<UpdateSettings> UpdateSettings::from_json(const nlohmann::json& j)
@@ -22,6 +28,12 @@ std::optional<UpdateSettings> UpdateSettings::from_json(const nlohmann::json& j)
     UpdateSettings out{automatic->get<bool>(), UpdateHours::from_json(*hours)};
     if (!out.hours && !hours->is_null()) {
         return std::nullopt;
+    }
+    if (const auto channel = j.find("channel"); channel != j.end()) {
+        out.channel = channel->is_string() ? parse_channel(channel->get_ref<const std::string&>()) : std::nullopt;
+        if (!out.channel) {
+            return std::nullopt;
+        }
     }
     return out;
 }

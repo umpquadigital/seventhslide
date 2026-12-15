@@ -304,6 +304,8 @@ int play(QGuiApplication& app, const SignageCommandLine& cl, bool& restart)
         options.updates.package_file = package_file();
     }
     options.updates.key = update::release_key();
+    options.updates.releases_url = QUrl(QString::fromLatin1(app::AppUpdater::k_releases_url));
+    options.updates.repository = app::AppUpdater::repository();
     options.updates.file_url = [](const update::Version& version, std::string_view name) {
         return QUrl(QString::fromStdString(
             update::release_file_url(app::AppUpdater::repository(), version, name)));

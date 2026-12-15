@@ -527,6 +527,15 @@ try {
     return report_entry_error(__func__, ex);
 }
 
+QString SignageMachinesController::setUpdateChannel(const QString& machine, bool beta)
+try {
+    return set_updates(machine, [beta](update::UpdateSettings& settings) {
+        settings.channel = beta ? update::Channel::beta : update::Channel::stable;
+    });
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
+}
+
 QString SignageMachinesController::set_updates(const QString& machine,
                                                const std::function<void(update::UpdateSettings&)>& change)
 {
