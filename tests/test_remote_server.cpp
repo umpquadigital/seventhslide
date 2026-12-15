@@ -2,6 +2,7 @@
 // and a fake bridge. Everything above the socket is covered by
 // test_remote_protocol; this proves the wiring.
 
+#include "file_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
@@ -31,10 +32,13 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <functional>
 #include <future>
 #include <memory>
+#include <set>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using namespace seventhslide::remote;
@@ -578,6 +582,69 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     REQUIRE(received[0].at("type") == "hello");
     REQUIRE(received[1].at("type") == "snapshot");
+}
+
+TEST_CASE("RemoteServer: every API route but the gate refuses a request with no token",
+          "[remote]")
+{
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    REQUIRE(fx.listen(QStringLiteral("4321")));
+
+    struct Route {
+        const char* pattern;  // as the server registers it
+        const char* url;      // nullptr: not asked here
+        int status;           // with no token
+    };
+    // A route answers 401 only from its own check of the token; a URL that
+    // matched no route would answer 404, so a 401 also proves the row's URL
+    // reached its route.
+    const std::vector<Route> routes = {
+        {"/api/hello", "/api/hello", 200},
+        {"/api/auth", nullptr, 0},  // POST, the PIN itself; its 401 is a wrong PIN
+        {"/api/library/<arg>", "/api/library/songs", 401},
+        {"/api/services", "/api/services", 401},
+        {"/api/preview/<arg>", "/api/preview/main?slide=0", 401},
+        {"/api/thumb/<arg>/<arg>", "/api/thumb/images/a.png", 401},
+        {"/api/freeform-thumb/<arg>", "/api/freeform-thumb/1", 401},
+        {"/api/web-thumb/<arg>", "/api/web-thumb/1", 401},
+        {"/api/live-thumb/<arg>", "/api/live-thumb/cam", 401},
+    };
+    for (const Route& route : routes) {
+        if (route.url == nullptr) {
+            continue;
+        }
+        INFO(route.url);
+        int status = 0;
+        const QByteArray body = http_get(fx.base() + QString::fromLatin1(route.url), &status);
+        CHECK(status == route.status);
+        if (route.status == 200) {
+            const auto hello = nlohmann::json::parse(body.toStdString());
+            CHECK(hello.at("needsPin") == true);
+            CHECK(hello.at("authed") == false);
+        }
+    }
+
+    // Every route the server's sources register is in the table, once for
+    // each time it is registered (a second method on a path is a route of
+    // its own). A path built at run time, as the static files' are, is not
+    // seen here.
+    std::multiset<std::string> registered;
+    const QRegularExpression api_path(QStringLiteral(R"re("(/api/[^"]+)")re"));
+    for (const auto& entry : std::filesystem::directory_iterator(SEVENTHSLIDE_REMOTE_SRC_DIR)) {
+        if (entry.path().extension() != ".cpp") {
+            continue;
+        }
+        const QString source = QString::fromStdString(seventhslide::test::read_file(entry.path()));
+        for (const auto& match : api_path.globalMatch(source)) {
+            registered.insert(match.captured(1).toStdString());
+        }
+    }
+    std::multiset<std::string> tested;
+    for (const Route& route : routes) {
+        tested.insert(route.pattern);
+    }
+    CHECK(registered == tested);
 }
 
 TEST_CASE("RemoteServer: a socket closes when the token it opened with expires", "[remote]")

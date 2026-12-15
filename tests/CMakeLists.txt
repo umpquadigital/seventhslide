@@ -413,6 +413,10 @@ seventhslide_add_tests(remote LIBS SeventhSlide::remote SeventhSlide::link SOURC
         test_remote_server.cpp
         test_remote_thumbs.cpp
 )
+# test_remote_server.cpp reads the server's sources for the API routes they
+# register, so a route added later cannot escape the test of the PIN.
+target_compile_definitions(seventhslide_tests_remote
+    PRIVATE SEVENTHSLIDE_REMOTE_SRC_DIR="${CMAKE_SOURCE_DIR}/src/remote")
 
 # The app's side of the remote (its bridge), and the library the browser
 # tests run against (remote_web_fixture.cpp).
