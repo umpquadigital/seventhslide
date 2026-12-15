@@ -1241,6 +1241,12 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
 
 Before a UI refactor, take a shots baseline (`[.shots]`,
 `tools/ui_shots_compare.py`). The shots taken afterwards should be identical.
+Runs at once each keep their own files in the temp folder and their own
+remote port. A run that starts while another is going marks its paths and
+moves its port, so the scenes that show one (the library's path, the media
+tools', the remote's address) differ from a run alone: take before and after
+one at a time, in a temp folder (`TMPDIR`, or `TMP` on Windows) no other run
+uses.
 
 ## Slide editor
 

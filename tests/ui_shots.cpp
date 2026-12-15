@@ -10,7 +10,8 @@
 // its name), in the order the cases are written, and says how many it shot
 // and which scenes never settled.
 //
-// Each shot builds the same small library at the same path, opens a fresh
+// Each shot builds the same small library at the same path (in the temp
+// folder, TMPDIR; a run's own while other runs go on at once), opens a fresh
 // operator window on it, puts the UI in one state and saves the settled
 // window. The software renderer draws it, so a run is repeatable on one
 // machine. What a shot sets up is free to change with the QML (a property
@@ -75,6 +76,7 @@
 #include <QImage>
 #include <QUrl>
 #include <QLinearGradient>
+#include <QLockFile>
 #include <QPainter>
 #include <QStyleHints>
 #include <QMetaObject>
@@ -95,6 +97,7 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -220,10 +223,57 @@ private:
     QUrl url_;
 };
 
-/// The same path every run, so a path the UI shows reads the same.
+/// The most runs at once.
+constexpr int k_most_runs = 64;
+
+/// Which of the runs at once this one is: 1 while it is alone, else the
+/// first number no other run holds. A run holds its number until it ends,
+/// so runs at once share no file or port, and a run alone uses the paths
+/// and port the run before it did, which the scenes that show one (the
+/// library's path, the media tools', the remote's address) need to read the
+/// same.
+int run_number()
+{
+    static std::unique_ptr<QLockFile> held;
+    static const int number = [] {
+        for (int n = 1; n <= k_most_runs; ++n) {
+            auto lock = std::make_unique<QLockFile>(
+                QDir::tempPath() + QStringLiteral("/seventhslide-ui-shots")
+                + (n == 1 ? QString() : QStringLiteral("-%1").arg(n)) + QStringLiteral(".lock"));
+            // Another run's however long it has held it; a run that has
+            // ended (crashed too) lets it go.
+            lock->setStaleLockTime(0);
+            if (lock->tryLock(0)) {
+                held = std::move(lock);
+                return n;
+            }
+        }
+        FAIL("No run number free for this run's files in " << QDir::tempPath().toStdString());
+        return 0;
+    }();
+    return number;
+}
+
+/// This run's mark on the files it keeps in the temp folder: none while it
+/// is alone, else "-2", "-3"...
+std::string run_mark()
+{
+    const int n = run_number();
+    return n == 1 ? std::string() : "-" + std::to_string(n);
+}
+
+/// ``name`` then ``extension``, with this run's mark between, in the temp
+/// folder.
+fs::path run_temp(const std::string& name, const std::string& extension = {})
+{
+    return QDir(QDir::tempPath()).filesystemPath() / (name + run_mark() + extension);
+}
+
+/// Where the library is built: the same path every run alone, so a path
+/// the UI shows reads the same.
 fs::path fixture_dir()
 {
-    return fs::path(QDir::tempPath().toStdString()) / "seventhslide-ui-shots";
+    return run_temp("seventhslide-ui-shots");
 }
 
 using Library = seventhslide::test::SampleLibrary;
@@ -1101,7 +1151,7 @@ std::vector<Scene> main_window_scenes()
     // Two videos converting: the ring in the bottom bar, and its list open.
     // A stand-in ffmpeg reports 42% and holds there.
     s.push_back({"main_converting", [](F& facade, OperatorUi& ui, const L&) {
-                     const fs::path bin = fs::temp_directory_path() / "seventhslide-shots-convert";
+                     const fs::path bin = run_temp("seventhslide-shots-convert");
                      fs::remove_all(bin);
                      fs::create_directories(bin);
                      const auto script = [&bin](const char* name, const std::string& body) {
@@ -1232,7 +1282,7 @@ std::vector<Scene> main_window_scenes()
                  }});
     // A conversion and a download at once: both in the list.
     s.push_back({"main_working", [](F& facade, OperatorUi& ui, const L&) {
-                     const fs::path bin = fs::temp_directory_path() / "seventhslide-shots-work";
+                     const fs::path bin = run_temp("seventhslide-shots-work");
                      fs::remove_all(bin);
                      fs::create_directories(bin);
                      const auto script = [&bin](const char* name, const std::string& body) {
@@ -1978,7 +2028,7 @@ std::vector<Scene> convert_download_scenes()
     std::vector<Scene> s;
     // The card's picture: a sunrise of sorts, the same on every run.
     const QString frame_url = [] {
-        const fs::path path = fs::temp_directory_path() / "seventhslide-shots-frame.png";
+        const fs::path path = run_temp("seventhslide-shots-frame", ".png");
         QImage img(320, 180, QImage::Format_RGB32);
         QPainter p(&img);
         QLinearGradient sky(0, 0, 0, 180);
@@ -2240,9 +2290,10 @@ std::vector<Scene> settings_scenes()
                  }});
 
     // The media tools: two found, with their versions, and one not. Stand-ins
-    // at a fixed path, so the page reads the same on every run.
+    // at a fixed path (run_temp), so the page reads the same on every run
+    // alone.
     s.push_back({"settings_tools", [](F& facade, OperatorUi& ui, const L&) {
-                     const fs::path root = fs::temp_directory_path() / "seventhslide-shots-tools";
+                     const fs::path root = run_temp("seventhslide-shots-tools");
                      fs::remove_all(root);
                      const auto script = [&root](const char* name, const char* body) {
                          (void)seventhslide::test::write_fake_tool(root / "bin", name, body);
@@ -2279,10 +2330,10 @@ std::vector<Scene> settings_scenes()
                          5000));
                  }});
 
-    // The web remote running: its address and QR code.
+    // The web remote running: its address and QR code, on the run's port.
     s.push_back({"settings_remote_running", [](F& facade, OperatorUi& ui, const L&) {
                      REQUIRE(facade.updateAppSettings({{QStringLiteral("remoteEnabled"), true},
-                                                       {QStringLiteral("remotePort"), 18977}})
+                                                       {QStringLiteral("remotePort"), 18976 + run_number()}})
                                  .isEmpty());
                      QObject* dialog = component(ui, "AppSettingsDialog");
                      call(dialog, "openDialog");
