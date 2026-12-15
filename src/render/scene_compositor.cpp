@@ -23,10 +23,12 @@
 namespace seventhslide::render {
 namespace {
 
-/// Background twice: across the whole viewport, then over the design canvas.
-/// The viewport pass is what fills letterbox bars. It is skipped when an
-/// exactly fitting opaque canvas fill would cover it anyway - but only at full
-/// opacity, because mid-fade both passes contribute to the blend.
+/// A colour fills the whole viewport, its letterbox bars too, so a canvas of
+/// another shape reads as one picture. Anything else (a picture, a video, its
+/// poster) is painted over the design canvas alone: cover-fitted to the
+/// viewport it would put a second, differently cropped copy of itself in the
+/// bars, which keep the letterbox colour instead. Once either way, so a fade
+/// blends one layer of it, the same in the bars as over the canvas.
 void paint_background_pass(QPainter& painter,
                            const scene::SceneBackground& bg,
                            const CanvasFit& fit,
@@ -35,8 +37,9 @@ void paint_background_pass(QPainter& painter,
                            const SceneResources& res,
                            const QImage* bg_video)
 {
-    if (painter.opacity() < 1.0 || !canvas_background_covers_viewport(bg, fit, bg_video)) {
+    if (bg.type == layout::BackgroundType::Color) {
         paint_background(painter, bg, viewport, res, bg_video);
+        return;
     }
     painter.save();
     painter.translate(fit.offset_x, fit.offset_y);

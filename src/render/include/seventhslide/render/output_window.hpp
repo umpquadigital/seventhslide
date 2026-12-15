@@ -14,7 +14,6 @@
 
 #include "seventhslide/scene/scene_frame.hpp"
 
-#include <QColor>
 #include <QImage>
 #include <QQuickWindow>
 #include <QRect>
@@ -78,8 +77,9 @@ public:
 
     /// Shared with NDI / vcam / Blackmagic on this output. Not owned.
     void set_presenter(ScenePresenter* presenter);
-    /// Its presenter was given a new frame: take the title and letterbox
-    /// colour from it and show the new picture without waiting a tick.
+    /// Its presenter was given a new frame: take the title from it and show
+    /// the new picture without waiting a tick. Its letterbox is black; a
+    /// colour background fills the bars itself.
     void presentation_changed();
     [[nodiscard]] ScenePresenter* presenter() const noexcept;
 
@@ -107,7 +107,6 @@ protected:
 private:
     /// The frame the presenter is showing, if any.
     [[nodiscard]] const scene::SceneFrame* current_frame() const noexcept;
-    void apply_letterbox_color();
     void update_title();
     void sync_view_geometry();
     [[nodiscard]] QSize logical_size() const;
@@ -116,7 +115,6 @@ private:
     QString output_name_;
     QString destination_id_;
     QString screen_key_;
-    QColor letterbox_{Qt::black};
     PresenterView* view_ = nullptr;
     bool may_close_ = false;
     bool desktop_ = false;

@@ -1425,7 +1425,7 @@ TEST_CASE("A window's changed frames reuse the presenter's buffers", "[render][w
     frame.mode = SceneMode::Song;
     frame.canvas_width = 1920;
     frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Image;  // bars stay black: one surface shape throughout
+    frame.background.type = seventhslide::layout::BackgroundType::Image;  // one surface shape throughout
 
     std::set<const uchar*> buffers;
     for (int i = 0; i < 6; ++i) {

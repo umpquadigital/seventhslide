@@ -465,9 +465,9 @@ TEST_CASE("A fading background picture is copied from its raster, pixel for pixe
             paint_background_change(retained, Qt::black, &from, to, progress, with);
             REQUIRE(retained == live);
         }
-        // Each side's two passes, every frame, copied.
+        // Each side's picture, every frame, copied.
         CHECK(rasters.misses() == misses);
-        CHECK(rasters.hits() - hits == 15u * 4u);
+        CHECK(rasters.hits() - hits == 15u * 2u);
     }
 }
 
@@ -479,8 +479,8 @@ TEST_CASE("Off whole pixels a fading background picture is drawn live",
         QString::fromStdString((f.root.path / "images" / "bg2.png").string())));
     const sc::SceneFrame from = background_only(f, "/static/images/bg.png");
     const sc::SceneFrame to = background_only(f, "/static/images/bg2.png");
-    // A fit that leaves the canvas on part pixels, and a letterboxed one; the
-    // viewport's own pass is still on whole pixels, and copied.
+    // A fit that leaves the canvas on part pixels, and a letterboxed one:
+    // nothing to copy.
     for (const auto& [w, h] : {std::pair{1366, 768}, {1000, 777}}) {
         INFO(w << "x" << h);
         QImage live(w, h, QImage::Format_ARGB32_Premultiplied);
@@ -495,7 +495,7 @@ TEST_CASE("Off whole pixels a fading background picture is drawn live",
             paint_background_change(retained, Qt::transparent, &from, to, progress, with);
             REQUIRE(retained == live);
         }
-        CHECK(rasters.hits() > 0);
+        CHECK(rasters.hits() == 0u);
     }
 }
 

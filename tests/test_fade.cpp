@@ -296,7 +296,7 @@ TEST_CASE("OutputWindow shows its presenter's frame", "[render]")
     seventhslide::render::ScenePresenter presenter;
     win.set_presenter(&presenter);
 
-    // The window keeps no frame of its own: its title (and letterbox) follow
+    // The window keeps no frame of its own: its title follows
     // whatever the output's presenter is showing.
     presenter.present(seventhslide::scene::share_frame(make_frame("song", SceneMode::Song, true, 200, "One")));
     win.presentation_changed();
