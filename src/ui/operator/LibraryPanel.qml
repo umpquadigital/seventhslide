@@ -306,6 +306,7 @@ Item {
                         onClicked: root.activeTab.editSelected()
                     }
                     LibToolBtn {
+                        objectName: "convertButton"
                         hint: root.activeTab.convertHint
                         visible: root.activeTab.offersConvert
                         icon: "hammer"

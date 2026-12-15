@@ -40,8 +40,8 @@ MediaBrowserEntries {
     canDelete: root.selectedEntryCount > 0
     // Files only: a folder is not one thing to convert.
     canConvert: !root.isItemLibrary && root.selectedFilenames.length > 0
-    convertHint: qsTr("Convert")
                 && root.selectedFolderIds.length === 0
+    convertHint: qsTr("Convert")
 
     property string folderNameMode: "create"  // create | rename | renameFile
     property string renameLockedExt: ""
