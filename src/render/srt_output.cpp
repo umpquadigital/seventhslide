@@ -1,7 +1,10 @@
 #include <seventhslide/render/srt_output.hpp>
 
+#include <seventhslide/render/application_end.hpp>
+
 #include <QMetaObject>
 
+#include <mutex>
 #include <utility>
 
 namespace seventhslide::render {
@@ -9,6 +12,13 @@ namespace seventhslide::render {
 SrtSink::SrtSink(QObject* parent)
     : OffscreenSink(parent)
 {
+    // The application's end waits for the encoders streams asked for: a
+    // stream stopped while they are tried leaves them to be tried.
+    static std::once_flag waited;
+    std::call_once(waited, [] {
+        wait_at_application_end("the encoders were still being tried",
+                                &stream::SrtStreamer::finish_encoder_probes);
+    });
     // Told on the streaming thread; said on this one. Dropped if the sink
     // has gone by then, and the streamer stops before it does.
     streamer_.set_status_listener([this] {

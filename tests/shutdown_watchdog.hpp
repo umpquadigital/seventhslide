@@ -27,7 +27,7 @@ namespace seventhslide::test {
 /// Where the program's ending is, for the watchdog's message.
 enum class ShutdownStep {
     /// Deleting the Qt application: it waits for Qt's thread pools, and for
-    /// the thread that makes mpv cores.
+    /// the threads that make mpv cores and try streams' encoders.
     ClosingApplication,
     /// Returning from main(): static objects' destructors and exit handlers.
     Exiting,

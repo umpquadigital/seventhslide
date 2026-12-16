@@ -436,3 +436,57 @@ TEST_CASE("A stream stopped while its encoders are being tried stops at once", "
     // The probe goes on, and nothing is known until it ends.
     CHECK_FALSE(known_encoders(VideoCodec::H264));
 }
+
+// What the application's end waits for (render::wait_at_application_end): a
+// probe that a stopped stream left running holds it until the probe ends.
+TEST_CASE("The encoders a stopped stream was trying can be waited for", "[stream]")
+{
+    if (!srt_supported()) {
+        SKIP("this FFmpeg cannot send SRT");
+    }
+    const std::chrono::milliseconds limit(seventhslide::test::scaled(10000));
+    // Any probe still queued or running ends first.
+    REQUIRE(SrtStreamer::finish_encoder_probes(limit));
+    // Each candidate held until let go, or for 10 s at most.
+    std::mutex mu;
+    std::condition_variable let_go;
+    bool released = false;
+    std::atomic<bool> trying{false};
+    set_encoder_trial_for_tests([&](const std::string&) {
+        trying = true;
+        std::unique_lock lock(mu);
+        let_go.wait_for(lock, 10s, [&] { return released; });
+        return false;
+    });
+    struct PutBack {
+        std::mutex& mu;
+        std::condition_variable& let_go;
+        bool& released;
+        void now() const
+        {
+            {
+                std::lock_guard lock(mu);
+                released = true;
+            }
+            let_go.notify_all();
+        }
+        ~PutBack()
+        {
+            now();
+            set_encoder_trial_for_tests({});
+        }
+    } put_back{mu, let_go, released};
+
+    StreamSettings s;
+    s.port = seventhslide::test::free_udp_port();
+    s.codec = VideoCodec::H264;
+    SrtStreamer streamer;
+    std::string error;
+    REQUIRE(streamer.start(s, 320, 180, error));
+    REQUIRE(wait_until([&] { return trying.load(); }, 5s));
+    streamer.stop();
+    CHECK_FALSE(SrtStreamer::finish_encoder_probes(0ms));
+    put_back.now();
+    REQUIRE(SrtStreamer::finish_encoder_probes(limit));
+    CHECK(known_encoders(VideoCodec::H264).has_value());
+}

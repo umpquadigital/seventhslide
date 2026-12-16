@@ -19,6 +19,7 @@
 #include "seventhslide/stream/encoder_catalog.hpp"
 #include "seventhslide/stream/stream_settings.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -83,10 +84,18 @@ public:
     /// computer (``known_encoders``) and none opens. When they have not been
     /// tried yet, what was streaming stops, and the new stream tries them
     /// without this waiting; finding none leaves it ``Failed``. ``stop``
-    /// meanwhile does not wait for them either.
+    /// meanwhile does not wait for them either; ``finish_encoder_probes``
+    /// does.
     bool start(const StreamSettings& settings, int width, int height, std::string& error);
     /// Stop and wait for the thread; nothing more is sent.
     void stop();
+
+    /// Wait, at most ``limit``, until the encoders streams asked for have all
+    /// been tried, those of streams stopped meanwhile among them. True once
+    /// they have. The application's end waits for them, so FFmpeg and the GPU
+    /// drivers are not opening an encoder while the program's libraries are
+    /// torn down.
+    [[nodiscard]] static bool finish_encoder_probes(std::chrono::milliseconds limit);
 
     /// The GUI thread: the picture to send from now on, 8-bit B,G,R,X rows
     /// top first. Copied; scaled when it is not the size started at.
