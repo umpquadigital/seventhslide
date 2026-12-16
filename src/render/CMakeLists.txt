@@ -38,6 +38,7 @@ endif()
 
 add_library(seventhslide_render STATIC
     ${SEVENTHSLIDE_DECKLINK_SOURCES}
+    application_end.cpp
     background_painter.cpp
     bmd_common.cpp
     canvas_fit.cpp
@@ -75,6 +76,7 @@ add_library(seventhslide_render STATIC
     live_painter.cpp
     source_frames.cpp
     virtual_camera.cpp
+    include/seventhslide/render/application_end.hpp
     include/seventhslide/render/background_painter.hpp
     include/seventhslide/render/bmd_output.hpp
     include/seventhslide/render/bmd_input.hpp
