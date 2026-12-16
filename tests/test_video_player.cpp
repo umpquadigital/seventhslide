@@ -35,6 +35,7 @@ using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneVideoMedia;
 
 using seventhslide::test::nearly_rgb;
+using namespace std::chrono_literals;
 
 TEST_CASE("format_video_countdown counts down with a minus sign", "[media]")
 {
@@ -554,8 +555,8 @@ TEST_CASE("A player whose mpv cannot start is not media, and its next load tries
 }
 
 // A player can go at any moment, its core still being made among them; the
-// next is not held up by it. The program ends with cores still to be made
-// for players already gone.
+// next is not held up by it. The program's end waits for the cores still to
+// be made for players already gone.
 TEST_CASE("A player destroyed while its core is being made goes quietly", "[media][mpv]")
 {
     seventhslide::test::ensure_qt_application();
@@ -584,6 +585,39 @@ TEST_CASE("A player destroyed while its core is being made goes quietly", "[medi
     p.play();
     REQUIRE(plays_until(p, [&] { return p.clock_running() && p.position_sec() > 0.2; }));
     make_and_drop(12);
+}
+
+// What the application's end waits for (a Qt post routine): a core made for
+// a player that went before taking it up, one whose player went while it was
+// being made, and the warm-up's. None is left once it is done.
+TEST_CASE("No mpv core is left once the core maker has finished", "[media][mpv]")
+{
+    seventhslide::test::ensure_qt_application();
+    REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+    const int before = MpvMediaPlayer::mpv_cores_for_tests();
+    {
+        // Its core made and not taken up: no call, no events.
+        MpvMediaPlayer gone;
+        REQUIRE(gone.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", true));
+        REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+        CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before + 1);
+    }
+    REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+    CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
+    {
+        // Gone once its core has begun to be made.
+        MpvMediaPlayer gone;
+        REQUIRE(gone.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36.mp4", true));
+        QElapsedTimer clock;
+        clock.start();
+        while (MpvMediaPlayer::mpv_cores_for_tests() == before && clock.elapsed() < 10000) {
+            QThread::yieldCurrentThread();
+        }
+        REQUIRE(MpvMediaPlayer::mpv_cores_for_tests() == before + 1);
+    }
+    MpvMediaPlayer::warm_up();
+    REQUIRE(MpvMediaPlayer::finish_making_cores_for_tests(10s));
+    CHECK(MpvMediaPlayer::mpv_cores_for_tests() == before);
 }
 
 TEST_CASE("video_area_rect zero size fills canvas", "[render]")

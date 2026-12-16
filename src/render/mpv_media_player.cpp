@@ -288,6 +288,9 @@ private:
     return std::string(buf.data(), end);
 }
 
+/// The mpv cores that exist, taken up or not (``mpv_cores_for_tests``).
+std::atomic<int> g_cores{0};
+
 /// One mpv core, ready to play: its client handle, its render context and the
 /// thread that renders its frames. Made by ``make_core``.
 struct Core {
@@ -296,7 +299,7 @@ struct Core {
     /// Made with ``render``, and gone before it is freed.
     std::unique_ptr<FrameRenderer> frames;
 
-    Core() = default;
+    Core() { ++g_cores; }
     Core(const Core&) = delete;
     Core& operator=(const Core&) = delete;
 
@@ -311,6 +314,7 @@ struct Core {
         if (mpv) {
             mpv_destroy(mpv);
         }
+        --g_cores;
     }
 };
 
@@ -380,12 +384,20 @@ void use_c_numeric_locale()
     }
 }
 
+/// How long the application's end waits for the core maker.
+constexpr auto k_finish_limit = std::chrono::seconds(5);
+
 /// Makes the players' mpv cores, one at a time and in order, on a thread of
 /// its own: the window's thread, which loads the players, paints every
 /// output. It only makes cores and destroys ones that were never used, so no
-/// job waits on a file. It is never destroyed: the program's end stops its
-/// thread, wherever it is. Waiting for it there, inside mpv, hung a Windows
-/// test program for five minutes.
+/// job waits on a file. It is never destroyed, and its thread is not joined
+/// as the program's static objects go: a wait there, inside mpv, can hang a
+/// Windows program. The application's end waits for it instead, as
+/// QCoreApplication goes (a post routine, inside main()): up to
+/// ``k_finish_limit``, for the job in hand and those queued, so mpv is not
+/// starting or stopping a core while the program's static objects and
+/// libraries are torn down. A core made or destroyed after the application
+/// has gone is not waited for.
 class CoreMaker {
 public:
     static CoreMaker& instance()
@@ -406,12 +418,28 @@ public:
         wake_.notify_one();
     }
 
+    /// Wait until no job is queued or running, at most ``limit``. True once
+    /// none is.
+    [[nodiscard]] bool finish(std::chrono::milliseconds limit)
+    {
+        std::unique_lock lock(mu_);
+        return idle_.wait_for(lock, limit, [this] { return jobs_.empty() && !busy_; });
+    }
+
     ~CoreMaker() = delete;
 
 private:
     CoreMaker()
         : thread_([this] { run(); })
     {
+        qAddPostRoutine(&CoreMaker::finish_at_end);
+    }
+
+    static void finish_at_end()
+    {
+        if (!instance().finish(k_finish_limit)) {
+            qWarning("SeventhSlide: mpv was still making or dropping a core as the program ended");
+        }
     }
 
     [[noreturn]] void run()
@@ -421,17 +449,27 @@ private:
             wake_.wait(lock, [this] { return !jobs_.empty(); });
             auto job = std::move(jobs_.front());
             jobs_.pop_front();
+            busy_ = true;
             lock.unlock();
             job();
-            // What it holds goes now, not under the lock.
+            // What it holds goes now, not under the lock: an unused core
+            // posted to be destroyed is destroyed here.
             job = nullptr;
             lock.lock();
+            busy_ = false;
+            if (jobs_.empty()) {
+                idle_.notify_all();
+            }
         }
     }
 
     std::mutex mu_;
     std::condition_variable wake_;
+    /// Notified when the last job queued is done.
+    std::condition_variable idle_;
     std::deque<std::function<void()>> jobs_;
+    /// A job is running (``finish`` waits for it).
+    bool busy_ = false;
     std::thread thread_;
 };
 
@@ -971,6 +1009,16 @@ void MpvMediaPlayer::warm_up()
 void MpvMediaPlayer::fail_cores_for_tests(bool fail)
 {
     g_fail_cores = fail;
+}
+
+bool MpvMediaPlayer::finish_making_cores_for_tests(std::chrono::milliseconds limit)
+{
+    return CoreMaker::instance().finish(limit);
+}
+
+int MpvMediaPlayer::mpv_cores_for_tests()
+{
+    return g_cores.load();
 }
 
 bool MpvMediaPlayer::do_load(std::string_view path, bool loop, double start_sec)

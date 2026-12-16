@@ -13,6 +13,7 @@
 
 #include <QImage>
 
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -63,10 +64,20 @@ public:
 
     /// Make and drop one mpv core on the thread that makes them, so the
     /// first video of the program does not wait while mpv readies its
-    /// libraries (up to a third of a second on macOS). Returns at once.
+    /// libraries (up to a third of a second on macOS). Returns at once; the
+    /// application's end waits for it, as for every core being made.
     static void warm_up();
-    /// For tests: while on, no mpv core starts, as if mpv could not.
+
+    // ---- For tests ----
+    /// While on, no mpv core starts, as if mpv could not.
     static void fail_cores_for_tests(bool fail);
+    /// What the application's end does: wait, at most ``limit``, until the
+    /// thread that makes mpv cores has none queued, none being made and none
+    /// being destroyed. True once it has.
+    [[nodiscard]] static bool finish_making_cores_for_tests(std::chrono::milliseconds limit);
+    /// The mpv cores that exist: players', those on their way to one, the
+    /// warm-up's, and those being dropped.
+    [[nodiscard]] static int mpv_cores_for_tests();
 
 private:
     /// Starts opening ``path`` and returns at once, its first frame the one

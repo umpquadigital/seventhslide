@@ -533,7 +533,7 @@ std::atomic<int> g_step{static_cast<int>(ShutdownStep::ClosingApplication)};
     message.add("). It was ");
     switch (static_cast<ShutdownStep>(g_step.load())) {
     case ShutdownStep::ClosingApplication:
-        message.add("deleting the Qt application, which waits for Qt's thread pools");
+        message.add("deleting the Qt application, which waits for Qt's thread pools and mpv's cores");
         break;
     case ShutdownStep::Exiting:
         message.add("returning from main(): destroying static objects, running exit handlers");
