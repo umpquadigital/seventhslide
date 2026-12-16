@@ -359,12 +359,6 @@ is signed ad hoc rather than with a Developer ID, so Gatekeeper asks for
 confirmation the first time it is opened on another Mac (Control-click the
 app, then choose Open).
 
-The app's icon, `packaging/icons/seventhslide.icns`, is the logo on a rounded
-tile drawn to Apple's app icon grid, so Finder, Launchpad and the Dock show it
-as it is instead of putting it on a grey tile of their own. It is made from
-`packaging/icons/seventhslide-icon.png` by `tools/make_macos_icon.py`
-(Pillow); run that again after changing the logo.
-
 Four network tests need loopback addresses that macOS does not configure by
 default. They are skipped unless you add the addresses:
 

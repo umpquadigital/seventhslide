@@ -10,6 +10,10 @@
 	<string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
 	<key>CFBundleIconFile</key>
 	<string>${MACOSX_BUNDLE_ICON_FILE}</string>
+	<!-- CFBundleIconName, the icon in Assets.car, when the build compiled
+	     SeventhSlide.icon (Xcode 26's actool); nothing otherwise. macOS 26
+	     prefers it to CFBundleIconFile. See src/app/CMakeLists.txt. -->
+	${SEVENTHSLIDE_PLIST_ICON_NAME}
 	<key>CFBundleIdentifier</key>
 	<string>${MACOSX_BUNDLE_GUI_IDENTIFIER}</string>
 	<key>CFBundleInfoDictionaryVersion</key>

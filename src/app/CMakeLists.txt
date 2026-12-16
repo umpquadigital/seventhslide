@@ -186,6 +186,76 @@ if(APPLE AND EXISTS "${SEVENTHSLIDE_ICON_ICNS}")
         PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 endif()
 
+# macOS 26 draws the app icon, in its light, dark, tinted and clear looks,
+# from SeventhSlide.icon, an Icon Composer document, which Xcode 26's actool
+# compiles into Assets.car; Info.plist names it with CFBundleIconName (the
+# value below). Without that actool (the Command Line Tools' /usr/bin/actool
+# only says Xcode is needed) the app has only seventhslide.icns, which
+# CFBundleIconFile names either way.
+set(SEVENTHSLIDE_ICON_COMPOSER "${SEVENTHSLIDE_ICONS_DIR}/SeventhSlide.icon")
+set(SEVENTHSLIDE_PLIST_ICON_NAME "")
+if(APPLE AND EXISTS "${SEVENTHSLIDE_ICON_COMPOSER}/icon.json")
+    set(_ss_actool "")
+    execute_process(COMMAND xcrun --find actool
+        RESULT_VARIABLE _ss_result OUTPUT_VARIABLE _ss_found
+        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(_ss_result EQUAL 0 AND _ss_found)
+        execute_process(COMMAND "${_ss_found}" --version
+            RESULT_VARIABLE _ss_result OUTPUT_VARIABLE _ss_version ERROR_QUIET)
+        # A plist: <key>short-bundle-version</key> <string>26.0</string>.
+        if(_ss_result EQUAL 0 AND _ss_version MATCHES
+                "short-bundle-version</key>[ \t\r\n]*<string>([0-9]+)")
+            if(CMAKE_MATCH_1 LESS 26)
+                message(STATUS "actool ${CMAKE_MATCH_1} cannot compile an Icon "
+                    "Composer document (Xcode 26 can): the app icon is seventhslide.icns alone")
+            else()
+                set(_ss_actool "${_ss_found}")
+            endif()
+        elseif(_ss_result EQUAL 0)
+            # Says no version, but runs: let it try.
+            set(_ss_actool "${_ss_found}")
+        else()
+            message(STATUS "actool does not run (it needs Xcode 26): "
+                "the app icon is seventhslide.icns alone")
+        endif()
+    else()
+        message(STATUS "No actool (it comes with Xcode 26): "
+            "the app icon is seventhslide.icns alone")
+    endif()
+
+    if(_ss_actool)
+        file(GLOB_RECURSE _ss_icon_files CONFIGURE_DEPENDS
+            "${SEVENTHSLIDE_ICON_COMPOSER}/*")
+        set(_ss_icon_out "${CMAKE_CURRENT_BINARY_DIR}/app_icon")
+        # Assets.car only: actool's own .icns of the icon is not wanted,
+        # seventhslide.icns is the fallback, and partial.plist just says
+        # CFBundleIconName (and CFBundleIconFile) for --app-icon.
+        add_custom_command(
+            OUTPUT "${_ss_icon_out}/Assets.car"
+            COMMAND ${CMAKE_COMMAND} -E rm -rf "${_ss_icon_out}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${_ss_icon_out}"
+            COMMAND "${_ss_actool}" "${SEVENTHSLIDE_ICON_COMPOSER}"
+                    --compile "${_ss_icon_out}"
+                    --app-icon SeventhSlide
+                    --platform macosx --target-device mac
+                    --minimum-deployment-target "${CMAKE_OSX_DEPLOYMENT_TARGET}"
+                    --output-partial-info-plist "${_ss_icon_out}/partial.plist"
+                    --output-format human-readable-text --errors --warnings
+            DEPENDS ${_ss_icon_files}
+            COMMENT "Compiling the app icon, SeventhSlide.icon, into Assets.car"
+            VERBATIM
+        )
+        list(APPEND SEVENTHSLIDE_APP_EXTRA_SOURCES "${_ss_icon_out}/Assets.car")
+        set_source_files_properties("${_ss_icon_out}/Assets.car" PROPERTIES
+            GENERATED TRUE
+            MACOSX_PACKAGE_LOCATION "Resources")
+        # packaging/macos/Info.plist.in puts this in as it is.
+        set(SEVENTHSLIDE_PLIST_ICON_NAME
+            "<key>CFBundleIconName</key>\n\t<string>SeventhSlide</string>")
+        message(STATUS "App icon: SeventhSlide.icon, compiled by ${_ss_actool}")
+    endif()
+endif()
+
 add_library(seventhslide_applib STATIC ${SEVENTHSLIDE_APP_SOURCES})
 add_library(SeventhSlide::applib ALIAS seventhslide_applib)
 
