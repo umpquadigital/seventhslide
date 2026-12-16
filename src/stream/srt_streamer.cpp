@@ -6,6 +6,7 @@
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
 #include <seventhslide/audio/ffmpeg.hpp>
+#include <seventhslide/util/serial_worker.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -19,6 +20,7 @@ extern "C" {
 #include <condition_variable>
 #include <cstring>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -57,6 +59,17 @@ std::string no_encoder_text(VideoCodec codec)
 {
     return codec == VideoCodec::H265 ? "No H.265 encoder works on this computer. Choose H.264."
                                      : "No H.264 encoder works on this computer.";
+}
+
+/// Tries the encoders streams ask for (``usable_encoders``), one codec at a
+/// time and in order. A probe cannot be cut short, so a stream stopped
+/// meanwhile leaves it to finish there. The application's end waits for it
+/// (``SrtStreamer::finish_encoder_probes``), so FFmpeg and the GPU drivers
+/// are not opening an encoder while the program's libraries are torn down.
+util::SerialWorker& prober()
+{
+    static auto* const worker = new util::SerialWorker;
+    return *worker;
 }
 
 }  // namespace
@@ -200,15 +213,12 @@ void SrtStreamer::Impl::find_encoders()
     update([&](StreamStatus& s) {
         s.state = settings.mode == SrtMode::Listener ? StreamState::Waiting : StreamState::Connecting;
     });
-    // The probe cannot be cut short, and may wait behind another one, so it
-    // runs on a thread of its own, which finishes it whether or not this
-    // stream is still there to take the answer. It touches only the encoder
-    // catalog, which is never destroyed. A stop meanwhile ends this at once.
-    std::promise<std::vector<EncoderInfo>> found;
-    auto answer = found.get_future();
-    std::thread([codec = settings.codec, found = std::move(found)]() mutable {
-        found.set_value(usable_encoders(codec));
-    }).detach();
+    // The probe cannot be cut short, and may wait behind another one, so the
+    // prober runs it, and finishes it whether or not this stream is still
+    // there to take the answer. A stop meanwhile ends this at once.
+    auto found = std::make_shared<std::promise<std::vector<EncoderInfo>>>();
+    auto answer = found->get_future();
+    prober().post([codec = settings.codec, found] { found->set_value(usable_encoders(codec)); });
     while (answer.wait_for(k_probe_check) != std::future_status::ready) {
         if (stopping) {
             return;
@@ -555,6 +565,11 @@ void SrtStreamer::stop()
     }
     d.wake.notify_all();
     d.thread.join();
+}
+
+bool SrtStreamer::finish_encoder_probes(std::chrono::milliseconds limit)
+{
+    return prober().finish(limit);
 }
 
 bool SrtStreamer::running() const noexcept

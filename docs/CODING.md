@@ -797,8 +797,11 @@ work runs on a `util::SerialWorker` (`serial_worker.hpp`): a thread of its
 own, never destroyed, that runs jobs one at a time in order, and whose
 `finish` waits for them, at most a given time. The thread that makes mpv
 cores (`render::MpvMediaPlayer`) is one: the post routine waits for every
-core it is making or dropping. Every player goes before the application
-object: a core made or dropped after the post routine has run is not waited
+core it is making or dropping. The thread that tries a stream's encoders
+(`stream::SrtStreamer`) is another: a stream stopped while they are tried
+leaves them to be tried there, and the post routine waits for them. Every
+player and output goes before the application object: a core made or
+dropped, or a probe started, after the post routine has run is not waited
 for. A live input's reader stopped while blocked on a device that never
 answers (`app::FfmpegLiveInput`) is let go of and not waited for, as waiting
 cannot help.

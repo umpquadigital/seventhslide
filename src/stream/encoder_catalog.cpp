@@ -55,8 +55,8 @@ struct Catalog {
     std::function<bool(const std::string&)> trial;
 };
 
-/// Never destroyed: a probe on a worker may still be running as the
-/// program exits.
+/// Never destroyed: a probe the program's end gave up waiting for may still
+/// be running as the program exits.
 Catalog& catalog()
 {
     static auto* const c = new Catalog;
