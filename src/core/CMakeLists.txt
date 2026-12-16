@@ -33,6 +33,7 @@ add_library(seventhslide_core STATIC
     util/hash.cpp
     util/open_files.cpp
     util/read_file.cpp
+    util/serial_worker.cpp
     util/text_encoding.cpp
     util/zip_reader.cpp
     util/zip_writer.cpp

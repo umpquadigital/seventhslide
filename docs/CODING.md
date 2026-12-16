@@ -792,11 +792,16 @@ inside `main()`, through `render::wait_at_application_end`
 (`application_end.hpp`): one Qt post routine waits for each kind of such work
 in turn, five seconds at most for all of it, so none is inside a library
 while the program's static objects and libraries are torn down. A wait that
-runs out says so in the log. No other post routine is added for this. The
-thread that makes mpv cores (`render::MpvMediaPlayer`) is one: the post
-routine waits for every core it is making or dropping. Every player goes
-before the application object: a core made or dropped after the post routine
-has run is not waited for.
+runs out says so in the log. No other post routine is added for this. Such
+work runs on a `util::SerialWorker` (`serial_worker.hpp`): a thread of its
+own, never destroyed, that runs jobs one at a time in order, and whose
+`finish` waits for them, at most a given time. The thread that makes mpv
+cores (`render::MpvMediaPlayer`) is one: the post routine waits for every
+core it is making or dropping. Every player goes before the application
+object: a core made or dropped after the post routine has run is not waited
+for. A live input's reader stopped while blocked on a device that never
+answers (`app::FfmpegLiveInput`) is let go of and not waited for, as waiting
+cannot help.
 
 ### Export and import
 

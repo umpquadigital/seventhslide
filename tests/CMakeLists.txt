@@ -221,6 +221,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_scene_dump.cpp
         test_scene_frame.cpp
         test_schema.cpp
+        test_serial_worker.cpp
         test_session.cpp
         test_session_preview.cpp
         test_signage_copy.cpp

@@ -1,6 +1,7 @@
 #include <seventhslide/render/mpv_media_player.hpp>
 
 #include <seventhslide/render/application_end.hpp>
+#include <seventhslide/util/serial_worker.hpp>
 
 #include <mpv/client.h>
 #include <mpv/render.h>
@@ -44,7 +45,7 @@ namespace {
 // last said (its property changes, as events) and answers from that, and it
 // sends every change as an asynchronous request, one at a time and in order
 // (client.h: requests in flight together "may be reordered arbitrarily").
-// Nor is a player's mpv core made on the caller's thread: ``CoreMaker``
+// Nor is a player's mpv core made on the caller's thread: ``core_maker``
 // makes it, and until the player takes it up its requests wait for it.
 
 /// The properties the player keeps, each by the number its change events
@@ -389,81 +390,23 @@ void use_c_numeric_locale()
 /// Makes the players' mpv cores, one at a time and in order, on a thread of
 /// its own: the window's thread, which loads the players, paints every
 /// output. It only makes cores and destroys ones that were never used, so no
-/// job waits on a file. It is never destroyed, and its thread is not joined
-/// as the program's static objects go: a wait there, inside mpv, can hang a
-/// Windows program. The application's end waits for it instead
-/// (``wait_at_application_end``), for the job in hand and those queued, so
-/// mpv is not starting or stopping a core while the program's static objects
-/// and libraries are torn down. A core made or destroyed after the
-/// application has gone is not waited for.
-class CoreMaker {
-public:
-    static CoreMaker& instance()
-    {
-        static auto* const maker = new CoreMaker;
-        return *maker;
-    }
-
-    CoreMaker(const CoreMaker&) = delete;
-    CoreMaker& operator=(const CoreMaker&) = delete;
-
-    void post(std::function<void()> job)
-    {
-        {
-            const std::lock_guard lock(mu_);
-            jobs_.push_back(std::move(job));
-        }
-        wake_.notify_one();
-    }
-
-    /// Wait until no job is queued or running, at most ``limit``. True once
-    /// none is.
-    [[nodiscard]] bool finish(std::chrono::milliseconds limit)
-    {
-        std::unique_lock lock(mu_);
-        return idle_.wait_for(lock, limit, [this] { return jobs_.empty() && !busy_; });
-    }
-
-    ~CoreMaker() = delete;
-
-private:
-    CoreMaker()
-        : thread_([this] { run(); })
-    {
+/// job waits on a file; an unused core posted to be destroyed is destroyed
+/// there. The application's end waits for it (``wait_at_application_end``),
+/// for the job in hand and those queued, so mpv is not starting or stopping
+/// a core while the program's static objects and libraries are torn down. A
+/// core made or destroyed after the application has gone is not waited for.
+util::SerialWorker& core_maker()
+{
+    static auto* const maker = [] {
+        auto* worker = new util::SerialWorker;
         wait_at_application_end("mpv was still making or dropping a core",
-                                [this](std::chrono::milliseconds limit) { return finish(limit); });
-    }
-
-    [[noreturn]] void run()
-    {
-        std::unique_lock lock(mu_);
-        for (;;) {
-            wake_.wait(lock, [this] { return !jobs_.empty(); });
-            auto job = std::move(jobs_.front());
-            jobs_.pop_front();
-            busy_ = true;
-            lock.unlock();
-            job();
-            // What it holds goes now, not under the lock: an unused core
-            // posted to be destroyed is destroyed here.
-            job = nullptr;
-            lock.lock();
-            busy_ = false;
-            if (jobs_.empty()) {
-                idle_.notify_all();
-            }
-        }
-    }
-
-    std::mutex mu_;
-    std::condition_variable wake_;
-    /// Notified when the last job queued is done.
-    std::condition_variable idle_;
-    std::deque<std::function<void()>> jobs_;
-    /// A job is running (``finish`` waits for it).
-    bool busy_ = false;
-    std::thread thread_;
-};
+                                [worker](std::chrono::milliseconds limit) {
+                                    return worker->finish(limit);
+                                });
+        return worker;
+    }();
+    return *maker;
+}
 
 /// A core on its way to a player: the core maker's job fills it, and the
 /// player takes the core from it on the window's thread.
@@ -763,7 +706,7 @@ struct MpvMediaPlayer::Impl {
         }
         use_c_numeric_locale();
         making = std::make_shared<Making>();
-        CoreMaker::instance().post([making = making, wakeup = wakeup] {
+        core_maker().post([making = making, wakeup = wakeup] {
             {
                 const std::lock_guard lock(making->mu);
                 if (making->abandoned) {
@@ -944,7 +887,7 @@ struct MpvMediaPlayer::Impl {
                 made = std::move(making->core);
             }
             if (made) {
-                CoreMaker::instance().post([made = std::move(made)] {});
+                core_maker().post([made = std::move(made)] {});
             }
         }
         // A core taken up goes here, as the player does, and its file with
@@ -995,7 +938,7 @@ void MpvMediaPlayer::warm_up()
     use_c_numeric_locale();
     // The first core in a program readies mpv's libraries, which takes the
     // longest; this one is never used.
-    CoreMaker::instance().post([] { (void)make_core(); });
+    core_maker().post([] { (void)make_core(); });
 }
 
 void MpvMediaPlayer::fail_cores_for_tests(bool fail)
@@ -1005,7 +948,7 @@ void MpvMediaPlayer::fail_cores_for_tests(bool fail)
 
 bool MpvMediaPlayer::finish_making_cores_for_tests(std::chrono::milliseconds limit)
 {
-    return CoreMaker::instance().finish(limit);
+    return core_maker().finish(limit);
 }
 
 int MpvMediaPlayer::mpv_cores_for_tests()
