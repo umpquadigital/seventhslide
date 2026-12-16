@@ -15,6 +15,7 @@
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -55,6 +56,17 @@ struct FontMatch {
     bool variable = false;
 };
 
+/// What text in some families is drawn with (``FontRegistry::drawn_with``).
+struct FontsDrawn {
+    /// The same in every run while those families' faces are, and changed by
+    /// nothing else: for a picture kept across runs to be named by.
+    std::string key;
+    /// Every face the library lists for them had its file when the fonts were
+    /// last set. One that had not is drawn in the stand-in, so a picture drawn
+    /// then is drawn again once the file comes, not kept.
+    bool files_here = true;
+};
+
 class FontRegistry {
 public:
     /// Told of a family looked up that is shown in a stand-in, and of the
@@ -62,8 +74,12 @@ public:
     /// up, under this registry's lock, so it only passes the news on.
     using Listener = std::function<void(const std::string& family, std::uint64_t library_revision)>;
 
-    /// The open library's fonts, in place of those there were.
+    /// The open library's fonts, in place of those there were. Notes which
+    /// faces' files are not here (``drawn_with``).
     void set_library_fonts(FontIndex fonts);
+    /// Files may have come: a face whose file was not here when the fonts were
+    /// set and is now counts as here.
+    void files_arrived();
     [[nodiscard]] FontIndex library_fonts() const;
     /// Goes up each time the library's fonts are replaced: news from before
     /// that is out of date.
@@ -79,8 +95,15 @@ public:
     /// when there are no fonts at all.
     [[nodiscard]] std::optional<FontMatch> find(std::string_view family, bool bold, bool italic) const;
 
+    /// What text in ``families`` is drawn with: each one's faces in the
+    /// library (subfamily, file name, and whether its file is here and has
+    /// not been found unusable since the fonts were set), or, for a family
+    /// the library has none of, the stand-in's. Case aside; reads no files.
+    [[nodiscard]] FontsDrawn drawn_with(const std::set<std::string>& families) const;
+
     /// The stand-in for ``family``, whose own file turned out not to be usable:
-    /// says so, as ``find`` does for one that was never there.
+    /// says so, as ``find`` does for one that was never there, and counts that
+    /// face's file as not here until the fonts are set again.
     [[nodiscard]] std::optional<FontMatch> stand_in_for(std::string_view family, bool bold,
                                                         bool italic) const;
 
@@ -89,6 +112,11 @@ private:
 
     mutable std::mutex mu_;
     FontIndex library_;
+    /// Faces of ``library_`` whose files were not here when it was set and
+    /// have not come since (``files_arrived``).
+    std::set<std::filesystem::path> absent_;
+    /// Faces of ``library_`` whose files could not be used (``stand_in_for``).
+    mutable std::set<std::filesystem::path> failed_;
     std::uint64_t library_revision_ = 0;
     FontIndex shipped_;
     std::string stand_in_family_;

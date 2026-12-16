@@ -1,8 +1,10 @@
 #include <seventhslide/fonts/font_registry.hpp>
 
+#include "seventhslide/util/hash.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
+#include <system_error>
 
 namespace seventhslide::fonts {
 
@@ -56,9 +58,90 @@ const FontFaceEntry* index_match(const FontIndex& index,
 
 void FontRegistry::set_library_fonts(FontIndex fonts)
 {
+    // Looked at here, as text is laid out again with these, so what a
+    // picture is named by follows what its text was laid out in.
+    std::set<std::filesystem::path> absent;
+    for (const auto& [family, faces] : fonts) {
+        for (const auto& face : faces) {
+            std::error_code ec;
+            if (!std::filesystem::exists(face.path, ec)) {
+                absent.insert(face.path);
+            }
+        }
+    }
     const std::lock_guard lock(mu_);
     library_ = std::move(fonts);
+    absent_ = std::move(absent);
+    failed_.clear();
     ++library_revision_;
+}
+
+void FontRegistry::files_arrived()
+{
+    std::set<std::filesystem::path> absent;
+    {
+        const std::lock_guard lock(mu_);
+        absent = absent_;
+    }
+    std::set<std::filesystem::path> here;
+    for (const auto& path : absent) {
+        std::error_code ec;
+        if (std::filesystem::exists(path, ec)) {
+            here.insert(path);
+        }
+    }
+    const std::lock_guard lock(mu_);
+    for (const auto& path : here) {
+        absent_.erase(path);
+    }
+}
+
+FontsDrawn FontRegistry::drawn_with(const std::set<std::string>& families) const
+{
+    std::set<std::string> lower;
+    for (const auto& family : families) {
+        lower.insert(util::to_lower(family));
+    }
+    FontsDrawn out;
+    std::string text;
+    // Each face by its file's name, which is the same on every computer.
+    const auto add_faces = [&](const std::vector<FontFaceEntry>& faces) {
+        std::vector<const FontFaceEntry*> sorted;
+        sorted.reserve(faces.size());
+        for (const auto& face : faces) {
+            sorted.push_back(&face);
+        }
+        std::ranges::sort(sorted, {}, [](const FontFaceEntry* entry) { return entry->path.filename(); });
+        for (const auto* face : sorted) {
+            const bool here = !absent_.contains(face->path) && !failed_.contains(face->path);
+            out.files_here = out.files_here && here;
+            text += '\t';
+            text += face->subfamily;
+            text += '\t';
+            text += face->path.filename().string();
+            text += face->variable ? "\tvariable" : "";
+            text += here ? "\n" : "\tabsent\n";
+        }
+    };
+    const std::lock_guard lock(mu_);
+    for (const auto& family : lower) {
+        text += family;
+        text += '\n';
+        if (const auto it = library_.find(family); it != library_.end()) {
+            add_faces(it->second);
+            continue;
+        }
+        // None of its own: the stand-in's, as ``stand_in_unlocked`` finds them.
+        text += "stand-in\n";
+        for (const auto* index : {&shipped_, &library_}) {
+            if (const auto it = index->find(util::to_lower(stand_in_family_)); it != index->end()) {
+                add_faces(it->second);
+                break;
+            }
+        }
+    }
+    out.key = util::fnv1a64_hex(text);
+    return out;
 }
 
 std::uint64_t FontRegistry::library_revision() const
@@ -118,6 +201,10 @@ std::optional<FontMatch> FontRegistry::stand_in_for(std::string_view family, boo
                                                     bool italic) const
 {
     const std::lock_guard lock(mu_);
+    // Its face is drawn in the stand-in until the fonts are set again.
+    if (const auto* face = index_match(library_, family, bold, italic)) {
+        failed_.insert(face->path);
+    }
     if (listener_) {
         listener_(std::string(family), library_revision_);
     }
