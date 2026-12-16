@@ -289,6 +289,9 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
         case render::DestinationKind::Bmd:
             m.insert(QStringLiteral("modeName"), status.mode_name);
             m.insert(QStringLiteral("keying"), status.keying);
+            // Why it is not keyed as asked, or that the card stopped taking
+            // pictures; empty when all is well.
+            m.insert(QStringLiteral("bmdProblem"), status.error);
             m.insert(QStringLiteral("driverPresent"), render::bmd_runtime_available());
             break;
         case render::DestinationKind::Ndi:
@@ -415,6 +418,7 @@ QVariantList blackmagic_mode_rows(const QString& device_id)
         m.insert(QStringLiteral("height"), mode.height);
         m.insert(QStringLiteral("fps"), mode.fps());
         m.insert(QStringLiteral("interlaced"), mode.interlaced);
+        m.insert(QStringLiteral("canKey"), mode.can_key);
         out.push_back(m);
     }
     return out;

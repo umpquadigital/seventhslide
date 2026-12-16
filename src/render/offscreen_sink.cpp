@@ -230,13 +230,15 @@ void OffscreenSink::tick()
     dirty_ = false;
     in_flight_ = true;
     const QSize size = size_;
+    const QColor letterbox = letterbox_color();
     // Shared with every other destination on this output that asks for the same
     // size and letterbox; the first one here composites, the rest are handed
     // the same buffer. Deliberately not held in a member afterwards: a lasting
     // shallow copy would make the presenter's next paint detach, which is
     // exactly the buffer reuse we are here for.
-    presenter_->request(*seat_, size, letterbox_color(), this,
-                        [this, asked = Asked{run_, revision, changed, size}](QImage image) {
+    presenter_->request(*seat_, size, letterbox, this,
+                        [this, asked = Asked{run_, revision, changed, size, letterbox.rgba()}](
+                            QImage image) {
                             take_picture(asked, std::move(image));
                         });
 }
@@ -256,6 +258,7 @@ void OffscreenSink::take_picture(const Asked& asked, QImage image)
         again = again && live_ && video_;
     } else {
         seen_revision_ = asked.revision;
+        picture_letterbox_ = asked.letterbox;
         deliver(image, asked.changed);
     }
     if (again) {

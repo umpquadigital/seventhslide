@@ -198,6 +198,33 @@ template <typename Mode = BMDDisplayMode>
     }
 }
 
+/// Whether ``output`` can play ``mode`` in ``format``, on whichever connector
+/// it uses, with the card's up, down and cross conversion off: the modes
+/// asked about are the card's own list.
+[[nodiscard]] inline bool output_supports(IDeckLinkOutput& output, BMDDisplayMode mode,
+                                          BMDPixelFormat format)
+{
+    bool supported = false;
+    return output.DoesSupportVideoMode(bmdVideoConnectionUnspecified, mode, format,
+                                       bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault,
+                                       nullptr, &supported)
+               == S_OK
+           && supported;
+}
+
+/// Whether ``output`` can key ``mode`` (in BGRA, the format its keyer
+/// takes). A driver that cannot answer the question is taken to: the keyer
+/// itself says whether it turns on.
+[[nodiscard]] inline bool output_keys(IDeckLinkOutput& output, BMDDisplayMode mode)
+{
+    bool supported = false;
+    return output.DoesSupportVideoMode(bmdVideoConnectionUnspecified, mode, bmdFormat8BitBGRA,
+                                       bmdNoVideoOutputConversion, bmdSupportedVideoModeKeying,
+                                       nullptr, &supported)
+               != S_OK
+           || supported;
+}
+
 /// Fill the attribute-derived fields of ``out``. A missing attribute is not an
 /// error: older devices simply do not carry all of them.
 inline void read_attributes(IDeckLink* device, BmdDeviceInfo* out)

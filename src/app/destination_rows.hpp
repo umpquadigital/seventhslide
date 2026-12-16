@@ -93,7 +93,7 @@ inline constexpr std::array<render::DestinationKind, 6> k_destination_menu_kinds
 /// host, no assignedOutput. Freshly enumerated.
 [[nodiscard]] QVariantList blackmagic_device_rows(const render::OutputWindowHost* host);
 /// Video modes ``device_id`` can output ({key, name, width, height, fps,
-/// interlaced}).
+/// interlaced, canKey}).
 [[nodiscard]] QVariantList blackmagic_mode_rows(const QString& device_id);
 /// The NDI runtime: {available, version, path, message}; message is empty
 /// when it is available.

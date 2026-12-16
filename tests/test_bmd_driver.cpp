@@ -66,6 +66,9 @@ struct FakeDriver {
     decltype(&fake_decklink_plug) plug = nullptr;
     decltype(&fake_decklink_send_frame) send_frame = nullptr;
     decltype(&fake_decklink_signal) signal = nullptr;
+    decltype(&fake_decklink_set_keyers) set_keyers = nullptr;
+    decltype(&fake_decklink_set_keyable) set_keyable = nullptr;
+    decltype(&fake_decklink_refuse_keyer) refuse_keyer = nullptr;
 };
 
 /// Loads the stand-in at ``path`` (one of the SEVENTHSLIDE_FAKE_DECKLINK_
@@ -90,10 +93,19 @@ FakeDriver load_driver(const char* path)
     out.send_frame =
         reinterpret_cast<decltype(out.send_frame)>(::dlsym(handle, "fake_decklink_send_frame"));
     out.signal = reinterpret_cast<decltype(out.signal)>(::dlsym(handle, "fake_decklink_signal"));
+    out.set_keyers =
+        reinterpret_cast<decltype(out.set_keyers)>(::dlsym(handle, "fake_decklink_set_keyers"));
+    out.set_keyable =
+        reinterpret_cast<decltype(out.set_keyable)>(::dlsym(handle, "fake_decklink_set_keyable"));
+    out.refuse_keyer =
+        reinterpret_cast<decltype(out.refuse_keyer)>(::dlsym(handle, "fake_decklink_refuse_keyer"));
     REQUIRE(out.log != nullptr);
     REQUIRE(out.plug != nullptr);
     REQUIRE(out.send_frame != nullptr);
     REQUIRE(out.signal != nullptr);
+    REQUIRE(out.set_keyers != nullptr);
+    REQUIRE(out.set_keyable != nullptr);
+    REQUIRE(out.refuse_keyer != nullptr);
     return out;
 }
 
@@ -117,6 +129,23 @@ seventhslide::scene::SharedSceneFrame solid(const char* color)
     frame.background.type = seventhslide::layout::BackgroundType::Color;
     frame.background.color = color;
     return seventhslide::scene::share_frame(frame);
+}
+
+/// A 1920x1080 frame with nothing on it: transparent where it is keyed.
+seventhslide::scene::SharedSceneFrame empty()
+{
+    seventhslide::scene::SceneFrame frame;
+    frame.canvas_width = 1920;
+    frame.canvas_height = 1080;
+    frame.background.type = seventhslide::layout::BackgroundType::Transparent;
+    return seventhslide::scene::share_frame(frame);
+}
+
+/// The first pixel of the last frame shown is ``b``, ``g``, ``r``, ``a``.
+bool shows(const FakeDeckLinkLog& log, int b, int g, int r, int a)
+{
+    return log.first_bytes[0] == b && log.first_bytes[1] == g && log.first_bytes[2] == r
+           && log.first_bytes[3] == a;
 }
 
 /// A mixer with one output, "out", on its own timer.
@@ -196,8 +225,11 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
     CHECK(modes[0].height == 1080);
     CHECK(modes[0].fps() == Catch::Approx(59.94).epsilon(0.001));
     CHECK_FALSE(modes[0].interlaced);
+    CHECK(modes[0].can_key);
     CHECK(modes[1].key == QStringLiteral("Hi59"));
     CHECK(modes[1].interlaced);
+    // Played only in YUV, which the keyer does not take.
+    CHECK_FALSE(modes[1].can_key);
 
     // Every object the driver handed out was released.
     CHECK(fake.log().live_objects == 0);
@@ -240,12 +272,16 @@ TEST_CASE("A Blackmagic output sends BGRA keyed over the card's input, with its 
         CHECK(log.first_bytes[0] == 0x00);
         CHECK(log.first_bytes[1] == 0x00);
         REQUIRE(wait_until([&] { return fake.log().audio_frames_written > 0; }, 10000));
+        CHECK(sink.status().error.isEmpty());
         sink.stop();
     }
 
     const auto log = fake.log();
     CHECK(log.access_faults == 0);
     CHECK(log.output_mode == 0);
+    // Nothing keyed was left on the card: a clear frame went before the keyer
+    // was turned off.
+    CHECK(shows(log, 0, 0, 0, 0));
     CHECK(log.keyer == 0);
     CHECK(log.audio_channels == 0);
     CHECK(log.live_objects == 0);
@@ -262,6 +298,8 @@ TEST_CASE("A mode the card plays only in YUV is sent as 8-bit YUV, unkeyed", "[r
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
         // Alpha needs BGRA, which this mode is not played in.
         CHECK_FALSE(sink.keying_active());
+        CHECK(sink.status().error
+              == QStringLiteral("This Blackmagic device cannot key in 1080i59.94."));
         CHECK(fake.log().output_mode == k_1080i5994);
         CHECK(fake.log().output_format == k_yuv);
         CHECK(fake.log().keyer == 0);
@@ -299,8 +337,14 @@ TEST_CASE("A Blackmagic card unplugged while live goes from the list, and the ou
         const int shown = fake.log().frames_shown;
         sink.present(solid("#0000ff"));
         CHECK(sink.is_live());
-        sink.stop();
+        // It says the card stopped taking pictures, until it takes them again.
+        REQUIRE(wait_until([&] { return !sink.status().error.isEmpty(); }, 10000));
+        CHECK(sink.status().error.contains(QStringLiteral("stopped taking pictures")));
         CHECK(fake.log().frames_shown == shown);
+        fake.plug(1);
+        REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
+        fake.plug(0);
+        sink.stop();
 
         // Started again while it is gone: the operator is told there is no card.
         CHECK_FALSE(sink.start(k_device, QSize(1920, 1080)));
@@ -310,9 +354,128 @@ TEST_CASE("A Blackmagic card unplugged while live goes from the list, and the ou
         fake.plug(1);
         REQUIRE(bmd_list_devices().size() == 1);
         REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        CHECK(sink.status().error.isEmpty());
         sink.stop();
     }
     CHECK(fake.log().output_mode == 0);
+    CHECK(fake.log().access_faults == 0);
+    CHECK(fake.log().live_objects == 0);
+}
+
+TEST_CASE("A Blackmagic output keys and stops keying while it runs, never opening the card again",
+          "[render][bmd]")
+{
+    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+
+    {
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        CHECK_FALSE(sink.keying_active());
+        CHECK(fake.log().keyer == 0);
+
+        // Not keyed, nothing on it is opaque black.
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0xff); }, 10000));
+
+        // Keyed: the keyer turns on and the picture is transparent.
+        sink.set_alpha_enabled(true);
+        REQUIRE(wait_until(
+            [&] {
+                const auto log = fake.log();
+                return log.keyer == 1 && shows(log, 0, 0, 0, 0) && sink.keying_active();
+            },
+            10000));
+        CHECK(fake.log().keyer_level == 255);
+        sink.present(solid("#ff0000"));
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0xff, 0xff); }, 10000));
+        // Sent with its alpha, not over black.
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0); }, 10000));
+
+        // Off again: opaque black once more.
+        sink.set_alpha_enabled(false);
+        REQUIRE(wait_until(
+            [&] {
+                const auto log = fake.log();
+                return log.keyer == 0 && shows(log, 0, 0, 0, 0xff) && !sink.keying_active();
+            },
+            10000));
+
+        // No picture painted over black was ever keyed over the program, and
+        // the card was opened once, at the start.
+        CHECK(fake.log().opaque_black_keyed == 0);
+        CHECK(fake.log().video_enables == 1);
+        CHECK(fake.log().output_mode == k_1080p5994);
+        sink.stop();
+    }
+    CHECK(fake.log().access_faults == 0);
+    CHECK(fake.log().live_objects == 0);
+}
+
+TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over black and says why",
+          "[render][bmd]")
+{
+    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+
+    // Each in turn, not as sections: a case loads its driver once.
+    {
+        // A mode the card does not key in.
+        fake.set_keyable(0);
+        const auto modes = bmd_list_display_modes(k_device);
+        REQUIRE(modes.size() == 2);
+        CHECK_FALSE(modes[0].can_key);
+
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        sink.set_alpha_enabled(true);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        CHECK_FALSE(sink.keying_active());
+        CHECK(fake.log().keyer == 0);
+        CHECK(sink.status().error
+              == QStringLiteral("This Blackmagic device cannot key in 1080p59.94."));
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0xff); }, 10000));
+        sink.stop();
+        fake.set_keyable(1);
+    }
+    {
+        // A card with no keyer over its input.
+        fake.set_keyers(0, 1);
+        const auto devices = bmd_list_devices();
+        REQUIRE(devices.size() == 1);
+        CHECK_FALSE(devices.front().supports_internal_key);
+        CHECK(devices.front().supports_external_key);
+
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        sink.set_alpha_enabled(true);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        CHECK_FALSE(sink.keying_active());
+        CHECK(fake.log().keyer == 0);
+        CHECK(sink.status().error
+              == QStringLiteral("This Blackmagic device cannot key over its input."));
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0xff); }, 10000));
+        sink.stop();
+        fake.set_keyers(1, 0);
+    }
+    {
+        // A keyer that will not turn on.
+        fake.refuse_keyer(1);
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        sink.set_alpha_enabled(true);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        CHECK_FALSE(sink.keying_active());
+        CHECK(sink.status().error
+              == QStringLiteral("The Blackmagic device's keyer would not turn on."));
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0xff); }, 10000));
+        CHECK(fake.log().keyer == 0);
+        sink.stop();
+        fake.refuse_keyer(0);
+    }
     CHECK(fake.log().access_faults == 0);
     CHECK(fake.log().live_objects == 0);
 }

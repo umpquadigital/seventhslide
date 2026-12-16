@@ -203,6 +203,9 @@ std::vector<BmdDisplayModeInfo> bmd_list_display_modes(const QString& device_id)
         }
         const BMDFieldDominance dom = mode->GetFieldDominance();
         info.interlaced = dom == bmdLowerFieldFirst || dom == bmdUpperFieldFirst;
+        info.can_key = bmd::output_supports(*output.get(), mode->GetDisplayMode(),
+                                            bmdFormat8BitBGRA)
+                       && bmd::output_keys(*output.get(), mode->GetDisplayMode());
         if (info.name.isEmpty()) {
             info.name = QStringLiteral("%1×%2").arg(info.width).arg(info.height);
         }

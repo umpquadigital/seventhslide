@@ -16,6 +16,8 @@ struct FakeDeckLinkLog {
 
     /// The mode video output is on in, 0 while it is off.
     std::uint32_t output_mode;
+    /// Times video output was turned on: a card opened again counts again.
+    int video_enables;
     /// The pixel format of the last output frame made.
     std::uint32_t output_format;
     int frames_shown;
@@ -23,6 +25,9 @@ struct FakeDeckLinkLog {
     std::uint8_t first_bytes[4];
     /// 0 off, 1 keyed over the card's input, 2 fill and key out.
     int keyer;
+    /// Frames shown keyed whose first pixel is opaque black: what a picture
+    /// painted for an output that is not keyed looks like there.
+    int opaque_black_keyed;
     int keyer_level;
     /// The channels audio output is on with, 0 while it is off.
     int audio_channels;
@@ -57,4 +62,13 @@ int fake_decklink_send_frame(std::uint8_t y, std::uint8_t u, std::uint8_t v);
 /// Tells the input callback the signal changed to ``mode``, RGB or not.
 /// 0 when no input is streaming.
 int fake_decklink_signal(std::uint32_t mode, int rgb);
+/// Which keyers the card has (internal keys over its input, external sends
+/// fill and key out). It starts with the internal one only. Its keyer
+/// refuses to turn on as one it lacks.
+void fake_decklink_set_keyers(int internal, int external);
+/// Whether the card can key in 1080p59.94 (it can at first). 1080i59.94,
+/// played only in YUV, never keys.
+void fake_decklink_set_keyable(int keyable);
+/// The keyer refuses to turn on (1) though the card says it has one.
+void fake_decklink_refuse_keyer(int refuse);
 }
