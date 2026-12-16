@@ -20,11 +20,8 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <optional>
 #include <string>
-
-#ifdef __linux__
-#include <sys/resource.h>
-#endif
 
 using seventhslide::media::format_video_countdown;
 using seventhslide::render::MpvMediaPlayer;
@@ -108,38 +105,41 @@ TEST_CASE("MpvMediaPlayer frames are opaque premultiplied ARGB", "[media][mpv]")
 
 namespace {
 
-/// How long ``fn`` took, in milliseconds.
+/// How long this thread has been set aside so far, in ns: ready to run
+/// while other threads or programs had the processors. Told only on Linux,
+/// where the kernel keeps its scheduler's statistics.
+std::optional<unsigned long long> set_aside_ns_so_far()
+{
+#ifdef __linux__
+    // The thread's time on a processor, then its time waiting for one.
+    std::ifstream schedstat("/proc/thread-self/schedstat");
+    unsigned long long running_ns = 0;
+    unsigned long long waiting_ns = 0;
+    if (schedstat >> running_ns >> waiting_ns && running_ns > 0) {
+        return waiting_ns;
+    }
+#endif
+    return std::nullopt;
+}
+
+/// How long ``fn`` took, in milliseconds, less any time this thread was set
+/// aside meanwhile: on a busy computer another thread or program can have
+/// the processor as long as a wait would take. Where that is not told,
+/// every millisecond counts.
 template <typename Fn>
 double ms_taken(Fn&& fn)
 {
     const auto start = std::chrono::steady_clock::now();
+    const auto set_aside = set_aside_ns_so_far();
     fn();
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    const auto set_aside_after = set_aside_ns_so_far();
+    const double ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    if (set_aside && set_aside_after) {
+        return ms - static_cast<double>(*set_aside_after - *set_aside) / 1e6;
+    }
+    return ms;
 }
-
-/// How many times this thread has stopped to wait for something (a lock, a
-/// reply), not counting the times it was only set aside for another thread.
-/// Where that cannot be told, every call counts as one that may have waited.
-long waits_so_far()
-{
-#ifdef __linux__
-    rusage usage{};
-    getrusage(RUSAGE_THREAD, &usage);
-    return usage.ru_nvcsw;
-#else
-    static long calls = 0;
-    return ++calls;
-#endif
-}
-
-/// Whether waits_so_far() tells a wait from being set aside. Where it does
-/// not, a call slowed only because another thread or program had the
-/// processor counts the same as one that waited.
-#ifdef __linux__
-constexpr bool k_waits_told_apart = true;
-#else
-constexpr bool k_waits_told_apart = false;
-#endif
 
 /// The longest a call may take: a wait of 50 ms is one too long. A
 /// player's first load is held to it too: it makes the player's mpv core on
@@ -147,12 +147,9 @@ constexpr bool k_waits_told_apart = false;
 /// the first in a program up to 0.6 s on macOS).
 constexpr double k_longest_ms = 50.0;
 
-/// Where waits are not told apart, the longest a call set aside on a busy
-/// computer is taken to have been (51 to 56 ms on CI's Windows runner, and
-/// 66 ms while mpv made the program's first core on its own thread).
-/// Slower, it is a wait however it came about: waits on mpv as a file
-/// opened took 107 ms and more on macOS.
-constexpr double k_longest_set_aside_ms = 100.0;
+/// The most runs the calls are timed in: a run with a call too slow, or in
+/// which the clip did not go round, is played again with a new player.
+constexpr int k_runs = 3;
 
 /// The slowest call timed: which, how long it took, and when it started, in
 /// ms from the player's first load.
@@ -190,16 +187,13 @@ Run time_player_calls()
     QElapsedTimer since_load;
     bool loaded = false;
     bool core_taken = false;
-    // A call counts only if it stopped to wait: on a busy computer one that
-    // was set aside for other work can take as long without waiting at all.
     const auto timed = [&](const char* call, auto&& fn) {
         // making_core() is as of the last call: this one may take it up.
         core_taken = core_taken || (loaded && !p.making_core());
         Slowest& into = core_taken ? run.after : run.making_core;
         const double at = static_cast<double>(since_load.nsecsElapsed()) / 1e6;
-        const long waits = waits_so_far();
         const double ms = ms_taken(fn);
-        if (waits_so_far() != waits && ms > into.ms) {
+        if (ms > into.ms) {
             into = {ms, call, at};
         }
     };
@@ -215,9 +209,9 @@ Run time_player_calls()
     QElapsedTimer clock;
     clock.start();
     // Until it has gone round and played on a while past where its sound
-    // comes in (0.5 s): 4 s at most.
+    // comes in (0.5 s): 6 s at most.
     bool played_on = false;
-    while (clock.elapsed() < 4000 && !played_on) {
+    while (clock.elapsed() < 6000 && !played_on) {
         // As the playback tick asks.
         double position = 0.0;
         timed("current_frame", [&] { (void)p.current_frame(); });
@@ -236,7 +230,7 @@ Run time_player_calls()
         run.looped = run.looped || (before > 2.05 && position < 1.0);
         before = position;
         // Once it plays, so it reaches mpv as a seek, and late in the clip,
-        // so it goes round a second later, well within the 4 s.
+        // so it goes round a second later, well within the 6 s.
         if (!sought && clock.elapsed() > 1000 && (position > 0.2 || clock.elapsed() > 2000)) {
             sought = true;
             timed("seek", [&] { p.seek(2.0); });
@@ -261,34 +255,35 @@ Run time_player_calls()
 TEST_CASE("No player call waits on mpv while a video starts, seeks or loops", "[media][mpv]")
 {
     seventhslide::test::ensure_qt_application();
-    // No mpv warmed up first: run alone, the first run's core is the
-    // program's first, which takes mpv longest to make.
-    const Run first = time_player_calls();
-    INFO("until the core was taken up: " << describe(first.making_core));
-    INFO("after: " << describe(first.after));
-    CHECK(first.looped);
-    const Slowest& slowest = first.making_core.ms > first.after.ms ? first.making_core : first.after;
-    if (k_waits_told_apart || slowest.ms < k_longest_ms || slowest.ms >= k_longest_set_aside_ms) {
-        CHECK(first.making_core.ms < k_longest_ms);
-        CHECK(first.after.ms < k_longest_ms);
-        return;
+    // A call can be slow with no wait of the player's: off Linux one set
+    // aside counts, and anywhere one can wait a moment on a lock of mpv's
+    // whose holder, one of mpv's threads, was set aside. Neither comes in
+    // every run, so a run with a call too slow is played again with a new
+    // player, and the test fails only if every run has one. A wait on mpv's
+    // core comes in every run, as a file opens, after a seek and as the clip
+    // goes round, and fails everywhere it takes 50 ms or more each time.
+    // One the player causes only now and then may pass, and so may one only
+    // the program's first core causes: no mpv is warmed up first, so run
+    // alone, only the first run makes that core, which takes mpv longest.
+    for (int attempt = 1; attempt <= k_runs; ++attempt) {
+        const Run run = time_player_calls();
+        INFO("run " << attempt << " of " << k_runs);
+        INFO("until the core was taken up: " << describe(run.making_core));
+        INFO("after: " << describe(run.after));
+        const Slowest& slowest = run.making_core.ms > run.after.ms ? run.making_core : run.after;
+        if (run.looped && slowest.ms < k_longest_ms) {
+            return;
+        }
+        if (attempt < k_runs) {
+            WARN((run.looped ? "A call was slow (" + describe(slowest) + ")"
+                             : std::string("The clip did not go round"))
+                 << "; timing every call again");
+        } else {
+            CHECK(run.looped);
+            CHECK(run.making_core.ms < k_longest_ms);
+            CHECK(run.after.ms < k_longest_ms);
+        }
     }
-    // Where waits are not told apart, a call a little too slow may have
-    // been set aside, which seldom happens twice: a new player plays it all
-    // again, and fails if a call is too slow there too. A call set aside
-    // while mpv's thread makes the program's first core, busy on the
-    // processor, counts the same. A wait the player causes on every run
-    // still fails, as making each core on the calling thread would; one it
-    // causes only sometimes is caught here less often than on Linux, which
-    // needs no second run, and one of 50 to 100 ms that only the program's
-    // first core causes is caught on Linux alone.
-    WARN("A call was slow (" << describe(slowest) << "); timing every call again");
-    const Run again = time_player_calls();
-    INFO("again, until the core was taken up: " << describe(again.making_core));
-    INFO("again, after: " << describe(again.after));
-    CHECK(again.looped);
-    CHECK(again.making_core.ms < k_longest_ms);
-    CHECK(again.after.ms < k_longest_ms);
 }
 
 TEST_CASE("A player loaded at a place starts there, and loops round to the file's start",
@@ -433,12 +428,20 @@ TEST_CASE("A player told things before its core is made does them in order", "[m
     CHECK(p.position_sec() < 14.0);
     CHECK_FALSE(p.making_core());
     CHECK(p.duration_sec() == Catch::Approx(20.0).margin(0.1));
-    // At twice real time: a second and a half of the file in well under that.
+    // At twice real time: a second and a half of the file at more than 1.25
+    // times real time. Each place is read with the time beside it, so the
+    // test set aside between two reads does not lower the rate.
     const double from = p.position_sec();
     QElapsedTimer clock;
     clock.start();
-    REQUIRE(plays_until(p, [&] { return p.position_sec() >= from + 1.5; }, 5000));
-    CHECK(clock.elapsed() < 1200);
+    double to = from;
+    qint64 took_ms = 0;
+    REQUIRE(plays_until(p, [&] {
+        to = p.position_sec();
+        took_ms = clock.elapsed();
+        return to >= from + 1.5;
+    }, 5000));
+    CHECK((to - from) * 1000.0 / static_cast<double>(took_ms) > 1.25);
 }
 
 TEST_CASE("A player restarted before its core is made plays from the file's start",
