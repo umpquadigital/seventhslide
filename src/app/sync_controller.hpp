@@ -440,7 +440,9 @@ private:
     /// The open library's files on their way to another computer, last looked at.
     std::set<std::string> elsewhere_;
     QTimer arrived_soon_;
-    /// Every second, while sync is on: whether what is moving has changed.
+    /// Every second, while sync is on: whether what is moving has changed, or
+    /// the states shown say otherwise of a library's being busy. A child of
+    /// this, as "activity": a member, gone before ~QObject deletes children.
     QTimer activity_;
     /// Each library (by registry id) with something moving, as last looked
     /// at: how many media files in, and out.

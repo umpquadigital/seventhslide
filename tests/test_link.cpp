@@ -5479,7 +5479,10 @@ TEST_CASE("The outbox reads no store file while one it read waits to go", "[link
     const auto take = [&] {
         reader.feed(far.readAll());
         while (auto frame = reader.next()) {
-            if (frame->bytes) {
+            // Bytes, and the filler: only it is that large (the part goes in
+            // pieces of k_max_bytes_frame), and reading it would be most of
+            // the drain's time.
+            if (frame->bytes || frame->payload.size() > 2 * seventhslide::link::k_max_bytes_frame) {
                 continue;
             }
             const auto m = nlohmann::json::parse(frame->payload.toStdString());

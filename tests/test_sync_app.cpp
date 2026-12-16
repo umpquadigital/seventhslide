@@ -52,6 +52,7 @@
 #include <QSqlQuery>
 #include <QTcpServer>
 #include <QTest>
+#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
@@ -247,6 +248,43 @@ void join(AppComputer& church, AppComputer& joiner, const QString& role)
     const auto id = joined.value(QStringLiteral("id")).toString();
     REQUIRE(wait_until([&] { return joiner.facade.libraries()->switchLibrary(id).isEmpty(); }, 30000));
 }
+
+/// The look a controller takes each second at what is moving (its timer
+/// "activity"), counted, and, while ``held``, kept from happening: as when
+/// something starts and stops between two looks.
+class ActivityLooks final : public QObject {
+public:
+    ActivityLooks(const QTimer& look, std::function<bool()> active)
+        : look_(&look), active_(std::move(active))
+    {
+        QCoreApplication::instance()->installEventFilter(this);
+    }
+    ~ActivityLooks() override { QCoreApplication::instance()->removeEventFilter(this); }
+    ActivityLooks(const ActivityLooks&) = delete;
+    ActivityLooks& operator=(const ActivityLooks&) = delete;
+
+    /// Looks taken while ``active`` said no.
+    int idle = 0;
+    bool held = false;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Timer && watched == look_) {
+            if (held) {
+                return true;
+            }
+            if (!active_()) {
+                ++idle;
+            }
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    const QObject* look_;
+    std::function<bool()> active_;
+};
 
 /// Whether library ``id`` is joined on ``c`` and not all here yet.
 bool arriving(const AppComputer& c, const QString& id)
@@ -714,9 +752,15 @@ TEST_CASE("A file lost on every computer is missing, not downloading for ever", 
     church.sync->syncNow();
     laptop.sync->syncNow();
 
-    // Each asks the other, hears it has not got it either, and says so.
+    // Each asks the other, hears it has not got it either, and says so, and
+    // is then busy no more: the question and its answer may still be going
+    // when the words first change.
     for (auto* c : {&church, &laptop}) {
-        REQUIRE(wait_until([&] { return c->state().value(QStringLiteral("state")).toString() == QStringLiteral("missing"); }));
+        REQUIRE(wait_until([&] {
+            const auto state = c->state();
+            return state.value(QStringLiteral("state")).toString() == QStringLiteral("missing")
+                   && !state.value(QStringLiteral("active")).toBool();
+        }));
         const auto state = c->state();
         CHECK(state.value(QStringLiteral("missing")).toInt() == 1);
         CHECK(state.value(QStringLiteral("trouble")).toBool());
@@ -731,6 +775,53 @@ TEST_CASE("A file lost on every computer is missing, not downloading for ever", 
                    == QStringLiteral("missing");
         }));
     }
+}
+
+TEST_CASE("A library that stops sending says it is busy no more, though nothing else changes", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, laptop, QStringLiteral("viewer"));
+    settle(church, laptop);
+    const auto uid = church.sync->open_sync()->uid();
+    const auto active = [&] { return church.sync->open_sync()->busy() || church.sync->link().moving(uid); };
+    const auto shown_active = [&] { return church.state().value(QStringLiteral("active")).toBool(); };
+
+    // The church's look each second at what is moving, seen once with
+    // nothing moving, then held back while the change file below is sent.
+    const auto* look = church.sync->findChild<QTimer*>(QStringLiteral("activity"));
+    REQUIRE(look != nullptr);
+    ActivityLooks looks(*look, active);
+    const auto idle = looks.idle;
+    REQUIRE(wait_until([&] { return looks.idle > idle; }));
+    looks.held = true;
+
+    // The church's thread for reading store files through, held: the change
+    // file the laptop asks for waits to go.
+    std::atomic<bool> let_go = false;
+    church.sync->link().shared().files.start([&] {
+        while (!let_go) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    });
+    // Let go, and waited for, before ``let_go`` is gone, should a check fail.
+    const auto release = qScopeGuard([&] {
+        let_go = true;
+        church.sync->link().shared().files.waitForDone();
+    });
+    church.db().exec("UPDATE services SET name = 'Evensong'");
+    REQUIRE(wait_until([&] { return church.sync->link().moving(uid) && !church.sync->open_sync()->busy(); }));
+    // Something else changes meanwhile, and the church is shown busy.
+    emit church.sync->node().changed();
+    REQUIRE(shown_active());
+
+    // Sent, it says so by itself, though nothing else changes.
+    let_go = true;
+    REQUIRE(wait_until([&] { return !active(); }));
+    REQUIRE(wait_until([&] { return laptop.text("SELECT name FROM services") == "Evensong"; }));
+    looks.held = false;
+    CHECK(wait_until([&] { return !shown_active(); }, seventhslide::test::scaled(2500)));
 }
 
 TEST_CASE("A file the other computer is itself getting is not called missing", "[syncapp]")

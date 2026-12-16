@@ -414,16 +414,26 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     // A transfer that starts or ends says nothing here on its own (one going
     // out, above all): look every second, and tell when what is moving has
     // changed, so the bar's sync spins while it is and the words keep up.
+    // Tell too when the states last worked out show a library busy that is
+    // not, or idle that is busy: one that started and ended between two
+    // looks. A child, named, so a test can hold it back.
+    activity_.setParent(this);
+    activity_.setObjectName(QStringLiteral("activity"));
     activity_.setInterval(1000);
     connect(&activity_, &QTimer::timeout, this, [this] {
         std::map<std::string, std::pair<std::size_t, std::size_t>> moving;
+        bool shown_wrong = false;
         for (const auto& [id, held] : held_) {
-            if (active(*held)) {
+            const bool now = active(*held);
+            if (now) {
                 const auto& uid = held->sync->uid();
                 moving[id] = {node_->link().media_coming(uid).size(), node_->link().media_going(uid).size()};
             }
+            if (states_ && states_->value(q(id)).toMap().value(QStringLiteral("active")).toBool() != now) {
+                shown_wrong = true;
+            }
         }
-        if (moving != moving_) {
+        if (moving != moving_ || shown_wrong) {
             moving_ = std::move(moving);
             changed();
         }
