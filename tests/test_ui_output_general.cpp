@@ -9,8 +9,11 @@
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
+#include <QKeySequence>
 #include <QList>
 #include <QQuickItem>
+#include <QQuickWindow>
+#include <QSignalSpy>
 #include <QString>
 #include <QTest>
 #include <QVariant>
@@ -385,6 +388,65 @@ TEST_CASE("The output editor's Save waits for a General change", "[ui][output-ed
     tab.type_size(0, width);
     CHECK_FALSE(can_save());
 
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// Ctrl+S (Command+S on macOS) is General's Save: with a change, typed in a
+// field or not, it saves as Save does, or shows why not; with none, or on a
+// page that keeps each change as it is made, it does nothing.
+TEST_CASE("Ctrl+S in the output editor is General's Save", "[ui][output-edit][general]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    QQuickWindow* window = ui.window();
+    REQUIRE(QTest::qWaitForWindowExposed(window));
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window));
+    GeneralTab tab(ui);
+    QObject* shell = qml_object(tab.dialog, "WindowShell");
+    REQUIRE(shell != nullptr);
+    QSignalSpy saves(shell, SIGNAL(accepted()));
+    const auto is_open = [&tab] { return tab.state->property("open").toBool(); };
+    const auto save_key = [window] { QTest::keySequence(window, QKeySequence(QKeySequence::Save)); };
+
+    SECTION("nothing to save")
+    {
+        REQUIRE_FALSE(shell->property("acceptEnabled").toBool());
+        save_key();
+        CHECK(saves.isEmpty());
+        CHECK(is_open());
+    }
+    SECTION("a size being typed")
+    {
+        tab.type_size(0, "1280");
+        save_key();
+        CHECK(saves.size() == 1);
+        CHECK_FALSE(is_open());
+        CHECK(facade.library_show().session().outputs().front().canvas_width == 1280);
+    }
+    SECTION("a size refused")
+    {
+        tab.type_size(0, "9000");
+        save_key();
+        const QString too_large = QStringLiteral("The canvas can be up to 7680 × 4320");
+        CHECK(saves.size() == 1);
+        CHECK(is_open());
+        CHECK(tab.state->property("errorText").toString() == too_large);
+        CHECK(shell->property("errorText").toString() == too_large);
+    }
+    SECTION("a page that keeps each change")
+    {
+        tab.type_size(0, "1280");
+        REQUIRE(QMetaObject::invokeMethod(tab.state, "switchTab",
+                                          Q_ARG(QVariant, QStringLiteral("song"))));
+        save_key();
+        CHECK(saves.isEmpty());
+        CHECK(is_open());
+    }
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

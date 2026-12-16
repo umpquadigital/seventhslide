@@ -134,12 +134,18 @@ RULES = [
          # An error written or declared by hand, or cleared by a timer.
          re.compile(r"\berrorText\s*=(?!=)|\bproperty\s+string\s+errorText\b"
                     r"|\bonTriggered:[^\n]*[eE]rror")),
+    Rule("the key that saves an editor",
+         "FooterButtons.saveKeyScope (WindowShell's, for a window)",
+         ("src/ui",),
+         # Ctrl+S read from a key event (its S, with Ctrl or not), or a shortcut's.
+         re.compile(r"\bQt\.Key_S\b|\bStandardKey\.Save\b|[\"']ctrl\+s[\"']", re.I)),
 ]
 
 # (rule name, file): why it may write the pattern.
 ALLOWED: dict[tuple[str, str], str] = {
     ("a QR code's size", "src/ui/controls/QrImage.qml"): "the control that sizes them",
     ("the keys that style typed words", "src/ui/js/TextKeys.js"): "the one test of those keys",
+    ("the key that saves an editor", "src/ui/controls/FooterButtons.qml"): "the one Save key",
 }
 
 

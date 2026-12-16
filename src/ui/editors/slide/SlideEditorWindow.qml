@@ -76,6 +76,8 @@ Item {
             root.cancelEditor()
     }
     function saveEditor() {
+        // A drag still in hand lands first, as typing does.
+        stage.finishGesture()
         if (dialog.save())
             fieldsWindow.hide()
     }
@@ -534,6 +536,7 @@ Item {
                         cancelName: "slideEditorCancel"
                         acceptName: "slideEditorSave"
                         acceptEnabled: dialog.editorDirty
+                        saveKeyScope: root
                         onAccepted: root.saveEditor()
                         onCanceled: root.requestCancel()
                     }

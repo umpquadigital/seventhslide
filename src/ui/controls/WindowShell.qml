@@ -43,6 +43,9 @@ Rectangle {
     /// A lone Close (a page whose changes apply as they are made); it emits
     /// ``canceled``.
     property bool closeOnly: false
+    /// An editor's window: Ctrl+S is its Save while the keys are in this
+    /// item (FooterButtons.saveKeyScope); null, no key.
+    property Item saveKeyScope: null
     signal accepted()
     signal canceled()
 
@@ -313,6 +316,7 @@ Rectangle {
                     cancelLabel: shell.cancelLabel
                     acceptEnabled: shell.acceptEnabled
                     closeOnly: shell.closeOnly
+                    saveKeyScope: shell.saveKeyScope
                     onAccepted: shell.accept()
                     onCanceled: shell.canceled()
                 }

@@ -1193,6 +1193,13 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
   that destroys something (delete, remove, discard, turn off) sets
   `danger: true`, and none sets `danger: false`, the default
   (`tools/footer_buttons.py`, which CI runs).
+- An editor's Save answers Ctrl+S (Command+S on macOS) wherever the keys are
+  in the editor, a field being typed in included, and does nothing while
+  Save is off or the keys are in a card or window over it. The editor gives
+  its footer a `saveKeyScope`, itself (`WindowShell`'s for a window), and
+  `FooterButtons` presses the accept; the button's tip names the key. An
+  editor's footer with a Save has one (`tools/footer_buttons.py`), and no
+  other shortcut or key handler reads Ctrl+S (`tools/qml_rules.py`).
 - A window's size and a card's width are Style's: a window's own pair
   (`settingsWindowW`, `pickerWindowW`, …) and a card's `modalWidth`,
   `modalWideW` or `modalWidestW` (`tools/modal_windows.py`). A list's rows

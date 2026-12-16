@@ -8,7 +8,10 @@ one width, the accept primary or, when it destroys something, red
 - an ``AppButton`` labelled ``qsTr("Cancel")`` outside FooterButtons, which
   is a footer made by hand, unless ALLOWED names its file with a reason;
 - ``danger: false``, which is the default: a card says only that it
-  destroys.
+  destroys;
+- an editor's footer (a ``FooterButtons`` or ``WindowShell`` in
+  src/ui/editors) with a Save and no ``saveKeyScope``, so Ctrl+S would not
+  save it.
 
 ALLOWED entries that match nothing fail too. Comments are not read.
 
@@ -27,6 +30,12 @@ ALLOWED = {
 BUTTON = re.compile(r"(?<![\w.])AppButton\s*\{")
 CANCEL = re.compile(r'(?<![\w.])label\s*:\s*qsTr\("Cancel"\)')
 DANGER_OFF = re.compile(r"^\s*danger\s*:\s*false\b", re.M)
+EDITORS = "src/ui/editors/"
+EDITOR_FOOTER = re.compile(r"(?<![\w.])(?:FooterButtons|WindowShell)\s*\{")
+CLOSE_ONLY = re.compile(r"(?<![\w.])closeOnly\s*:\s*true\b")
+SAVE_KEY = re.compile(r"(?<![\w.])saveKeyScope\s*:")
+# An accept other than the default Save.
+NOT_SAVE = re.compile(r'(?<![\w.])acceptLabel\s*:(?!\s*qsTr\("Save"\)\s*(?:$|;|\}))', re.M)
 
 
 def own_text(code: str, kept: str, brace: int) -> str:
@@ -62,6 +71,13 @@ def main() -> int:
         for m in DANGER_OFF.finditer(kept):
             n = line_of(text, m.start())
             problems.append(f"{rel}:{n}: {lines[n - 1].strip()} (the default: leave it out)")
+        if rel.startswith(EDITORS):
+            for m in EDITOR_FOOTER.finditer(code):
+                own = own_text(code, kept, m.end() - 1)
+                if not (CLOSE_ONLY.search(own) or NOT_SAVE.search(own) or SAVE_KEY.search(own)):
+                    n = line_of(text, m.start())
+                    problems.append(f"{rel}:{n}: {lines[n - 1].strip()} "
+                                    "(an editor's Save: give it a saveKeyScope for Ctrl+S)")
     problems += unused("footer_buttons.py", sorted(set(ALLOWED) - used))
     return report("footer buttons", problems)
 

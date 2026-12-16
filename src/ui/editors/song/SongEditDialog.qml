@@ -110,6 +110,7 @@ ModalWindow {
         note: songEditState.libraryMode ? "" : qsTr("Changes are saved to this service only")
         errorText: songEditState.errorText
         acceptEnabled: songEditState.dirty || detailsPanel.typing || topicsPanel.typing
+        saveKeyScope: root
         onCanceled: root.cancel()
         onAccepted: root.save()
 

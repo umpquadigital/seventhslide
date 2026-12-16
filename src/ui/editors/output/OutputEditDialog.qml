@@ -106,6 +106,7 @@ ModalWindow {
         }
         closeOnly: outputEditState.tab !== "general"
         acceptEnabled: outputEditState.dirty
+        saveKeyScope: root
         errorText: outputEditState.errorText
         onCanceled: root.cancel()
         onAccepted: outputEditState.saveGeneral()
