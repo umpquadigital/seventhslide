@@ -28,6 +28,7 @@
 #include <QCursor>
 #include <QElapsedTimer>
 #include <QImage>
+#include <QKeySequence>
 #include <QMetaMethod>
 #include <QMetaProperty>
 #include <QQuickItem>
@@ -1760,6 +1761,96 @@ TEST_CASE("Cancel asks before throwing away unsaved work", "[ui][slide-editor]")
     QTest::qWait(0);
     CHECK_FALSE(confirm->property("open").toBool());
     CHECK_FALSE(w.edit()->property("active").toBool());
+}
+
+// Ctrl+S (Command+S on macOS) is the slide editor's Save: with something to
+// save, words being typed included, it saves as Save does; with nothing, or
+// with the keys in a card over the editor, it does nothing.
+TEST_CASE("Ctrl+S in the slide editor is its Save", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    auto* quick = qobject_cast<QQuickWindow*>(w.window);
+    REQUIRE(quick != nullptr);
+    REQUIRE(QTest::qWaitForWindowExposed(quick));
+    quick->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(quick));
+    const auto id = w.facade.freeformLibrary()->createFreeform(QStringLiteral("Keys"));
+    REQUIRE(id > 0);
+    REQUIRE(w.edit()->openFreeform(id));
+    REQUIRE(w.dialog->property("visible").toBool());
+    const auto active = [&w] { return w.edit()->property("active").toBool(); };
+    const auto save_key = [quick] { QTest::keySequence(quick, QKeySequence(QKeySequence::Save)); };
+    // What was saved, opened again.
+    const auto saved_objects = [&w, id] {
+        REQUIRE(w.edit()->openFreeform(id));
+        return w.objects()->canvasObjects();
+    };
+
+    SECTION("nothing to save")
+    {
+        REQUIRE_FALSE(w.state->property("editorDirty").toBool());
+        save_key();
+        CHECK(active());
+    }
+    SECTION("an edit")
+    {
+        REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+        save_key();
+        CHECK_FALSE(active());
+        CHECK(saved_objects().size() == 1);
+    }
+    SECTION("words being typed")
+    {
+        REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(w.state, "beginTextEdit",
+                                          Q_ARG(QVariant, QVariant(w.selection()))));
+        auto* text_edit = qobject_cast<QQuickItem*>(w.control("stageTextEdit"));
+        REQUIRE(text_edit != nullptr);
+        REQUIRE(QTest::qWaitFor([&] { return text_edit->hasActiveFocus(); }, 5000));
+        QTest::keyClick(quick, Qt::Key_H);
+        QTest::keyClick(quick, Qt::Key_I);
+        save_key();
+        CHECK_FALSE(active());
+        const auto objects = saved_objects();
+        REQUIRE(objects.size() == 1);
+        CHECK(objects.front().toMap().value(QStringLiteral("text")).toString() == QStringLiteral("hi"));
+    }
+    SECTION("the keys in the Fields card")
+    {
+        REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(w.state, "fieldsAsked"));
+        auto* editor = qobject_cast<QQuickItem*>(w.dialog);
+        REQUIRE(editor != nullptr);
+        // The card takes the keys once it shows.
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                const QQuickItem* item = quick->activeFocusItem();
+                while (item != nullptr && item != editor) {
+                    item = item->parentItem();
+                }
+                return quick->activeFocusItem() != nullptr && item == nullptr;
+            },
+            5000));
+        save_key();
+        CHECK(active());
+        CHECK(w.state->property("editorDirty").toBool());
+    }
+    SECTION("the keys in the theme picker over it")
+    {
+        REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+        REQUIRE(QMetaObject::invokeMethod(w.state, "slideThemeAsked"));
+        QObject* picker = nullptr;
+        for (QObject* o : w.dialog->findChildren<QObject*>()) {
+            if (QByteArray(o->metaObject()->className()).startsWith("ThemePickerDialog_QMLTYPE_")) {
+                picker = o;
+            }
+        }
+        REQUIRE(picker != nullptr);
+        REQUIRE(picker->property("open").toBool());
+        save_key();
+        CHECK(active());
+        CHECK(picker->property("open").toBool());
+    }
 }
 
 // A colour picked for the words being typed gives the keys back to them.

@@ -21,6 +21,7 @@
 #include <seventhslide/music/key.hpp>
 
 #include <QCoreApplication>
+#include <QKeySequence>
 #include <QSignalSpy>
 #include <QVariant>
 #include <QPoint>
@@ -30,6 +31,7 @@
 #include <QStringList>
 #include <QTest>
 #include <QTextDocument>
+#include <QWindow>
 
 #include <filesystem>
 #include <string>
@@ -1823,6 +1825,103 @@ TEST_CASE("The song editor's Save waits for something to save", "[ui][song-edit]
     QTest::keyClick(ui.window(), Qt::Key_Backspace);
     CHECK_FALSE(can_save());
 
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+// Ctrl+S (Command+S on macOS) is the song editor's Save: with something to
+// save, typing included, it saves as Save does; with nothing, or with the keys
+// in another window, it does nothing.
+TEST_CASE("Ctrl+S in the song editor is its Save", "[ui][song-edit]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    seventhslide::model::Song song;
+    song.title = "Keys";
+    song.lyrics = "---[Verse:1]---\nOne";
+    const auto id = facade.song_repo()->insert(song);
+
+    OperatorUi ui(facade);
+    QQuickWindow* window = ui.window();
+    REQUIRE(QTest::qWaitForWindowExposed(window));
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window));
+    QObject* dialog = ui.find_component("SongEditDialog");
+    REQUIRE(QMetaObject::invokeMethod(dialog, "openLibrary",
+                                      Q_ARG(QVariant, QVariant::fromValue<qint64>(id))));
+    QObject* state = qml_object(dialog, "SongEditState");
+    REQUIRE(state != nullptr);
+    QObject* shell = qml_object(dialog, "WindowShell");
+    REQUIRE(shell != nullptr);
+    QTest::qWait(20);
+    QSignalSpy saves(shell, SIGNAL(accepted()));
+    const auto is_open = [state] { return state->property("open").toBool(); };
+    const auto save_key = [window] { QTest::keySequence(window, QKeySequence(QKeySequence::Save)); };
+
+    SECTION("nothing to save")
+    {
+        REQUIRE_FALSE(shell->property("acceptEnabled").toBool());
+        save_key();
+        CHECK(saves.isEmpty());
+        CHECK(is_open());
+    }
+    SECTION("an edit")
+    {
+        REQUIRE(state->setProperty("titleText", QStringLiteral("Saved by key")));
+        save_key();
+        CHECK(saves.size() == 1);
+        CHECK_FALSE(is_open());
+        const auto saved = facade.song_repo()->get(id);
+        REQUIRE(saved);
+        CHECK(saved->title == "Saved by key");
+    }
+    SECTION("a topic still being typed")
+    {
+        REQUIRE(state->setProperty("tab", QStringLiteral("topics")));
+        QTest::qWait(20);
+        QObject* field = qml_object(dialog, "TagField");
+        REQUIRE(field != nullptr);
+        REQUIRE(QMetaObject::invokeMethod(field, "focusInput"));
+        for (const char c : std::string("Hope")) {
+            QTest::keyClick(window, c);
+        }
+        save_key();
+        INFO("error: " << state->property("errorText").toString().toStdString());
+        CHECK(saves.size() == 1);
+        CHECK_FALSE(is_open());
+        const auto saved = facade.song_repo()->get(id);
+        REQUIRE(saved);
+        CHECK(saved->topics == std::vector<std::string>{"Hope"});
+    }
+    SECTION("the keys in the theme picker over it")
+    {
+        REQUIRE(state->setProperty("titleText", QStringLiteral("Not saved")));
+        QObject* picker = qml_object(dialog, "ThemePickerDialog");
+        REQUIRE(picker != nullptr);
+        REQUIRE(QMetaObject::invokeMethod(picker, "openFor", Q_ARG(QVariant, QStringLiteral("Main")),
+                                          Q_ARG(QVariant, QStringLiteral("song")),
+                                          Q_ARG(QVariant, QString())));
+        REQUIRE(picker->property("open").toBool());
+        save_key();
+        CHECK(saves.isEmpty());
+        CHECK(is_open());
+        CHECK(picker->property("open").toBool());
+    }
+    SECTION("the keys in another window")
+    {
+        REQUIRE(state->setProperty("titleText", QStringLiteral("Not saved")));
+        QWindow other;
+        other.resize(200, 100);
+        other.show();
+        other.requestActivate();
+        REQUIRE(QTest::qWaitForWindowActive(&other));
+        save_key();
+        CHECK(saves.isEmpty());
+        CHECK(is_open());
+        other.hide();
+    }
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }
