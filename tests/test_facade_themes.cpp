@@ -2,6 +2,9 @@
 
 #include "canvas_test_helpers.hpp"
 #include "font_controller.hpp"
+#include "font_fixtures.hpp"
+#include "font_store.hpp"
+#include "preview_job.hpp"
 #include "session_facade_fixture.hpp"
 
 #include <seventhslide/db/freeform_repository.hpp>
@@ -15,8 +18,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -1672,4 +1677,77 @@ TEST_CASE("A drag on a theme's stage shows the draft as it goes and edits nothin
     REQUIRE(objects->setGeometries(at(-50)).isEmpty());
     edit->theme()->liftDraft({id});
     CHECK_FALSE(themes->draftLifted());
+}
+
+TEST_CASE("A theme thumb kept on disk is drawn again once a font it names comes, and not for "
+          "another font",
+          "[app][themes][thumbs][fonts]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    REQUIRE_FALSE(facade.media_root().empty());
+    facade.fonts()->set_may_reload([] { return true; });
+    const std::string wide(seventhslide::test::k_fixture_wide);
+    const auto stand_in = facade.previews().fonts().find(wide, false, false);
+    REQUIRE(stand_in.has_value());
+    REQUIRE(stand_in->source == seventhslide::fonts::FontSource::StandIn);
+
+    auto* themes = facade.library_show().themes();
+    // A box of words in a font the library has not got.
+    const nlohmann::json style = {
+        {"elements",
+         {{"canvas", {{"width", 1920}, {"height", 1080}}},
+          {"song", nlohmann::json::array({{{"id", "te1"},
+                                           {"type", "text"},
+                                           {"text", "WIDE"},
+                                           {"font_family", wide},
+                                           {"font_size", 300},
+                                           {"x", 60},
+                                           {"y", 90},
+                                           {"w", 1800},
+                                           {"h", 900}}})}}}};
+    const auto created = themes->create(QStringLiteral("Main"), QStringLiteral("song"),
+                                        QStringLiteral("Wide"),
+                                        seventhslide::app::to_qvariant(style).toMap());
+    const QString id = created.value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    const QString url = QStringLiteral("theme/Main/song/") + id + QStringLiteral("?c=song");
+    const auto thumb = [&] {
+        QImage drawn = seventhslide::app::finish_preview(themes->prepare_preview(url, QSize(320, 180)));
+        REQUIRE_FALSE(drawn.isNull());
+        return drawn;
+    };
+    const auto kept = [&] {
+        std::size_t count = 0;
+        std::error_code ec;
+        for (std::filesystem::recursive_directory_iterator it(facade.media_root() / "thumbs" / "themes",
+                                                              ec),
+             end;
+             !ec && it != end; it.increment(ec)) {
+            count += it->path().extension() == ".jpg" ? 1 : 0;
+        }
+        return count;
+    };
+    seventhslide::app::FontStore store(*facade.open_library().database(), facade.media_root());
+    const auto add = [&](const char* file) {
+        REQUIRE(store.import_file(seventhslide::test::fixture_font(file)).error.empty());
+        facade.fonts()->library_fonts_changed();
+    };
+
+    // Drawn in the stand-in, and kept.
+    const QImage without = thumb();
+    const auto first = kept();
+    REQUIRE(first > 0);
+
+    // Another font: read back as it was.
+    add("SSFixturePlain-Regular.ttf");
+    CHECK(thumb() == without);
+    CHECK(kept() == first);
+
+    // Its own: drawn again, in it, and kept beside the other.
+    add("SSFixtureWide-Regular.ttf");
+    CHECK(thumb() != without);
+    CHECK(kept() == first + 1);
 }

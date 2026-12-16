@@ -2,8 +2,13 @@
 
 #include "video_frame.hpp"
 
+#include <seventhslide/canvas/box.hpp>
+#include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/util/atomic_file.hpp>
+#include <seventhslide/util/strings.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include <QBuffer>
 #include <QByteArray>
@@ -363,6 +368,17 @@ void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
     } else if (kind == db::MediaKind::Video) {
         remove_video_thumbs(media_dir, filename);
     }
+}
+
+std::set<std::string> thumb_font_families(std::initializer_list<const nlohmann::json*> documents)
+{
+    std::set<std::string> out{util::to_lower(canvas::k_default_font_family)};
+    for (const auto* document : documents) {
+        for (const auto& family : db::font_families_named_in(*document)) {
+            out.insert(util::to_lower(family));
+        }
+    }
+    return out;
 }
 
 } // namespace seventhslide::app

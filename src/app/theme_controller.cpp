@@ -1154,14 +1154,20 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
             return img;
         },
     };
-    if (stored_size) {
+    // What its fonts are drawn with, here, before anything is laid out, and
+    // again once it is painted: one drawn while a face's file is not here, or
+    // as a font came, went or would not load, is neither read back nor stored.
+    auto families = thumb_font_families({draft_shared.get()});
+    const auto fonts = previews_.fonts().drawn_with(families);
+    if (stored_size && fonts.files_here) {
         // On the finishing thread, since it reads files. A clear means another
         // library or a changed theme: what was painted is not stored. A thumb is
         // shown as read back from the disk whenever it is there, so it looks
         // the same painted now as read back later, or by another view asking
         // at the same moment; painted, only when it could not be kept.
         job.store = [draft = draft_shared, context, width = cw, height = ch, name = oc->name, root,
-                     want, paint_size, checkerboard, cache = preview_cache_,
+                     want, paint_size, checkerboard, families = std::move(families),
+                     fonts_key = fonts.key, previews = &previews_, cache = preview_cache_,
                      generation](const std::function<QImage()>& paint) {
             const auto thumb_path = theme_thumb_path(
                 root,
@@ -1171,7 +1177,8 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
                                                     .canvas_height = height,
                                                     .output_name = name,
                                                     .size = paint_size,
-                                                    .checkerboard = checkerboard},
+                                                    .checkerboard = checkerboard,
+                                                    .fonts = fonts_key},
                                      root),
                 paint_size);
             if (QImage kept = load_theme_thumb(thumb_path, want); !kept.isNull()) {
@@ -1181,7 +1188,8 @@ PreviewJob ThemeController::prepare_preview(const QString& id, const QSize& size
             if (painted.isNull()) {
                 return painted;
             }
-            if (cache->generation() == generation) {
+            if (cache->generation() == generation
+                && previews->fonts().drawn_with(families).key == fonts_key) {
                 (void)write_thumb_jpeg(painted, std::max(painted.width(), painted.height()), thumb_path);
             }
             // The name is the design's, so a file there, this one's or another

@@ -2,8 +2,8 @@
 
 // Scaled Freeform library thumbs for ``image://freeformthumb/<freeformId>?k=&t=``
 // (the item's stamp key and the theme identity, see
-// FreeformLibraryController). Disk JPEGs under ``media/thumbs/freeform/`` keep
-// cold browse cheap.
+// FreeformLibraryController; what else the URL carries only makes it asked for
+// again). Disk JPEGs under ``media/thumbs/freeform/`` keep cold browse cheap.
 
 #include "function_image_provider.hpp"
 #include "image_lru_cache.hpp"

@@ -8,12 +8,16 @@
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/library/library.hpp>
 
+#include <nlohmann/json_fwd.hpp>
+
 #include <QImage>
 #include <QSize>
 #include <QString>
 
 #include <array>
 #include <filesystem>
+#include <initializer_list>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -94,5 +98,14 @@ void remove_video_thumbs(const std::filesystem::path& media_dir,
 /// Delete the thumbs of library file ``filename`` of ``kind`` (audio has none).
 void remove_thumbs(const std::filesystem::path& media_dir, db::MediaKind kind,
                    std::string_view filename);
+
+/// The families a picture drawn from ``documents`` (a Freeform's, the output
+/// it is drawn for, a theme's style) may draw text in: those they name, as
+/// ``db::font_families_named_in`` reads them, and the default family, which
+/// text naming none is drawn in. Lower-cased, as the fonts know them. A
+/// thumbnail kept across runs is named by what they are drawn with
+/// (``fonts::FontRegistry::drawn_with``).
+[[nodiscard]] std::set<std::string> thumb_font_families(
+    std::initializer_list<const nlohmann::json*> documents);
 
 } // namespace seventhslide::app

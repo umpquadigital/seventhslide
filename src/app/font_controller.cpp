@@ -170,6 +170,9 @@ void FontController::retry_waiting()
 
 void FontController::files_may_have_arrived()
 {
+    // A face nothing was drawn in the stand-in for is used as soon as it is
+    // here: no text has to be laid out again, but pictures kept are named by it.
+    previews_.fonts().files_arrived();
     if (missing_file_arrived()) {
         files_changed_ = true;
         library_fonts_changed();

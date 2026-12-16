@@ -353,6 +353,17 @@ the same font added on two computers becomes a single record.
   Otherwise Qt would find the system's font of that name.
 - A change of font changes how text wraps, so nothing that lays text out
   again happens while something is live.
+- A picture kept across runs (a Freeform library tile, a theme thumb) is named
+  by what the families it may draw in are drawn with:
+  `FontRegistry::drawn_with` of `thumb_font_families`
+  (`media_thumb_cache.hpp`). That covers each family's faces, by file name,
+  and whether each file is here and loads, so a font that comes or goes
+  redraws only the pictures that name it. It is worked out on the GUI thread
+  before the picture is laid out, and again once it is painted; a picture
+  whose fonts changed meanwhile, or drawn while a face's file was not here,
+  is not kept. The URL that serves one changes when the fonts reload: a
+  Freeform tile's carries `FontRegistry::library_revision`, and a theme
+  thumb's `ThemeController::libraryRevision`, which a font reload moves.
 
 ### Shipped Bibles
 
