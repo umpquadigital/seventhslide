@@ -170,10 +170,12 @@ void add_image_providers(QQmlEngine& engine, SessionFacade& session)
         QStringLiteral("freeformthumb"),
         new FreeformThumbProvider([&session](qint64 freeform_id, const QSize& size,
                                              const QString& key, const QString& themes) {
-            // A disk thumb whose stamp matches the URL is current; anything
-            // else is prepared on the GUI thread, then painted and stored here.
+            // A disk thumb whose stamp matches the URL and the fonts now is
+            // current; anything else is prepared on the GUI thread, then
+            // painted and stored here.
             const auto root = session.open_library().media_root_any_thread();
-            if (freeform_thumb_fresh(root, freeform_id, key.toStdString(), themes.toStdString())) {
+            if (freeform_thumb_fresh(root, freeform_id, key.toStdString(), themes.toStdString(),
+                                     session.previews().fonts())) {
                 if (QImage disk = load_freeform_thumb_fitted(root, freeform_id, size);
                     !disk.isNull()) {
                     return disk;

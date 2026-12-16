@@ -4,10 +4,10 @@
 // paint every theme again.
 // Path: ``<media_dir>/thumbs/themes/<tier>/<identity>.jpg``
 //
-// The name is a hash of the theme and the pictures it names
-// (theme_thumb_identity): an edited theme simply looks for another file. Fonts
-// are left out on purpose: a font that changes shows in a thumb when the theme
-// is next edited or the app updated. Old files are pruned as the library opens.
+// The name is a hash of the theme, the pictures it names and what its fonts are
+// drawn with (theme_thumb_identity): an edited theme, or a font of it come or
+// gone, simply looks for another file. Old files are pruned as the library
+// opens.
 
 #include <nlohmann/json.hpp>
 
@@ -40,12 +40,15 @@ struct ThemeThumbView {
     /// Painted over the transparency checkerboard (a gallery thumb), or on
     /// nothing (a look: a text theme on its background).
     bool checkerboard = true;
+    /// What the families the style names are drawn with
+    /// (``fonts::FontRegistry::drawn_with`` of ``thumb_font_families``).
+    std::string_view fonts;
 };
 
 /// The hash naming a thumb of ``style`` (as painted, after any isolation) in
 /// ``view``. Covers the app version and the pictures the style names under
-/// ``media_dir`` (their size and time), so a replaced picture or a new painter
-/// makes a new thumb.
+/// ``media_dir`` (their size and time), so a replaced picture, a font come or
+/// gone, or a new painter makes a new thumb.
 [[nodiscard]] std::string theme_thumb_identity(const nlohmann::json& style,
                                                const ThemeThumbView& view,
                                                const std::filesystem::path& media_dir);

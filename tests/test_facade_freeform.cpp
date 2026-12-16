@@ -829,7 +829,8 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
     CHECK(seventhslide::app::freeform_thumb_fresh(
         again.media_root(), id,
         query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
-        query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString()));
+        query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
+        again.previews().fonts()));
 }
 
 TEST_CASE("SessionFacade freeform library thumbs match output canvas aspect", "[app][freeform]")
@@ -886,7 +887,8 @@ TEST_CASE("A Freeform tile is painted when it is first asked for, not on save",
         return seventhslide::app::freeform_thumb_fresh(
             facade.media_root(), id,
             query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
-            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString());
+            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
+            facade.previews().fonts());
     };
     // Creating it stored nothing: the GUI thread painted nothing.
     CHECK_FALSE(fresh());
@@ -925,7 +927,8 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
         return seventhslide::app::freeform_thumb_fresh(
             facade.media_root(), id,
             query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
-            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString());
+            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
+            facade.previews().fonts());
     };
     const auto centre = [&] {
         const QImage tile = facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(160, 90));
@@ -965,6 +968,76 @@ TEST_CASE("A Freeform tile drawn before its picture came is drawn again once it 
     CHECK(with != without);
     CHECK(with.red() > 200);
     CHECK(with.green() < 60);
+    CHECK(fresh(after));
+}
+
+TEST_CASE("A Freeform tile drawn before its font came is drawn again once it has, and not for "
+          "another font",
+          "[app][freeform][thumbs][fonts]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    facade.fonts()->set_may_reload([] { return true; });
+    const std::string wide(seventhslide::test::k_fixture_wide);
+    // The library has no font of it: its text shows the stand-in.
+    const auto stand_in = facade.previews().fonts().find(wide, false, false);
+    REQUIRE(stand_in.has_value());
+    REQUIRE(stand_in->source == seventhslide::fonts::FontSource::StandIn);
+
+    auto doc = seventhslide::freeform::make_document(
+        "Card", {facade.library_show().session().primary_output()->id});
+    seventhslide::freeform::Object box;
+    box.type = seventhslide::freeform::ObjectType::Text;
+    box.w = 1800;
+    box.h = 900;
+    box.text = "WIDE";
+    box.font_family = wide;
+    box.font_size = 300;
+    doc.decks[0].slides[0].objects.push_back(box);
+    seventhslide::model::FreeformItem item;
+    item.name = "Card";
+    item.document = doc.to_json();
+    const auto id = facade.freeform_repo()->create_item(item);
+    facade.freeformLibrary()->rebuild_freeform_browser();
+
+    const auto fresh = [&](const QString& url) {
+        const QUrlQuery query(QUrl(url).query());
+        return seventhslide::app::freeform_thumb_fresh(
+            facade.media_root(), id,
+            query.queryItemValue(QStringLiteral("k"), QUrl::FullyDecoded).toStdString(),
+            query.queryItemValue(QStringLiteral("t"), QUrl::FullyDecoded).toStdString(),
+            facade.previews().fonts());
+    };
+    const auto tile = [&] {
+        QImage drawn = facade.freeformLibrary()->render_freeform_library_thumb(id, QSize(320, 180));
+        REQUIRE_FALSE(drawn.isNull());
+        return drawn;
+    };
+    seventhslide::app::FontStore store(*facade.open_library().database(), facade.media_root());
+    const auto add = [&](const char* file) {
+        REQUIRE(store.import_file(seventhslide::test::fixture_font(file)).error.empty());
+        facade.fonts()->library_fonts_changed();
+    };
+
+    const auto before = freeform_tile_url(facade, QStringLiteral("Card"));
+    REQUIRE_FALSE(before.isEmpty());
+    const QImage without = tile();
+    CHECK(fresh(before));
+
+    // Another font: asked for again, and served as it is.
+    add("SSFixturePlain-Regular.ttf");
+    const auto other = freeform_tile_url(facade, QStringLiteral("Card"));
+    CHECK(other != before);
+    CHECK(fresh(other));
+
+    // Its own: drawn again, in it.
+    add("SSFixtureWide-Regular.ttf");
+    const auto after = freeform_tile_url(facade, QStringLiteral("Card"));
+    CHECK(after != other);
+    CHECK_FALSE(fresh(after));
+    CHECK(tile() != without);
     CHECK(fresh(after));
 }
 

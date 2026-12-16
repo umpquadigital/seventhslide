@@ -187,7 +187,9 @@ TEST_CASE("A stale Freeform tile painted across a save does not replace the save
     // The save, while the worker has not laid it out or painted it yet.
     QImage saved(640, 360, QImage::Format_RGB32);
     saved.fill(QColor(40, 40, 200));
-    REQUIRE(seventhslide::app::write_freeform_thumbs(root, id, "saved", "themes", saved));
+    REQUIRE(seventhslide::app::write_freeform_thumbs(
+        root, id, "saved", "themes", seventhslide::app::freeform_thumb_fonts({}, facade.previews().fonts().drawn_with({}).key),
+        saved));
     const auto saved_stamp = seventhslide::app::freeform_thumb_stamp(root, id);
     REQUIRE(saved_stamp.has_value());
 

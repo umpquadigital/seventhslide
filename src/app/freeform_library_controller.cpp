@@ -74,17 +74,19 @@ namespace {
     return hash.result().toHex().left(16).toStdString();
 }
 
-/// What a tile drawn without one of its pictures is stamped with in place of
-/// the theme identity: a stamp no URL matches, so it is drawn again when next
-/// asked for, and is kept once nothing is missing.
+/// What a tile drawn without one of its pictures or fonts is stamped with in
+/// place of the theme identity: a stamp no URL matches, so it is drawn again
+/// when next asked for, and is kept once nothing is missing.
 constexpr std::string_view k_drawn_without = "+missing";
 
 /// ``k`` is the item's stamp key and ``t`` the theme identity: the provider
-/// checks the disk thumb's stamp against both before serving it. ``p`` asks
-/// again once a picture arrives (``PreviewResources::pictures_revision``).
+/// checks the disk thumb's stamp against both, and its fonts against how they
+/// are drawn now, before serving it. ``p`` asks again once a picture arrives
+/// (``PreviewResources::pictures_revision``), and ``f`` once the library's
+/// fonts change (``fonts::FontRegistry::library_revision``).
 [[nodiscard]] QString browser_thumb_url(const std::vector<model::OutputConfig>& outputs,
                                         std::string_view themes, int pictures,
-                                        std::int64_t freeform_id,
+                                        std::uint64_t fonts, std::int64_t freeform_id,
                                         std::string_view output_id, std::string_view preview_key)
 {
     if (preview_key.empty() || freeform_id < 0) {
@@ -97,8 +99,9 @@ constexpr std::string_view k_drawn_without = "+missing";
     };
     // In one pass: a second arg() would take the "%40" an encoded "@" leaves
     // for a place marker.
-    return QStringLiteral("image://freeformthumb/%1?k=%2&t=%3&p=%4")
-        .arg(QString::number(freeform_id), encode(key), encode(themes), QString::number(pictures));
+    return QStringLiteral("image://freeformthumb/%1?k=%2&t=%3&p=%4&f=%5")
+        .arg(QString::number(freeform_id), encode(key), encode(themes), QString::number(pictures),
+             QString::number(fonts));
 }
 
 /// ``box`` is a bounding box; the image size always matches the output canvas aspect.
@@ -421,6 +424,7 @@ FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQue
     };
     std::vector<MediaBrowserEntry> entries;
     const auto themes = theme_identity(show_);
+    const auto fonts = previews_.fonts().library_revision();
     for (const auto& item : repo_->list_browser_rows(folders_.folder())) {
         if (!name_matches(item.name)) {
             continue;
@@ -431,8 +435,8 @@ FolderLibrary::FileRows FreeformLibraryController::file_rows(const db::SearchQue
         e.name = item.name;
         // The URL only. The image provider renders the thumb when the browser
         // asks for it (see render_freeform_library_thumb).
-        e.thumb_url = browser_thumb_url(show_.outputs(), themes, previews_.pictures_revision(), item.id,
-                                        item.thumb_output_id, item.thumb_key)
+        e.thumb_url = browser_thumb_url(show_.outputs(), themes, previews_.pictures_revision(),
+                                        fonts, item.id, item.thumb_output_id, item.thumb_key)
                           .toStdString();
         entries.push_back(std::move(e));
     }
@@ -574,8 +578,8 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     const auto& doc = *loaded;
 
     // The stamp says whether the slide on disk still matches the document, the
-    // output canvas and the theme library; a stale one is made again (below)
-    // rather than on every library refresh.
+    // output canvas, the theme library and the fonts it names; a stale one is
+    // made again (below) rather than on every library refresh.
     const auto ref = freeform::library_thumb_ref(doc);
     if (!ref) {
         return {.then = from_disk};
@@ -583,7 +587,7 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     const auto [cw, ch] = model::output_canvas(show_.outputs(), ref->output_id);
     auto key = library_thumb_identity(ref->preview_key, cw, ch);
     auto themes = theme_identity(show_);
-    if (freeform_thumb_fresh(root, id, key, themes)) {
+    if (freeform_thumb_fresh(root, id, key, themes, previews_.fonts())) {
         return {.then = from_disk};
     }
     // A deck for an output that is gone draws on the first output instead.
@@ -595,6 +599,13 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
     if (oc == nullptr) {
         return {.then = from_disk};
     }
+    // What its fonts are drawn with before it is laid out, and again once it
+    // is painted: a font that came, went or would not load meanwhile, or a
+    // face whose file is not here, marks it to be drawn again, as a missing
+    // picture does.
+    const auto output = oc->to_persist_dict();
+    auto families = thumb_font_families({&item->document, &output});
+    auto drawn = previews_.fonts().drawn_with(families);
     // Laid out and painted by whoever finishes the job, from copies. Stored
     // only if nothing else has stored a tile since this document was read: a
     // save made while this one paints holds the newer picture. With no slide
@@ -614,13 +625,17 @@ PreviewJob FreeformLibraryController::prepare_library_thumb(qint64 freeform_id, 
                 *previews);
         },
         .then = [root, id, size, key = std::move(key), themes = std::move(themes),
+                 families = std::move(families), drawn = std::move(drawn),
                  seen = freeform_thumb_stamp(root, id), previews = &previews_,
                  misses_before](QImage img) {
             if (!img.isNull()) {
                 const auto* cache = previews->image_cache();
-                const bool whole = cache == nullptr || cache->misses() == *misses_before;
+                const bool whole = (cache == nullptr || cache->misses() == *misses_before)
+                                   && drawn.files_here
+                                   && previews->fonts().drawn_with(families).key == drawn.key;
                 write_freeform_thumbs_unless_changed(
-                    root, id, seen, key, whole ? themes : themes + std::string(k_drawn_without), img);
+                    root, id, seen, key, whole ? themes : themes + std::string(k_drawn_without),
+                    freeform_thumb_fonts(families, drawn.key), img);
             }
             return load_freeform_thumb_fitted(root, id, size);
         },

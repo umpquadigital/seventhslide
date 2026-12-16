@@ -88,6 +88,7 @@ std::string theme_thumb_identity(const nlohmann::json& style,
     if (!view.checkerboard) {
         add_text(hash, "plain");
     }
+    add_text(hash, view.fonts);
     // Replaced, not thrown: a style is only ever hashed here.
     add_text(hash, style.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     add_pictures(hash, style, media_dir);

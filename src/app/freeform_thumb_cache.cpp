@@ -2,7 +2,10 @@
 
 #include "media_thumb_cache.hpp"
 
+#include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/util/atomic_file.hpp>
+
+#include <nlohmann/json.hpp>
 
 #include <QFile>
 
@@ -27,13 +30,32 @@ namespace {
     return freeform_thumb_dir(media_dir) / (std::to_string(freeform_id) + ".stamp");
 }
 
-[[nodiscard]] std::string stamp_text(std::string_view preview_key,
-                                     std::string_view theme_identity)
+/// Every line of a stamp but its fonts.
+[[nodiscard]] std::string stamp_head(std::string_view preview_key, std::string_view theme_identity)
 {
     std::string text(preview_key);
     text += '\n';
     text += theme_identity;
+    text += '\n';
     return text;
+}
+
+/// ``tile_fonts``'s families, or nothing when it does not hold a list of them.
+[[nodiscard]] std::optional<std::set<std::string>> stamped_families(std::string_view tile_fonts)
+{
+    const auto parsed =
+        nlohmann::json::parse(tile_fonts.substr(0, tile_fonts.find('\n')), nullptr, false);
+    if (!parsed.is_array()) {
+        return std::nullopt;
+    }
+    std::set<std::string> families;
+    for (const auto& family : parsed) {
+        if (!family.is_string()) {
+            return std::nullopt;
+        }
+        families.insert(family.get<std::string>());
+    }
+    return families;
 }
 
 /// Held by every write and removal: the GUI thread stores a tile on save, the
@@ -59,6 +81,7 @@ bool write_locked(const std::filesystem::path& media_dir,
                   std::int64_t freeform_id,
                   std::string_view preview_key,
                   std::string_view theme_identity,
+                  std::string_view tile_fonts,
                   const QImage& image,
                   QString* error_out)
 {
@@ -90,7 +113,8 @@ bool write_locked(const std::filesystem::path& media_dir,
         std::error_code ec;
         if (!ok) {
             std::filesystem::remove(stamp, ec);
-        } else if (!util::write_cache_file(stamp, stamp_text(preview_key, theme_identity))) {
+        } else if (!util::write_cache_file(
+                       stamp, stamp_head(preview_key, theme_identity) + std::string(tile_fonts))) {
             ok = false;
             last_err = QStringLiteral("Stamp write failed");
         }
@@ -115,12 +139,34 @@ std::filesystem::path freeform_thumb_path(const std::filesystem::path& media_dir
          / (std::to_string(freeform_id) + ".jpg");
 }
 
+std::string freeform_thumb_fonts(const std::set<std::string>& families, std::string_view drawn_key)
+{
+    // Replaced, not thrown: a family's name came from a document.
+    return nlohmann::json(families).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)
+           + '\n' + std::string(drawn_key);
+}
+
 bool freeform_thumb_fresh(const std::filesystem::path& media_dir,
                           std::int64_t freeform_id,
                           std::string_view preview_key,
-                          std::string_view theme_identity)
+                          std::string_view theme_identity,
+                          const fonts::FontRegistry& fonts)
 {
-    if (read_stamp(media_dir, freeform_id) != stamp_text(preview_key, theme_identity)) {
+    const auto stamp = read_stamp(media_dir, freeform_id);
+    const auto head = stamp_head(preview_key, theme_identity);
+    if (!stamp || !stamp->starts_with(head)) {
+        return false;
+    }
+    // Its fonts as they are drawn now: a family it names may have come or
+    // gone since. One drawn while a face's file was not here was drawn in the
+    // stand-in, and is drawn again until the file is.
+    const std::string_view tile_fonts = std::string_view(*stamp).substr(head.size());
+    const auto families = stamped_families(tile_fonts);
+    if (!families) {
+        return false;
+    }
+    const auto drawn = fonts.drawn_with(*families);
+    if (!drawn.files_here || tile_fonts != freeform_thumb_fonts(*families, drawn.key)) {
         return false;
     }
     std::error_code ec;
@@ -137,11 +183,13 @@ bool write_freeform_thumbs(const std::filesystem::path& media_dir,
                            std::int64_t freeform_id,
                            std::string_view preview_key,
                            std::string_view theme_identity,
+                           std::string_view tile_fonts,
                            const QImage& image,
                            QString* error_out)
 {
     const std::lock_guard lock(g_write_mutex);
-    return write_locked(media_dir, freeform_id, preview_key, theme_identity, image, error_out);
+    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image,
+                        error_out);
 }
 
 std::optional<std::string> freeform_thumb_stamp(const std::filesystem::path& media_dir,
@@ -158,13 +206,15 @@ bool write_freeform_thumbs_unless_changed(const std::filesystem::path& media_dir
                                           const std::optional<std::string>& seen,
                                           std::string_view preview_key,
                                           std::string_view theme_identity,
+                                          std::string_view tile_fonts,
                                           const QImage& image)
 {
     const std::lock_guard lock(g_write_mutex);
     if (read_stamp(media_dir, freeform_id) != seen) {
         return false;
     }
-    return write_locked(media_dir, freeform_id, preview_key, theme_identity, image, nullptr);
+    return write_locked(media_dir, freeform_id, preview_key, theme_identity, tile_fonts, image,
+                        nullptr);
 }
 
 QImage load_freeform_thumb(const std::filesystem::path& media_dir,
