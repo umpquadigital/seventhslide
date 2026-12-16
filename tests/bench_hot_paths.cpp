@@ -2299,8 +2299,8 @@ TEST_CASE("bench: sink picture conversion", "[.bench]")
                        }
                    }));
             report(("BGRA, write_bgra, " + what).c_str(), ms_per_call(20, [&] {
-                       REQUIRE(render::write_bgra(*image, true, card.data(), bgra_stride,
-                                                  size.height()));
+                       REQUIRE(render::write_bgra(*image, render::BgraAlpha::Straight,
+                                                  card.data(), bgra_stride, size.height()));
                    }));
             report(("UYVY, convert then pack, " + what).c_str(), ms_per_call(20, [&] {
                        REQUIRE(render::pack_yuv422(image->convertToFormat(QImage::Format_RGB32),

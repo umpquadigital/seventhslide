@@ -71,6 +71,11 @@ public:
     Q_INVOKABLE virtual QString setNdiName(const QString& dest_id, const QString& source_name) = 0;
     /// NDI and Blackmagic: a transparent background, to key downstream.
     Q_INVOKABLE virtual QString setAlpha(const QString& dest_id, bool alpha) = 0;
+    /// Blackmagic: how its keyer keys: "off", "external" (fill and key on
+    /// two connectors) or "internal" (over the card's input).
+    Q_INVOKABLE virtual QString setBmdKeying(const QString& dest_id, const QString& keying) = 0;
+    /// Blackmagic fill and key: send the fill premultiplied ("shaped").
+    Q_INVOKABLE virtual QString setPremultiplied(const QString& dest_id, bool premultiplied) = 0;
     /// A row's ``audioCapable``: send the output's sound with its pictures.
     Q_INVOKABLE virtual QString setAudio(const QString& dest_id, bool audio) = 0;
     /// Drawn no taller than ``max_height`` (0: as its output is; a row's

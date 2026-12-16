@@ -72,13 +72,21 @@ public:
     /// even before ``start()``.
     [[nodiscard]] BmdDisplayModeInfo active_mode() const;
 
-    /// Key the picture over the card's own input with its keyer (internal
-    /// keying). Takes effect at once on a live sink, without opening the card
-    /// again: the writer turns the keyer on over a clear frame and keys only
-    /// pictures painted over a transparent letterbox, so the program never
-    /// shows an opaque frame keyed over it. Where the card or its mode cannot
-    /// key, the picture is sent over black and ``status`` says why.
+    /// Key the picture with the card's keyer: over its own input, or as
+    /// fill and key (``set_external_key``). Takes effect at once on a live
+    /// sink, without opening the card again: the writer turns the keyer on
+    /// over a clear frame and keys only pictures painted over a transparent
+    /// letterbox, so the program never shows an opaque frame keyed over it.
+    /// Where the card or its mode cannot key so, the picture is sent over
+    /// black and ``status`` says why.
     void set_alpha_enabled(bool on) override;
+    /// Key as fill and key on two connectors, for a switcher's keyer
+    /// (external keying), rather than over the card's input. Off at first.
+    /// Live: the keyer turns to the other kind over a clear frame.
+    void set_external_key(bool on);
+    /// Fill and key's fill is premultiplied ("shaped"), else straight. On at
+    /// first. Over the card's input the fill is always straight. Live.
+    void set_premultiplied_fill(bool on);
 
     [[nodiscard]] Status status() const override;
 

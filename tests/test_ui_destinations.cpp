@@ -332,6 +332,8 @@ TEST_CASE("Each destination setter reports a refusal and reloads or says it was 
         {"setDestinationEnabled", true, true, false},
         {"setDestinationNdiName", QStringLiteral("n"), true, false},
         {"setDestinationAlpha", true, true, false},
+        {"setDestinationBmdKeying", QStringLiteral("external"), true, false},
+        {"setDestinationPremultiplied", false, true, false},
         {"setDestinationMatchesOutput", false, true, false},
         // A pick from a menu says it was not taken, so the menu stays open to
         // pick another.

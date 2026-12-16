@@ -152,6 +152,13 @@ public:
     /// NDI and Blackmagic: send a transparent background so a switcher can key
     /// the output. On Blackmagic this also turns on the card's own keyer.
     bool set_destination_alpha(const QString& dest_id, bool alpha);
+    /// Blackmagic: key (``alpha``) as fill and key on two connectors
+    /// (``external``) or over the card's input. Both at once, live, as
+    /// ``set_destination_alpha``.
+    bool set_destination_keying(const QString& dest_id, bool alpha, bool external);
+    /// Blackmagic fill and key: send the fill premultiplied ("shaped"), else
+    /// straight. Live.
+    bool set_destination_premultiplied(const QString& dest_id, bool premultiplied);
     /// The kinds ``destination_kind_carries_audio`` names (NDI, Blackmagic,
     /// SRT, and a virtual camera where it can): send the output's sound from
     /// the Audio Mixer with its pictures. A live sink starts or stops its sound

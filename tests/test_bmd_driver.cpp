@@ -57,6 +57,8 @@ constexpr std::uint32_t k_1080p5994 = 0x48703539;  // 'Hp59'
 constexpr std::uint32_t k_1080i5994 = 0x48693539;  // 'Hi59'
 constexpr std::uint32_t k_bgra = 0x42475241;       // 'BGRA'
 constexpr std::uint32_t k_yuv = 0x32767579;        // '2vuy'
+/// bmdInternalKeyingUsesAncillaryDataFromInputSignal
+constexpr std::uint32_t k_ancillary_from_input = 0x696B6169;  // 'ikai'
 const QString k_device = QStringLiteral("fake:1");
 const QString k_name = QStringLiteral("Fake DeckLink (1)");
 
@@ -407,6 +409,106 @@ TEST_CASE("A Blackmagic output keys and stops keying while it runs, never openin
         CHECK(fake.log().opaque_black_keyed == 0);
         CHECK(fake.log().video_enables == 1);
         CHECK(fake.log().output_mode == k_1080p5994);
+        sink.stop();
+    }
+    CHECK(fake.log().access_faults == 0);
+    CHECK(fake.log().live_objects == 0);
+}
+
+TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to keying over its "
+          "input while it runs",
+          "[render][bmd]")
+{
+    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    // The first pixel shown is red ``r`` at alpha ``a``, within rounding.
+    const auto red = [&fake](int r, int a) {
+        const auto log = fake.log();
+        return log.first_bytes[0] == 0 && log.first_bytes[1] == 0
+               && near(log.first_bytes[2], r) && near(log.first_bytes[3], a);
+    };
+
+    fake.set_keyers(1, 1);
+    {
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        sink.set_alpha_enabled(true);
+        sink.set_external_key(true);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        // Keyed over its input, the card would pass the input's captions on.
+        CHECK(fake.log().ancillary_source == k_ancillary_from_input);
+        sink.present(empty());
+        REQUIRE(wait_until(
+            [&] {
+                return fake.log().keyer == 2 && sink.keying_active()
+                       && shows(fake.log(), 0, 0, 0, 0);
+            },
+            10000));
+
+        // Shaped: half see-through red is half red over black, at half key.
+        sink.present(solid("#80ff0000"));
+        REQUIRE(wait_until([&] { return red(128, 128); }, 10000));
+        // Unshaped, at once: full red at half key.
+        sink.set_premultiplied_fill(false);
+        REQUIRE(wait_until([&] { return red(255, 128); }, 10000));
+        sink.set_premultiplied_fill(true);
+        REQUIRE(wait_until([&] { return red(128, 128); }, 10000));
+
+        // Over the card's input instead, at once: straight alpha, whatever
+        // the fill's shape.
+        sink.set_external_key(false);
+        REQUIRE(wait_until(
+            [&] { return fake.log().keyer == 1 && sink.keying_active() && red(255, 128); },
+            10000));
+        CHECK(sink.status().error.isEmpty());
+
+        // Each way, a picture with nothing on it stays clear: nothing opaque
+        // is keyed over the program as the keyer changes kind.
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0); }, 10000));
+        sink.set_external_key(true);
+        REQUIRE(wait_until(
+            [&] { return fake.log().keyer == 2 && shows(fake.log(), 0, 0, 0, 0); }, 10000));
+        sink.set_external_key(false);
+        REQUIRE(wait_until(
+            [&] { return fake.log().keyer == 1 && shows(fake.log(), 0, 0, 0, 0); }, 10000));
+        CHECK(fake.log().opaque_black_keyed == 0);
+        CHECK(fake.log().video_enables == 1);
+        sink.stop();
+    }
+    {
+        // A keyer that will not send fill and key still keys over the input.
+        fake.refuse_keyer(2);
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        sink.set_alpha_enabled(true);
+        sink.set_external_key(true);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        CHECK_FALSE(sink.keying_active());
+        CHECK(sink.status().error
+              == QStringLiteral("The Blackmagic device's keyer would not turn on."));
+        sink.set_external_key(false);
+        REQUIRE(wait_until(
+            [&] { return fake.log().keyer == 1 && sink.keying_active(); }, 10000));
+        CHECK(sink.status().error.isEmpty());
+        sink.stop();
+        fake.refuse_keyer(0);
+    }
+    // Let go with the card: the driver's own setting again.
+    CHECK(fake.log().ancillary_source == 0);
+    {
+        // Fill and key from a card that keys over its input alone.
+        fake.set_keyers(1, 0);
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        sink.set_alpha_enabled(true);
+        sink.set_external_key(true);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        CHECK_FALSE(sink.keying_active());
+        CHECK(fake.log().keyer == 0);
+        CHECK(sink.status().error
+              == QStringLiteral("This Blackmagic device cannot send fill and key."));
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0xff); }, 10000));
         sink.stop();
     }
     CHECK(fake.log().access_faults == 0);

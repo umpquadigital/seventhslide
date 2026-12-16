@@ -106,6 +106,11 @@ struct Destination {
     /// the device alone does not say what to send.
     QString mode_key;
     bool alpha = false;  // ndi/bmd: send BGRA over a transparent background
+    /// bmd: ``alpha`` keys as fill and key on two connectors, for a
+    /// switcher's keyer, rather than over the card's own input.
+    bool external_key = false;
+    /// bmd fill and key: the fill is premultiplied ("shaped"), else straight.
+    bool premultiplied = true;
     /// The kinds ``destination_kind_carries_audio`` names (ndi / bmd / srt /
     /// vcam): send the output's sound from the Audio Mixer with its pictures
     /// (a virtual camera as a microphone beside it). On unless turned off.

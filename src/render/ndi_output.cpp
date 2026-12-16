@@ -191,7 +191,8 @@ struct NdiSink::VideoPath {
                 }
                 const bool written =
                     !buf.isNull()
-                    && write_bgra(next.image, keyed, buf.bits(), buf.bytesPerLine(), buf.height());
+                    && write_bgra(next.image, keyed ? BgraAlpha::Straight : BgraAlpha::Opaque,
+                                  buf.bits(), buf.bytesPerLine(), buf.height());
                 next.image = QImage();  // the presenter's buffer, given back at once
                 if (!written) {
                     // Nothing new to send; NDI keeps the buffer it holds.

@@ -381,6 +381,30 @@ QString MachineDestinations::setAlpha(const QString& dest_id, bool alpha)
     });
 }
 
+QString MachineDestinations::setBmdKeying(const QString& dest_id, const QString& keying)
+{
+    return change(dest_id, [&](render::Destination& d) {
+        const auto to = bmd_keying_from_name(keying, d);
+        if (d.kind != DestinationKind::Bmd || !to) {
+            return not_its_setting();
+        }
+        d.alpha = to->alpha;
+        d.external_key = to->external;
+        return QString();
+    });
+}
+
+QString MachineDestinations::setPremultiplied(const QString& dest_id, bool premultiplied)
+{
+    return change(dest_id, [&](render::Destination& d) {
+        if (d.kind != DestinationKind::Bmd) {
+            return not_its_setting();
+        }
+        d.premultiplied = premultiplied;
+        return QString();
+    });
+}
+
 QString MachineDestinations::setAudio(const QString& dest_id, bool audio)
 {
     return change(dest_id, [&](render::Destination& d) {

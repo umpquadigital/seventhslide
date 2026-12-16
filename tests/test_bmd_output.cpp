@@ -132,6 +132,12 @@ TEST_CASE("Blackmagic sink settings round-trip before start", "[render][bmd]")
     // once a card has actually been opened.
     REQUIRE_FALSE(sink.keying_active());
 
+    // How it keys is the card's to say once open, whatever is asked.
+    sink.set_external_key(true);
+    sink.set_premultiplied_fill(false);
+    REQUIRE_FALSE(sink.keying_active());
+    CHECK(sink.status().error.isEmpty());
+
     sink.set_mode_key(QString());
     REQUIRE(sink.mode_key().isEmpty());
 }

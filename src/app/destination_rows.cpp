@@ -226,6 +226,25 @@ QVariantList destination_type_rows()
     return out;
 }
 
+QString bmd_keying_name(const render::Destination& d)
+{
+    if (!d.alpha) {
+        return QStringLiteral("off");
+    }
+    return d.external_key ? QStringLiteral("external") : QStringLiteral("internal");
+}
+
+std::optional<BmdKeying> bmd_keying_from_name(const QString& name, const render::Destination& d)
+{
+    if (name == QLatin1String("off")) {
+        return BmdKeying{false, d.external_key};
+    }
+    if (name == QLatin1String("external") || name == QLatin1String("internal")) {
+        return BmdKeying{true, name == QLatin1String("external")};
+    }
+    return std::nullopt;
+}
+
 QVariantMap destination_setting_row(const render::DestinationRegistry& registry, const render::Destination& d,
                                     const QString& title)
 {
@@ -248,6 +267,8 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
     switch (d.kind) {
     case render::DestinationKind::Bmd:
         m.insert(QStringLiteral("modeKey"), d.mode_key);
+        m.insert(QStringLiteral("bmdKeying"), bmd_keying_name(d));
+        m.insert(QStringLiteral("premultiplied"), d.premultiplied);
         break;
     case render::DestinationKind::Display:
         m.insert(QStringLiteral("audioDevice"), d.audio_device);

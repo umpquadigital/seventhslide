@@ -352,6 +352,23 @@ QtObject {
         state.reloadList()
     }
 
+    /// Blackmagic keying: "off", "external" or "internal".
+    function setDestinationBmdKeying(id, keying) {
+        if (!state.editor || !id)
+            return
+        const err = state.editor.setBmdKeying(id, keying)
+        state.reported(err)
+        state.reloadList()
+    }
+
+    function setDestinationPremultiplied(id, on) {
+        if (!state.editor || !id)
+            return
+        const err = state.editor.setPremultiplied(id, on)
+        state.reported(err)
+        state.reloadList()
+    }
+
     /// This computer's NDI transport, a session.ndiTransport key: every NDI
     /// source's.
     function setNdiTransport(transport) {
@@ -616,18 +633,43 @@ QtObject {
         return mode.name
     }
 
-    /// The selected Blackmagic device keys over its input, or the
-    /// destination is keyed already (so it can be turned off).
-    function destBmdCanKey(dest) {
-        if (!dest || dest.type !== "bmd")
-            return false
-        if (dest.alpha)
-            return true
+    /// How a Blackmagic destination keys (its row's bmdKeying): "off",
+    /// "external" (fill and key) or "internal" (over the card's input); ""
+    /// for another kind.
+    function destBmdKeying(dest) {
+        return dest && dest.type === "bmd" ? (dest.bmdKeying || "") : ""
+    }
+
+    /// The selected Blackmagic device's row, or null.
+    function destBmdDevice(dest) {
         for (let i = 0; i < state.bmdDevices.length; ++i) {
-            if (state.bmdDevices[i].key === dest.targetKey)
-                return !!state.bmdDevices[i].supportsInternalKeying
+            if (dest && state.bmdDevices[i].key === dest.targetKey)
+                return state.bmdDevices[i]
         }
-        return false
+        return null
+    }
+
+    /// The Keying menu's choices: off, and each way the selected device
+    /// keys, fill and key first. How the destination keys now is always
+    /// there, so it can be seen and changed.
+    function destBmdKeyingOptions(dest) {
+        const now = state.destBmdKeying(dest)
+        if (now === "")
+            return []
+        const device = state.destBmdDevice(dest)
+        const options = [{ value: "off", label: qsTr("Off") }]
+        if (now === "external" || (device && device.supportsExternalKeying))
+            options.push({ value: "external", label: qsTr("Fill and key") })
+        if (now === "internal" || (device && device.supportsInternalKeying))
+            options.push({ value: "internal", label: qsTr("Over the card's input") })
+        return options
+    }
+
+    /// The selected device keys over its input but does not send fill and
+    /// key, as some do only in another profile.
+    function destBmdKeysInternallyOnly(dest) {
+        const device = state.destBmdKeying(dest) !== "" ? state.destBmdDevice(dest) : null
+        return !!device && !!device.supportsInternalKeying && !device.supportsExternalKeying
     }
 
     function destScreenLabel(dest) {

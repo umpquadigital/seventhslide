@@ -40,9 +40,10 @@ inline constexpr int k_ndi_frame_rate_d = 1;
  * Offscreen SceneFrame -> NDI sender.
  *
  * Qt's Format_RGB32 / Format_ARGB32 are B,G,R,X / B,G,R,A in memory on
- * little-endian, which is exactly NDI's BGRX / BGRA. Each picture is converted
- * once from the composite's premultiplied form to one of those (unpremultiplied,
- * as NDI takes it), and sent as it is.
+ * little-endian, which is exactly NDI's BGRX / BGRA. Each picture is written
+ * once from the composite's premultiplied form as one of those (BGRA
+ * unpremultiplied, as NDI takes it; BGRX the picture over black), and sent as
+ * it is.
  *
  * Delivery uses ``send_video_async_v2``, which returns immediately but keeps
  * referencing the buffer until the *next* send. Two images are ping-ponged so

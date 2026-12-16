@@ -313,6 +313,54 @@ bool OutputWindowHost::set_destination_alpha(const QString& dest_id, bool alpha)
     return commit(*dest, false);
 }
 
+bool OutputWindowHost::set_destination_keying(const QString& dest_id, bool alpha, bool external)
+{
+    last_error_.clear();
+    Destination* dest = registry_.find(dest_id);
+    if (dest == nullptr) {
+        last_error_ = QStringLiteral("Invalid destination");
+        return false;
+    }
+    if (dest->kind != DestinationKind::Bmd) {
+        last_error_ = QStringLiteral("Only a Blackmagic destination has a keyer.");
+        return false;
+    }
+    if (dest->alpha == alpha && dest->external_key == external) {
+        return true;
+    }
+    dest->alpha = alpha;
+    dest->external_key = external;
+    // Live, as alpha is: the keyer turns on, off or to the other kind between
+    // frames.
+    if (auto* sink = qobject_cast<BmdSink*>(surfaces_.sink(dest_id)); sink != nullptr) {
+        sink->set_external_key(external);
+        sink->set_alpha_enabled(alpha);
+    }
+    return commit(*dest, false);
+}
+
+bool OutputWindowHost::set_destination_premultiplied(const QString& dest_id, bool premultiplied)
+{
+    last_error_.clear();
+    Destination* dest = registry_.find(dest_id);
+    if (dest == nullptr) {
+        last_error_ = QStringLiteral("Invalid destination");
+        return false;
+    }
+    if (dest->kind != DestinationKind::Bmd) {
+        last_error_ = QStringLiteral("Only a Blackmagic destination has a keyer.");
+        return false;
+    }
+    if (dest->premultiplied == premultiplied) {
+        return true;
+    }
+    dest->premultiplied = premultiplied;
+    if (auto* sink = qobject_cast<BmdSink*>(surfaces_.sink(dest_id)); sink != nullptr) {
+        sink->set_premultiplied_fill(premultiplied);
+    }
+    return commit(*dest, false);
+}
+
 bool OutputWindowHost::set_destination_audio(const QString& dest_id, bool audio)
 {
     last_error_.clear();
@@ -689,6 +737,8 @@ bool OutputWindowHost::start_bmd_sink(Destination& dest)
     auto* sink = new BmdSink(&surfaces_);
     sink->set_mode_key(dest.mode_key);
     sink->set_alpha_enabled(dest.alpha);
+    sink->set_external_key(dest.external_key);
+    sink->set_premultiplied_fill(dest.premultiplied);
     // Before it starts, so the sound starts with the card.
     sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
     if (!surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id),

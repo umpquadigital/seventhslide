@@ -73,6 +73,8 @@ public:
     [[nodiscard]] QVariantList virtualCameras() const override;
     QString setNdiName(const QString& dest_id, const QString& source_name) override;
     QString setAlpha(const QString& dest_id, bool alpha) override;
+    QString setBmdKeying(const QString& dest_id, const QString& keying) override;
+    QString setPremultiplied(const QString& dest_id, bool premultiplied) override;
     QString setAudio(const QString& dest_id, bool audio) override;
     QString setFormat(const QString& dest_id, int max_height, bool video) override;
     QString setKeepAspect(const QString& dest_id, bool keep) override;
