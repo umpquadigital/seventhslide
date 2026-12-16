@@ -42,6 +42,8 @@ struct BmdDisplayModeInfo {
     long long frame_duration = 0;  ///< e.g. 1001
     long long time_scale = 0;      ///< e.g. 30000
     bool interlaced = false;
+    /// The device can key in this mode (its keyer takes BGRA in it).
+    bool can_key = false;
 
     /// Frames per second, 0 when the driver reported no usable rate.
     [[nodiscard]] double fps() const noexcept;

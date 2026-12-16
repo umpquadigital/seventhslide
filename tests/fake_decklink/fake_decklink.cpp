@@ -10,7 +10,8 @@
 // uses: IUnknown and IDeckLink.
 //
 // One card, "Fake DeckLink (1)", with two modes: 1080p59.94, which it plays in
-// BGRA or 8-bit YUV, and 1080i59.94, in 8-bit YUV only. It keys internally.
+// BGRA or 8-bit YUV, and 1080i59.94, in 8-bit YUV only. It keys internally,
+// in 1080p59.94; a test can take its keyers or that mode's keying away.
 // Every object counts itself, so a test can see that all were released, and
 // the frame buffers check that their bytes are reached only between
 // StartAccess and EndAccess.
@@ -44,6 +45,10 @@ constexpr bool k_current = FAKE_DECKLINK_API_VERSION >= 0x10000000;
 struct State {
     std::mutex mu;
     bool plugged = true;
+    bool internal_keyer = true;
+    bool external_keyer = false;
+    bool keyable = true;
+    bool refuse_keyer = false;
     FakeDeckLinkLog log{};
     IDeckLinkInputCallback* callback = nullptr;
 };
@@ -357,11 +362,13 @@ public:
     HRESULT GetFlag(BMDDeckLinkAttributeID id, bool* value) override
     {
         if (id == BMDDeckLinkSupportsInternalKeying) {
-            *value = true;
+            std::lock_guard lock(state().mu);
+            *value = state().internal_keyer;
             return S_OK;
         }
         if (id == BMDDeckLinkSupportsExternalKeying) {
-            *value = false;
+            std::lock_guard lock(state().mu);
+            *value = state().external_keyer;
             return S_OK;
         }
         return E_NOTIMPL;
@@ -401,6 +408,10 @@ public:
     HRESULT Enable(bool external) override
     {
         std::lock_guard lock(state().mu);
+        if (state().refuse_keyer
+            || !(external ? state().external_keyer : state().internal_keyer)) {
+            return E_FAIL;
+        }
         state().log.keyer = external ? 2 : 1;
         return S_OK;
     }
@@ -434,16 +445,26 @@ bool supports(BMDDisplayMode mode, BMDPixelFormat format)
            || (format == bmdFormat8BitBGRA && info->fields == bmdProgressiveFrame);
 }
 
+/// Whether the card keys ``mode`` in ``format``: in BGRA, with a keyer, in a
+/// mode it may key in.
+bool keys(BMDDisplayMode mode, BMDPixelFormat format)
+{
+    std::lock_guard lock(state().mu);
+    return supports(mode, format) && format == bmdFormat8BitBGRA && state().keyable
+           && (state().internal_keyer || state().external_keyer);
+}
+
 class FakeOutput final : public Counted<IDeckLinkOutput> {
 public:
     HRESULT DoesSupportVideoMode(BMDVideoConnection, BMDDisplayMode mode, BMDPixelFormat format,
-                                 BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags,
+                                 BMDVideoOutputConversionMode, BMDSupportedVideoModeFlags flags,
                                  BMDDisplayMode* actual, bool* supported) override
     {
         if (supported == nullptr) {
             return E_INVALIDARG;
         }
-        *supported = supports(mode, format);
+        *supported = (flags & bmdSupportedVideoModeKeying) != 0 ? keys(mode, format)
+                                                                 : supports(mode, format);
         if (actual != nullptr) {
             *actual = *supported ? mode : BMDDisplayMode(bmdModeUnknown);
         }
@@ -471,6 +492,7 @@ public:
             return E_FAIL;
         }
         state().log.output_mode = mode;
+        ++state().log.video_enables;
         return S_OK;
     }
     HRESULT DisableVideoOutput() override
@@ -524,6 +546,11 @@ public:
         }
         ++state().log.frames_shown;
         std::memcpy(state().log.first_bytes, ours->buffer().bytes().data(), 4);
+        const std::uint8_t* first = state().log.first_bytes;
+        if (state().log.keyer != 0 && first[0] == 0 && first[1] == 0 && first[2] == 0
+            && first[3] == 0xff) {
+            ++state().log.opaque_black_keyed;
+        }
         return S_OK;
     }
     HRESULT ScheduleVideoFrame(IDeckLinkVideoFrame*, BMDTimeValue, BMDTimeValue,
@@ -887,4 +914,23 @@ FAKE_DECKLINK_EXPORT int fake_decklink_signal(std::uint32_t mode, int rgb)
     display_mode->Release();
     callback->Release();
     return 1;
+}
+
+FAKE_DECKLINK_EXPORT void fake_decklink_set_keyers(int internal, int external)
+{
+    std::lock_guard lock(state().mu);
+    state().internal_keyer = internal != 0;
+    state().external_keyer = external != 0;
+}
+
+FAKE_DECKLINK_EXPORT void fake_decklink_set_keyable(int keyable)
+{
+    std::lock_guard lock(state().mu);
+    state().keyable = keyable != 0;
+}
+
+FAKE_DECKLINK_EXPORT void fake_decklink_refuse_keyer(int refuse)
+{
+    std::lock_guard lock(state().mu);
+    state().refuse_keyer = refuse != 0;
 }

@@ -13,6 +13,7 @@
 #include <QColor>
 #include <QImage>
 #include <QObject>
+#include <QRgb>
 #include <QSize>
 #include <QString>
 
@@ -131,8 +132,7 @@ public:
 
     /// Send an alpha channel over a transparent background, so a downstream
     /// switcher can key the output. A transport that cannot carry alpha
-    /// ignores it. When it takes effect is the transport's: NDI on the next
-    /// frame, Blackmagic on the next start.
+    /// ignores it. NDI and Blackmagic take it at once on a live sink.
     virtual void set_alpha_enabled(bool /*on*/) {}
 
     /// Send output ``output_id``'s mix from ``mixer`` with the pictures (the
@@ -208,6 +208,10 @@ protected:
     void tick();
     /// A picture has been asked for and not delivered yet.
     [[nodiscard]] bool delivering() const noexcept { return in_flight_; }
+    /// Inside ``deliver``: the letterbox the picture was asked with, which
+    /// may be other than ``letterbox_color`` now when that changed while it
+    /// was being painted.
+    [[nodiscard]] QColor picture_letterbox() const { return QColor::fromRgba(picture_letterbox_); }
 
 private:
     /// What a picture was asked for with (``tick``).
@@ -216,6 +220,7 @@ private:
         std::uint64_t revision = 0;
         bool changed = false;
         QSize size;
+        QRgb letterbox = 0;
     };
     /// The picture ``tick`` asked for has come: deliver it, unless the sink
     /// stopped, started again or changed size meanwhile.
@@ -244,6 +249,8 @@ private:
     /// Presentation revision last delivered, so a sink knows the picture moved
     /// without keeping dirty state of its own.
     std::uint64_t seen_revision_ = 0;
+    /// The letterbox of the picture being delivered (``picture_letterbox``).
+    QRgb picture_letterbox_ = 0;
     /// A picture is on its way (``tick``), and another tick came meanwhile.
     bool in_flight_ = false;
     bool again_ = false;

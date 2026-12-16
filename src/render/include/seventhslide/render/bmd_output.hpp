@@ -72,8 +72,12 @@ public:
     /// even before ``start()``.
     [[nodiscard]] BmdDisplayModeInfo active_mode() const;
 
-    /// Send an alpha channel and turn on the card's keyer, so a downstream
-    /// switcher can key the output. Takes effect on the next start.
+    /// Key the picture over the card's own input with its keyer (internal
+    /// keying). Takes effect at once on a live sink, without opening the card
+    /// again: the writer turns the keyer on over a clear frame and keys only
+    /// pictures painted over a transparent letterbox, so the program never
+    /// shows an opaque frame keyed over it. Where the card or its mode cannot
+    /// key, the picture is sent over black and ``status`` says why.
     void set_alpha_enabled(bool on) override;
 
     [[nodiscard]] Status status() const override;
@@ -86,8 +90,8 @@ public:
 
     // ---- For tests ----------------------------------------------------
     [[nodiscard]] bool alpha_enabled() const noexcept;
-    /// True when the open actually negotiated the keyer on - alpha was asked
-    /// for AND the card has one.
+    /// The card's keyer is on now: alpha is asked for, the card and its mode
+    /// can key, and the keyer turned on.
     [[nodiscard]] bool keying_active() const noexcept;
 
 protected:

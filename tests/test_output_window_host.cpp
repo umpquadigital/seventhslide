@@ -1090,7 +1090,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     REQUIRE_FALSE(n.value(QStringLiteral("onProgram")).toBool());
     REQUIRE(n.value(QStringLiteral("conflictOutput")).toString().isEmpty());
 
-    REQUIRE(keys(b) == fields("driverPresent,keying,modeKey,modeName"));
+    REQUIRE(keys(b) == fields("bmdProblem,driverPresent,keying,modeKey,modeName"));
     REQUIRE(b.value(QStringLiteral("name")).toString() == QStringLiteral("Blackmagic 1"));
     REQUIRE(b.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("DeckLink Mini"));
     REQUIRE(b.value(QStringLiteral("missing")).toBool());

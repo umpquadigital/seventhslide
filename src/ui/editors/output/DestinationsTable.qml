@@ -336,9 +336,10 @@ Item {
                                         }
                                     }
                                 }
-                                // Hidden rather than disabled on a card with no
-                                // keyer: offering a control that cannot work is
-                                // worse than not offering it.
+                                // Hidden rather than disabled on a card that
+                                // cannot key over its input: offering a control
+                                // that cannot work is worse than not offering it.
+                                // Kept while keyed, so it can be turned off.
                                 SettingRow {
                                     visible: panel.dialog.destBmdCanKey(panel.dest)
                                     label: qsTr("Key over video")
@@ -525,6 +526,13 @@ Item {
                                 visible: panel.destType === "bmd" && !!panel.dialog.bmdRuntime.message
                                          && panel.dialog.bmdRuntime.message.length > 0
                                 text: panel.dialog.bmdRuntime.message
+                                color: Style.textWarning
+                            }
+                            Note {
+                                visible: panel.destType === "bmd" && !!panel.dest.live
+                                         && !!panel.dest.bmdProblem
+                                         && panel.dest.bmdProblem.length > 0
+                                text: panel.dest ? (panel.dest.bmdProblem || "") : ""
                                 color: Style.textWarning
                             }
                             Note {

@@ -304,14 +304,13 @@ bool OutputWindowHost::set_destination_alpha(const QString& dest_id, bool alpha)
         return true;
     }
     dest->alpha = alpha;
-    OffscreenSink* sink = surfaces_.sink(dest_id);
-    // NDI changes the pixel format but not the sender, so a live stream
-    // switches without receivers dropping. Blackmagic enables the keyer as
-    // part of opening the output, so a running card restarts to pick it up.
-    if (dest->kind == DestinationKind::Ndi && sink != nullptr) {
+    // Both take it live: NDI changes the pixel format but not the sender, so
+    // receivers do not drop; Blackmagic turns its keyer on or off between
+    // frames, so the card's signal never drops mid-service.
+    if (OffscreenSink* sink = surfaces_.sink(dest_id); sink != nullptr) {
         sink->set_alpha_enabled(alpha);
     }
-    return commit(*dest, dest->kind == DestinationKind::Bmd && sink != nullptr);
+    return commit(*dest, false);
 }
 
 bool OutputWindowHost::set_destination_audio(const QString& dest_id, bool audio)

@@ -82,7 +82,7 @@ AppMenu {
             required property var modelData
             checkable: true
             checked: bmdModeRow.modelData.key === menu.currentKey
-            label: bmdModeRow.modelData.name
+            label: menu.dialog.destBmdModeMenuLabel(menu.destId, bmdModeRow.modelData)
             onTriggered: menu.take(menu.dialog.setDestinationBmdMode(menu.destId, bmdModeRow.modelData.key))
         }
     }

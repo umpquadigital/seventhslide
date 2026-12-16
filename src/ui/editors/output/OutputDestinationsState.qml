@@ -605,14 +605,27 @@ QtObject {
         return qsTr("Automatic")
     }
 
-    /// The selected Blackmagic device, if it reports a keyer at all.
+    /// A video mode in destination ``destId``'s mode menu: its name, and
+    /// that it cannot be keyed when that destination is keyed.
+    function destBmdModeMenuLabel(destId, mode) {
+        for (let i = 0; i < state.destinations.length; ++i) {
+            const d = state.destinations[i]
+            if (d.id === destId && d.alpha && mode.canKey === false)
+                return qsTr("%1 (cannot key)").arg(mode.name)
+        }
+        return mode.name
+    }
+
+    /// The selected Blackmagic device keys over its input, or the
+    /// destination is keyed already (so it can be turned off).
     function destBmdCanKey(dest) {
         if (!dest || dest.type !== "bmd")
             return false
+        if (dest.alpha)
+            return true
         for (let i = 0; i < state.bmdDevices.length; ++i) {
             if (state.bmdDevices[i].key === dest.targetKey)
                 return !!state.bmdDevices[i].supportsInternalKeying
-                       || !!state.bmdDevices[i].supportsExternalKeying
         }
         return false
     }
