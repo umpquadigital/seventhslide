@@ -595,6 +595,9 @@ QtObject {
     /// The Order column of a table in a well (Settings' Outputs, Stacks and
     /// theme priority), so each row's place sits in the same spot on each.
     readonly property int orderColumnW: 46
+    /// The Icon column of Settings' Outputs and Stacks tables: the glyph with
+    /// a little room either side, the same width on both.
+    readonly property int iconColumnW: tileSize + 16
 
     /// The dark well behind lists: the Controller, song lyrics, libraries.
     readonly property color wellBg: "#101010"

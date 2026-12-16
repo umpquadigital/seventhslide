@@ -15,9 +15,8 @@ Item {
     id: panel
 
     required property SettingsOutputsState dialog
-    /// The columns but Order and Name, header and rows alike, padding and
-    /// all: the icon with a little room either side, as Stacks' pickers.
-    readonly property int iconW: Style.tileSize + 16
+    /// The columns but Order and Name, header and rows alike, padding and all.
+    readonly property int iconW: Style.iconColumnW
     readonly property int sizeW: 116
     readonly property int onW: 56
 

@@ -22,8 +22,7 @@ Item {
     property string editingId: ""
     /// The columns but Order and Name, header and rows alike, padding and all.
     readonly property int receivesW: 175
-    /// The icon picker, a button and its caret, with a little room either side.
-    readonly property int iconW: 58
+    readonly property int iconW: Style.iconColumnW
     readonly property int previewW: 72
     readonly property int loopW: 72
     /// The show's stacks each have a Loop (a signage program's).
