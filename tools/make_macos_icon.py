@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the macOS app icon (packaging/icons/seventhslide.icns) from the logo.
+"""Make the macOS app icon's images from the logo.
 
 The logo (packaging/icons/seventhslide-icon.png) has no tile behind it, which
 suits Windows and Linux. A macOS app icon is a rounded square: since macOS 26
@@ -7,7 +7,15 @@ Finder, Launchpad and the Dock put an icon that is any other shape on a grey
 tile of their own. So the macOS icon is the logo on a light tile drawn to
 Apple's app icon grid: on a 1024 canvas, an 824 square at 100, 100 with
 continuous ("squircle") corners of radius 185.4, and a soft shadow below it in
-the margin.
+the margin. That is packaging/icons/seventhslide.icns.
+
+It also writes the layers of packaging/icons/SeventhSlide.icon, the Icon
+Composer document macOS 26 draws the icon from when the app has one (the build
+compiles it into Assets.car with Xcode's actool): the logo's blue half and its
+black half, each on its own, both cropped to the whole logo and sized to 76% of
+the icon's 1024 point canvas, so they need no position in icon.json. The rest
+of that document (the tile's fills, which layers are glass, the dark and tinted
+appearances) is in its icon.json, which Icon Composer edits.
 
 Usage: tools/make_macos_icon.py
 Needs Pillow.
@@ -22,6 +30,10 @@ from PIL import Image, ImageDraw, ImageFilter
 ICONS = Path(__file__).resolve().parent.parent / "packaging" / "icons"
 LOGO = ICONS / "seventhslide-icon.png"
 OUT = ICONS / "seventhslide.icns"
+ICON_ASSETS = ICONS / "SeventhSlide.icon" / "Assets"
+# The layers' file names, as icon.json gives them.
+BLUE_LAYER = "logo-blue.png"
+BLACK_LAYER = "logo-black.png"
 
 CANVAS = 1024
 TILE = 824
@@ -139,6 +151,37 @@ def master():
     return Image.alpha_composite(icon, placed)
 
 
+def logo_layers():
+    """The logo's two halves, as Icon Composer layers.
+
+    The halves do not touch (the "7" between them is the background showing
+    through), so the blue half is everything reached from a point inside it.
+    """
+    logo = Image.open(LOGO).convert("RGBA")
+    logo = logo.crop(logo.getbbox())
+    alpha = logo.getchannel("A").load()
+    width, height = logo.size
+    # A point well inside the blue half: a quarter of the way across, halfway down.
+    seed = (width // 4, height // 2)
+    blue = Image.new("L", logo.size, 0)
+    inside = blue.load()
+    inside[seed] = 255
+    todo = [seed]
+    while todo:
+        x, y = todo.pop()
+        for nx in (x - 1, x, x + 1):
+            for ny in (y - 1, y, y + 1):
+                if 0 <= nx < width and 0 <= ny < height and alpha[nx, ny] and not inside[nx, ny]:
+                    inside[nx, ny] = 255
+                    todo.append((nx, ny))
+    black = blue.point(lambda v: 255 - v)
+
+    clear = Image.new("RGBA", logo.size, (0, 0, 0, 0))
+    size = (round(0.76 * CANVAS), round(height * 0.76 * CANVAS / width))
+    return [(name, Image.composite(logo, clear, mask).resize(size, Image.LANCZOS))
+            for name, mask in ((BLUE_LAYER, blue), (BLACK_LAYER, black))]
+
+
 def png(image):
     out = io.BytesIO()
     image.save(out, format="PNG", optimize=True)
@@ -156,6 +199,11 @@ def main():
     body = b"".join(entries)
     OUT.write_bytes(struct.pack(">4sI", b"icns", 8 + len(body)) + body)
     print(f"wrote {OUT.relative_to(ICONS.parent.parent)}")
+
+    ICON_ASSETS.mkdir(parents=True, exist_ok=True)
+    for name, layer in logo_layers():
+        (ICON_ASSETS / name).write_bytes(png(layer))
+        print(f"wrote {(ICON_ASSETS / name).relative_to(ICONS.parent.parent)}")
 
 
 if __name__ == "__main__":
