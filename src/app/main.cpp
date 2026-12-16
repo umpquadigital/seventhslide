@@ -196,8 +196,8 @@ int main(int argc, char* argv[])
 
     // mpv readies its libraries on the thread that makes its cores, so the
     // first video starts as soon as later ones do. Not before this copy is to
-    // run: nothing waits for that thread, and one that quits at once would end
-    // in the middle of it.
+    // run: the program's end waits for that thread, and one that quits at once
+    // would wait for it for nothing.
     seventhslide::render::MpvMediaPlayer::warm_up();
 
     // The app's long-lived objects live on this stack, after ``app`` and before
