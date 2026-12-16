@@ -1,10 +1,15 @@
 // Which file a family names: the library's, then the stand-in, and nothing the
 // system has.
 
+#include "test_temp_dir.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/fonts/font_registry.hpp>
 
+#include <fstream>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -118,4 +123,79 @@ TEST_CASE("A family nobody has is shown in the stand-in, and said so", "[fonts]"
     // The library's copy of the stand-in's own family may not be here yet.
     fonts.set_library_fonts(index_of("liberation sans", "library"));
     CHECK(fonts.find("Gotham", false, false)->path == "stand-in-regular.ttf");
+}
+
+TEST_CASE("What text is drawn with changes with the faces of the families it names alone",
+          "[fonts]")
+{
+    const seventhslide::test::TempDir tmp;
+    for (const char* face : {"wide-regular.ttf", "wide-bold.ttf", "wide-italic.ttf",
+                             "wide-bolditalic.ttf", "plain-regular.ttf", "plain-bold.ttf",
+                             "plain-italic.ttf", "plain-bolditalic.ttf"}) {
+        std::ofstream(tmp.path / face) << face;
+    }
+    const auto here = [&](const std::string& family, const std::string& name) {
+        return index_of(family, (tmp.path / name).string());
+    };
+    FontRegistry fonts;
+    const std::set<std::string> named{"SSFixture Wide"};
+
+    // None: the stand-in.
+    const auto none = fonts.drawn_with(named);
+    CHECK(none.files_here);
+    CHECK_FALSE(none.key.empty());
+    CHECK(fonts.drawn_with({"ssfixture wide"}).key == none.key);
+
+    // Another family: the same.
+    fonts.set_library_fonts(here("ssfixture plain", "plain"));
+    CHECK(fonts.drawn_with(named).key == none.key);
+
+    // Its own: another key, and again when it is replaced.
+    auto both = here("ssfixture plain", "plain");
+    both.merge(here("ssfixture wide", "wide"));
+    fonts.set_library_fonts(both);
+    const auto own = fonts.drawn_with(named);
+    CHECK(own.files_here);
+    CHECK(own.key != none.key);
+    CHECK(fonts.drawn_with({"SSFIXTURE WIDE", "ssfixture wide"}).key == own.key);
+    fonts.set_library_fonts(here("ssfixture wide", "plain"));
+    CHECK(fonts.drawn_with(named).key != own.key);
+
+    // A face whose file is not here yet, until it comes.
+    fonts.set_library_fonts(here("ssfixture wide", "coming"));
+    const auto coming = fonts.drawn_with(named);
+    CHECK_FALSE(coming.files_here);
+    for (const char* face : {"coming-regular.ttf", "coming-bold.ttf", "coming-italic.ttf",
+                             "coming-bolditalic.ttf"}) {
+        std::ofstream(tmp.path / face) << face;
+    }
+    CHECK_FALSE(fonts.drawn_with(named).files_here);
+    fonts.files_arrived();
+    const auto came = fonts.drawn_with(named);
+    CHECK(came.files_here);
+    CHECK(came.key != coming.key);
+
+    // A face whose file would not load is drawn in the stand-in until the
+    // fonts are set again.
+    CHECK(fonts.stand_in_for("SSFixture Wide", true, false) == std::nullopt);
+    const auto failed = fonts.drawn_with(named);
+    CHECK_FALSE(failed.files_here);
+    CHECK(failed.key != came.key);
+    CHECK(fonts.drawn_with({"ssfixture plain"}).files_here);
+    fonts.set_library_fonts(here("ssfixture wide", "coming"));
+    CHECK(fonts.drawn_with(named).key == came.key);
+}
+
+TEST_CASE("What text in a family nobody has is drawn with is the stand-in's", "[fonts]")
+{
+    FontRegistry fonts;
+    const std::set<std::string> named{"Gotham"};
+    const auto bare = fonts.drawn_with(named);
+    fonts.set_shipped_fonts(index_of("liberation sans", "stand-in"));
+    fonts.set_stand_in_family("Liberation Sans");
+    const auto stand_in = fonts.drawn_with(named);
+    CHECK(stand_in.files_here);
+    CHECK(stand_in.key != bare.key);
+    fonts.set_shipped_fonts(index_of("liberation sans", "another"));
+    CHECK(fonts.drawn_with(named).key != stand_in.key);
 }
