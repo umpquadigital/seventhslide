@@ -56,7 +56,8 @@ Row {
 
     Shortcut {
         id: saveKey
-        sequence: footer.saveKeyScope ? StandardKey.Save : ""
+        // Every binding the platform gives Save (macOS has more than one).
+        sequences: footer.saveKeyScope ? [StandardKey.Save] : []
         context: Qt.WindowShortcut
         enabled: footer._keysInScope && acceptButton.visible && acceptButton.enabled
         onActivated: footer.accepted()
@@ -67,7 +68,7 @@ Row {
         objectName: footer.acceptName
         visible: !footer.closeOnly
         label: footer.acceptLabel
-        hint: saveKey.nativeText
+        hint: footer.saveKeyScope ? Platform.shortcutText("Ctrl+S") : ""
         danger: footer.danger
         primary: !footer.danger
         enabled: footer.acceptEnabled
