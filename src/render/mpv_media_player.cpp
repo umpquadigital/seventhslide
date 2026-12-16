@@ -1,5 +1,7 @@
 #include <seventhslide/render/mpv_media_player.hpp>
 
+#include <seventhslide/render/application_end.hpp>
+
 #include <mpv/client.h>
 #include <mpv/render.h>
 
@@ -384,20 +386,16 @@ void use_c_numeric_locale()
     }
 }
 
-/// How long the application's end waits for the core maker.
-constexpr auto k_finish_limit = std::chrono::seconds(5);
-
 /// Makes the players' mpv cores, one at a time and in order, on a thread of
 /// its own: the window's thread, which loads the players, paints every
 /// output. It only makes cores and destroys ones that were never used, so no
 /// job waits on a file. It is never destroyed, and its thread is not joined
 /// as the program's static objects go: a wait there, inside mpv, can hang a
-/// Windows program. The application's end waits for it instead, as
-/// QCoreApplication goes (a post routine, inside main()): up to
-/// ``k_finish_limit``, for the job in hand and those queued, so mpv is not
-/// starting or stopping a core while the program's static objects and
-/// libraries are torn down. A core made or destroyed after the application
-/// has gone is not waited for.
+/// Windows program. The application's end waits for it instead
+/// (``wait_at_application_end``), for the job in hand and those queued, so
+/// mpv is not starting or stopping a core while the program's static objects
+/// and libraries are torn down. A core made or destroyed after the
+/// application has gone is not waited for.
 class CoreMaker {
 public:
     static CoreMaker& instance()
@@ -432,14 +430,8 @@ private:
     CoreMaker()
         : thread_([this] { run(); })
     {
-        qAddPostRoutine(&CoreMaker::finish_at_end);
-    }
-
-    static void finish_at_end()
-    {
-        if (!instance().finish(k_finish_limit)) {
-            qWarning("SeventhSlide: mpv was still making or dropping a core as the program ended");
-        }
+        wait_at_application_end("mpv was still making or dropping a core",
+                                [this](std::chrono::milliseconds limit) { return finish(limit); });
     }
 
     [[noreturn]] void run()

@@ -787,13 +787,16 @@ Work that must never run on the window's thread starts with
 `SEVENTHSLIDE_EXPECT_OFF_GUI`. Run there, it warns once, and in the tests it
 fails the test.
 
-The thread that makes mpv cores (`render::MpvMediaPlayer`) is never joined.
-Instead the program's end waits for it as `QCoreApplication` goes, inside
-`main()`: a Qt post routine waits a few seconds at most for every core it is
-making or dropping, so mpv is not starting or stopping a core while the
-program's static objects and libraries are torn down. A wait that runs out
-says so in the log. Every player goes before the application object: a core
-made or dropped after the post routine has run is not waited for.
+A thread the program never joins is waited for as `QCoreApplication` goes,
+inside `main()`, through `render::wait_at_application_end`
+(`application_end.hpp`): one Qt post routine waits for each kind of such work
+in turn, five seconds at most for all of it, so none is inside a library
+while the program's static objects and libraries are torn down. A wait that
+runs out says so in the log. No other post routine is added for this. The
+thread that makes mpv cores (`render::MpvMediaPlayer`) is one: the post
+routine waits for every core it is making or dropping. Every player goes
+before the application object: a core made or dropped after the post routine
+has run is not waited for.
 
 ### Export and import
 
