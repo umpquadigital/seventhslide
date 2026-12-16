@@ -149,7 +149,12 @@ int main(int argc, char* argv[])
         QString::fromUtf8(seventhslide::version_string()));
     // Match packaging/seventhslide.desktop so Wayland/X11 pick up the launcher icon.
     QGuiApplication::setDesktopFileName(QStringLiteral("seventhslide"));
+#ifndef Q_OS_MACOS
+    // On macOS this would replace the bundle's icon (seventhslide.icns, the
+    // logo on a rounded tile) in the Dock while the app runs; windows there
+    // show no icon of their own, so the bundle's icon is left alone.
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/seventhslide-icon.png")));
+#endif
 
     std::cout << "SeventhSlide " << seventhslide::version_string()
               << " (ui font=" << QFontInfo(ui_font).family().toStdString() << ")\n"
