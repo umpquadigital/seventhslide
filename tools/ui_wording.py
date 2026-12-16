@@ -61,7 +61,8 @@ NAMES = sorted([
     "Output Default",
     "Pause during services", "Add a Signage Machine",
     # Products, and the example names a field shows.
-    "Blackmagic Desktop Video", "Wi-Fi",
+    "Blackmagic Desktop Video Setup", "Blackmagic Desktop Video", "Wi-Fi",
+    "Pre Multiplied Key",
     "Riverside Community", "SeventhSlide Main", "SeventhSlide Remote",
 ], key=len, reverse=True)
 PROPER = {
@@ -74,7 +75,7 @@ PROPER = {
     "Sync",
 }
 IN_SENTENCE = {
-    "Add", "Animations", "Default", "Edit", "Import", "Line", "New", "Order",
+    "Add", "Animations", "Default", "Edit", "Ignore", "Import", "Line", "New", "Order",
 }
 
 QSTR = re.compile(r'qsTr\(\s*("(?:[^"\\\n]|\\.)*"(?:\s*\+\s*"(?:[^"\\\n]|\\.)*")*)')

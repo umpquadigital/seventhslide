@@ -48,7 +48,7 @@ struct State {
     bool internal_keyer = true;
     bool external_keyer = false;
     bool keyable = true;
-    bool refuse_keyer = false;
+    int refuse_keyer = 0;  // 1 internal, 2 external
     FakeDeckLinkLog log{};
     IDeckLinkInputCallback* callback = nullptr;
 };
@@ -408,7 +408,7 @@ public:
     HRESULT Enable(bool external) override
     {
         std::lock_guard lock(state().mu);
-        if (state().refuse_keyer
+        if ((state().refuse_keyer & (external ? 2 : 1)) != 0
             || !(external ? state().external_keyer : state().internal_keyer)) {
             return E_FAIL;
         }
@@ -432,6 +432,70 @@ public:
 
 private:
     REFIID own_iid() const override { return IID_IDeckLinkKeyer; }
+};
+
+/// The card's settings. Only where internal keying takes captions from is
+/// kept, and only while this is held, as the driver keeps what is set
+/// through it until it is released.
+class FakeConfiguration final : public Counted<IDeckLinkConfiguration> {
+public:
+    HRESULT SetFlag(BMDDeckLinkConfigurationID, bool) override { return E_NOTIMPL; }
+    HRESULT GetFlag(BMDDeckLinkConfigurationID, bool*) override { return E_NOTIMPL; }
+    HRESULT SetInt(BMDDeckLinkConfigurationID id, int64_t value) override
+    {
+        if (id != bmdDeckLinkConfigInternalKeyingAncillaryDataSource) {
+            return E_NOTIMPL;
+        }
+        std::lock_guard lock(state().mu);
+        state().log.ancillary_source = std::uint32_t(value);
+        return S_OK;
+    }
+    HRESULT GetInt(BMDDeckLinkConfigurationID, int64_t*) override { return E_NOTIMPL; }
+    HRESULT SetFloat(BMDDeckLinkConfigurationID, double) override { return E_NOTIMPL; }
+    HRESULT GetFloat(BMDDeckLinkConfigurationID, double*) override { return E_NOTIMPL; }
+    HRESULT SetString(BMDDeckLinkConfigurationID, const char*) override { return E_NOTIMPL; }
+    HRESULT GetString(BMDDeckLinkConfigurationID, const char**) override { return E_NOTIMPL; }
+    HRESULT SetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetFlagWithParam(BMDDeckLinkConfigurationID, uint64_t, bool*) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT SetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetIntWithParam(BMDDeckLinkConfigurationID, uint64_t, int64_t*) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT SetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetFloatWithParam(BMDDeckLinkConfigurationID, uint64_t, double*) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT SetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char*) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetStringWithParam(BMDDeckLinkConfigurationID, uint64_t, const char**) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT WriteConfigurationToPreferences() override { return E_NOTIMPL; }
+
+private:
+    ~FakeConfiguration() override
+    {
+        std::lock_guard lock(state().mu);
+        state().log.ancillary_source = 0;
+    }
+    REFIID own_iid() const override { return IID_IDeckLinkConfiguration; }
 };
 
 /// Whether the card plays or takes ``mode`` in ``format``.
@@ -780,6 +844,8 @@ private:
             *out = static_cast<IDeckLinkInput*>(new FakeInput);
         } else if (same(iid, IID_IDeckLinkKeyer)) {
             *out = static_cast<IDeckLinkKeyer*>(new FakeKeyer);
+        } else if (same(iid, IID_IDeckLinkConfiguration)) {
+            *out = static_cast<IDeckLinkConfiguration*>(new FakeConfiguration);
         } else {
             return E_NOINTERFACE;
         }
@@ -932,5 +998,5 @@ FAKE_DECKLINK_EXPORT void fake_decklink_set_keyable(int keyable)
 FAKE_DECKLINK_EXPORT void fake_decklink_refuse_keyer(int refuse)
 {
     std::lock_guard lock(state().mu);
-    state().refuse_keyer = refuse != 0;
+    state().refuse_keyer = refuse;
 }

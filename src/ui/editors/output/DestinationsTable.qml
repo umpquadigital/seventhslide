@@ -336,17 +336,38 @@ Item {
                                         }
                                     }
                                 }
-                                // Hidden rather than disabled on a card that
-                                // cannot key over its input: offering a control
+                                // Only the ways the card keys: offering a choice
                                 // that cannot work is worse than not offering it.
-                                // Kept while keyed, so it can be turned off.
+                                // The destination's own stays, so it can be
+                                // turned off.
                                 SettingRow {
-                                    visible: panel.dialog.destBmdCanKey(panel.dest)
-                                    label: qsTr("Key over video")
-                                    ToggleSwitch {
-                                        checked: !!(panel.dest && panel.dest.alpha)
-                                        onToggled: panel.dialog.setDestinationAlpha(panel.dest.id,
-                                                                                   !panel.dest.alpha)
+                                    visible: panel.dialog.destBmdKeyingOptions(panel.dest).length > 1
+                                    label: qsTr("Keying")
+                                    OptionField {
+                                        width: panel.controlW
+                                        options: panel.dialog.destBmdKeyingOptions(panel.dest)
+                                        value: panel.dialog.destBmdKeying(panel.dest)
+                                        onPicked: function (value) {
+                                            panel.dialog.setDestinationBmdKeying(panel.dest.id, value)
+                                        }
+                                    }
+                                }
+                                SettingRow {
+                                    visible: panel.dialog.destBmdKeying(panel.dest) === "external"
+                                    label: qsTr("Fill")
+                                    hint: qsTr("Shaped matches an ATEM with Pre Multiplied Key on.")
+                                    OptionField {
+                                        width: panel.controlW
+                                        options: [
+                                            { value: "shaped", label: qsTr("Shaped") },
+                                            { value: "unshaped", label: qsTr("Unshaped") }
+                                        ]
+                                        value: panel.dest && panel.dest.premultiplied === false
+                                               ? "unshaped" : "shaped"
+                                        onPicked: function (value) {
+                                            panel.dialog.setDestinationPremultiplied(
+                                                panel.dest.id, value === "shaped")
+                                        }
                                     }
                                 }
                                 // Sound alone has no background to clear.
@@ -536,11 +557,27 @@ Item {
                                 color: Style.textWarning
                             }
                             Note {
+                                visible: panel.dialog.destBmdKeying(panel.dest) === "internal"
+                                text: qsTr("The program passes through this card: turning it off, "
+                                           + "Live off or a new device or video mode cuts the "
+                                           + "program. With Ignore Live on, Live off does not.")
+                                color: Style.textWarning
+                            }
+                            Note {
+                                visible: panel.dialog.destBmdKeysInternallyOnly(panel.dest)
+                                text: qsTr("Some cards send fill and key only after a profile "
+                                           + "change in Blackmagic Desktop Video Setup.")
+                                color: Style.textCaption
+                            }
+                            Note {
                                 visible: panel.destType === "bmd" && !!panel.dest.live
                                          && !!panel.dest.modeName && panel.dest.modeName.length > 0
-                                text: panel.dest && panel.dest.keying
-                                      ? qsTr("Sending %1 with the keyer on.").arg(panel.dest.modeName)
-                                      : qsTr("Sending %1.").arg(panel.dest ? panel.dest.modeName : "")
+                                text: !panel.dest || !panel.dest.keying
+                                      ? qsTr("Sending %1.").arg(panel.dest ? panel.dest.modeName : "")
+                                      : panel.dest.bmdKeying === "external"
+                                        ? qsTr("Sending %1 as fill and key.").arg(panel.dest.modeName)
+                                        : qsTr("Sending %1, keyed over the card's input.")
+                                              .arg(panel.dest.modeName)
                                 color: Style.textOk
                             }
                             Note {

@@ -153,6 +153,16 @@ bool BmdSink::alpha_enabled() const noexcept
     return d_->alpha;
 }
 
+void BmdSink::set_external_key(bool on)
+{
+    Q_UNUSED(on);
+}
+
+void BmdSink::set_premultiplied_fill(bool on)
+{
+    Q_UNUSED(on);
+}
+
 bool BmdSink::keying_active() const noexcept
 {
     return false;

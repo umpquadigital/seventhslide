@@ -29,6 +29,10 @@ struct FakeDeckLinkLog {
     /// painted for an output that is not keyed looks like there.
     int opaque_black_keyed;
     int keyer_level;
+    /// Where internal keying takes captions and timecode from
+    /// (bmdDeckLinkConfigInternalKeyingAncillaryDataSource): set while the
+    /// configuration it was set through is held, 0 otherwise.
+    std::uint32_t ancillary_source;
     /// The channels audio output is on with, 0 while it is off.
     int audio_channels;
     std::uint64_t audio_frames_written;
@@ -69,6 +73,7 @@ void fake_decklink_set_keyers(int internal, int external);
 /// Whether the card can key in 1080p59.94 (it can at first). 1080i59.94,
 /// played only in YUV, never keys.
 void fake_decklink_set_keyable(int keyable);
-/// The keyer refuses to turn on (1) though the card says it has one.
+/// The keyer refuses to turn on though the card says it has one: as
+/// internal (1), as external (2), as either (3) or never (0).
 void fake_decklink_refuse_keyer(int refuse);
 }

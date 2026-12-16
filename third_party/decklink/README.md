@@ -110,7 +110,14 @@ with one must check:
 - [ ] The message for a Desktop Video older than 16.0
 - [ ] Output at 1080p59.94
 - [ ] Output at 2160p
-- [ ] The keyer (internal keying over the card's input)
+- [ ] The keyer (internal keying over the card's input): straight alpha is
+      what it wants, and turning it on, off or to fill and key while live
+      does not glitch
+- [ ] Captions and timecode on the input pass through internal keying
+      (`bmdDeckLinkConfigInternalKeyingAncillaryDataSource`, set after the
+      output is enabled)
+- [ ] Fill and key on two connectors into an ATEM: shaped fill with Pre
+      Multiplied Key on, unshaped with it off, show no fringe
 - [ ] Embedded audio on the output
 - [ ] Input capture, following a change of signal
 - [ ] Unplugging the card (or changing its profile) while it is live

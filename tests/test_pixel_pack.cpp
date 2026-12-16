@@ -166,6 +166,7 @@ TEST_CASE("DeckLink's YUV round-trips in its standard's matrix", "[render][pixel
 
 namespace {
 
+using seventhslide::render::BgraAlpha;
 using seventhslide::render::encode_yuyv_into;
 using seventhslide::render::write_bgra;
 
@@ -208,6 +209,23 @@ using seventhslide::render::write_bgra;
     return direct ? img : img.convertToFormat(format);
 }
 
+/// ``image`` over black: RGB32 as it is, anything else premultiplied with
+/// alpha 255.
+[[nodiscard]] QImage over_black(const QImage& image)
+{
+    if (image.format() == QImage::Format_RGB32) {
+        return image;
+    }
+    QImage out = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < out.height(); ++y) {
+        auto* line = reinterpret_cast<QRgb*>(out.scanLine(y));
+        for (int x = 0; x < out.width(); ++x) {
+            line[x] |= 0xff000000U;
+        }
+    }
+    return out.reinterpretAsFormat(QImage::Format_RGB32) ? out : QImage();
+}
+
 const QImage::Format k_formats[] = {
     QImage::Format_ARGB32_Premultiplied, QImage::Format_ARGB32, QImage::Format_RGB32,
     QImage::Format_RGBA8888,             QImage::Format_RGB888, QImage::Format_Grayscale8,
@@ -215,8 +233,7 @@ const QImage::Format k_formats[] = {
 
 }  // namespace
 
-TEST_CASE("pack_yuv422 packs any picture as it packs its RGB32 copy, byte for byte",
-          "[render][pixelpack]")
+TEST_CASE("pack_yuv422 packs any picture over black, byte for byte", "[render][pixelpack]")
 {
     for (const auto format : k_formats) {
         for (const int width : {1, 2, 37, 64}) {
@@ -228,30 +245,33 @@ TEST_CASE("pack_yuv422 packs any picture as it packs its RGB32 copy, byte for by
                 QByteArray want(stride * 9, '\x5a');
                 REQUIRE(pack_yuv422(image, order, YuvMatrix::Bt709,
                                     reinterpret_cast<std::uint8_t*>(got.data()), stride));
-                REQUIRE(pack_yuv422(image.convertToFormat(QImage::Format_RGB32), order,
-                                    YuvMatrix::Bt709, reinterpret_cast<std::uint8_t*>(want.data()),
-                                    stride));
+                REQUIRE(pack_yuv422(over_black(image), order, YuvMatrix::Bt709,
+                                    reinterpret_cast<std::uint8_t*>(want.data()), stride));
                 CHECK(got == want);
             }
         }
     }
 }
 
-TEST_CASE("write_bgra writes the bytes Qt's ARGB32 or RGB32 copy holds, and clears the rest",
+TEST_CASE("write_bgra writes Qt's ARGB32 or premultiplied copy, or the picture over black, "
+          "and clears the rest",
           "[render][pixelpack]")
 {
     for (const auto format : k_formats) {
-        for (const bool keep_alpha : {true, false}) {
+        for (const auto alpha : {BgraAlpha::Opaque, BgraAlpha::Straight, BgraAlpha::Premultiplied}) {
             const QImage image = mixed(format, 37, 9);
-            const QImage want = image.convertToFormat(keep_alpha ? QImage::Format_ARGB32
-                                                                 : QImage::Format_RGB32);
-            INFO("format " << int(format) << ", alpha " << keep_alpha);
+            const QImage want = alpha == BgraAlpha::Opaque ? over_black(image)
+                                : image.convertToFormat(alpha == BgraAlpha::Straight
+                                                            ? QImage::Format_ARGB32
+                                                            : QImage::Format_ARGB32_Premultiplied);
+            REQUIRE_FALSE(want.isNull());
+            INFO("format " << int(format) << ", alpha " << int(alpha));
 
             // Rows padded past the picture, and more rows than it has.
             const qsizetype stride = 37 * 4 + 12;
             QByteArray padded(stride * 12, '\xab');
             auto* dst = reinterpret_cast<std::uint8_t*>(padded.data());
-            REQUIRE(write_bgra(image, keep_alpha, dst, stride, 12));
+            REQUIRE(write_bgra(image, alpha, dst, stride, 12));
             for (int y = 0; y < 12; ++y) {
                 const std::uint8_t* row = dst + stride * y;
                 const qsizetype covered = y < 9 ? 37 * 4 : 0;
@@ -268,14 +288,35 @@ TEST_CASE("write_bgra writes the bytes Qt's ARGB32 or RGB32 copy holds, and clea
             const qsizetype narrow = 30 * 4;
             QByteArray cut(narrow * 5, '\xab');
             dst = reinterpret_cast<std::uint8_t*>(cut.data());
-            REQUIRE(write_bgra(image, keep_alpha, dst, narrow, 5));
+            REQUIRE(write_bgra(image, alpha, dst, narrow, 5));
             for (int y = 0; y < 5; ++y) {
                 CHECK(std::memcmp(dst + narrow * y, want.constScanLine(y), std::size_t(narrow))
                       == 0);
             }
         }
     }
-    CHECK_FALSE(write_bgra(QImage(), true, nullptr, 0, 0));
+    CHECK_FALSE(write_bgra(QImage(), BgraAlpha::Straight, nullptr, 0, 0));
+}
+
+// What the compositor paints is premultiplied. A 50% white pixel is mid grey
+// over black, and only straight alpha makes its colour white.
+TEST_CASE("A half see-through pixel is mid grey over black, white straight, and as painted "
+          "premultiplied",
+          "[render][pixelpack]")
+{
+    QImage half(2, 1, QImage::Format_ARGB32_Premultiplied);
+    half.fill(qRgba(128, 128, 128, 128));
+    const auto bgra = [&half](BgraAlpha alpha) {
+        QRgb out[2] = {};
+        REQUIRE(write_bgra(half, alpha, reinterpret_cast<std::uint8_t*>(out), 8, 1));
+        return out[0];
+    };
+    CHECK(bgra(BgraAlpha::Opaque) == 0xff808080U);
+    CHECK(bgra(BgraAlpha::Straight) == 0x80ffffffU);
+    CHECK(bgra(BgraAlpha::Premultiplied) == 0x80808080U);
+
+    const QByteArray grey = encode_yuyv(solid(2, 1, qRgb(128, 128, 128)));
+    CHECK(encode_yuyv(half) == grey);
 }
 
 TEST_CASE("encode_yuyv_into packs into the buffer it is given", "[render][pixelpack]")

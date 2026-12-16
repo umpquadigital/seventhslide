@@ -1090,13 +1090,17 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     REQUIRE_FALSE(n.value(QStringLiteral("onProgram")).toBool());
     REQUIRE(n.value(QStringLiteral("conflictOutput")).toString().isEmpty());
 
-    REQUIRE(keys(b) == fields("bmdProblem,driverPresent,keying,modeKey,modeName"));
+    REQUIRE(keys(b)
+            == fields("bmdKeying,bmdProblem,driverPresent,keying,modeKey,modeName,premultiplied"));
     REQUIRE(b.value(QStringLiteral("name")).toString() == QStringLiteral("Blackmagic 1"));
     REQUIRE(b.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("DeckLink Mini"));
     REQUIRE(b.value(QStringLiteral("missing")).toBool());
     REQUIRE(b.value(QStringLiteral("modeKey")).toString() == QStringLiteral("Hi59"));
     REQUIRE(b.value(QStringLiteral("modeName")).toString().isEmpty());
     REQUIRE_FALSE(b.value(QStringLiteral("keying")).toBool());
+    // A record that does not say is not keyed, and its fill is shaped.
+    REQUIRE(b.value(QStringLiteral("bmdKeying")).toString() == QStringLiteral("off"));
+    REQUIRE(b.value(QStringLiteral("premultiplied")).toBool());
     REQUIRE(b.value(QStringLiteral("driverPresent")).toBool()
             == seventhslide::render::bmd_runtime_available());
     // Its sound is on, as a record that does not say has it; it can be turned
@@ -1355,6 +1359,61 @@ TEST_CASE("A window destination opens on the desktop where it was left", "[rende
     again.replace_destinations(host.destination_records());
     CHECK(again.registry().find(id)->bounds == kept);
     CHECK(again.registry().find(id)->kind == seventhslide::render::DestinationKind::Window);
+}
+
+TEST_CASE("A Blackmagic destination keeps how it keys across a reload, and only it has a keyer",
+          "[render][bmd]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    // Records load without a card or driver.
+    const auto record = [](const char* id, const char* type) {
+        return nlohmann::json{
+            {"id", id}, {"output", "main"}, {"type", type}, {"key", "k"}, {"enabled", false}};
+    };
+    OutputWindowHost host;
+    host.replace_destinations(nlohmann::json::array({record("b", "bmd"), record("n", "ndi")}));
+    const QString bmd = QStringLiteral("b");
+    const QString ndi = QStringLiteral("n");
+
+    REQUIRE(host.set_destination_keying(bmd, true, true));
+    REQUIRE(host.set_destination_premultiplied(bmd, false));
+    OutputWindowHost again;
+    again.replace_destinations(host.destination_records());
+    const auto* d = again.registry().find(bmd);
+    REQUIRE(d != nullptr);
+    CHECK(d->alpha);
+    CHECK(d->external_key);
+    CHECK_FALSE(d->premultiplied);
+
+    REQUIRE(host.set_destination_keying(bmd, true, false));
+    again.replace_destinations(host.destination_records());
+    CHECK(again.registry().find(bmd)->alpha);
+    CHECK_FALSE(again.registry().find(bmd)->external_key);
+
+    // As the menu names it. Off keeps the kind, for when it is turned on again.
+    using seventhslide::app::bmd_keying_from_name;
+    using seventhslide::app::bmd_keying_name;
+    seventhslide::render::Destination keyed = *host.registry().find(bmd);
+    keyed.external_key = true;
+    CHECK(bmd_keying_name(keyed) == QStringLiteral("external"));
+    const auto off = bmd_keying_from_name(QStringLiteral("off"), keyed);
+    REQUIRE(off);
+    CHECK_FALSE(off->alpha);
+    CHECK(off->external);
+    const auto internal = bmd_keying_from_name(QStringLiteral("internal"), keyed);
+    REQUIRE(internal);
+    CHECK(internal->alpha);
+    CHECK_FALSE(internal->external);
+    CHECK_FALSE(bmd_keying_from_name(QStringLiteral("on"), keyed));
+    keyed.alpha = false;
+    CHECK(bmd_keying_name(keyed) == QStringLiteral("off"));
+
+    // NDI's transparency is its own; it has no keyer to choose.
+    CHECK_FALSE(host.set_destination_keying(ndi, true, true));
+    CHECK(host.last_error() == QStringLiteral("Only a Blackmagic destination has a keyer."));
+    CHECK_FALSE(host.set_destination_premultiplied(ndi, false));
+    CHECK_FALSE(host.registry().find(ndi)->alpha);
 }
 
 TEST_CASE("A window destination keeps its output's shape", "[render][window]")

@@ -67,11 +67,24 @@ inline constexpr std::array<render::DestinationKind, 6> k_destination_menu_kinds
 /// camera's also has the {message} for when it has no device, which is its
 /// {unavailable} reason while it cannot be added.
 [[nodiscard]] QVariantList destination_type_rows();
+/// How a Blackmagic destination keys, as its row and ``setBmdKeying`` say
+/// it: "off", "external" (fill and key) or "internal" (over the card's input).
+[[nodiscard]] QString bmd_keying_name(const render::Destination& d);
+/// Keying ``name`` (as ``bmd_keying_name``) for ``d``: whether it keys, and
+/// whether as fill and key. Off keeps the kind ``d`` has, for when keying is
+/// turned on again. Nullopt for no such name.
+struct BmdKeying {
+    bool alpha = false;
+    bool external = false;
+};
+[[nodiscard]] std::optional<BmdKeying> bmd_keying_from_name(const QString& name,
+                                                            const render::Destination& d);
 /// What destination ``d`` of ``registry`` is set to do, as a row, called
 /// ``title`` (``registry.titles()``): {id, output, type, enabled, ignoreLive,
 /// screenKey, targetKey, name, alpha, audio, audioCapable, sizable,
 /// soundAloneCapable, maxHeight, video, conflictOutput}, and of its kind
-/// modeKey, audioDevice (a window's with keepAspect) or stream. Not how it runs (screenLabel, live, closed,
+/// modeKey with bmdKeying and premultiplied, audioDevice (a window's with
+/// keepAspect) or stream. Not how it runs (screenLabel, live, closed,
 /// missing, and its kind's status), which is whoever runs it's to add.
 [[nodiscard]] QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
                                                   const render::Destination& d, const QString& title);

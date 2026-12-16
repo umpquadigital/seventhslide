@@ -406,6 +406,8 @@ nlohmann::json DestinationRegistry::records() const
             {"bounds", d.bounds.toStdString()},
             {"mode", d.mode_key.toStdString()},
             {"alpha", d.alpha},
+            {"external_key", d.external_key},
+            {"premultiplied", d.premultiplied},
             {"audio", d.audio},
             {"audio_device", d.audio_device.toStdString()},
             {"max_height", d.max_height},
@@ -458,6 +460,8 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         // An empty mode means "let the card pick".
         d.mode_key = text_of(o, "mode");
         d.alpha = json::bool_or(o, "alpha", false);
+        d.external_key = d.kind == DestinationKind::Bmd && json::bool_or(o, "external_key", false);
+        d.premultiplied = json::bool_or(o, "premultiplied", true);
         d.audio = json::bool_or(o, "audio", true);
         d.audio_device = text_of(o, "audio_device");
         // No height limit: as the output is.

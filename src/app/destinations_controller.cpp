@@ -278,6 +278,26 @@ QString DestinationsController::setAlpha(const QString& dest_id, bool alpha)
         tr("The destination could not be changed."), Refresh::Present);
 }
 
+QString DestinationsController::setBmdKeying(const QString& dest_id, const QString& keying)
+{
+    // A destination that is not there is the host's to report.
+    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
+    const auto to = d != nullptr ? bmd_keying_from_name(keying, *d) : BmdKeying{};
+    if (!to) {
+        return tr("The destination could not be changed.");
+    }
+    return apply_change(
+        dest_id, [&] { return host_->set_destination_keying(dest_id, to->alpha, to->external); },
+        tr("The destination could not be changed."), Refresh::Present);
+}
+
+QString DestinationsController::setPremultiplied(const QString& dest_id, bool premultiplied)
+{
+    return apply_change(
+        dest_id, [&] { return host_->set_destination_premultiplied(dest_id, premultiplied); },
+        tr("The destination could not be changed."), Refresh::Present);
+}
+
 QString DestinationsController::setAudio(const QString& dest_id, bool audio)
 {
     // The pictures are unchanged; the mixer's Outputs tab shows which
