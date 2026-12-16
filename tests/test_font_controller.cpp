@@ -16,6 +16,7 @@
 
 #include <seventhslide/db/font_repository.hpp>
 #include <seventhslide/layout/qt_font_faces.hpp>
+#include <seventhslide/theme/theme_elements.hpp>
 
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -31,6 +32,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -704,6 +706,25 @@ TEST_CASE("What a library names and has no font for is missing before anything d
     db.exec("DELETE FROM songs");
     fonts.refresh();
     CHECK_FALSE(fonts.missing().contains(QStringLiteral("Freckle Face")));
+}
+
+TEST_CASE("A follow-lines theme's line fonts are named as its text's are", "[fonts][app]")
+{
+    // A song body as a theme stores it.
+    seventhslide::theme::Element body;
+    body.binding = seventhslide::theme::ElementBinding::Lyrics;
+    body.object.font_family = "Gotham";
+    body.body.active_line.family = "Lobster Two";
+    body.body.other_lines.family = "Rightside";
+    seventhslide::theme::ElementSet set;
+    set.song.push_back(body);
+    const auto named = seventhslide::db::font_families_named_in(set.to_json());
+    for (const char* family : {"Gotham", "Lobster Two", "Rightside"}) {
+        CAPTURE(family);
+        CHECK(named.contains(family));
+    }
+    // Only a line type's: "family" means nothing anywhere else.
+    CHECK(seventhslide::db::font_families_named_in({{"family", "Tahoma"}}).empty());
 }
 
 TEST_CASE("What names a missing font is found by what the library calls it", "[fonts][app]")

@@ -80,9 +80,17 @@ void note_font_names(const nlohmann::json& document, std::set<std::string>& out)
                     if (!item.get_ref<const std::string&>().empty()) {
                         out.insert(item.get<std::string>());
                     }
-                } else {
-                    open.push_back(&item);
+                    continue;
                 }
+                // A song body's two follow-lines line types name a family each.
+                if ((key == "active_line" || key == "other_lines") && item.is_object()) {
+                    const auto family = item.find("family");
+                    if (family != item.end() && family->is_string()
+                        && !family->get_ref<const std::string&>().empty()) {
+                        out.insert(family->get<std::string>());
+                    }
+                }
+                open.push_back(&item);
             }
         }
     }
