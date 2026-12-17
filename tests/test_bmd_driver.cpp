@@ -403,6 +403,17 @@ TEST_CASE("A Blackmagic output keys and stops keying while it runs, never openin
         sink.present(empty());
         REQUIRE(wait_until([&] { return shows(fake.log(), 0, 0, 0, 0); }, 10000));
 
+        // Off and on again in one turn: the picture asked for in between is
+        // painted over black, and reaches the card while it still keys. It
+        // is never shown there; the one painted for the keyer follows.
+        sink.set_alpha_enabled(false);
+        sink.present(empty());
+        sink.set_alpha_enabled(true);
+        seventhslide::test::run_events_for(200);
+        REQUIRE(wait_until(
+            [&] { return fake.log().keyer == 1 && shows(fake.log(), 0, 0, 0, 0); }, 10000));
+        CHECK(fake.log().opaque_black_keyed == 0);
+
         // Off again: opaque black once more.
         sink.set_alpha_enabled(false);
         REQUIRE(wait_until(

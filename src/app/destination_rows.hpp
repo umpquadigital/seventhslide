@@ -70,13 +70,13 @@ inline constexpr std::array<render::DestinationKind, 6> k_destination_menu_kinds
 /// How a Blackmagic destination keys, as its row and ``setBmdKeying`` say
 /// it: "off", "external" (fill and key) or "internal" (over the card's input).
 [[nodiscard]] QString bmd_keying_name(const render::Destination& d);
-/// Keying ``name`` (as ``bmd_keying_name``) for ``d``: whether it keys, and
-/// whether as fill and key. Off keeps the kind ``d`` has, for when keying is
-/// turned on again. Nullopt for no such name.
+/// Whether a Blackmagic destination keys, and whether as fill and key.
 struct BmdKeying {
     bool alpha = false;
     bool external = false;
 };
+/// Keying ``name`` (as ``bmd_keying_name``) for ``d``. Off keeps the kind
+/// ``d`` has, for when keying is turned on again. Nullopt for no such name.
 [[nodiscard]] std::optional<BmdKeying> bmd_keying_from_name(const QString& name,
                                                             const render::Destination& d);
 /// What destination ``d`` of ``registry`` is set to do, as a row, called

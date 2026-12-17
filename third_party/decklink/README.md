@@ -126,7 +126,7 @@ with one must check:
       output is enabled)
 - [ ] Fill and key on two connectors into an ATEM: shaped fill with Pre
       Multiplied Key on, unshaped with it off, show no fringe
-- [ ] Embedded audio on the output
+- [ ] Embedded audio on the output, with no gap when Keying is changed live
 - [ ] Input capture, following a change of signal
 - [ ] Unplugging the card (or changing its profile) while it is live
 

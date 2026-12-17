@@ -726,11 +726,8 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         const bool want_external = d_->external;
         const bool want_key = keyer && d_->keys(want_external);
         if (keyer_on && (!want_key || on_external != want_external)) {
-            // To the other kind over a clear frame, so neither keys a picture
-            // packed for the other.
-            if (want_key) {
-                filled = show_clear_frame(*output.get(), frame.get());
-            }
+            // Off, or to the other kind, which turns on below over a clear
+            // frame of its own: it never keys a picture packed for this one.
             keyer->Disable();
             keyer_on = false;
             d_->keying = false;
@@ -738,6 +735,11 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         }
         if (!keyer_on && want_key) {
             turn_keyer_on(want_external);
+        }
+        if (audio_on_card && (keyer_on != was_keyed || on_external != was_external)) {
+            // The clear frames shown to turn the keyer took frames of the
+            // sound the card holds: topped up before the picture's own show.
+            write_audio(*output.get(), d_->drift, audio_target, audio_floats, audio_ints);
         }
         if (const auto now = std::chrono::steady_clock::now();
             now >= next_input_poll || keyer_on != was_keyed || on_external != was_external) {
