@@ -78,6 +78,8 @@ ALLOWED = {
                                        "and FFmpeg left to read a slow file before it is unloaded"),
     "test_background_image_cache.cpp": (50, 0, "a second request given time to find the decode in "
                                                "flight"),
+    "test_bmd_driver.cpp": (200, 0, "a picture painted over black given time to reach a keyed "
+                            "card, which must never show it"),
     "test_color_picker.cpp": (60, 0, "the picker's clicks, through the click helper"),
     "test_destination_format.cpp": (360, 0, "keepalive ticks that must send nothing new"),
     "test_discovery.cpp": (45650, 0, "Reach's retries, back-off and forgetting, on intervals the "
