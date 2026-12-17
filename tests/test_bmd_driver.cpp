@@ -560,7 +560,7 @@ TEST_CASE("A Blackmagic output keying over its input says when there is nothing 
         CHECK(sink.status().error.isEmpty());
 
         // The signal goes: said, and the list told; gone once it is back.
-        seventhslide::test::run_events_for(50);  // what turning the keyer on told
+        REQUIRE(wait_until([&] { return changes > 0; }, 10000));  // the keyer turning on
         changes = 0;
         fake.set_input(0, k_mode_unknown);
         REQUIRE(wait_until([&] { return sink.status().error == no_signal && changes > 0; },
