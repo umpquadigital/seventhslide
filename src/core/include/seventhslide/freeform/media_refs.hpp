@@ -34,8 +34,8 @@ void visit_media(Object& obj, Fn&& fn)
             fn(obj.video.poster, MediaRefKind::Picture);
         }
     }
-    // A picture fill's file: in use, or kept from when it was.
-    if (obj.fill.kind == canvas::FillKind::Picture || !obj.fill.picture.file.empty()) {
+    // A fill's picture, while the fill is a picture.
+    if (obj.fill.kind == canvas::FillKind::Picture) {
         fn(obj.fill.picture.file, MediaRefKind::Picture);
     }
 }

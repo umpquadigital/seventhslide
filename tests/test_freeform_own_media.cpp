@@ -117,6 +117,7 @@ TEST_CASE("Taking a document's files makes each its owner's own", "[freeform][ow
     auto doc = document("ab12.png", "/static/theme_backgrounds/t1.image.cd34.png",
                         ff::own_media_url(others));
     // The library's picture named twice: one file.
+    doc.decks[0].slides[0].objects[0].fill.kind = seventhslide::canvas::FillKind::Picture;
     doc.decks[0].slides[0].objects[0].fill.picture.file = "/static/images/ab12.png";
     const auto taken = ff::take_own_media(doc, k_owner, root, [](std::string_view ref, seventhslide::canvas::MediaRefKind) {
         return ref.starts_with("/static/theme_backgrounds/") ? std::string("Dawn") : std::string("Lilies.png");
@@ -223,4 +224,38 @@ TEST_CASE("An owner's files no document names go", "[freeform][own-media]")
     fs::remove(writing);
     CHECK(ff::remove_unnamed_own_media(root, k_owner, {}) == 2);
     CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner)));
+}
+
+TEST_CASE("A fill that is not a picture keeps no file of its own", "[freeform][own-media]")
+{
+    const seventhslide::test::TempDir tmp;
+    const auto& root = tmp.path;
+    write_file(root / "images" / "ab12.png", "library picture");
+    const ff::OwnMedia left{k_owner, "1111aaaa-Left.png"};
+    write_file(ff::own_media_path(root, left), left.name);
+
+    // A box whose fill was a picture before it was a colour.
+    auto doc = document("", "");
+    auto& box = doc.decks[0].slides[0].objects[0];
+    box.type = ff::ObjectType::Text;
+    box.fill.color = "#123456";
+    box.fill.picture.file = "ab12.png";
+    const auto taken = ff::take_own_media(doc, k_owner, root);
+    CHECK(taken.taken == 0);
+    CHECK(taken.missing == 0);
+    CHECK(box.fill.picture.file == "ab12.png");
+    CHECK_FALSE(fs::exists(ff::own_media_dir(root, k_owner) / "ab12.png"));
+
+    // Stored naming one of its owner's files: the file is no one's, and goes.
+    auto stored = document("", "").to_json();
+    stored["decks"][0]["slides"][0]["objects"][0] = {
+        {"id", "box"},
+        {"type", "text"},
+        {"fill", "#123456"},
+        {"fill_picture", {{"file", ff::own_media_url(left)}, {"fit", "cover"}}}};
+    std::set<std::string, std::less<>> named;
+    ff::note_own_media(stored, named);
+    CHECK(named.empty());
+    CHECK(ff::remove_unnamed_own_media(root, k_owner, named) == 1);
+    CHECK_FALSE(fs::exists(ff::own_media_path(root, left)));
 }

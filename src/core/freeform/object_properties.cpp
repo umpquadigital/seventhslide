@@ -524,6 +524,11 @@ constexpr std::array k_properties = {
                      return EditResult::fail("invalid fill kind");
                  }
                  o.fill.kind = *kind;
+                 // A fill that is not a picture holds none; chosen again, a
+                 // picture fill starts with none.
+                 if (*kind != canvas::FillKind::Picture) {
+                     o.fill.picture = {};
+                 }
                  // Solid with no colour would paint nothing: a shape takes a
                  // new shape's colour, a box a translucent one its text
                  // shows through, for the operator to change.

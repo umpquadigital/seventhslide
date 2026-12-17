@@ -209,6 +209,59 @@ TEST_CASE("every file field in the object table is one to_json writes", "[freefo
     }
 }
 
+TEST_CASE("A fill that is not a picture stores, reads and names no picture", "[freeform][document][media]")
+{
+    namespace cv = seventhslide::canvas;
+    const auto named = [](auto& obj) {
+        int n = 0;
+        seventhslide::freeform::visit_media(obj, [&n](auto&, cv::MediaRefKind) { ++n; });
+        return n;
+    };
+    const auto named_stored = [](const nlohmann::json& obj) {
+        int n = 0;
+        cv::visit_object_media(obj, [&n](const nlohmann::json&, cv::MediaRefKind) { ++n; });
+        return n;
+    };
+
+    seventhslide::freeform::Object box;
+    box.type = ObjectType::Text;
+    box.fill.color = "#123456";
+    box.fill.picture = {.file = "old.png", .fit = "fill"};
+    CHECK(named(box) == 0);
+    nlohmann::json j;
+    seventhslide::freeform::to_json(j, box);
+    CHECK_FALSE(j.contains("fill_picture"));
+
+    // Stored with one, by a solid fill (its kind left out), none or a
+    // gradient: read without it, and walked past.
+    for (const char* kind : {"", "solid", "none", "gradient"}) {
+        INFO(kind);
+        nlohmann::json stored = {{"id", "o1"},
+                                 {"type", "text"},
+                                 {"fill", "#123456"},
+                                 {"fill_picture", {{"file", "old.png"}, {"fit", "fill"}}}};
+        if (*kind != '\0') {
+            stored["fill_kind"] = kind;
+        }
+        seventhslide::freeform::Object read;
+        seventhslide::freeform::from_json(stored, read);
+        CHECK(read.fill.picture == cv::PictureFill{});
+        CHECK(named_stored(stored) == 0);
+    }
+
+    // A picture fill keeps and names its picture.
+    const nlohmann::json picture = {{"id", "o1"},
+                                    {"type", "text"},
+                                    {"fill_kind", "picture"},
+                                    {"fill_picture", {{"file", "new.png"}, {"fit", "fill"}}}};
+    seventhslide::freeform::Object read;
+    seventhslide::freeform::from_json(picture, read);
+    CHECK(read.fill.picture.file == "new.png");
+    CHECK(read.fill.picture.fit == "fill");
+    CHECK(named(read) == 1);
+    CHECK(named_stored(picture) == 1);
+}
+
 TEST_CASE("an object's parts round-trip and are stored only when set", "[freeform][document][parts]")
 {
     namespace cv = seventhslide::canvas;
@@ -246,7 +299,6 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
     text.fill.gradient = {.kind = cv::GradientKind::Radial,
                           .angle = 30,
                           .stops = {{0, "#000000"}, {1, "#ffffff"}}};
-    text.fill.picture = {.file = "paper.png", .fit = "fill", .crop = {.left = 0.1, .bottom = 0.2}};
     text.line = {.color = "#00ff00", .width = 3, .dash = cv::LineDash::DashDot,
                  .start = cv::LineEnd::Arrow, .end = cv::LineEnd::Dot};
     text.effects.shadow = {.on = true, .color = "#ff000000", .blur = 4, .distance = 2, .angle = 90};
@@ -272,6 +324,13 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
     j["link"] = {{"kind", "slide"}, {"slide_id", "s7"}};
     seventhslide::freeform::from_json(j, read);
     CHECK(read == text);
+
+    seventhslide::freeform::Object filled = text;
+    filled.fill.kind = cv::FillKind::Picture;
+    filled.fill.picture = {.file = "paper.png", .fit = "fill", .crop = {.left = 0.1, .bottom = 0.2}};
+    seventhslide::freeform::to_json(j, filled);
+    seventhslide::freeform::from_json(j, read);
+    CHECK(read == filled);
 
     seventhslide::freeform::Object picture;
     picture.type = ObjectType::Image;

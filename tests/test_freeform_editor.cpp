@@ -123,6 +123,27 @@ TEST_CASE("Editor adds a shape of the requested kind", "[freeform][editor]")
     REQUIRE(ed.current_slide()->objects[0].shape_kind == ShapeKind::Star);
 }
 
+TEST_CASE("Undo brings back the picture a fill let go", "[freeform][editor][fill]")
+{
+    using seventhslide::canvas::FillKind;
+
+    Editor ed;
+    ed.load(two_outputs(), "out-main");
+    REQUIRE(ed.add_shape(seventhslide::geom::ShapeKind::Ellipse));
+    REQUIRE(ed.set_property("fill_picture_file", "ocean.png"));
+    REQUIRE(ed.set_property("fill_picture_fit", "contain"));
+    for (const char* kind : {"none", "solid", "gradient"}) {
+        INFO(kind);
+        REQUIRE(ed.set_property("fill_kind", kind));
+        CHECK(ed.selected_item()->fill.picture.file.empty());
+        REQUIRE(ed.undo());
+        const auto& fill = ed.current_slide()->objects[0].fill;
+        CHECK(fill.kind == FillKind::Picture);
+        CHECK(fill.picture.file == "ocean.png");
+        CHECK(fill.picture.fit == "contain");
+    }
+}
+
 TEST_CASE("Editor clamps shape adjustments to the kind's window", "[freeform][editor]")
 {
     using seventhslide::geom::ShapeAdjust;

@@ -124,6 +124,23 @@ TEST_CASE("referenced_images sees every place an image is shown", "[db][media][r
         (void)freeforms.create_item(item);
         REQUIRE(referenced(media, "f.png"));
     }
+    SECTION("a fill that is not a picture shows none it still names")
+    {
+        auto doc = doc_with_image("a.png");
+        auto& obj = doc["decks"][0]["slides"][0]["objects"][0];
+        obj["fill_picture"] = {{"file", "f.png"}, {"fit", "cover"}};
+        seventhslide::model::FreeformItem item;
+        item.name = "Promo";
+        item.document = doc;
+        (void)freeforms.create_item(item);
+        REQUIRE_FALSE(referenced(media, "f.png"));
+        for (const char* kind : {"solid", "none", "gradient"}) {
+            INFO(kind);
+            obj["fill_kind"] = kind;
+            (void)services.add_item(sid, "freeform", {{"document", doc}});
+            REQUIRE_FALSE(referenced(media, "f.png"));
+        }
+    }
     SECTION("other filenames and malformed rows do not count")
     {
         (void)services.add_item(sid, "image", {{"filename", "other.png"}});
@@ -336,7 +353,8 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     facade.set_media_root(root);
     auto* media = facade.media_repo();
 
-    for (const char* fn : {"in-folder-item.png", "in-freeform.png", "orphan.png", "solo.png"}) {
+    for (const char* fn : {"in-folder-item.png", "in-freeform.png", "orphan.png", "solo.png", "in-fill.png",
+                           "left-by-fill.png"}) {
         touch(root / "images" / fn);
         media->upsert_file(seventhslide::db::MediaKind::Image, fn, std::string("Nice ") + fn);
     }
@@ -353,6 +371,21 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     promo.name = "Promo";
     promo.document = doc_with_image("in-freeform.png");
     (void)facade.freeform_repo()->create_item(promo);
+    // A card whose box fills with one picture, and whose other box's fill
+    // was a picture before it was a colour.
+    seventhslide::model::FreeformItem card;
+    card.name = "Card";
+    card.document = doc_with_image("in-freeform.png");
+    auto& objects = card.document["decks"][0]["slides"][0]["objects"];
+    objects.push_back({{"id", "o8"},
+                       {"type", "text"},
+                       {"fill_kind", "picture"},
+                       {"fill_picture", {{"file", "in-fill.png"}, {"fit", "cover"}}}});
+    objects.push_back({{"id", "o9"},
+                       {"type", "text"},
+                       {"fill", "#123456"},
+                       {"fill_picture", {{"file", "left-by-fill.png"}, {"fit", "cover"}}}});
+    (void)facade.freeform_repo()->create_item(card);
 
     SECTION("folder delete")
     {
@@ -375,6 +408,16 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
                     .isEmpty());
         REQUIRE(std::filesystem::exists(root / "images" / "in-freeform.png"));
         REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "in-freeform.png")->library_visible);
+    }
+    SECTION("a picture a fill shows is hidden; one it let go is removed")
+    {
+        auto* images = facade.media()->library(MediaKindQml::Image);
+        REQUIRE(images->delete_file(QStringLiteral("in-fill.png")).isEmpty());
+        REQUIRE(std::filesystem::exists(root / "images" / "in-fill.png"));
+        REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "in-fill.png")->library_visible);
+        REQUIRE(images->delete_file(QStringLiteral("left-by-fill.png")).isEmpty());
+        REQUIRE_FALSE(std::filesystem::exists(root / "images" / "left-by-fill.png"));
+        REQUIRE_FALSE(media->get_file(seventhslide::db::MediaKind::Image, "left-by-fill.png"));
     }
     SECTION("single unused image is removed")
     {

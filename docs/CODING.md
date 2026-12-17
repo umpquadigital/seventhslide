@@ -1413,7 +1413,10 @@ A new part of an object touches these places, in this order:
 6. A sidebar section's rows (a new section is a file of its own).
 
 A part that names a file is also one row of `canvas/media_refs.hpp`, with the
-walk in `freeform/media_refs.hpp` beside it.
+walk in `freeform/media_refs.hpp` beside it. A file that counts only while
+another field says so (a fill's picture, while the fill is a picture) is
+walked only then, in both walks, and is left out of the stored form
+otherwise.
 
 ### Animations and video
 

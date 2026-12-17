@@ -481,7 +481,8 @@ void to_json(nlohmann::json& j, const Object& v)
     if (v.fill.gradient != default_fill.gradient) {
         j["gradient"] = v.fill.gradient;
     }
-    if (v.fill.picture != default_fill.picture) {
+    // A fill's picture only while the fill is a picture.
+    if (v.fill.kind == FillKind::Picture && v.fill.picture != default_fill.picture) {
         j["fill_picture"] = v.fill.picture;
     }
     if (v.line.dash != default_line.dash) {
@@ -570,7 +571,8 @@ void from_json(const nlohmann::json& j, Object& v)
     if (const auto* g = json::find(j, "gradient"); g != nullptr && g->is_object()) {
         v.fill.gradient = g->get<Gradient>();
     }
-    if (const auto* p = json::find(j, "fill_picture"); p != nullptr && p->is_object()) {
+    if (const auto* p = json::find(j, "fill_picture");
+        p != nullptr && p->is_object() && v.fill.kind == FillKind::Picture) {
         v.fill.picture = p->get<PictureFill>();
     }
     v.line.color =
