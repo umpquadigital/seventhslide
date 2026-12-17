@@ -280,9 +280,14 @@ QString DestinationsController::setAlpha(const QString& dest_id, bool alpha)
 
 QString DestinationsController::setBmdKeying(const QString& dest_id, const QString& keying)
 {
-    // A destination that is not there is the host's to report.
-    const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
-    const auto to = d != nullptr ? bmd_keying_from_name(keying, *d) : BmdKeying{};
+    if (host_ == nullptr) {
+        return outputs_not_running();
+    }
+    const auto* d = host_->registry().find(dest_id);
+    if (d == nullptr) {
+        return refusal::destination_gone();
+    }
+    const auto to = bmd_keying_from_name(keying, *d);
     if (!to) {
         return tr("The destination could not be changed.");
     }

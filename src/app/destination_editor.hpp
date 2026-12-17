@@ -114,7 +114,7 @@ public:
     /// DeckLink devices ({key, name, label, assignedOutput,
     /// supportsInternalKeying, supportsExternalKeying}).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicDevices() const = 0;
-    /// The video modes ``device_id`` sends ({key, name}).
+    /// The video modes ``device_id`` sends ({key, name, canKey}).
     Q_INVOKABLE [[nodiscard]] virtual QVariantList blackmagicModes(const QString& device_id) const = 0;
     /// What sends to DeckLink devices: {available, version, path,
     /// deviceCount, message}, looked for again.
