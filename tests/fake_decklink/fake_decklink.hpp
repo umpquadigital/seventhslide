@@ -70,10 +70,14 @@ int fake_decklink_signal(std::uint32_t mode, int rgb);
 /// fill and key out). It starts with the internal one only. Its keyer
 /// refuses to turn on as one it lacks.
 void fake_decklink_set_keyers(int internal, int external);
-/// Whether the card can key in 1080p59.94 (it can at first). 1080i59.94,
-/// played only in YUV, never keys.
+/// Whether the card can key in 1080p59.94 and 1080p29.97 (it can at
+/// first). 1080i59.94, played only in YUV, never keys.
 void fake_decklink_set_keyable(int keyable);
 /// The keyer refuses to turn on though the card says it has one: as
 /// internal (1), as external (2), as either (3) or never (0).
 void fake_decklink_refuse_keyer(int refuse);
+/// What the card says of its input: a signal (1) or none (0), and the mode
+/// it detects there (bmdModeUnknown when it cannot tell); -1 says nothing,
+/// as at first.
+void fake_decklink_set_input(int locked, std::uint32_t detected);
 }

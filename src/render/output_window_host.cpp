@@ -61,7 +61,12 @@ OutputWindowHost::~OutputWindowHost() = default;
 OffscreenSink::Status OutputWindowHost::sink_status(const QString& dest_id) const
 {
     const OffscreenSink* sink = surfaces_.sink(dest_id);
-    return sink != nullptr ? sink->status() : OffscreenSink::Status{};
+    if (sink == nullptr) {
+        return {};
+    }
+    OffscreenSink::Status s = sink->status();
+    s.solid_key = sink->solid_key();
+    return s;
 }
 
 QHash<QString, QString> OutputWindowHost::live_targets(DestinationKind kind) const

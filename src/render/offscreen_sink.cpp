@@ -2,12 +2,42 @@
 
 #include <seventhslide/render/destination.hpp>
 
+#include <QImage>
+#include <QRgb>
 #include <QTimer>
 
 #include <algorithm>
 #include <utility>
 
 namespace seventhslide::render {
+namespace {
+
+/// No point of ``image`` is see-through: alpha 255 at the centre of every
+/// cell of a 16 x 9 grid. Sampled, so a hole smaller than a cell can be
+/// missed; a picture over a transparent background never covers.
+[[nodiscard]] bool covers_frame(const QImage& image)
+{
+    if (image.isNull()) {
+        return false;
+    }
+    if (!image.hasAlphaChannel()) {
+        return true;
+    }
+    constexpr int k_cols = 16;
+    constexpr int k_rows = 9;
+    for (int row = 0; row < k_rows; ++row) {
+        const int y = (2 * row + 1) * image.height() / (2 * k_rows);
+        for (int col = 0; col < k_cols; ++col) {
+            const int x = (2 * col + 1) * image.width() / (2 * k_cols);
+            if (qAlpha(image.pixel(x, y)) != 255) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+}  // namespace
 
 int even_dim(int n)
 {
@@ -107,8 +137,10 @@ void OffscreenSink::set_video_enabled(bool on)
     video_ = on;
     sync_timer();
     if (!on) {
-        // Sound alone paints nothing: its cadence and size no longer count.
+        // Sound alone paints nothing: its cadence and size no longer count,
+        // and there is no picture to key.
         seat_.reset();
+        set_solid_key(false);
     } else if (live_) {
         seat_ = presenter_->seat(tick_interval_ms());
     }
@@ -156,6 +188,7 @@ void OffscreenSink::stop()
     }
     on_stop();
     live_ = false;
+    solid_key_ = false;
     // Its cadence and its size no longer decide this output's transitions.
     seat_.reset();
     target_.clear();
@@ -212,6 +245,13 @@ void OffscreenSink::set_static_root(std::filesystem::path root)
     presenter_->set_static_root(std::move(root));
 }
 
+void OffscreenSink::set_solid_key(bool solid)
+{
+    if (std::exchange(solid_key_, solid) != solid) {
+        emit statusChanged();
+    }
+}
+
 void OffscreenSink::tick()
 {
     if (!live_ || !video_ || !seat_) {
@@ -237,7 +277,8 @@ void OffscreenSink::tick()
     // shallow copy would make the presenter's next paint detach, which is
     // exactly the buffer reuse we are here for.
     presenter_->request(*seat_, size, letterbox, this,
-                        [this, asked = Asked{run_, revision, changed, size, letterbox.rgba()}](
+                        [this, asked = Asked{run_, revision, changed, presenter_->is_fading(),
+                                             size, letterbox.rgba()}](
                             QImage image) {
                             take_picture(asked, std::move(image));
                         });
@@ -260,6 +301,12 @@ void OffscreenSink::take_picture(const Asked& asked, QImage image)
         seen_revision_ = asked.revision;
         picture_letterbox_ = asked.letterbox;
         deliver(image, asked.changed);
+        // Asked over a transparent letterbox: the picture is to be keyed.
+        // Not mid-transition, where one opaque background dissolving into
+        // another is see-through for a moment: the settled pictures say.
+        if (asked.changed && !asked.fading) {
+            set_solid_key(qAlpha(asked.letterbox) == 0 && covers_frame(image));
+        }
     }
     if (again) {
         tick();

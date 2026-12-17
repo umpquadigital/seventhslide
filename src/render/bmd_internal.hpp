@@ -198,6 +198,32 @@ template <typename Mode = BMDDisplayMode>
     }
 }
 
+/// An input in ``input`` can be keyed over by an output in ``output``: the
+/// same mode, or 1080i and 1080p at half its rate either way round - the
+/// same picture as PsF, which a card may detect as either.
+[[nodiscard]] inline bool same_signal(std::uint32_t input, std::uint32_t output)
+{
+    struct Pair {
+        std::uint32_t interlaced;
+        std::uint32_t psf;
+    };
+    static constexpr Pair k_psf[] = {
+        {bmdModeHD1080i50, bmdModeHD1080p25},
+        {bmdModeHD1080i5994, bmdModeHD1080p2997},
+        {bmdModeHD1080i6000, bmdModeHD1080p30},
+    };
+    if (input == output) {
+        return true;
+    }
+    for (const Pair& p : k_psf) {
+        if ((input == p.interlaced && output == p.psf)
+            || (input == p.psf && output == p.interlaced)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /// Whether ``output`` can play ``mode`` in ``format``, on whichever connector
 /// it uses, with the card's up, down and cross conversion off: the modes
 /// asked about are the card's own list.
