@@ -125,10 +125,19 @@ public:
         bool hardware_encoder = false;
         int bitrate_kbps = 0;
         QString error;
+        /// The picture is keyed and nothing in it is see-through: keyed, it
+        /// covers the whole program (``solid_key``). Filled by
+        /// OutputWindowHost::sink_status, not by a sink's own ``status``.
+        bool solid_key = false;
     };
     /// What the sink says now. A sink whose status can change on its own (a
     /// receiver connecting) says so with ``statusChanged``.
     [[nodiscard]] virtual Status status() const { return {}; }
+
+    /// The last picture was asked for keyed (over a transparent letterbox)
+    /// and nothing in it is see-through, sampled on a grid. Says so with
+    /// ``statusChanged``. False while not live or sending no pictures.
+    [[nodiscard]] bool solid_key() const noexcept { return solid_key_; }
 
     /// Send an alpha channel over a transparent background, so a downstream
     /// switcher can key the output. A transport that cannot carry alpha
@@ -219,12 +228,17 @@ private:
         std::uint64_t run = 0;
         std::uint64_t revision = 0;
         bool changed = false;
+        /// A transition was running.
+        bool fading = false;
         QSize size;
         QRgb letterbox = 0;
     };
     /// The picture ``tick`` asked for has come: deliver it, unless the sink
     /// stopped, started again or changed size meanwhile.
     void take_picture(const Asked& asked, QImage image);
+
+    /// ``solid_key`` is now ``solid``; a change is signalled.
+    void set_solid_key(bool solid);
 
     /// The size to draw at for the full size ``full_size_``: limited by
     /// ``max_height_``, then as the transport can carry it.
@@ -245,6 +259,7 @@ private:
     QSize full_size_{geom::k_reference_canvas.width, geom::k_reference_canvas.height};
     int max_height_ = 0;
     bool video_ = true;
+    bool solid_key_ = false;
 
     /// Presentation revision last delivered, so a sink knows the picture moved
     /// without keeping dirty state of its own.

@@ -98,6 +98,9 @@ bool show_clear_frame(IDeckLinkOutput& output, IDeckLinkMutableVideoFrame* frame
 /// pictures: one may fail on its own.
 constexpr int k_failed_shows_reported = 3;
 
+/// How often the writer asks the card about its input while it keys over it.
+constexpr std::chrono::milliseconds k_input_poll{500};
+
 /// Top the card's sound up from ``drift`` (see bmd_audio_top_up).
 void write_audio(IDeckLinkOutput& output, audio::DriftBuffer& drift, std::uint32_t target,
                  std::vector<float>& floats, std::vector<std::int32_t>& ints)
@@ -122,6 +125,11 @@ void write_audio(IDeckLinkOutput& output, audio::DriftBuffer& drift, std::uint32
 }  // namespace
 
 struct BmdSink::Impl {
+    /// What the card says of the input it keys over, when that is a reason
+    /// the key cannot work. Unknown also when all is well, or when the card
+    /// does not say.
+    enum class Input { Unknown, NoSignal, OtherMode };
+
     QString mode_key;
     /// The operator's settings. Set on the GUI thread; the writer reads them
     /// to turn the keyer on, off or to the other kind between frames.
@@ -153,6 +161,8 @@ struct BmdSink::Impl {
     std::atomic<bool> external_refused{false};
     /// The keyer is on now.
     std::atomic<bool> keying{false};
+    /// Keying over its input, what the card says of that input.
+    std::atomic<Input> input{Input::Unknown};
     /// The card has refused the last few pictures (unplugged, or its
     /// profile changed under it).
     std::atomic<bool> show_failing{false};
@@ -193,6 +203,7 @@ struct BmdSink::Impl {
         internal_refused = false;
         external_refused = false;
         keying = false;
+        input = Input::Unknown;
     }
 };
 
@@ -299,6 +310,20 @@ OffscreenSink::Status BmdSink::status() const
         s.error = QStringLiteral("This Blackmagic device cannot key over its input.");
     } else if (!d_->can_key) {
         s.error = QStringLiteral("This Blackmagic device cannot key in %1.").arg(s.mode_name);
+    } else if (!external && d_->keying) {
+        switch (d_->input.load()) {
+        case Impl::Input::NoSignal:
+            s.error = QStringLiteral(
+                "There is no signal on the Blackmagic device's input to key over.");
+            break;
+        case Impl::Input::OtherMode:
+            s.error = QStringLiteral(
+                          "The Blackmagic device's input is not in %1, so it cannot key over it.")
+                          .arg(s.mode_name);
+            break;
+        case Impl::Input::Unknown:
+            break;
+        }
     }
     return s;
 }
@@ -480,6 +505,9 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
     ComRef<IDeckLinkKeyer> keyer;
     // Held while the output runs: what is set through it lasts that long.
     ComRef<IDeckLinkConfiguration> config;
+    // What the card says of its input; null when it says nothing.
+    ComRef<IDeckLinkStatus> card_status;
+    BMDDisplayMode display_mode{};
     QString error;
     bool ok = false;
     bool audio_on_card = false;
@@ -530,6 +558,33 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         }
         notify(true);
     };
+    // Keying over its input, whether that input is one it can key over: a
+    // signal, in the output's mode. Unknown when the card does not say - a
+    // mode it could not detect included - so it never warns on a guess.
+    const auto read_input = [&]() {
+        using Input = Impl::Input;
+        if (!card_status || !keyer_on || on_external) {
+            return Input::Unknown;
+        }
+        bool locked = false;
+        if (card_status->GetFlag(bmdDeckLinkStatusVideoInputSignalLocked, &locked) != S_OK) {
+            return Input::Unknown;
+        }
+        if (!locked) {
+            return Input::NoSignal;
+        }
+        int64_t detected = 0;
+        if (card_status->GetInt(bmdDeckLinkStatusDetectedVideoInputMode, &detected) != S_OK) {
+            return Input::Unknown;
+        }
+        const auto input_mode = std::uint32_t(detected);
+        const std::uint32_t output_mode = display_mode;
+        if (input_mode == 0 || input_mode == std::uint32_t(bmdModeUnknown)
+            || bmd::same_signal(input_mode, output_mode)) {
+            return Input::Unknown;
+        }
+        return Input::OtherMode;
+    };
 
     do {
         device = bmd::find_device(target());
@@ -546,7 +601,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         }
         output = ComRef<IDeckLinkOutput>(raw_output);
 
-        const BMDDisplayMode display_mode = bmd::display_mode_from_key(mode.key);
+        display_mode = bmd::display_mode_from_key(mode.key);
 
         // BGRA first: it needs no colour conversion from what we render, and
         // it is the only way to carry alpha for the keyer. Not every output
@@ -607,6 +662,13 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
                 config->SetInt(bmdDeckLinkConfigInternalKeyingAncillaryDataSource,
                                bmdInternalKeyingUsesAncillaryDataFromInputSignal);
             }
+            // Asked whether there is a picture to key over.
+            IDeckLinkStatus* raw_status = nullptr;
+            if (device->QueryInterface(IID_IDeckLinkStatus, reinterpret_cast<void**>(&raw_status))
+                    == S_OK
+                && raw_status != nullptr) {
+                card_status = ComRef<IDeckLinkStatus>(raw_status);
+            }
         }
 
         // Sound beside the pictures. A card that will not take it leaves the
@@ -649,11 +711,16 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
     const int stride = int(frame->GetRowBytes());
     const int rows = int(frame->GetHeight());
     int failed_shows = 0;
+    // The input is asked about on the first wake, and at once whenever the
+    // keyer turns on, off or to the other kind.
+    auto next_input_poll = std::chrono::steady_clock::time_point{};
     while (true) {
         auto next = d_->frames.wait(frame_period);
         if (next.stopped) {
             break;
         }
+        const bool was_keyed = keyer_on;
+        const bool was_external = on_external;
         // Keying follows the settings between frames, so the card never
         // restarts for them.
         const bool want_external = d_->external;
@@ -671,6 +738,13 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         }
         if (!keyer_on && want_key) {
             turn_keyer_on(want_external);
+        }
+        if (const auto now = std::chrono::steady_clock::now();
+            now >= next_input_poll || keyer_on != was_keyed || on_external != was_external) {
+            next_input_poll = now + k_input_poll;
+            if (const auto input = read_input(); d_->input.exchange(input) != input) {
+                notify(false);
+            }
         }
         QImage image = std::move(next.image);
         const bool show = next.handed;
@@ -716,6 +790,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
         keyer->Disable();
     }
     keyer.reset();
+    card_status.reset();
     config.reset();
     frame.reset();
     if (output) {

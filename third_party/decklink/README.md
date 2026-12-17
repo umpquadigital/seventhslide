@@ -113,6 +113,14 @@ with one must check:
 - [ ] The keyer (internal keying over the card's input): straight alpha is
       what it wants, and turning it on, off or to fill and key while live
       does not glitch
+- [ ] Keying over the input with no capture running, the card answers for
+      its input (`bmdDeckLinkStatusVideoInputSignalLocked`,
+      `bmdDeckLinkStatusDetectedVideoInputMode`): unplugging the input says
+      "no signal", a 1080i input under a 1080p59.94 output says "is not in",
+      and a good input says nothing. If the card answers "no signal" with a
+      good input, the message must go before a release. Also whether the
+      keyer refuses to turn on with no input, or one in another mode
+- [ ] 1080PsF into a 1080p29.97 output keys, and says nothing
 - [ ] Captions and timecode on the input pass through internal keying
       (`bmdDeckLinkConfigInternalKeyingAncillaryDataSource`, set after the
       output is enabled)

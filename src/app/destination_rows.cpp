@@ -314,8 +314,11 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
             // pictures; empty when all is well.
             m.insert(QStringLiteral("bmdProblem"), status.error);
             m.insert(QStringLiteral("driverPresent"), render::bmd_runtime_available());
+            // Keyed, and nothing in the picture is see-through.
+            m.insert(QStringLiteral("solidKey"), status.solid_key);
             break;
         case render::DestinationKind::Ndi:
+            m.insert(QStringLiteral("solidKey"), status.solid_key);
             m.insert(QStringLiteral("receivers"), status.receivers);
             m.insert(QStringLiteral("onProgram"), status.on_program);
             m.insert(QStringLiteral("onPreview"), status.on_preview);

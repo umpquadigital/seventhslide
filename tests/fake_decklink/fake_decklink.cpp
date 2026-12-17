@@ -9,9 +9,10 @@
 // answers only the interfaces a driver of that age had of those the build
 // uses: IUnknown and IDeckLink.
 //
-// One card, "Fake DeckLink (1)", with two modes: 1080p59.94, which it plays in
-// BGRA or 8-bit YUV, and 1080i59.94, in 8-bit YUV only. It keys internally,
-// in 1080p59.94; a test can take its keyers or that mode's keying away.
+// One card, "Fake DeckLink (1)", with three modes: 1080p59.94 and 1080p29.97,
+// which it plays in BGRA or 8-bit YUV, and 1080i59.94, in 8-bit YUV only. It
+// keys internally in its progressive modes; a test can take its keyers or
+// their keying away, and say what the card answers of its input.
 // Every object counts itself, so a test can see that all were released, and
 // the frame buffers check that their bytes are reached only between
 // StartAccess and EndAccess.
@@ -49,6 +50,10 @@ struct State {
     bool external_keyer = false;
     bool keyable = true;
     int refuse_keyer = 0;  // 1 internal, 2 external
+    // What the card says of its input: locked (1) or not (0), or nothing
+    // (-1); and the mode it detects there.
+    int input_locked = -1;
+    std::uint32_t input_detected = bmdModeUnknown;
     FakeDeckLinkLog log{};
     IDeckLinkInputCallback* callback = nullptr;
 };
@@ -141,6 +146,7 @@ struct ModeInfo {
 constexpr ModeInfo k_modes[] = {
     {bmdModeHD1080p5994, "1080p59.94", 1920, 1080, 1001, 60000, bmdProgressiveFrame},
     {bmdModeHD1080i5994, "1080i59.94", 1920, 1080, 1001, 30000, bmdUpperFieldFirst},
+    {bmdModeHD1080p2997, "1080p29.97", 1920, 1080, 1001, 30000, bmdProgressiveFrame},
 };
 
 const ModeInfo* find_mode(BMDDisplayMode mode)
@@ -498,6 +504,57 @@ private:
     REFIID own_iid() const override { return IID_IDeckLinkConfiguration; }
 };
 
+/// What the card says of itself: only whether its input has a signal, and
+/// the mode it detects there.
+class FakeStatus final : public Counted<IDeckLinkStatus> {
+public:
+    HRESULT GetFlag(BMDDeckLinkStatusID id, bool* value) override
+    {
+        std::lock_guard lock(state().mu);
+        if (id != bmdDeckLinkStatusVideoInputSignalLocked || state().input_locked < 0) {
+            return E_NOTIMPL;
+        }
+        *value = state().input_locked != 0;
+        return S_OK;
+    }
+    HRESULT GetInt(BMDDeckLinkStatusID id, int64_t* value) override
+    {
+        std::lock_guard lock(state().mu);
+        if (id != bmdDeckLinkStatusDetectedVideoInputMode || state().input_locked < 0) {
+            return E_NOTIMPL;
+        }
+        *value = state().input_detected;
+        return S_OK;
+    }
+    HRESULT GetFloat(BMDDeckLinkStatusID, double*) override { return E_NOTIMPL; }
+    HRESULT GetString(BMDDeckLinkStatusID, const char**) override { return E_NOTIMPL; }
+    HRESULT GetBytes(BMDDeckLinkStatusID, void*, uint32_t*) override { return E_NOTIMPL; }
+    HRESULT GetInterface(BMDDeckLinkStatusID, void**) override { return E_NOTIMPL; }
+    HRESULT GetFlagWithParam(BMDDeckLinkStatusID, uint64_t, bool*) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetIntWithParam(BMDDeckLinkStatusID, uint64_t, int64_t*) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetFloatWithParam(BMDDeckLinkStatusID, uint64_t, double*) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetStringWithParam(BMDDeckLinkStatusID, uint64_t, const char**) override
+    {
+        return E_NOTIMPL;
+    }
+    HRESULT GetBytesWithParam(BMDDeckLinkStatusID, uint64_t, void*, uint32_t*) override
+    {
+        return E_NOTIMPL;
+    }
+
+private:
+    REFIID own_iid() const override { return IID_IDeckLinkStatus; }
+};
+
 /// Whether the card plays or takes ``mode`` in ``format``.
 bool supports(BMDDisplayMode mode, BMDPixelFormat format)
 {
@@ -846,6 +903,8 @@ private:
             *out = static_cast<IDeckLinkKeyer*>(new FakeKeyer);
         } else if (same(iid, IID_IDeckLinkConfiguration)) {
             *out = static_cast<IDeckLinkConfiguration*>(new FakeConfiguration);
+        } else if (same(iid, IID_IDeckLinkStatus)) {
+            *out = static_cast<IDeckLinkStatus*>(new FakeStatus);
         } else {
             return E_NOINTERFACE;
         }
@@ -999,4 +1058,11 @@ FAKE_DECKLINK_EXPORT void fake_decklink_refuse_keyer(int refuse)
 {
     std::lock_guard lock(state().mu);
     state().refuse_keyer = refuse;
+}
+
+FAKE_DECKLINK_EXPORT void fake_decklink_set_input(int locked, std::uint32_t detected)
+{
+    std::lock_guard lock(state().mu);
+    state().input_locked = locked;
+    state().input_detected = detected;
 }

@@ -1079,7 +1079,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     // A record that does not say has its sound on.
     REQUIRE(d.value(QStringLiteral("audio")).toBool());
 
-    REQUIRE(keys(n) == fields("onPreview,onProgram,receivers"));
+    REQUIRE(keys(n) == fields("onPreview,onProgram,receivers,solidKey"));
     REQUIRE(n.value(QStringLiteral("name")).toString() == QStringLiteral("NDI 1"));
     REQUIRE(n.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("Stage Left"));
     REQUIRE(n.value(QStringLiteral("alpha")).toBool());
@@ -1088,10 +1088,12 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
             == !seventhslide::render::ndi_runtime_available());
     REQUIRE(n.value(QStringLiteral("receivers")).toInt() == -1);
     REQUIRE_FALSE(n.value(QStringLiteral("onProgram")).toBool());
+    REQUIRE_FALSE(n.value(QStringLiteral("solidKey")).toBool());
     REQUIRE(n.value(QStringLiteral("conflictOutput")).toString().isEmpty());
 
     REQUIRE(keys(b)
-            == fields("bmdKeying,bmdProblem,driverPresent,keying,modeKey,modeName,premultiplied"));
+            == fields("bmdKeying,bmdProblem,driverPresent,keying,modeKey,modeName,premultiplied,"
+                      "solidKey"));
     REQUIRE(b.value(QStringLiteral("name")).toString() == QStringLiteral("Blackmagic 1"));
     REQUIRE(b.value(QStringLiteral("screenLabel")).toString() == QStringLiteral("DeckLink Mini"));
     REQUIRE(b.value(QStringLiteral("missing")).toBool());

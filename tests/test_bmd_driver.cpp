@@ -55,6 +55,8 @@ namespace {
 
 constexpr std::uint32_t k_1080p5994 = 0x48703539;  // 'Hp59'
 constexpr std::uint32_t k_1080i5994 = 0x48693539;  // 'Hi59'
+/// bmdModeUnknown: a card that cannot tell its input's mode says this.
+constexpr std::uint32_t k_mode_unknown = 0x69756E6B;  // 'iunk'
 constexpr std::uint32_t k_bgra = 0x42475241;       // 'BGRA'
 constexpr std::uint32_t k_yuv = 0x32767579;        // '2vuy'
 /// bmdInternalKeyingUsesAncillaryDataFromInputSignal
@@ -71,6 +73,7 @@ struct FakeDriver {
     decltype(&fake_decklink_set_keyers) set_keyers = nullptr;
     decltype(&fake_decklink_set_keyable) set_keyable = nullptr;
     decltype(&fake_decklink_refuse_keyer) refuse_keyer = nullptr;
+    decltype(&fake_decklink_set_input) set_input = nullptr;
 };
 
 /// Loads the stand-in at ``path`` (one of the SEVENTHSLIDE_FAKE_DECKLINK_
@@ -107,7 +110,10 @@ FakeDriver load_driver(const char* path)
     REQUIRE(out.signal != nullptr);
     REQUIRE(out.set_keyers != nullptr);
     REQUIRE(out.set_keyable != nullptr);
+    out.set_input =
+        reinterpret_cast<decltype(out.set_input)>(::dlsym(handle, "fake_decklink_set_input"));
     REQUIRE(out.refuse_keyer != nullptr);
+    REQUIRE(out.set_input != nullptr);
     return out;
 }
 
@@ -220,7 +226,7 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
     CHECK(inputs.front().name == k_name);
 
     const auto modes = bmd_list_display_modes(k_device);
-    REQUIRE(modes.size() == 2);
+    REQUIRE(modes.size() == 3);
     CHECK(modes[0].key == QStringLiteral("Hp59"));
     CHECK(modes[0].name == QStringLiteral("1080p59.94"));
     CHECK(modes[0].width == 1920);
@@ -232,6 +238,8 @@ TEST_CASE("A Desktop Video 16.6 with a card lists it, its modes and its keyer", 
     CHECK(modes[1].interlaced);
     // Played only in YUV, which the keyer does not take.
     CHECK_FALSE(modes[1].can_key);
+    CHECK(modes[2].key == QStringLiteral("Hp29"));
+    CHECK(modes[2].can_key);
 
     // Every object the driver handed out was released.
     CHECK(fake.log().live_objects == 0);
@@ -515,6 +523,70 @@ TEST_CASE("A Blackmagic output sends fill and key, shaped or not, and turns to k
     CHECK(fake.log().live_objects == 0);
 }
 
+TEST_CASE("A Blackmagic output keying over its input says when there is nothing there it can "
+          "key over",
+          "[render][bmd]")
+{
+    const FakeDriver fake = load_driver(SEVENTHSLIDE_FAKE_DECKLINK_CURRENT);
+    const QString no_signal =
+        QStringLiteral("There is no signal on the Blackmagic device's input to key over.");
+    const auto not_in = [](const char* mode) {
+        return QStringLiteral("The Blackmagic device's input is not in %1, so it cannot key over it.")
+            .arg(QLatin1String(mode));
+    };
+
+    fake.set_keyers(1, 1);
+    {
+        BmdSink sink;
+        int changes = 0;
+        QObject::connect(&sink, &BmdSink::statusChanged, [&changes] { ++changes; });
+        sink.set_mode_key(QStringLiteral("Hp59"));
+        sink.set_alpha_enabled(true);
+        fake.set_input(1, k_1080p5994);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return fake.log().keyer == 1 && sink.keying_active(); }, 10000));
+        CHECK(sink.status().error.isEmpty());
+
+        // The signal goes: said, and the list told; gone once it is back.
+        seventhslide::test::run_events_for(50);  // what turning the keyer on told
+        changes = 0;
+        fake.set_input(0, k_mode_unknown);
+        REQUIRE(wait_until([&] { return sink.status().error == no_signal && changes > 0; },
+                           10000));
+        fake.set_input(1, k_1080p5994);
+        REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
+        // A signal in another mode.
+        fake.set_input(1, k_1080i5994);
+        REQUIRE(wait_until([&] { return sink.status().error == not_in("1080p59.94"); }, 10000));
+        // A mode the card cannot tell says nothing: never a warning on a guess.
+        fake.set_input(1, k_mode_unknown);
+        REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
+
+        // Fill and key does not take the input.
+        fake.set_input(0, k_mode_unknown);
+        sink.set_external_key(true);
+        REQUIRE(wait_until([&] { return fake.log().keyer == 2 && sink.keying_active(); }, 10000));
+        CHECK(sink.status().error.isEmpty());
+        sink.stop();
+    }
+    {
+        // 1080p29.97 keys over 1080i59.94: the same picture, as PsF.
+        BmdSink sink;
+        sink.set_mode_key(QStringLiteral("Hp29"));
+        sink.set_alpha_enabled(true);
+        fake.set_input(1, k_1080p5994);
+        REQUIRE(sink.start(k_device, QSize(1920, 1080)));
+        sink.present(empty());
+        REQUIRE(wait_until([&] { return sink.status().error == not_in("1080p29.97"); }, 10000));
+        fake.set_input(1, k_1080i5994);
+        REQUIRE(wait_until([&] { return sink.status().error.isEmpty(); }, 10000));
+        CHECK(sink.keying_active());
+        sink.stop();
+    }
+    fake.set_input(-1, k_mode_unknown);
+}
+
 TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over black and says why",
           "[render][bmd]")
 {
@@ -525,7 +597,7 @@ TEST_CASE("A Blackmagic card or mode that cannot key sends the picture over blac
         // A mode the card does not key in.
         fake.set_keyable(0);
         const auto modes = bmd_list_display_modes(k_device);
-        REQUIRE(modes.size() == 2);
+        REQUIRE(modes.size() == 3);
         CHECK_FALSE(modes[0].can_key);
 
         BmdSink sink;

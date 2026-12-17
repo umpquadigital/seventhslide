@@ -581,6 +581,13 @@ Item {
                                 color: Style.textOk
                             }
                             Note {
+                                visible: (panel.destType === "bmd" || panel.destType === "ndi")
+                                         && !!panel.dest.live && !!panel.dest.solidKey
+                                text: qsTr("Nothing in the picture is see-through: keyed, it "
+                                           + "covers the whole program.")
+                                color: Style.textWarning
+                            }
+                            Note {
                                 visible: text.length > 0
                                 text: panel.dialog.streamStatusText(panel.dest)
                                 color: panel.dialog.streamStatusOk(panel.dest) ? Style.textOk

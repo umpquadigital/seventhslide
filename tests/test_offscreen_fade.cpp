@@ -604,6 +604,46 @@ TEST_CASE("a keyed offscreen sink cross-fades over a transparent letterbox", "[r
     REQUIRE(qBlue(mid) > 30);
 }
 
+TEST_CASE("a keyed offscreen sink says when nothing in its picture is see-through",
+          "[render][offscreen][ndi]")
+{
+    seventhslide::test::ensure_qt_application();
+
+    RecordingSink sink;
+    sink.keyed = true;
+    int changes = 0;
+    QObject::connect(&sink, &OffscreenSink::statusChanged, [&changes] { ++changes; });
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+
+    // Words over a transparent background key over the program.
+    sink.present(seventhslide::scene::share_frame(make_frame("a", "#ffffff", false, 0, "transparent")));
+    sink.settle();
+    CHECK_FALSE(sink.solid_key());
+    CHECK(changes == 0);
+    // Over an opaque one, keyed, they cover all of it.
+    sink.present(seventhslide::scene::share_frame(make_frame("b", "#ffffff", false, 0, "#000000")));
+    sink.settle();
+    CHECK(sink.solid_key());
+    CHECK(changes == 1);
+
+    // Sound alone sends no picture to key; pictures again, the same one.
+    sink.set_video_enabled(false);
+    CHECK_FALSE(sink.solid_key());
+    CHECK(changes == 2);
+    sink.set_video_enabled(true);
+    sink.settle();
+    CHECK(sink.solid_key());
+    sink.stop();
+    CHECK_FALSE(sink.solid_key());
+
+    // Not keyed, an opaque picture is only a picture.
+    RecordingSink plain;
+    REQUIRE(plain.start(QStringLiteral("test"), QSize(k_canvas_w, k_canvas_h)));
+    plain.present(seventhslide::scene::share_frame(make_frame("b", "#ffffff", false, 0, "#000000")));
+    plain.settle();
+    CHECK_FALSE(plain.solid_key());
+}
+
 TEST_CASE("an offscreen sink dissolves the background independently", "[render][offscreen][fade][transition]")
 {
     seventhslide::test::ensure_qt_application();
