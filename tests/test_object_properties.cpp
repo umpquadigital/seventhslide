@@ -239,6 +239,25 @@ TEST_CASE("A fill's kind says what paints; a line is its colour, width and dash"
     REQUIRE(set_object_property(o, "fill_kind", "solid"));
     CHECK(o.fill.color == "#123456");
 
+    // A fill that stops being a picture lets its picture go: chosen again,
+    // a picture fill has none until one is picked.
+    for (const char* kind : {"none", "solid", "gradient"}) {
+        INFO(kind);
+        REQUIRE(set_object_property(o, "fill_picture_file", "photo.png"));
+        REQUIRE(set_object_property(o, "fill_picture_fit", "contain"));
+        o.fill.picture.crop.left = 0.2;
+        REQUIRE(set_object_property(o, "fill_kind", kind));
+        CHECK(o.fill.picture == seventhslide::canvas::PictureFill{});
+        CHECK(object_property_values(o).at("fill_picture_file") == "");
+        REQUIRE(set_object_property(o, "fill_kind", "picture"));
+        CHECK(o.fill.picture.file.empty());
+        CHECK_FALSE(fill_paints(o.fill));
+    }
+    // Picture to picture keeps it.
+    REQUIRE(set_object_property(o, "fill_picture_file", "photo.png"));
+    REQUIRE(set_object_property(o, "fill_kind", "picture"));
+    CHECK(o.fill.picture.file == "photo.png");
+
     // A line paints with a colour and a width; a text box starts with neither.
     Object t;
     CHECK_FALSE(line_paints(t.line));
@@ -736,6 +755,7 @@ namespace {
     o.paragraph.columns = 2;
     o.picture.crop.left = 0.1;
     o.picture.transparency = 0.5;
+    o.fill.kind = seventhslide::canvas::FillKind::Picture;
     o.fill.picture.crop.left = 0.1;
     o.line.color = "#ffffff";
     o.upcoming_font_size = 30;

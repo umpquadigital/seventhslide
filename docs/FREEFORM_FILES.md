@@ -48,8 +48,8 @@ title.
 
 Inside the documents, every file reference names the archive entry that
 holds the file, for example `media/ab12….jpg`. This applies to an image
-object's `filename`, a video's file and poster, a picture fill and a slide
-background. A library's own file names mean nothing in another library, so
+object's `filename`, a video's file and poster, a picture fill's picture and
+a slide background. A library's own file names mean nothing in another library, so
 they are never written. A reference to a file that the exporting library did
 not have is written as empty.
 

@@ -316,6 +316,44 @@ TEST_CASE("A Freeform file goes from one library to another with its folders, fi
     CHECK_FALSE(again.value(QStringLiteral("ok")).toBool());
 }
 
+TEST_CASE("A Freeform file carries no picture a fill let go", "[freeform-files][app]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir out;
+    const seventhslide::test::TempDir root;
+    SessionFacade from;
+    REQUIRE(from.open_memory_database());
+    from.set_media_root(root.path);
+    from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
+    for (const char* fn : {"shown.png", "left.png"}) {
+        write_file(root.path / "images" / fn, png_bytes(Qt::red));
+        from.media_repo()->upsert_file(MediaKind::Image, fn, fn);
+    }
+    // Its text box's fill was a picture before it was a colour.
+    model::FreeformItem card;
+    card.name = "Card";
+    card.document =
+        sample_document("Card", {"src-main"}, "shown.png", seventhslide::test::k_fixture_sans).to_json();
+    auto& box = card.document["decks"][0]["slides"][0]["objects"][1];
+    box["fill"] = "#123456";
+    box["fill_picture"] = {{"file", "left.png"}, {"fit", "cover"}};
+    const auto id = from.freeformLibrary()->repo()->create_item(card);
+
+    auto& exporter = *from.exporter();
+    const auto exported = wait_for_export(
+        exporter, exporter.exportFreeformFile(QVariantList{QVariant::fromValue<qint64>(id)}, QVariantList{},
+                                              url_of(out.path / "Card")));
+    INFO(exported.value(QStringLiteral("errors")).toStringList().join(QStringLiteral("; ")).toStdString());
+    REQUIRE(exported.value(QStringLiteral("ok")).toBool());
+    const auto file = out.path / "Card.ssff";
+    REQUIRE(fs::exists(file));
+    std::string refusal;
+    const auto opened = seventhslide::exchange::open_freeform_file(file, refusal);
+    INFO(refusal);
+    REQUIRE(opened);
+    CHECK(opened->manifest.media.size() == 1);
+}
+
 TEST_CASE("Items that share a picture each have it before the import commits", "[freeform-files][app]")
 {
     seventhslide::test::ensure_qt_application();

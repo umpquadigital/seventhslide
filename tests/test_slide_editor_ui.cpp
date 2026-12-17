@@ -512,6 +512,24 @@ TEST_CASE("The sidebar crops, recolours and fades a picture, and fills a shape w
     CHECK(sel.value(QStringLiteral("fill_picture_file")).toString() == QStringLiteral("ocean.png"));
     CHECK(sel.value(QStringLiteral("fill_picture_fit")).toString() == QStringLiteral("contain"));
     CHECK(w.shown("sideFillKind").toString() == QStringLiteral("picture"));
+
+    // A colour instead lets the picture go: Picture again asks for one, and
+    // undo brings the picture back.
+    QSignalSpy asked(w.state, SIGNAL(mediaFileAsked(QString)));
+    w.pick("sideFillKind", QStringLiteral("solid"));
+    sel = w.selection();
+    CHECK(sel.value(QStringLiteral("fill_kind")).toString() == QStringLiteral("solid"));
+    CHECK(sel.value(QStringLiteral("fill_picture_file")).toString().isEmpty());
+    w.pick("sideFillKind", QStringLiteral("picture"));
+    REQUIRE(asked.count() == 1);
+    CHECK(asked.at(0).at(0).toString() == QStringLiteral("fill"));
+    REQUIRE(QMetaObject::invokeMethod(w.control("mediaFileDialog"), "close"));
+    CHECK(w.selection().value(QStringLiteral("fill_kind")).toString() == QStringLiteral("solid"));
+    REQUIRE(w.objects()->undo().isEmpty());
+    sel = w.selection();
+    CHECK(sel.value(QStringLiteral("fill_kind")).toString() == QStringLiteral("picture"));
+    CHECK(sel.value(QStringLiteral("fill_picture_file")).toString() == QStringLiteral("ocean.png"));
+    CHECK(w.shown("sideFillKind").toString() == QStringLiteral("picture"));
 }
 
 TEST_CASE("The sidebar names a fill's picture and a video's poster by their titles",

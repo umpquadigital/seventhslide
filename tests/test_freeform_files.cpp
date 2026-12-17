@@ -320,6 +320,10 @@ TEST_CASE("Only the library's outputs' decks leave it", "[freeform-files]")
     CHECK(doc.decks[0].output_id == "main");
     CHECK_FALSE(ex::keep_decks_of(doc, {"stage"}));
     CHECK(ex::entries_named(sample_document({"m"}, "media/x.jpg")) == std::set<std::string>{"media/x.jpg"});
+    // A fill that is no longer a picture names none.
+    auto left = sample_document({"m"}, "media/x.jpg");
+    left.decks[0].slides[0].objects[0].fill.picture.file = "media/y.jpg";
+    CHECK(ex::entries_named(left) == std::set<std::string>{"media/x.jpg"});
 }
 
 TEST_CASE("A Freeform file written opens again with its items, files and fonts", "[freeform-files]")
