@@ -824,14 +824,19 @@ void SyncNode::post_message(const std::string& uid, std::string text, std::funct
             }
         },
         [this, uid, done = std::move(done)](std::string error) {
-            if (error.empty()) {
-                link_->library_changed(uid);
-                emit log_changed(uid);
-                if (!options_.sync_automatically) {
-                    sync_now();
-                }
-            }
+            const bool posted = error.empty();
             done(std::move(error));
+            if (!posted) {
+                return;
+            }
+            emit log_changed(uid);
+            if (!options_.sync_automatically) {
+                sync_now();
+            }
+            // Written behind the view: read again before the link is told.
+            if (auto* held = library(uid)) {
+                held->files().refresh(this, [this, uid] { link_->library_changed(uid); });
+            }
         });
 }
 

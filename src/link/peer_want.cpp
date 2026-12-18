@@ -6,12 +6,14 @@
 
 #include "peer_internal.hpp"
 
+#include "seventhslide/link/library_store.hpp"
 #include "seventhslide/sync/member_list.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <set>
 #include <string_view>
 #include <system_error>
@@ -69,38 +71,55 @@ std::map<std::string, std::int64_t> numbers_by_machine(const json& message, cons
     return out;
 }
 
-/// The computers ``kind`` of files of are in ``store`` from: only these have
-/// any here to list.
-std::set<std::string> machines_here(sync::SyncStore& store, sync::Numbered kind)
+/// The numbers of shared log entries or change files in ``view``, by
+/// computer. Throws ``sync::StoreUnreadable`` while the folder cannot be
+/// listed, as the store would: what is asked by them is not answered then.
+const StoreView::Numbers& listed(const StoreView& view, sync::Numbered kind)
 {
-    const auto machines = store.machines(kind);
-    return {machines.begin(), machines.end()};
-}
-
-/// The numbers of ``machine``'s files of ``kind`` here, lowest first: of
-/// member list entries, those ``read`` was read from (listed once, there).
-std::vector<std::int64_t> numbers_here(sync::SyncStore& store, const sync::MemberList& read, sync::Numbered kind,
-                                       const std::string& machine)
-{
-    if (kind == sync::Numbered::Members) {
-        const auto it = read.entries().find(machine);
-        return it != read.entries().end() ? it->second : std::vector<std::int64_t>();
+    if (!view.unlisted.empty()) {
+        throw sync::StoreUnreadable(view.unlisted);
     }
-    return store.sequences(kind, machine);
+    return kind == sync::Numbered::Log ? view.log : view.changes;
 }
 
-/// The computers with files of ``kind`` here (``machines_here``; of member
-/// list entries, by ``read``).
-std::set<std::string> machines_here(sync::SyncStore& store, const sync::MemberList& read, sync::Numbered kind)
+/// The numbers of ``machine``'s files of ``kind`` in ``view``, lowest first:
+/// of member list entries, those its list was read from. Lives as long as
+/// ``view``.
+const std::vector<std::int64_t>& numbers_here(const StoreView& view, sync::Numbered kind, const std::string& machine)
 {
+    static const std::vector<std::int64_t> none;
     if (kind == sync::Numbered::Members) {
-        std::set<std::string> out;
-        for (const auto& [machine, numbers] : read.entries()) {
+        const auto& entries = view.members.entries();
+        const auto it = entries.find(machine);
+        return it != entries.end() ? it->second : none;
+    }
+    const auto& by_machine = listed(view, kind);
+    const auto it = by_machine.find(machine);
+    return it != by_machine.end() ? *it->second : none;
+}
+
+/// The computers with files of ``kind`` in ``view``: only these have any
+/// here to list.
+std::set<std::string> machines_here(const StoreView& view, sync::Numbered kind)
+{
+    std::set<std::string> out;
+    if (kind == sync::Numbered::Members) {
+        for (const auto& [machine, numbers] : view.members.entries()) {
             out.insert(machine);
         }
         return out;
     }
-    return machines_here(store, kind);
+    for (const auto& [machine, numbers] : listed(view, kind)) {
+        out.insert(machine);
+    }
+    return out;
+}
+
+/// How far ``machine``'s change files were let go of in ``view``; 0 for none.
+std::int64_t dropped_through(const StoreView& view, const std::string& machine)
+{
+    const auto it = view.dropped.find(machine);
+    return it != view.dropped.end() ? it->second : 0;
 }
 
 }  // namespace
@@ -226,7 +245,8 @@ try {
     }
     // Nothing more is asked for while the list cannot be read here: its
     // problem says why the library is not in step.
-    const auto read = members(*lib);
+    const auto view = lib->files->view();
+    const auto& read = view->members;
     if (read.now() == nullptr) {
         return false;
     }
@@ -260,15 +280,15 @@ try {
         for (const auto kind : {sync::Numbered::Members, sync::Numbered::Changes}) {
             // Only a computer with files here is looked for: none of the
             // others' are.
-            const auto known = machines_here(*lib->store, read, kind);
+            const auto known = machines_here(*view, kind);
             for (const auto& [machine, last] : their_have.last(kind)) {
                 if (!known.contains(machine)) {
                     return true;
                 }
-                const auto mine = numbers_here(*lib->store, read, kind, machine);
+                const auto& mine = numbers_here(*view, kind, machine);
                 auto here = mine.empty() ? std::int64_t{0} : mine.back();
                 if (kind == sync::Numbered::Changes) {
-                    here = std::max(here, lib->store->dropped_through(machine));
+                    here = std::max(here, dropped_through(*view, machine));
                 }
                 if (last > here) {
                     return true;
@@ -281,7 +301,7 @@ try {
     // would ask for it.
     const auto may_ask = [&](const std::string& name) { return !blocked(uid, st, name); };
     std::optional<sync::Gate> files_gate;
-    const auto known = machines_here(*lib->store, sync::Numbered::Changes);
+    const auto known = machines_here(*view, sync::Numbered::Changes);
     for (const auto& [machine, last] : their_have.changes) {
         if (stopped(uid, st, store_file_name(StoreFile::Change), machine)) {
             continue;
@@ -291,9 +311,9 @@ try {
         std::set<std::int64_t> here;
         std::int64_t dropped = 0;
         if (known.contains(machine)) {
-            const auto mine = lib->store->sequences(sync::Numbered::Changes, machine);
+            const auto& mine = numbers_here(*view, sync::Numbered::Changes, machine);
             here.insert(mine.begin(), mine.end());
-            dropped = lib->store->dropped_through(machine);
+            dropped = dropped_through(*view, machine);
         }
         // Nor those let go of there: not to be had from them.
         for (auto n = std::max(dropped, their_have.let_go(machine)) + 1; n <= last; ++n) {
@@ -325,14 +345,15 @@ try {
         return false;
     }
     // Not while the list cannot be read here (``coming``).
-    const auto read = members(*lib);
+    const auto view = lib->files->view();
+    const auto& read = view->members;
     if (read.now() == nullptr) {
         return false;
     }
     // Two folders listed, as ``coming`` lists them: a few names.
     const auto& me = lib->machine;
-    const auto own_members = numbers_here(*lib->store, read, sync::Numbered::Members, me);
-    const auto own_changes = lib->store->sequences(sync::Numbered::Changes, me);
+    const auto& own_members = numbers_here(*view, sync::Numbered::Members, me);
+    const auto& own_changes = numbers_here(*view, sync::Numbered::Changes, me);
     const bool members_behind = !own_members.empty() && own_members.back() > their_last(uid, sync::Numbered::Members, me);
     // A change file applied there may have been let go of as old: no longer
     // among what it has, it is among what it applied.
@@ -412,11 +433,11 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
 json Peer::have(const SyncedLibrary& lib) const
 {
     // Member list entries, as the list was last read: listed once, there.
-    const auto read = members(lib);
+    const auto view = lib.files->view();
     const auto last_of = [&](sync::Numbered kind) {
         json out = json::object();
-        for (const auto& machine : machines_here(*lib.store, read, kind)) {
-            const auto sequences = numbers_here(*lib.store, read, kind, machine);
+        for (const auto& machine : machines_here(*view, kind)) {
+            const auto& sequences = numbers_here(*view, kind, machine);
             if (!sequences.empty()) {
                 out[machine] = sequences.back();
             }
@@ -424,7 +445,7 @@ json Peer::have(const SyncedLibrary& lib) const
         return out;
     };
     json snapshots = json::array();
-    for (const auto& name : lib.store->snapshots()) {
+    for (const auto& name : view->snapshots) {
         snapshots.push_back({name.machine, name.files});
     }
     // Where either end is a signage machine, the member list alone.
@@ -439,16 +460,14 @@ json Peer::have(const SyncedLibrary& lib) const
                 {"admin_keys", json::array()}};
     }
     json dropped = json::object();
-    for (const auto& machine : lib.store->machines(sync::Numbered::Changes)) {
-        if (const auto through = lib.store->dropped_through(machine); through > 0) {
-            dropped[machine] = through;
-        }
+    for (const auto& [machine, through] : view->dropped) {
+        dropped[machine] = through;
     }
     json out{{"type", "have"},
              {"library", lib.uid},
              {"members", last_of(sync::Numbered::Members)},
              {"log", last_of(sync::Numbered::Log)},
-             {"admin_keys", lib.store->admin_keys()},
+             {"admin_keys", view->admin_keys},
              {"changes", last_of(sync::Numbered::Changes)},
              {"dropped", std::move(dropped)},
              {"snapshots", std::move(snapshots)}};
@@ -540,7 +559,8 @@ void Peer::ask_more(const std::string& uid)
     }
     // Nothing is asked for, nor claimed, by a list that cannot be read now:
     // asked again once it can (``library_changed``).
-    const auto read = members(*lib);
+    const auto view = lib->files->view();
+    const auto& read = view->members;
     if (read.now() == nullptr) {
         undecide(uid);
         return;
@@ -574,7 +594,7 @@ void Peer::ask_more(const std::string& uid)
         std::optional<sync::Gate> files_gate;
         // Listed and read only for a computer with files here (or change
         // files let go of here): of any other, none are here.
-        const auto known = machines_here(*lib->store, read, kind);
+        const auto known = machines_here(*view, kind);
         for (const auto& [machine, last] : their_have.last(kind)) {
             if (count >= k_want_batch) {
                 return;
@@ -590,10 +610,10 @@ void Peer::ask_more(const std::string& uid)
             // asking (``stopped``) with no honest file left behind.
             std::int64_t from = 1;
             if (known.contains(machine)) {
-                const auto mine = numbers_here(*lib->store, read, kind, machine);
+                const auto& mine = numbers_here(*view, kind, machine);
                 have_here.insert(mine.begin(), mine.end());
                 if (kind == sync::Numbered::Changes) {
-                    from = lib->store->dropped_through(machine) + 1;
+                    from = dropped_through(*view, machine) + 1;
                 }
             }
             if (kind == sync::Numbered::Changes) {
@@ -642,7 +662,7 @@ void Peer::ask_more(const std::string& uid)
         return;
     }
     if (wants_admin_keys(*lib)) {
-        const auto mine = lib->store->admin_keys();
+        const auto& mine = view->admin_keys;
         int keys = 0;
         for (const auto& fp : their_have.admin_keys) {
             if (keys >= k_want_batch) {
@@ -707,7 +727,8 @@ void Peer::ask_parts(const std::string& uid, json& want)
 
 std::optional<sync::SnapshotName> Peer::newest_snapshot(const SyncedLibrary& lib)
 {
-    const auto all = lib.store->snapshots();
+    const auto view = lib.files->view();
+    const auto& all = view->snapshots;
     const auto newest = std::ranges::max_element(all, sync::older);
     return newest != all.end() ? std::optional(*newest) : std::nullopt;
 }

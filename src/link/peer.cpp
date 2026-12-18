@@ -183,30 +183,37 @@ void Peer::keep_alive()
     }
     let_go_of_unanswered();
     let_go_of_quiet_editions();
-    // A list that could not be read is read again here, through this store:
-    // the library's own thread reads it through another, and may say it can
-    // be read before this one sees it. (Goes in L1: one cache, one view.)
-    std::vector<std::string> readable;
+    // A list that could not be read is read again, on its library's worker:
+    // the library's own thread reads it through another store, and may find
+    // it can be read before the view says so.
+    std::vector<std::string> gone;
     for (const auto& [uid, offered] : undecided_) {
-        const auto* lib = library(uid);
-        if (lib == nullptr || members(*lib).now() != nullptr) {
-            readable.push_back(uid);
+        if (const auto* lib = library(uid)) {
+            lib->files->refresh(this, [this, uid] { contained([&] { list_read_again(uid); }); });
+        } else {
+            gone.push_back(uid);
         }
     }
-    for (const auto& uid : readable) {
-        if (closed_ || failing_) {
-            return;
-        }
-        if (library(uid) == nullptr) {
-            undecided_.erase(uid);
-        } else {
-            library_changed(uid);
-        }
+    for (const auto& uid : gone) {
+        list_read_again(uid);
+    }
+}
+
+void Peer::list_read_again(const std::string& uid)
+{
+    if (closed_ || failing_ || !undecided_.contains(uid)) {
+        return;
+    }
+    if (const auto* lib = library(uid); lib == nullptr) {
+        undecided_.erase(uid);
+    } else if (members(*lib).now() != nullptr) {
+        library_changed(uid);
+    } else {
+        return;
     }
     // What waited was all that kept it open (``end_listed_only``), and none
     // of it is shared.
-    if (!readable.empty() && !closed_ && allowed_.empty() && joining_.empty() && listed_only_.empty()
-        && undecided_.empty()) {
+    if (!closed_ && allowed_.empty() && joining_.empty() && listed_only_.empty() && undecided_.empty()) {
         close(QStringLiteral("The other computer may no longer share any library with this one"));
     }
 }

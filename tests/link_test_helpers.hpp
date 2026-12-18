@@ -160,8 +160,24 @@ struct Computer {
     seventhslide::sync::SyncResult sync()
     {
         auto result = engine.sync();
-        link.library_changed(uid);
+        changed();
         return result;
+    }
+    /// What was written to ``library``'s folder behind the link (this
+    /// computer's own library when none is given) is read, waiting on the
+    /// library's worker (``LibraryStore::wait_for_writes``), and
+    /// every connection told (``Link::library_changed``), as the library's
+    /// own thread does after it writes. Nothing else happens meanwhile: what
+    /// the connections sent waits for the test's next turn of the events. A
+    /// library the link does not hold has nothing to read.
+    void changed(const std::string& library = {})
+    {
+        const auto which = library.empty() ? uid : library;
+        if (auto* files = link.files(which)) {
+            files->refresh();
+            files->wait_for_writes();
+        }
+        link.library_changed(which);
     }
     /// The link reads ``library``'s folder again (this computer's own when
     /// none is given) and tells no connection: what a test wrote or broke

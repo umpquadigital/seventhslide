@@ -121,8 +121,9 @@ public:
     /// reaches it.
     Peer* connect_to_pair(const QString& host, quint16 port);
 
-    /// The engine wrote to the store of ``library``: tell every peer, and read
-    /// the folder again (``LibraryStore::refresh``).
+    /// The store of ``library`` changed, and its view holds the change (whoever
+    /// wrote read the folder again first, ``LibraryStore::refresh``): tell
+    /// every peer now.
     void library_changed(const std::string& uid);
 
     [[nodiscard]] const std::vector<Peer*>& peers() const noexcept { return peers_; }

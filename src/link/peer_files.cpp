@@ -239,10 +239,12 @@ void Peer::check_next()
             continue;
         }
         checking_ = {file.library, file.name()};
-        auto list = *read.now();
+        // The list goes with the file as read, not copied here: the gate
+        // copies it on the pool.
         run_off_thread(
             this, shared_.files,
-            [file, list = std::move(list), store = lib->store, media = lib->media, free_space = shared_.free_space] {
+            [file, read, store = lib->store, media = lib->media, free_space = shared_.free_space] {
+                const auto& list = *read.now();
                 FileCheck out;
                 try {
                     out.by = list_said(list);

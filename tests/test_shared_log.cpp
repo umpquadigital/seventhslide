@@ -431,7 +431,7 @@ TEST_CASE("The shared log moves while syncing is paused, and nothing else does",
     church.db.exec("UPDATE songs SET key = 'A' WHERE id = 1");
     REQUIRE(church.sync().changes_sent == 1);
     LogBook(church.store, church.me, church.uid).post_message("Starting the service now");
-    church.link.library_changed(church.uid);
+    church.changed();
     REQUIRE(settle({&church, &laptop}));
     INFO("church: " << why(church) << "; laptop: " << why(laptop));
     CHECK(laptop.store.sequences(Numbered::Log, "church") == std::vector<std::int64_t>{1});
@@ -439,7 +439,7 @@ TEST_CASE("The shared log moves while syncing is paused, and nothing else does",
 
     // And the laptop's answer reaches the church while it is paused.
     LogBook(laptop.store, laptop.me, laptop.uid).post_message("Thanks!");
-    laptop.link.library_changed(laptop.uid);
+    laptop.changed();
     REQUIRE(settle({&church, &laptop}));
     CHECK(church.store.sequences(Numbered::Log, "laptop") == std::vector<std::int64_t>{1});
     LogReader reader(church.uid);

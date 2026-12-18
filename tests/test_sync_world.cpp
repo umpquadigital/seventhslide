@@ -715,8 +715,8 @@ TEST_CASE("Joining early, with no snapshot, after the others let go of their cha
         },
         world.left()));
     // The snapshot came from outside the library's thread: the link learns
-    // of it as it does of what that thread writes.
-    founder.node().link().library_changed(uid);
+    // of it as it does of what that thread writes, once it is read.
+    at_founder->files().refresh(&founder.node(), [&founder, uid] { founder.node().link().library_changed(uid); });
     auto& plan = founder.faults();
     std::optional<Call> vouched;
     REQUIRE(wait_until(
