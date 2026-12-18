@@ -77,6 +77,13 @@ struct PixelRect {
     [[nodiscard]] bool operator==(const PixelRect&) const noexcept = default;
 };
 
+/// ``region`` of a ``canvas_w`` x ``canvas_h`` canvas in its pixels: each
+/// edge rounded on its own, so the tiles of a wall add up to the canvas, and
+/// at least a pixel each way. An invalid region is the whole canvas, and
+/// sizes under 1 are taken as 1.
+[[nodiscard]] PixelRect region_pixels(int canvas_w, int canvas_h,
+                                      const CanvasRegion& region) noexcept;
+
 /// How a region is drawn on a destination: the whole canvas is composited at
 /// ``composite_width`` x ``composite_height``, ``source`` is taken from that,
 /// and it is drawn over ``target`` in the destination; the rest of the

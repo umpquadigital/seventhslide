@@ -4,12 +4,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "recording_sink.hpp"
 #include "sans_family.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/render/offscreen_sink.hpp>
 #include <seventhslide/render/output_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -34,6 +36,7 @@ using seventhslide::render::PresenterSeat;
 using seventhslide::render::ScenePresenter;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
+using seventhslide::test::RecordingSink;
 using seventhslide::test::sans_family;
 
 namespace {
@@ -145,6 +148,30 @@ struct Quarter {
            && std::abs(qBlue(a) - qBlue(b)) <= tolerance
            && std::abs(qAlpha(a) - qAlpha(b)) <= tolerance;
 }
+
+/// A sink keeping every new picture it is handed, of one fixed size (as a
+/// Blackmagic card's mode is) when ``fixed`` is set.
+class LoggingSink final : public seventhslide::render::OffscreenSink {
+public:
+    ~LoggingSink() override { stop(); }
+    using OffscreenSink::delivering;
+    QSize fixed;
+    std::vector<QImage> pictures;
+
+protected:
+    bool on_start(QSize /*size*/) override { return true; }
+    void on_stop() override {}
+    void deliver(const QImage& image, bool changed) override
+    {
+        if (changed) {
+            pictures.push_back(image.copy());
+        }
+    }
+    [[nodiscard]] QSize negotiate_size(QSize want) const override
+    {
+        return fixed.isEmpty() ? OffscreenSink::negotiate_size(want) : fixed;
+    }
+};
 
 }  // namespace
 
@@ -405,5 +432,92 @@ TEST_CASE("a part past the size cap is scaled up from a smaller composite",
             REQUIRE(std::abs(qRed(got) - qRed(want)) <= 2);
             REQUIRE(std::abs(qGreen(got) - qGreen(want)) <= 2);
         }
+    }
+}
+
+TEST_CASE("a sink showing a part sends it at the part's size", "[render][destinations][offscreen]")
+{
+    seventhslide::test::ensure_qt_application();
+    RecordingSink sink;
+    sink.set_view(quarters()[3].view);
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));
+    sink.set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
+    sink.present(video_frame(1920, 1080));
+    const auto sends = [&](QSize size, const OutputView& view) {
+        return seventhslide::test::wait_until([&] {
+            sink.settle();
+            return sink.last().size() == size
+                   && sink.last() == sink.presenter().surface(size, Qt::black, view);
+        });
+    };
+    // A quarter of 1920x1080 is 960x540, and it is that quarter.
+    REQUIRE(sends(QSize(960, 540), quarters()[3].view));
+    REQUIRE(sink.last() == sink.presenter().surface(QSize(1920, 1080), Qt::black)
+                               .copy(quarters()[3].rect));
+
+    SECTION("no taller than its limit, in the part's shape")
+    {
+        sink.set_max_height(270);
+        REQUIRE(sends(QSize(480, 270), quarters()[3].view));
+    }
+    SECTION("another part, live")
+    {
+        sink.set_view(quarters()[0].view);
+        REQUIRE(sends(QSize(960, 540), quarters()[0].view));
+    }
+    SECTION("a part of another shape: its own shape")
+    {
+        sink.set_view(part(0.25, 0.0, 0.75, 1.0));
+        REQUIRE(sends(QSize(960, 1080), part(0.25, 0.0, 0.75, 1.0)));
+    }
+}
+
+TEST_CASE("a transport of a fixed size shows the part inside its raster",
+          "[render][destinations][offscreen]")
+{
+    seventhslide::test::ensure_qt_application();
+    LoggingSink sink;
+    sink.fixed = QSize(1920, 1080);
+    const OutputView middle = part(0.25, 0.0, 0.75, 1.0);
+    sink.set_view(middle);
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));
+    sink.set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
+    sink.present(video_frame(1920, 1080));
+    const auto last = [&]() -> const QImage& { return sink.pictures.back(); };
+    REQUIRE(seventhslide::test::wait_until([&] {
+        return !sink.pictures.empty() && last().size() == QSize(1920, 1080)
+               && last() == sink.presenter().surface(QSize(1920, 1080), Qt::black, middle);
+    }));
+    // 960x1080 between bars.
+    CHECK(last().pixel(0, 540) == qRgb(0, 0, 0));
+    CHECK(last().pixel(1919, 540) == qRgb(0, 0, 0));
+    CHECK(last().copy(QRect(480, 0, 960, 1080))
+          == sink.presenter().surface(QSize(1920, 1080), Qt::black).copy(QRect(480, 0, 960, 1080)));
+}
+
+TEST_CASE("a picture asked for before a sink's view changed is not sent",
+          "[render][destinations][offscreen]")
+{
+    seventhslide::test::ensure_qt_application();
+    LoggingSink sink;
+    sink.set_view(quarters()[0].view);
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(1920, 1080)));
+    sink.set_source_frames({{"content 1", {pattern(1920, 1080), {}}}});
+    sink.present(video_frame(1920, 1080));
+    REQUIRE(seventhslide::test::wait_until([&] { return !sink.pictures.empty(); }));
+
+    // A new picture is asked for under the first view, and the view changes
+    // (to one of the same size) before it comes.
+    sink.set_source_frames({{"content 1", {pattern(1920, 1080, 7), {}}}});
+    sink.present(video_frame(1920, 1080));
+    REQUIRE(sink.delivering());
+    const std::size_t before = sink.pictures.size();
+    sink.set_view(quarters()[1].view);
+    const QImage want = sink.presenter().surface(QSize(960, 540), Qt::black, quarters()[1].view);
+    REQUIRE(seventhslide::test::wait_until(
+        [&] { return sink.pictures.size() > before && sink.pictures.back() == want; }));
+    for (std::size_t i = before; i < sink.pictures.size(); ++i) {
+        CAPTURE(i);
+        CHECK(sink.pictures[i] == want);
     }
 }

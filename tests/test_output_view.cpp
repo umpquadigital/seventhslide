@@ -29,6 +29,7 @@ using seventhslide::render::EdgeBlend;
 using seventhslide::render::fit_view;
 using seventhslide::render::OutputView;
 using seventhslide::render::PixelRect;
+using seventhslide::render::region_pixels;
 using seventhslide::render::ViewFit;
 
 namespace {
@@ -102,6 +103,23 @@ constexpr double k_cap = 3840.0 * 2160.0;
 }
 
 }  // namespace
+
+TEST_CASE("A region's size in canvas pixels", "[render][destinations]")
+{
+    CHECK(region_pixels(1920, 1080, {}) == PixelRect{0, 0, 1920, 1080});
+    CHECK(region_pixels(1920, 1080, {0.5, 0.5, 1.0, 1.0}) == PixelRect{960, 540, 960, 540});
+    // Thirds of 1000: each edge rounded on its own, so they add up.
+    const PixelRect a = region_pixels(1000, 100, {0.0, 0.0, 1.0 / 3, 1.0});
+    const PixelRect b = region_pixels(1000, 100, {1.0 / 3, 0.0, 2.0 / 3, 1.0});
+    const PixelRect c = region_pixels(1000, 100, {2.0 / 3, 0.0, 1.0, 1.0});
+    CHECK(a.x + a.width == b.x);
+    CHECK(b.x + b.width == c.x);
+    CHECK(c.x + c.width == 1000);
+    // Never empty; an invalid region, and a canvas of no size, are whole.
+    CHECK(region_pixels(100, 100, {0.5, 0.5, 0.5003, 0.5003}) == PixelRect{50, 50, 1, 1});
+    CHECK(region_pixels(1920, 1080, {0.5, 0.0, 0.25, 1.0}) == PixelRect{0, 0, 1920, 1080});
+    CHECK(region_pixels(0, -5, {}) == PixelRect{0, 0, 1, 1});
+}
 
 TEST_CASE("A region is copied from the composite, its own size", "[render][destinations]")
 {

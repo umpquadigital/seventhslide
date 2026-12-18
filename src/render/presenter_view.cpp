@@ -100,6 +100,15 @@ void PresenterView::set_letterbox(const QColor& color)
     refresh();
 }
 
+void PresenterView::set_view(const OutputView& view)
+{
+    if (view == view_) {
+        return;
+    }
+    view_ = view;
+    refresh();
+}
+
 void PresenterView::set_max_height(int max_height)
 {
     max_height = std::max(0, max_height);
@@ -163,7 +172,8 @@ bool PresenterView::look()
 {
     const std::uint64_t revision = presenter_ != nullptr ? presenter_->revision() : 0;
     const QSize size = pixel_size();
-    if (revision == shown_revision_ && size == shown_size_ && letterbox_.rgba() == shown_letterbox_) {
+    if (revision == shown_revision_ && size == shown_size_ && letterbox_.rgba() == shown_letterbox_
+        && view_ == shown_view_) {
         return false;
     }
     if (in_flight_) {
@@ -173,6 +183,7 @@ bool PresenterView::look()
     shown_revision_ = revision;
     shown_size_ = size;
     shown_letterbox_ = letterbox_.rgba();
+    shown_view_ = view_;
     if (presenter_ == nullptr || !presenter_->has_content()) {
         has_picture_ = false;
         pending_ = QImage();
@@ -180,14 +191,23 @@ bool PresenterView::look()
         return true;
     }
     in_flight_ = true;
-    presenter_->request(*seat_, size, letterbox_, OutputView{}, this,
-                        [this](QImage picture) { take_picture(std::move(picture)); });
+    presenter_->request(*seat_, size, letterbox_, view_, this,
+                        [this, view = view_](QImage picture) {
+                            take_picture(std::move(picture), view);
+                        });
     return true;
 }
 
-void PresenterView::take_picture(QImage picture)
+void PresenterView::take_picture(QImage picture, const OutputView& view)
 {
     in_flight_ = false;
+    if (view != view_) {
+        // Another part since: not shown, not even for a frame. The look
+        // that changed it is waiting on this one.
+        again_ = false;
+        tick();
+        return;
+    }
     // Shared with every other destination on this output asking for the same
     // shape; released once uploaded.
     pending_ = std::move(picture);

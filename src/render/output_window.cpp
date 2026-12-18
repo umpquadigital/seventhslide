@@ -183,6 +183,12 @@ void OutputWindow::set_max_height(int max_height)
     view_->set_max_height(max_height);
 }
 
+void OutputWindow::set_view(const OutputView& view)
+{
+    view_->set_view(view);
+    follow_aspect();
+}
+
 void OutputWindow::set_keep_aspect(bool keep)
 {
     if (!desktop_ || keep == keep_aspect_) {
@@ -200,8 +206,10 @@ void OutputWindow::follow_aspect()
         want = aspect_;
         const scene::SceneFrame* frame = current_frame();
         if (frame != nullptr && frame->canvas_width > 0 && frame->canvas_height > 0) {
-            const int d = std::gcd(frame->canvas_width, frame->canvas_height);
-            want = QSize(frame->canvas_width / d, frame->canvas_height / d);
+            const PixelRect part =
+                region_pixels(frame->canvas_width, frame->canvas_height, view_->view().region);
+            const int d = std::gcd(part.width, part.height);
+            want = QSize(part.width / d, part.height / d);
         }
     }
     if (want == aspect_) {
@@ -266,7 +274,7 @@ QImage OutputWindow::snapshot()
     const QSize px = view_->pixel_size();
     ScenePresenter* presenter = view_->presenter();
     if (presenter != nullptr && presenter->has_content()) {
-        return presenter->surface(px, Qt::black);
+        return presenter->surface(px, Qt::black, view_->view());
     }
     QImage img(px, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::black);

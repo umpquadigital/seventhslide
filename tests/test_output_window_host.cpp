@@ -1418,6 +1418,37 @@ TEST_CASE("A Blackmagic destination keeps how it keys across a reload, and only 
     CHECK_FALSE(host.registry().find(ndi)->alpha);
 }
 
+TEST_CASE("A window destination showing part of its output keeps the part's shape",
+          "[render][window][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
+
+    OutputWindowHost host;
+    const QString out = QStringLiteral("out-main");
+    SceneFrame frame;
+    frame.output_id = out.toStdString();
+    frame.mode = SceneMode::Song;
+    frame.canvas_width = 1920;
+    frame.canvas_height = 1080;
+    host.present(out, seventhslide::scene::share_frame(frame));
+
+    const QString id = host.add_destination(out, QStringLiteral("window"));
+    REQUIRE(host.registry().find(id)->keep_aspect);
+    REQUIRE(host.set_destination_enabled(id, true));
+    QPointer<seventhslide::render::OutputWindow> win = host.window(out);
+    REQUIRE(win != nullptr);
+    const QRect avail = win->screen()->availableGeometry();
+    win->setGeometry(QRect(avail.x() + 20, avail.y() + 20, 300, 169));
+
+    // The left quarter across, all the way down: 480x1080, 4:9.
+    seventhslide::render::OutputView view;
+    view.region = {.right = 0.25};
+    win->set_view(view);
+    CHECK(std::abs(win->width() * 9 - win->height() * 4) < 9);
+    CHECK(win->height() <= avail.height());
+}
+
 TEST_CASE("A window destination keeps its output's shape", "[render][window]")
 {
     seventhslide::test::ensure_qt_application();

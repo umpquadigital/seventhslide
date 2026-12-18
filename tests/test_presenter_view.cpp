@@ -21,6 +21,7 @@
 
 #include <QCoreApplication>
 #include <QImage>
+#include <QPainter>
 #include <QQuickWindow>
 #include <QTimer>
 
@@ -101,10 +102,16 @@ struct Shown {
         return w.grabWindow().convertToFormat(QImage::Format_RGB32);
     }
 
-    /// What the presenter shows now, at the view's size.
+    /// What the presenter shows now, at the view's size, of the view's part,
+    /// over the window's colour as the window draws it.
     [[nodiscard]] QImage composite()
     {
-        return presenter.surface(view->pixel_size(), letterbox).convertToFormat(QImage::Format_RGB32);
+        const QImage picture = presenter.surface(view->pixel_size(), letterbox, view->view());
+        QImage over(picture.size(), QImage::Format_RGB32);
+        over.fill(window.color());
+        QPainter painter(&over);
+        painter.drawImage(0, 0, picture);
+        return over;
     }
 
     /// ``w`` comes to show what the presenter does now.
@@ -176,6 +183,19 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         out.presenter.present(seventhslide::scene::share_frame(square));
         out.set_letterbox(QColor(0xc0, 0x80, 0x00));
         REQUIRE(out.shows_it());
+    }
+
+    SECTION("a part of the output, with a soft edge, between bars")
+    {
+        const QImage whole = out.composite();
+        seventhslide::render::OutputView part;
+        part.region = {.left = 0.25, .right = 0.75};
+        part.blend.left = 0.05;
+        // Black behind, as an output window is: a soft edge fades to it.
+        out.window.setColor(Qt::black);
+        out.view->set_view(part);
+        REQUIRE(out.shows_it());
+        CHECK(seventhslide::test::mean_abs_diff(Shown::shown(out.window), whole) > 1.0);
     }
 
     SECTION("a fade, step by step")
