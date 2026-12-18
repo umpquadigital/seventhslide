@@ -351,8 +351,8 @@ struct SyncResult {
 class SyncEngine {
 public:
     /// ``media`` is the library's media folder (``library::media_root``);
-    /// ``me`` this computer: its id, its name for people, and the key that
-    /// signs what it writes.
+    /// ``me`` this computer: its id, its name for people (written as it may
+    /// go by, ``fit_computer_name``), and the key that signs what it writes.
     SyncEngine(db::Database& db, SyncStore& store, std::filesystem::path media, Identity me);
     /// Where the pieces' hashes of the files declared here are kept, for
     /// the link to send them by (``PieceHashes``); none by default.
@@ -479,8 +479,9 @@ public:
     {
         counts_ = std::move(counts);
     }
-    /// What this computer is called in the files it writes from now on.
-    void set_computer_name(std::string name) { computer_ = std::move(name); }
+    /// What this computer is called in the files it writes from now on, as
+    /// it may go by (``fit_computer_name``).
+    void set_computer_name(std::string_view name) { computer_ = fit_computer_name(name); }
     /// The size the snapshots it writes are cut into parts at
     /// (``k_snapshot_part_bytes``): smaller in tests, so a small library is
     /// in several parts.

@@ -499,7 +499,9 @@ void SyncEngine::add_copy(const std::string& table, const std::string& key, Copy
         return;
     }
     const std::string field(db::copy_name_field(table));
-    const auto name = copy.document.value(field, std::string());
+    // A name that is not text counts as none.
+    const auto& title = field_of(copy.document, field);
+    const auto name = title.is_string() ? title.get<std::string>() : std::string();
     copy.document[field] = name + " (from "
                            + (copy.computer.empty() ? "another computer" : copy.computer) + ")";
     db::write_record(db_, table, uid, copy.document);

@@ -42,6 +42,7 @@
 #include <seventhslide/sync/sync_engine.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
+#include "../src/core/sync/sync_engine_internal.hpp"
 #include "fault_store.hpp"
 #include "random_edits.hpp"
 #include "sync_order.hpp"
@@ -2409,6 +2410,18 @@ TEST_CASE("A change file with values of the wrong kind is refused, not a crash",
     {
         j["computer"] = 5;
     }
+    SECTION("a name longer than a computer may go by")
+    {
+        j["computer"] = std::string(seventhslide::sync::k_longest_computer_name + 1, 'a');
+    }
+    SECTION("a name with a line break")
+    {
+        j["computer"] = "Church\nPC";
+    }
+    SECTION("a name that turns the text around")
+    {
+        j["computer"] = "Church \xE2\x80\xAE" "CP";  // U+202E
+    }
     SECTION("a counter that would overflow")
     {
         j["counter"] = std::numeric_limits<std::int64_t>::max();
@@ -2441,6 +2454,34 @@ TEST_CASE("A change file with values of the wrong kind is refused, not a crash",
     REQUIRE_NOTHROW(result = s.laptop.engine.sync());
     CHECK(result.files_applied == 0);
     CHECK(s.laptop.store.sequences(Numbered::Changes, "office").empty());
+}
+
+TEST_CASE("A change file names its computer as a computer may go by, or not at all", "[sync][hardening]")
+{
+    using seventhslide::sync::k_longest_computer_name;
+    Shared s;
+    auto j = seventhslide::sync::change_file_to_json(s.church.change_file("church", 1));
+    const auto read_as = [&](const std::string& name) {
+        j["computer"] = name;
+        return seventhslide::sync::change_file_from_json(j).computer;
+    };
+    // Counted in characters, not bytes.
+    std::string longest;
+    for (std::size_t i = 0; i < k_longest_computer_name; ++i) {
+        longest += "\xC3\xA9";  // é
+    }
+    CHECK(read_as(longest) == longest);
+    CHECK(read_as("").empty());
+    CHECK_THROWS_AS(read_as(longest + "\xC3\xA9"), std::runtime_error);
+
+    // A computer called by a longer name writes it as it may go by.
+    Computer office{"office", std::string(k_longest_computer_name + 6, 'o')};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    office.db.exec("UPDATE services SET name = 'Vespers'");
+    REQUIRE(s.sync(office).changes_sent == 1);
+    CHECK(s.church.change_file("office", 1).computer == std::string(k_longest_computer_name, 'o'));
 }
 
 TEST_CASE("The password changes on one computer, and the others follow", "[sync]")
@@ -5275,6 +5316,10 @@ TEST_CASE("A snapshot's part holding a held change that is not one a change file
     {
         bad.change["computer"] = 5;
     }
+    SECTION("a computer's name longer than a computer may go by")
+    {
+        bad.change["computer"] = std::string(seventhslide::sync::k_longest_computer_name + 1, 'a');
+    }
     const auto [bad_sha, bad_text] = part(bad);
     CHECK_THROWS_WITH(Gate::snapshot_part(bad_sha, bad_text), Catch::Matchers::ContainsSubstring("was refused"));
 }
@@ -5329,6 +5374,53 @@ TEST_CASE("A file this computer cannot apply holds up only its writer's files, i
     s.sync(office);
     seventhslide::test::check_same_records(s.laptop.db, s.church.db);
     seventhslide::test::check_same_records(office.db, s.church.db);
+}
+
+TEST_CASE("A change against one made here, whose title is not text, is applied with its copy and holds up nothing",
+          "[sync][hardening]")
+{
+    Shared s;
+    Computer office{"office", "Office"};
+    s.add(office);
+    office.engine.join(s.library);
+    s.sync(office);
+    // The church changes a song's words; the laptop changes them too before
+    // it has the church's change, and the office changes something else.
+    s.link.hidden = "church";
+    s.church.db.exec("UPDATE songs SET lyrics = '[V1]\nchurch words' WHERE title = 'Amazing Grace'");
+    REQUIRE(s.sync(s.church).changes_sent == 1);
+    s.laptop.db.exec("UPDATE songs SET lyrics = '[V1]\nlaptop words' WHERE title = 'Amazing Grace'");
+    office.db.exec("UPDATE services SET name = 'Vespers'");
+    REQUIRE(s.sync(office).changes_sent == 1);
+    // The church's file as it reaches the laptop: the song's title a number.
+    const auto n = s.church.store.sequences(Numbered::Changes, "church").back();
+    auto file = s.church.change_file("church", n);
+    for (auto& change : file.changes) {
+        if (change.table == "songs") {
+            change.document["title"] = 42;
+        }
+    }
+    s.laptop.store.write(Numbered::Changes, "church", n, written(s.church.me, file));
+
+    seventhslide::sync::SyncResult result;
+    REQUIRE_NOTHROW(result = s.laptop.engine.sync());
+    CHECK(result.not_applied.empty());
+    CHECK(result.files_applied == 2);
+    // The laptop's words stand, to be sent; the church's are kept in a copy,
+    // named as one whose song had no title.
+    CHECK(s.laptop.text("SELECT lyrics FROM songs WHERE title = 'Amazing Grace'") == "[V1]\nlaptop words");
+    CHECK(s.laptop.text("SELECT title || '|' || lyrics FROM songs WHERE title LIKE '%(from %'")
+          == " (from Church PC)|[V1]\nchurch words");
+    CHECK(s.laptop.text("SELECT name FROM services") == "Vespers");
+}
+
+TEST_CASE("A step that throws for a JSON value of the wrong kind is not applied, and is said",
+          "[sync][hardening]")
+{
+    const auto refused = seventhslide::sync::not_applicable([] { (void)json(42).get<std::string>(); });
+    REQUIRE(refused.has_value());
+    CHECK_THAT(refused->why, Catch::Matchers::ContainsSubstring("could not be read"));
+    CHECK_THAT(refused->detail, Catch::Matchers::ContainsSubstring("type_error"));
 }
 
 TEST_CASE("A change file of an earlier schema is applied without what this schema has not, and one of this schema "

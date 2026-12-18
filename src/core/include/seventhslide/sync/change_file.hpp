@@ -41,18 +41,21 @@
 // (each file a record in the file owns that it did not before): their size
 // and fingerprint, so the computer fetching one from anyone can check it, and
 // the file need never be opened to count the library's size. ``computer`` and
-// ``time`` are for people (a record's history); nothing is ordered by them. ``schema`` is the schema of the
-// library the file was made from: a file of a later schema, or a later
-// format, came from a newer SeventhSlide and is refused, saying so; one of an
-// earlier schema is taken, the fields it lacks keeping what they have, and
-// what it holds that this schema has not (a table or field dropped since)
-// left out. ``stamp`` is its writer's signature of which file it is
-// (``stamp_file``), apart from the file's own: a snapshot carries the stamp of
-// the last file of each computer it counts, so a count is checked by that
-// computer's key where the snapshot comes in (``Gate::snapshot``), without the
-// file. A change's key is of the form its table's keys have
-// (``db::is_sync_key``), so no key holds a path or anything else a record
-// could not be named by.
+// ``time`` are for people (a record's history); nothing is ordered by them.
+// ``computer`` is a name a computer may go by (``is_computer_name``), or
+// empty when its writer has none, and a file with any other is refused where
+// it is read whole: it names the copy a disagreement keeps. ``schema`` is
+// the schema of the library the file was made from: a file of a later
+// schema, or a later format, came from a newer SeventhSlide and is refused,
+// saying so; one of an earlier schema is taken, the fields it lacks keeping
+// what they have, and what it holds that this schema has not (a table or
+// field dropped since) left out. ``stamp`` is its writer's signature of
+// which file it is (``stamp_file``), apart from the file's own: a snapshot
+// carries the stamp of the last file of each computer it counts, so a count
+// is checked by that computer's key where the snapshot comes in
+// (``Gate::snapshot``), without the file. A change's key is of the form its
+// table's keys have (``db::is_sync_key``), so no key holds a path or anything
+// else a record could not be named by.
 //
 // Seam: nlohmann/json; versions are db's (``sync_bookkeeping.hpp``).
 
