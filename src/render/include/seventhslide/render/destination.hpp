@@ -4,6 +4,7 @@
 // source, a DeckLink output, a virtual camera or an SRT stream. The record and what each kind is.
 // Seam: Qt Core.
 
+#include <seventhslide/render/output_view.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
 #include <QList>
@@ -131,6 +132,11 @@ struct Destination {
     /// window: its contents keep the shape of the output's canvas as the
     /// operator resizes it (OutputWindow::set_keep_aspect).
     bool keep_aspect = false;
+    /// The part of its output's canvas it shows, and its soft edges where
+    /// projectors overlap: all of it, with none, unless set. A wall's tiles,
+    /// or projectors blended into one picture, are each a destination of the
+    /// same output showing its own part.
+    OutputView view;
 };
 
 }  // namespace seventhslide::render

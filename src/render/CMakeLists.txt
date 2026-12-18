@@ -58,6 +58,7 @@ add_library(seventhslide_render STATIC
     ndi_receive.cpp
     object_fit.cpp
     offscreen_sink.cpp
+    output_view.cpp
     picture_painter.cpp
     table_painter.cpp
     pixel_pack.cpp
@@ -105,6 +106,7 @@ add_library(seventhslide_render STATIC
     include/seventhslide/render/pixel_pack.hpp
     include/seventhslide/render/output_window.hpp
     include/seventhslide/render/output_surfaces.hpp
+    include/seventhslide/render/output_view.hpp
     include/seventhslide/render/output_window_host.hpp
     include/seventhslide/render/presenter_view.hpp
     include/seventhslide/render/scene_compositor.hpp
