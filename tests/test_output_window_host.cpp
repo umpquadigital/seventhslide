@@ -933,6 +933,49 @@ TEST_CASE("OutputWindowHost destinations round-trip through their records", "[re
     REQUIRE(seventhslide::app::destination_rows(reloaded).isEmpty());
 }
 
+TEST_CASE("A destination's part comes back with its record, and its window shows it",
+          "[render][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
+
+    // As a library's destinations.json, or a signage machine's records, are
+    // loaded: a window showing the left quarter, blended at its right.
+    OutputWindowHost host;
+    const QString out = QStringLiteral("out-main");
+    const QString id = host.add_destination(out, QStringLiteral("window"));
+    nlohmann::json records = host.destination_records();
+    REQUIRE(records.size() == 1);
+    records[0]["enabled"] = true;
+    records[0]["region"] = {{"left", 0.0}, {"top", 0.0}, {"right", 0.25}, {"bottom", 1.0}};
+    records[0]["blend"] = {{"right", 0.05}};
+
+    OutputWindowHost reloaded;
+    reloaded.replace_destinations(records);
+    const seventhslide::render::Destination* dest = reloaded.registry().find(id);
+    REQUIRE(dest != nullptr);
+    CHECK(dest->view.region == seventhslide::render::CanvasRegion{.right = 0.25});
+    CHECK(dest->view.blend.right == 0.05);
+    CHECK(reloaded.destination_records()[0]["region"] == records[0]["region"]);
+
+    SceneFrame frame;
+    frame.output_id = out.toStdString();
+    frame.mode = SceneMode::Song;
+    frame.canvas_width = 1920;
+    frame.canvas_height = 1080;
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = "#2060c0";
+    reloaded.present(out, seventhslide::scene::share_frame(frame));
+    reloaded.restore();
+    QPointer<seventhslide::render::OutputWindow> win = reloaded.window(out);
+    REQUIRE(win != nullptr);
+    const QImage shown = win->snapshot();
+    auto* presenter = win->presenter();
+    REQUIRE(presenter != nullptr);
+    CHECK(shown == presenter->surface(shown.size(), Qt::black, dest->view));
+    CHECK(shown != presenter->surface(shown.size(), Qt::black));
+}
+
 TEST_CASE("Live off stops every destination but those that ignore it, and keeps them enabled",
           "[render][destinations][live]")
 {
