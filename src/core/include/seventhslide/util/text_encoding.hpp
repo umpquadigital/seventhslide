@@ -10,6 +10,10 @@
 
 namespace seventhslide::util {
 
+/// The length of the well-formed UTF-8 character at the start of ``bytes``,
+/// and its code point in ``cp``; 0 when none starts there.
+[[nodiscard]] std::size_t utf8_char(std::string_view bytes, char32_t& cp) noexcept;
+
 /// True when ``bytes`` are well-formed UTF-8 (no overlongs, no surrogates).
 [[nodiscard]] bool is_valid_utf8(std::string_view bytes) noexcept;
 

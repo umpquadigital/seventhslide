@@ -74,10 +74,13 @@ constexpr char16_t k_cp1252_high[32] = {
     return true;
 }
 
-/// The length of the UTF-8 character at the start of ``bytes``, and its code
-/// point in ``cp``; 0 when none starts there.
+}  // namespace
+
 std::size_t utf8_char(std::string_view bytes, char32_t& cp) noexcept
 {
+    if (bytes.empty()) {
+        return 0;
+    }
     const auto b = static_cast<unsigned char>(bytes[0]);
     if (b < 0x80) {
         cp = b;
@@ -112,6 +115,8 @@ std::size_t utf8_char(std::string_view bytes, char32_t& cp) noexcept
     }
     return len;
 }
+
+namespace {
 
 /// Whether ``cp`` is seen where it stands: not a control character (C0, DEL,
 /// C1, the line and paragraph separators), nor one that turns the text

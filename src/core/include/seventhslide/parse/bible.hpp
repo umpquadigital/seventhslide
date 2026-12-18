@@ -53,13 +53,18 @@ inline constexpr std::uintmax_t k_max_bible_file_bytes = std::uintmax_t{64} * 10
 [[nodiscard]] ParsedBible parse_bible_bytes(std::string_view data);
 
 /// Resolve a free-text book token against a bible's book-name list.
-/// Exact normalized match -> alias table -> unique prefix. ``nullopt`` if ambiguous
-/// or missing.
+/// Exact name -> exact normalized match -> alias table -> unique prefix.
+/// ``nullopt`` if ambiguous or missing. A name is normalized to the
+/// characters it is written with, but for spaces and punctuation, in lower
+/// case; a normalized name two books share names neither. A token typed in
+/// ASCII that matches no name this way is matched again against the names'
+/// ASCII letters and digits alone.
 [[nodiscard]] std::optional<std::string> resolve_bible_book(
     const std::vector<std::string>& books,
     std::string_view token);
 
-/// Books whose normalized name or alias is prefixed by ``token`` (bible order).
+/// Books whose normalized name or alias is prefixed by ``token`` (bible order),
+/// normalized as ``resolve_bible_book`` does.
 /// Empty token yields an empty list. Used for search autocomplete.
 [[nodiscard]] std::vector<std::string> suggest_bible_books(
     const std::vector<std::string>& books,
