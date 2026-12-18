@@ -2397,9 +2397,6 @@ struct RegionFrameCost {
     double composite_ms = 0.0;
     /// Every part cut from it, each copied or scaled, and its soft edges.
     double cuts_ms = 0.0;
-    /// The cuts the presenter's fade cost leaves out: all but the one that
-    /// painted the composite.
-    double uncounted_ms = 0.0;
     /// Until every seated destination has its picture.
     double asked_ms = 0.0;
     bool next_fades = false;
@@ -2435,8 +2432,6 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
             const double composite_ms =
                 std::chrono::duration<double, std::milli>(at - start).count();
             double cuts_ms = 0.0;
-            double uncounted_ms = 0.0;
-            bool first = true;
             for (const RegionDestination& destination : destinations) {
                 if (destination.view.whole()) {
                     continue;
@@ -2446,13 +2441,10 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
                 const double ms = std::chrono::duration<double, std::milli>(cut - at).count();
                 at = cut;
                 cuts_ms += ms;
-                uncounted_ms += first ? 0.0 : ms;
-                first = false;
             }
             if (n >= k_warm) {
                 out.composite_ms += composite_ms / frames;
                 out.cuts_ms += cuts_ms / frames;
-                out.uncounted_ms += uncounted_ms / frames;
             }
         }
     }
@@ -2505,9 +2497,8 @@ TEST_CASE("bench: destination regions", "[.bench]")
     // scaled up past the composite's size cap, then given its soft edges.
     // A Push of a big word, the composite and the cuts timed apart; "asked"
     // is the same through seated destinations' requests, until every picture
-    // is in. "uncounted" is the part of the cuts the presenter's fade cost
-    // leaves out, and "next change" is whether, measured this way, the next
-    // Push fades or is cut, with the 33 ms tick a destination asks on.
+    // is in. "next change" is whether, measured this way, the next Push
+    // fades or is cut, with the 33 ms tick a destination asks on.
     using seventhslide::render::EdgeBlend;
     using seventhslide::render::OutputView;
     seventhslide::test::ensure_qt_application();
@@ -2564,15 +2555,15 @@ TEST_CASE("bench: destination regions", "[.bench]")
 
     std::printf("\ndestination regions (a Push, %d frames; ms per frame, composited at \"at\")\n",
                 k_frames);
-    std::printf("  %-41s %9s %9s %9s %9s %9s %9s  %s\n", "", "at", "composite", "cuts", "total",
-                "uncounted", "asked", "next change");
+    std::printf("  %-41s %9s %9s %9s %9s %9s  %s\n", "", "at", "composite", "cuts", "total",
+                "asked", "next change");
     for (const Case& c : cases) {
         const QSize at = composite_size(c.canvas, c.destinations.front());
         const RegionFrameCost cost = region_frame_cost(c.canvas, c.destinations, k_frames);
         char size[24];
         std::snprintf(size, sizeof size, "%dx%d", at.width(), at.height());
-        std::printf("  %-41s %9s %9.3f %9.3f %9.3f %9.3f %9.3f  %s\n", c.name, size,
+        std::printf("  %-41s %9s %9.3f %9.3f %9.3f %9.3f  %s\n", c.name, size,
                     cost.composite_ms, cost.cuts_ms, cost.composite_ms + cost.cuts_ms,
-                    cost.uncounted_ms, cost.asked_ms, cost.next_fades ? "fades" : "cuts");
+                    cost.asked_ms, cost.next_fades ? "fades" : "cuts");
     }
 }
