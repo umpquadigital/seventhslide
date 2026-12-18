@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
@@ -233,6 +234,8 @@ TEST_CASE("resolve_bible_book aliases and prefixes", "[parse][bible]")
     REQUIRE(resolve_bible_book(books, "gen") == "Genesis");
     REQUIRE_FALSE(resolve_bible_book(books, "xyz").has_value());
     REQUIRE_FALSE(resolve_bible_book(books, "j").has_value()); // ambiguous
+    // A no-break space, as a phone's keyboard may type, separates.
+    REQUIRE(resolve_bible_book(books, "1\u00A0Cor") == "1 Corinthians");
 }
 
 TEST_CASE("suggest_bible_books prefixes and aliases", "[parse][bible]")
@@ -259,6 +262,94 @@ TEST_CASE("suggest_bible_books prefixes and aliases", "[parse][bible]")
     REQUIRE(std::find(jo.begin(), jo.end(), "Jonah") != jo.end());
     REQUIRE(std::find(jo.begin(), jo.end(), "Joshua") != jo.end());
     REQUIRE(std::find(jo.begin(), jo.end(), "Judges") == jo.end());
+}
+
+TEST_CASE("Book names in any script resolve to their own book", "[parse][bible]")
+{
+    using seventhslide::parse::suggest_bible_books;
+    const auto book_of = [](std::string_view reference, const std::vector<std::string>& books) {
+        const auto ref = parse_bible_reference(reference, books);
+        return ref ? ref->book : std::string("(none)");
+    };
+
+    // Numbered books whose names differ only past ASCII are two books.
+    const std::vector<std::string> russian{"Бытие",           "1 Царств",        "2 Царств",
+                                           "1 Паралипоменон", "2 Паралипоменон", "Иоанна"};
+    const auto chronicles = parse_bible_reference("1 Пар 1:1", russian);
+    REQUIRE(chronicles.has_value());
+    CHECK(chronicles->book == "1 Паралипоменон");
+    CHECK(chronicles->chapter == 1);
+    CHECK(chronicles->verse_start == 1);
+    CHECK(book_of("2 Цар 3", russian) == "2 Царств");
+    CHECK(book_of("2 Пар 1", russian) == "2 Паралипоменон");
+    CHECK(book_of("Бытие 1:1", russian) == "Бытие");
+    CHECK(book_of("быт 1", russian) == "Бытие");
+    CHECK(book_of("ИОАННА 3:16", russian) == "Иоанна");
+    CHECK(suggest_bible_books(russian, "Быт") == std::vector<std::string>{"Бытие"});
+    CHECK(suggest_bible_books(russian, "1 Пар") == std::vector<std::string>{"1 Паралипоменон"});
+
+    // Greek, in either case, a final sigma read as a sigma; a numeral sign
+    // is no letter.
+    const std::vector<std::string> greek{"Γένεσις", "Έξοδος", "1 Σαμουήλ", "2 Σαμουήλ", "1 Βασιλέων",
+                                         "2 Βασιλέων", "Α΄ Παραλειπομένων"};
+    CHECK(book_of("Γέν 1:1", greek) == "Γένεσις");
+    CHECK(book_of("ΈΞΟΔΟΣ 2", greek) == "Έξοδος");
+    CHECK(book_of("2 Βασ 1", greek) == "2 Βασιλέων");
+    CHECK(book_of("Α Παρ 1", greek) == "Α΄ Παραλειπομένων");
+
+    // An apostrophe however it is written.
+    const std::vector<std::string> ukrainian{"Буття", "Обʼявлення"};
+    CHECK(book_of("Об'явлення 1:1", ukrainian) == "Обʼявлення");
+
+    // Chinese and Korean, which have no case.
+    const std::vector<std::string> cjk{"创世记", "出埃及记", "창세기", "출애굽기"};
+    CHECK(book_of("创世记 1:1", cjk) == "创世记");
+    CHECK(book_of("出 3", cjk) == "出埃及记");
+    CHECK(book_of("창세기 1:1", cjk) == "창세기");
+    CHECK(book_of("출 3", cjk) == "출애굽기");
+    CHECK(suggest_bible_books(cjk, "창") == std::vector<std::string>{"창세기"});
+
+    // Accented Latin letters are letters, in either case.
+    const std::vector<std::string> french{"Lévitique", "Ésaïe", "Éphésiens", "Sophonie"};
+    CHECK(book_of("ÉSAÏE 40", french) == "Ésaïe");
+    CHECK(book_of("És 40", french) == "Ésaïe");
+    CHECK(book_of("éph 2", french) == "Éphésiens");
+    const std::vector<std::string> polish{"Łukasza", "Łk", "Żalmy"};
+    CHECK(book_of("łukasza 1", polish) == "Łukasza");
+    CHECK(book_of("żal 23", polish) == "Żalmy");
+    const std::vector<std::string> vietnamese{"Ê-sai", "Ê-xê-chi-ên", "Ma-thi-ơ", "Ấy"};
+    CHECK(book_of("ấy 1", vietnamese) == "Ấy");
+    CHECK(book_of("MA-THI-Ơ 5", vietnamese) == "Ma-thi-ơ");
+
+    // A no-break space separates as a space does.
+    CHECK(book_of("1\u00A0Пар 1:1", russian) == "1 Паралипоменон");
+}
+
+TEST_CASE("An abbreviation typed in ASCII finds an accented name by its ASCII letters", "[parse][bible]")
+{
+    using seventhslide::parse::suggest_bible_books;
+    const std::vector<std::string> spanish{"Génesis", "Éxodo", "Levítico", "Números", "Gálatas"};
+    const auto gn = parse_bible_reference("Gn 1:1", spanish);
+    REQUIRE(gn.has_value());
+    CHECK(gn->book == "Génesis");
+    CHECK(resolve_bible_book(spanish, "Nm") == "Números");
+    CHECK(resolve_bible_book({"Lévitique", "Ésaïe"}, "Lv") == "Lévitique");
+    CHECK(suggest_bible_books(spanish, "Gn") == std::vector<std::string>{"Génesis"});
+    // A name's own letters, where they match; a prefix of two is neither.
+    CHECK(resolve_bible_book(spanish, "Gál") == "Gálatas");
+    CHECK_FALSE(resolve_bible_book(spanish, "G").has_value());
+    // Two names whose ASCII letters alone are the same are neither.
+    CHECK_FALSE(resolve_bible_book({"1 Царств", "1 Паралипоменон"}, "1").has_value());
+}
+
+TEST_CASE("Two books whose names are matched alike resolve to neither but by name", "[parse][bible]")
+{
+    const std::vector<std::string> books{"1 John", "1John", "Jude"};
+    CHECK_FALSE(resolve_bible_book(books, "1 john").has_value());
+    CHECK_FALSE(resolve_bible_book(books, "1 Jo").has_value());
+    CHECK(resolve_bible_book(books, "1John") == "1John");
+    CHECK(resolve_bible_book(books, " 1 John ") == "1 John");
+    CHECK(resolve_bible_book(books, "Jude") == "Jude");
 }
 
 TEST_CASE("parse_bible_reference refuses numbers too large for an int", "[parse][bible]")

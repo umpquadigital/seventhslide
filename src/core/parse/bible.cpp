@@ -225,7 +225,117 @@ const std::regex k_book_num_prefix_re(
     R"(^\s*([1-3]|i{1,3}|first|second|third)\b[\s.]*)",
     std::regex::icase | std::regex::ECMAScript);
 
-[[nodiscard]] std::string normalize_book(std::string_view s_in)
+/// ``cp`` in lower case, for the cased scripts Bibles name their books in:
+/// Latin (Latin-1, Extended-A, Extended-B's regular pairs such as Vietnamese
+/// Ơ and Ư, pinyin's carons and Romanian Ș and Ț, Extended Additional),
+/// Greek (not polytonic), Cyrillic and Armenian. A final sigma is a sigma.
+/// Any other code point, such as Extended-B's letters whose lower case is
+/// elsewhere (Ɓ, Ɛ), is itself.
+[[nodiscard]] constexpr char32_t lower_letter(char32_t cp) noexcept
+{
+    const auto in = [cp](char32_t first, char32_t last) { return cp >= first && cp <= last; };
+    if ((in(0x00C0, 0x00DE) && cp != 0x00D7) || (in(0x0391, 0x03AB) && cp != 0x03A2) || in(0x0410, 0x042F)) {
+        return cp + 0x20;
+    }
+    if (in(0x0400, 0x040F)) {
+        return cp + 0x50;
+    }
+    if (in(0x0531, 0x0556)) {
+        return cp + 0x30;
+    }
+    // Pairs with the capital first, on an even code point...
+    if (in(0x0100, 0x012F) || in(0x0132, 0x0137) || in(0x014A, 0x0177) || in(0x01A0, 0x01A5)
+        || in(0x0198, 0x0199) || in(0x01DE, 0x01EF) || in(0x01F4, 0x01F5) || in(0x01F8, 0x021F) || in(0x0222, 0x0233) || in(0x0460, 0x0481)
+        || in(0x048A, 0x04BF) || in(0x04D0, 0x052F) || in(0x1E00, 0x1E95) || in(0x1EA0, 0x1EFF)) {
+        return cp | 1U;
+    }
+    // ... or on an odd one.
+    if (in(0x0139, 0x0148) || in(0x0179, 0x017E) || in(0x0191, 0x0192) || in(0x01AF, 0x01B0) || in(0x01B3, 0x01B6)
+        || in(0x01CD, 0x01DC) || in(0x04C1, 0x04CE)) {
+        return cp + (cp & 1U);
+    }
+    switch (cp) {
+    case 0x0130:  // İ
+        return U'i';
+    case 0x0178:  // Ÿ
+        return 0x00FF;
+    case 0x0386:  // Ά
+        return 0x03AC;
+    case 0x0388:  // Έ Ή Ί
+    case 0x0389:
+    case 0x038A:
+        return cp + 0x25;
+    case 0x038C:  // Ό
+        return 0x03CC;
+    case 0x038E:  // Ύ Ώ
+    case 0x038F:
+        return cp + 0x3F;
+    case 0x03C2:  // ς
+        return 0x03C3;
+    case 0x04C0:  // Ӏ
+        return 0x04CF;
+    case 0x1E9E:  // ẞ
+        return 0x00DF;
+    default:
+        return cp;
+    }
+}
+
+/// A space, a punctuation mark or a sign written as one past ASCII: Latin-1's
+/// (a no-break space, guillemets, and its signs: ª, º and µ too), the
+/// modifier primes and apostrophe (Ukrainian's ʼ), Greek's numeral signs,
+/// spacing accents and punctuation, Armenian's apostrophe and punctuation,
+/// Hebrew's maqaf and geresh, the General Punctuation block's (thin and
+/// zero-width spaces, dashes, curly quotes), the ideographic space, comma,
+/// full stop and middle dot, the full-width and half-width forms of ASCII's
+/// punctuation, and the byte order mark.
+[[nodiscard]] constexpr bool is_wide_mark(char32_t cp) noexcept
+{
+    constexpr std::pair<char32_t, char32_t> k_marks[] = {
+        {0x0080, 0x00BF}, {0x02B9, 0x02BC}, {0x0374, 0x0375}, {0x037E, 0x037E}, {0x0384, 0x0385},
+        {0x0387, 0x0387}, {0x055A, 0x055F}, {0x0589, 0x0589}, {0x05BE, 0x05BE}, {0x05F3, 0x05F4},
+        {0x2000, 0x206F}, {0x3000, 0x3002}, {0x30FB, 0x30FB}, {0xFEFF, 0xFEFF}, {0xFF01, 0xFF0F},
+        {0xFF1A, 0xFF20}, {0xFF3B, 0xFF40}, {0xFF5B, 0xFF65},
+    };
+    return std::ranges::any_of(k_marks, [cp](const auto& r) { return cp >= r.first && cp <= r.second; });
+}
+
+/// A book's name as it is matched: the characters it is written with, in
+/// lower case (``lower_letter``). ASCII keeps only its letters and digits;
+/// past ASCII, only marks (``is_wide_mark``) and what is not UTF-8 are left
+/// out, so "1 Паралипоменон" and "1 Царств" stay two books. Text is
+/// compared as it is composed: a name written with combining accents
+/// matches only one typed the same way.
+[[nodiscard]] std::string fold_book(std::string_view s)
+{
+    std::string out;
+    out.reserve(s.size());
+    char32_t cp = 0;
+    for (std::size_t i = 0; i < s.size();) {
+        const auto len = util::utf8_char(s.substr(i), cp);
+        if (len == 0) {
+            ++i;
+            continue;
+        }
+        i += len;
+        if (cp < 0x80) {
+            const auto c = static_cast<char>(cp);
+            if (util::is_alnum(c)) {
+                out.push_back(util::to_lower(c));
+            }
+        } else if (!is_wide_mark(cp)) {
+            util::append_utf8(out, lower_letter(cp));
+        }
+    }
+    return out;
+}
+
+/// How a name is reduced to what it is matched by.
+using Fold = std::string (*)(std::string_view);
+
+/// ``s_in`` as it is matched: its leading ordinal as a digit ("First",
+/// "II"), then folded by ``fold``.
+[[nodiscard]] std::string normalize_book(std::string_view s_in, Fold fold)
 {
     std::string s = util::trim(s_in);
     std::smatch m;
@@ -239,7 +349,7 @@ const std::regex k_book_num_prefix_re(
         }
         s = num + " " + s.substr(static_cast<std::size_t>(m.length()));
     }
-    return util::fold_alnum(s);
+    return fold(s);
 }
 
 // Trailing chapter:verse[-verse] (en-dash normalized to '-' before match).
@@ -261,19 +371,26 @@ const std::regex k_ref_c_re(R"((\d+)\s*$)", std::regex::ECMAScript);
     return s;
 }
 
-}  // namespace
-
-std::optional<std::string> resolve_bible_book(const std::vector<std::string>& books,
-                                              std::string_view token)
+/// ``token``'s book among ``books``, by their names as ``fold`` keeps them:
+/// exact, then through the alias table, then by a unique prefix. A name two
+/// books are folded to names neither.
+[[nodiscard]] std::optional<std::string> resolve_folded(const std::vector<std::string>& books,
+                                                        std::string_view token,
+                                                        Fold fold)
 {
-    if (token.empty() || books.empty()) {
-        return std::nullopt;
-    }
-    std::unordered_map<std::string, std::string> norm_map;
+    // Each normalized name and its book; none when two books share it.
+    std::unordered_map<std::string, std::optional<std::string>> norm_map;
     for (const auto& book : books) {
-        norm_map.emplace(normalize_book(book), book);
+        auto n = normalize_book(book, fold);
+        if (n.empty()) {
+            continue;
+        }
+        const auto [it, added] = norm_map.try_emplace(std::move(n), book);
+        if (!added && it->second != book) {
+            it->second.reset();
+        }
     }
-    const auto t = normalize_book(token);
+    const auto t = normalize_book(token, fold);
     if (t.empty()) {
         return std::nullopt;
     }
@@ -294,7 +411,7 @@ std::optional<std::string> resolve_bible_book(const std::vector<std::string>& bo
         for (const auto& [n, book] : norm_map) {
             if (n.size() >= target.size()
                 && n.compare(0, target.size(), target) == 0) {
-                if (hit) {
+                if (hit || !book) {
                     return std::nullopt;
                 }
                 hit = book;
@@ -314,14 +431,14 @@ std::optional<std::string> resolve_bible_book(const std::vector<std::string>& bo
     return std::nullopt;
 }
 
-std::vector<std::string> suggest_bible_books(const std::vector<std::string>& books,
-                                             std::string_view token)
+/// The books whose names, as ``fold`` keeps them, or aliases start with
+/// ``token``'s, in ``books``' order; one of each folded name.
+[[nodiscard]] std::vector<std::string> suggest_folded(const std::vector<std::string>& books,
+                                                      std::string_view token,
+                                                      Fold fold)
 {
     std::vector<std::string> out;
-    if (token.empty() || books.empty()) {
-        return out;
-    }
-    const auto t = normalize_book(token);
+    const auto t = normalize_book(token, fold);
     if (t.empty()) {
         return out;
     }
@@ -332,7 +449,7 @@ std::vector<std::string> suggest_bible_books(const std::vector<std::string>& boo
 
     std::unordered_set<std::string> seen;
     for (const auto& book : books) {
-        const auto n = normalize_book(book);
+        const auto n = normalize_book(book, fold);
         if (n.empty() || seen.count(n)) {
             continue;
         }
@@ -353,6 +470,47 @@ std::vector<std::string> suggest_bible_books(const std::vector<std::string>& boo
         }
         seen.insert(n);
         out.push_back(book);
+    }
+    return out;
+}
+
+/// ``token`` is all ASCII.
+[[nodiscard]] bool is_ascii(std::string_view token) noexcept
+{
+    return std::ranges::all_of(token, [](char c) { return static_cast<unsigned char>(c) < 0x80; });
+}
+
+}  // namespace
+
+std::optional<std::string> resolve_bible_book(const std::vector<std::string>& books,
+                                              std::string_view token)
+{
+    if (token.empty() || books.empty()) {
+        return std::nullopt;
+    }
+    // A book's own name is that book, whichever others are matched alike.
+    if (const auto it = std::find(books.begin(), books.end(), util::trim_view(token)); it != books.end()) {
+        return *it;
+    }
+    if (auto hit = resolve_folded(books, token, fold_book)) {
+        return hit;
+    }
+    // Typed in ASCII, a token also matches the names' ASCII letters and
+    // digits alone, as abbreviations of accented names are written ("Gn" for
+    // "Génesis", "Lv" for "Lévitique").
+    return is_ascii(token) ? resolve_folded(books, token, util::fold_alnum) : std::nullopt;
+}
+
+std::vector<std::string> suggest_bible_books(const std::vector<std::string>& books,
+                                             std::string_view token)
+{
+    if (token.empty() || books.empty()) {
+        return {};
+    }
+    auto out = suggest_folded(books, token, fold_book);
+    // As resolve_bible_book matches a token typed in ASCII.
+    if (out.empty() && is_ascii(token)) {
+        out = suggest_folded(books, token, util::fold_alnum);
     }
     return out;
 }
