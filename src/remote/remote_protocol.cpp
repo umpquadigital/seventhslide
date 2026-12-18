@@ -8,7 +8,9 @@
 #include <seventhslide/util/find.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <exception>
+#include <limits>
 
 namespace seventhslide::remote::protocol {
 
@@ -88,16 +90,16 @@ std::vector<CommandSpec> build_table()
         // This computer's, as Transition's menu on the console sets it.
         {C::SetTakeFade, "setTakeFade", {{"durationMs", ArgType::Int, true}}, {S::Stacks}},
         {C::SetServiceItemStack, "setServiceItemStack",
-         {{"itemId", ArgType::Int, true}, stack_id},
+         {{"itemId", ArgType::Id, true}, stack_id},
          {S::Service, S::Stacks}},
         {C::SetServiceItemAlsoPlay, "setServiceItemAlsoPlay",
-         {{"itemId", ArgType::Int, true}, {"companionIds", ArgType::IntArray, true}},
+         {{"itemId", ArgType::Id, true}, {"companionIds", ArgType::IdArray, true}},
          {S::Service, S::Stacks}},
         {C::LinkServiceItems, "linkServiceItems",
-         {{"itemIds", ArgType::IntArray, true}},
+         {{"itemIds", ArgType::IdArray, true}},
          {S::Service, S::Stacks}},
         {C::UnlinkServiceItem, "unlinkServiceItem",
-         {{"itemId", ArgType::Int, true}},
+         {{"itemId", ArgType::Id, true}},
          {S::Service, S::Stacks}},
 
         // ---- per-stack auto-advance ----
@@ -122,18 +124,18 @@ std::vector<CommandSpec> build_table()
         {C::WebReload, "webReload", {}, {S::Session}},
 
         // ---- service rundown ----
-        {C::OpenService, "openService", {{"serviceId", ArgType::Int, true}}, k_everything},
+        {C::OpenService, "openService", {{"serviceId", ArgType::Id, true}}, k_everything},
         {C::CloseService, "closeService", {}, k_everything},
         {C::SelectServiceItem, "selectServiceItem", {{"index", ArgType::Int, true}}, k_everything},
         {C::SelectServiceItemAtImage, "selectServiceItemAtImage",
          {{"index", ArgType::Int, true}, {"imageIndex", ArgType::Int, true}},
          k_everything},
         {C::AddSongToService, "addSongToService",
-         {{"songId", ArgType::Int, true}, at_index}, k_rundown},
+         {{"songId", ArgType::Id, true}, at_index}, k_rundown},
         {C::AddFreeformToService, "addFreeformToService",
-         {{"freeformId", ArgType::Int, true}, at_index}, k_rundown},
+         {{"freeformId", ArgType::Id, true}, at_index}, k_rundown},
         {C::AddBibleRefToService, "addBibleRefToService",
-         {{"bibleId", ArgType::Int, true},
+         {{"bibleId", ArgType::Id, true},
           {"book", ArgType::String, true},
           {"chapter", ArgType::Int, true},
           {"verseStart", ArgType::Int, true},
@@ -145,42 +147,42 @@ std::vector<CommandSpec> build_table()
         {C::AddVideoToService, "addVideoToService",
          {{"filename", ArgType::String, true}, at_index}, k_rundown},
         {C::AddImageFolderToService, "addImageFolderToService",
-         {{"folderId", ArgType::Int, true}, at_index}, k_rundown},
+         {{"folderId", ArgType::Id, true}, at_index}, k_rundown},
         {C::AddVideoFolderToService, "addVideoFolderToService",
-         {{"folderId", ArgType::Int, true}, at_index}, k_rundown},
+         {{"folderId", ArgType::Id, true}, at_index}, k_rundown},
         {C::AddFreeformFolderToService, "addFreeformFolderToService",
-         {{"folderId", ArgType::Int, true}, at_index}, k_rundown},
+         {{"folderId", ArgType::Id, true}, at_index}, k_rundown},
         {C::AddDividerToService, "addDividerToService",
          {{"title", ArgType::String, false}, at_index}, k_rundown},
         {C::RemoveServiceItem, "removeServiceItem",
-         {{"itemId", ArgType::Int, true}},
+         {{"itemId", ArgType::Id, true}},
          {S::Service, S::Session, S::Lines, S::Images, S::Preview, S::PreviewLines,
           S::PreviewImages}},
         {C::MoveServiceItemTo, "moveServiceItemTo",
          {{"fromIndex", ArgType::Int, true}, {"toIndex", ArgType::Int, true}},
          k_rundown},
         {C::ReorderServiceItems, "reorderServiceItems",
-         {{"orderedItemIds", ArgType::IntArray, true}},
+         {{"orderedItemIds", ArgType::IdArray, true}},
          k_rundown},
 
         // ---- service library: rename/delete; create stays on the console ----
         {C::RenameService, "renameService",
-         {{"serviceId", ArgType::Int, true}, {"name", ArgType::String, true}},
+         {{"serviceId", ArgType::Id, true}, {"name", ArgType::String, true}},
          {S::Session}},
-        {C::DeleteService, "deleteService", {{"serviceId", ArgType::Int, true}}, k_everything},
+        {C::DeleteService, "deleteService", {{"serviceId", ArgType::Id, true}}, k_everything},
 
         // ---- library: play only, never mutate ----
-        {C::PlaySong, "playSong", {{"songId", ArgType::Int, true}}, k_live},
-        {C::PlayFreeform, "playFreeform", {{"freeformId", ArgType::Int, true}}, k_live},
+        {C::PlaySong, "playSong", {{"songId", ArgType::Id, true}}, k_live},
+        {C::PlayFreeform, "playFreeform", {{"freeformId", ArgType::Id, true}}, k_live},
         {C::PlayImage, "playImage", {{"filename", ArgType::String, true}}, k_live},
         {C::PlayImageFolder, "playImageFolder",
-         {{"folderId", ArgType::Int, true}, {"startIndex", ArgType::Int, false}},
+         {{"folderId", ArgType::Id, true}, {"startIndex", ArgType::Int, false}},
          k_live},
         {C::PlayVideo, "playVideo",
          {{"filename", ArgType::String, true}, {"loop", ArgType::Bool, false}},
          k_live},
         {C::PlayBibleRef, "playBibleRef",
-         {{"bibleId", ArgType::Int, true},
+         {{"bibleId", ArgType::Id, true},
           {"book", ArgType::String, true},
           {"chapter", ArgType::Int, true},
           {"verseStart", ArgType::Int, true},
@@ -189,34 +191,55 @@ std::vector<CommandSpec> build_table()
         {C::PlayAudio, "playAudio",
          {{"filename", ArgType::String, true}, {"loop", ArgType::Bool, false}},
          k_live},
-        {C::PlayWebPage, "playWebPage", {{"pageId", ArgType::Int, true}}, k_live},
+        {C::PlayWebPage, "playWebPage", {{"pageId", ArgType::Id, true}}, k_live},
         {C::PlayLiveSource, "playLiveSource",
          {{"kind", ArgType::String, true}, {"name", ArgType::String, true}},
          k_live},
         {C::ResolveBibleRef, "resolveBibleRef",
-         {{"reference", ArgType::String, true}, {"bibleId", ArgType::Int, false}},
+         {{"reference", ArgType::String, true}, {"bibleId", ArgType::Id, false}},
          {}},
         {C::SuggestBibleBooks, "suggestBibleBooks",
-         {{"reference", ArgType::String, true}, {"bibleId", ArgType::Int, false}},
+         {{"reference", ArgType::String, true}, {"bibleId", ArgType::Id, false}},
          {}},
     };
+}
+
+/// Whether ``v`` is a whole number from ``low`` (at most 0) to ``high`` (at
+/// least 0). A JSON number with no sign is held unsigned, so it is read as
+/// one: read signed, the largest would come back negative.
+bool integer_within(const nlohmann::json& v, std::int64_t low, std::int64_t high)
+{
+    if (v.is_number_unsigned()) {
+        return v.get<std::uint64_t>() <= static_cast<std::uint64_t>(high);
+    }
+    if (!v.is_number_integer()) {
+        return false;
+    }
+    const auto value = v.get<std::int64_t>();
+    return value >= low && value <= high;
+}
+
+bool is_id(const nlohmann::json& v)
+{
+    return integer_within(v, std::numeric_limits<std::int64_t>::min(),
+                          std::numeric_limits<std::int64_t>::max());
 }
 
 bool type_matches(ArgType type, const nlohmann::json& v)
 {
     switch (type) {
     case ArgType::Int:
-        return v.is_number_integer();
+        return integer_within(v, std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+    case ArgType::Id:
+        return is_id(v);
     case ArgType::Number:
         return v.is_number();
     case ArgType::Bool:
         return v.is_boolean();
     case ArgType::String:
         return v.is_string();
-    case ArgType::IntArray:
-        return v.is_array()
-            && std::all_of(v.begin(), v.end(),
-                           [](const nlohmann::json& e) { return e.is_number_integer(); });
+    case ArgType::IdArray:
+        return v.is_array() && std::all_of(v.begin(), v.end(), is_id);
     }
     return false;
 }
@@ -224,11 +247,12 @@ bool type_matches(ArgType type, const nlohmann::json& v)
 std::string_view type_name(ArgType type)
 {
     switch (type) {
-    case ArgType::Int: return "an integer";
+    case ArgType::Int:
+    case ArgType::Id: return "an integer";
     case ArgType::Number: return "a number";
     case ArgType::Bool: return "a boolean";
     case ArgType::String: return "a string";
-    case ArgType::IntArray: return "an array of integers";
+    case ArgType::IdArray: return "an array of integers";
     }
     return "a value";
 }

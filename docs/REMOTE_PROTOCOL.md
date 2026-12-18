@@ -584,6 +584,11 @@ the `ack`. "all" means every section.
 
 Commands marked *not sent by the bundled client* are kept for other clients.
 
+An `int` argument is a JSON number with no fraction or exponent (`5`, not
+`5.0`) from -2^31 to 2^31-1, except an id (an argument whose name ends in
+`Id` or `Ids`), which may be from -2^63 to 2^63-1. A command whose argument
+is not such a number is refused.
+
 ### Moving through what is live
 
 | Command | Arguments | Sections |
