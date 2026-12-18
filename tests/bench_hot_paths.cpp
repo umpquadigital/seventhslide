@@ -863,7 +863,8 @@ TEST_CASE("bench: video playback frame", "[.bench]")
             for (const QSize size : {QSize(1920, 1080), QSize(320, 180)}) {
                 ++waiting;
                 presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
-                                   &receiver, [&waiting](QImage) { --waiting; });
+                                   seventhslide::render::OutputView{}, &receiver,
+                                   [&waiting](QImage) { --waiting; });
             }
         }
         asking += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
@@ -1878,7 +1879,8 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
             for (const QSize size : sizes) {
                 ++left;
                 presenter->request(*seats[seat++], size, size == QSize(1920, 1080) ? black : clear,
-                                   &receiver, [&left](QImage) { --left; });
+                                   seventhslide::render::OutputView{}, &receiver,
+                                   [&left](QImage) { --left; });
             }
         }
         asking += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
