@@ -111,8 +111,8 @@ public:
     ScenePresenter& operator=(const ScenePresenter&) = delete;
 
     /// Show ``frame``. Starts a transition when the theme asks for one and
-    /// the outgoing frame is compatible, however long its frames take to
-    /// paint. Returns true when the picture changed.
+    /// the outgoing frame is compatible. Returns true when the picture
+    /// changed.
     bool present(scene::SharedSceneFrame frame);
 
     /// Step any running transition onto the current grid position. True when
@@ -201,6 +201,9 @@ public:
     /// How many composites the worker has painted (not those it reused), so
     /// a test can see destinations share one.
     [[nodiscard]] std::uint64_t composites_painted_for_test() const noexcept;
+    /// How many parts the worker holds buffers for, so a test can see one it
+    /// no longer cuts let go.
+    [[nodiscard]] std::size_t parts_held_for_test() const noexcept;
 
 private:
     /// Wall-clock driver for one fade, quantised to ``k_fade_step_ms``.

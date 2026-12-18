@@ -212,7 +212,7 @@ void OffscreenSink::stop()
     on_stop();
     live_ = false;
     solid_key_ = false;
-    // Its cadence and its size no longer decide this output's transitions.
+    // Its shape is no longer kept composited for it.
     seat_.reset();
     target_.clear();
     ++run_;

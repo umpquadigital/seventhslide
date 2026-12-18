@@ -71,16 +71,26 @@ namespace {
     return {{"left", r.left}, {"top", r.top}, {"right", r.right}, {"bottom", r.bottom}};
 }
 
-/// An edge missing is where all of the canvas has it, so ``{"right": 0.5}``
-/// is the left half; none at all is the whole canvas. Nullopt for a region
-/// not ``valid``.
-[[nodiscard]] std::optional<CanvasRegion> region_from_record(const nlohmann::json& o)
+/// The region ``record`` keeps. An edge missing is where all of the canvas
+/// has it, so ``{"right": 0.5}`` is the left half; none at all is the whole
+/// canvas. Nullopt for a record that is not an object, an edge that is not a
+/// number, or a region not ``valid``.
+[[nodiscard]] std::optional<CanvasRegion> region_from_record(const nlohmann::json& record)
 {
+    if (!record.is_object()) {
+        return std::nullopt;
+    }
+    for (const char* key : {"left", "top", "right", "bottom"}) {
+        if (const nlohmann::json* edge = json::find(record, key);
+            edge != nullptr && !edge->is_number()) {
+            return std::nullopt;
+        }
+    }
     const CanvasRegion all;
-    const CanvasRegion r{.left = json::num_or(o, "left", all.left),
-                         .top = json::num_or(o, "top", all.top),
-                         .right = json::num_or(o, "right", all.right),
-                         .bottom = json::num_or(o, "bottom", all.bottom)};
+    const CanvasRegion r{.left = json::num_or(record, "left", all.left),
+                         .top = json::num_or(record, "top", all.top),
+                         .right = json::num_or(record, "right", all.right),
+                         .bottom = json::num_or(record, "bottom", all.bottom)};
     if (!r.valid()) {
         return std::nullopt;
     }
@@ -461,8 +471,7 @@ nlohmann::json DestinationRegistry::records() const
         if (d.kind == DestinationKind::Srt) {
             o["stream"] = stream_record(d.stream);
         }
-        // Only when set, so the record of a destination showing all of its
-        // output is as it was before there were parts to show.
+        // Only when set: a destination showing all of its output has neither.
         if (d.view.region != CanvasRegion{}) {
             o["region"] = region_record(d.view.region);
         }
@@ -531,7 +540,9 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         }
         // A part or soft edge that cannot be is none, never one nobody chose:
         // a soft edge kept with a part that cannot be goes with it.
-        if (const auto region = region_from_record(json::object_or_empty(o, "region"))) {
+        const nlohmann::json* stored = json::find(o, "region");
+        if (const auto region =
+                stored != nullptr ? region_from_record(*stored) : std::optional(CanvasRegion{})) {
             d.view.region = *region;
             d.view.blend = blend_from_record(json::object_or_empty(o, "blend"), *region);
         }

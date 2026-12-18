@@ -15,7 +15,7 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_test_helpers.hpp"
-#include "sans_family.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qml.hpp"
 #include "icon_image_provider.hpp"
 
@@ -2338,37 +2338,6 @@ TEST_CASE("bench: sink picture conversion", "[.bench]")
 
 namespace {
 
-/// A ``canvas`` output of a big word over ``background``, changing by a Push,
-/// as test_presenter_cut.cpp's is at 1920x1080: the word scaled with the
-/// canvas's height.
-seventhslide::scene::SharedSceneFrame pushed_frame(QSize canvas, const std::string& key,
-                                                   const std::string& background)
-{
-    namespace sc = seventhslide::scene;
-    sc::SceneFrame frame;
-    frame.mode = sc::SceneMode::Song;
-    frame.transition_key = key;
-    frame.canvas_width = canvas.width();
-    frame.canvas_height = canvas.height();
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = background;
-    frame.content_transition = {.type = seventhslide::model::TransitionType::Push,
-                                .duration_ms = 1000};
-    sc::SceneTextContent text;
-    text.box.width = canvas.width();
-    text.box.height = canvas.height();
-    text.box.font_family = seventhslide::test::sans_family();
-    text.box.font_size = 400 * canvas.height() / 1080;
-    text.box.color = "#ffffff";
-    text.box.align = "center";
-    text.box.valign = "middle";
-    sc::SceneTextLine line;
-    line.runs = seventhslide::model::RichLine{seventhslide::model::TextSpan{"WM", {}}};
-    text.lines.push_back(std::move(line));
-    frame.text = std::move(text);
-    return sc::share_frame(frame);
-}
-
 /// One destination on an output: its size, and the part of the output it
 /// shows.
 struct RegionDestination {
@@ -2419,8 +2388,8 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
     RegionFrameCost out;
     {
         ScenePresenter presenter;
-        presenter.present(pushed_frame(canvas, "a", "#203040"));
-        presenter.present(pushed_frame(canvas, "b", "#a04010"));
+        presenter.present(seventhslide::test::pushed_frame("a", "#203040", canvas));
+        presenter.present(seventhslide::test::pushed_frame("b", "#a04010", canvas));
         for (int n = 0; n < k_warm + frames; ++n) {
             presenter.set_fade_progress_for_test(progress(n));
             REQUIRE(presenter.is_fading());
@@ -2448,7 +2417,7 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
     }
 
     ScenePresenter presenter;
-    presenter.present(pushed_frame(canvas, "a", "#203040"));
+    presenter.present(seventhslide::test::pushed_frame("a", "#203040", canvas));
     std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
     for (std::size_t i = 0; i < destinations.size(); ++i) {
         seats.push_back(presenter.seat());
@@ -2466,7 +2435,7 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
         }
     };
     ask_all();  // each seated at the shape it asks for
-    presenter.present(pushed_frame(canvas, "b", "#a04010"));
+    presenter.present(seventhslide::test::pushed_frame("b", "#a04010", canvas));
     REQUIRE(presenter.is_fading());
     for (int n = 0; n < k_warm + frames; ++n) {
         presenter.set_fade_progress_for_test(progress(n));
