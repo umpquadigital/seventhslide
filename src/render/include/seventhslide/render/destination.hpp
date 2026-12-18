@@ -135,7 +135,10 @@ struct Destination {
     /// The part of its output's canvas it shows, and its soft edges where
     /// projectors overlap: all of it, with none, unless set. A wall's tiles,
     /// or projectors blended into one picture, are each a destination of the
-    /// same output showing its own part.
+    /// same output showing its own part. Kept in its record as "region" and
+    /// "blend", which builds before these ignore: they show the whole output,
+    /// and one that rewrites the record (an older operator editing a signage
+    /// machine's destinations) drops them.
     OutputView view;
 };
 
