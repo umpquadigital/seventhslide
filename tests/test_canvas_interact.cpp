@@ -5,6 +5,8 @@
 #include <seventhslide/layout/editor_html.hpp>
 #include <seventhslide/model/rich_text.hpp>
 
+#include <cmath>
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -34,6 +36,32 @@ using seventhslide::model::format_editor_object;
 using seventhslide::model::parse_editor_lines;
 using seventhslide::model::plain_text;
 using seventhslide::model::style_at_offset;
+
+namespace {
+
+struct Point {
+    double x = 0;
+    double y = 0;
+};
+
+/// Where the point at ``(fx, fy)`` of ``r`` (shares of its width and height
+/// from its top left) is on screen, ``r`` turned clockwise about its centre.
+[[nodiscard]] Point on_screen(const Rect& r, double fx, double fy)
+{
+    const double rad = r.rotation * std::numbers::pi / 180.0;
+    const double px = r.w * (fx - 0.5);
+    const double py = r.h * (fy - 0.5);
+    return {r.x + r.w / 2 + px * std::cos(rad) - py * std::sin(rad),
+            r.y + r.h / 2 + px * std::sin(rad) + py * std::cos(rad)};
+}
+
+void check_same_place(Point a, Point b)
+{
+    CHECK(a.x == Approx(b.x).margin(1e-9));
+    CHECK(a.y == Approx(b.y).margin(1e-9));
+}
+
+} // namespace
 
 TEST_CASE("handle_from_string round-trips the stage names", "[canvas][interact]")
 {
@@ -145,6 +173,60 @@ TEST_CASE("A resize does not stretch a side thinner than the minimum", "[canvas]
     CHECK(snapped_corner.v_guide == Approx(103));
     CHECK(snapped_corner.rect.x == Approx(100));
     CHECK(snapped_corner.rect.w == Approx(8));
+}
+
+TEST_CASE("A rotated box resizes along its own sides", "[canvas][interact]")
+{
+    const CanvasSize canvas{1920, 1080};
+    // A quarter turn clockwise: its top side faces right on screen, so the
+    // handle drawn there is N.
+    const Rect box{"r", 400, 300, 100, 50, 90};
+    const Point north = on_screen(box, 0.5, 0);
+    REQUIRE(hit_handle(north.x, north.y, box, 1.0) == Handle::N);
+
+    // Dragged 30 to the right, it grows 30 across the screen; its bottom side
+    // stays where it was and the top side follows the pointer.
+    const auto grown = geometry_from_drag(Handle::N, box, 30, 0, canvas);
+    CHECK(grown.w == Approx(100));
+    CHECK(grown.h == Approx(80));
+    CHECK(grown.rotation == Approx(90));
+    check_same_place(on_screen(grown, 0.5, 1), on_screen(box, 0.5, 1));
+    check_same_place(on_screen(grown, 0.5, 0), Point{north.x + 30, north.y});
+
+    // Dragged along that side, it keeps its size and place.
+    const auto along = geometry_from_drag(Handle::N, box, 0, 30, canvas);
+    CHECK(along.x == Approx(box.x).margin(1e-9));
+    CHECK(along.y == Approx(box.y).margin(1e-9));
+    CHECK(along.w == Approx(box.w));
+    CHECK(along.h == Approx(box.h).margin(1e-9));
+
+    // At 45 degrees a corner follows the pointer and the opposite corner stays.
+    const Rect tilted{"t", 400, 300, 120, 60, 45};
+    const Point se = on_screen(tilted, 1, 1);
+    const auto pulled = geometry_from_drag(Handle::SE, tilted, 20, 10, canvas);
+    check_same_place(on_screen(pulled, 0, 0), on_screen(tilted, 0, 0));
+    check_same_place(on_screen(pulled, 1, 1), Point{se.x + 20, se.y + 10});
+
+    // Pushed past its minimum width, the far side still stays.
+    const Rect slim{"m", 400, 300, 100, 50, 30};
+    const double rad = 30 * std::numbers::pi / 180.0;
+    const auto pinched =
+        geometry_from_drag(Handle::W, slim, 200 * std::cos(rad), 200 * std::sin(rad), canvas);
+    CHECK(pinched.w == Approx(k_min_width));
+    CHECK(pinched.h == Approx(50));
+    check_same_place(on_screen(pinched, 1, 0.5), on_screen(slim, 1, 0.5));
+}
+
+TEST_CASE("A rotated box's resize does not snap", "[canvas][interact]")
+{
+    const CanvasSize canvas{1920, 1080};
+    // Its unturned right and bottom sides (500, 350) are within reach of the
+    // guides, but they are not where its sides are on screen.
+    const Rect box{"r", 400, 300, 100, 50, 30};
+    const auto s = snap_rect(box, Handle::SE, AxisTargets{{502}, {352}}, canvas, true);
+    CHECK(s.rect == box);
+    CHECK(s.v_guide == Approx(-1));
+    CHECK(s.h_guide == Approx(-1));
 }
 
 TEST_CASE("snap_rect move snaps left edge to a sibling", "[canvas][interact]")
