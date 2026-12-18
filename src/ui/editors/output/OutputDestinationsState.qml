@@ -22,6 +22,11 @@ QtObject {
     readonly property bool local: !!state.editor && state.editor.local
     /// The table is on screen: the list follows its editor while it is.
     property bool shown: false
+    /// A setter's change is with the editor (``edit``): the ``changed`` the
+    /// editor sends meanwhile is answered by the setter's own reload.
+    property bool editing: false
+    /// The editor said it changed during the last ``edit``, while shown.
+    property bool changedWhileEditing: false
     /// The output's canvas in pixels (as General has it, saved or not): the
     /// size a destination matches, or scales down from. A machine's, driven by
     /// whichever output a program sends it, take a usual one's.
@@ -158,7 +163,7 @@ QtObject {
     function setDestinationAudioDevice(id, key) {
         if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.editor.setAudioDevice(id, key))
+        return state.applyDestPick(state.edit(() => state.editor.setAudioDevice(id, key)))
     }
 
     function selectedDestination() {
@@ -225,12 +230,34 @@ QtObject {
         return types.filter(t => t.built !== false)
     }
 
+    /// Run ``change()``, an editor call that changes a destination, with
+    /// ``editing`` set; return what it returns.
+    function edit(change) {
+        const outer = state.editing
+        if (!outer)
+            state.changedWhileEditing = false
+        state.editing = true
+        try {
+            return change()
+        } finally {
+            state.editing = outer
+        }
+    }
+
+    /// The list again after a change that may have been refused (``err``):
+    /// when it was taken, or when the host changed all the same.
+    function reloadIfChanged(err) {
+        if (!err.length || state.changedWhileEditing)
+            state.reloadList()
+    }
+
     function addDestination(type) {
         if (!state.editor || !state.destTypeAvailable(type))
             return
-        const result = state.editor.add(state.outputId, type)
+        const result = state.edit(() => state.editor.add(state.outputId, type))
         if (result && result.error) {
             state.reported(result.error)
+            state.reloadIfChanged(result.error)
             return
         }
         state.reported("")
@@ -240,15 +267,17 @@ QtObject {
     }
 
     // --- Changing a destination ---
-    // Each setter sends one change and shows its result (an empty result
-    // clears the last error); an accepted change reloads the list (not the
-    // devices) so the inspector matches the host. tests/test_ui_destinations.cpp pins each.
+    // Each setter sends one change (``edit``) and shows its result (an empty
+    // result clears the last error); an accepted change reloads the list
+    // (not the devices) once, so the inspector matches the host.
+    // tests/test_ui_destinations.cpp pins each.
     //   - A target picked from a menu (screen, camera, Blackmagic device or
     //     mode, sound device) says whether it was taken, and the menu closes
     //     once it was. A refusal leaves it open, with the reason shown, to
-    //     pick another; the host has not changed, so nothing reloads.
-    //   - A rename or a remove that is refused stops there too, so the field
-    //     keeps what was typed.
+    //     pick another; nothing reloads unless the host changed all the same
+    //     (a destination that could not start is switched off).
+    //   - A refused rename, move or remove also reloads only when the host
+    //     changed, so the field keeps what was typed.
     //   - Enabled, NDI name, alpha, audio and format reload either way.
     // An accepted remove also drops the selection.
 
@@ -256,10 +285,8 @@ QtObject {
     /// taken.
     function applyDestPick(err) {
         state.reported(err)
-        if (err.length)
-            return false
-        state.reloadList()
-        return true
+        state.reloadIfChanged(err)
+        return !err.length
     }
 
     function askRemoveDestination(id) {
@@ -272,13 +299,11 @@ QtObject {
     function removeDestination(id) {
         if (!state.editor || !id)
             return
-        const err = state.editor.remove(id)
+        const err = state.edit(() => state.editor.remove(id))
         state.reported(err)
-        if (err.length)
-            return
-        if (state.selectedDestId === id)
+        if (!err.length && state.selectedDestId === id)
             state.selectedDestId = ""
-        state.reloadList()
+        state.reloadIfChanged(err)
     }
 
     /// Destination ``id`` has a neighbour to pass ``step`` (-1 up, 1 down).
@@ -295,27 +320,23 @@ QtObject {
     function moveDestination(id, step) {
         if (!state.editor || !id)
             return
-        const err = state.editor.move(id, step)
+        const err = state.edit(() => state.editor.move(id, step))
         state.reported(err)
-        if (err.length)
-            return
-        state.reloadList()
+        state.reloadIfChanged(err)
     }
 
     function setDestinationName(id, name) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setName(id, name)
+        const err = state.edit(() => state.editor.setName(id, name))
         state.reported(err)
-        if (err.length)
-            return
-        state.reloadList()
+        state.reloadIfChanged(err)
     }
 
     function setDestinationEnabled(id, enabled) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setEnabled(id, enabled)
+        const err = state.edit(() => state.editor.setEnabled(id, enabled))
         state.reported(err)
         state.reloadList()
     }
@@ -323,7 +344,7 @@ QtObject {
     function setDestinationIgnoreLive(id, ignore) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setIgnoreLive(id, ignore)
+        const err = state.edit(() => state.editor.setIgnoreLive(id, ignore))
         state.reported(err)
         state.reloadList()
     }
@@ -331,7 +352,7 @@ QtObject {
     function setDestinationKeepAspect(id, keep) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setKeepAspect(id, keep)
+        const err = state.edit(() => state.editor.setKeepAspect(id, keep))
         state.reported(err)
         state.reloadList()
     }
@@ -339,7 +360,7 @@ QtObject {
     function setDestinationNdiName(id, name) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setNdiName(id, name)
+        const err = state.edit(() => state.editor.setNdiName(id, name))
         state.reported(err)
         state.reloadList()
     }
@@ -347,7 +368,7 @@ QtObject {
     function setDestinationAlpha(id, on) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setAlpha(id, on)
+        const err = state.edit(() => state.editor.setAlpha(id, on))
         state.reported(err)
         state.reloadList()
     }
@@ -356,7 +377,7 @@ QtObject {
     function setDestinationBmdKeying(id, keying) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setBmdKeying(id, keying)
+        const err = state.edit(() => state.editor.setBmdKeying(id, keying))
         state.reported(err)
         state.reloadList()
     }
@@ -364,7 +385,7 @@ QtObject {
     function setDestinationPremultiplied(id, on) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setPremultiplied(id, on)
+        const err = state.edit(() => state.editor.setPremultiplied(id, on))
         state.reported(err)
         state.reloadList()
     }
@@ -379,7 +400,7 @@ QtObject {
     function setDestinationAudio(id, on) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setAudio(id, on)
+        const err = state.edit(() => state.editor.setAudio(id, on))
         state.reported(err)
         state.reloadList()
     }
@@ -387,25 +408,25 @@ QtObject {
     function setDestinationScreen(id, key) {
         if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.editor.setScreen(id, key))
+        return state.applyDestPick(state.edit(() => state.editor.setScreen(id, key)))
     }
 
     function setDestinationBmdDevice(id, key) {
         if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.editor.setBmdDevice(id, key))
+        return state.applyDestPick(state.edit(() => state.editor.setBmdDevice(id, key)))
     }
 
     function setDestinationBmdMode(id, key) {
         if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.editor.setBmdMode(id, key))
+        return state.applyDestPick(state.edit(() => state.editor.setBmdMode(id, key)))
     }
 
     function setDestinationCamera(id, key) {
         if (!state.editor || !id)
             return false
-        return state.applyDestPick(state.editor.setCamera(id, key))
+        return state.applyDestPick(state.edit(() => state.editor.setCamera(id, key)))
     }
 
     // --- A destination's format ---
@@ -467,7 +488,7 @@ QtObject {
     function setDestinationFormat(id, maxHeight, video) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setFormat(id, maxHeight, video)
+        const err = state.edit(() => state.editor.setFormat(id, maxHeight, video))
         state.reported(err)
         state.reloadList()
     }
@@ -509,7 +530,7 @@ QtObject {
     function setDestinationStream(id, changes) {
         if (!state.editor || !id)
             return
-        const err = state.editor.setStream(id, changes)
+        const err = state.edit(() => state.editor.setStream(id, changes))
         state.reported(err)
         state.reloadList()
     }
@@ -728,7 +749,11 @@ QtObject {
     readonly property Connections destinationsWatch: Connections {
         target: state.editor
         function onChanged() {
-            if (state.shown)
+            if (!state.shown)
+                return
+            if (state.editing)
+                state.changedWhileEditing = true
+            else
                 state.reloadList()
         }
         function onStatusChanged() {

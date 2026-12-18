@@ -780,6 +780,88 @@ TEST_CASE("Up and Down over the destinations reorder the one selected",
     CHECK(ui.warnings().empty());
 }
 
+TEST_CASE("A destination change reloads the list once, and a refusal only when the host changed",
+          "[ui][output-edit][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.init_libraries(dir.path / "data"));
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    OperatorUi ui(facade);
+    DestinationsTab tab(ui);
+    REQUIRE(tab.dests->setProperty("shown", true));
+    QSignalSpy reloads(tab.dests, SIGNAL(destinationsChanged()));
+    QSignalSpy reported(tab.dests, SIGNAL(reported(QString)));
+
+    // Each call is accepted; the list it shows is read from the host once.
+    reloads.clear();
+    call(tab.dests, "addDestination", QStringLiteral("display"));
+    const QString first = tab.text("selectedDestId");
+    REQUIRE_FALSE(first.isEmpty());
+    CHECK(reloads.count() == 1);
+    call(tab.dests, "addDestination", QStringLiteral("display"));
+    const QString second = tab.text("selectedDestId");
+    REQUIRE(second != first);
+
+    const auto once = [&](const char* method, const QVariant& second_arg, const QString& id) {
+        INFO(method);
+        reloads.clear();
+        reported.clear();
+        call(tab.dests, method, id, second_arg);
+        REQUIRE(reported.count() == 1);
+        CHECK(reported.front().front().toString().isEmpty());
+        CHECK(reloads.count() == 1);
+    };
+    once("setDestinationName", QStringLiteral("Stage"), second);
+    once("setDestinationEnabled", false, second);
+    once("moveDestination", -1, second);
+    once("setDestinationIgnoreLive", true, second);
+
+    reloads.clear();
+    call(tab.dests, "removeDestination", second);
+    CHECK(reloads.count() == 1);
+    CHECK(tab.text("selectedDestId") == first);
+
+    // A refusal that changed nothing reloads nothing.
+    reloads.clear();
+    call(tab.dests, "setDestinationName", QStringLiteral("nope"), QStringLiteral("X"));
+    CHECK(reloads.count() == 0);
+
+    // A pick refused once the host had changed the destination all the same
+    // (a card that could not start is switched off) shows what the host has.
+    const QString out = tab.dests->property("outputId").toString();
+    REQUIRE_FALSE(out.isEmpty());
+    host.replace_destinations(nlohmann::json::array({nlohmann::json{{"id", "b1"},
+                                                                    {"output", out.toStdString()},
+                                                                    {"type", "bmd"},
+                                                                    {"name", "Card"},
+                                                                    {"enabled", true},
+                                                                    {"ignore_live", true}}}));
+    reloads.clear();
+    reported.clear();
+    const QVariant taken = call(tab.dests, "setDestinationBmdDevice", QStringLiteral("b1"), QStringLiteral("k1"));
+    CHECK_FALSE(taken.toBool());
+    REQUIRE(reported.count() == 1);
+    CHECK_FALSE(reported.front().front().toString().isEmpty());
+    CHECK(reloads.count() == 1);
+    const auto card = tab.dests->property("destinations").toList().value(0).toMap();
+    CHECK(card.value(QStringLiteral("id")) == QStringLiteral("b1"));
+    CHECK(card.value(QStringLiteral("targetKey")) == QStringLiteral("k1"));
+    CHECK_FALSE(card.value(QStringLiteral("enabled")).toBool());
+
+    // An edit the session makes itself still reloads the list shown.
+    reloads.clear();
+    auto* editor = tab.dests->property("editor").value<QObject*>();
+    REQUIRE(editor != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(editor, "changed"));
+    CHECK(reloads.count() == 1);
+
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
 // Remove asks first, as deleting a theme does: Cancel keeps the destination.
 TEST_CASE("Removing a destination asks first", "[ui][output-edit][destinations]")
 {
