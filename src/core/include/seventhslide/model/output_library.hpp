@@ -57,13 +57,14 @@ bool ensure_output_ids(std::vector<OutputConfig>& outputs);
     const std::vector<OutputConfig>& outputs,
     std::string_view name) noexcept;
 
-/// Strip path/unsafe filename chars; trim; cap 64; fallback ``Output``.
+/// Strip path/unsafe filename chars; trim; cap at 64 bytes without cutting a
+/// character; fallback ``Output``.
 [[nodiscard]] std::string sanitize_output_name(std::string_view raw);
 
 /// ``name`` sanitised, or, when another output has it (ignoring case), its
-/// first 60 characters (less any spaces and dots that leaves at the end) +
-/// " 2", " 3", ..., so the result still fits in 64. The output at
-/// ``exclude_index`` (one being renamed) keeps its own name.
+/// first 60 bytes, never half a character (less any spaces and dots that
+/// leaves at the end) + " 2", " 3", ..., so the result still fits in 64. The
+/// output at ``exclude_index`` (one being renamed) keeps its own name.
 [[nodiscard]] std::string unique_output_name(std::string_view name,
                                             const std::vector<OutputConfig>& outputs,
                                             std::optional<std::size_t> exclude_index = std::nullopt);

@@ -1,5 +1,6 @@
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/theme/theme_library.hpp>
+#include <seventhslide/util/text_encoding.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -61,6 +62,30 @@ TEST_CASE("unique_output_name numbers a long name from its 60-character cut", "[
     outs.push_back(OutputConfig{});
     outs.back().name = "main 2";
     REQUIRE(unique_output_name("MAIN", outs) == "MAIN 3");
+}
+
+TEST_CASE("An output name is cut between characters, never inside one", "[model]")
+{
+    // Each character is three bytes.
+    std::string wide;
+    for (int i = 0; i < 22; ++i) {
+        wide += "語";
+    }
+    REQUIRE(wide.size() == 66);
+
+    // Capped at 64 bytes, it keeps the 21 whole characters that fit.
+    const auto capped = sanitize_output_name(wide);
+    CHECK(capped == wide.substr(0, 63));
+    CHECK(seventhslide::util::is_valid_utf8(capped));
+
+    // Taken, it is numbered from the whole characters in its first 60 bytes.
+    const std::string name = "a" + wide.substr(0, 63);
+    REQUIRE(sanitize_output_name(name) == name);
+    std::vector<OutputConfig> outs(1);
+    outs[0].name = name;
+    const auto numbered = unique_output_name(name, outs);
+    CHECK(numbered == name.substr(0, 58) + " 2");
+    CHECK(seventhslide::util::is_valid_utf8(numbered));
 }
 
 TEST_CASE("output_library add/update/remove/reorder", "[model]")
