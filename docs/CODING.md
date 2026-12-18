@@ -1453,6 +1453,10 @@ update that document too.
   refused before anything copies it.
 - Every response gets its security headers in one place, the after-request
   handler `register_routes` adds (`add_security_headers`), not in its route.
+- Every route under `/api/` and the socket's upgrade refuse a request another
+  site's page made (`http::same_origin`): through `authorize`, or beside
+  `peer_allowed` on a route that needs no token. The page and its files do
+  not, so a link to the remote still opens it.
 
 ### Web client
 

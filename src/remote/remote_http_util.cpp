@@ -1,5 +1,6 @@
 #include <seventhslide/remote/remote_http_util.hpp>
 
+#include <QByteArrayView>
 #include <QHostAddress>
 #include <QHostInfo>
 #include <QHttpHeaders>
@@ -67,6 +68,12 @@ QString token_from(const QHttpServerRequest& request)
 bool same_origin(const QHttpServerRequest& request)
 {
     const QHttpHeaders headers = request.headers();
+    if (headers.contains("Sec-Fetch-Site")) {
+        const QByteArrayView site = headers.value("Sec-Fetch-Site");
+        if (site != "same-origin" && site != "none") {
+            return false;
+        }
+    }
     if (!headers.contains(QHttpHeaders::WellKnownHeader::Origin)) {
         return true;
     }

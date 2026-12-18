@@ -43,7 +43,8 @@ traffic is not encrypted.
 
 ### Network restrictions
 
-These checks apply to every route, including the web app's static files:
+These checks apply to every route, including the web app's static files,
+except where one says otherwise:
 
 - The server answers only clients with loopback, link-local or private
   addresses (RFC 1918, CGNAT, and IPv6 unique-local). Any other address gets
@@ -51,16 +52,24 @@ These checks apply to every route, including the web app's static files:
 - If the request has a `Host` header, its host must be an IP address,
   `localhost`, a `.local` name, or this computer's own host name. Any other
   host gets `403`.
-- A WebSocket upgrade request, or a `POST /api/auth`, that carries an
+- A request to a route under `/api/`, or a WebSocket upgrade, that carries an
   `Origin` header is refused unless the origin's host and port match those in
-  the `Host` header.
+  the `Host` header. One that carries a `Sec-Fetch-Site` header is refused
+  unless it is `same-origin` or `none`. Browsers send `Sec-Fetch-Site` only to
+  an address they trust, such as `127.0.0.1` or `localhost`, so this refuses
+  a page of another site, or of another port, in a browser on the computer
+  itself. `GET /api/hello` and `POST /api/auth` answer such a request `403`,
+  the other routes `401`. The web app's own page and files are not checked,
+  so a link to the remote on another site still opens it.
 
 Every response carries `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: no-referrer` and a `Content-Security-Policy` that lets the
-page load only its own scripts and styles and connect only to this server,
-and that no other page may frame it in (`frame-ancestors 'none'`). A response
-under `/api/` without a cache rule of its own carries
-`Cache-Control: no-store`.
+`Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`
+(no page of another site may use it as a picture or a file),
+`Permissions-Policy: camera=(), microphone=(), geolocation=()` and a
+`Content-Security-Policy` that lets the page load only its own scripts and
+styles and connect only to this server, and that no other page may frame it
+in (`frame-ancestors 'none'`). A response under `/api/` without a cache rule
+of its own carries `Cache-Control: no-store`.
 
 ### Connections
 
@@ -136,7 +145,7 @@ When the server refuses an HTTP request, the response body is
 | Status | Meaning |
 |---|---|
 | `401` | No valid token was presented, or the PIN was wrong. |
-| `403` | The client's address or `Host` is not one the server answers. |
+| `403` | The client's address or `Host` is not one the server answers, or another site's page sent it; see [Network restrictions](#network-restrictions). |
 | `404` | Nothing exists at that path. |
 | `413` | The `POST /api/auth` body is over 64 KiB. |
 | `429` | Too many wrong PINs; see `retryAfter`. |

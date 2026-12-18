@@ -30,10 +30,17 @@ inline constexpr char k_cookie_name[] = "ss_remote";
 /// ``?token=`` query (browsers cannot set headers on a WebSocket handshake).
 [[nodiscard]] QString token_from(const QHttpServerRequest& request);
 
-/// Whether the request may come from where it says: no ``Origin`` (not a
-/// browser), or an ``Origin`` naming the host and port it was sent to (a page
-/// this server served). A browser lets any page open a WebSocket anywhere, so
-/// without this a page on another site could drive the remote.
+/// Whether the request may come from where it says. An ``Origin``, if there is
+/// one, names the host and port it was sent to (a page this server served);
+/// none comes from a client that is not a browser, or with a browser's GET of
+/// a picture or a file. A ``Sec-Fetch-Site``, if there is one, is
+/// ``same-origin`` or ``none`` (the user's own address, bookmark or
+/// home-screen icon). A browser sends ``Sec-Fetch-Site`` only to an address it
+/// trusts (``localhost``, a loopback address, HTTPS), so it guards the remote
+/// from a page in a browser on this computer; it says nothing for a request
+/// to a LAN address. A browser lets any page open a WebSocket anywhere, and
+/// load a picture from anywhere, so without this a page on another site could
+/// drive the remote or make it draw.
 [[nodiscard]] bool same_origin(const QHttpServerRequest& request);
 
 /// Whether the request was sent to this computer by a name that can only be
