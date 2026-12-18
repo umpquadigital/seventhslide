@@ -26,8 +26,8 @@ struct EntryNeeds {
 };
 
 /// What an entry of ``item_type`` whose copy is ``data`` needs: a picture's
-/// file, an image folder's pictures, a video's or a sound's file, a Freeform
-/// document's backgrounds (pictures and videos), pictures, videos and fonts,
+/// file, an image folder's pictures, a video's or a sound's file, every file a
+/// Freeform document names (``freeform::visit_document_media``) and its fonts,
 /// and the fonts any copy's words name in their markup. A web page and a
 /// live source need none of their own. Only what can be a library's media
 /// file is named (``db::is_sync_media_path``).
