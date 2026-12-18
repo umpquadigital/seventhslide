@@ -23,7 +23,7 @@ std::string trim_name(std::string_view raw)
 {
     std::string name = util::trim(raw);
     if (name.size() > 40) {
-        name = util::trim(std::string_view(name).substr(0, 40));
+        name = util::trim(util::utf8_prefix(name, 40));
     }
     return name;
 }
@@ -49,9 +49,10 @@ StackDef make_default_stack()
     return s;
 }
 
-/// ``name`` trimmed and capped at 40 ("Stack" when that leaves nothing), or,
-/// when another stack has it (ignoring case), that name + " 2", " 3", ....
-/// The stack at ``exclude_index`` (one being renamed) keeps its own name.
+/// ``name`` trimmed and capped at 40 bytes, never half a character ("Stack"
+/// when that leaves nothing), or, when another stack has it (ignoring case),
+/// that name + " 2", " 3", .... The stack at ``exclude_index`` (one being
+/// renamed) keeps its own name.
 std::string unique_stack_name(std::string_view name,
                               const std::vector<StackDef>& stacks,
                               std::optional<std::size_t> exclude_index = std::nullopt)

@@ -68,7 +68,7 @@ std::string sanitize_output_name(std::string_view raw)
     }
     trim_end_space_dot(name);
     if (name.size() > 64) {
-        name.resize(64);
+        name.resize(util::utf8_prefix(name, 64).size());
         trim_end_space_dot(name);
     }
     return name.empty() ? std::string("Output") : name;
@@ -79,10 +79,10 @@ std::string unique_output_name(std::string_view name,
                                std::optional<std::size_t> exclude_index)
 {
     std::string candidate = sanitize_output_name(name);
-    // A taken name is numbered from its first 60 characters, so the number
-    // still fits in 64. The cut keeps at least the first character, which the
-    // sanitiser never leaves as a space or a dot.
-    std::string base = candidate.substr(0, 60);
+    // A taken name is numbered from its first 60 bytes, never half a
+    // character, so the number still fits in 64. The cut keeps at least the
+    // first character, which the sanitiser never leaves as a space or a dot.
+    std::string base(util::utf8_prefix(candidate, 60));
     trim_end_space_dot(base);
     return util::unique_name(std::move(candidate), base,
                              util::taken_names(outputs, &OutputConfig::name, exclude_index));

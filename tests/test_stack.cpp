@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/model/stack.hpp>
+#include <seventhslide/util/text_encoding.hpp>
 
 #include <algorithm>
 #include <optional>
@@ -213,6 +214,29 @@ TEST_CASE("a stack's name is trimmed, capped, and never empty", "[model][stacks]
 
     // Trailing whitespace exposed by the cap is trimmed too.
     REQUIRE(added_name(stacks, std::string(39, 'y') + "    tail") == std::string(39, 'y'));
+}
+
+TEST_CASE("a stack's name and id are cut between characters, never inside one", "[model][stacks]")
+{
+    // Each character is three bytes: 14 make 42.
+    std::string wide;
+    for (int i = 0; i < 14; ++i) {
+        wide += "語";
+    }
+    const std::string kept = wide.substr(0, 39);
+
+    const auto name = added_name(normalize_stacks({}), wide);
+    CHECK(name == kept);
+    CHECK(seventhslide::util::is_valid_utf8(name));
+
+    StackDef stored;
+    stored.id = wide;
+    stored.name = wide;
+    const auto stacks = normalize_stacks({stored});
+    const auto it = std::find_if(stacks.begin(), stacks.end(),
+                                 [&](const StackDef& s) { return s.id == kept; });
+    REQUIRE(it != stacks.end());
+    CHECK(it->name == kept);
 }
 
 TEST_CASE("a stack renamed to its own name keeps it", "[model][stacks]")
