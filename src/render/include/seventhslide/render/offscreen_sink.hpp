@@ -75,9 +75,9 @@ public:
 
     ~OffscreenSink() override;
 
-    /// Open the transport at (or near) ``size``, the whole output's, or its
-    /// view's part of it (``set_view``). ``target`` is the sink key: a device
-    /// path for virtual cameras, a source name for NDI.
+    /// Open the transport for an output of ``size``: at (or near) that, or at
+    /// its view's part of it (``set_view``). ``target`` is the sink key: a
+    /// device path for virtual cameras, a source name for NDI.
     bool start(const QString& target, QSize size);
     void stop();
 
@@ -164,7 +164,7 @@ public:
     /// part's size in canvas pixels: a quarter of a 1920x1080 output sends
     /// 960x540. ``max_height`` and the transport's limits apply after; a
     /// transport of a fixed size (Blackmagic) shows the part inside it. A
-    /// live sink resizes at once.
+    /// live sink resizes at once. Taken as it is drawn (``as_drawn``).
     void set_view(const OutputView& view);
 
     /// Send pictures (on by default). Off draws and delivers nothing, so a

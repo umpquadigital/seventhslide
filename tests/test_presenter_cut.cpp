@@ -19,6 +19,7 @@
 #include <QColor>
 #include <QImage>
 #include <QObject>
+#include <QPoint>
 #include <QRect>
 #include <QRgb>
 #include <QSize>
@@ -350,6 +351,9 @@ TEST_CASE("a part's soft edges dim it by their factors", "[render][destinations]
     REQUIRE(factors.columns[480] == 1.0F);
     REQUIRE(factors.columns[959] < 0.1F);
 
+    // Counted, and the first wrong one kept: a check per pixel is slow.
+    int wrong = 0;
+    QPoint first;
     for (int y = 0; y < size.height(); y += 7) {
         for (int x = 0; x < size.width(); ++x) {
             const float k = factors.columns[static_cast<std::size_t>(x)]
@@ -358,13 +362,17 @@ TEST_CASE("a part's soft edges dim it by their factors", "[render][destinations]
             const auto dim = [k](int c) { return static_cast<int>(std::lround(c * k)); };
             const QRgb want = qRgba(dim(qRed(p)), dim(qGreen(p)), dim(qBlue(p)), dim(qAlpha(p)));
             const QRgb got = soft.pixel(x, y);
-            CAPTURE(x, y, k);
-            REQUIRE(close_to(got, want, 1));
-            REQUIRE(qRed(got) <= qAlpha(got));
-            REQUIRE(qGreen(got) <= qAlpha(got));
-            REQUIRE(qBlue(got) <= qAlpha(got));
+            const bool premultiplied = qRed(got) <= qAlpha(got) && qGreen(got) <= qAlpha(got)
+                                       && qBlue(got) <= qAlpha(got);
+            if (!close_to(got, want, 1) || !premultiplied) {
+                if (wrong++ == 0) {
+                    first = QPoint(x, y);
+                }
+            }
         }
     }
+    CAPTURE(first.x(), first.y());
+    CHECK(wrong == 0);
 }
 
 TEST_CASE("a part's buffer is reused, and a held one is not painted over",
@@ -470,6 +478,35 @@ TEST_CASE("a sink showing a part sends it at the part's size", "[render][destina
         sink.set_view(part(0.25, 0.0, 0.75, 1.0));
         REQUIRE(sends(QSize(960, 1080), part(0.25, 0.0, 0.75, 1.0)));
     }
+}
+
+TEST_CASE("a sink showing half of an odd-sized output still copies it",
+          "[render][destinations][offscreen]")
+{
+    seventhslide::test::ensure_qt_application();
+    // Half of 1366 is 683, which video sends as 684, the pixel over taken from
+    // the other half: the output is composited once at its own size.
+    RecordingSink sink;
+    const OutputView left = part(0.0, 0.0, 0.5, 1.0);
+    sink.set_view(left);
+    REQUIRE(sink.start(QStringLiteral("test"), QSize(1366, 768)));
+    sink.set_source_frames({{"content 1", {pattern(1366, 768), {}}}});
+    sink.present(video_frame(1366, 768));
+    const auto shows = [&](const QImage& whole) {
+        return seventhslide::test::wait_until([&] {
+            sink.settle();
+            return sink.last().size() == QSize(684, 768)
+                   && sink.last() == whole.copy(QRect(0, 0, 684, 768));
+        });
+    };
+    REQUIRE(shows(sink.presenter().surface(QSize(1366, 768), Qt::black)));
+
+    // A new picture: one composite, the output's at its own size, serves
+    // both the sink and the whole output.
+    const auto before = sink.presenter().composites_painted_for_test();
+    sink.set_source_frames({{"content 1", {pattern(1366, 768, 3), {}}}});
+    REQUIRE(shows(sink.presenter().surface(QSize(1366, 768), Qt::black)));
+    CHECK(sink.presenter().composites_painted_for_test() == before + 1);
 }
 
 TEST_CASE("a transport of a fixed size shows the part inside its raster",

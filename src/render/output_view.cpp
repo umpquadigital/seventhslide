@@ -40,6 +40,12 @@ constexpr double k_fraction_slack = 1e-9;
     return v >= 0.0 && v <= 1.0;  // false for NaN
 }
 
+/// Where one axis of a region lies in the composite.
+struct Span {
+    int from = 0;
+    int length = 1;
+};
+
 /// One axis of a region's place in the composite: from ``from`` to ``to``
 /// (canvas pixels) at ``scale`` after ``offset``, each edge rounded on its
 /// own, kept within ``limit`` and at least a pixel. Then, unless ``capped``,
@@ -47,11 +53,6 @@ constexpr double k_fraction_slack = 1e-9;
 /// difference, so a tile filling a destination a pixel or two off its shape
 /// takes those pixels from both its neighbours alike; and moved along
 /// together where that would leave the composite.
-struct Span {
-    int from = 0;
-    int length = 1;
-};
-
 [[nodiscard]] Span place(double from, double to, double offset, double scale, int limit,
                          int want, bool capped) noexcept
 {
@@ -156,6 +157,19 @@ bool EdgeBlend::valid_for(const CanvasRegion& region) const noexcept
            && gamma >= k_min_blend_gamma && gamma <= k_max_blend_gamma;
 }
 
+OutputView as_drawn(const OutputView& view) noexcept
+{
+    if (!view.region.valid()) {
+        return {};
+    }
+    OutputView out;
+    out.region = view.region;
+    if (view.blend.valid_for(view.region)) {
+        out.blend = view.blend;
+    }
+    return out;
+}
+
 PixelRect region_pixels(int canvas_w, int canvas_h, const CanvasRegion& region) noexcept
 {
     const int cw = std::max(1, canvas_w);
@@ -195,18 +209,12 @@ ViewFit fit_view(int canvas_w, int canvas_h, const CanvasRegion& region, int des
     // The region kept in shape inside the destination, unless that leaves a
     // bar of a pixel or less each side (rounding, and the even sides video
     // wants, make those): then it fills the destination, a pixel or two taken
-    // from beside it. A whole canvas a pixel off the destination's shape has
-    // nothing beside it, so it covers the destination instead, the pixel or
-    // two over cut from its sides.
-    const double contain = std::min(sx, sy);
-    const int tw = std::clamp(rounded((rx1 - rx0) * contain, dw), 1, dw);
-    const int th = std::clamp(rounded((ry1 - ry0) * contain, dh), 1, dh);
-    double scale = contain;
+    // from beside it.
+    double scale = std::min(sx, sy);
+    const int tw = std::clamp(rounded((rx1 - rx0) * scale, dw), 1, dw);
+    const int th = std::clamp(rounded((ry1 - ry0) * scale, dh), 1, dh);
     if (dw - tw <= 2 && dh - th <= 2) {
         out.target = {0, 0, dw, dh};
-        if (r.whole() && (rounded(cw * contain, cw) < dw || rounded(ch * contain, ch) < dh)) {
-            scale = std::max(sx, sy);
-        }
     } else {
         out.target = {(dw - tw) / 2, (dh - th) / 2, tw, th};
     }

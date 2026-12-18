@@ -102,10 +102,11 @@ void PresenterView::set_letterbox(const QColor& color)
 
 void PresenterView::set_view(const OutputView& view)
 {
-    if (view == view_) {
+    const OutputView drawn = as_drawn(view);
+    if (drawn == view_) {
         return;
     }
-    view_ = view;
+    view_ = drawn;
     refresh();
 }
 

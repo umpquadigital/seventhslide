@@ -67,6 +67,10 @@ struct OutputView {
     [[nodiscard]] bool operator==(const OutputView&) const noexcept = default;
 };
 
+/// ``view`` as it is drawn: an invalid region is the whole output with no
+/// soft edge, and a blend not valid for the region is none.
+[[nodiscard]] OutputView as_drawn(const OutputView& view) noexcept;
+
 /// A rectangle of whole pixels.
 struct PixelRect {
     int x = 0;
@@ -87,9 +91,12 @@ struct PixelRect {
 /// How a region is drawn on a destination: the whole canvas is composited at
 /// ``composite_width`` x ``composite_height``, ``source`` is taken from that,
 /// and it is drawn over ``target`` in the destination; the rest of the
-/// destination is letterbox. ``source`` is the size of ``target``, so it is
-/// copied, unless the composite would have been larger than 4K UHD: then it
-/// is that size at most, ``source`` is another size, and it is scaled.
+/// destination is letterbox. Always:
+/// - ``source`` lies inside the composite, and ``target`` inside the
+///   destination;
+/// - the composite has at most 4K UHD's pixels;
+/// - ``source`` is the size of ``target``, so it is copied, unless the
+///   composite was kept to that cap: then it is scaled.
 struct ViewFit {
     int canvas_width = 0;
     int canvas_height = 0;

@@ -62,9 +62,8 @@ public:
                              QRect geometry);
     /// Hand ``sink`` the output's presentation and ``dest``'s format, and
     /// start it at ``size`` (the whole output's, before its view and its
-    /// limit). Takes
-    /// ownership; on failure deletes it, sets ``error`` to the sink's own and
-    /// returns false.
+    /// limit). Takes ownership; on failure deletes it, sets ``error`` to the
+    /// sink's own and returns false.
     [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
                                   QString& error);
     /// Give ``dest``'s open window or sink its format (``max_height``,
