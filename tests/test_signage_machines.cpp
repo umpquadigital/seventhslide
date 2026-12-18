@@ -344,6 +344,46 @@ TEST_CASE("A machine's destination keeps the part it shows through an edit", "[a
     CHECK(kept.value("region", nlohmann::json()) == region);
 }
 
+TEST_CASE("A machine's destinations table is told of each edit once", "[app][signage]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    auto& machines = *facade.signageMachines();
+    SignageRepository repo(*facade.open_library().database());
+    seventhslide::model::SignageMachine lobby;
+    lobby.machine_id = "lobby";
+    lobby.name = "Lobby screen";
+    lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
+    lobby.reported_at = "2026-11-30T09:00:00Z";
+    REQUIRE(repo.record_machine(lobby));
+    const auto machine = QStringLiteral("lobby");
+    auto& editor = *machines.destinationEditor();
+    editor.setMachine(machine);
+    machines.refresh();
+    QSignalSpy changed(&editor, &MachineDestinations::changed);
+
+    // Reading the library again after an edit tells nothing more.
+    const auto id = editor.add(machine, QStringLiteral("display")).value(QStringLiteral("id")).toString();
+    REQUIRE_FALSE(id.isEmpty());
+    CHECK(changed.size() == 1);
+    machines.refresh();
+    CHECK(changed.size() == 1);
+    CHECK(editor.setName(id, QStringLiteral("Foyer")).isEmpty());
+    machines.refresh();
+    CHECK(changed.size() == 2);
+    CHECK(editor.remove(id).isEmpty());
+    machines.refresh();
+    CHECK(changed.size() == 3);
+
+    // What the machine says it has, changed, is told.
+    lobby.hardware.displays = {{"serial:L9", "Other TV", 1920, 1080}};
+    lobby.reported_at = "2026-11-30T10:00:00Z";
+    REQUIRE(repo.record_machine(lobby));
+    machines.refresh();
+    CHECK(changed.size() == 4);
+}
+
 TEST_CASE("Sending a program asks which output drives each destination, and what shows each device specific "
           "live source",
           "[app][signage]")

@@ -127,6 +127,7 @@ void MachineDestinations::save()
     }
     tx.commit();
     machines_.kept();
+    told_ = as_is();
     emit changed();
 }
 
@@ -273,6 +274,7 @@ try {
     db::SignageRepository(*library_.database()).remove_machine_destination(machine_.toStdString(),
                                                                            dest_id.toStdString());
     machines_.kept();
+    told_ = as_is();
     emit changed();
     return {};
 } catch (const std::exception& ex) {
