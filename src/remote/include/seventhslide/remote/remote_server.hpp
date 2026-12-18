@@ -190,7 +190,9 @@ private:
     /// (Config::private_networks_only), sent to this computer by a name of
     /// its own (``http::host_is_local``). Every route checks it.
     [[nodiscard]] bool peer_allowed(const QHttpServerRequest& request) const;
-    /// True when this request may read operator data.
+    /// True when this request may read operator data: from a network the
+    /// remote serves, not made by another site's page (``http::same_origin``),
+    /// and signed in when a PIN is set.
     [[nodiscard]] bool authorize(const QHttpServerRequest& request);
     /// A cached thumbnail at once; otherwise its pixels are rendered here
     /// (an output's picture and a Freeform item's in turn, render_waiting)

@@ -55,13 +55,14 @@ QHttpServerResponse asset_response(const QString& resource_path, const QByteArra
 }
 
 /// What every answer tells the browser about how it may be used: as the type
-/// it says and no other, sending no Referer onwards, inside no other site's
-/// frame (a page on any site could otherwise frame the remote and steer its
-/// buttons), and for the page, with only its own scripts and connections.
-/// The glyph sprite in the page styles itself inline, and a stack's icon is
-/// a data: URL. The socket is named outright: older Safari does not count
-/// ws: to the page's own host as 'self'. An API answer without a cache rule
-/// of its own is not kept.
+/// it says and no other, sending no Referer onwards, read by no page of
+/// another site (a picture, a file), inside no other site's frame (a page on
+/// any site could otherwise frame the remote and steer its buttons), with no
+/// camera, microphone or location, and for the page, with only its own
+/// scripts and connections. The glyph sprite in the page styles itself
+/// inline, and a stack's icon is a data: URL. The socket is named outright:
+/// older Safari does not count ws: to the page's own host as 'self'. An API
+/// answer without a cache rule of its own is not kept.
 void add_security_headers(const QHttpServerRequest& request, QHttpServerResponse& response)
 {
     QByteArray authority = request.url().authority(QUrl::FullyEncoded).toLatin1();
@@ -72,6 +73,8 @@ void add_security_headers(const QHttpServerRequest& request, QHttpServerResponse
     QHttpHeaders headers = response.headers();
     headers.append("X-Content-Type-Options", "nosniff");
     headers.append("Referrer-Policy", "no-referrer");
+    headers.append("Cross-Origin-Resource-Policy", "same-origin");
+    headers.append("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     headers.append("Content-Security-Policy",
                    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                    "connect-src 'self' ws://" + authority + "; object-src 'none'; "
@@ -327,7 +330,7 @@ void RemoteServer::register_api_routes()
 
     // --- gate ---------------------------------------------------------------
     add_api_route<Request>(*http_, "/api/hello", [this](Request request) {
-        if (!peer_allowed(request)) {
+        if (!peer_allowed(request) || !http::same_origin(request)) {
             return http::json_error("forbidden", Status::Forbidden);
         }
         return http::json_response(nlohmann::json{
@@ -469,7 +472,7 @@ bool RemoteServer::peer_allowed(const QHttpServerRequest& request) const
 
 bool RemoteServer::authorize(const QHttpServerRequest& request)
 {
-    return peer_allowed(request)
+    return peer_allowed(request) && http::same_origin(request)
         && (auth_.open_access() || auth_.valid_token(http::token_from(request)));
 }
 

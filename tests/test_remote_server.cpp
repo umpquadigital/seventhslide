@@ -355,12 +355,32 @@ TEST_CASE("RemoteServer: a page from another site cannot open the socket", "[rem
         CHECK(fx.server.client_count() == 0);
     }
 
-    // The server's own page connects.
+    // A browser that says another site's page opens it (as one does to a
+    // loopback address), even with no Origin.
+    {
+        QWebSocket foreign;
+        QNetworkRequest request{ws};
+        request.setRawHeader("Sec-Fetch-Site", "cross-site");
+        bool greeted = false;
+        bool ended = false;
+        QObject::connect(&foreign, &QWebSocket::textMessageReceived,
+                         [&greeted](const QString&) { greeted = true; });
+        QObject::connect(&foreign, &QWebSocket::errorOccurred, [&ended] { ended = true; });
+        QObject::connect(&foreign, &QWebSocket::disconnected, [&ended] { ended = true; });
+        foreign.open(request);
+        REQUIRE(wait_until([&ended] { return ended; }));
+        CHECK_FALSE(greeted);
+        CHECK(fx.server.client_count() == 0);
+    }
+
+    // The server's own page connects, saying so as Firefox and Safari do.
     QWebSocket own(QStringLiteral("http://127.0.0.1:%1").arg(fx.server.port()));
     bool greeted = false;
     QObject::connect(&own, &QWebSocket::textMessageReceived,
                      [&greeted](const QString&) { greeted = true; });
-    own.open(ws);
+    QNetworkRequest own_request{ws};
+    own_request.setRawHeader("Sec-Fetch-Site", "same-origin");
+    own.open(own_request);
     REQUIRE(wait_until([&greeted] { return greeted; }));
     REQUIRE(wait_until([&fx] { return fx.server.client_count() == 1; }));
 }
@@ -835,6 +855,8 @@ TEST_CASE("RemoteServer: every answer says how a browser may use it", "[remote]"
         CHECK(status == e.status);
         CHECK(headers.value("x-content-type-options") == "nosniff");
         CHECK(headers.value("referrer-policy") == "no-referrer");
+        CHECK(headers.value("cross-origin-resource-policy") == "same-origin");
+        CHECK(headers.value("permissions-policy") == "camera=(), microphone=(), geolocation=()");
         const QByteArray csp = headers.value("content-security-policy");
         CHECK(csp.contains("default-src 'self'"));
         CHECK(csp.contains("frame-ancestors 'none'"));
@@ -873,6 +895,78 @@ TEST_CASE("RemoteServer: a sign-in from a page on another site is refused, and c
     REQUIRE(wait_until([reply] { return reply->isFinished(); }));
     CHECK(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200);
     reply->deleteLater();
+}
+
+TEST_CASE("RemoteServer: a request another site's page made reads nothing and draws nothing",
+          "[remote]")
+{
+    // A browser says where a request comes from (Sec-Fetch-Site) to an
+    // address it trusts, such as 127.0.0.1: a page in a browser on this
+    // computer. With no PIN, a picture on another site's page could
+    // otherwise make the remote draw.
+    seventhslide::test::ensure_qt_application();
+    Fixture fx;
+    fx.bridge.thumbs = [](const ThumbRequest&) {
+        return PendingThumb{[] {
+            ThumbResult out;
+            out.ok = true;
+            out.mime = "image/jpeg";
+            out.bytes = "jpeg";
+            return out;
+        }};
+    };
+    REQUIRE(fx.listen());
+
+    const auto status_for = [&fx](const QString& path, const QByteArray& site,
+                                  const QByteArray& origin = {}) {
+        QNetworkAccessManager nam;
+        QNetworkRequest request{QUrl(fx.base() + path)};
+        if (!site.isEmpty()) {
+            request.setRawHeader("Sec-Fetch-Site", site);
+        }
+        if (!origin.isEmpty()) {
+            request.setRawHeader("Origin", origin);
+        }
+        QNetworkReply* reply = nam.get(request);
+        wait_until([reply] { return reply->isFinished(); });
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        reply->deleteLater();
+        return status;
+    };
+    // A new revision each time, so no answer comes from the cache.
+    int revision = 0;
+    const auto fresh = [&revision](const char* path) {
+        return QString::fromLatin1(path) + QStringLiteral("&r=%1").arg(++revision);
+    };
+
+    // Another site's page, or another port's on this computer (the same
+    // site, another origin).
+    for (const QByteArray& site : {QByteArray("cross-site"), QByteArray("same-site")}) {
+        INFO(site.toStdString());
+        CHECK(status_for(fresh("/api/thumb/images/a.png?w=160"), site) == 401);
+        CHECK(status_for(fresh("/api/preview/main?slide=0"), site) == 401);
+        CHECK(status_for(QStringLiteral("/api/library/songs"), site) == 401);
+        CHECK(status_for(QStringLiteral("/api/hello"), site) == 403);
+    }
+    // A browser that names another site's page as the Origin.
+    CHECK(status_for(fresh("/api/thumb/images/a.png?w=160"), {}, "http://evil.example") == 401);
+    CHECK(status_for(QStringLiteral("/api/library/songs"), {}, "http://evil.example") == 401);
+    CHECK(status_for(QStringLiteral("/api/hello"), {}, "http://evil.example") == 403);
+    CHECK(fx.bridge.thumb_renders == 0);
+
+    // The remote's own page, the user's own address or icon, and a client
+    // that says nothing.
+    for (const QByteArray& site : {QByteArray("same-origin"), QByteArray("none"), QByteArray()}) {
+        INFO(site.toStdString());
+        CHECK(status_for(fresh("/api/thumb/images/a.png?w=160"), site) == 200);
+        CHECK(status_for(QStringLiteral("/api/library/songs"), site) == 200);
+        CHECK(status_for(QStringLiteral("/api/hello"), site) == 200);
+    }
+    CHECK(fx.bridge.thumb_renders == 3);
+
+    // A link on another site still opens the page.
+    CHECK(status_for(QStringLiteral("/"), "cross-site") == 200);
+    CHECK(status_for(QStringLiteral("/js/main.js"), "cross-site") == 200);
 }
 
 TEST_CASE("RemoteServer: with no PIN the library is readable", "[remote]")
