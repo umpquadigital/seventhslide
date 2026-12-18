@@ -1,10 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/util/random_id.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/text_encoding.hpp>
 
+#include <algorithm>
+#include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace util = seventhslide::util;
@@ -185,4 +189,33 @@ TEST_CASE("util::printable keeps what is seen, as many characters as asked", "[u
     // Characters, not bytes; what is not UTF-8 goes.
     CHECK(printable("\xc3\xa9\xc3\xa9\xc3\xa9", 2) == "\xc3\xa9\xc3\xa9");
     CHECK(printable("a\xff\xc3" "b", 64) == "ab");
+}
+
+TEST_CASE("util::random_hex_id gives 16 lower-case hex digits a word, none alike across threads",
+          "[util][strings]")
+{
+    CHECK(util::random_hex_id(0).empty());
+    const auto one = util::random_hex_id(1);
+    CHECK(one.size() == 16);
+    CHECK(std::all_of(one.begin(), one.end(), util::is_lower_hex_digit));
+
+    constexpr int k_threads = 4;
+    constexpr int k_each = 2500;
+    std::vector<std::vector<std::string>> made(k_threads);
+    {
+        std::vector<std::jthread> threads;
+        for (auto& ids : made) {
+            threads.emplace_back([&ids] {
+                for (int i = 0; i < k_each; ++i) {
+                    ids.push_back(util::random_hex_id(2));
+                }
+            });
+        }
+    }
+    std::set<std::string> seen;
+    for (const auto& ids : made) {
+        seen.insert(ids.begin(), ids.end());
+    }
+    CHECK(seen.size() == std::size_t{k_threads} * k_each);
+    CHECK(std::all_of(seen.begin(), seen.end(), [](const std::string& id) { return id.size() == 32; }));
 }
