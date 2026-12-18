@@ -164,8 +164,9 @@ private:
     /// Close every client's socket with ``code``.
     void close_all(QWebSocketProtocol::CloseCode code);
     /// Close ``socket`` once ``token``, which admitted it, is no longer
-    /// valid: at once if it already is not, else when it expires. Not while
-    /// no PIN is set: then every device may stay.
+    /// valid: at once if it already is not, else when it would end. One
+    /// dropped meanwhile to make room for newer tokens closes then too. Not
+    /// while no PIN is set: then every device may stay.
     void close_when_expired(QWebSocket* socket, const QString& token);
 
     /// Ping and tick every client; close those that answer no more.

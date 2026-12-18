@@ -93,7 +93,7 @@ a request is read:
 ### Authentication
 
 When no PIN is set, everything is open and no token is needed.
-`POST /api/auth` then answers `{"token": "", "open": true}`.
+`POST /api/auth` then answers `{"open": true}`.
 
 When a PIN is set, the client signs in by sending the PIN to `POST /api/auth`:
 
@@ -101,26 +101,22 @@ When a PIN is set, the client signs in by sending the PIN to `POST /api/auth`:
 {"pin": "1234"}
 ```
 
-The server answers with a token and also sets it in the `ss_remote` cookie:
+The server answers `{"open": false}` and sets a token in the `ss_remote`
+cookie. The cookie is the only way to present the token: the server reads no
+token from a header or a URL. The cookie is `HttpOnly` and `SameSite=Strict`.
+The bundled client keeps no token of its own: the browser sends the cookie
+with every request, the WebSocket's upgrade included, and no script on the
+page can read it. Another client sends it back in a `Cookie` header.
 
-```json
-{"token": "...", "open": false}
-```
-
-The client can present the token in any of these ways:
-
-- an `Authorization: Bearer <token>` header,
-- the `ss_remote` cookie,
-- a `token` query parameter (`?token=<token>`). This exists for the
-  WebSocket, for a client that cannot set headers on it and keeps no
-  cookies.
-
-The cookie is `HttpOnly` and `SameSite=Strict`. The bundled client keeps no
-token of its own: the browser sends the cookie with every request, the
-WebSocket's upgrade included, and no script on the page can read it.
-
-A token is valid for 12 hours. Changing the PIN invalidates every token
-immediately.
+A token is valid for 12 hours, counted by the app's own clock: changing the
+computer's clock does not shorten or lengthen it, and on Linux and macOS
+time the computer spends asleep does not count. The cookie's `Max-Age` is 12
+hours too, so a browser drops it 12 hours after signing in by its own clock.
+Changing the PIN invalidates every token immediately. The server holds at
+most 64 tokens; signing in once more drops the one that would end first, and
+the device that held it is asked for the PIN on its next request or
+reconnect. A socket it has open stays open until that token would have
+ended.
 
 A wrong PIN gets `401`, and its sender must wait before it tries again: 1
 second after its first wrong PIN, twice as long after each one after that, up
@@ -288,8 +284,8 @@ than 512 are waiting, the server answers `503` with `Retry-After: 1`.
 ### Opening the connection
 
 Connect to `/ws`. To return a device to the tab it had before, add
-`?tab=<stackId>` (see [Stack tabs](#stack-tabs)). When a PIN is set, also add
-`?token=<token>` unless the cookie is sent.
+`?tab=<stackId>` (see [Stack tabs](#stack-tabs)). When a PIN is set, the
+upgrade request must carry the `ss_remote` cookie.
 
 The server then sends two messages, in this order:
 
