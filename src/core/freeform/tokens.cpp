@@ -1,9 +1,11 @@
 #include "seventhslide/freeform/tokens.hpp"
 
+#include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include <algorithm>
 #include <concepts>
+#include <cstddef>
 #include <unordered_set>
 #include <utility>
 #include <type_traits>
@@ -251,6 +253,9 @@ int rewrite_field_token(Document& doc, std::string_view old_name, std::string_vi
     if (!erase && !is_valid_field_name(new_name)) {
         return 0;
     }
+    // The cues as they were, so each linked box's styling of one can follow
+    // its new text.
+    const std::vector<Cue> before = doc.line_control ? doc.cues : std::vector<Cue>{};
     int changed = 0;
     std::vector<LineHit> hits;
     for_each_document_text(doc, [&](std::string& text) {
@@ -267,6 +272,11 @@ int rewrite_field_token(Document& doc, std::string_view old_name, std::string_vi
             ++changed;
         }
     });
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        if (before[i].text != doc.cues[i].text) {
+            carry_cue_overlays(doc, before[i], doc.cues[i]);
+        }
+    }
     return changed;
 }
 

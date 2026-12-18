@@ -19,11 +19,15 @@
 #include <string>
 #include <vector>
 
+using seventhslide::freeform::Cue;
 using seventhslide::freeform::Document;
 using seventhslide::freeform::Editor;
 using seventhslide::freeform::IndicatorFallback;
+using seventhslide::freeform::Object;
 using seventhslide::freeform::ObjectType;
+using seventhslide::freeform::box_cue_markup;
 using seventhslide::freeform::collect_field_names;
+using seventhslide::freeform::effective_cue_markup;
 using seventhslide::freeform::make_document;
 using seventhslide::freeform::normalize;
 
@@ -306,6 +310,63 @@ TEST_CASE("Editor delete_field strips the tokens it owned", "[freeform][editor][
     REQUIRE(ed.undo());
     REQUIRE(ed.document().decks[0].slides[0].objects[0].text == "Hi {name}, welcome");
     REQUIRE(ed.document().fields.at("name") == "Jane");
+}
+
+TEST_CASE("Renaming or deleting a field keeps a linked box's styling of its cues",
+          "[freeform][editor][fields]")
+{
+    auto doc = make_document("Song", {"out-main"});
+    doc.line_control = true;
+    doc.fields["title"] = "Sunday";
+    doc.cues = {Cue{.id = "c1", .text = "Hi {title} there {-title}"},
+                Cue{.id = "c2", .text = "Plain line"}};
+    auto& deck = doc.decks.front();
+    deck.slides.resize(2);
+    deck.slides[0].id = "s1";
+    deck.slides[1].id = "s2";
+    deck.line_to_slide = {0, 1};
+    Object box;
+    box.id = "t1";
+    box.type = ObjectType::Text;
+    box.w = 1600;
+    box.h = 900;
+    box.cue_linked = true;
+    box.cue_overlays = {{"c1", "<b>Hi</b> {title} there {-title}"}, {"c2", "<i>Plain</i> line"}};
+    deck.slides[0].objects.push_back(box);
+    normalize(doc);
+
+    Editor ed;
+    ed.load(doc, "out-main");
+    const auto overlays = [&] { return ed.document().decks[0].slides[0].objects[0].cue_overlays; };
+    // What the box shows for the first cue, and what it would show unstyled.
+    const auto shown = [&] {
+        const auto& d = ed.document();
+        return effective_cue_markup(d.decks[0], d.decks[0].slides[0].objects[0], d.cues[0]);
+    };
+    const auto plain = [&] {
+        const auto& d = ed.document();
+        return box_cue_markup(d.decks[0], d.decks[0].slides[0].objects[0], d.cues[0]);
+    };
+    REQUIRE(shown() == "<b>Hi</b> {title} there {-title}");
+
+    REQUIRE(ed.rename_field("title", "header"));
+    CHECK(ed.document().cues[0].text == "Hi {header} there {-header}");
+    CHECK(shown() == "<b>Hi</b> {header} there {-header}");
+    CHECK(shown() != plain());
+    CHECK(overlays().at("c2") == "<i>Plain</i> line");
+    // One undo step puts the cue and its styling back together.
+    REQUIRE(ed.undo());
+    CHECK(ed.document().cues[0].text == "Hi {title} there {-title}");
+    CHECK(overlays().at("c1") == "<b>Hi</b> {title} there {-title}");
+
+    REQUIRE(ed.delete_field("title"));
+    CHECK(ed.document().cues[0].text == "Hi  there ");
+    CHECK(shown() == "<b>Hi</b>  there ");
+    CHECK(shown() != plain());
+    CHECK(overlays().at("c2") == "<i>Plain</i> line");
+    REQUIRE(ed.undo());
+    CHECK(ed.document().cues[0].text == "Hi {title} there {-title}");
+    CHECK(overlays().at("c1") == "<b>Hi</b> {title} there {-title}");
 }
 
 TEST_CASE("Editor gesture records a single undo for geometry", "[freeform][editor]")
