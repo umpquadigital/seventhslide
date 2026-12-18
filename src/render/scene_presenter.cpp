@@ -356,6 +356,7 @@ public:
             it = std::prev(cuts_.end());
             it->cut = part;
             it->blend = blend_weights(blend_factors(part.view, part.fit), part.fit.target);
+            parts_held_.store(cuts_.size(), std::memory_order_relaxed);
         }
         if (it->valid && it->revision == snap.revision) {
             return it->image;  // another destination already cut this one
@@ -380,6 +381,12 @@ public:
     [[nodiscard]] std::uint64_t composites_painted() const noexcept
     {
         return composites_painted_.load(std::memory_order_relaxed);
+    }
+
+    /// Any thread.
+    [[nodiscard]] std::size_t parts_held() const noexcept
+    {
+        return parts_held_.load(std::memory_order_relaxed);
     }
 
     /// Paint ``was`` (stack ``was.key`` as it stood) into every shape's
@@ -529,6 +536,7 @@ private:
             return !(keep != nullptr && s.cut == *keep)
                    && std::find(in_use.begin(), in_use.end(), s.cut) == in_use.end();
         });
+        parts_held_.store(cuts_.size(), std::memory_order_relaxed);
     }
 
     /// Give back the buffers of the shapes no seated destination asks for
@@ -548,6 +556,7 @@ private:
     std::vector<Surface> surfaces_;
     std::vector<CutSurface> cuts_;
     std::atomic<std::uint64_t> composites_painted_{0};
+    std::atomic<std::size_t> parts_held_{0};
     /// Shared by every destination of this output: a window and a sink of the
     /// same size reuse each other's rasters.
     ElementRasterCache rasters_;
@@ -730,8 +739,6 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
                                  ? layer_frame->content_transition.duration_ms
                                  : 0;
             layer.elapsed_ms = 0.0;
-        }
-        if (content_action == FadePresentAction::StartFade) {
             layer.content_clock.start(layer.content.last_config().duration_ms);
         } else if (content_action != FadePresentAction::Noop) {
             layer.content_clock.stop();
@@ -837,6 +844,11 @@ std::uint64_t ScenePresenter::composites_painted_for_test() const noexcept
     return compositor_->composites_painted();
 }
 
+std::size_t ScenePresenter::parts_held_for_test() const noexcept
+{
+    return compositor_->parts_held();
+}
+
 void ScenePresenter::set_fade_progress_for_test(double t)
 {
     for (Layer& layer : layers_) {
@@ -890,8 +902,8 @@ void ScenePresenter::request(PresenterSeat& seat, QSize size, const QColor& lett
     Q_ASSERT(seat.owner_ == this);
     const QRgb key = letterbox.rgba();
     auto cut = cut_for(size, key, view);
-    // What it costs to paint is the composite's, which for a part is the
-    // whole canvas's it is cut from.
+    // Kept composited for it: for a part, the whole canvas's composite it is
+    // cut from.
     seat.shape_ = std::pair{
         cut ? QSize(cut->fit.composite_width, cut->fit.composite_height) : size, key};
     seat.cut_ = cut;

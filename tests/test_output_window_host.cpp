@@ -933,7 +933,7 @@ TEST_CASE("OutputWindowHost destinations round-trip through their records", "[re
     REQUIRE(seventhslide::app::destination_rows(reloaded).isEmpty());
 }
 
-TEST_CASE("A destination's part comes back with its record, and its window shows it",
+TEST_CASE("A destination's part comes back with its record, and its window is given it",
           "[render][destinations]")
 {
     seventhslide::test::ensure_qt_application();
@@ -972,7 +972,10 @@ TEST_CASE("A destination's part comes back with its record, and its window shows
     const QImage shown = win->snapshot();
     auto* presenter = win->presenter();
     REQUIRE(presenter != nullptr);
-    CHECK(shown == presenter->surface(shown.size(), Qt::black, dest->view));
+    // The part the record names, not just whatever was read from it.
+    const seventhslide::render::OutputView named{.region = {.right = 0.25},
+                                                 .blend = {.right = 0.05}};
+    CHECK(shown == presenter->surface(shown.size(), Qt::black, named));
     CHECK(shown != presenter->surface(shown.size(), Qt::black));
 }
 

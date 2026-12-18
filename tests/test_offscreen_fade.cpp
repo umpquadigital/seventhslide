@@ -9,7 +9,7 @@
 
 #include "pixel_compare.hpp"
 #include "recording_sink.hpp"
-#include "sans_family.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 

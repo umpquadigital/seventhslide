@@ -5,7 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "recording_sink.hpp"
-#include "sans_family.hpp"
+#include "scene_frame_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
@@ -25,6 +25,7 @@
 #include <QSize>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <memory>
 #include <string>
@@ -38,7 +39,7 @@ using seventhslide::render::ScenePresenter;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::RecordingSink;
-using seventhslide::test::sans_family;
+using seventhslide::test::pushed_frame;
 
 namespace {
 
@@ -84,34 +85,6 @@ namespace {
 void show(ScenePresenter& presenter, const QImage& picture)
 {
     presenter.set_source_frames({{"content 1", {picture, {}}}});
-}
-
-/// A 1920x1080 output of a big word over ``background``, changing by a Push.
-[[nodiscard]] seventhslide::scene::SharedSceneFrame pushed_frame(const std::string& key,
-                                                                 const std::string& background)
-{
-    SceneFrame frame;
-    frame.mode = SceneMode::Song;
-    frame.transition_key = key;
-    frame.canvas_width = 1920;
-    frame.canvas_height = 1080;
-    frame.background.type = seventhslide::layout::BackgroundType::Color;
-    frame.background.color = background;
-    frame.content_transition = {.type = seventhslide::model::TransitionType::Push,
-                                .duration_ms = 1000};
-    seventhslide::scene::SceneTextContent text;
-    text.box.width = 1920;
-    text.box.height = 1080;
-    text.box.font_family = sans_family();
-    text.box.font_size = 400;
-    text.box.color = "#ffffff";
-    text.box.align = "center";
-    text.box.valign = "middle";
-    seventhslide::scene::SceneTextLine line;
-    line.runs = seventhslide::model::RichLine{seventhslide::model::TextSpan{"WM", {}}};
-    text.lines.push_back(std::move(line));
-    frame.text = std::move(text);
-    return seventhslide::scene::share_frame(frame);
 }
 
 [[nodiscard]] OutputView part(double left, double top, double right, double bottom)
@@ -277,6 +250,34 @@ TEST_CASE("every shape a seated destination asks for is kept", "[render][destina
     REQUIRE(presenter.composites_painted_for_test() == before + 5);
 }
 
+TEST_CASE("a part no seated destination asks for any more is let go", "[render][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    ScenePresenter presenter;
+    presenter.present(video_frame(1920, 1080));
+    show(presenter, pattern(1920, 1080));
+    auto a = presenter.seat();
+    auto b = presenter.seat();
+    QObject context;
+    const auto ask = [&](PresenterSeat& seat, const OutputView& view) {
+        bool done = false;
+        presenter.request(seat, QSize(960, 540), Qt::black, view, &context,
+                          [&done](const QImage&) { done = true; });
+        REQUIRE(seventhslide::test::wait_until([&] { return done; }));
+    };
+
+    ask(*a, quarters()[0].view);
+    ask(*b, quarters()[1].view);
+    CHECK(presenter.parts_held_for_test() == 2);
+    // One goes back to the whole output: its part goes, the other's stays.
+    ask(*a, OutputView{});
+    CHECK(presenter.parts_held_for_test() == 1);
+    // The other leaves: nothing is asked for but the whole.
+    b.reset();
+    ask(*a, OutputView{});
+    CHECK(presenter.parts_held_for_test() == 0);
+}
+
 TEST_CASE("a part of another shape is letterboxed", "[render][destinations]")
 {
     seventhslide::test::ensure_qt_application();
@@ -309,42 +310,49 @@ TEST_CASE("a part's soft edges dim it by their factors", "[render][destinations]
     show(presenter, pattern(1920, 1080));
 
     // A middle projector, blended into both its neighbours: its rising edge
-    // starts at its region's left, not the canvas's.
-    OutputView view = part(0.25, 0.0, 0.75, 1.0);
-    const QSize size(960, 1080);
-    const QImage plain = presenter.surface(size, Qt::black, view);
-    view.blend = EdgeBlend{.left = 0.05, .right = 0.05};
-    const QImage soft = presenter.surface(size, Qt::black, view);
-    const auto factors = seventhslide::render::blend_factors(
-        view, seventhslide::render::fit_view(1920, 1080, view.region, size.width(),
-                                             size.height()));
-    REQUIRE(factors.columns.size() == 960);
-    REQUIRE(factors.columns[0] < 0.1F);
-    REQUIRE(factors.columns[480] == 1.0F);
-    REQUIRE(factors.columns[959] < 0.1F);
+    // starts at its region's left, not the canvas's. Filling its destination,
+    // and between bars on one of another shape.
+    for (const QSize size : {QSize(960, 1080), QSize(1920, 1080)}) {
+        CAPTURE(size.width(), size.height());
+        OutputView view = part(0.25, 0.0, 0.75, 1.0);
+        const QImage plain = presenter.surface(size, Qt::black, view);
+        view.blend = EdgeBlend{.left = 0.05, .right = 0.05};
+        const QImage soft = presenter.surface(size, Qt::black, view);
+        const auto fit =
+            seventhslide::render::fit_view(1920, 1080, view.region, size.width(), size.height());
+        const auto factors = seventhslide::render::blend_factors(view, fit);
+        const auto column = [&factors](int x) {
+            return factors.columns[static_cast<std::size_t>(x)];
+        };
+        REQUIRE(factors.columns.size() == static_cast<std::size_t>(size.width()));
+        REQUIRE(fit.target.width == 960);
+        REQUIRE(column(fit.target.x) < 0.1F);
+        REQUIRE(column(fit.target.x + 480) == 1.0F);
+        REQUIRE(column(fit.target.x + 959) < 0.1F);
 
-    // Counted, and the first wrong one kept: a check per pixel is slow.
-    int wrong = 0;
-    QPoint first;
-    for (int y = 0; y < size.height(); y += 7) {
-        for (int x = 0; x < size.width(); ++x) {
-            const float k = factors.columns[static_cast<std::size_t>(x)]
-                            * factors.rows[static_cast<std::size_t>(y)];
-            const QRgb p = plain.pixel(x, y);
-            const auto dim = [k](int c) { return static_cast<int>(std::lround(c * k)); };
-            const QRgb want = qRgba(dim(qRed(p)), dim(qGreen(p)), dim(qBlue(p)), dim(qAlpha(p)));
-            const QRgb got = soft.pixel(x, y);
-            const bool premultiplied = qRed(got) <= qAlpha(got) && qGreen(got) <= qAlpha(got)
-                                       && qBlue(got) <= qAlpha(got);
-            if (!close_to(got, want, 1) || !premultiplied) {
-                if (wrong++ == 0) {
-                    first = QPoint(x, y);
+        // Counted, and the first wrong one kept: a check per pixel is slow.
+        int wrong = 0;
+        QPoint first;
+        for (int y = 0; y < size.height(); y += 7) {
+            for (int x = 0; x < size.width(); ++x) {
+                const float k = column(x) * factors.rows[static_cast<std::size_t>(y)];
+                const QRgb p = plain.pixel(x, y);
+                const auto dim = [k](int c) { return static_cast<int>(std::lround(c * k)); };
+                const QRgb want =
+                    qRgba(dim(qRed(p)), dim(qGreen(p)), dim(qBlue(p)), dim(qAlpha(p)));
+                const QRgb got = soft.pixel(x, y);
+                const bool premultiplied = qRed(got) <= qAlpha(got) && qGreen(got) <= qAlpha(got)
+                                           && qBlue(got) <= qAlpha(got);
+                if (!close_to(got, want, 1) || !premultiplied) {
+                    if (wrong++ == 0) {
+                        first = QPoint(x, y);
+                    }
                 }
             }
         }
+        CAPTURE(first.x(), first.y());
+        CHECK(wrong == 0);
     }
-    CAPTURE(first.x(), first.y());
-    CHECK(wrong == 0);
 }
 
 TEST_CASE("a part's buffer is reused, and a held one is not painted over",

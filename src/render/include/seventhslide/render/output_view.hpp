@@ -116,7 +116,8 @@ struct ViewFit {
  *
  * The region keeps its shape, letterboxed, unless that would leave no more
  * than a pixel's bar on each side: then it fills the destination with the
- * pixel or two beside it, never resampled to make up the difference. Each
+ * pixel or two beside it, not resampled to make up the difference (unless
+ * the composite was kept to its cap, when ``source`` is scaled anyway). Each
  * edge of ``source`` is rounded on its own, so the tiles of a wall that are a
  * whole number of composite pixels meet exactly. Tiles filling destinations a
  * pixel or two off their shape overlap their neighbours by about that much.

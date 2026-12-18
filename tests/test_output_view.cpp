@@ -463,7 +463,7 @@ TEST_CASE("A destination's record keeps the part it shows and its soft edges",
     registry.find(QStringLiteral("tile"))->view = tile;
 
     const nlohmann::json records = registry.records();
-    // One showing all of its output is recorded as it always was.
+    // One showing all of its output has neither in its record.
     CHECK_FALSE(records[0].contains("region"));
     CHECK_FALSE(records[0].contains("blend"));
     CHECK(records[1].contains("region"));
@@ -488,6 +488,7 @@ TEST_CASE("A stored part or soft edge that cannot be is read as none",
         {{"region", {{"left", -0.5}}}},
         {{"region", {{"bottom", 2}}}},
         {{"region", {{"top", "half"}}}},
+        {{"region", {{"left", "0.5"}, {"right", 0.75}}}},
         {{"region", "0,0,960,540"}},
         {{"region", {{"left", 1e300}}}},
     };
@@ -505,6 +506,8 @@ TEST_CASE("A stored part or soft edge that cannot be is read as none",
         // Kept with a part that cannot be: a whole output with a soft edge
         // nobody chose for it, so it goes too.
         {{"blend", {{"left", 0.1}}}, {"region", {{"left", 0.8}, {"right", 0.2}}}},
+        {{"blend", {{"left", 0.1}}}, {"region", "0,0,960,540"}},
+        {{"blend", {{"left", 0.1}}}, {"region", {{"right", nullptr}}}},
     };
     for (const auto& extra : bad_blends) {
         CAPTURE(extra.dump());
