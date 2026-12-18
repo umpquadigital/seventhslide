@@ -15,6 +15,7 @@
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "theme_test_helpers.hpp"
+#include "sans_family.hpp"
 #include "test_qml.hpp"
 #include "icon_image_provider.hpp"
 
@@ -33,15 +34,19 @@
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
+#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/stack.hpp>
+#include <seventhslide/model/transition.hpp>
 #include <seventhslide/parse/bible.hpp>
 #include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
+#include <seventhslide/render/output_view.hpp>
 #include <seventhslide/render/pixel_pack.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
+#include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
@@ -64,6 +69,7 @@
 #include <QImage>
 #include <QMetaObject>
 #include <QProcess>
+#include <QSize>
 #include <QSvgRenderer>
 #include <QThread>
 #include <QUrl>
@@ -2327,5 +2333,246 @@ TEST_CASE("bench: sink picture conversion", "[.bench]")
         report(("YUYV, encode_yuyv_into, opaque" + at).c_str(), ms_per_call(20, [&] {
                    REQUIRE(render::encode_yuyv_into(opaque, out));
                }));
+    }
+}
+
+namespace {
+
+/// A ``canvas`` output of a big word over ``background``, changing by a Push,
+/// as test_presenter_cut.cpp's is at 1920x1080: the word scaled with the
+/// canvas's height.
+seventhslide::scene::SharedSceneFrame pushed_frame(QSize canvas, const std::string& key,
+                                                   const std::string& background)
+{
+    namespace sc = seventhslide::scene;
+    sc::SceneFrame frame;
+    frame.mode = sc::SceneMode::Song;
+    frame.transition_key = key;
+    frame.canvas_width = canvas.width();
+    frame.canvas_height = canvas.height();
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = background;
+    frame.content_transition = {.type = seventhslide::model::TransitionType::Push,
+                                .duration_ms = 1000};
+    sc::SceneTextContent text;
+    text.box.width = canvas.width();
+    text.box.height = canvas.height();
+    text.box.font_family = seventhslide::test::sans_family();
+    text.box.font_size = 400 * canvas.height() / 1080;
+    text.box.color = "#ffffff";
+    text.box.align = "center";
+    text.box.valign = "middle";
+    sc::SceneTextLine line;
+    line.runs = seventhslide::model::RichLine{seventhslide::model::TextSpan{"WM", {}}};
+    text.lines.push_back(std::move(line));
+    frame.text = std::move(text);
+    return sc::share_frame(frame);
+}
+
+/// One destination on an output: its size, and the part of the output it
+/// shows.
+struct RegionDestination {
+    QSize size;
+    seventhslide::render::OutputView view;
+};
+
+/// The size of the composite ``destination`` is drawn from: its own for the
+/// whole output, the whole canvas's that its part is cut from otherwise.
+QSize composite_size(QSize canvas, const RegionDestination& destination)
+{
+    if (destination.view.whole()) {
+        return destination.size;
+    }
+    const auto fit = seventhslide::render::fit_view(canvas.width(), canvas.height(),
+                                                    destination.view.region,
+                                                    destination.size.width(),
+                                                    destination.size.height());
+    return {fit.composite_width, fit.composite_height};
+}
+
+/// What a frame of a transition costs a set of destinations on one output,
+/// in ms, and whether the change after it fades.
+struct RegionFrameCost {
+    /// The output's composite, painted once.
+    double composite_ms = 0.0;
+    /// Every part cut from it, each copied or scaled, and its soft edges.
+    double cuts_ms = 0.0;
+    /// The cuts the presenter's fade cost leaves out: all but the one that
+    /// painted the composite.
+    double uncounted_ms = 0.0;
+    /// Until every seated destination has its picture.
+    double asked_ms = 0.0;
+    bool next_fades = false;
+};
+
+/// ``destinations`` on a ``canvas`` output through a Push, ``frames`` frames
+/// of it timed after two to warm the scratch: the composite and the cuts
+/// apart, through ``surface``; then as destinations seated every
+/// ``k_fade_step_ms`` ask for them, after which the next change is presented.
+RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestination>& destinations,
+                                  int frames)
+{
+    using seventhslide::render::ScenePresenter;
+    constexpr int k_warm = 2;
+    const QColor black(Qt::black);
+    // Always partway: a transition held at 1 is over.
+    const auto progress = [frames](int n) { return (n + 1.0) / (k_warm + frames + 1.0); };
+    const QSize composite = composite_size(canvas, destinations.front());
+    for (const RegionDestination& destination : destinations) {
+        REQUIRE(composite_size(canvas, destination) == composite);
+    }
+    RegionFrameCost out;
+    {
+        ScenePresenter presenter;
+        presenter.present(pushed_frame(canvas, "a", "#203040"));
+        presenter.present(pushed_frame(canvas, "b", "#a04010"));
+        for (int n = 0; n < k_warm + frames; ++n) {
+            presenter.set_fade_progress_for_test(progress(n));
+            REQUIRE(presenter.is_fading());
+            const auto start = std::chrono::steady_clock::now();
+            (void)presenter.surface(composite, black);
+            auto at = std::chrono::steady_clock::now();
+            const double composite_ms =
+                std::chrono::duration<double, std::milli>(at - start).count();
+            double cuts_ms = 0.0;
+            double uncounted_ms = 0.0;
+            bool first = true;
+            for (const RegionDestination& destination : destinations) {
+                if (destination.view.whole()) {
+                    continue;
+                }
+                (void)presenter.surface(destination.size, black, destination.view);
+                const auto cut = std::chrono::steady_clock::now();
+                const double ms = std::chrono::duration<double, std::milli>(cut - at).count();
+                at = cut;
+                cuts_ms += ms;
+                uncounted_ms += first ? 0.0 : ms;
+                first = false;
+            }
+            if (n >= k_warm) {
+                out.composite_ms += composite_ms / frames;
+                out.cuts_ms += cuts_ms / frames;
+                out.uncounted_ms += uncounted_ms / frames;
+            }
+        }
+    }
+
+    ScenePresenter presenter;
+    presenter.present(pushed_frame(canvas, "a", "#203040"));
+    std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
+    for (std::size_t i = 0; i < destinations.size(); ++i) {
+        seats.push_back(presenter.seat(seventhslide::render::k_fade_step_ms));
+    }
+    QObject receiver;
+    const auto ask_all = [&] {
+        int left = 0;
+        for (std::size_t i = 0; i < destinations.size(); ++i) {
+            ++left;
+            presenter.request(*seats[i], destinations[i].size, black, destinations[i].view,
+                              &receiver, [&left](QImage) { --left; });
+        }
+        while (left > 0) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        }
+    };
+    ask_all();  // each seated at the shape it asks for
+    presenter.present(pushed_frame(canvas, "b", "#a04010"));
+    REQUIRE(presenter.is_fading());  // nothing measured yet: it tries
+    for (int n = 0; n < k_warm + frames; ++n) {
+        presenter.set_fade_progress_for_test(progress(n));
+        const auto start = std::chrono::steady_clock::now();
+        ask_all();
+        if (n >= k_warm) {
+            out.asked_ms += std::chrono::duration<double, std::milli>(
+                                std::chrono::steady_clock::now() - start)
+                                .count()
+                            / frames;
+        }
+    }
+    presenter.settle();
+    presenter.present(pushed_frame(canvas, "c", "#40a010"));
+    out.next_fades = presenter.is_fading();
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("bench: destination regions", "[.bench]")
+{
+    // What a frame of a transition costs an output whose destinations show
+    // parts of it: the whole canvas composited once, at the size the parts
+    // land on their destinations, and each part cut from that, copied, or
+    // scaled up past the composite's size cap, then given its soft edges.
+    // A Push of a big word, the composite and the cuts timed apart; "asked"
+    // is the same through seated destinations' requests, until every picture
+    // is in. "uncounted" is the part of the cuts the presenter's fade cost
+    // leaves out, and "next change" is whether, measured this way, the next
+    // Push fades or is cut, with the 33 ms tick a destination asks on.
+    using seventhslide::render::EdgeBlend;
+    using seventhslide::render::OutputView;
+    seventhslide::test::ensure_qt_application();
+    const auto view = [](double left, double top, double right, double bottom,
+                         EdgeBlend blend) {
+        OutputView out;
+        out.region = {left, top, right, bottom};
+        out.blend = blend;
+        return out;
+    };
+    const auto whole = [](QSize size) {
+        return std::vector<RegionDestination>{RegionDestination{size, OutputView{}}};
+    };
+    const auto quarters = [&](QSize size) {
+        return std::vector<RegionDestination>{
+            RegionDestination{size, view(0.0, 0.0, 0.5, 0.5, {})},
+            RegionDestination{size, view(0.5, 0.0, 1.0, 0.5, {})},
+            RegionDestination{size, view(0.0, 0.5, 0.5, 1.0, {})},
+            RegionDestination{size, view(0.5, 0.5, 1.0, 1.0, {})}};
+    };
+    // Three 1920x1080 projectors across a 5120x1080 canvas, each overlapping
+    // the next by 320 canvas pixels, blended across the overlap.
+    constexpr double k_wide = 5120.0;
+    constexpr double k_overlap = 320.0 / k_wide;
+    const QSize projector(1920, 1080);
+    const std::vector<RegionDestination> projectors = {
+        {projector, view(0.0, 0.0, 1920.0 / k_wide, 1.0, {.right = k_overlap})},
+        {projector, view(1600.0 / k_wide, 0.0, 3520.0 / k_wide, 1.0,
+                         {.left = k_overlap, .right = k_overlap})},
+        {projector, view(3200.0 / k_wide, 0.0, 1.0, 1.0, {.left = k_overlap})}};
+    // The same parts without their soft edges, for what the edges cost.
+    std::vector<RegionDestination> hard_edged = projectors;
+    for (RegionDestination& destination : hard_edged) {
+        destination.view.blend = {};
+    }
+
+    struct Case {
+        const char* name;
+        QSize canvas;
+        std::vector<RegionDestination> destinations;
+    };
+    const QSize hd(1920, 1080);
+    const QSize uhd(3840, 2160);
+    const Case cases[] = {
+        {"1920x1080 whole on 1920x1080", hd, whole(hd)},
+        {"5120x1080 whole on 5120x1080", QSize(5120, 1080), whole(QSize(5120, 1080))},
+        {"5120x1080 in 3 blended thirds, 1920x1080", QSize(5120, 1080), projectors},
+        {"the same thirds with no soft edges", QSize(5120, 1080), hard_edged},
+        {"1920x1080 quarter on 1920x1080", hd, {quarters(hd).front()}},
+        {"1920x1080 in 4 quarters, 1920x1080 each", hd, quarters(hd)},
+        {"7680x4320 quarter on 3840x2160", QSize(7680, 4320), {quarters(uhd).front()}},
+        {"7680x4320 in 4 quarters, 3840x2160 each", QSize(7680, 4320), quarters(uhd)}};
+    constexpr int k_frames = 30;
+
+    std::printf("\ndestination regions (a Push, %d frames; ms per frame, composited at \"at\")\n",
+                k_frames);
+    std::printf("  %-41s %9s %9s %9s %9s %9s %9s  %s\n", "", "at", "composite", "cuts", "total",
+                "uncounted", "asked", "next change");
+    for (const Case& c : cases) {
+        const QSize at = composite_size(c.canvas, c.destinations.front());
+        const RegionFrameCost cost = region_frame_cost(c.canvas, c.destinations, k_frames);
+        char size[24];
+        std::snprintf(size, sizeof size, "%dx%d", at.width(), at.height());
+        std::printf("  %-41s %9s %9.3f %9.3f %9.3f %9.3f %9.3f  %s\n", c.name, size,
+                    cost.composite_ms, cost.cuts_ms, cost.composite_ms + cost.cuts_ms,
+                    cost.uncounted_ms, cost.asked_ms, cost.next_fades ? "fades" : "cuts");
     }
 }
