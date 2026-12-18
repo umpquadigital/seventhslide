@@ -4,11 +4,13 @@
 #include <seventhslide/canvas/interact.hpp>
 #include <seventhslide/canvas/layout.hpp>
 
+#include <cstddef>
 #include <utility>
 #include <vector>
 
 using Catch::Approx;
 using seventhslide::canvas::Align;
+using seventhslide::canvas::AxisTargets;
 using seventhslide::canvas::Distribute;
 using seventhslide::canvas::FlipAxis;
 using seventhslide::canvas::Handle;
@@ -97,6 +99,46 @@ TEST_CASE("geometry_from_drag_many scales around the union AABB", "[canvas][layo
     REQUIRE(next[0].w == Approx(100.0 * 400.0 / 300.0));
     REQUIRE(next[1].x == Approx(100 + (300 - 100) * (400.0 / 300.0)));
     REQUIRE(next[1].w == Approx(100.0 * 400.0 / 300.0));
+}
+
+TEST_CASE("A group move, nudge or resize keeps each member's size", "[canvas][layout]")
+{
+    const CanvasSize canvas{1920, 1080};
+    // Two thin strokes; together they are shorter than a resize may make a box.
+    const std::vector<Rect> strokes{{"a", 100, 100, 100, 8}, {"b", 300, 104, 100, 8}};
+    const auto same_sizes = [&](const std::vector<Rect>& next) {
+        REQUIRE(next.size() == strokes.size());
+        for (std::size_t i = 0; i < next.size(); ++i) {
+            CHECK(next[i].w == Approx(strokes[i].w));
+            CHECK(next[i].h == Approx(strokes[i].h));
+        }
+    };
+
+    const auto moved = geometry_from_drag_many(Handle::Move, strokes, 15, -10, canvas);
+    same_sizes(moved);
+    CHECK(moved[1].x == Approx(315));
+    CHECK(moved[1].y == Approx(94));
+
+    const auto targets = snap_axis_targets(canvas, {}, {});
+    same_sizes(snap_many(strokes, Handle::Move, targets, canvas, true).rects);
+
+    const auto nudged = nudge_rects(strokes, 5, 0, canvas);
+    same_sizes(nudged);
+    CHECK(nudged[0].x == Approx(105));
+
+    // Widening the pair by a corner leaves the strokes' heights and rows alone.
+    const auto wider = geometry_from_drag_many(Handle::SE, strokes, 300, 0, canvas);
+    REQUIRE(wider.size() == 2);
+    CHECK(wider[0].h == Approx(8));
+    CHECK(wider[1].h == Approx(8));
+    CHECK(wider[1].y == Approx(104));
+    CHECK(wider[1].x + wider[1].w == Approx(700));
+    // Snapped with the pair's bottom near a guide, too.
+    const auto snapped = snap_many(wider, Handle::SE, AxisTargets{{}, {107}}, canvas, true);
+    REQUIRE(snapped.rects.size() == 2);
+    CHECK(snapped.h_guide == Approx(107));
+    CHECK(snapped.rects[0].h == Approx(8));
+    CHECK(snapped.rects[1].h == Approx(8));
 }
 
 TEST_CASE("geometry_from_drag_many freezes a locked set", "[canvas][layout]")

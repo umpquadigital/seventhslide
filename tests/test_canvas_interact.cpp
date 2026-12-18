@@ -87,6 +87,66 @@ TEST_CASE("geometry_from_drag move and west-resize match the JS editor", "[canva
     REQUIRE(west.w == Approx(170));
 }
 
+TEST_CASE("A move keeps a small box's size", "[canvas][interact]")
+{
+    const CanvasSize canvas{1920, 1080};
+    // Thinner and shorter than a resize may make it, as a drawn stroke can be.
+    const Rect stroke{"s", 100, 100, 30, 8};
+
+    const auto moved = geometry_from_drag(Handle::Move, stroke, 15, -10, canvas);
+    CHECK(moved.x == Approx(115));
+    CHECK(moved.y == Approx(90));
+    CHECK(moved.w == Approx(30));
+    CHECK(moved.h == Approx(8));
+
+    // Held at the canvas edge, it is still its size.
+    const auto held = geometry_from_drag(Handle::Move, stroke, -5000, 0, canvas);
+    CHECK(held.x + held.w == Approx(20));
+    CHECK(held.w == Approx(30));
+    CHECK(held.h == Approx(8));
+
+    const auto snapped = snap_rect(stroke, Handle::Move, AxisTargets{{95}, {}}, canvas, true);
+    CHECK(snapped.rect.x == Approx(95));
+    CHECK(snapped.rect.w == Approx(30));
+    CHECK(snapped.rect.h == Approx(8));
+    const auto unsnapped = snap_rect(stroke, Handle::Move, AxisTargets{}, canvas, false);
+    CHECK(unsnapped.rect == stroke);
+}
+
+TEST_CASE("A resize does not stretch a side thinner than the minimum", "[canvas][interact]")
+{
+    const CanvasSize canvas{1920, 1080};
+    const Rect line{"l", 100, 100, 200, 8};
+
+    const auto wider = geometry_from_drag(Handle::E, line, 50, 0, canvas);
+    CHECK(wider.w == Approx(250));
+    CHECK(wider.h == Approx(8));
+    const auto snapped = snap_rect(wider, Handle::E, AxisTargets{{352}, {}}, canvas, true);
+    CHECK(snapped.rect.w == Approx(252));
+    CHECK(snapped.rect.h == Approx(8));
+
+    // By its corner, the end of a line is dragged along it.
+    const auto corner = geometry_from_drag(Handle::SE, line, 5, 0, canvas);
+    CHECK(corner.w == Approx(205));
+    CHECK(corner.h == Approx(8));
+
+    const auto taller = geometry_from_drag(Handle::S, line, 0, 4, canvas);
+    CHECK(taller.w == Approx(200));
+    CHECK(taller.h == Approx(12));
+    // Made thinner, it stops at what it was.
+    const auto thinner = geometry_from_drag(Handle::N, line, 0, 6, canvas);
+    CHECK(thinner.y == Approx(100));
+    CHECK(thinner.h == Approx(8));
+
+    // A standing stroke dragged down by its corner, its right side near a guide.
+    const Rect stroke{"s", 100, 100, 8, 250};
+    const auto snapped_corner =
+        snap_rect(stroke, Handle::SE, AxisTargets{{103}, {}}, canvas, true);
+    CHECK(snapped_corner.v_guide == Approx(103));
+    CHECK(snapped_corner.rect.x == Approx(100));
+    CHECK(snapped_corner.rect.w == Approx(8));
+}
+
 TEST_CASE("snap_rect move snaps left edge to a sibling", "[canvas][interact]")
 {
     const CanvasSize canvas{1920, 1080};
@@ -199,11 +259,11 @@ TEST_CASE("snap_rect moves only the edges a handle holds", "[canvas][interact]")
     const auto tie = snap_rect(box, Handle::Move, AxisTargets{{95, 305}, {}}, canvas, true);
     CHECK(tie.rect.x == Approx(95));
     // A resize still keeps its minimum size.
-    // Right edge 115 snaps to 108, which would leave 8.
-    const Rect thin{"t", 100, 100, 15, 30};
-    const auto pinched = snap_rect(thin, Handle::E, AxisTargets{{108}, {}}, canvas, true,
+    // Right edge 125 snaps to 118, which would leave 18.
+    const Rect thin{"t", 100, 100, 25, 30};
+    const auto pinched = snap_rect(thin, Handle::E, AxisTargets{{118}, {}}, canvas, true,
                                    Limits{.min_w = 20});
-    CHECK(pinched.v_guide == Approx(108));
+    CHECK(pinched.v_guide == Approx(118));
     CHECK(pinched.rect.w == Approx(20));
 }
 

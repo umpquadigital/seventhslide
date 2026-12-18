@@ -138,12 +138,8 @@ const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects)
 
 Rect clamp_rect(Rect rect, geom::CanvasSize canvas, const Limits& limits)
 {
-    const double min_w = limits.min_w > 0.0 ? limits.min_w : k_min_width;
-    const double min_h = limits.min_h > 0.0 ? limits.min_h : k_min_height;
     const double hang = limits.overhang >= 0.0 ? limits.overhang : k_overhang;
     const auto [cw, ch] = geom::canvas_or_reference(canvas);
-    rect.w = std::max(min_w, rect.w);
-    rect.h = std::max(min_h, rect.h);
     if (rect.x + rect.w < hang) {
         rect.x = hang - rect.w;
     }
@@ -189,17 +185,20 @@ Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
     if (south) {
         next.h = start.h + dy;
     }
-    if (next.w < min_w) {
+    // No side gets shorter than the minimum, or than it was if it was shorter.
+    const double least_w = std::min(min_w, start.w);
+    const double least_h = std::min(min_h, start.h);
+    if (next.w < least_w) {
         if (west) {
-            next.x = start.x + start.w - min_w;
+            next.x = start.x + start.w - least_w;
         }
-        next.w = min_w;
+        next.w = least_w;
     }
-    if (next.h < min_h) {
+    if (next.h < least_h) {
         if (north) {
-            next.y = start.y + start.h - min_h;
+            next.y = start.y + start.h - least_h;
         }
-        next.h = min_h;
+        next.h = least_h;
     }
     return clamp_rect(std::move(next), canvas, limits);
 }
@@ -287,8 +286,10 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
         return out;
     }
     const double thr = limits.snap_threshold > 0.0 ? limits.snap_threshold : k_default_snap;
-    const double min_w = limits.min_w > 0.0 ? limits.min_w : k_min_width;
-    const double min_h = limits.min_h > 0.0 ? limits.min_h : k_min_height;
+    // A snapped side gets no shorter than the minimum, or than it is if it is
+    // shorter.
+    const double least_w = std::min(limits.min_w > 0.0 ? limits.min_w : k_min_width, rect.w);
+    const double least_h = std::min(limits.min_h > 0.0 ? limits.min_h : k_min_height, rect.h);
     Handle effective = mode;
     if (effective == Handle::Pending) {
         effective = Handle::Move;
@@ -309,12 +310,12 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
                 // The east edge stays: a box at its narrowest stops short of
                 // the guide rather than pushing that edge out.
                 const double right = rect.x + rect.w;
-                if (right - *g >= min_w) {
+                if (right - *g >= least_w) {
                     out.rect.x = *g;
                     out.rect.w = right - *g;
                 } else {
-                    out.rect.w = min_w;
-                    out.rect.x = right - min_w;
+                    out.rect.w = least_w;
+                    out.rect.x = right - least_w;
                 }
                 out.v_guide = *g;
             }
@@ -322,7 +323,7 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
         if (sides.east) {
             const double right = rect.x + rect.w;
             if (const auto g = nearest_snap(right, targets.xs, thr)) {
-                out.rect.w = std::max(min_w, *g - rect.x);
+                out.rect.w = std::max(least_w, *g - rect.x);
                 out.v_guide = *g;
             }
         }
@@ -330,12 +331,12 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
             if (const auto g = nearest_snap(rect.y, targets.ys, thr)) {
                 // The south edge stays, as the east does above.
                 const double bottom = rect.y + rect.h;
-                if (bottom - *g >= min_h) {
+                if (bottom - *g >= least_h) {
                     out.rect.y = *g;
                     out.rect.h = bottom - *g;
                 } else {
-                    out.rect.h = min_h;
-                    out.rect.y = bottom - min_h;
+                    out.rect.h = least_h;
+                    out.rect.y = bottom - least_h;
                 }
                 out.h_guide = *g;
             }
@@ -343,7 +344,7 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
         if (sides.south) {
             const double bottom = rect.y + rect.h;
             if (const auto g = nearest_snap(bottom, targets.ys, thr)) {
-                out.rect.h = std::max(min_h, *g - rect.y);
+                out.rect.h = std::max(least_h, *g - rect.y);
                 out.h_guide = *g;
             }
         }
