@@ -171,19 +171,24 @@ Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
         return clamp_rect(std::move(next), canvas, limits);
     }
     const auto [west, east, north, south] = sides_of(effective);
+    // A turned box's handle drags its own sides: the pointer's travel is
+    // taken along them.
+    double along_w = dx;
+    double along_h = dy;
+    rotate_about(0.0, 0.0, -start.rotation, along_w, along_h);
     if (west) {
-        next.x = start.x + dx;
-        next.w = start.w - dx;
+        next.x = start.x + along_w;
+        next.w = start.w - along_w;
     }
     if (east) {
-        next.w = start.w + dx;
+        next.w = start.w + along_w;
     }
     if (north) {
-        next.y = start.y + dy;
-        next.h = start.h - dy;
+        next.y = start.y + along_h;
+        next.h = start.h - along_h;
     }
     if (south) {
-        next.h = start.h + dy;
+        next.h = start.h + along_h;
     }
     // No side gets shorter than the minimum, or than it was if it was shorter.
     const double least_w = std::min(min_w, start.w);
@@ -199,6 +204,15 @@ Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
             next.y = start.y + start.h - least_h;
         }
         next.h = least_h;
+    }
+    if (start.rotation != 0.0) {
+        // The box turns about its centre, which the resize moves: placed so,
+        // the sides the handle does not hold stay where they are on screen.
+        double cx = next.x + next.w / 2.0;
+        double cy = next.y + next.h / 2.0;
+        rotate_about(start.x + start.w / 2.0, start.y + start.h / 2.0, start.rotation, cx, cy);
+        next.x = cx - next.w / 2.0;
+        next.y = cy - next.h / 2.0;
     }
     return clamp_rect(std::move(next), canvas, limits);
 }
@@ -303,7 +317,9 @@ SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
             out.h_guide = hit->guide;
             out.rect.y = hit->start;
         }
-    } else {
+    } else if (rect.rotation == 0.0) {
+        // A turned box's sides do not run along the guides, so its resize
+        // does not snap.
         const auto sides = sides_of(effective);
         if (sides.west) {
             if (const auto g = nearest_snap(rect.x, targets.xs, thr)) {

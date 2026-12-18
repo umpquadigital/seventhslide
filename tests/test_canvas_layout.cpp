@@ -141,6 +141,27 @@ TEST_CASE("A group move, nudge or resize keeps each member's size", "[canvas][la
     CHECK(snapped.rects[1].h == Approx(8));
 }
 
+TEST_CASE("A group resize scales a turned member along its own sides", "[canvas][layout]")
+{
+    const CanvasSize canvas{1920, 1080};
+    // b is turned a quarter: on screen it spans x 325..375 and y 100..200, so
+    // the union is 100..375 across and 100..200 down.
+    const std::vector<Rect> start{{"a", 100, 100, 100, 100}, {"b", 300, 125, 100, 50, 90}};
+    // Twice as wide.
+    const auto next = geometry_from_drag_many(Handle::E, start, 275, 0, canvas);
+    REQUIRE(next.size() == 2);
+    CHECK(next[0].x == Approx(100));
+    CHECK(next[0].w == Approx(200));
+    CHECK(next[0].h == Approx(100));
+    // b's height runs across the screen, so that is what doubles; its centre
+    // keeps its share of the union.
+    CHECK(next[1].w == Approx(100));
+    CHECK(next[1].h == Approx(100));
+    CHECK(next[1].x + next[1].w / 2 == Approx(600));
+    CHECK(next[1].y + next[1].h / 2 == Approx(150));
+    CHECK(next[1].rotation == Approx(90));
+}
+
 TEST_CASE("geometry_from_drag_many freezes a locked set", "[canvas][layout]")
 {
     const CanvasSize canvas{1920, 1080};

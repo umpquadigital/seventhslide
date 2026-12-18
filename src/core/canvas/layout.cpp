@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <unordered_set>
 #include <utility>
 
@@ -19,6 +20,33 @@ namespace {
 {
     r.x += dx;
     r.y += dy;
+    return r;
+}
+
+/// ``r``, one of a set whose bounds are resized from ``from`` to ``to``. Its
+/// centre keeps its share of the bounds. Each of its own sides scales as a
+/// line along it does on screen, so a turned member grows the way the set
+/// does.
+[[nodiscard]] Rect scaled_into(Rect r, const Rect& from, const Rect& to) noexcept
+{
+    const double sx = to.w / from.w;
+    const double sy = to.h / from.h;
+    if (r.rotation == 0.0) {
+        r.x = to.x + (r.x - from.x) * sx;
+        r.y = to.y + (r.y - from.y) * sy;
+        r.w *= sx;
+        r.h *= sy;
+        return r;
+    }
+    const double rad = r.rotation * (std::numbers::pi / 180.0);
+    const double c = std::cos(rad);
+    const double s = std::sin(rad);
+    const double cx = to.x + (r.x + r.w * 0.5 - from.x) * sx;
+    const double cy = to.y + (r.y + r.h * 0.5 - from.y) * sy;
+    r.w *= std::hypot(sx * c, sy * s);
+    r.h *= std::hypot(sx * s, sy * c);
+    r.x = cx - r.w * 0.5;
+    r.y = cy - r.h * 0.5;
     return r;
 }
 
@@ -167,17 +195,10 @@ std::vector<Rect> geometry_from_drag_many(Handle mode, const std::vector<Rect>& 
         }
         return out;
     }
-    const double sx = next.w / origin.w;
-    const double sy = next.h / origin.h;
     std::vector<Rect> out;
     out.reserve(start.size());
     for (const Rect& r : start) {
-        Rect n = r;
-        n.x = next.x + (r.x - origin.x) * sx;
-        n.y = next.y + (r.y - origin.y) * sy;
-        n.w = r.w * sx;
-        n.h = r.h * sy;
-        out.push_back(clamp_rect(std::move(n), canvas, limits));
+        out.push_back(clamp_rect(scaled_into(r, origin, next), canvas, limits));
     }
     return out;
 }
@@ -208,15 +229,8 @@ SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode, const Axis
         out.rects = geometry_from_drag_many(mode, rects, snapped.rect.x - origin.x,
                                             snapped.rect.y - origin.y, canvas, limits);
     } else {
-        const double sx = snapped.rect.w / origin.w;
-        const double sy = snapped.rect.h / origin.h;
         for (const Rect& r : rects) {
-            Rect n = r;
-            n.x = snapped.rect.x + (r.x - origin.x) * sx;
-            n.y = snapped.rect.y + (r.y - origin.y) * sy;
-            n.w = r.w * sx;
-            n.h = r.h * sy;
-            out.rects.push_back(clamp_rect(std::move(n), canvas, limits));
+            out.rects.push_back(clamp_rect(scaled_into(r, origin, snapped.rect), canvas, limits));
         }
     }
     return out;

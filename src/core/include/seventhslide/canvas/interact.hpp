@@ -89,8 +89,9 @@ struct SnapResult {
 
 /// ``start`` moved, or resized by the sides ``mode`` holds, by ``dx``/``dy``
 /// canvas pixels, then clamped. A move keeps the size. A resize makes no side
-/// shorter than the minimum, or than it was if it was shorter. ``Pending`` is
-/// treated as ``Move``.
+/// shorter than the minimum, or than it was if it was shorter; a turned box
+/// resizes along its own sides, and the sides its handle does not hold stay
+/// where they are on screen. ``Pending`` is treated as ``Move``.
 [[nodiscard]] Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
                                       geom::CanvasSize canvas, const Limits& limits = {});
 
@@ -107,8 +108,9 @@ struct SnapResult {
  * pending press) tries the box's start, centre and end on each axis and takes
  * the closest within the snap distance, the earlier on a tie; a resize snaps
  * only the edges its handle holds, keeping the minimum size, or the side's own
- * size when it is thinner. The guides that won are returned for the stage to
- * draw (-1 for none). With ``enabled`` false the rect is only clamped.
+ * size when it is thinner, and a turned box's resize does not snap. The guides
+ * that won are returned for the stage to draw (-1 for none). With ``enabled``
+ * false the rect is only clamped.
  */
 [[nodiscard]] SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
                                    geom::CanvasSize canvas, bool enabled,
