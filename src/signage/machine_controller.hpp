@@ -53,8 +53,10 @@ class MachineController final : public QObject {
     /// again as that one. Empty for none.
     Q_PROPERTY(QString installing READ installing NOTIFY changed)
     /// The code it shows while a computer pairs with it, and that computer's
-    /// name; empty when none does.
+    /// key (``link::PairingHost::key``); empty when none does. Its name once
+    /// it typed the code; empty until then.
     Q_PROPERTY(QString pairingCode READ pairingCode NOTIFY changed)
+    Q_PROPERTY(QString pairingKey READ pairingKey NOTIFY changed)
     Q_PROPERTY(QString pairingWith READ pairingWith NOTIFY changed)
 
 public:
@@ -78,6 +80,7 @@ public:
     [[nodiscard]] QString update() const;
     [[nodiscard]] QString installing() const;
     [[nodiscard]] QString pairingCode() const { return machine_.pairing().code(); }
+    [[nodiscard]] QString pairingKey() const { return machine_.pairing().key(); }
     [[nodiscard]] QString pairingWith() const { return machine_.pairing().with(); }
     /// Restart was asked for: the program starts again once it has ended
     /// (``run``), and with it let go of its data folder.

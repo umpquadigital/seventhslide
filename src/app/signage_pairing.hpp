@@ -5,9 +5,10 @@
 // ``sync.pairing``): the machines heard waiting to be paired
 // (``link::Discovery::pairable``), each asked its name over a pairing
 // connection of its own (``link::PairingGuest``) while the window looks
-// (``look``). Picked, a machine shows a code (``show``); typed here with the
-// library's admin password, and the code the machine shows, an invite for a
-// signage machine is made and sent it, and it joins (``add``).
+// (``look``). Picked, a machine shows a code (``show``); typed here, the
+// machine checks it (once for each code it shows), and then, with the
+// library's admin password, an invite for a signage machine is made and sent
+// it, and it joins (``add``).
 //
 // Seam: the link (the node's discovery and link, the open library's admin).
 
@@ -38,6 +39,9 @@ class SignagePairing final : public QObject {
     Q_PROPERTY(QVariantList machines READ machines NOTIFY changed)
     /// A machine is being added (``add``, until ``ended``).
     Q_PROPERTY(bool adding READ adding NOTIFY changed)
+    /// This computer's key, as the machine it pairs with shows it
+    /// (``crypto::short_fingerprint``), for the operator to compare.
+    Q_PROPERTY(QString key READ key CONSTANT)
 
 public:
     explicit SignagePairing(SyncController& sync);
@@ -45,6 +49,7 @@ public:
 
     [[nodiscard]] QVariantList machines() const;
     [[nodiscard]] bool adding() const noexcept { return !adding_.empty(); }
+    [[nodiscard]] QString key() const;
 
     /// Look for machines waiting to be paired, from now until ``stop``.
     Q_INVOKABLE void look();
@@ -53,7 +58,8 @@ public:
     Q_INVOKABLE QString show(const QString& machine);
     /// Add ``machine`` to the open library: ``code`` is what it shows,
     /// ``password`` the library's admin password. Empty when under way
-    /// (``ended`` tells how it went); else why not.
+    /// (``ended`` tells how it went: a wrong code is shown no more, and the
+    /// machine, asked again with ``show``, shows a new one); else why not.
     Q_INVOKABLE QString add(const QString& machine, const QString& code, const QString& password);
 
 signals:
@@ -73,12 +79,19 @@ private:
     void let_go(const std::string& fingerprint);
     /// The machine being added could not be: ``why``.
     void failed(const QString& why);
+    /// The machine being added checked the code typed: make the invite, and
+    /// send it.
+    void invite();
 
     SyncController& sync_;
     bool looking_ = false;
     std::map<std::string, std::unique_ptr<link::PairingGuest>> guests_;
     /// The machine being added; empty for none.
     std::string adding_;
+    /// The library open as it was asked for, and the admin password, until
+    /// the invite is made.
+    std::string library_;
+    QString password_;
     /// Which ``add`` it is.
     int attempt_ = 0;
 };

@@ -1,5 +1,6 @@
 #include "seventhslide/server/server.hpp"
 
+#include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/library/computer_key.hpp"
 #include "seventhslide/library/library.hpp"
@@ -90,17 +91,6 @@ std::string addresses_problem(const link::AddressesFor& read)
         return "A computer is given " + std::to_string(sync::k_most_addresses) + " addresses at most.";
     }
     return {};
-}
-
-/// The start of a key's fingerprint, in fours, for people to compare.
-std::string short_fingerprint(const crypto::PublicKey& key)
-{
-    const auto fp = key.fingerprint();
-    std::string out;
-    for (std::size_t i = 0; i < 16; i += 4) {
-        out += (out.empty() ? "" : " ") + fp.substr(i, 4);
-    }
-    return out;
 }
 
 }  // namespace
@@ -227,7 +217,7 @@ Server::Server(ServerOptions options, QObject* parent)
         << QStringLiteral("SeventhSlide %1 server \"%2\" (key %3) listening on port %4, holding %5 "
                           "library(ies), data in %6")
                .arg(QString::fromUtf8(seventhslide::version_string()), q(identity().computer),
-                    q(short_fingerprint(identity().key.public_key())))
+                    q(crypto::short_fingerprint(identity().key.public_key().fingerprint())))
                .arg(port())
                .arg(held_.size())
                .arg(q(shown));
@@ -600,7 +590,7 @@ json Server::status() const
     }
     out["ok"] = true;
     out["server"] = {{"name", me.computer},
-                     {"fingerprint", short_fingerprint(me.key.public_key())},
+                     {"fingerprint", crypto::short_fingerprint(me.key.public_key().fingerprint())},
                      {"version", seventhslide::version_string()},
                      {"port", port()},
                      {"addresses", std::move(addresses)},

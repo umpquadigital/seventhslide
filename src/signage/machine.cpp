@@ -307,7 +307,8 @@ Machine::Machine(MachineOptions options, QObject* parent)
             join(invite, [done = std::move(done)](const json& reply) {
                 done(reply.value("ok", false) ? std::string() : reply.value("error", std::string("It could not join.")));
             });
-        });
+        },
+        options_.pairing);
     connect(pairing_.get(), &link::PairingHost::changed, this, &Machine::changed);
     node_->link().shared().pairs = [this] { return !held_.has_value(); };
     follow_pairing();

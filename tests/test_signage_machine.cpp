@@ -17,6 +17,7 @@
 #include "icon_image_provider.hpp"
 #include "machine_controller.hpp"
 
+#include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/link/pairing.hpp>
 #include <seventhslide/link/sync_settings.hpp>
@@ -30,6 +31,7 @@
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QPointer>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QQmlApplicationEngine>
@@ -47,6 +49,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -260,11 +263,13 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
                                            20000));
     const auto code = machine.pairing().code().toStdString();
     CHECK(code.size() == 6);
-    CHECK(machine.pairing().with() == QStringLiteral("Church PC"));
-    // The same code worked out at both ends, typed with a space or not.
-    CHECK(guest.code_is(code));
-    CHECK(guest.code_is(code.substr(0, 3) + " " + code.substr(3)));
-    CHECK_FALSE(guest.code_is(code == "123456" ? "654321" : "123456"));
+    // Until the code is typed, the machine names the computer by its key.
+    CHECK(machine.pairing().key()
+          == QString::fromStdString(seventhslide::crypto::short_fingerprint(church.me.key.public_key().fingerprint())));
+    CHECK(machine.pairing().with().isEmpty());
+    CHECK_FALSE(machine.pairing().proven());
+    // Not a code: nothing is sent.
+    CHECK_FALSE(guest.prove("12"));
 
     // Another computer, meanwhile, is told to wait.
     {
@@ -278,6 +283,13 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
         CHECK_FALSE(other.showing());
         CHECK(machine.pairing().code().toStdString() == code);
     }
+
+    // The code typed, with a space: the machine reveals its nonce, which makes
+    // that code, and names the computer now.
+    REQUIRE(guest.prove(code.substr(0, 3) + " " + code.substr(3)));
+    REQUIRE(seventhslide::test::wait_until([&] { return guest.proven(); }, 20000));
+    CHECK(machine.pairing().proven());
+    CHECK(machine.pairing().with() == QStringLiteral("Church PC"));
 
     // The invite sent: it joins.
     QSignalSpy ended(&guest, &seventhslide::link::PairingGuest::ended);
@@ -303,54 +315,282 @@ TEST_CASE("A computer on the machine's network pairs with it by the code it show
     CHECK(late.name().empty());
 }
 
-TEST_CASE("A machine that answers one commitment with a second nonce pairs with no computer", "[signage][machine]")
+namespace {
+
+/// A computer that pairs as no SeventhSlide does: it sends the pairing
+/// messages it is told to over a pairing connection, and keeps what comes.
+struct RawPairing {
+    Computer computer;
+    QPointer<seventhslide::link::Peer> peer;
+    bool ready = false;
+    std::vector<json> got;
+
+    RawPairing(const std::string& machine, const std::string& name, quint16 port) : computer{machine, name}
+    {
+        QObject::connect(&computer.link, &seventhslide::link::Link::pairing_ready, &computer.link,
+                         [this](seventhslide::link::Peer* p) { ready = ready || p == peer.data(); });
+        QObject::connect(&computer.link, &seventhslide::link::Link::pairing_message, &computer.link,
+                         [this](seventhslide::link::Peer* p, const json& m) {
+                             if (p == peer.data()) {
+                                 got.push_back(m);
+                             }
+                         });
+        peer = computer.link.connect_to_pair(QStringLiteral("127.0.0.1"), port);
+        REQUIRE(seventhslide::test::wait_until([this] { return ready; }));
+    }
+
+    /// Send ``m``: the first answer to it.
+    json ask(const json& m)
+    {
+        got.clear();
+        REQUIRE(peer);
+        peer->send_pairing(m);
+        REQUIRE(seventhslide::test::wait_until([this] { return !got.empty(); }));
+        return got.front();
+    }
+    json begin() { return ask({{"type", "pair_begin"}, {"nonce", seventhslide::signage::new_pairing_nonce()}}); }
+    /// Whether ``type`` came since the last ``ask``.
+    [[nodiscard]] bool heard(const std::string& type) const
+    {
+        return std::ranges::any_of(got, [&](const json& m) { return m.value("type", std::string()) == type; });
+    }
+    [[nodiscard]] std::string key() const
+    {
+        return seventhslide::crypto::short_fingerprint(computer.me.key.public_key().fingerprint());
+    }
+};
+
+/// A code that is not ``code``.
+std::string other_than(const std::string& code)
 {
-    using nlohmann::json;
+    return code == "123456" ? "654321" : "123456";
+}
+
+}  // namespace
+
+TEST_CASE("A computer sends its invite only to a machine that committed once, to the nonce that makes the code typed",
+          "[signage][machine]")
+{
+    using seventhslide::link::PairingGuest;
+    using seventhslide::signage::new_pairing_nonce;
+    using seventhslide::signage::pairing_code;
+    using seventhslide::test::wait_until;
     seventhslide::test::ensure_qt_application();
     Computer church{"church", "Church PC"};
     // A machine with a script of its own.
     Computer hostile{"hostile", "Lobby screen"};
     hostile.link.shared().pairs = [] { return true; };
-    std::string commit;
+    std::string theirs;
+    std::string typed;
+    int invites = 0;
     seventhslide::link::Peer* over = nullptr;
-    int revealed = 0;
     QObject::connect(&hostile.link, &seventhslide::link::Link::pairing_message, &hostile.link,
                      [&](seventhslide::link::Peer* peer, const json& m) {
-                         over = peer;
                          const auto type = m.value("type", std::string());
                          if (type == "pair_hello") {
                              peer->send_pairing({{"type", "pair_name"}, {"name", "Lobby\nscreen"}});
                          } else if (type == "pair_begin") {
-                             commit = m.value("commit", std::string());
-                         } else if (type == "pair_reveal") {
-                             ++revealed;
+                             over = peer;
+                             theirs = m.value("nonce", std::string());
+                         } else if (type == "pair_code") {
+                             typed = m.value("code", std::string());
+                         } else if (type == "pair_invite") {
+                             ++invites;
                          }
                      });
-    const auto nonce = [&](const std::string& to) {
-        over->send_pairing({{"type", "pair_nonce"},
-                            {"commit", to},
-                            {"nonce", seventhslide::signage::new_pairing_nonce()}});
+    const seventhslide::link::Discovery::Pairable machine{hostile.me.key.public_key().fingerprint(),
+                                                          QHostAddress::LocalHost, hostile.link.port()};
+    const auto code_of = [&](const std::string& mine) {
+        return pairing_code(church.me.key.public_key().fingerprint(), hostile.me.key.public_key().fingerprint(), theirs,
+                            mine);
     };
-    seventhslide::link::PairingGuest guest(
-        church.link, {hostile.me.key.public_key().fingerprint(), QHostAddress::LocalHost, hostile.link.port()});
-    QSignalSpy ended(&guest, &seventhslide::link::PairingGuest::ended);
-    // Its name is printed as one line.
-    REQUIRE(seventhslide::test::wait_until([&] { return !guest.name().empty(); }, 20000));
-    CHECK(guest.name().find('\n') == std::string::npos);
+    const auto shown = [&](const std::string& to, const std::string& mine) {
+        over->send_pairing(
+            {{"type", "pair_shown"}, {"nonce", to}, {"commit", seventhslide::signage::pairing_commitment(mine)}});
+    };
+    const auto proven = [&](const std::string& mine) {
+        over->send_pairing({{"type", "pair_proven"}, {"nonce", mine}});
+    };
+    // ``guest``'s code shown, committed to ``mine``; then ``code`` typed.
+    const auto typing = [&](PairingGuest& guest, const std::string& mine, const auto& code) {
+        theirs.clear();
+        typed.clear();
+        REQUIRE(wait_until([&] { return !guest.name().empty(); }));
+        guest.begin();
+        REQUIRE(wait_until([&] { return !theirs.empty(); }));
+        shown(theirs, mine);
+        REQUIRE(wait_until([&] { return guest.showing(); }));
+        REQUIRE(guest.prove(code(mine)));
+        REQUIRE(wait_until([&] { return !typed.empty(); }));
+    };
+
+    // A second commitment for one code: it ends, nothing typed.
+    {
+        PairingGuest guest(church.link, machine);
+        QSignalSpy ended(&guest, &PairingGuest::ended);
+        // Its name is printed as one line.
+        REQUIRE(wait_until([&] { return !guest.name().empty(); }));
+        CHECK(guest.name().find('\n') == std::string::npos);
+        guest.begin();
+        REQUIRE(wait_until([&] { return !theirs.empty(); }));
+        // One for another nonce is none; the first for this one is taken.
+        const auto mine = new_pairing_nonce();
+        shown(std::string(64, '0'), mine);
+        shown(theirs, mine);
+        REQUIRE(wait_until([&] { return guest.showing(); }));
+        CHECK(ended.isEmpty());
+        shown(theirs, new_pairing_nonce());
+        REQUIRE(wait_until([&] { return !ended.isEmpty(); }));
+        CHECK_FALSE(guest.showing());
+        CHECK_FALSE(ended.front().front().toString().isEmpty());
+        CHECK(typed.empty());
+    }
+    // The nonce revealed, the one committed to, makes another code.
+    {
+        PairingGuest guest(church.link, machine);
+        QSignalSpy ended(&guest, &PairingGuest::ended);
+        const auto mine = new_pairing_nonce();
+        typing(guest, mine, [&](const std::string& m) { return other_than(code_of(m)); });
+        proven(mine);
+        REQUIRE(wait_until([&] { return !ended.isEmpty(); }));
+        CHECK_FALSE(ended.front().front().toString().isEmpty());
+        CHECK_FALSE(guest.proven());
+        guest.send_invite("an invite");
+    }
+    // The nonce revealed makes the code typed, but is not the one committed to.
+    {
+        PairingGuest guest(church.link, machine);
+        QSignalSpy ended(&guest, &PairingGuest::ended);
+        const auto other = new_pairing_nonce();
+        typing(guest, new_pairing_nonce(), [&](const std::string&) { return code_of(other); });
+        proven(other);
+        REQUIRE(wait_until([&] { return !ended.isEmpty(); }));
+        CHECK_FALSE(ended.front().front().toString().isEmpty());
+        CHECK_FALSE(guest.proven());
+        guest.send_invite("an invite");
+    }
+    // Both hold: the invite goes.
+    {
+        PairingGuest guest(church.link, machine);
+        const auto mine = new_pairing_nonce();
+        typing(guest, mine, code_of);
+        CHECK(typed == code_of(mine));
+        proven(mine);
+        REQUIRE(wait_until([&] { return guest.proven(); }));
+        guest.send_invite("an invite");
+        REQUIRE(wait_until([&] { return invites == 1; }));
+    }
+}
+
+TEST_CASE("A signage machine shows a new code only twice as long after a wrong one, and takes no code meanwhile",
+          "[signage][machine]")
+{
+    using seventhslide::link::PairingHost;
+    STATIC_REQUIRE(PairingHost::wait_after(3000, 0) == 3000);
+    STATIC_REQUIRE(PairingHost::wait_after(3000, 1) == 6000);
+    STATIC_REQUIRE(PairingHost::wait_after(3000, 2) == 12000);
+    STATIC_REQUIRE(PairingHost::wait_after(3000, 1000) == PairingHost::k_most_between_ms);
+    STATIC_REQUIRE(PairingHost::wait_after(0, 5) == 0);
+
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    const auto hardware = screens(1);
+    auto options = options_in(dir.path / "machine", &hardware);
+    options.discovery = false;
+    constexpr int k_between_s = 4 * 60;
+    options.pairing.between_ms = k_between_s * 1000;
+    Machine machine(std::move(options));
+    RawPairing raw("raw", "Main PC", machine.port());
+
+    REQUIRE(raw.begin().value("type", std::string()) == "pair_shown");
+    const auto code = machine.pairing().code().toStdString();
+    const auto wrong = raw.ask({{"type", "pair_code"}, {"code", other_than(code)}});
+    CHECK(wrong.value("type", std::string()) == "pair_done");
+    CHECK_FALSE(wrong.value("ok", true));
+    CHECK(machine.pairing().code().isEmpty());
+
+    // A second try at once: no new code, for twice the time, and no code is
+    // taken.
+    const auto busy = raw.begin();
+    CHECK(busy.value("type", std::string()) == "pair_busy");
+    const int wait_s = busy.value("wait_s", 0);
+    CHECK(wait_s > k_between_s);
+    CHECK(wait_s <= 2 * k_between_s);
+    const auto again = raw.ask({{"type", "pair_code"}, {"code", code}});
+    CHECK(again.value("type", std::string()) == "pair_done");
+    CHECK_FALSE(again.value("ok", true));
+    CHECK(machine.pairing().code().isEmpty());
+    CHECK_FALSE(machine.library().has_value());
+
+    // A computer that pairs as one does is told how long.
+    Computer church{"church", "Church PC"};
+    seventhslide::link::PairingGuest guest(church.link, {machine.identity().key.public_key().fingerprint(),
+                                                         QHostAddress::LocalHost, machine.port()});
+    QSignalSpy refused(&guest, &seventhslide::link::PairingGuest::refused);
+    REQUIRE(seventhslide::test::wait_until([&] { return !guest.name().empty(); }));
     guest.begin();
-    REQUIRE(seventhslide::test::wait_until([&] { return !commit.empty(); }, 20000));
-    // One for another commitment is none; the first for this one is taken.
-    nonce(std::string(64, '0'));
-    nonce(commit);
-    REQUIRE(seventhslide::test::wait_until([&] { return revealed == 1; }, 20000));
-    CHECK(guest.showing());
-    CHECK(ended.isEmpty());
-    // A second: no code of it is matched, and no invite is sent.
-    nonce(commit);
-    REQUIRE(seventhslide::test::wait_until([&] { return !ended.isEmpty(); }, 20000));
-    CHECK_FALSE(guest.showing());
-    CHECK_FALSE(ended.front().front().toString().isEmpty());
-    CHECK(revealed == 1);
+    REQUIRE(seventhslide::test::wait_until([&] { return !refused.isEmpty(); }));
+    CHECK_THAT(refused.front().front().toString().toStdString(), ContainsSubstring("8 min"));
+}
+
+TEST_CASE("A computer that has not typed the code gives way to another after a while, however often it asks again, "
+          "and one that typed it does not",
+          "[signage][machine]")
+{
+    using seventhslide::link::PairingGuest;
+    using seventhslide::test::wait_until;
+    seventhslide::test::ensure_qt_application();
+    Computer screen{"screen", "Lobby screen"};
+    screen.link.shared().pairs = [] { return true; };
+    std::vector<std::string> invites;
+    constexpr int k_held_ms = 300;
+    constexpr qint64 k_between_ms = 50;
+    seventhslide::link::PairingHost host(
+        screen.link, [] { return std::string("Lobby screen"); }, [] { return true; },
+        [&](const std::string& invite, const std::function<void(std::string)>& done) {
+            invites.push_back(invite);
+            done({});
+        },
+        {k_held_ms, k_between_ms});
+    RawPairing a("a", "Main PC", screen.link.port());
+    REQUIRE(a.begin().value("type", std::string()) == "pair_shown");
+    CHECK(host.key() == QString::fromStdString(a.key()));
+    // Asking again, now and then shown a new code, it holds the machine no
+    // longer for it.
+    QElapsedTimer since;
+    since.start();
+    while (since.elapsed() < k_held_ms) {
+        const auto type = a.begin().value("type", std::string());
+        REQUIRE((type == "pair_shown" || type == "pair_busy"));
+    }
+
+    Computer hall{"hall", "Hall PC"};
+    PairingGuest b(hall.link, {screen.me.key.public_key().fingerprint(), QHostAddress::LocalHost, screen.link.port()});
+    REQUIRE(wait_until([&] { return !b.name().empty(); }));
+    b.begin();
+    REQUIRE(wait_until([&] { return b.showing(); }));
+    CHECK(host.key()
+          == QString::fromStdString(seventhslide::crypto::short_fingerprint(hall.me.key.public_key().fingerprint())));
+    REQUIRE(wait_until([&] { return a.heard("pair_cancel"); }));
+    // A code from another computer, even the one shown, is not taken, and
+    // ends nothing.
+    const auto stray = a.ask({{"type", "pair_code"}, {"code", host.code().toStdString()}});
+    CHECK(stray.value("type", std::string()) == "pair_done");
+    CHECK_FALSE(stray.value("ok", true));
+    CHECK_FALSE(host.code().isEmpty());
+    CHECK(b.showing());
+
+    // Typed: no other takes the machine from it, and it joins by its invite.
+    REQUIRE(b.prove(host.code().toStdString()));
+    REQUIRE(wait_until([&] { return b.proven(); }));
+    CHECK(host.with() == QStringLiteral("Hall PC"));
+    CHECK(a.begin().value("type", std::string()) == "pair_busy");
+    QSignalSpy ended(&b, &PairingGuest::ended);
+    b.send_invite("an invite");
+    REQUIRE(wait_until([&] { return !ended.isEmpty(); }));
+    CHECK(ended.front().front().toString().isEmpty());
+    CHECK(invites == std::vector<std::string>{"an invite"});
+    CHECK(host.code().isEmpty());
 }
 
 TEST_CASE("A machine shows a computer a new code only so often", "[signage][machine]")
@@ -653,6 +893,49 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     CHECK(shown.warnings.isEmpty());
 }
 
+TEST_CASE("A signage machine joins no computer that has not typed its code, and its screen names one by its key "
+          "until it has",
+          "[signage][machine][ui]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir dir;
+    const auto hardware = screens(1);
+    auto options = options_in(dir.path / "machine", &hardware);
+    options.discovery = false;
+    options.pairing.between_ms = 0;
+    Machine machine(std::move(options));
+    MachineController controller(machine);
+    MachineWindow shown(controller);
+    RawPairing raw("raw", "Main PC", machine.port());
+
+    // Its code shown: the screen names the computer by its key, not by the
+    // name it gives.
+    REQUIRE(raw.begin().value("type", std::string()) == "pair_shown");
+    CHECK(controller.pairingKey() == QString::fromStdString(raw.key()));
+    CHECK(controller.pairingWith().isEmpty());
+    CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring(raw.key()));
+    CHECK_THAT(shown.text("headline").toStdString(), !ContainsSubstring("Main PC"));
+    CHECK(shown.item("pairingCode")->isVisible());
+
+    // An invite, no code typed: refused, and the code is shown no more.
+    const auto no_code = raw.ask({{"type", "pair_invite"}, {"invite", "an invite"}});
+    CHECK(no_code.value("type", std::string()) == "pair_done");
+    CHECK_FALSE(no_code.value("ok", true));
+    CHECK(machine.pairing().code().isEmpty());
+
+    // A wrong code: likewise.
+    REQUIRE(raw.begin().value("type", std::string()) == "pair_shown");
+    const auto wrong = raw.ask({{"type", "pair_code"}, {"code", other_than(machine.pairing().code().toStdString())}});
+    CHECK(wrong.value("type", std::string()) == "pair_done");
+    CHECK_FALSE(wrong.value("ok", true));
+    CHECK(machine.pairing().code().isEmpty());
+    CHECK_FALSE(machine.library().has_value());
+    CHECK_FALSE(shown.item("pairingCode")->isVisible());
+    CHECK_THAT(shown.text("headline").toStdString(), ContainsSubstring("Sync settings"));
+    INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
+    CHECK(shown.warnings.isEmpty());
+}
+
 TEST_CASE("A signage machine in a library that plays nothing says so on its screen, and shows nothing of its own "
           "while it plays",
           "[signage][machine][ui]")
@@ -740,6 +1023,8 @@ TEST_CASE("Signage machine shots", "[.signageshots]")
     REQUIRE(seventhslide::test::wait_until([&] { return !controller.pairingCode().isEmpty(); }, 20000));
     shoot(shown.window, "signage_machine_pairing");
 
+    REQUIRE(guest.prove(controller.pairingCode().toStdString()));
+    REQUIRE(seventhslide::test::wait_until([&] { return guest.proven(); }, 20000));
     QSignalSpy ended(&guest, &seventhslide::link::PairingGuest::ended);
     guest.send_invite(church.members().invite(Role::Signage, k_expires, founded.admin));
     REQUIRE(seventhslide::test::wait_until([&] { return !ended.isEmpty(); }, 30000));

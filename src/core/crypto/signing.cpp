@@ -77,6 +77,19 @@ std::string PublicKey::fingerprint() const
     return sha256_hex(bytes_);
 }
 
+std::string short_fingerprint(std::string_view fingerprint)
+{
+    constexpr std::size_t k_digits = 16;
+    std::string out;
+    for (std::size_t i = 0; i < k_digits && i < fingerprint.size(); i += 4) {
+        if (!out.empty()) {
+            out += ' ';
+        }
+        out += fingerprint.substr(i, 4);
+    }
+    return out;
+}
+
 bool PublicKey::verify(std::string_view message, std::string_view signature) const
 {
     if (signature.size() != k_signature_size) {

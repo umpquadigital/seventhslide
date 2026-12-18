@@ -2,6 +2,7 @@
 
 #include "seventhslide/link/pairing.hpp"
 
+#include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/link/peer.hpp"
 #include "seventhslide/signage/pairing.hpp"
@@ -10,6 +11,7 @@
 
 #include <QLoggingCategory>
 
+#include <algorithm>
 #include <utility>
 
 namespace seventhslide::link {
@@ -26,12 +28,19 @@ using nlohmann::json;
     return util::printable(seventhslide::json::str_or(m, key), k_longest);
 }
 
+[[nodiscard]] json not_done(const char* why)
+{
+    return {{"type", "pair_done"}, {"ok", false}, {"error", why}};
+}
+
 }  // namespace
 
 // --- the machine's side ----------------------------------------------------------------
 
-PairingHost::PairingHost(Link& link, std::function<std::string()> name, Waits waits, Join join, QObject* parent)
-    : QObject(parent), link_(link), name_(std::move(name)), waits_(std::move(waits)), join_(std::move(join))
+PairingHost::PairingHost(Link& link, std::function<std::string()> name, Waits waits, Join join, PairingTimes times,
+                         QObject* parent)
+    : QObject(parent), link_(link), name_(std::move(name)), waits_(std::move(waits)), join_(std::move(join)),
+      times_(times)
 {
     shown_.setSingleShot(true);
     shown_.setInterval(k_shown_ms);
@@ -52,10 +61,11 @@ void PairingHost::end()
 {
     const bool shown = !code_.isEmpty();
     peer_.clear();
-    commit_.clear();
     nonce_.clear();
     code_.clear();
+    key_.clear();
     with_name_.clear();
+    proven_ = false;
     shown_.stop();
     if (shown) {
         emit changed();
@@ -85,63 +95,100 @@ void PairingHost::message(Peer* peer, const json& m)
     }
     const bool this_one = peer == peer_.data();
     if (type == "pair_begin") {
-        begin(*peer, seventhslide::json::str_or(m, "commit"));
+        begin(*peer, seventhslide::json::str_or(m, "nonce"));
+        return;
+    }
+    if (type == "pair_code") {
+        // Only from the computer whose code is shown, and once.
+        if (!this_one || joining_) {
+            peer->send_pairing(not_done("The signage machine no longer shows that code. Add it again."));
+        } else if (!proven_) {
+            prove(seventhslide::json::str_or(m, "code"));
+        }
         return;
     }
     if (type == "pair_invite") {
-        // Only from the computer whose code is shown, and once.
-        if (!this_one || code_.isEmpty() || joining_) {
-            peer->send_pairing({{"type", "pair_done"},
-                                {"ok", false},
-                                {"error", "The signage machine no longer shows that code. Add it again."}});
+        // Only from the computer that typed the code shown, and once.
+        if (!this_one || !proven_ || joining_) {
+            peer->send_pairing(not_done("The signage machine was not given the code it shows. Add it again."));
+            if (this_one && !joining_) {
+                end();
+            }
             return;
         }
         join_by(seventhslide::json::str_or(m, "invite"));
         return;
     }
-    if (!this_one || joining_) {
-        return;
-    }
-    if (type == "pair_reveal") {
-        reveal(seventhslide::json::str_or(m, "nonce"));
-    } else if (type == "pair_cancel") {
+    if (this_one && !joining_ && type == "pair_cancel") {
         end();
     }
 }
 
-void PairingHost::begin(Peer& peer, const std::string& commit)
+void PairingHost::begin(Peer& peer, const std::string& nonce)
 {
-    if (commit.size() != k_commitment_size) {
+    if (!signage::is_pairing_nonce(nonce) || !peer.key()) {
         return;
     }
-    // One pairing at a time: another computer's waits. And a new code only so
-    // often, so none is drawn over and over until it is the one wanted.
+    // One pairing at a time: another computer's waits, until the one under
+    // way has had its time to type the code. And a computer takes it only so
+    // often, the longer after wrong codes, so none is guessed in many tries.
     const bool another = !peer_.isNull() && peer_.data() != &peer;
-    if (joining_ || another || (begun_.isValid() && !begun_.hasExpired(k_between_ms))) {
-        peer.send_pairing({{"type", "pair_busy"}});
+    const bool held = another && (proven_ || held_.elapsed() < times_.held_ms);
+    const auto wait = wait_after(times_.between_ms, failures_);
+    const bool soon = since_.isValid() && since_.elapsed() < wait;
+    // The computer under way, too, is shown a new code only so often.
+    const bool again = !peer_.isNull() && !another && rolled_.elapsed() < times_.between_ms;
+    if (joining_ || held || soon || again) {
+        qint64 left_ms = 0;
+        if (!joining_ && !held) {
+            left_ms = std::max(soon ? wait - since_.elapsed() : 0, again ? times_.between_ms - rolled_.elapsed() : 0);
+        }
+        peer.send_pairing({{"type", "pair_busy"}, {"wait_s", (left_ms + 999) / 1000}});
         return;
     }
-    end();
-    begun_.start();
+    const bool taken = peer_.isNull() || another;
+    if (another) {
+        cancel();
+    } else {
+        end();
+    }
+    // Its asking again starts neither: it would keep the others waiting.
+    if (taken) {
+        held_.start();
+        since_.start();
+    }
+    rolled_.start();
     peer_ = &peer;
-    commit_ = commit;
     nonce_ = signage::new_pairing_nonce();
+    const auto computer = peer.key()->fingerprint();
+    code_ = QString::fromStdString(
+        signage::pairing_code(computer, link_.identity().key.public_key().fingerprint(), nonce, nonce_));
+    key_ = QString::fromStdString(crypto::short_fingerprint(computer));
     shown_.start();
-    peer.send_pairing({{"type", "pair_nonce"}, {"commit", commit_}, {"nonce", nonce_}});
+    peer.send_pairing({{"type", "pair_shown"}, {"nonce", nonce}, {"commit", signage::pairing_commitment(nonce_)}});
+    if (taken) {
+        qCInfo(lc_pairing).noquote() << "Pairing with the computer with key" << key_ << ": its code is shown";
+    }
+    emit changed();
 }
 
-void PairingHost::reveal(const std::string& nonce)
+void PairingHost::prove(const std::string& code)
 {
-    const auto& key = peer_->key();
-    if (!code_.isEmpty() || !signage::is_pairing_nonce(nonce) || signage::pairing_commitment(nonce) != commit_
-        || !key) {
-        cancel();
+    if (code != code_.toStdString()) {
+        ++failures_;
+        since_.start();
+        qCInfo(lc_pairing).noquote() << "The computer with key" << key_ << "typed a wrong code";
+        peer_->send_pairing(not_done("That is not the code the signage machine showed. Have it show a new one."));
+        end();
         return;
     }
-    code_ = QString::fromStdString(signage::pairing_code(
-        key->fingerprint(), link_.identity().key.public_key().fingerprint(), nonce, nonce_));
+    proven_ = true;
+    failures_ = 0;
     with_name_ = QString::fromStdString(peer_->name());
-    qCInfo(lc_pairing).noquote() << "Pairing with" << with_name_ << ": its code is shown";
+    // The time to send the invite.
+    shown_.start();
+    peer_->send_pairing({{"type", "pair_proven"}, {"nonce", nonce_}});
+    qCInfo(lc_pairing).noquote() << "The computer with key" << key_ << "typed the code:" << with_name_;
     emit changed();
 }
 
@@ -205,23 +252,24 @@ void PairingGuest::begin()
     }
     stage_ = Stage::Begun;
     nonce_ = signage::new_pairing_nonce();
-    peer_->send_pairing({{"type", "pair_begin"}, {"commit", signage::pairing_commitment(nonce_)}});
+    peer_->send_pairing({{"type", "pair_begin"}, {"nonce", nonce_}});
 }
 
-bool PairingGuest::code_is(const std::string& typed) const
+bool PairingGuest::prove(const std::string& typed)
 {
-    std::string digits;
-    for (const char c : typed) {
-        if (c >= '0' && c <= '9') {
-            digits += c;
-        }
+    auto digits = signage::pairing_digits(typed);
+    if (!peer_ || stage_ != Stage::Shown || digits.empty()) {
+        return false;
     }
-    return showing() && digits == code_;
+    typed_ = std::move(digits);
+    stage_ = Stage::Proving;
+    peer_->send_pairing({{"type", "pair_code"}, {"code", typed_}});
+    return true;
 }
 
 void PairingGuest::send_invite(const std::string& invite)
 {
-    if (peer_ && showing()) {
+    if (peer_ && proven()) {
         peer_->send_pairing({{"type", "pair_invite"}, {"invite", invite}});
     }
 }
@@ -231,9 +279,15 @@ void PairingGuest::cancel()
     if (peer_ && stage_ != Stage::Idle) {
         peer_->send_pairing({{"type", "pair_cancel"}});
     }
+    forget();
+}
+
+void PairingGuest::forget()
+{
     stage_ = Stage::Idle;
     nonce_.clear();
-    code_.clear();
+    commit_.clear();
+    typed_.clear();
 }
 
 void PairingGuest::message(Peer* peer, const json& m)
@@ -246,13 +300,23 @@ void PairingGuest::message(Peer* peer, const json& m)
         name_ = shown_text(m, "name");
         app_ = util::printable(seventhslide::json::str_or(m, "app"), k_longest_version);
         emit named();
-    } else if (type == "pair_nonce") {
-        take_nonce(*peer, m);
+    } else if (type == "pair_shown") {
+        take_shown(m);
+    } else if (type == "pair_proven") {
+        take_proven(*peer, m);
     } else if (type == "pair_busy") {
-        refuse(QStringLiteral("The signage machine showed another code just now. Try again in a moment."));
+        constexpr int k_minute_s = 60;
+        const int wait_s = std::clamp(seventhslide::json::int_or(m, "wait_s", 0), 0,
+                                      static_cast<int>(PairingHost::k_most_between_ms / 1000));
+        refuse(wait_s >= k_minute_s
+                   ? QStringLiteral("The signage machine was given a wrong code, so it shows a new one only in "
+                                    "about %1 min. Try again then.")
+                         .arg((wait_s + k_minute_s - 1) / k_minute_s)
+                   : QStringLiteral("The signage machine showed another code just now. Try again in a moment."));
     } else if (type == "pair_done") {
         const auto ok = m.find("ok");
-        if (ok != m.end() && ok->is_boolean() && ok->get<bool>()) {
+        // Joined, only by the invite sent it.
+        if (ok != m.end() && ok->is_boolean() && ok->get<bool>() && proven()) {
             finish({});
             return;
         }
@@ -263,32 +327,47 @@ void PairingGuest::message(Peer* peer, const json& m)
     }
 }
 
-void PairingGuest::take_nonce(Peer& peer, const json& m)
+void PairingGuest::take_shown(const json& m)
 {
     // One asked for before this, and cancelled since.
-    if (stage_ == Stage::Idle || seventhslide::json::str_or(m, "commit") != signage::pairing_commitment(nonce_)) {
+    if (stage_ == Stage::Idle || seventhslide::json::str_or(m, "nonce") != nonce_) {
         return;
     }
-    const auto theirs = seventhslide::json::str_or(m, "nonce");
-    // One nonce, before this one's is revealed: another after it could be
-    // picked for the code it makes.
-    if (stage_ != Stage::Begun || !signage::is_pairing_nonce(theirs)) {
+    // One commitment, before the code is typed: another after it could be
+    // picked for the code typed.
+    if (stage_ != Stage::Begun) {
         cancel();
         finish(QStringLiteral("The signage machine did not pair as one does. Add it again."));
         return;
     }
-    code_ = signage::pairing_code(link_.identity().key.public_key().fingerprint(), peer.key()->fingerprint(), nonce_,
-                                  theirs);
+    commit_ = seventhslide::json::str_or(m, "commit");
     stage_ = Stage::Shown;
-    peer.send_pairing({{"type", "pair_reveal"}, {"nonce", nonce_}});
     emit shown();
+}
+
+void PairingGuest::take_proven(Peer& peer, const json& m)
+{
+    const auto& key = peer.key();
+    if (stage_ != Stage::Proving || !key) {
+        return;
+    }
+    // The nonce committed to before the code was typed, making that code:
+    // else another machine passed on the code typed for its own.
+    const auto theirs = seventhslide::json::str_or(m, "nonce");
+    if (!signage::is_pairing_nonce(theirs) || signage::pairing_commitment(theirs) != commit_
+        || signage::pairing_code(link_.identity().key.public_key().fingerprint(), key->fingerprint(), nonce_, theirs)
+               != typed_) {
+        cancel();
+        finish(QStringLiteral("It is not that signage machine whose code was typed. Add it again."));
+        return;
+    }
+    stage_ = Stage::Proven;
+    emit proved();
 }
 
 void PairingGuest::refuse(const QString& why)
 {
-    stage_ = Stage::Idle;
-    nonce_.clear();
-    code_.clear();
+    forget();
     emit refused(why);
 }
 
@@ -298,8 +377,7 @@ void PairingGuest::finish(const QString& error)
         return;
     }
     finished_ = true;
-    stage_ = Stage::Idle;
-    code_.clear();
+    forget();
     emit ended(error);
 }
 
