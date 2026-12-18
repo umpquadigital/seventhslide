@@ -72,7 +72,7 @@ void OffscreenSink::set_presenter(ScenePresenter* presenter)
     presenter_ = presenter;
     // Seated at the presenter it draws from now, and at no other.
     if (seat_) {
-        seat_ = presenter_->seat(tick_interval_ms());
+        seat_ = presenter_->seat();
     }
     own_presenter_.reset();
     seen_revision_ = 0;
@@ -163,12 +163,12 @@ void OffscreenSink::set_video_enabled(bool on)
     video_ = on;
     sync_timer();
     if (!on) {
-        // Sound alone paints nothing: its cadence and size no longer count,
-        // and there is no picture to key.
+        // Sound alone paints nothing: its size no longer counts, and there
+        // is no picture to key.
         seat_.reset();
         set_solid_key(false);
     } else if (live_) {
-        seat_ = presenter_->seat(tick_interval_ms());
+        seat_ = presenter_->seat();
     }
     if (on) {
         // Back to the current picture, at the size it has now.
@@ -196,11 +196,8 @@ bool OffscreenSink::start(const QString& target, QSize size)
     in_flight_ = false;
     again_ = false;
     timer_->setInterval(tick_interval_ms());
-    // This sink's cadence may be tighter than the shared default (a DeckLink
-    // output is locked to its mode rate), and the tightest one on an output
-    // decides whether a transition can be painted there at all.
     if (video_) {
-        seat_ = presenter_->seat(tick_interval_ms());
+        seat_ = presenter_->seat();
     }
     tick();
     sync_timer();

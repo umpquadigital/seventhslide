@@ -853,8 +853,8 @@ TEST_CASE("bench: video playback frame", "[.bench]")
     // A window and a card on each output.
     std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
     for (auto& presenter : outputs) {
-        seats.push_back(presenter->seat(0));
-        seats.push_back(presenter->seat(0));
+        seats.push_back(presenter->seat());
+        seats.push_back(presenter->seat());
     }
     double asking = 0.0;
     double arriving = 0.0;
@@ -1869,7 +1869,7 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
     std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
     for (auto& presenter : outputs) {
         for (std::size_t n = 0; n < sizes.size(); ++n) {
-            seats.push_back(presenter->seat(0));
+            seats.push_back(presenter->seat());
         }
     }
     double asking = 0.0;
@@ -2391,7 +2391,7 @@ QSize composite_size(QSize canvas, const RegionDestination& destination)
 }
 
 /// What a frame of a transition costs a set of destinations on one output,
-/// in ms, and whether the change after it fades.
+/// in ms.
 struct RegionFrameCost {
     /// The output's composite, painted once.
     double composite_ms = 0.0;
@@ -2399,13 +2399,11 @@ struct RegionFrameCost {
     double cuts_ms = 0.0;
     /// Until every seated destination has its picture.
     double asked_ms = 0.0;
-    bool next_fades = false;
 };
 
 /// ``destinations`` on a ``canvas`` output through a Push, ``frames`` frames
 /// of it timed after two to warm the scratch: the composite and the cuts
-/// apart, through ``surface``; then as destinations seated every
-/// ``k_fade_step_ms`` ask for them, after which the next change is presented.
+/// apart, through ``surface``; then as seated destinations ask for them.
 RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestination>& destinations,
                                   int frames)
 {
@@ -2453,7 +2451,7 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
     presenter.present(pushed_frame(canvas, "a", "#203040"));
     std::vector<std::shared_ptr<seventhslide::render::PresenterSeat>> seats;
     for (std::size_t i = 0; i < destinations.size(); ++i) {
-        seats.push_back(presenter.seat(seventhslide::render::k_fade_step_ms));
+        seats.push_back(presenter.seat());
     }
     QObject receiver;
     const auto ask_all = [&] {
@@ -2469,7 +2467,7 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
     };
     ask_all();  // each seated at the shape it asks for
     presenter.present(pushed_frame(canvas, "b", "#a04010"));
-    REQUIRE(presenter.is_fading());  // nothing measured yet: it tries
+    REQUIRE(presenter.is_fading());
     for (int n = 0; n < k_warm + frames; ++n) {
         presenter.set_fade_progress_for_test(progress(n));
         const auto start = std::chrono::steady_clock::now();
@@ -2481,9 +2479,6 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
                             / frames;
         }
     }
-    presenter.settle();
-    presenter.present(pushed_frame(canvas, "c", "#40a010"));
-    out.next_fades = presenter.is_fading();
     return out;
 }
 
@@ -2497,8 +2492,7 @@ TEST_CASE("bench: destination regions", "[.bench]")
     // scaled up past the composite's size cap, then given its soft edges.
     // A Push of a big word, the composite and the cuts timed apart; "asked"
     // is the same through seated destinations' requests, until every picture
-    // is in. "next change" is whether, measured this way, the next Push
-    // fades or is cut, with the 33 ms tick a destination asks on.
+    // is in.
     using seventhslide::render::EdgeBlend;
     using seventhslide::render::OutputView;
     seventhslide::test::ensure_qt_application();
@@ -2555,15 +2549,15 @@ TEST_CASE("bench: destination regions", "[.bench]")
 
     std::printf("\ndestination regions (a Push, %d frames; ms per frame, composited at \"at\")\n",
                 k_frames);
-    std::printf("  %-41s %9s %9s %9s %9s %9s  %s\n", "", "at", "composite", "cuts", "total",
-                "asked", "next change");
+    std::printf("  %-41s %9s %9s %9s %9s %9s\n", "", "at", "composite", "cuts", "total",
+                "asked");
     for (const Case& c : cases) {
         const QSize at = composite_size(c.canvas, c.destinations.front());
         const RegionFrameCost cost = region_frame_cost(c.canvas, c.destinations, k_frames);
         char size[24];
         std::snprintf(size, sizeof size, "%dx%d", at.width(), at.height());
-        std::printf("  %-41s %9s %9.3f %9.3f %9.3f %9.3f  %s\n", c.name, size,
+        std::printf("  %-41s %9s %9.3f %9.3f %9.3f %9.3f\n", c.name, size,
                     cost.composite_ms, cost.cuts_ms, cost.composite_ms + cost.cuts_ms,
-                    cost.asked_ms, cost.next_fades ? "fades" : "cuts");
+                    cost.asked_ms);
     }
 }

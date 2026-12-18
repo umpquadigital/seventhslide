@@ -4,7 +4,6 @@
 #include <seventhslide/render/live_painter.hpp>
 #include <seventhslide/render/text_painter.hpp>
 
-#include <QElapsedTimer>
 #include <QThread>
 #include <QPointer>
 #include <QCoreApplication>
@@ -18,7 +17,6 @@
 #include <memory>
 #include <map>
 #include <functional>
-#include <mutex>
 #include <utility>
 
 namespace seventhslide::render {
@@ -68,7 +66,6 @@ struct ScenePresenter::LayerSnap {
 
 struct ScenePresenter::Snapshot {
     std::uint64_t revision = 0;
-    bool fading = false;
     /// Back to front; the last is the top stack.
     std::vector<LayerSnap> layers;
     QImage background_video_frame;
@@ -85,25 +82,6 @@ struct ScenePresenter::Snapshot {
 
 namespace {
 
-/// What one frame of a transition costs at one destination size.
-///
-/// Tracked per size because destinations on one output need not be the same
-/// size, and the transition decision answers for the dearest of them; the
-/// letterbox makes no difference worth telling apart. Kept apart from the
-/// shapes' buffers, which go when no destination asks for them: a
-/// destination whose letterbox changes (NDI's alpha switched) keeps what its
-/// size was learned to cost.
-///
-/// ``fade_ms`` is the cheapest *transition* frame seen at this size. A fade
-/// frame reuses the cached runs of each side's content (SceneFadeLayers), so
-/// it costs far less than a settled one. The first frame of each transition
-/// builds those caches and is discarded. Cheapest rather than latest, so a
-/// passing load spike cannot turn transitions off.
-struct FadeCost {
-    QSize size;
-    double fade_ms = 0.0;
-};
-
 /// One destination shape's composited pixels.
 struct Surface {
     QSize size;
@@ -117,14 +95,6 @@ struct Surface {
     /// over it; with it, the two alternate (``free_to_paint``). Allocated only
     /// once a destination actually holds on.
     QImage spare;
-    /// Transition frames painted here since the scratch was last rebuilt.
-    int fade_samples = 0;
-    /// Cutting the parts destinations show from this composite: what it has
-    /// cost so far this frame, and over the last. A frame of a transition
-    /// costs the composite and its cuts (``note_fade_render``), and the cuts
-    /// come after the composite, so it is noted with the last frame's.
-    double cuts_ms = 0.0;
-    double last_cuts_ms = 0.0;
     /// Cross-fade scratch, one per stack mid-transition, by the stack's key,
     /// with the change it was made for. Held only while a transition runs: at
     /// most ``k_fade_run_pictures`` pictures each, around 33 MB apiece at 4K.
@@ -296,12 +266,6 @@ void apply_blend(QImage& into, const BlendWeights& blend, const PixelRect& targe
     }
 }
 
-[[nodiscard]] bool size_in(const std::vector<std::pair<QSize, QRgb>>& shapes, QSize size)
-{
-    return std::any_of(shapes.begin(), shapes.end(),
-                       [size](const auto& shape) { return shape.first == size; });
-}
-
 }  // namespace
 
 /// The worker: a thread of its own, the destination shapes' buffers, their
@@ -333,28 +297,6 @@ public:
 
     Compositor(const Compositor&) = delete;
     Compositor& operator=(const Compositor&) = delete;
-
-    /// The dearest transition frame seen at any of the sizes ``in_use``
-    /// (any size at all, with none given), in ms; 0 for none yet. Any thread.
-    [[nodiscard]] double worst_fade_ms(
-        const std::optional<std::vector<std::pair<QSize, QRgb>>>& in_use) const
-    {
-        const std::lock_guard lock(costs_mutex_);
-        double worst = 0.0;
-        for (const FadeCost& cost : costs_) {
-            if (!in_use || size_in(*in_use, cost.size)) {
-                worst = std::max(worst, cost.fade_ms);
-            }
-        }
-        return worst;
-    }
-
-    /// Any thread.
-    void set_fade_cost(QSize size, double ms)
-    {
-        const std::lock_guard lock(costs_mutex_);
-        cost_at(size).fade_ms = ms;
-    }
 
     /// ``job`` on the worker, in order with every other.
     void post(std::function<void()> job)
@@ -420,8 +362,6 @@ public:
         }
         Surface& composite = paint(
             snap, QSize(part.fit.composite_width, part.fit.composite_height), part.letterbox);
-        QElapsedTimer timer;
-        timer.start();
         free_to_paint(it->image, it->spare);
         const QSize size(part.fit.dest_width, part.fit.dest_height);
         if (it->image.size() != size) {
@@ -431,7 +371,6 @@ public:
         // make its next paint use the spare.
         draw_cut(it->image, composite.image, part.fit, part.letterbox);
         apply_blend(it->image, it->blend, part.fit.target);
-        composite.cuts_ms += static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0;
         it->revision = snap.revision;
         it->valid = true;
         return it->image;
@@ -467,14 +406,13 @@ public:
                                 top);
             painter.end();
             surface.carried[was.key] = {generation, std::move(picture)};
-            surface.fade_samples = 0;  // the next transition's first frame rebuilds the scratch
         }
     }
 
 private:
     /// The shape's composite of ``snap``, painted unless it already is, with
-    /// the shapes no seated destination asks for given back, and what a frame
-    /// of a transition cost noted. The reference lasts until the next paint.
+    /// the shapes no seated destination asks for given back. The reference
+    /// lasts until the next paint.
     Surface& paint(const Snapshot& snap, QSize size, QRgb letterbox)
     {
         if (snap.in_use) {
@@ -492,15 +430,7 @@ private:
                 const auto oldest = std::min_element(
                     surfaces_.begin(), surfaces_.end(),
                     [](const Surface& a, const Surface& b) { return a.revision < b.revision; });
-                const QSize gone = oldest->size;
                 surfaces_.erase(oldest);
-                if (gone != size
-                    && std::none_of(surfaces_.begin(), surfaces_.end(),
-                                    [gone](const Surface& s) { return s.size == gone; })) {
-                    // Nothing seated: what a size costs goes with its last shape.
-                    const std::lock_guard lock(costs_mutex_);
-                    std::erase_if(costs_, [gone](const FadeCost& c) { return c.size == gone; });
-                }
             }
             surfaces_.push_back(Surface{});
             it = std::prev(surfaces_.end());
@@ -523,16 +453,9 @@ private:
                 pres.below.push_back(one);
             }
         }
-        QElapsedTimer timer;
-        timer.start();
         render_scene_presentation_into(it->image, pres, size.width(), size.height(),
                                        QColor::fromRgba(letterbox), res);
-        const double ms = static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0;
         composites_painted_.fetch_add(1, std::memory_order_relaxed);
-        it->last_cuts_ms = std::exchange(it->cuts_ms, 0.0);
-        if (snap.fading) {
-            note_fade_render(*it, ms + it->last_cuts_ms);
-        }
         it->revision = snap.revision;
         it->valid = true;
         return *it;
@@ -593,32 +516,6 @@ private:
                       [&](const auto& entry) { return !live(entry.first, entry.second.first); });
     }
 
-    void note_fade_render(Surface& surface, double ms)
-    {
-        ++surface.fade_samples;
-        if (surface.fade_samples <= 1) {
-            return;  // builds the cached layers: a one-off, not the cadence
-        }
-        const std::lock_guard lock(costs_mutex_);
-        FadeCost& cost = cost_at(surface.size);
-        if (cost.fade_ms <= 0.0 || ms < cost.fade_ms) {
-            cost.fade_ms = ms;
-        }
-    }
-
-    /// The entry for one size, made when there is none. Under
-    /// ``costs_mutex_``.
-    FadeCost& cost_at(QSize size)
-    {
-        const auto it = std::find_if(costs_.begin(), costs_.end(),
-                                     [size](const FadeCost& c) { return c.size == size; });
-        if (it != costs_.end()) {
-            return *it;
-        }
-        costs_.push_back(FadeCost{size, 0.0});
-        return costs_.back();
-    }
-
     /// Give back the parts no seated destination asks for (but ``keep``),
     /// whether or not a part is being cut now: a destination that goes back
     /// to the whole output leaves its part behind otherwise.
@@ -635,7 +532,7 @@ private:
     }
 
     /// Give back the buffers of the shapes no seated destination asks for
-    /// (but the one being composited), and what the sizes none asks for cost.
+    /// (but the one being composited).
     void forget_unused(const std::vector<std::pair<QSize, QRgb>>& in_use, QSize size,
                        QRgb letterbox)
     {
@@ -643,10 +540,6 @@ private:
             return !(s.size == size && s.letterbox == letterbox)
                    && std::find(in_use.begin(), in_use.end(), std::pair{s.size, s.letterbox})
                           == in_use.end();
-        });
-        const std::lock_guard lock(costs_mutex_);
-        std::erase_if(costs_, [&](const FadeCost& c) {
-            return c.size != size && !size_in(in_use, c.size);
         });
     }
 
@@ -658,10 +551,6 @@ private:
     /// Shared by every destination of this output: a window and a sink of the
     /// same size reuse each other's rasters.
     ElementRasterCache rasters_;
-    /// Written on the worker, read on the window's thread when it decides
-    /// whether to start a transition.
-    mutable std::mutex costs_mutex_;
-    std::vector<FadeCost> costs_;
 };
 
 ScenePresenter::ScenePresenter()
@@ -698,7 +587,6 @@ std::shared_ptr<const ScenePresenter::Snapshot> ScenePresenter::snapshot() const
 {
     auto snap = std::make_shared<Snapshot>();
     snap->revision = revision_;
-    snap->fading = is_fading();
     snap->layers.reserve(layers_.size());
     for (const Layer& layer : layers_) {
         snap->layers.push_back(snap_layer(layer));
@@ -745,10 +633,10 @@ std::vector<std::pair<std::string, scene::SharedSceneFrame>> ScenePresenter::spl
     return out;
 }
 
-std::shared_ptr<PresenterSeat> ScenePresenter::seat(int tick_ms)
+std::shared_ptr<PresenterSeat> ScenePresenter::seat()
 {
     std::erase_if(seats_, [](const auto& seat) { return seat.expired(); });
-    auto handle = std::make_shared<PresenterSeat>(this, tick_ms);
+    auto handle = std::make_shared<PresenterSeat>(this);
     seats_.push_back(handle);
     return handle;
 }
@@ -767,28 +655,6 @@ std::optional<std::vector<std::pair<QSize, QRgb>>> ScenePresenter::shapes_in_use
         }
     }
     return shapes;
-}
-
-bool ScenePresenter::can_afford_fade() const
-{
-    // The dearest destination shape governs: a transition this output cannot
-    // paint everywhere is one it should not start anywhere, or its destinations
-    // would disagree about what the same output is doing. Only the
-    // destinations here now count, each at the size it asks for now.
-    const double worst = compositor_->worst_fade_ms(shapes_in_use());
-    if (worst <= 0.0) {
-        return true;  // no transition measured here yet - let it try
-    }
-    // One transition frame has to fit in one tick of the tightest cadence
-    // seated, or the fade cannot keep cadence and a clean cut is the better
-    // picture.
-    int budget_ms = k_fade_step_ms;
-    for (const auto& weak : seats_) {
-        if (const auto seat = weak.lock(); seat && seat->tick_ms_ > 0) {
-            budget_ms = std::min(budget_ms, seat->tick_ms_);
-        }
-    }
-    return worst <= static_cast<double>(budget_ms);
 }
 
 std::shared_ptr<void> ScenePresenter::watch(std::function<void()> changed)
@@ -819,7 +685,6 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
     std::vector<bool> kept(previous.size(), false);
     layers_.clear();
     bool changed = false;
-    const bool afford = can_afford_fade();
     for (auto& [key, layer_frame] : split_layers(frame)) {
         auto it = std::find_if(previous.begin(), previous.end(),
                                [&key](const Layer& l) { return l.key == key; });
@@ -848,7 +713,7 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
         if (content_action == FadePresentAction::StartFade) {
             layer.generation = next_generation_++;
         }
-        if (content_action == FadePresentAction::StartFade && was_fading && afford) {
+        if (content_action == FadePresentAction::StartFade && was_fading) {
             // Fade from the picture as it stands, rather than jump to the
             // frame that was coming in: the worker paints it, in order, before
             // anything of the new change.
@@ -866,15 +731,13 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
                                  : 0;
             layer.elapsed_ms = 0.0;
         }
-        if (content_action == FadePresentAction::StartFade && afford) {
+        if (content_action == FadePresentAction::StartFade) {
             layer.content_clock.start(layer.content.last_config().duration_ms);
         } else if (content_action != FadePresentAction::Noop) {
             layer.content_clock.stop();
-            // Settling an unaffordable fade turns it into a cut: the
-            // outgoing frame is dropped and the incoming one simply shown.
             layer.content.finish();
         }
-        if (bg_action == FadePresentAction::StartFade && afford) {
+        if (bg_action == FadePresentAction::StartFade) {
             layer.background_clock.start(layer.background.last_duration_ms());
         } else if (bg_action != FadePresentAction::Noop) {
             layer.background_clock.stop();
@@ -967,11 +830,6 @@ void ScenePresenter::settle()
     if (was_fading) {
         bump();  // once settled, so a watcher finds it so
     }
-}
-
-void ScenePresenter::set_fade_cost_for_test(QSize size, double ms)
-{
-    compositor_->set_fade_cost(size, ms);
 }
 
 std::uint64_t ScenePresenter::composites_painted_for_test() const noexcept

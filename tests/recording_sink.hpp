@@ -33,7 +33,6 @@ public:
     [[nodiscard]] const uchar* last_bits() const { return settled().last_bits_; }
 
     bool keyed = false;  // transparent letterbox, as NDI/Blackmagic alpha does
-    int tick_budget_ms = 33;  // the cadence a transition has to fit inside
 
 protected:
     bool on_start(QSize /*size*/) override { return true; }
@@ -54,7 +53,6 @@ protected:
     {
         return keyed ? QColor(Qt::transparent) : QColor(Qt::black);
     }
-    [[nodiscard]] int tick_interval_ms() const override { return tick_budget_ms; }
 
 private:
     /// This sink, once the picture in flight has been delivered.
