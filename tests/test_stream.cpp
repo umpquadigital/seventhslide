@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cmath>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <numbers>
 #include <optional>
@@ -321,6 +322,59 @@ TEST_CASE("An encrypted stream reaches only a receiver with its passphrase",
     SrtTestReceiver right;
     REQUIRE(right.open(url, {{"mode", "caller"}, {"passphrase", settings->passphrase}}, 15s));
     CHECK(right.read_until(11, 0, long_enough()).video > 10);
+}
+
+TEST_CASE("A receiver that connects again gets the picture being sent at once", "[stream][live]")
+{
+    const auto settings = streamable(SrtMode::Listener);
+    if (!settings) {
+        SKIP("this FFmpeg cannot send SRT, or no H.264/H.265 encoder opens here");
+    }
+    // Waiting again soon after the first receiver goes.
+    SrtStreamer::Options quick;
+    quick.retry_after_ms = 200;
+    SrtStreamer streamer(quick);
+    std::string error;
+    REQUIRE(streamer.start(*settings, 320, 180, error));
+    const std::string url = "srt://127.0.0.1:" + std::to_string(settings->port);
+    // Grey pictures, each handed in once as a still slide is: their luma
+    // (BT.709, 16 to 235) tells them from each other and from black (16).
+    const auto grey = [&](std::uint8_t level) {
+        const std::vector<std::uint8_t> picture(320 * 180 * 4, level);
+        streamer.submit_picture(picture.data(), 320, 180, 320 * 4);
+    };
+    grey(0xE0);  // luma 208
+    {
+        SrtTestReceiver first;
+        REQUIRE(first.open(url, {{"mode", "caller"}}, 15s));
+        const auto luma = first.first_picture_luma(long_enough());
+        REQUIRE(luma.has_value());
+        CHECK(*luma > 190);
+        // The slide changes while it watches, and is then still. Two
+        // pictures sent after it is handed in: the second at least is it.
+        grey(0x80);  // luma 126
+        const auto sent = streamer.pictures_sent();
+        REQUIRE(wait_until([&] { return streamer.pictures_sent() >= sent + 2; }, long_enough()));
+    }
+    // It goes; the stream waits for the next.
+    REQUIRE(wait_until([&] { return streamer.status().state != StreamState::Sending; },
+                       long_enough()));
+    REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Waiting; },
+                       long_enough()));
+    // It listens a moment after saying so: tried until it answers.
+    std::unique_ptr<SrtTestReceiver> second;
+    const auto until = std::chrono::steady_clock::now() + long_enough();
+    while (!second && std::chrono::steady_clock::now() < until) {
+        second = std::make_unique<SrtTestReceiver>();
+        if (!second->open(url, {{"mode", "caller"}}, 5s)) {
+            second.reset();
+        }
+    }
+    REQUIRE(second);
+    const auto luma = second->first_picture_luma(long_enough());
+    REQUIRE(luma.has_value());
+    CHECK(*luma > 101);
+    CHECK(*luma < 151);
 }
 
 TEST_CASE("A stream waiting for a receiver stops at once", "[stream][live]")

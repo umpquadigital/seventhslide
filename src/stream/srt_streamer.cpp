@@ -106,13 +106,26 @@ struct SrtStreamer::Impl {
     std::condition_variable wake;
 
     /// The newest picture from the GUI thread, swapped out by the streaming
-    /// thread when ``serial`` moves on.
+    /// thread when ``picture_serial`` moves on. Once taken, ``picture``
+    /// holds the buffer the streaming thread gave back: room for the next
+    /// picture, never a picture to send (the sizes describe the one taken).
     std::mutex picture_mu;
     std::vector<std::uint8_t> picture;
     int picture_width = 0;
     int picture_height = 0;
     int picture_stride = 0;
     std::uint64_t picture_serial = 0;
+
+    /// The picture being sent, the streaming thread's own: kept from one
+    /// connection to the next, and across a stop and start, so a receiver
+    /// that connects again gets it at once. Black until the first picture is
+    /// taken.
+    std::vector<std::uint8_t> picture_now;
+    int now_width = 0;
+    int now_height = 0;
+    int now_stride = 0;
+    /// ``picture_serial`` when ``picture_now`` was taken.
+    std::uint64_t seen = 0;
 
     audio::DriftBuffer sound;
 
@@ -392,12 +405,12 @@ bool SrtStreamer::Impl::send(VideoEncoder& video, AudioEncoder& sound_encoder,
                              const VideoEncoder::PacketSink& video_out,
                              const AudioEncoder::PacketSink& sound_out)
 {
-    // Black until the first picture comes.
-    std::vector<std::uint8_t> picture_now(static_cast<std::size_t>(width) * height * 4, 0);
-    int now_width = width;
-    int now_height = height;
-    int now_stride = width * 4;
-    std::uint64_t seen = 0;
+    if (picture_now.empty()) {
+        picture_now.assign(static_cast<std::size_t>(width) * height * 4, 0);
+        now_width = width;
+        now_height = height;
+        now_stride = width * 4;
+    }
     std::vector<float> sound_now;
 
     const auto period = std::chrono::nanoseconds(1'000'000'000LL / k_frame_rate);
