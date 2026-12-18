@@ -184,6 +184,8 @@ struct MachineOptions {
     MachineUpdater::Options updates;
     /// How often a library that could not be read is tried again.
     int hold_again_ms = 60 * 1000;
+    /// How it spaces its pairings.
+    link::PairingTimes pairing;
 };
 
 /// The library the machine is linked to.

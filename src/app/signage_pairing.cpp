@@ -2,6 +2,7 @@
 
 #include "sync_controller.hpp"
 
+#include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/link/library_sync.hpp>
 #include <seventhslide/link/sync_node.hpp>
@@ -34,6 +35,11 @@ QVariantList SignagePairing::machines() const
                                   {QStringLiteral("showing"), guest->showing()}});
     }
     return out;
+}
+
+QString SignagePairing::key() const
+{
+    return QString::fromStdString(crypto::short_fingerprint(sync_.node().identity().key.public_key().fingerprint()));
 }
 
 void SignagePairing::look()
@@ -73,6 +79,12 @@ void SignagePairing::follow()
         auto guest = std::make_unique<link::PairingGuest>(sync_.node().link(), machine);
         connect(guest.get(), &link::PairingGuest::named, this, &SignagePairing::changed);
         connect(guest.get(), &link::PairingGuest::shown, this, &SignagePairing::changed);
+        connect(guest.get(), &link::PairingGuest::proved, this, [this, fingerprint = machine.fingerprint] {
+            if (adding_ == fingerprint) {
+                invite();
+            }
+            emit changed();
+        });
         connect(guest.get(), &link::PairingGuest::refused, this,
                 [this, fingerprint = machine.fingerprint](const QString& why) {
                     if (adding_ == fingerprint) {
@@ -88,6 +100,8 @@ void SignagePairing::follow()
                     let_go(fingerprint);
                     if (adding_ == fingerprint) {
                         adding_.clear();
+                        password_.clear();
+                        library_.clear();
                         emit ended(name, error);
                     }
                     emit changed();
@@ -117,6 +131,8 @@ void SignagePairing::let_go(const std::string& fingerprint)
 void SignagePairing::failed(const QString& why)
 {
     const auto fingerprint = std::exchange(adding_, {});
+    password_.clear();
+    library_.clear();
     const auto name = name_of(fingerprint);
     // Nobody is there to add it again.
     if (!looking_) {
@@ -153,27 +169,45 @@ QString SignagePairing::add(const QString& machine, const QString& code, const Q
     if (it == guests_.end() || !it->second->showing()) {
         return tr("Pick the signage machine first, and have it show its code.");
     }
-    if (!it->second->code_is(code.toStdString())) {
-        return tr("That is not the code the machine shows.");
-    }
-    auto* open = sync_.open_sync();
+    const auto* open = sync_.open_sync();
     if (open == nullptr) {
         return tr("The open library is not synced.");
     }
     if (!adding_.empty()) {
         return tr("A signage machine is being added already.");
     }
+    // The machine checks the code, once for each code it shows; the invite
+    // is made once it has (it stays checked when the password was wrong).
+    auto& guest = *it->second;
+    if (!guest.proven() && !guest.prove(code.toStdString())) {
+        return tr("A code has six digits.");
+    }
     adding_ = fingerprint;
+    library_ = open->uid();
+    password_ = password;
+    if (guest.proven()) {
+        invite();
+    }
     emit changed();
+    return {};
+}
+
+void SignagePairing::invite()
+{
+    auto* open = sync_.open_sync();
+    if (open == nullptr || open->uid() != library_) {
+        failed(tr("Another library was opened meanwhile."));
+        return;
+    }
     // An invite for it, made as any is, with the admin password; a day is
     // more than it needs.
     open->admin({{"action", "invite"},
                  {"role", "signage"},
                  {"days", 1},
-                 {"password", password.toStdString()},
+                 {"password", std::exchange(password_, {}).toStdString()},
                  {"name", sync_.open_name()},
                  {"from", {{"addresses", sync_.node().addresses()}}}},
-                [self = QPointer(this), fingerprint, attempt = ++attempt_](const nlohmann::json& reply) {
+                [self = QPointer(this), fingerprint = adding_, attempt = ++attempt_](const nlohmann::json& reply) {
                     // It ended meanwhile, and another may be being added.
                     if (!self || self->adding_ != fingerprint || self->attempt_ != attempt) {
                         return;
@@ -185,7 +219,6 @@ QString SignagePairing::add(const QString& machine, const QString& code, const Q
                     }
                     self->guests_.at(fingerprint)->send_invite(json::str_or(reply, "code"));
                 });
-    return {};
 }
 
 }  // namespace seventhslide::app

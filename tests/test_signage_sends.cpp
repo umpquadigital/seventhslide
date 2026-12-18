@@ -147,7 +147,8 @@ TEST_CASE("The library keeps the newest Send to each machine, with its edition, 
     CHECK_FALSE(repo.newest_send(k_machine).has_value());
 }
 
-TEST_CASE("A pairing code is six digits from both keys and both nonces, and a commitment holds its nonce",
+TEST_CASE("A pairing code is six digits from both keys and both nonces, a commitment holds its nonce, and a code "
+          "typed is its six digits",
           "[signage][pairing]")
 {
     using seventhslide::signage::pairing_code;
@@ -172,4 +173,15 @@ TEST_CASE("A pairing code is six digits from both keys and both nonces, and a co
 
     CHECK(seventhslide::signage::pairing_commitment(mine) == seventhslide::signage::pairing_commitment(mine));
     CHECK(seventhslide::signage::pairing_commitment(mine) != seventhslide::signage::pairing_commitment(theirs));
+
+    // What is typed: its digits, when there are as many as a code has.
+    using seventhslide::signage::pairing_digits;
+    CHECK(pairing_digits("123456") == "123456");
+    CHECK(pairing_digits(" 123 456 ") == "123456");
+    CHECK(pairing_digits("12345").empty());
+    CHECK(pairing_digits("1234567").empty());
+    CHECK(pairing_digits("").empty());
+
+    // A key as people compare it.
+    CHECK(seventhslide::crypto::short_fingerprint("0123456789abcdef0123456789abcdef") == "0123 4567 89ab cdef");
 }

@@ -11,8 +11,10 @@ import SeventhSlide
 // (``sync.pairing``). Or an invite made for one elsewhere, given it in a
 // terminal (``inviteAsked``).
 //
-// It stays open until the machine has joined: a wrong code or password is
-// said here, and typed again. Closed before, what the one being added came to
+// It stays open until the machine has joined: a wrong password is said here,
+// and typed again; a wrong code is said, and the machine shows it no more:
+// picked again, it shows a new one. While it shows one, this computer's key,
+// which the screen names too. Closed before, what the one being added came to
 // is ``failed`` (it was not) or ``added``.
 AppDialog {
     id: dialog
@@ -281,6 +283,19 @@ AppDialog {
                 onSubmitted: dialog.submit()
             }
         }
+    }
+    // The machine shows the key of the computer it shows its code for: this
+    // one's, unless another passes on what is typed here.
+    Text {
+        objectName: "pairingKey"
+        Layout.fillWidth: true
+        visible: dialog.showing
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+        text: qsTr("The screen names this computer’s key, %1. If it names another, don’t type its code.")
+              .arg(dialog.pairing ? dialog.pairing.key : "")
+        color: Style.textMuted
+        font.pixelSize: Style.fontSmall
     }
     Text {
         objectName: "pairingError"

@@ -25,6 +25,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 using seventhslide::app::SessionFacade;
 using seventhslide::app::SyncController;
@@ -64,7 +65,10 @@ struct Pair {
         REQUIRE(wait_until([&] { return !finished.isEmpty(); }, 30000));
         REQUIRE(sync->open_sync() != nullptr);
 
-        machine = std::make_unique<Machine>(options_in(dir.path / "machine", &hardware));
+        auto options = options_in(dir.path / "machine", &hardware);
+        // A new code at once, even after a wrong one.
+        options.pairing.between_ms = 0;
+        machine = std::make_unique<Machine>(std::move(options));
         sync->node().discovery()->set_targets(
             {{QHostAddress::LocalHost, machine->node().discovery()->port()}});
         machine->node().discovery()->set_targets(
@@ -123,18 +127,43 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     CHECK(prop("showing").toBool());
     CHECK(p.machine->pairing().code() == code);
 
-    // Not the code: said, the code still shown.
-    REQUIRE(dialog->setProperty("code",
-                                code == QStringLiteral("123456") ? QStringLiteral("654321") : QStringLiteral("123456")));
+    // The screen names this computer's key, and the window says which it is.
+    CHECK(p.machine->pairing().key() == p.sync->pairing()->key());
+    const auto* key_line = dialog->findChild<QQuickItem*>(QStringLiteral("pairingKey"));
+    REQUIRE(key_line != nullptr);
+    CHECK(key_line->isVisible());
+    CHECK(key_line->property("text").toString().contains(p.sync->pairing()->key()));
+
+    // Not a code: said at once, nothing sent, the code still shown.
+    REQUIRE(dialog->setProperty("code", QStringLiteral("123")));
     REQUIRE(prop("acceptEnabled").toBool());
     submit();
-    CHECK(prop("open").toBool());
     CHECK_FALSE(prop("adding").toBool());
     CHECK_FALSE(prop("error").toString().isEmpty());
     CHECK(prop("showing").toBool());
+    CHECK(p.machine->pairing().code() == code);
 
-    // Nor the password: said once it is known, and the code is still good.
-    REQUIRE(dialog->setProperty("code", code));
+    // Not the code: said, and the machine shows it no more.
+    REQUIRE(dialog->setProperty("code",
+                                code == QStringLiteral("123456") ? QStringLiteral("654321") : QStringLiteral("123456")));
+    submit();
+    CHECK(prop("error").toString().isEmpty());
+    REQUIRE(wait_until([&] { return !prop("adding").toBool(); }, 30000));
+    CHECK(prop("open").toBool());
+    CHECK_FALSE(prop("error").toString().isEmpty());
+    CHECK_FALSE(prop("showing").toBool());
+    CHECK(p.machine->pairing().code().isEmpty());
+    CHECK_FALSE(p.machine->library().has_value());
+
+    // Picked again, it shows a new one.
+    REQUIRE(QMetaObject::invokeMethod(dialog, "pick", Q_ARG(QVariant, found.value(QStringLiteral("machine")))));
+    REQUIRE(wait_until([&] { return prop("showing").toBool() && !p.machine->pairing().code().isEmpty(); }, 20000));
+    CHECK(prop("code").toString().isEmpty());
+    const auto shown = p.machine->pairing().code();
+
+    // The code, but not the password: said once it is known, and the code
+    // stays typed.
+    REQUIRE(dialog->setProperty("code", shown));
     REQUIRE(dialog->setProperty("password", QStringLiteral("not this one")));
     submit();
     CHECK(prop("error").toString().isEmpty());
@@ -144,7 +173,8 @@ TEST_CASE("Adding a signage machine: a wrong code or password is said in the win
     CHECK(prop("open").toBool());
     CHECK_FALSE(prop("error").toString().isEmpty());
     CHECK(prop("showing").toBool());
-    CHECK(p.machine->pairing().code() == code);
+    CHECK(p.machine->pairing().proven());
+    CHECK(p.machine->pairing().code() == shown);
 
     // Both: it joins, the window closes, and no password is left in it.
     REQUIRE(dialog->setProperty("password", QString::fromUtf8(k_password)));

@@ -43,6 +43,10 @@ private:
     std::string bytes_;
 };
 
+/// The start of a key's ``fingerprint``, sixteen hex digits in fours, for
+/// people to compare.
+[[nodiscard]] std::string short_fingerprint(std::string_view fingerprint);
+
 class SigningKey {
 public:
     static constexpr std::size_t k_seed_size = 32;
