@@ -1,7 +1,8 @@
 // Live input through FFmpeg (capture devices, step 5c), read for real from
-// FFmpeg's own test sources (lavfi): a picture at its size and rate, paced to
-// real time, its sound at its level; an input that cannot be read says why
-// and is tried again; and capture devices listed without one plugged in.
+// FFmpeg's own test sources (lavfi) and from files a test writes: a picture
+// at its size and rate, paced to real time, its sound at its level, also as
+// the sound's rate and channels change; an input that cannot be read says
+// why and is tried again; and capture devices listed without one plugged in.
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -13,6 +14,14 @@
 #include "test_wait.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>
+#include <seventhslide/audio/ffmpeg.hpp>
+#include <seventhslide/audio/stream_source.hpp>
+
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/channel_layout.h>
+}
 
 #include <QElapsedTimer>
 #include <QThread>
@@ -22,9 +31,13 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <string>
 #include <thread>
 #include <vector>
@@ -147,6 +160,211 @@ TEST_CASE("A live input's sound can go to a sound that outlives it", "[live][ffm
     CHECK(lasting.buffer().fill() > 0);
 }
 
+namespace {
+
+/// A stretch of a test file's sound: a 1 kHz tone at half level, the same
+/// on each channel.
+struct Tone {
+    int rate = 0;
+    int channels = 0;
+    double seconds = 0.0;
+};
+
+/// A muxer's context, its file closed and the context freed when it goes.
+struct OutputFile {
+    AVFormatContext* ctx = nullptr;
+    OutputFile() = default;
+    OutputFile(const OutputFile&) = delete;
+    OutputFile& operator=(const OutputFile&) = delete;
+    ~OutputFile()
+    {
+        if (ctx != nullptr) {
+            avio_closep(&ctx->pb);
+            avformat_free_context(ctx);
+        }
+    }
+};
+
+/// Writes ``path``: a NUT file with a small grey picture 10 times a second,
+/// and MP2 sound of ``tones`` one after another in one stream, each made by
+/// an encoder of its own. MP2 says its rate and channels in each frame, so
+/// the decoded sound changes them where the tones change, as a stream that
+/// switches programme does. Empty when written; what this FFmpeg lacks when
+/// it cannot write or read such a file.
+std::string write_tones(const std::filesystem::path& path, const std::vector<Tone>& tones)
+{
+    const AVCodec* mp2 = avcodec_find_encoder(AV_CODEC_ID_MP2);
+    if (mp2 == nullptr || avcodec_find_decoder(AV_CODEC_ID_MP2) == nullptr
+        || avcodec_find_decoder(AV_CODEC_ID_RAWVIDEO) == nullptr
+        || av_guess_format("nut", nullptr, nullptr) == nullptr
+        || av_find_input_format("nut") == nullptr) {
+        return "this FFmpeg cannot write MP2 and raw pictures into NUT, or read them back";
+    }
+    constexpr int picture_side = 16;
+    constexpr AVRational picture_rate{10, 1};
+    OutputFile out;
+    REQUIRE(avformat_alloc_output_context2(&out.ctx, nullptr, "nut", path.string().c_str()) >= 0);
+
+    AVStream* video = avformat_new_stream(out.ctx, nullptr);
+    REQUIRE(video != nullptr);
+    video->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
+    video->codecpar->codec_id = AV_CODEC_ID_RAWVIDEO;
+    video->codecpar->codec_tag = avcodec_pix_fmt_to_codec_tag(AV_PIX_FMT_RGB24);
+    video->codecpar->format = AV_PIX_FMT_RGB24;
+    video->codecpar->width = picture_side;
+    video->codecpar->height = picture_side;
+    video->time_base = av_inv_q(picture_rate);
+
+    // The sound stream as the first tone's encoder describes it.
+    std::vector<seventhslide::audio::CodecPtr> encoders;
+    for (const Tone& tone : tones) {
+        seventhslide::audio::CodecPtr enc(avcodec_alloc_context3(mp2));
+        REQUIRE(enc);
+        enc->sample_fmt = AV_SAMPLE_FMT_S16;
+        enc->sample_rate = tone.rate;
+        av_channel_layout_default(&enc->ch_layout, tone.channels);
+        enc->bit_rate = tone.channels == 1 ? 128000 : 192000;
+        enc->time_base = AVRational{1, tone.rate};
+        REQUIRE(avcodec_open2(enc.get(), mp2, nullptr) >= 0);
+        encoders.push_back(std::move(enc));
+    }
+    AVStream* sound = avformat_new_stream(out.ctx, nullptr);
+    REQUIRE(sound != nullptr);
+    REQUIRE(avcodec_parameters_from_context(sound->codecpar, encoders.front().get()) >= 0);
+    sound->time_base = encoders.front()->time_base;
+
+    REQUIRE(avio_open(&out.ctx->pb, path.string().c_str(), AVIO_FLAG_WRITE) >= 0);
+    REQUIRE(avformat_write_header(out.ctx, nullptr) >= 0);
+
+    seventhslide::audio::PacketPtr packet(av_packet_alloc());
+    REQUIRE(packet);
+    const auto put = [&](AVStream* to, AVRational from) {
+        av_packet_rescale_ts(packet.get(), from, to->time_base);
+        packet->stream_index = to->index;
+        REQUIRE(av_interleaved_write_frame(out.ctx, packet.get()) >= 0);
+    };
+
+    double total = 0.0;
+    for (std::size_t t = 0; t < tones.size(); ++t) {
+        const Tone& tone = tones[t];
+        AVCodecContext* enc = encoders[t].get();
+        // Where this tone starts, in its encoder's time base (its samples).
+        const auto offset = static_cast<std::int64_t>(std::llround(total * tone.rate));
+        seventhslide::audio::FramePtr block(av_frame_alloc());
+        REQUIRE(block);
+        block->nb_samples = enc->frame_size;
+        block->format = enc->sample_fmt;
+        block->sample_rate = enc->sample_rate;
+        REQUIRE(av_channel_layout_copy(&block->ch_layout, &enc->ch_layout) >= 0);
+        REQUIRE(av_frame_get_buffer(block.get(), 0) >= 0);
+        const auto drain = [&] {
+            while (avcodec_receive_packet(enc, packet.get()) >= 0) {
+                packet->pts += offset;
+                packet->dts += offset;
+                put(sound, enc->time_base);
+            }
+        };
+        const auto samples = static_cast<std::int64_t>(tone.seconds * tone.rate);
+        for (std::int64_t at = 0; at < samples; at += enc->frame_size) {
+            REQUIRE(av_frame_make_writable(block.get()) >= 0);
+            auto* pcm = reinterpret_cast<std::int16_t*>(block->data[0]);
+            for (int i = 0; i < enc->frame_size; ++i) {
+                const double v = 0.5 * std::sin(2.0 * std::numbers::pi * 1000.0
+                                                 * static_cast<double>(at + i) / tone.rate);
+                for (int c = 0; c < tone.channels; ++c) {
+                    pcm[i * tone.channels + c] = static_cast<std::int16_t>(std::lround(v * 32767.0));
+                }
+            }
+            block->pts = at;
+            REQUIRE(avcodec_send_frame(enc, block.get()) >= 0);
+            drain();
+        }
+        REQUIRE(avcodec_send_frame(enc, nullptr) >= 0);
+        drain();
+        total += tone.seconds;
+    }
+
+    // The picture, all the way through.
+    const auto pictures = static_cast<std::int64_t>(total * av_q2d(picture_rate));
+    for (std::int64_t k = 0; k < pictures; ++k) {
+        REQUIRE(av_new_packet(packet.get(), picture_side * picture_side * 3) >= 0);
+        std::fill_n(packet->data, packet->size, std::uint8_t{0x80});
+        packet->pts = k;
+        packet->dts = k;
+        packet->duration = 1;
+        packet->flags |= AV_PKT_FLAG_KEY;
+        put(video, av_inv_q(picture_rate));
+    }
+    REQUIRE(av_write_trailer(out.ctx) >= 0);
+    return {};
+}
+
+/// The frequency of a tone in ``channel`` of interleaved stereo ``block``,
+/// by how often it crosses zero.
+double frequency(const std::vector<float>& block, std::size_t channel)
+{
+    const std::size_t frames = block.size() / seventhslide::audio::k_channels;
+    int crossings = 0;
+    for (std::size_t i = 1; i < frames; ++i) {
+        const bool was = block[(i - 1) * seventhslide::audio::k_channels + channel] >= 0.0f;
+        const bool is = block[i * seventhslide::audio::k_channels + channel] >= 0.0f;
+        crossings += was != is ? 1 : 0;
+    }
+    return crossings / 2.0 * seventhslide::audio::k_sample_rate / static_cast<double>(frames);
+}
+
+}  // namespace
+
+TEST_CASE("A live input whose sound changes rate and channels keeps its pitch and level",
+          "[live][ffmpeg]")
+{
+    seventhslide::test::ensure_qt_application();
+    namespace audio = seventhslide::audio;
+    std::vector<Tone> tones;
+    SECTION("mono at 44.1 kHz, then stereo at 48 kHz")
+    {
+        tones = {{44100, 1, 1.0}, {48000, 2, 1.0}};
+    }
+    SECTION("its rate alone")
+    {
+        tones = {{48000, 2, 1.0}, {44100, 2, 1.0}};
+    }
+    SECTION("its channels alone")
+    {
+        tones = {{48000, 2, 1.0}, {48000, 1, 1.0}};
+    }
+    seventhslide::test::TempDir dir;
+    const auto path = dir.path / "tones.nut";
+    if (const std::string missing = write_tones(path, tones); !missing.empty()) {
+        SKIP(missing);
+    }
+    audio::StreamSource heard;
+    {
+        // Read through to its end (in two seconds, paced by its stamps),
+        // and let go before it opens the file again.
+        FfmpegLiveInput input({"", path.string(), {}}, {}, &heard);
+        REQUIRE(wait_until(
+            [&] { return input.problem().find("stopped sending") != std::string::npos; }));
+    }
+    // It keeps the newest 0.67 s: all of it the second tone.
+    REQUIRE(heard.buffer().fill() > audio::k_sample_rate / 2);
+    // The first 10 ms read fade in from older sound (what piled up unread is
+    // dropped), so the second half is measured.
+    std::vector<float> block(std::size_t{4800} * audio::k_channels);
+    heard.read(block.data(), 4800);
+    block.erase(block.begin(), block.begin() + static_cast<std::ptrdiff_t>(block.size() / 2));
+    CHECK(frequency(block, 0) == Catch::Approx(1000.0).epsilon(0.03));
+    CHECK(frequency(block, 1) == Catch::Approx(1000.0).epsilon(0.03));
+    float loudest = 0.0f;
+    float apart = 0.0f;
+    for (std::size_t i = 0; i < block.size(); i += audio::k_channels) {
+        loudest = std::max(loudest, std::abs(block[i]));
+        apart = std::max(apart, std::abs(block[i] - block[i + 1]));
+    }
+    // At its level, the same on both sides.
+    CHECK(loudest == Catch::Approx(0.5f).margin(0.05f));
+    CHECK(apart < 0.05f);
+}
 
 TEST_CASE("Two capture devices of one name are told apart by their ports", "[live][ffmpeg]")
 {
