@@ -96,8 +96,7 @@ private:
     QTimer* timer_ = nullptr;
     /// The presenter's calls to ``wake``, while held.
     std::shared_ptr<void> watch_;
-    /// This view at the presenter, with no cadence of its own: it paints as
-    /// its window does.
+    /// This view at the presenter.
     std::shared_ptr<PresenterSeat> seat_;
     /// A look is queued from ``wake``.
     bool wake_queued_ = false;

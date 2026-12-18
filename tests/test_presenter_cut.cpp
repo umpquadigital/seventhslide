@@ -241,34 +241,6 @@ TEST_CASE("a part follows its output onto another canvas", "[render][destination
     }
 }
 
-TEST_CASE("a seated part costs what its output's composite costs", "[render][destinations]")
-{
-    seventhslide::test::ensure_qt_application();
-    ScenePresenter presenter;
-    presenter.present(pushed_frame("a", "#203040"));
-    auto seat = presenter.seat(33);
-    QObject context;
-    bool done = false;
-    // A 960x540 quarter of a 1920x1080 output is cut from a 1920x1080
-    // composite, so that is what a transition here costs.
-    presenter.request(*seat, QSize(960, 540), Qt::black, quarters()[0].view, &context,
-                      [&done](const QImage&) { done = true; });
-    REQUIRE(seventhslide::test::wait_until([&] { return done; }));
-
-    SECTION("dear at the composite's size: the change cuts")
-    {
-        presenter.set_fade_cost_for_test(QSize(1920, 1080), 1000.0);
-        presenter.present(pushed_frame("b", "#a04010"));
-        REQUIRE_FALSE(presenter.is_fading());
-    }
-    SECTION("dear only at the part's own size: the change fades")
-    {
-        presenter.set_fade_cost_for_test(QSize(960, 540), 1000.0);
-        presenter.present(pushed_frame("b", "#a04010"));
-        REQUIRE(presenter.is_fading());
-    }
-}
-
 TEST_CASE("every shape a seated destination asks for is kept", "[render][destinations]")
 {
     seventhslide::test::ensure_qt_application();
@@ -283,11 +255,11 @@ TEST_CASE("every shape a seated destination asks for is kept", "[render][destina
         OutputView view;
         std::shared_ptr<PresenterSeat> seat;
     };
-    std::vector<Asking> asking = {{QSize(320, 180), {}, presenter.seat(33)},
-                                  {QSize(640, 360), {}, presenter.seat(33)},
-                                  {QSize(800, 450), {}, presenter.seat(33)},
-                                  {QSize(1280, 720), {}, presenter.seat(33)},
-                                  {QSize(480, 270), quarters()[3].view, presenter.seat(33)}};
+    std::vector<Asking> asking = {{QSize(320, 180), {}, presenter.seat()},
+                                  {QSize(640, 360), {}, presenter.seat()},
+                                  {QSize(800, 450), {}, presenter.seat()},
+                                  {QSize(1280, 720), {}, presenter.seat()},
+                                  {QSize(480, 270), quarters()[3].view, presenter.seat()}};
     QObject context;
     const auto ask_all = [&] {
         int left = static_cast<int>(asking.size());

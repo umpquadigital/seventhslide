@@ -86,7 +86,7 @@ void PresenterView::set_presenter(ScenePresenter* presenter)
     // The old presenter may have gone already: dropping its handle asks
     // nothing of it.
     watch_ = presenter_ != nullptr ? presenter_->watch([this] { wake(); }) : nullptr;
-    seat_ = presenter_ != nullptr ? presenter_->seat(0) : nullptr;
+    seat_ = presenter_ != nullptr ? presenter_->seat() : nullptr;
     shown_revision_ = k_unasked;
     refresh();
 }
