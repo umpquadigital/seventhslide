@@ -750,6 +750,10 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
     audio::FramePtr decoded(av_frame_alloc());
     audio::SwsPtr scaler;
     audio::SwrPtr resampler;
+    // The sound the resampler was made for.
+    int in_format = -1;
+    int in_rate = 0;
+    int in_channels = 0;
     std::vector<float> samples;
     std::vector<float> stereo;
     bool mono = false;
@@ -838,10 +842,14 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
         } else if (sound && packet->stream_index == audio_index) {
             if (avcodec_send_packet(sound.get(), packet.get()) >= 0) {
                 while (avcodec_receive_frame(sound.get(), decoded.get()) >= 0) {
-                    if (!resampler) {
-                        // A mono source is resampled as mono and heard on
-                        // both sides at its level, as NDI's and a web page's
-                        // are; anything else is mixed to stereo.
+                    if (!resampler || decoded->format != in_format
+                        || decoded->sample_rate != in_rate
+                        || decoded->ch_layout.nb_channels != in_channels) {
+                        // Made again whenever the sound's format, rate or
+                        // channel count changes, as a stream that switches
+                        // programme does. A mono source is resampled as mono
+                        // and heard on both sides at its level, as NDI's and
+                        // a web page's are; anything else is mixed to stereo.
                         mono = decoded->ch_layout.nb_channels == 1;
                         AVChannelLayout layout = mono ? AVChannelLayout(AV_CHANNEL_LAYOUT_MONO)
                                                       : AVChannelLayout(AV_CHANNEL_LAYOUT_STEREO);
@@ -857,6 +865,9 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                             break;
                         }
                         resampler.reset(made);
+                        in_format = decoded->format;
+                        in_rate = decoded->sample_rate;
+                        in_channels = decoded->ch_layout.nb_channels;
                     }
                     const int most = swr_get_out_samples(resampler.get(), decoded->nb_samples);
                     const std::size_t width = mono ? 1 : audio::k_channels;
