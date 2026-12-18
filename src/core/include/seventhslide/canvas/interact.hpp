@@ -83,9 +83,14 @@ struct SnapResult {
 /// (paint order); search walks it in reverse. Rotation is honoured.
 [[nodiscard]] const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects);
 
+/// ``rect`` shifted so at least ``limits.overhang`` of it stays on ``canvas``;
+/// its size is kept.
 [[nodiscard]] Rect clamp_rect(Rect rect, geom::CanvasSize canvas, const Limits& limits = {});
 
-/// ``dx``/``dy`` are canvas pixels. ``Pending`` is treated as ``Move``.
+/// ``start`` moved, or resized by the sides ``mode`` holds, by ``dx``/``dy``
+/// canvas pixels, then clamped. A move keeps the size. A resize makes no side
+/// shorter than the minimum, or than it was if it was shorter. ``Pending`` is
+/// treated as ``Move``.
 [[nodiscard]] Rect geometry_from_drag(Handle mode, const Rect& start, double dx, double dy,
                                       geom::CanvasSize canvas, const Limits& limits = {});
 
@@ -101,9 +106,9 @@ struct SnapResult {
  * ``rect`` snapped to ``targets`` and then clamped to ``canvas``. A move (or a
  * pending press) tries the box's start, centre and end on each axis and takes
  * the closest within the snap distance, the earlier on a tie; a resize snaps
- * only the edges its handle holds, keeping the minimum size. The guides that
- * won are returned for the stage to draw (-1 for none). With ``enabled``
- * false the rect is only clamped.
+ * only the edges its handle holds, keeping the minimum size, or the side's own
+ * size when it is thinner. The guides that won are returned for the stage to
+ * draw (-1 for none). With ``enabled`` false the rect is only clamped.
  */
 [[nodiscard]] SnapResult snap_rect(const Rect& rect, Handle mode, const AxisTargets& targets,
                                    geom::CanvasSize canvas, bool enabled,

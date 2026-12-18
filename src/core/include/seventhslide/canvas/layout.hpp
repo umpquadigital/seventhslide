@@ -56,8 +56,9 @@ enum class FlipAxis {
     const std::vector<std::string>& picked);
 
 /// Translate / scale ``start`` as a block. Resize scales around the union AABB
-/// (the dragged handle's opposite corner stays put). Locked members freeze the
-/// whole set: the start rects are returned unchanged.
+/// (the dragged handle's opposite corner stays put). Members keep their sizes
+/// on a move. Locked members freeze the whole set: the start rects are
+/// returned unchanged.
 [[nodiscard]] std::vector<Rect> geometry_from_drag_many(Handle mode, const std::vector<Rect>& start,
                                                         double dx, double dy,
                                                         geom::CanvasSize canvas,
