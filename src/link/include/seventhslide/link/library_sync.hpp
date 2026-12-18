@@ -7,11 +7,15 @@
 // server one for every library it holds.
 //
 // The link fills the store and reads it through ``store()``, on the main
-// thread and on a thread of its own; the library's thread has a store of its
-// own on the same folder (a store keeps nothing in memory, and a file is
-// written whole under a name no listing takes, then renamed into place). The
-// database connection is the thread's alone; the app's window has its own on
-// the same file (SQLite, WAL), so the two take turns writing.
+// thread and on threads of its own. The node, the window, the server and the
+// link's own bookkeeping read the folder through ``files()``
+// (``LibraryStore``), which the library's thread asks to read it again at the
+// end of each piece of its work, before it says what it did. The library's
+// thread has a store of its own on the same folder (a store keeps nothing in
+// memory, and a file is written whole under a name no listing takes, then
+// renamed into place). The database connection is the thread's alone; the
+// app's window has its own on the same file (SQLite, WAL), so the two take
+// turns writing.
 //
 // A sync applies what arrived and sends what changed here, and notes what it
 // sent in the library's shared log. It runs a moment after files arrive
@@ -50,6 +54,7 @@
 
 #include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
+#include "seventhslide/link/library_store.hpp"
 #include "seventhslide/link/sync_turns.hpp"
 #include "seventhslide/model/signage_machine.hpp"
 #include "seventhslide/link/sent_send.hpp"
@@ -151,6 +156,8 @@ public:
     {
         return store_;
     }
+    /// The folder as read off the library's thread, through ``store()``.
+    [[nodiscard]] LibraryStore& files() noexcept { return *files_; }
 
     /// The media files the library's records own that are not on the disk,
     /// as the last sync found them, less those that have come since
@@ -214,7 +221,7 @@ public:
     /// ``program`` for signage machine ``machine``, as the library has it
     /// now; ``done`` gets it, back on this thread.
     void make_edition(std::string program, std::string machine, std::function<void(MadeEdition)> done);
-    /// The library's member list as this computer has it; none, and the
+    /// The library's member list as ``files()`` read it now; none, and the
     /// reason logged, when it could not be read.
     [[nodiscard]] std::optional<sync::Members> members() const;
     /// What a signage machine is sent.
@@ -421,6 +428,7 @@ private:
     std::function<bool()> link_busy_;
     Options options_;
     std::shared_ptr<sync::SyncStore> store_;
+    std::unique_ptr<LibraryStore> files_;
     QThread thread_;
     /// Lives on ``thread_``: what runs there runs in its name.
     QObject* context_ = nullptr;

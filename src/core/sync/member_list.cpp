@@ -1522,6 +1522,14 @@ const std::map<std::string, std::vector<std::int64_t>>& MemberList::entries() co
     return read_ ? read_->entries_ : no_entries();
 }
 
+MemberList MemberList::cannot_read(const MemberList& last, std::string why)
+{
+    MemberList out;
+    out.read_ = last.read_;
+    out.why_ = std::move(why);
+    return out;
+}
+
 MemberList member_list(SyncStore& store, std::string_view library)
 {
     auto& cache = store.member_cache();

@@ -11,6 +11,7 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
+#include <seventhslide/link/library_store.hpp>
 #include <seventhslide/link/link.hpp>
 #include <seventhslide/link/peer.hpp>
 #include <seventhslide/sync/identity.hpp>
@@ -127,15 +128,19 @@ struct Computer {
     ~Computer() { faults->clear(); }
 
     /// Sync ``library`` over the link, which reads and writes its store
-    /// through ``through`` when given.
-    void share(const std::string& library, std::shared_ptr<seventhslide::sync::SyncStore> through = nullptr)
+    /// through ``through`` when given, and reads its folder through ``files``
+    /// when given (which must outlive the link).
+    void share(const std::string& library, std::shared_ptr<seventhslide::sync::SyncStore> through = nullptr,
+               seventhslide::link::LibraryStore* files = nullptr)
     {
         uid = library;
-        link.add_library({uid, me.machine, through ? std::move(through) : shared_store, media, pieces,
-                          [this] { return missing_media(engine); },
-                          [this] { return room; },
-                          [this] { return seventhslide::db::SyncBookkeeping(db).applied(); },
-                          [this] { return size; }});
+        seventhslide::link::SyncedLibrary shared{uid, me.machine, through ? std::move(through) : shared_store, media,
+                                                 pieces, [this] { return missing_media(engine); },
+                                                 [this] { return room; },
+                                                 [this] { return seventhslide::db::SyncBookkeeping(db).applied(); },
+                                                 [this] { return size; }};
+        shared.files = files;
+        link.add_library(std::move(shared));
     }
     const seventhslide::crypto::PublicKey& key() const { return me.key.public_key(); }
     quint16 port() const { return link.port(); }
@@ -157,6 +162,17 @@ struct Computer {
         auto result = engine.sync();
         link.library_changed(uid);
         return result;
+    }
+    /// The link reads ``library``'s folder again (this computer's own when
+    /// none is given) and tells no connection: what a test wrote or broke
+    /// behind the link is in the view the link and its connections go by.
+    void reread(const std::string& library = {})
+    {
+        auto* files = link.files(library.empty() ? uid : library);
+        REQUIRE(files != nullptr);
+        const auto read = std::make_shared<bool>(false);
+        files->refresh(&link, [read] { *read = true; });
+        REQUIRE(seventhslide::test::wait_until([&read] { return *read; }));
     }
     std::string text(const std::string& sql)
     {

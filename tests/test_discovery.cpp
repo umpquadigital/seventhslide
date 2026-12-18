@@ -622,6 +622,7 @@ TEST_CASE("A computer invited at an address is reached out to, and nothing else 
     {
         far.share(church.uid);
         far.members().join(seventhslide::sync::read_invite(code));
+        far.reread();
         Reach there(far.link, far.root.path / "addresses.json", quick_reach());
         there.start();
         here.start();
@@ -671,6 +672,7 @@ TEST_CASE("A computer invited at an address is still waited for after a restart"
     const auto invite_id = seventhslide::sync::read_invite(code).invite.id;
     far.share(church.uid);
     far.members().join(seventhslide::sync::read_invite(code));
+    far.reread();
     Reach there(far.link, far.root.path / "addresses.json", quick_reach());
     there.start();
     {
@@ -718,6 +720,7 @@ TEST_CASE("An old computer's entry at an invited address leaves room for the one
     const auto invite_id = seventhslide::sync::read_invite(code).invite.id;
     far.share(church.uid);
     far.members().join(seventhslide::sync::read_invite(code));
+    far.reread();
     Reach there(far.link, far.root.path / "addresses.json", quick_reach());
     there.start();
     Reach here(church.link, church.root.path / "addresses.json", quick_reach());
@@ -781,6 +784,7 @@ TEST_CASE("A computer reaching out for an invite stops only for the library that
     const auto invite_id = seventhslide::sync::read_invite(code).invite.id;
     far.share(church.uid);
     far.members().join(seventhslide::sync::read_invite(code));
+    far.reread();
     Reach there(far.link, far.root.path / "addresses.json", quick_reach());
     there.start();
     Reach here(church.link, church.root.path / "addresses.json", quick_reach());

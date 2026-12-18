@@ -437,6 +437,7 @@ seventhslide_add_tests(sync
         test_discovery.cpp
         test_fault_store.cpp
         test_lan.cpp
+        test_library_store.cpp
         test_library_sync.cpp
         test_link.cpp
         test_machine_store.cpp

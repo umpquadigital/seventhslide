@@ -479,6 +479,11 @@ public:
     /// file; empty when it can.
     [[nodiscard]] const std::string& unreadable() const noexcept { return why_; }
 
+    /// ``last`` as it was known, not to be decided by now, for ``why``: what
+    /// a fault in reading the list, past what ``member_list`` answers, comes
+    /// to for whoever reads it.
+    [[nodiscard]] static MemberList cannot_read(const MemberList& last, std::string why);
+
 private:
     friend MemberList member_list(SyncStore& store, std::string_view library);
     std::shared_ptr<const Read> read_;

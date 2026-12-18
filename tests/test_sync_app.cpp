@@ -4721,6 +4721,11 @@ TEST_CASE("A library whose list of computers cannot be read says so, decides not
     const auto entry =
         seventhslide::library::sync_root(root) / "members" / std::string(32, 'c') / "0000000001.json";
     std::filesystem::create_directories(entry);
+    // Read again, as after the library's next turn.
+    bool read = false;
+    QObject reading;
+    church.sync->open_sync()->files().refresh(&reading, [&read] { read = true; });
+    REQUIRE(wait_until([&read] { return read; }));
     const auto state = church.state();
     CHECK(state.value(QStringLiteral("state")).toString() == QStringLiteral("problem"));
     const auto text = state.value(QStringLiteral("text")).toString();

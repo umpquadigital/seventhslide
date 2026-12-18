@@ -3687,7 +3687,8 @@ TEST_CASE("What is stored for a connection gone is told of though the member lis
     const auto unlisted = store->plan().scoped({.ops = {StoreOp::Machines}, .fault = Fault::Unreadable});
     CHECK_NOTHROW(church.link.shared().stored(church.uid));
     CHECK(store->plan().fired(unlisted.ids().front()) > 0);
-    CHECK(told == 1);
+    // Once the folder is read again, whatever that read comes to.
+    CHECK(wait_until([&] { return told == 1; }));
     INFO(warnings.all());
     // Nothing is decided by it, and nothing goes wrong: its problem is the
     // library's to show, and the connections wait for it.

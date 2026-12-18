@@ -355,8 +355,8 @@ std::vector<Joining> Reach::joining_through(const crypto::PublicKey& key) const
     for (const auto& lib : link_.libraries()) {
         // Joined through nobody while its list cannot be read now
         // (``sync::MemberList``).
-        const auto read = sync::member_list(*lib.store, lib.uid);
-        const auto* now = read.now();
+        const auto view = lib.files->view();
+        const auto* now = view->members.now();
         if (now == nullptr || now->founded()) {
             continue;
         }
@@ -442,8 +442,8 @@ void Reach::reach_expected()
             return false;
         }
         // Forgotten only by a list read now.
-        const auto read = sync::member_list(*lib->store, lib->uid);
-        const auto* list = read.now();
+        const auto view = lib->files->view();
+        const auto* list = view->members.now();
         return list != nullptr && (list->invites_used.contains(e.invite) || list->invites_withdrawn.contains(e.invite));
     };
     if (std::erase_if(expected_, over) > 0) {
@@ -504,7 +504,8 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
     for (const auto& lib : link_.libraries()) {
         // Whom to dial, as the list is known; joining only by a list read now
         // (``sync::MemberList``).
-        const auto read = sync::member_list(*lib.store, lib.uid);
+        const auto view = lib.files->view();
+        const auto& read = view->members;
         const auto& list = read.known();
         // Signage machines never reach each other: neither holds anything
         // for the other.

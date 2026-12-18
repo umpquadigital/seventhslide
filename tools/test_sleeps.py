@@ -94,6 +94,7 @@ ALLOWED = {
                                             "it blocks, and a device list slow to come"),
     "test_freeform_files_app.cpp": (10, 0, "a poll of the staged files"),
     "test_lan.cpp": (1250, 0, "the settles of its computers' links (settle, settle_all: 250 ms each)"),
+    "test_library_store.cpp": (250, 0, "the settles of its computers' links (settle: 250 ms each)"),
     "test_library_sync.cpp": (5700, 0, "the join's wait while files keep coming, and a pause that "
                                        "must hold"),
     "test_link.cpp": (78020, 1, "a raw peer reads what comes for a while (RawPeer::run), what must "

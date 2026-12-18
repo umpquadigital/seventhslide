@@ -247,9 +247,9 @@ struct SyncController::Held {
     /// (``viewing_mark``); none until its list says.
     std::optional<bool> viewing;
 
-    /// Its member list (``sync::member_list``): decided by only while it can
-    /// be read now; shown as last known.
-    [[nodiscard]] sync::MemberList list() const { return sync::member_list(sync->store(), sync->uid()); }
+    /// Its member list, as its folder was last read (``link::LibraryStore``):
+    /// decided by only while it can be read now; shown as last known.
+    [[nodiscard]] sync::MemberList list() const { return sync->files().view()->members; }
     /// The invite this computer joins it by, while its list (``read``) has not
     /// come; none while that cannot be read now.
     [[nodiscard]] std::optional<sync::SignedInvite> invite(const sync::MemberList& read) const

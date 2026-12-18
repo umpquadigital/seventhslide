@@ -191,6 +191,10 @@ void Link::add_library(SyncedLibrary library)
     if (!library.vouches) {
         library.vouches = std::make_shared<sync::Vouches>(*library.store);
     }
+    if (library.files == nullptr) {
+        library.files = own_files_.insert_or_assign(uid, std::make_unique<LibraryStore>(uid, library.store))
+                            .first->second.get();
+    }
     libraries_.push_back(std::move(library));
     for (auto* peer : peers_) {
         peer->library_added(uid);
@@ -234,6 +238,7 @@ void Link::remove_library(const std::string& uid)
         peer->library_removed(uid);
     }
     std::erase_if(libraries_, [&](const SyncedLibrary& lib) { return lib.uid == uid; });
+    own_files_.erase(uid);
     shared_.owed_media.erase(uid);
     std::erase_if(shared_.ours, [&](const auto& trouble) { return trouble.first.first == uid; });
     std::erase_if(shared_.said_too_large, [&](const auto& file) { return std::get<1>(file) == uid; });
@@ -351,11 +356,14 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
     connect(peer, &Peer::stored, this, &Link::stored);
     connect(peer, &Peer::media_gone, this, &Link::media_gone);
     connect(peer, &Peer::logged, this, [this](const std::string& uid) {
-        // As for any file: every peer hears what we have now.
+        // As for any file: every peer hears what we have now, and the rest
+        // once the folder is read with it.
         for (auto* each : peers_) {
             each->library_changed(uid);
         }
-        emit log_stored(uid);
+        if (auto* files = this->files(uid)) {
+            files->refresh(this, [this, uid] { emit log_stored(uid); });
+        }
     });
     connect(peer, &Peer::let_go, this, [this, peer](const std::string& uid) {
         for (auto* other : peers_) {
@@ -430,10 +438,23 @@ void Link::stored(const std::string& uid)
     for (auto* each : peers_) {
         each->library_changed(uid);
     }
-    emit store_changed(uid);
-    // The member list may name another of those connected now. Last: the list
-    // may be one that cannot be read for a moment.
-    introduce(uid);
+    auto* files = this->files(uid);
+    if (files == nullptr) {
+        return;
+    }
+    // The rest once the folder is read with what came in it.
+    files->refresh(this, [this, uid] {
+        emit store_changed(uid);
+        // The member list may name another of those connected now. Last: the
+        // list may be one that cannot be read for a moment.
+        introduce(uid);
+    });
+}
+
+LibraryStore* Link::files(const std::string& uid) const
+{
+    const auto lib = std::ranges::find(libraries_, uid, &SyncedLibrary::uid);
+    return lib != libraries_.end() ? lib->files : nullptr;
 }
 
 void Link::keep_one(Peer* fresh)
@@ -466,6 +487,9 @@ void Link::library_changed(const std::string& uid)
     for (auto* peer : peers_) {
         peer->library_changed(uid);
     }
+    if (auto* files = this->files(uid)) {
+        files->refresh();
+    }
     // The engine's own change files and snapshots vouch too.
     refresh_vouches(uid);
 }
@@ -483,7 +507,8 @@ void Link::wait_for_writes()
 bool Link::busy() const
 {
     return !shared_.parts_at_work.empty() || shared_.storing > 0
-           || std::ranges::any_of(peers_, [](const Peer* p) { return p->busy(); });
+           || std::ranges::any_of(peers_, [](const Peer* p) { return p->busy(); })
+           || std::ranges::any_of(libraries_, [](const SyncedLibrary& lib) { return lib.files->busy(); });
 }
 
 bool Link::moving(const std::string& library) const
@@ -609,11 +634,11 @@ void Link::introduce(const std::string& library)
     // Members only, as this computer's list has them: a computer joining, or
     // one removed, learns where nobody is. Nobody while it cannot be read now:
     // they ask again.
-    const auto read = sync::member_list(*lib->store, library);
-    if (read.now() == nullptr) {
+    const auto view = lib->files->view();
+    if (view->members.now() == nullptr) {
         return;
     }
-    const auto& list = *read.now();
+    const auto& list = *view->members.now();
     const auto& is_local = shared_.is_local ? shared_.is_local : is_local_address;
     struct Asking {
         Peer* peer = nullptr;

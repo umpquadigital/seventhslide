@@ -415,6 +415,11 @@ TEST_CASE("Nothing but sync writes a library before it has arrived: a signage ma
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
     bring_files(church, sync->store(), {Numbered::Members, Numbered::Changes});
+    // Read again, as the link has it read once it stored them.
+    bool read = false;
+    QObject reading;
+    sync->files().refresh(&reading, [&] { read = true; });
+    REQUIRE(wait_until([&] { return read; }));
     sync->schedule_sync();
     // An editor on the list already, as a status heard now finds it.
     const auto list = sync->members();
@@ -1647,6 +1652,11 @@ TEST_CASE("A library whose member list cannot be listed lets no file go, says wh
     REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").empty() && !sync->busy(); }));
     CHECK(store.dropped_through("church") == 2);
     CHECK(faults->calls(StoreOp::Write, "members/") == 0);
+    // Read off the library's thread as the turn that let them go ended.
+    const auto view = sync->files().view();
+    CHECK(view->members.now() != nullptr);
+    CHECK(view->dropped.at("church") == 2);
+    CHECK(view->changes.at("church")->empty());
 }
 
 TEST_CASE("A store option that gives no store is refused as the library is made", "[librarysync]")
@@ -1765,8 +1775,9 @@ TEST_CASE("A held library whose member list cannot be read is shown so, and the 
     CHECK_NOTHROW((void)node.status());
     CHECK_NOTHROW(node.reach().check());
     CHECK_NOTHROW(node.sync_now());
+    // Once the library's own sync read it.
+    REQUIRE(wait_until([&] { return status_of()["standing"] == "unreadable"; }));
     const auto now = status_of();
-    CHECK(now["standing"] == "unreadable");
     CHECK_THAT(now["problem"].get<std::string>(), ContainsSubstring(entry.string()));
     CHECK(now["founded"] == true);  // as last read
     // The library's own sync finds it too; a throw on the way out of a timer
@@ -1839,4 +1850,20 @@ TEST_CASE("A computer let go of while a library's member list could not be read 
 
     members.end();
     REQUIRE(wait_until([&] { return lib.report().problem.empty() && shared(); }, seventhslide::test::scaled(30000)));
+}
+
+TEST_CASE("Work run on a library's thread is in the library's view before it is said to be done", "[librarysync]")
+{
+    Online online;
+    std::optional<std::string> named;
+    online.sync->run(
+        [uid = online.uid](seventhslide::sync::SyncStore& store, const Identity& me) {
+            MemberLog(store, me, uid).rename("Church office");
+            return nlohmann::json{{"ok", true}, {"wrote", true}};
+        },
+        [&](const nlohmann::json&) {
+            named = online.sync->files().view()->members_now().find("church")->name;
+        });
+    REQUIRE(wait_until([&] { return named.has_value(); }));
+    CHECK(*named == "Church office");
 }

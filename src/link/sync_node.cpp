@@ -529,7 +529,8 @@ void SyncNode::machine_heard(Peer& peer, const std::string& uid, const SignageSt
     // writes count.
     if (news) {
         try {
-            const auto list = sync::read_members(lib->store(), uid);
+            const auto view = lib->files().view();
+            const auto& list = view->members_now();
             if (const auto* me = list.find(lib->machine()); me != nullptr && !me->removed && sync::edits(me->role)) {
                 lib->record_machine(model::SignageMachine::from_status(status.machine, status.status, now));
             }
@@ -564,8 +565,8 @@ void SyncNode::hear_other_protocol(const Peer& peer)
     for (const auto& [uid, held] : held_) {
         bool news = false;
         try {
-            const auto list = sync::read_members(held.sync->store(), uid);
-            for (const auto* m : list.on_list(*peer.key())) {
+            const auto view = held.sync->files().view();
+            for (const auto* m : view->members_now().on_list(*peer.key())) {
                 if (sync::holds_library(m->role)) {
                     continue;
                 }
@@ -590,7 +591,8 @@ std::string SyncNode::why_not_machine(const std::string& uid, const std::string&
         return "This library is not synced on this computer.";
     }
     try {
-        const auto list = sync::read_members(lib->store(), uid);
+        const auto view = lib->files().view();
+        const auto& list = view->members_now();
         const auto* me = list.find(lib->machine());
         if (me == nullptr || me->removed || !sync::edits(me->role)) {
             return "Only an editor of the library may set up its signage machines.";
@@ -634,8 +636,8 @@ std::string SyncNode::update_machine(const std::string& uid, const std::string& 
         return "That machine is not connected to this computer.";
     }
     try {
-        const auto list = sync::read_members(library(uid)->store(), uid);
-        if (const auto* to = list.find(machine)) {
+        const auto view = library(uid)->files().view();
+        if (const auto* to = view->members_now().find(machine)) {
             tell_to_update_.insert_or_assign(to->key.fingerprint(), nullptr);
         }
     } catch (const std::exception& ex) {
@@ -687,7 +689,8 @@ void SyncNode::send(const std::string& uid, const std::string& machine, const st
         return;
     }
     try {
-        const auto list = sync::read_members(lib->store(), uid);
+        const auto view = lib->files().view();
+        const auto& list = view->members_now();
         const auto* me = list.find(lib->machine());
         if (me == nullptr || me->removed || !sync::may_send_to_signage(me->role)) {
             done("Only an editor of the library may send a signage machine a program.");
@@ -1095,9 +1098,11 @@ void SyncNode::share(const std::string& uid)
 {
     auto& held = held_.at(uid);
     auto* lib = held.sync.get();
-    link_->add_library({uid, lib->machine(), lib->shared_store(), lib->media(), lib->pieces(),
-                        [lib] { return lib->missing_media(); }, [lib] { return lib->media_room(); },
-                        [lib] { return lib->applied_files(); }, [lib] { return lib->size(); }});
+    SyncedLibrary shared{uid, lib->machine(), lib->shared_store(), lib->media(), lib->pieces(),
+                         [lib] { return lib->missing_media(); }, [lib] { return lib->media_room(); },
+                         [lib] { return lib->applied_files(); }, [lib] { return lib->size(); }};
+    shared.files = &lib->files();
+    link_->add_library(std::move(shared));
 }
 
 void SyncNode::let_go(const std::string& uid)
@@ -1235,8 +1240,8 @@ bool SyncNode::joining() const
         const auto& [uid, held] = entry;
         // One whose list cannot be read is joining nothing now: its problem
         // says so (``sync::MemberList``).
-        const auto read = sync::member_list(held.sync->store(), uid);
-        const auto* now = read.now();
+        const auto view = held.sync->files().view();
+        const auto* now = view->members.now();
         if (now == nullptr || now->founded()) {
             return false;
         }
@@ -1292,11 +1297,11 @@ try {
     auto& held = it->second;
     const auto me = identity(uid);
     // Written only by a list read now: the next look that can read it writes.
-    const auto read = sync::member_list(held.sync->store(), uid);
-    if (read.now() == nullptr) {
+    const auto view = held.sync->files().view();
+    if (view->members.now() == nullptr) {
         return;
     }
-    const auto& list = *read.now();
+    const auto& list = *view->members.now();
     const auto* self = list.find(me.machine);
     if (self == nullptr || self->removed) {
         return;
@@ -1391,7 +1396,8 @@ json SyncNode::status() const
     for (const auto& uid : library_uids()) {
         auto* lib = library(uid);
         // What is known of the list, and why it cannot be read now if not.
-        const auto read = sync::member_list(lib->store(), uid);
+        const auto view = lib->files().view();
+        const auto& read = view->members;
         const auto& list = read.known();
         const auto report = lib->report();
         const auto here = connected.find(uid);
@@ -1430,12 +1436,9 @@ json SyncNode::status() const
         }
         const auto* self = list.find(lib->machine());
         // Not counted while the folder cannot be read: left out.
-        std::optional<std::int64_t> change_files = 0;
+        std::optional<std::int64_t> change_files;
         try {
-            for (const auto& machine : lib->store().machines(sync::Numbered::Changes)) {
-                *change_files += static_cast<std::int64_t>(
-                    lib->store().sequences(sync::Numbered::Changes, machine).size());
-            }
+            change_files = view->change_files();
         } catch (const sync::StoreUnreadable&) {
             change_files.reset();
         }
@@ -1486,7 +1489,8 @@ json SyncNode::status() const
     for (const auto& n : reach_->neighbours()) {
         std::string name;
         for (const auto& uid : library_uids()) {
-            for (const auto& [machine, m] : sync::member_list(library(uid)->store(), uid).known().members) {
+            const auto view = library(uid)->files().view();
+            for (const auto& [machine, m] : view->members.known().members) {
                 if (m.key.fingerprint() == n.fingerprint) {
                     name = m.name;
                 }

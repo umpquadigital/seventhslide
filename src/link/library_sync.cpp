@@ -541,6 +541,7 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
     : QObject(parent), root_(std::move(root)), uid_(std::move(uid)), machine_(me.machine),
       link_busy_(std::move(link_busy)), options_(options),
       store_(store_for(options_, std::make_shared<sync::FolderStore>(library::sync_root(root_)), StoreRole::Link)),
+      files_(std::make_unique<LibraryStore>(uid_, store_)),
       work_(std::make_unique<Work>(root_, uid_, std::move(me), options))
 {
     std::error_code ec;
@@ -881,13 +882,17 @@ void LibrarySync::run_sync()
         }
         give_back_memory();
         QMetaObject::invokeMethod(this, [this, outcome] {
-            follow_list(outcome.list_unreadable, outcome.problem);
-            // Said once by ``follow_list``, not at every try.
-            finish_sync(outcome.wrote, outcome.files_applied, outcome.snapshot,
-                        outcome.list_unreadable ? std::string() : outcome.problem, outcome.changed);
-            if (outcome.logged) {
-                emit logged();
-            }
+            // Whatever the turn did to the folder (wrote, let old files go,
+            // set a damaged one aside) is read before anyone is told.
+            files_->refresh(this, [this, outcome] {
+                follow_list(outcome.list_unreadable, outcome.problem);
+                // Said once by ``follow_list``, not at every try.
+                finish_sync(outcome.wrote, outcome.files_applied, outcome.snapshot,
+                            outcome.list_unreadable ? std::string() : outcome.problem, outcome.changed);
+                if (outcome.logged) {
+                    emit logged();
+                }
+            });
         }, Qt::QueuedConnection);
     }, Qt::QueuedConnection);
 }
@@ -952,13 +957,15 @@ void LibrarySync::run(std::function<nlohmann::json(sync::SyncStore&, const sync:
         }
         const bool wrote = reply.value("wrote", false);
         QMetaObject::invokeMethod(this, [this, reply = std::move(reply), wrote,
-                                         done = std::move(done)] {
-            --running_;
-            if (wrote) {
-                emit this->wrote();
-                schedule_sync();  // the list may say something new: a size limit, say
-            }
-            done(reply);
+                                         done = std::move(done)]() mutable {
+            files_->refresh(this, [this, reply = std::move(reply), wrote, done = std::move(done)] {
+                --running_;
+                if (wrote) {
+                    emit this->wrote();
+                    schedule_sync();  // the list may say something new: a size limit, say
+                }
+                done(reply);
+            });
         }, Qt::QueuedConnection);
     }, Qt::QueuedConnection);
 }
@@ -1077,20 +1084,22 @@ void LibrarySync::start_over(std::string machine, std::function<void(StartedOver
             }
         }
         QMetaObject::invokeMethod(this, [this, out = std::move(out), done] {
-            --running_;
-            if (!out.moved) {
-                starting_over_ = false;
-                schedule_sync();
-            }
-            if (out.taken) {
-                // Whatever shows the library reads all of it again.
-                sync::Changed all;
-                for (const auto table : db::record_tables_in_order()) {
-                    all.add_all(table);
+            files_->refresh(this, [this, out, done] {
+                --running_;
+                if (!out.moved) {
+                    starting_over_ = false;
+                    schedule_sync();
                 }
-                emit applied(all);
-            }
-            done(out);
+                if (out.taken) {
+                    // Whatever shows the library reads all of it again.
+                    sync::Changed all;
+                    for (const auto table : db::record_tables_in_order()) {
+                        all.add_all(table);
+                    }
+                    emit applied(all);
+                }
+                done(out);
+            });
         }, Qt::QueuedConnection);
     }, Qt::QueuedConnection);
 }
@@ -1133,12 +1142,13 @@ void LibrarySync::read_auto_send(std::function<void(std::set<std::string>)> done
 
 std::optional<sync::Members> LibrarySync::members() const
 {
-    try {
-        return sync::read_members(*store_, uid_);
-    } catch (const std::exception& ex) {
-        qCWarning(lc_library_sync).noquote() << "The library's member list could not be read:" << ex.what();
-        return std::nullopt;
+    const auto view = files_->view();
+    if (const auto* now = view->members.now()) {
+        return *now;
     }
+    qCWarning(lc_library_sync).noquote() << "The library's member list could not be read:"
+                                         << QString::fromStdString(view->members.unreadable());
+    return std::nullopt;
 }
 
 void LibrarySync::make_edition(std::string program, std::string machine, std::function<void(MadeEdition)> done)

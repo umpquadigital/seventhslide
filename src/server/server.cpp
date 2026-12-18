@@ -380,7 +380,8 @@ json Server::reach_at(const std::string& uid, const std::string& who,
         return {{"ok", false}, {"error", not_synced(uid)}};
     }
     // Whom to reach: by the list as last read.
-    const auto members = sync::member_list(lib->store(), uid);
+    const auto view = lib->files().view();
+    const auto& members = view->members;
     const auto& list = members.known();
     const auto found = link::find_computer(list, who);
     if (found.member == nullptr && !members.unreadable().empty()) {
@@ -437,7 +438,8 @@ json Server::leave(const std::string& uid)
     bool still_listed = false;
     // A list that cannot be read is as far as can be told: listed still.
     if (lib != nullptr) {
-        const auto read = sync::member_list(lib->store(), uid);
+        const auto view = lib->files().view();
+        const auto& read = view->members;
         const auto* self = read.now() != nullptr ? read.now()->find(lib->machine()) : nullptr;
         still_listed = read.now() == nullptr || (self != nullptr && !self->removed);
     } else {

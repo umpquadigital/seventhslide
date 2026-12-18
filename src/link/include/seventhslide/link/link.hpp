@@ -45,6 +45,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <utility>
@@ -89,10 +90,14 @@ public:
     void set_computer_name(std::string name) { me_.computer = std::move(name); }
 
     /// Sync ``library`` with the peers that have it. Its media folder must
-    /// outlive the link; its store is the link's to share.
+    /// outlive the link; its store is the link's to share. Its ``files``,
+    /// given, must outlive its place here; none given, the link makes one
+    /// over its store, kept until the library is removed.
     void add_library(SyncedLibrary library);
     void remove_library(const std::string& uid);
     [[nodiscard]] const std::vector<SyncedLibrary>& libraries() const noexcept { return libraries_; }
+    /// ``uid``'s folder as the link reads it; null when it is not shared.
+    [[nodiscard]] LibraryStore* files(const std::string& uid) const;
 
     /// Accept connections at ``address:port`` (0 for any port). False when
     /// the port cannot be had.
@@ -116,7 +121,8 @@ public:
     /// reaches it.
     Peer* connect_to_pair(const QString& host, quint16 port);
 
-    /// The engine wrote to the store of ``library``: tell every peer.
+    /// The engine wrote to the store of ``library``: tell every peer, and read
+    /// the folder again (``LibraryStore::refresh``).
     void library_changed(const std::string& uid);
 
     [[nodiscard]] const std::vector<Peer*>& peers() const noexcept { return peers_; }
@@ -130,7 +136,8 @@ public:
     /// The connection to the computer with ``key``: one that is ready, or one
     /// on its way; null for none.
     [[nodiscard]] Peer* peer_with(const crypto::PublicKey& key) const;
-    /// Whether any peer still has something on its way.
+    /// Whether any peer still has something on its way, or a library's
+    /// folder is being read.
     [[nodiscard]] bool busy() const;
     /// Whether a computer connected has yet to say it holds what this
     /// computer made of a library (``Peer::lacks_own``).
@@ -304,7 +311,8 @@ private:
     /// goes at both ends otherwise, and ``Reach`` connects again if not.
     void keep_one(Peer* fresh);
     /// Something went into the store of ``library`` from a connection, or as
-    /// one closed.
+    /// one closed: every peer hears it, and, once the folder is read again,
+    /// the node (``store_changed``) and the members asking to be introduced.
     void stored(const std::string& library);
     /// The connection clearly better than ``asking`` to fetch ``file`` of
     /// ``library`` with, of those that would ask for it now: the best of them,
@@ -326,6 +334,8 @@ private:
     QSslConfiguration tls_;
     Listener server_;
     std::vector<SyncedLibrary> libraries_;
+    /// The folders read for libraries given with none, by uid.
+    std::map<std::string, std::unique_ptr<LibraryStore>> own_files_;
     /// Libraries whose vouches are being refreshed, and whether they were
     /// asked for again meanwhile (``refresh_vouches``).
     std::map<std::string, bool> refreshing_;

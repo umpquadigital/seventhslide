@@ -26,6 +26,7 @@ add_library(seventhslide_link STATIC
     discovery.cpp
     reach.cpp
     admin.cpp
+    library_store.cpp
     library_sync.cpp
     sync_node.cpp
     sync_settings.cpp
@@ -36,6 +37,7 @@ add_library(seventhslide_link STATIC
     include/seventhslide/link/link.hpp
     include/seventhslide/link/discovery.hpp
     include/seventhslide/link/reach.hpp
+    include/seventhslide/link/library_store.hpp
     include/seventhslide/link/library_sync.hpp
     include/seventhslide/link/sync_turns.hpp
     include/seventhslide/link/sync_node.hpp

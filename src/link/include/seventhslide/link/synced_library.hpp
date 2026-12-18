@@ -8,6 +8,7 @@
 
 #include "seventhslide/crypto/signing.hpp"
 #include "seventhslide/db/sync_bookkeeping.hpp"
+#include "seventhslide/link/library_store.hpp"
 #include "seventhslide/sync/gate.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
@@ -58,6 +59,10 @@ struct SyncedLibrary {
     /// connection's gate. ``Link::add_library`` makes it, and it is read
     /// again off the window's thread whenever files are stored.
     std::shared_ptr<sync::Vouches> vouches;
+    /// The folder as read through ``store`` (its ``LibrarySync::files``),
+    /// which outlives the library's place on the link. None: the link makes
+    /// one of its own (``Link::add_library``).
+    LibraryStore* files = nullptr;
 };
 
 }  // namespace seventhslide::link

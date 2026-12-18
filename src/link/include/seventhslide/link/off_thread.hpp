@@ -6,13 +6,20 @@
 // once ``context`` is gone, so ``done`` may use whatever ``context`` goes
 // with.
 //
-// Seam: Qt Core (QThreadPool, QPromise, QFutureWatcher).
+// Work that can fail says so in what it returns. What it throws all the same
+// is caught on the pool and said in the log, and ``done`` is not told: the
+// process goes on, and whatever waited on ``done`` waits on. No result stands
+// in for one never made, as any would say something happened that did not.
+//
+// Seam: Qt Core (QThreadPool, QPromise, QFutureWatcher, logging).
 
 #include <QFutureWatcher>
 #include <QObject>
 #include <QPromise>
 #include <QThreadPool>
+#include <QtGlobal>
 
+#include <exception>
 #include <memory>
 #include <type_traits>
 #include <utility>
@@ -37,7 +44,13 @@ void run_off_thread(QObject* context, QThreadPool& pool, Work work, Done done)
     watcher->setFuture(promise->future());
     promise->start();
     pool.start([promise, work = std::move(work)]() mutable {
-        promise->addResult(work());
+        try {
+            promise->addResult(work());
+        } catch (const std::exception& ex) {
+            qWarning("SeventhSlide: work off the window's thread failed: %s", ex.what());
+        } catch (...) {
+            qWarning("SeventhSlide: work off the window's thread failed");
+        }
         promise->finish();
     });
 }
