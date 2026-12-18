@@ -225,6 +225,7 @@ seventhslide_add_tests(core LIBS SeventhSlide::devsupport SOURCES
         test_session.cpp
         test_session_preview.cpp
         test_signage_copy.cpp
+        test_signage_needs.cpp
         test_signage_plan.cpp
         test_signage_program.cpp
         test_signage_repository.cpp

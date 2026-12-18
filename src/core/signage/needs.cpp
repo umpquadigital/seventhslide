@@ -1,10 +1,10 @@
 #include "seventhslide/signage/needs.hpp"
 
-#include "seventhslide/canvas/object.hpp"
 #include "seventhslide/db/font_repository.hpp"
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/freeform/document.hpp"
+#include "seventhslide/freeform/media_refs.hpp"
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/static_media.hpp"
@@ -18,14 +18,6 @@ constexpr std::string_view k_static = "/static/";
 void note(EntryNeeds& needs, std::string_view subdir, std::string_view ref)
 {
     if (const auto url = model::media_ref_url(subdir, ref); url && url->starts_with(k_static)) {
-        needs.files.insert(url->substr(k_static.size()));
-    }
-}
-
-/// Note the URL ``url`` serves, when there is one.
-void note_url(EntryNeeds& needs, const std::optional<std::string>& url)
-{
-    if (url && url->starts_with(k_static)) {
         needs.files.insert(url->substr(k_static.size()));
     }
 }
@@ -63,19 +55,17 @@ EntryNeeds needs_of(std::string_view item_type, const nlohmann::json& data)
         if (!doc) {
             break;
         }
-        for (const auto& deck : doc->decks) {
-            for (const auto& slide : deck.slides) {
-                if (slide.background.kind == freeform::SlideBackgroundKind::Image) {
-                    note(needs, model::k_images_subdir, slide.background.image);
-                } else if (slide.background.kind == freeform::SlideBackgroundKind::Video) {
-                    note(needs, model::k_videos_subdir, slide.background.video);
+        freeform::visit_document_media(
+            *doc, [&](const std::string& path, freeform::MediaRefKind kind) {
+                switch (kind) {
+                case freeform::MediaRefKind::Picture:
+                    note(needs, model::k_images_subdir, path);
+                    break;
+                case freeform::MediaRefKind::Video:
+                    note(needs, model::k_videos_subdir, path);
+                    break;
                 }
-                for (const auto& object : slide.objects) {
-                    note_url(needs, canvas::object_media_url(object));
-                    note_url(needs, canvas::fill_picture_url(object.fill));
-                }
-            }
-        }
+            });
         break;
     }
     default:
