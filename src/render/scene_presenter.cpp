@@ -119,6 +119,12 @@ struct Surface {
     QImage spare;
     /// Transition frames painted here since the scratch was last rebuilt.
     int fade_samples = 0;
+    /// Cutting the parts destinations show from this composite: what it has
+    /// cost so far this frame, and over the last. A frame of a transition
+    /// costs the composite and its cuts (``note_fade_render``), and the cuts
+    /// come after the composite, so it is noted with the last frame's.
+    double cuts_ms = 0.0;
+    double last_cuts_ms = 0.0;
     /// Cross-fade scratch, one per stack mid-transition, by the stack's key,
     /// with the change it was made for. Held only while a transition runs: at
     /// most ``k_fade_run_pictures`` pictures each, around 33 MB apiece at 4K.
@@ -126,6 +132,15 @@ struct Surface {
     /// A change that came during another: each such stack's content as it
     /// stood then, at this shape, with the change it is the outgoing side of.
     std::map<std::string, std::pair<std::uint64_t, QImage>> carried;
+};
+
+/// A part's soft edges as they are applied (``blend_weights``): each column's
+/// and row's weight in 256ths, and the columns inside the target that dim.
+/// All empty without any.
+struct BlendWeights {
+    std::vector<std::uint32_t> columns;
+    std::vector<std::uint32_t> rows;
+    std::vector<int> soft_columns;
 };
 
 /// One destination's part of the output, cut from a composite of the whole
@@ -137,10 +152,8 @@ struct CutSurface {
     /// As ``Surface::image`` and ``Surface::spare``.
     QImage image;
     QImage spare;
-    /// Its soft edges (``blend_factors``), and the columns inside the target
-    /// they dim; both empty without any.
-    BlendFactors factors;
-    std::vector<int> soft_columns;
+    /// Its soft edges (``blend_weights``); empty without any.
+    BlendWeights blend;
 };
 
 /// While nothing is seated, at most this many destination shapes (and as
@@ -213,55 +226,71 @@ void draw_cut(QImage& into, const QImage& composite, const ViewFit& fit, QRgb le
                       QRect(from.x, from.y, from.width, from.height));
 }
 
-/// The columns of ``target`` that ``factors`` dims.
-[[nodiscard]] std::vector<int> soft_columns(const BlendFactors& factors, const PixelRect& target)
+/// What a soft edge dims each column and row of a destination by, as
+/// ``dim`` takes it: in 256ths, rounded. The output has 256 levels a channel,
+/// so finer steps would not show.
+[[nodiscard]] std::vector<std::uint32_t> weights_of(const std::vector<float>& factors)
 {
-    std::vector<int> out;
-    if (factors.columns.empty()) {
+    std::vector<std::uint32_t> out;
+    out.reserve(factors.size());
+    for (const float f : factors) {
+        out.push_back(static_cast<std::uint32_t>(std::clamp(f, 0.0F, 1.0F) * 256.0F + 0.5F));
+    }
+    return out;
+}
+
+/// ``factors`` as ``apply_blend`` takes them, for a part drawn at ``target``.
+[[nodiscard]] BlendWeights blend_weights(const BlendFactors& factors, const PixelRect& target)
+{
+    BlendWeights out;
+    if (factors.columns.empty() || factors.rows.empty()) {
         return out;
     }
-    const int end = std::min(target.x + target.width, static_cast<int>(factors.columns.size()));
+    out.columns = weights_of(factors.columns);
+    out.rows = weights_of(factors.rows);
+    const int end = std::min(target.x + target.width, static_cast<int>(out.columns.size()));
     for (int x = std::max(0, target.x); x < end; ++x) {
-        if (factors.columns[static_cast<std::size_t>(x)] < 1.0F) {
-            out.push_back(x);
+        if (out.columns[static_cast<std::size_t>(x)] < 256) {
+            out.soft_columns.push_back(x);
         }
     }
     return out;
 }
 
-/// Multiply each pixel of ``line`` at ``x`` by ``k``. Every channel alike,
-/// so a premultiplied pixel stays one.
-void dim(QRgb* line, int x, float k)
+/// ``p`` with every channel multiplied by ``weight`` 256ths, rounded: two
+/// channels a multiply. Every channel alike, so a premultiplied pixel stays
+/// one.
+[[nodiscard]] QRgb dim(QRgb p, std::uint32_t weight) noexcept
 {
-    const QRgb p = line[x];
-    const auto scaled = [k](int c) { return static_cast<int>(static_cast<float>(c) * k + 0.5F); };
-    line[x] = qRgba(scaled(qRed(p)), scaled(qGreen(p)), scaled(qBlue(p)), scaled(qAlpha(p)));
+    const std::uint32_t red_blue = (((p & 0x00ff00ffU) * weight + 0x00800080U) >> 8) & 0x00ff00ffU;
+    const std::uint32_t alpha_green = (((p >> 8) & 0x00ff00ffU) * weight + 0x00800080U) & 0xff00ff00U;
+    return red_blue | alpha_green;
 }
 
 /// Give ``into`` its soft edges inside ``target``: a dimmed row whole, and
 /// elsewhere only the dimmed columns.
-void apply_blend(QImage& into, const BlendFactors& factors, const std::vector<int>& soft,
-                 const PixelRect& target)
+void apply_blend(QImage& into, const BlendWeights& blend, const PixelRect& target)
 {
-    if (factors.columns.empty() || factors.rows.empty()) {
+    if (blend.columns.empty() || blend.rows.empty()) {
         return;
     }
     const int top = std::max(0, target.y);
-    const int bottom = std::min({target.y + target.height, into.height(),
-                                 static_cast<int>(factors.rows.size())});
+    const int bottom =
+        std::min({target.y + target.height, into.height(), static_cast<int>(blend.rows.size())});
     const int left = std::max(0, target.x);
-    const int right = std::min({target.x + target.width, into.width(),
-                                static_cast<int>(factors.columns.size())});
+    const int right =
+        std::min({target.x + target.width, into.width(), static_cast<int>(blend.columns.size())});
     for (int y = top; y < bottom; ++y) {
         auto* line = reinterpret_cast<QRgb*>(into.scanLine(y));
-        const float row = factors.rows[static_cast<std::size_t>(y)];
-        if (row < 1.0F) {
+        const std::uint32_t row = blend.rows[static_cast<std::size_t>(y)];
+        if (row < 256) {
             for (int x = left; x < right; ++x) {
-                dim(line, x, row * factors.columns[static_cast<std::size_t>(x)]);
+                const std::uint32_t column = blend.columns[static_cast<std::size_t>(x)];
+                line[x] = dim(line[x], (row * column + 128) >> 8);
             }
         } else {
-            for (const int x : soft) {
-                dim(line, x, factors.columns[static_cast<std::size_t>(x)]);
+            for (const int x : blend.soft_columns) {
+                line[x] = dim(line[x], blend.columns[static_cast<std::size_t>(x)]);
             }
         }
     }
@@ -365,11 +394,7 @@ public:
     QImage composite(const Snapshot& snap, QSize size, QRgb letterbox)
     {
         forget_unused_cuts(snap, nullptr);
-        const Painted done = paint(snap, size, letterbox);
-        if (done.painted && snap.fading) {
-            note_fade_render(*done.surface, done.ms);
-        }
-        return done.surface->image;
+        return paint(snap, size, letterbox).image;
     }
 
     /// The picture ``snap`` shows for the part ``part``. Worker only.
@@ -388,13 +413,12 @@ public:
             cuts_.push_back(CutSurface{});
             it = std::prev(cuts_.end());
             it->cut = part;
-            it->factors = blend_factors(part.view, part.fit);
-            it->soft_columns = soft_columns(it->factors, part.fit.target);
+            it->blend = blend_weights(blend_factors(part.view, part.fit), part.fit.target);
         }
         if (it->valid && it->revision == snap.revision) {
             return it->image;  // another destination already cut this one
         }
-        const Painted done = paint(
+        Surface& composite = paint(
             snap, QSize(part.fit.composite_width, part.fit.composite_height), part.letterbox);
         QElapsedTimer timer;
         timer.start();
@@ -405,16 +429,9 @@ public:
         }
         // The composite is read in place, never copied: a copy kept would
         // make its next paint use the spare.
-        draw_cut(it->image, done.surface->image, part.fit, part.letterbox);
-        apply_blend(it->image, it->factors, it->soft_columns, part.fit.target);
-        if (done.painted && snap.fading) {
-            // Counted with the composite this cut painted. A cut from one
-            // another destination painted is not counted: a copy is small
-            // next to a composite, but a part scaled up past the size cap
-            // costs more, and that goes unmeasured.
-            note_fade_render(*done.surface,
-                             done.ms + static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0);
-        }
+        draw_cut(it->image, composite.image, part.fit, part.letterbox);
+        apply_blend(it->image, it->blend, part.fit.target);
+        composite.cuts_ms += static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0;
         it->revision = snap.revision;
         it->valid = true;
         return it->image;
@@ -455,18 +472,10 @@ public:
     }
 
 private:
-    /// A shape's composite for one snapshot, and whether this call painted
-    /// it (rather than reused one already painted) and in how long.
-    struct Painted {
-        Surface* surface = nullptr;
-        bool painted = false;
-        double ms = 0.0;
-    };
-
     /// The shape's composite of ``snap``, painted unless it already is, with
-    /// the shapes no seated destination asks for given back. The pointer
-    /// lasts until the next paint.
-    Painted paint(const Snapshot& snap, QSize size, QRgb letterbox)
+    /// the shapes no seated destination asks for given back, and what a frame
+    /// of a transition cost noted. The reference lasts until the next paint.
+    Surface& paint(const Snapshot& snap, QSize size, QRgb letterbox)
     {
         if (snap.in_use) {
             forget_unused(*snap.in_use, size, letterbox);
@@ -499,7 +508,7 @@ private:
             it->letterbox = letterbox;
         }
         if (it->valid && it->revision == snap.revision) {
-            return {&*it, false, 0.0};  // another destination already composited this one
+            return *it;  // another destination already composited this one
         }
         drop_stale(*it, snap);
         free_to_paint(it->image, it->spare);
@@ -520,9 +529,13 @@ private:
                                        QColor::fromRgba(letterbox), res);
         const double ms = static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0;
         composites_painted_.fetch_add(1, std::memory_order_relaxed);
+        it->last_cuts_ms = std::exchange(it->cuts_ms, 0.0);
+        if (snap.fading) {
+            note_fade_render(*it, ms + it->last_cuts_ms);
+        }
         it->revision = snap.revision;
         it->valid = true;
-        return {&*it, true, ms};
+        return *it;
     }
 
     [[nodiscard]] SceneResources resources(const Snapshot& snap)
