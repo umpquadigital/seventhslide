@@ -1206,10 +1206,11 @@ TEST_CASE("An address that is not one is said, and takes no address's place", "[
     // One good among them: that one.
     host->node().set_addresses({"my host.org", "slides.example.org:9001"});
     CHECK(host->node().unusable_addresses() == std::vector<std::string>{"my host.org"});
-    REQUIRE(settle_all({&church}, host));
-    run_events_for(300);
-    REQUIRE(settle_all({&church}, host));
-    CHECK(church.list().find(machine)->addresses == std::vector<std::string>{"slides.example.org:9001"});
+    CHECK(seventhslide::test::wait_until([&] {
+        const auto list = church.list();
+        const auto* member = list.find(machine);
+        return member != nullptr && member->addresses == std::vector<std::string>{"slides.example.org:9001"};
+    }));
 }
 
 TEST_CASE("Where a server reaches a computer can be typed for it, there alone", "[server]")

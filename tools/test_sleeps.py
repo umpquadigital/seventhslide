@@ -97,7 +97,7 @@ ALLOWED = {
     "test_library_store.cpp": (250, 0, "the settles of its computers' links (settle: 250 ms each)"),
     "test_library_sync.cpp": (5700, 0, "the join's wait while files keep coming, and a pause that "
                                        "must hold"),
-    "test_link.cpp": (78020, 1, "a raw peer reads what comes for a while (RawPeer::run), what must "
+    "test_link.cpp": (76620, 1, "a raw peer reads what comes for a while (RawPeer::run), what must "
                                 "not be asked for or come, connections let in, limited and timed out "
                                 "on the link's own clock, and the hidden benches, and the settles of "
                                 "its computers' links (settle, settle_all: 250 ms each)"),
@@ -115,7 +115,7 @@ ALLOWED = {
                                          "spaced over a connection's time, a socket and a thumbnail "
                                          "kept past it, a request held while another arrives, and "
                                          "one not drawn before its time"),
-    "test_server.cpp": (18655, 0, "a starting server polled, and a pause that must not come, and the "
+    "test_server.cpp": (17855, 0, "a starting server polled, and a pause that must not come, and the "
                                   "settles of its computers' links (settle, settle_all: 250 ms each)"),
     "test_server_config.cpp": (1750, 0, "the settles of its computers' links (settle, settle_all: "
                                         "250 ms each)"),

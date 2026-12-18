@@ -3899,34 +3899,39 @@ TEST_CASE("What is on its way is told once, within limits, and not while paused"
     RawPeer raw("raw");
     REQUIRE(raw.connect_to(church.port()));
     raw.hello(church.uid, code);
-    raw.run({&church});
+    REQUIRE(raw.run_until("have"));
     REQUIRE(church.link.peers().size() == 1);
     auto* peer = church.link.peers().front();
-    const auto said = [&] {
-        return std::ranges::count_if(raw.got, [](const nlohmann::json& m) { return m.value("type", "") == "coming"; });
+    const auto is_coming = [](const nlohmann::json& m) { return m.value("type", "") == "coming"; };
+    const auto said = [&] { return std::ranges::count_if(raw.got, is_coming); };
+    // What the newest of them says is on its way.
+    const auto last_said = [&] {
+        const auto it = std::ranges::find_if(raw.got.rbegin(), raw.got.rend(), is_coming);
+        return it == raw.got.rend() ? nlohmann::json::array({"x"}) : it->value("paths", nlohmann::json::array({"x"}));
     };
-    // Nothing on its way: nothing said.
+    // Nothing on its way: nothing said, however often it looks.
+    raw.run({&church}, 100);
     CHECK(said() == 0);
 
     church.link.set_tell_coming_every(3600 * 1000);
     church.link.set_paused(true);
-    raw.run({&church}, 100);
     peer->tell_coming(church.uid, {"images/a.png"});
     raw.run({&church}, 100);
     CHECK(said() == 0);
     church.link.set_paused(false);
-    raw.run({&church}, 100);
 
     peer->tell_coming(church.uid, {"images/a.png"});
     peer->tell_coming(church.uid, {"images/a.png"});
+    REQUIRE(run_until(raw, [&] { return said() >= 1; }));
     raw.run({&church}, 100);
     CHECK(said() == 1);
 
     // It may have forgotten, having shared the library afresh: told again.
+    QSignalSpy shared(peer, &seventhslide::link::Peer::library_shared);
     raw.send({{"type", "offer"}, {"library", church.uid}, {"name", "Raw"}});
-    raw.run({&church}, 100);
+    REQUIRE(run_until(raw, [&] { return shared.count() == 1; }));
     peer->tell_coming(church.uid, {"images/a.png"});
-    raw.run({&church}, 100);
+    REQUIRE(run_until(raw, [&] { return said() >= 2; }));
     CHECK(said() == 2);
 
     // Never more than the other end will take.
@@ -3935,16 +3940,16 @@ TEST_CASE("What is on its way is told once, within limits, and not while paused"
         many.insert("images/" + std::to_string(i) + ".png");
     }
     peer->tell_coming(church.uid, many);
-    raw.run({&church}, 200);
+    REQUIRE(run_until(raw, [&] { return said() >= 3; }));
     REQUIRE(said() == 3);
-    CHECK(raw.got.back().value("paths", nlohmann::json::array()).size() == 1000);
+    CHECK(last_said().size() == 1000);
     CHECK(raw.connected());
 
     // The library taken offline here: none of that is on its way any more.
     church.link.remove_library(church.uid);
-    raw.run({&church}, 100);
+    REQUIRE(run_until(raw, [&] { return said() >= 4; }));
     REQUIRE(said() == 4);
-    CHECK(raw.got.back().value("paths", nlohmann::json::array({"x"})).empty());
+    CHECK(last_said().empty());
 }
 
 TEST_CASE("A file a connected computer is itself getting reads as on its way to that one", "[link]")
@@ -4175,6 +4180,9 @@ TEST_CASE("On a port taking both IPv4 and IPv6, IPv4 addresses each have their s
     probe.close();
     Computer church{"church", "Church PC", QHostAddress::Any};
     const auto founded = put_online(church);
+    // None closed for saying nothing while the test waits.
+    church.link.set_handshake_timeout(60000);
+    church.link.set_hello_timeout(60000);
     std::vector<std::unique_ptr<QTcpSocket>> idle;
     const auto from = [&](const QString& address, int count) {
         for (int i = 0; i < count; ++i) {
@@ -4182,15 +4190,26 @@ TEST_CASE("On a port taking both IPv4 and IPv6, IPv4 addresses each have their s
             REQUIRE(idle.back()->bind(QHostAddress(address)));
             idle.back()->connectToHost(QHostAddress::LocalHost, church.port());
         }
-        run_events_for(200);
     };
+    const auto turned_away = [&] {
+        return std::ranges::count_if(
+            idle, [](const auto& one) { return one->state() == QAbstractSocket::UnconnectedState; });
+    };
+    // Each connection seen to: held, or turned away as it came.
+    const auto seen_to = [&] { return std::ssize(church.link.peers()) + turned_away() == std::ssize(idle); };
+    const auto share = static_cast<std::size_t>(seventhslide::link::k_max_unadmitted_per_address);
     from(QStringLiteral("127.0.1.1"), seventhslide::link::k_max_unadmitted_per_address + 1);
-    REQUIRE(church.link.peers().size() == static_cast<std::size_t>(seventhslide::link::k_max_unadmitted_per_address));
+    REQUIRE(wait_until(seen_to));
+    REQUIRE(church.link.peers().size() == share);
     REQUIRE(church.link.peers().front()->address().protocol() == QAbstractSocket::IPv6Protocol);  // as ::ffff:
-    CHECK(idle.back()->state() == QAbstractSocket::UnconnectedState);
+    CHECK(idle.back()->state() == QAbstractSocket::UnconnectedState);  // the newest, not one held
     from(QStringLiteral("127.0.1.2"), 1);
+    REQUIRE(wait_until([&] {
+        const auto state = idle.back()->state();
+        return seen_to() && (state == QAbstractSocket::ConnectedState || state == QAbstractSocket::UnconnectedState);
+    }));
     CHECK(idle.back()->state() == QAbstractSocket::ConnectedState);
-    CHECK(church.link.peers().size() == static_cast<std::size_t>(seventhslide::link::k_max_unadmitted_per_address + 1));
+    CHECK(church.link.peers().size() == share + 1);
 }
 
 TEST_CASE("Two computers sync over IPv6", "[link]")
@@ -4240,7 +4259,9 @@ TEST_CASE("Those that stay, saying nothing, hold only their share, and are count
 {
     Computer church{"church", "Church PC"};
     (void)put_online(church);
-    church.link.set_hello_timeout(600);
+    // Long enough for each connection to be seen to before hello's timeout
+    // closes those held, and far shorter than the handshake's.
+    church.link.set_hello_timeout(2000);
     church.link.set_handshake_timeout(60000);
     const auto port = church.port();
 
@@ -4250,7 +4271,12 @@ TEST_CASE("Those that stay, saying nothing, hold only their share, and are count
         idle.push_back(std::make_unique<QTcpSocket>());
         idle.back()->connectToHost(QHostAddress::LocalHost, port);
     }
-    run_events_for(200);
+    // Each seen to: held, or turned away as it came.
+    REQUIRE(wait_until([&] {
+        const auto turned_away = std::ranges::count_if(
+            idle, [](const auto& one) { return one->state() == QAbstractSocket::UnconnectedState; });
+        return std::ssize(church.link.peers()) + turned_away == std::ssize(idle);
+    }));
     CHECK(static_cast<int>(church.link.peers().size()) == seventhslide::link::k_max_unadmitted_per_address);
     // And they are not this computer's work.
     CHECK_FALSE(church.link.busy());

@@ -1069,11 +1069,15 @@ TEST_CASE("An attempt that gives way leaves one coming from the other end to get
     run_events_for(100);
 
     reach.heard(far.key().fingerprint(), QHostAddress::LocalHost, far.port());
+    const auto heard_closes = [&] {
+        return std::ranges::count_if(laptop.closed, [](const QString& w) {
+            return w.contains(QStringLiteral("Heard on the network"));
+        });
+    };
+    REQUIRE(wait_until([&] { return heard_closes() >= 1; }));
     run_events_for(1400);  // past the time an attempt has
     INFO("laptop closed: " << why(laptop));
-    CHECK(std::ranges::count_if(laptop.closed, [](const QString& w) {
-              return w.contains(QStringLiteral("Heard on the network"));
-          }) == 1);
+    CHECK(heard_closes() == 1);
     CHECK(std::ranges::none_of(laptop.closed, [](const QString& w) {
         return w.contains(QStringLiteral("No answer in time"));
     }));
