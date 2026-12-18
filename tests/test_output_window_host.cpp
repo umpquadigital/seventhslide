@@ -933,6 +933,52 @@ TEST_CASE("OutputWindowHost destinations round-trip through their records", "[re
     REQUIRE(seventhslide::app::destination_rows(reloaded).isEmpty());
 }
 
+TEST_CASE("A destination's part comes back with its record, and its window is given it",
+          "[render][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
+
+    // As a library's destinations.json, or a signage machine's records, are
+    // loaded: a window showing the left quarter, blended at its right.
+    OutputWindowHost host;
+    const QString out = QStringLiteral("out-main");
+    const QString id = host.add_destination(out, QStringLiteral("window"));
+    nlohmann::json records = host.destination_records();
+    REQUIRE(records.size() == 1);
+    records[0]["enabled"] = true;
+    records[0]["region"] = {{"left", 0.0}, {"top", 0.0}, {"right", 0.25}, {"bottom", 1.0}};
+    records[0]["blend"] = {{"right", 0.05}};
+
+    OutputWindowHost reloaded;
+    reloaded.replace_destinations(records);
+    const seventhslide::render::Destination* dest = reloaded.registry().find(id);
+    REQUIRE(dest != nullptr);
+    CHECK(dest->view.region == seventhslide::render::CanvasRegion{.right = 0.25});
+    CHECK(dest->view.blend.right == 0.05);
+    CHECK(reloaded.destination_records()[0]["region"] == records[0]["region"]);
+
+    SceneFrame frame;
+    frame.output_id = out.toStdString();
+    frame.mode = SceneMode::Song;
+    frame.canvas_width = 1920;
+    frame.canvas_height = 1080;
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = "#2060c0";
+    reloaded.present(out, seventhslide::scene::share_frame(frame));
+    reloaded.restore();
+    QPointer<seventhslide::render::OutputWindow> win = reloaded.window(out);
+    REQUIRE(win != nullptr);
+    const QImage shown = win->snapshot();
+    auto* presenter = win->presenter();
+    REQUIRE(presenter != nullptr);
+    // The part the record names, not just whatever was read from it.
+    const seventhslide::render::OutputView named{.region = {.right = 0.25},
+                                                 .blend = {.right = 0.05}};
+    CHECK(shown == presenter->surface(shown.size(), Qt::black, named));
+    CHECK(shown != presenter->surface(shown.size(), Qt::black));
+}
+
 TEST_CASE("Live off stops every destination but those that ignore it, and keeps them enabled",
           "[render][destinations][live]")
 {
@@ -1416,6 +1462,37 @@ TEST_CASE("A Blackmagic destination keeps how it keys across a reload, and only 
     CHECK(host.last_error() == QStringLiteral("Only a Blackmagic destination has a keyer."));
     CHECK_FALSE(host.set_destination_premultiplied(ndi, false));
     CHECK_FALSE(host.registry().find(ndi)->alpha);
+}
+
+TEST_CASE("A window destination showing part of its output keeps the part's shape",
+          "[render][window][destinations]")
+{
+    seventhslide::test::ensure_qt_application();
+    REQUIRE_FALSE(QGuiApplication::screens().isEmpty());
+
+    OutputWindowHost host;
+    const QString out = QStringLiteral("out-main");
+    SceneFrame frame;
+    frame.output_id = out.toStdString();
+    frame.mode = SceneMode::Song;
+    frame.canvas_width = 1920;
+    frame.canvas_height = 1080;
+    host.present(out, seventhslide::scene::share_frame(frame));
+
+    const QString id = host.add_destination(out, QStringLiteral("window"));
+    REQUIRE(host.registry().find(id)->keep_aspect);
+    REQUIRE(host.set_destination_enabled(id, true));
+    QPointer<seventhslide::render::OutputWindow> win = host.window(out);
+    REQUIRE(win != nullptr);
+    const QRect avail = win->screen()->availableGeometry();
+    win->setGeometry(QRect(avail.x() + 20, avail.y() + 20, 300, 169));
+
+    // The left quarter across, all the way down: 480x1080, 4:9.
+    seventhslide::render::OutputView view;
+    view.region = {.right = 0.25};
+    win->set_view(view);
+    CHECK(std::abs(win->width() * 9 - win->height() * 4) < 9);
+    CHECK(win->height() <= avail.height());
 }
 
 TEST_CASE("A window destination keeps its output's shape", "[render][window]")

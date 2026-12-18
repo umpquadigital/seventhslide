@@ -72,7 +72,7 @@ void OffscreenSink::set_presenter(ScenePresenter* presenter)
     presenter_ = presenter;
     // Seated at the presenter it draws from now, and at no other.
     if (seat_) {
-        seat_ = presenter_->seat(tick_interval_ms());
+        seat_ = presenter_->seat();
     }
     own_presenter_.reset();
     seen_revision_ = 0;
@@ -94,7 +94,19 @@ bool OffscreenSink::on_resize(QSize size)
 
 QSize OffscreenSink::wanted_size() const
 {
-    return negotiate_size(destination_send_size(full_size_, max_height_));
+    const PixelRect part = region_pixels(full_size_.width(), full_size_.height(), view_.region);
+    QSize want = destination_send_size(QSize(part.width, part.height), max_height_);
+    // An odd side of a part with more of the canvas beside it is made even by
+    // a pixel more, not less (as ``negotiate_size`` would): that pixel is
+    // taken from beside the part, so it is still copied, where one fewer
+    // would scale the whole composite down by a pixel.
+    if (want.width() % 2 != 0 && part.width < full_size_.width()) {
+        want.rwidth() += 1;
+    }
+    if (want.height() % 2 != 0 && part.height < full_size_.height()) {
+        want.rheight() += 1;
+    }
+    return negotiate_size(want);
 }
 
 void OffscreenSink::follow_size()
@@ -129,6 +141,20 @@ void OffscreenSink::set_max_height(int max_height)
     }
 }
 
+void OffscreenSink::set_view(const OutputView& view)
+{
+    const OutputView drawn = as_drawn(view);
+    if (drawn == view_) {
+        return;
+    }
+    view_ = drawn;
+    mark_dirty();
+    follow_size();
+    if (live_) {
+        tick();
+    }
+}
+
 void OffscreenSink::set_video_enabled(bool on)
 {
     if (on == video_) {
@@ -137,12 +163,12 @@ void OffscreenSink::set_video_enabled(bool on)
     video_ = on;
     sync_timer();
     if (!on) {
-        // Sound alone paints nothing: its cadence and size no longer count,
-        // and there is no picture to key.
+        // Sound alone paints nothing: its size no longer counts, and there
+        // is no picture to key.
         seat_.reset();
         set_solid_key(false);
     } else if (live_) {
-        seat_ = presenter_->seat(tick_interval_ms());
+        seat_ = presenter_->seat();
     }
     if (on) {
         // Back to the current picture, at the size it has now.
@@ -170,11 +196,8 @@ bool OffscreenSink::start(const QString& target, QSize size)
     in_flight_ = false;
     again_ = false;
     timer_->setInterval(tick_interval_ms());
-    // This sink's cadence may be tighter than the shared default (a DeckLink
-    // output is locked to its mode rate), and the tightest one on an output
-    // decides whether a transition can be painted there at all.
     if (video_) {
-        seat_ = presenter_->seat(tick_interval_ms());
+        seat_ = presenter_->seat();
     }
     tick();
     sync_timer();
@@ -189,7 +212,7 @@ void OffscreenSink::stop()
     on_stop();
     live_ = false;
     solid_key_ = false;
-    // Its cadence and its size no longer decide this output's transitions.
+    // Its shape is no longer kept composited for it.
     seat_.reset();
     target_.clear();
     ++run_;
@@ -276,9 +299,9 @@ void OffscreenSink::tick()
     // the same buffer. Deliberately not held in a member afterwards: a lasting
     // shallow copy would make the presenter's next paint detach, which is
     // exactly the buffer reuse we are here for.
-    presenter_->request(*seat_, size, letterbox, this,
+    presenter_->request(*seat_, size, letterbox, view_, this,
                         [this, asked = Asked{run_, revision, changed, presenter_->is_fading(),
-                                             size, letterbox.rgba()}](
+                                             size, letterbox.rgba(), view_}](
                             QImage image) {
                             take_picture(asked, std::move(image));
                         });
@@ -290,10 +313,11 @@ void OffscreenSink::take_picture(const Asked& asked, QImage image)
         return;  // asked for before a stop or a start
     }
     in_flight_ = false;
-    // A tick came meanwhile, or the size changed: ask again now. Anything
-    // else waits for the timer.
-    bool again = std::exchange(again_, false) || asked.size != size_;
-    if (!live_ || !video_ || asked.size != size_ || image.isNull()) {
+    // A tick came meanwhile, or the size or view changed: ask again now.
+    // Anything else waits for the timer.
+    const bool stale = asked.size != size_ || asked.view != view_;
+    bool again = std::exchange(again_, false) || stale;
+    if (!live_ || !video_ || stale || image.isNull()) {
         // Not delivered: the next one counts as changed.
         dirty_ = true;
         again = again && live_ && video_;

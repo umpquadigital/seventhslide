@@ -86,7 +86,7 @@ void PresenterView::set_presenter(ScenePresenter* presenter)
     // The old presenter may have gone already: dropping its handle asks
     // nothing of it.
     watch_ = presenter_ != nullptr ? presenter_->watch([this] { wake(); }) : nullptr;
-    seat_ = presenter_ != nullptr ? presenter_->seat(0) : nullptr;
+    seat_ = presenter_ != nullptr ? presenter_->seat() : nullptr;
     shown_revision_ = k_unasked;
     refresh();
 }
@@ -97,6 +97,16 @@ void PresenterView::set_letterbox(const QColor& color)
         return;
     }
     letterbox_ = color;
+    refresh();
+}
+
+void PresenterView::set_view(const OutputView& view)
+{
+    const OutputView drawn = as_drawn(view);
+    if (drawn == view_) {
+        return;
+    }
+    view_ = drawn;
     refresh();
 }
 
@@ -163,7 +173,8 @@ bool PresenterView::look()
 {
     const std::uint64_t revision = presenter_ != nullptr ? presenter_->revision() : 0;
     const QSize size = pixel_size();
-    if (revision == shown_revision_ && size == shown_size_ && letterbox_.rgba() == shown_letterbox_) {
+    if (revision == shown_revision_ && size == shown_size_ && letterbox_.rgba() == shown_letterbox_
+        && view_ == shown_view_) {
         return false;
     }
     if (in_flight_) {
@@ -173,6 +184,7 @@ bool PresenterView::look()
     shown_revision_ = revision;
     shown_size_ = size;
     shown_letterbox_ = letterbox_.rgba();
+    shown_view_ = view_;
     if (presenter_ == nullptr || !presenter_->has_content()) {
         has_picture_ = false;
         pending_ = QImage();
@@ -180,14 +192,23 @@ bool PresenterView::look()
         return true;
     }
     in_flight_ = true;
-    presenter_->request(*seat_, size, letterbox_, this,
-                        [this](QImage picture) { take_picture(std::move(picture)); });
+    presenter_->request(*seat_, size, letterbox_, view_, this,
+                        [this, view = view_](QImage picture) {
+                            take_picture(std::move(picture), view);
+                        });
     return true;
 }
 
-void PresenterView::take_picture(QImage picture)
+void PresenterView::take_picture(QImage picture, const OutputView& view)
 {
     in_flight_ = false;
+    if (view != view_) {
+        // Another part since: not shown, not even for a frame. The look
+        // that changed it is waiting on this one.
+        again_ = false;
+        tick();
+        return;
+    }
     // Shared with every other destination on this output asking for the same
     // shape; released once uploaded.
     pending_ = std::move(picture);

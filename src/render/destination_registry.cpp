@@ -12,6 +12,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace seventhslide::render {
@@ -63,6 +64,59 @@ namespace {
     s.bitrate_kbps = json::int_or(o, "bitrate_kbps", 0);
     s.passphrase = json::str_or(o, "passphrase");
     return s;
+}
+
+[[nodiscard]] nlohmann::json region_record(const CanvasRegion& r)
+{
+    return {{"left", r.left}, {"top", r.top}, {"right", r.right}, {"bottom", r.bottom}};
+}
+
+/// The region ``record`` keeps. An edge missing is where all of the canvas
+/// has it, so ``{"right": 0.5}`` is the left half; none at all is the whole
+/// canvas. Nullopt for a record that is not an object, an edge that is not a
+/// number, or a region not ``valid``.
+[[nodiscard]] std::optional<CanvasRegion> region_from_record(const nlohmann::json& record)
+{
+    if (!record.is_object()) {
+        return std::nullopt;
+    }
+    for (const char* key : {"left", "top", "right", "bottom"}) {
+        if (const nlohmann::json* edge = json::find(record, key);
+            edge != nullptr && !edge->is_number()) {
+            return std::nullopt;
+        }
+    }
+    const CanvasRegion all;
+    const CanvasRegion r{.left = json::num_or(record, "left", all.left),
+                         .top = json::num_or(record, "top", all.top),
+                         .right = json::num_or(record, "right", all.right),
+                         .bottom = json::num_or(record, "bottom", all.bottom)};
+    if (!r.valid()) {
+        return std::nullopt;
+    }
+    return r;
+}
+
+[[nodiscard]] nlohmann::json blend_record(const EdgeBlend& b)
+{
+    return {{"left", b.left},
+            {"right", b.right},
+            {"top", b.top},
+            {"bottom", b.bottom},
+            {"gamma", b.gamma}};
+}
+
+/// A width missing is none; a blend not ``valid_for`` ``region`` is none at
+/// all.
+[[nodiscard]] EdgeBlend blend_from_record(const nlohmann::json& o, const CanvasRegion& region)
+{
+    const EdgeBlend none;
+    const EdgeBlend b{.left = json::num_or(o, "left", none.left),
+                      .right = json::num_or(o, "right", none.right),
+                      .top = json::num_or(o, "top", none.top),
+                      .bottom = json::num_or(o, "bottom", none.bottom),
+                      .gamma = json::num_or(o, "gamma", none.gamma)};
+    return b.valid_for(region) ? b : none;
 }
 
 /// The text ``key`` holds in ``o``; empty when it holds none.
@@ -417,6 +471,13 @@ nlohmann::json DestinationRegistry::records() const
         if (d.kind == DestinationKind::Srt) {
             o["stream"] = stream_record(d.stream);
         }
+        // Only when set: a destination showing all of its output has neither.
+        if (d.view.region != CanvasRegion{}) {
+            o["region"] = region_record(d.view.region);
+        }
+        if (d.view.blend != EdgeBlend{}) {
+            o["blend"] = blend_record(d.view.blend);
+        }
         arr.push_back(std::move(o));
     }
     return arr;
@@ -476,6 +537,14 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         }
         if (!d.video) {
             d.audio = true;
+        }
+        // A part or soft edge that cannot be is none, never one nobody chose:
+        // a soft edge kept with a part that cannot be goes with it.
+        const nlohmann::json* stored = json::find(o, "region");
+        if (const auto region =
+                stored != nullptr ? region_from_record(*stored) : std::optional(CanvasRegion{})) {
+            d.view.region = *region;
+            d.view.blend = blend_from_record(json::object_or_empty(o, "blend"), *region);
         }
         if (d.kind == DestinationKind::Srt) {
             d.stream = stream_from_record(json::object_or_empty(o, "stream"));

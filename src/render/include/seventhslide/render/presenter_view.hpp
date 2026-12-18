@@ -21,6 +21,8 @@
 // waits. The presenter's worker composites: this asks for a picture and shows it when it comes,
 // never compositing on the window's thread or the render thread.
 
+#include "seventhslide/render/output_view.hpp"
+
 #include <QColor>
 #include <QImage>
 #include <QQuickItem>
@@ -51,6 +53,12 @@ public:
     /// before there is anything to show.
     void set_letterbox(const QColor& color);
 
+    /// Show ``view``'s part of the output (all of it by default), kept in
+    /// its shape inside the item. Taken as it is drawn (``as_drawn``).
+    void set_view(const OutputView& view);
+    /// The view it shows (``set_view``).
+    [[nodiscard]] const OutputView& view() const noexcept { return view_; }
+
     /// Look at the presenter now rather than when it next wakes the view or
     /// on the next tick.
     void refresh();
@@ -76,19 +84,19 @@ private:
     bool look();
     /// The presenter's picture changed: look at once if not ticking.
     void wake();
-    /// The worker's picture arrived.
-    void take_picture(QImage picture);
+    /// The worker's picture, asked for under ``view``, arrived.
+    void take_picture(QImage picture, const OutputView& view);
     /// What it showed is gone from its window: ask for the picture again.
     void show_again();
 
     ScenePresenter* presenter_ = nullptr;
     QColor letterbox_{Qt::black};
+    OutputView view_;
     int max_height_ = 0;
     QTimer* timer_ = nullptr;
     /// The presenter's calls to ``wake``, while held.
     std::shared_ptr<void> watch_;
-    /// This view at the presenter, with no cadence of its own: it paints as
-    /// its window does.
+    /// This view at the presenter.
     std::shared_ptr<PresenterSeat> seat_;
     /// A look is queued from ``wake``.
     bool wake_queued_ = false;
@@ -101,6 +109,7 @@ private:
     std::uint64_t shown_revision_ = k_unasked;
     QSize shown_size_;
     QRgb shown_letterbox_ = 0;
+    OutputView shown_view_;
     /// A picture is being composited; one more is wanted when it comes.
     bool in_flight_ = false;
     bool again_ = false;

@@ -288,8 +288,10 @@ seventhslide_add_tests(media
         test_ndi_receive.cpp
         test_ndi_runtime.cpp
         test_offscreen_fade.cpp
+        test_output_view.cpp
         test_picture_texture.cpp
         test_pixel_pack.cpp
+        test_presenter_cut.cpp
         test_presenter_view.cpp
         test_render_smoke.cpp
         test_song_fit_audit.cpp

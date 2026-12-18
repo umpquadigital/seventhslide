@@ -7,6 +7,7 @@
 
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/layout/qt_font_faces.hpp"
+#include "seventhslide/render/output_view.hpp"
 #include "seventhslide/render/scene_presenter.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
@@ -74,8 +75,9 @@ public:
 
     ~OffscreenSink() override;
 
-    /// Open the transport at (or near) ``size``. ``target`` is the sink key:
-    /// a device path for virtual cameras, a source name for NDI.
+    /// Open the transport for an output of ``size``: at (or near) that, or at
+    /// its view's part of it (``set_view``). ``target`` is the sink key: a
+    /// device path for virtual cameras, a source name for NDI.
     bool start(const QString& target, QSize size);
     void stop();
 
@@ -153,10 +155,17 @@ public:
     /// Sending sound now: live, given a mixer, switched on, and able to.
     [[nodiscard]] virtual bool sending_audio() const { return false; }
 
-    /// Draw no taller than ``max_height`` (0: the output's own size), in the
-    /// output's shape: see ``destination_send_size``. The transport's own
+    /// Draw no taller than ``max_height`` (0: the size of the output, or of
+    /// its view's part), in that shape: see ``destination_send_size``. The transport's own
     /// limits apply after (``negotiate_size``). A live sink resizes at once.
     void set_max_height(int max_height);
+
+    /// Send ``view``'s part of the output (all of it by default), at the
+    /// part's size in canvas pixels: a quarter of a 1920x1080 output sends
+    /// 960x540. ``max_height`` and the transport's limits apply after; a
+    /// transport of a fixed size (Blackmagic) shows the part inside it. A
+    /// live sink resizes at once. Taken as it is drawn (``as_drawn``).
+    void set_view(const OutputView& view);
 
     /// Send pictures (on by default). Off draws and delivers nothing, so a
     /// transport that carries sound sends that alone. Takes effect at once
@@ -232,16 +241,17 @@ private:
         bool fading = false;
         QSize size;
         QRgb letterbox = 0;
+        OutputView view;
     };
     /// The picture ``tick`` asked for has come: deliver it, unless the sink
-    /// stopped, started again or changed size meanwhile.
+    /// stopped, started again or changed size or view meanwhile.
     void take_picture(const Asked& asked, QImage image);
 
     /// ``solid_key`` is now ``solid``; a change is signalled.
     void set_solid_key(bool solid);
 
-    /// The size to draw at for the full size ``full_size_``: limited by
-    /// ``max_height_``, then as the transport can carry it.
+    /// The size to draw at for the full size ``full_size_``: the view's part
+    /// of it, limited by ``max_height_``, then as the transport can carry it.
     [[nodiscard]] QSize wanted_size() const;
     /// A live sink moves to ``wanted_size`` when that changed.
     void follow_size();
@@ -258,6 +268,7 @@ private:
     /// presented frame's canvas.
     QSize full_size_{geom::k_reference_canvas.width, geom::k_reference_canvas.height};
     int max_height_ = 0;
+    OutputView view_;
     bool video_ = true;
     bool solid_key_ = false;
 

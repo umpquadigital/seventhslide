@@ -4,6 +4,7 @@
 // source, a DeckLink output, a virtual camera or an SRT stream. The record and what each kind is.
 // Seam: Qt Core.
 
+#include <seventhslide/render/output_view.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
 #include <QList>
@@ -116,8 +117,8 @@ struct Destination {
     /// (a virtual camera as a microphone beside it). On unless turned off.
     bool audio = true;
     /// The tallest it is drawn (where ``destination_kind_sizable``), in the
-    /// shape it would have in full; see ``destination_send_size``. 0 matches
-    /// the output.
+    /// shape it would have in full (its ``view``'s part of the output); see
+    /// ``destination_send_size``. 0 matches the output.
     int max_height = 0;
     /// ndi: send the picture. Off sends the output's sound alone, and then
     /// ``audio`` is on.
@@ -131,6 +132,12 @@ struct Destination {
     /// window: its contents keep the shape of the output's canvas as the
     /// operator resizes it (OutputWindow::set_keep_aspect).
     bool keep_aspect = false;
+    /// The part of its output's canvas it shows, and its soft edges where
+    /// projectors overlap: all of it, with none, unless set. A wall's tiles,
+    /// or projectors blended into one picture, are each a destination of the
+    /// same output showing its own part. Kept in its record as "region" and
+    /// "blend".
+    OutputView view;
 };
 
 }  // namespace seventhslide::render

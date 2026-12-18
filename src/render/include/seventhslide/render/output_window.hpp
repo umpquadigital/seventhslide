@@ -12,6 +12,7 @@
 // next to the operator's RHI QQuickWindow often maps and stays black. It is
 // created only after the QML engine exists.
 
+#include "seventhslide/render/output_view.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
 #include <QImage>
@@ -87,11 +88,16 @@ public:
     /// own), and stretch that to fill the screen.
     void set_max_height(int max_height);
 
+    /// Show ``view``'s part of the output (all of it by default), kept in its
+    /// shape inside the window.
+    void set_view(const OutputView& view);
+
     /// A desktop window: keep its contents in the shape of the output's
-    /// canvas (the frame it shows) as the operator resizes it, where the
-    /// windowing system can (not Wayland), and fit it to that shape now and
-    /// whenever the shape changes: its width kept, within its screen. Off,
-    /// any shape. A full-screen window has its screen's.
+    /// canvas (the frame it shows), or of its view's part of that, as the
+    /// operator resizes it, where the windowing system can (not Wayland),
+    /// and fit it to that shape now and whenever the shape changes: its width
+    /// kept, within its screen. Off, any shape. A full-screen window has its
+    /// screen's.
     void set_keep_aspect(bool keep);
 
     /// What the window shows, composited at the size it draws at.

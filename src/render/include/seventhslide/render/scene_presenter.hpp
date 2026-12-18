@@ -7,6 +7,9 @@
 // surfaces. Several destinations on the same output share one of these, so the
 // scene is composited once per size rather than once per destination - and the
 // background images behind it are decoded once rather than once per cache.
+// Destinations showing parts of the output (``OutputView``) are cut from a
+// composite of the whole canvas, shared like any other: the parts of a wall
+// whose tiles are drawn at one scale composite it once.
 //
 // The compositing runs on a thread of the presenter's own: the window's thread keeps what is shown
 // and how far each transition has got, and hands the worker an immutable snapshot of it with each
@@ -27,6 +30,7 @@
 #include "seventhslide/render/background_painter.hpp"
 #include "seventhslide/render/element_raster_cache.hpp"
 #include "seventhslide/render/fade.hpp"
+#include "seventhslide/render/output_view.hpp"
 #include "seventhslide/render/scene_compositor.hpp"
 #include "seventhslide/scene/scene_frame.hpp"
 
@@ -63,28 +67,40 @@ inline constexpr int k_fade_step_ms = 33;
 
 class ScenePresenter;
 
+/// The part of an output one destination shows (``ScenePresenter::request``
+/// or ``surface`` with a view of part of it): its view, where that is cut
+/// from the whole canvas's composite and drawn (``fit``), and the letterbox
+/// around it.
+struct PresenterCut {
+    OutputView view;
+    ViewFit fit;
+    QRgb letterbox = 0;
+
+    [[nodiscard]] bool operator==(const PresenterCut&) const noexcept = default;
+};
+
 /// A destination drawing from a ScenePresenter, for as long as the handle
-/// ``ScenePresenter::seat`` returns is kept. Its cadence narrows the time one
-/// frame of a transition has to fit in, and the size it last asked for
-/// (``ScenePresenter::request``) counts toward what a transition costs there;
-/// dropping the handle gives both back. Dropping it asks nothing of the
-/// presenter, so it may outlive it. Used on the presenter's thread only, and
-/// only with the presenter it came from.
+/// ``ScenePresenter::seat`` returns is kept. The shape it last asked for
+/// (``ScenePresenter::request``) is kept composited for it; dropping the
+/// handle gives that back. Dropping it asks nothing of the presenter, so it
+/// may outlive it. Used on the presenter's thread only, and only with the
+/// presenter it came from.
 class PresenterSeat {
 public:
-    PresenterSeat(const ScenePresenter* owner, int tick_ms) noexcept
+    explicit PresenterSeat(const ScenePresenter* owner) noexcept
         : owner_(owner)
-        , tick_ms_(tick_ms)
     {
     }
 
 private:
     friend class ScenePresenter;
     const ScenePresenter* owner_ = nullptr;
-    int tick_ms_ = 0;
-    /// The size and letterbox it last asked for; none before its first
-    /// request.
+    /// The size and letterbox of the composite it last asked for (its own
+    /// size, or for a part the whole canvas's composite it is cut from); none
+    /// before its first request.
     std::optional<std::pair<QSize, QRgb>> shape_;
+    /// The part it last asked for; none when it asked for the whole output.
+    std::optional<PresenterCut> cut_;
 };
 
 class ScenePresenter {
@@ -94,41 +110,43 @@ public:
     ScenePresenter(const ScenePresenter&) = delete;
     ScenePresenter& operator=(const ScenePresenter&) = delete;
 
-    /// Show ``frame``. Starts a transition when the theme asks for one, the
-    /// outgoing frame is compatible, and this output can afford to paint it.
-    /// Returns true when the picture changed.
+    /// Show ``frame``. Starts a transition when the theme asks for one and
+    /// the outgoing frame is compatible. Returns true when the picture
+    /// changed.
     bool present(scene::SharedSceneFrame frame);
 
     /// Step any running transition onto the current grid position. True when
     /// progress moved, so callers know to re-deliver even with no new frame.
     bool advance();
 
-    /// A seat for a destination that asks for a picture every ``tick_ms``,
-    /// or 0 for one with no cadence of its own (a window, which paints as its
-    /// screen does). The tightest cadence seated governs, so every
-    /// destination on an output transitions the same way rather than some
-    /// fading and some cutting. While nothing is seated (a presenter asked
-    /// only through ``surface``), every shape composited counts.
-    [[nodiscard]] std::shared_ptr<PresenterSeat> seat(int tick_ms);
+    /// A seat for a destination that asks through ``request``.
+    [[nodiscard]] std::shared_ptr<PresenterSeat> seat();
 
-    /// Composited pixels for one destination's size and letterbox colour,
-    /// waiting for the worker to paint them. A shape no seated destination
-    /// asks for is given back at the next composite one asks for.
+    /// Composited pixels for one destination's size, letterbox colour and
+    /// view, waiting for the worker to paint them. A shape no seated
+    /// destination asks for is given back at the next composite one asks for.
     ///
     /// Cached per (size, letterbox) and reused until the presentation changes,
     /// so the second destination asking for the same pair this revision pays
     /// nothing. The buffer behind each entry is reused across revisions too:
     /// a caller that keeps the image past its use makes the next paint use
     /// the shape's spare buffer instead.
-    [[nodiscard]] QImage surface(QSize size, const QColor& letterbox);
+    ///
+    /// A view that is not whole is cut from a composite of the whole canvas
+    /// (``fit_view``), which destinations showing other parts of this output
+    /// share, then given its soft edges; the cut is cached and its buffers
+    /// reused the same way. An invalid region is drawn whole, and an invalid
+    /// blend not at all. Before the first frame the whole output is drawn.
+    [[nodiscard]] QImage surface(QSize size, const QColor& letterbox,
+                                 const OutputView& view = {});
 
     /// ``surface`` without waiting, for the destination in ``seat``: the
     /// worker paints the presentation as it is now, and ``done`` is called on
     /// this thread with the picture, unless ``context`` is gone by then, even
     /// if the presenter has gone. ``context`` lives on this thread. What the
     /// window's thread spends is taking the snapshot.
-    void request(PresenterSeat& seat, QSize size, const QColor& letterbox, QObject* context,
-                 std::function<void(QImage)> done);
+    void request(PresenterSeat& seat, QSize size, const QColor& letterbox, const OutputView& view,
+                 QObject* context, std::function<void(QImage)> done);
 
     /// Bumped whenever the pixels would differ. Destinations compare it against
     /// what they last delivered instead of tracking their own dirty state.
@@ -180,9 +198,12 @@ public:
     // ---- For tests ----
     /// Freeze the fade clocks and drive progress directly.
     void set_fade_progress_for_test(double t);
-    /// What one frame of a transition costs at ``size``, as if
-    /// measured there.
-    void set_fade_cost_for_test(QSize size, double ms);
+    /// How many composites the worker has painted (not those it reused), so
+    /// a test can see destinations share one.
+    [[nodiscard]] std::uint64_t composites_painted_for_test() const noexcept;
+    /// How many parts the worker holds buffers for, so a test can see one it
+    /// no longer cuts let go.
+    [[nodiscard]] std::size_t parts_held_for_test() const noexcept;
 
 private:
     /// Wall-clock driver for one fade, quantised to ``k_fade_step_ms``.
@@ -238,7 +259,12 @@ private:
     /// below as they are shared in it, and the top one's ``frame`` itself.
     [[nodiscard]] static std::vector<std::pair<std::string, scene::SharedSceneFrame>> split_layers(
         const scene::SharedSceneFrame& frame);
-    [[nodiscard]] bool can_afford_fade() const;
+    /// The part of the output ``view`` shows a ``size`` destination over
+    /// ``letterbox``; none when it shows the whole output (a whole view, an
+    /// invalid region, or nothing presented yet). An invalid blend is
+    /// dropped.
+    [[nodiscard]] std::optional<PresenterCut> cut_for(QSize size, QRgb letterbox,
+                                                      const OutputView& view) const;
     /// The sizes and letterboxes the seated destinations last asked for;
     /// none while nothing is seated.
     [[nodiscard]] std::optional<std::vector<std::pair<QSize, QRgb>>> shapes_in_use() const;
