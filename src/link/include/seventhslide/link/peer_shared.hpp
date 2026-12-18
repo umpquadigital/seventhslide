@@ -72,9 +72,10 @@ struct PeerShared {
     /// The pieces of media arriving are checked and written here, a piece at
     /// a time: never behind a read through.
     QThreadPool pieces;
-    /// Change files and snapshots' indexes and parts are checked, read and
-    /// written here, a file at a time: never behind a video's check, and
-    /// never two large files in memory at once.
+    /// Change files and snapshots' indexes are checked here, and parts read,
+    /// checked and written, a file at a time: never behind a video's check,
+    /// and never two large files in memory at once. The files checked are
+    /// written on their library's worker (``LibraryStore::put``).
     QThreadPool files;
     /// Member list entries, shared log entries and locked admin keys asked
     /// for are read here, to be sent: small, and never behind a large file.
@@ -155,6 +156,9 @@ struct PeerShared {
     /// since (what it held, stored as it closed, or what it was writing then)
     /// or no longer sharing it: as ``Peer::stored``.
     std::function<void(const std::string& library)> stored;
+    /// A shared log entry of ``library`` went into its store, so: as
+    /// ``Peer::logged``.
+    std::function<void(const std::string& library)> logged;
     /// Part ``sha256`` of a snapshot of ``library`` was written to the store
     /// by connection ``by`` (null once it is gone): no other needs it.
     std::function<void(const Peer* by, const std::string& library, const std::string& sha256)> part_stored;

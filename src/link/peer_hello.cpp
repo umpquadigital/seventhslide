@@ -134,7 +134,12 @@ sync::MemberList Peer::members(const SyncedLibrary& lib) const
     return sync::member_list(*lib.store, lib.uid);
 }
 
-sync::Gate Peer::gate_of(const SyncedLibrary& lib, const sync::MemberList& read) const
+sync::Gate Peer::gate_of(const SyncedLibrary& lib, const sync::MemberList& read)
+{
+    return gate_of(lib.machine, lib.vouches.get(), read);
+}
+
+sync::Gate Peer::gate_of(const std::string& machine, sync::Vouches* vouches, const sync::MemberList& read)
 {
     const auto* list = read.now();
     if (list == nullptr) {
@@ -146,15 +151,10 @@ sync::Gate Peer::gate_of(const SyncedLibrary& lib, const sync::MemberList& read)
     // that holds the invite: until then a founding waits.
     std::optional<std::string> founding;
     if (!list->founded()) {
-        const auto invite = sync::own_invite(*list, lib.machine);
+        const auto invite = sync::own_invite(*list, machine);
         founding = invite ? invite->invite.founding : std::string();
     }
-    return sync::Gate(*list, lib.vouches.get(), std::move(founding));
-}
-
-sync::Gate Peer::gate(const SyncedLibrary& lib)
-{
-    return gate_of(lib, members(lib));
+    return sync::Gate(*list, vouches, std::move(founding));
 }
 
 void Peer::undecide(const std::string& uid)

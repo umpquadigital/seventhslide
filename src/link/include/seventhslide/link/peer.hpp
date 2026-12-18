@@ -702,12 +702,14 @@ private:
     void take_member(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_log(const SyncedLibrary& lib, const nlohmann::json& m);
     void take_admin_key(const SyncedLibrary& lib, const nlohmann::json& m);
-    /// Entry ``name`` of ``lib`` came, if asked for: checked by ``check``
-    /// against the gate, written by ``keep``, then ``stored``, or not taken
-    /// (``put``, ``not_taken``).
-    void take_entry(const SyncedLibrary& lib, const std::string& name,
-                    const std::function<void(const sync::Gate&)>& check, const std::function<void()>& keep,
-                    const std::function<void()>& stored);
+    /// Entry ``name`` of ``lib`` came, if asked for and not being put already:
+    /// put on the library's worker (``LibraryStore::put``), checked there by
+    /// ``check`` against the gate on the member list as read there, and
+    /// written by ``keep``. Then stored here (a shared log entry, when
+    /// ``shared_log``), or not taken (``not_taken``); if this connection is
+    /// gone or shares the library no more by then, what outlasts it hears.
+    void take_entry(const SyncedLibrary& lib, const std::string& name, std::function<void(const sync::Gate&)> check,
+                    std::function<void(sync::SyncStore&)> keep, bool shared_log);
     /// A change file or snapshot's index, whole.
     void take_store_file(const SyncedLibrary& lib, const nlohmann::json& m);
     /// A snapshot's part, whole.
@@ -799,8 +801,11 @@ private:
     /// The gate for ``lib`` by ``read``, a read of its list. Throws
     /// ``sync::NotYet`` while the list cannot be read: what came is let in or
     /// not once it can.
-    [[nodiscard]] sync::Gate gate_of(const SyncedLibrary& lib, const sync::MemberList& read) const;
-    [[nodiscard]] sync::Gate gate(const SyncedLibrary& lib);
+    [[nodiscard]] static sync::Gate gate_of(const SyncedLibrary& lib, const sync::MemberList& read);
+    /// As above, for the library this computer is ``machine`` of, whose
+    /// stored files vouch through ``vouches`` (null for none): on any thread.
+    [[nodiscard]] static sync::Gate gate_of(const std::string& machine, sync::Vouches* vouches,
+                                            const sync::MemberList& read);
     /// ``uid``, shared over this connection, waits for its member list to be
     /// read again (``undecided_``).
     void undecide(const std::string& uid);
@@ -948,6 +953,9 @@ private:
     void answered_late(const std::string& uid);
     /// Tell the link of the stores that changed since it was last told.
     void tell_stored();
+    /// ``tell_stored`` once this turn of the event loop is over: what a read
+    /// of the folder let be told at once is told once.
+    void tell_stored_soon();
     /// Media file ``path`` is not had from this connection (``MediaIn``):
     /// ``why`` (with the path for %1) is told, the other end is not asked
     /// for it again until it next says what it has, nor sends more of it,
@@ -1176,7 +1184,8 @@ private:
         std::vector<Pending> pending;
         /// Snapshots let in, waiting for their parts.
         std::vector<Waiting> waiting;
-        /// What is being written to the store (``store_file``), by item.
+        /// What is being put in the store (``take_entry``, ``store_file``), by
+        /// item.
         std::set<std::string> storing;
         std::map<std::string, db::MediaDigest> media_expected;
         /// Change files, snapshots' indexes and parts arriving in pieces, by
@@ -1216,6 +1225,8 @@ private:
     std::set<std::string> changed_;
     /// The libraries shared log entries came for, since last told.
     std::set<std::string> logged_;
+    /// A ``tell_stored`` is on its way (``tell_stored_soon``).
+    bool telling_ = false;
     /// What goes out, and the media coming in: gone before the rest, so
     /// nothing they report finds the peer half gone.
     Outbox outbox_;

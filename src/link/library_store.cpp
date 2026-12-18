@@ -6,6 +6,8 @@
 #include <QString>
 
 #include <exception>
+#include <utility>
+#include <vector>
 
 namespace seventhslide::link {
 namespace {
@@ -114,6 +116,15 @@ LibraryStore::LibraryStore(std::string uid, std::shared_ptr<sync::SyncStore> sto
 LibraryStore::~LibraryStore()
 {
     pool_.waitForDone();
+    // What was put is told all the same, once this is gone: no view is
+    // waited for, as the library is let go of.
+    for (const auto& waiting : asked_) {
+        for (auto& t : waiting->then) {
+            if (t.anyway && t.context) {
+                QMetaObject::invokeMethod(t.context, std::move(t.then), Qt::QueuedConnection);
+            }
+        }
+    }
 }
 
 std::shared_ptr<const StoreView> LibraryStore::view() const
@@ -124,17 +135,23 @@ std::shared_ptr<const StoreView> LibraryStore::view() const
 
 void LibraryStore::refresh(QObject* context, std::function<void()> then)
 {
+    read_then(context, std::move(then), false);
+}
+
+void LibraryStore::read_then(QObject* context, std::function<void()> then, bool anyway)
+{
     if (waiting_ && !waiting_->begun.load()) {
         if (then) {
-            waiting_->then.push_back({context, context != nullptr, std::move(then)});
+            waiting_->then.push_back({context, context != nullptr, anyway, std::move(then)});
         }
         return;
     }
     auto waiting = std::make_shared<Waiting>();
     if (then) {
-        waiting->then.push_back({context, context != nullptr, std::move(then)});
+        waiting->then.push_back({context, context != nullptr, anyway, std::move(then)});
     }
     waiting_ = waiting;
+    asked_.push_back(waiting);
     ++reads_;
     run_off_thread(
         this, pool_,
@@ -156,12 +173,46 @@ void LibraryStore::refresh(QObject* context, std::function<void()> then)
             if (waiting_ == waiting) {
                 waiting_.reset();
             }
+            std::erase(asked_, waiting);
             for (auto& t : waiting->then) {
                 if (!t.tied || t.context) {
                     t.then();
                 }
             }
         });
+}
+
+void LibraryStore::put(std::function<Taken(sync::SyncStore& store)> work, QObject* context,
+                       std::function<void(const Taken&)> done)
+{
+    ++puts_;
+    // Told on ``context``: the reply comes whether or not this store lasts.
+    run_off_thread(
+        context, pool_,
+        [core = core_, work = std::move(work)] {
+            try {
+                return work(*core->store);
+            } catch (const std::exception& ex) {
+                return Taken{Put::Ours, ex.what()};
+            } catch (...) {
+                return Taken{Put::Ours, "The sync folder could not be written"};
+            }
+        },
+        [here = QPointer(this), context, done = std::move(done)](const Taken& taken) {
+            if (!here) {
+                done(taken);
+                return;
+            }
+            --here->puts_;
+            // With a read waiting to begin, if one is: a burst of puts shares
+            // its reads.
+            here->read_then(context, [done, taken] { done(taken); }, true);
+        });
+}
+
+void LibraryStore::wait_for_writes()
+{
+    pool_.waitForDone();
 }
 
 }  // namespace seventhslide::link

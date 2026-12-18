@@ -8,16 +8,19 @@
 // be read. Any thread reads the view, and none of them touches a file to do
 // so.
 //
-// It is read again when asked (``refresh``): whoever writes to the folder
-// other than through it (the library's thread, after each piece of its work;
-// the link, after a connection stored a file) asks, and tells anyone else of
-// the write only once the view holds it. So whoever hears of a write sees it.
+// What another computer sent is put in the folder through it (``put``), on
+// the same worker, in turn with the reads, and told once the view holds it.
+// Whoever writes to the folder otherwise (the library's thread, after each
+// piece of its work; the node, posting to the shared log) asks for it to be
+// read again (``refresh``), and tells anyone else of the write only once the
+// view holds it. So whoever hears of a write sees it.
 //
 // The first read is made where the object is made, before it returns, so
 // there is always a view to read.
 //
 // Seam: Qt Core (a thread pool), the sync store and member list.
 
+#include "seventhslide/link/put.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
@@ -71,7 +74,7 @@ class LibraryStore final : public QObject {
 public:
     /// The store of library ``uid``, read once here before this returns.
     LibraryStore(std::string uid, std::shared_ptr<sync::SyncStore> store, QObject* parent = nullptr);
-    /// Waits for a read under way.
+    /// Waits for the reads and puts asked of it.
     ~LibraryStore() override;
     LibraryStore(const LibraryStore&) = delete;
     LibraryStore& operator=(const LibraryStore&) = delete;
@@ -85,8 +88,21 @@ public:
     /// view it found, said in the log, and still tells). A call made while
     /// another waits to begin joins it: one read for both.
     void refresh(QObject* context = nullptr, std::function<void()> then = {});
-    /// Whether a read is waiting or under way.
-    [[nodiscard]] bool busy() const noexcept { return reads_ > 0; }
+    /// Put something another computer sent in the folder, on the worker:
+    /// ``work`` decides whether it is let in and writes it (``link::put``),
+    /// saying what came of it; whatever it throws is ``Ours``. Then ``done``,
+    /// on ``context``'s thread (which must be given) while it lives, once the
+    /// view holds the folder as the put left it: with a read waiting to begin
+    /// if there is one, so a burst of puts shares its reads. Told all the same
+    /// if this store goes first (its library let go of), as no view is waited
+    /// for then. Puts and reads run in the order asked.
+    void put(std::function<Taken(sync::SyncStore& store)> work, QObject* context,
+             std::function<void(const Taken&)> done);
+    /// Whether a read or a put is waiting or under way.
+    [[nodiscard]] bool busy() const noexcept { return reads_ > 0 || puts_ > 0; }
+    /// Wait for every read and put asked so far to end. Their replies come
+    /// once this thread goes back to its events.
+    void wait_for_writes();
 
 private:
     /// What the worker reads with: shared with each read, so none needs this
@@ -101,10 +117,12 @@ private:
         void read();
     };
     /// What waits for a read: told while its context lives, when it was
-    /// given one.
+    /// given one. A put's (``anyway``) is told even if this store goes
+    /// before the read's reply comes.
     struct Then {
         QPointer<QObject> context;
         bool tied = false;
+        bool anyway = false;
         std::function<void()> then;
     };
     /// A read asked for, with what waits for it. Only this object's thread
@@ -114,11 +132,17 @@ private:
         std::vector<Then> then;
     };
 
+    /// ``refresh``; ``anyway`` as ``Then``'s.
+    void read_then(QObject* context, std::function<void()> then, bool anyway);
+
     std::string uid_;
     std::shared_ptr<Core> core_;
     std::shared_ptr<Waiting> waiting_;
+    /// Every read asked whose reply has not come.
+    std::vector<std::shared_ptr<Waiting>> asked_;
     int reads_ = 0;
-    /// One thread: the reads run one at a time, in the order asked.
+    int puts_ = 0;
+    /// One thread: the reads and puts run one at a time, in the order asked.
     QThreadPool pool_;
 };
 

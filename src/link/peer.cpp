@@ -441,6 +441,20 @@ void Peer::store_changed(const std::string& uid)
     state_[uid].not_yet.clear();
 }
 
+void Peer::tell_stored_soon()
+{
+    if (std::exchange(telling_, true)) {
+        return;
+    }
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            telling_ = false;
+            contained([this] { tell_stored(); });
+        },
+        Qt::QueuedConnection);
+}
+
 void Peer::tell_stored()
 {
     for (const auto& uid : std::exchange(changed_, {})) {

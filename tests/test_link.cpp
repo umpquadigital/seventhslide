@@ -72,6 +72,7 @@
 #include <atomic>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <optional>
 #include <fstream>
 #include <initializer_list>
@@ -2588,6 +2589,7 @@ TEST_CASE("A viewer stores a snapshot and its parts, and passes them on", "[link
                  server.key(), server.port());
     REQUIRE(settle({&church, &server, &laptop}));
     INFO("server: " << why(server) << "; laptop: " << why(laptop));
+    INFO("laptop refused: " << (laptop.refused.empty() ? std::string() : laptop.refused.front().toStdString()));
     CHECK(laptop.link.peers().size() == 1);
     CHECK(laptop.store.snapshots() == church.store.snapshots());
     CHECK(parts_in(laptop.store) == parts_in(church.store));
@@ -3404,6 +3406,36 @@ private:
     bool released_ = false;
 };
 
+/// ``files``'s worker kept busy, by a put of its own, until ``release`` (or
+/// the end of the test): the change files and indexes put meanwhile wait.
+/// Told on ``context``, which outlasts it.
+class HeldWorker {
+public:
+    HeldWorker(seventhslide::link::LibraryStore& files, QObject& context)
+    {
+        files.put(
+            [go = go_.get_future().share()](seventhslide::sync::SyncStore&) {
+                go.wait();
+                return seventhslide::link::Taken{};
+            },
+            &context, [](const seventhslide::link::Taken&) {});
+    }
+    HeldWorker(const HeldWorker&) = delete;
+    HeldWorker& operator=(const HeldWorker&) = delete;
+    ~HeldWorker() { release(); }
+    void release()
+    {
+        if (!released_) {
+            released_ = true;
+            go_.set_value();
+        }
+    }
+
+private:
+    std::promise<void> go_;
+    bool released_ = false;
+};
+
 }  // namespace
 
 using seventhslide::test::wait_until;
@@ -3572,12 +3604,12 @@ TEST_CASE("A change file being written as its connection closes is told of once 
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    std::unique_ptr<HeldThread> writing;
+    std::unique_ptr<HeldWorker> writing;
     // The change file was let in, its media to come: what is written from
     // now on waits.
-    QObject::connect(&laptop.link, &Link::files_coming, [&](const std::string&) {
+    QObject::connect(&laptop.link, &Link::files_coming, [&](const std::string& uid) {
         if (!writing) {
-            writing = std::make_unique<HeldThread>(laptop.link.shared().files);
+            writing = std::make_unique<HeldWorker>(*laptop.link.files(uid), laptop.link);
         }
     });
     join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
@@ -3621,10 +3653,10 @@ TEST_CASE("A change file that cannot be written while its connection is paused i
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
     const auto founded = put_online(church);
-    std::unique_ptr<HeldThread> writing;
-    QObject::connect(&laptop.link, &Link::files_coming, [&](const std::string&) {
+    std::unique_ptr<HeldWorker> writing;
+    QObject::connect(&laptop.link, &Link::files_coming, [&](const std::string& uid) {
         if (!writing) {
-            writing = std::make_unique<HeldThread>(laptop.link.shared().files);
+            writing = std::make_unique<HeldWorker>(*laptop.link.files(uid), laptop.link);
         }
     });
     join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
@@ -3704,10 +3736,10 @@ TEST_CASE("A snapshot's index being written as its connection closes is told of 
     for (const auto& part : s.parts) {
         s.laptop.store.write_part(part.sha256, s.church.store.read_part(part.sha256));
     }
-    std::unique_ptr<HeldThread> writing;
-    QObject::connect(&s.laptop.link, &Link::files_coming, [&](const std::string&) {
+    std::unique_ptr<HeldWorker> writing;
+    QObject::connect(&s.laptop.link, &Link::files_coming, [&](const std::string& uid) {
         if (!writing) {
-            writing = std::make_unique<HeldThread>(s.laptop.link.shared().files);
+            writing = std::make_unique<HeldWorker>(*s.laptop.link.files(uid), s.laptop.link);
         }
     });
     RawPeer raw("office");
@@ -3791,9 +3823,9 @@ TEST_CASE("What a file was stored without is still to come, until it is here or 
 
     SECTION("the link is busy until what the connection held is written")
     {
-        auto writing = std::make_unique<HeldThread>(laptop.link.shared().files);
+        auto writing = std::make_unique<HeldWorker>(*laptop.link.files(church.uid), laptop.link);
         cut_off();
-        CHECK(laptop.link.busy());
+        CHECK(laptop.link.shared().storing == 1);
         CHECK(stored().empty());
         // Still being fetched: no other connection is to ask for it meanwhile.
         CHECK(laptop.link.shared().fetches.claimed(church.uid, "change/church/1"));

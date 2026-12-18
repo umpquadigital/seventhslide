@@ -108,6 +108,9 @@ Link::Link(sync::Identity me, QObject* parent)
     shared_.stored = [this](const std::string& uid) {
         contained("The other computers were not told of all that was stored:", [&] { stored(uid); });
     };
+    shared_.logged = [this](const std::string& uid) {
+        contained("The other computers were not told of all that was stored:", [&] { logged(uid); });
+    };
     shared_.part_stored = [this](const Peer* by, const std::string& uid, const std::string& sha256) {
         for (auto* other : peers_) {
             if (other != by) {
@@ -355,16 +358,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
     peers_.push_back(peer);
     connect(peer, &Peer::stored, this, &Link::stored);
     connect(peer, &Peer::media_gone, this, &Link::media_gone);
-    connect(peer, &Peer::logged, this, [this](const std::string& uid) {
-        // As for any file: every peer hears what we have now, and the rest
-        // once the folder is read with it.
-        for (auto* each : peers_) {
-            each->library_changed(uid);
-        }
-        if (auto* files = this->files(uid)) {
-            files->refresh(this, [this, uid] { emit log_stored(uid); });
-        }
-    });
+    connect(peer, &Peer::logged, this, &Link::logged);
     connect(peer, &Peer::let_go, this, [this, peer](const std::string& uid) {
         for (auto* other : peers_) {
             if (other != peer) {
@@ -438,17 +432,19 @@ void Link::stored(const std::string& uid)
     for (auto* each : peers_) {
         each->library_changed(uid);
     }
-    auto* files = this->files(uid);
-    if (files == nullptr) {
-        return;
+    emit store_changed(uid);
+    // The member list may name another of those connected now. Last: the
+    // list may be one that cannot be read for a moment.
+    introduce(uid);
+}
+
+void Link::logged(const std::string& uid)
+{
+    // As for any file: every peer hears what we have now.
+    for (auto* each : peers_) {
+        each->library_changed(uid);
     }
-    // The rest once the folder is read with what came in it.
-    files->refresh(this, [this, uid] {
-        emit store_changed(uid);
-        // The member list may name another of those connected now. Last: the
-        // list may be one that cannot be read for a moment.
-        introduce(uid);
-    });
+    emit log_stored(uid);
 }
 
 LibraryStore* Link::files(const std::string& uid) const
@@ -502,6 +498,10 @@ void Link::wait_for_writes()
     shared_.files.waitForDone();
     // Entries asked for are read there: none holds a file open once this returns.
     shared_.entries.waitForDone();
+    // What came is written through each library's worker.
+    for (const auto& lib : libraries_) {
+        lib.files->wait_for_writes();
+    }
 }
 
 bool Link::busy() const

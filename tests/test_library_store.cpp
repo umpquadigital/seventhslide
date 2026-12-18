@@ -1,6 +1,7 @@
 // One library's sync folder as everything off its own thread reads it
 // (library_store.hpp): a view made once, read again on a worker of its own,
-// and what cannot be read said, never taken for nothing there.
+// what another computer sent put there in turn and told once the view holds
+// it, and what cannot be read said, never taken for nothing there.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -16,12 +17,14 @@
 
 #include <QCoreApplication>
 #include <QObject>
+#include <QPointer>
 #include <QThreadPool>
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -328,4 +331,138 @@ TEST_CASE("What a connection stores is in the library's view before the computer
         CHECK((!written || in_view));
     }
     CHECK(files->view()->members_now().find("laptop") != nullptr);
+}
+
+TEST_CASE("What is put is in the view before it is told, in the order put", "[librarystore]")
+{
+    using seventhslide::link::Put;
+    using seventhslide::link::Taken;
+    Folder folder;
+    LibraryStore files(folder.uid, folder.store);
+    // The first held once begun: the others are asked meanwhile.
+    folder.faults->add(
+        {.ops = {StoreOp::Write}, .under = "changes/", .times = 1, .fault = seventhslide::test::Fault::Held});
+    QObject context;
+    std::vector<std::int64_t> told;
+    std::vector<bool> in_view;
+    const auto put_change = [&](std::int64_t n) {
+        files.put(
+            [n](seventhslide::sync::SyncStore& store) {
+                store.write(Numbered::Changes, "church", n, "change");
+                return Taken{};
+            },
+            &context,
+            [&, n](const Taken& taken) {
+                CHECK(taken.put == Put::Stored);
+                told.push_back(n);
+                const auto& here = *files.view()->changes.at("church");
+                in_view.push_back(std::ranges::find(here, n) != here.end());
+            });
+    };
+    put_change(3);
+    REQUIRE(wait_until([&] { return folder.faults->held() > 0; }));
+    put_change(4);
+    put_change(5);
+    CHECK(files.busy());
+    folder.faults->let_all();
+    REQUIRE(wait_until([&] { return told.size() == 3; }));
+    CHECK(told == std::vector<std::int64_t>{3, 4, 5});
+    CHECK(in_view == std::vector<bool>{true, true, true});
+    REQUIRE(wait_until([&] { return !files.busy(); }));
+}
+
+TEST_CASE("A put that throws is this computer's trouble, said as such", "[librarystore]")
+{
+    using seventhslide::link::Put;
+    using seventhslide::link::Taken;
+    Folder folder;
+    LibraryStore files(folder.uid, folder.store);
+    QObject context;
+    std::optional<Taken> told;
+    files.put([](seventhslide::sync::SyncStore&) -> Taken { throw std::runtime_error("a fault in the code"); },
+              &context, [&](const Taken& taken) { told = taken; });
+    REQUIRE(wait_until([&] { return told.has_value(); }));
+    CHECK(told->put == Put::Ours);
+    CHECK(told->why == "a fault in the code");
+    REQUIRE(wait_until([&] { return !files.busy(); }));
+}
+
+TEST_CASE("A put is told though its library's store is let go of before the view holds it", "[librarystore]")
+{
+    using seventhslide::link::Taken;
+    Folder folder;
+    auto files = std::make_unique<LibraryStore>(folder.uid, folder.store);
+    QObject context;
+    bool told = false;
+    // The read after the put is held: the store goes while it waits.
+    folder.faults->add({.ops = {StoreOp::Machines}, .under = "members/", .fault = seventhslide::test::Fault::Held});
+    files->put(
+        [](seventhslide::sync::SyncStore& store) {
+            store.write(Numbered::Changes, "church", 3, "three");
+            return Taken{};
+        },
+        &context, [&](const Taken&) { told = true; });
+    REQUIRE(wait_until([&] { return folder.faults->held() > 0; }));
+    std::atomic<bool> going = false;
+    std::thread let_go([&] {
+        while (!going.load()) {
+            std::this_thread::yield();
+        }
+        folder.faults->let_all();
+    });
+    going.store(true);
+    files.reset();
+    let_go.join();
+    CHECK(wait_until([&] { return told; }));
+}
+
+TEST_CASE("An entry put for a connection closed meanwhile is told all the same", "[librarystore][link]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    int heard = 0;
+    QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) { ++heard; });
+    // The laptop's join entry, which the church writes as it comes.
+    const int holding = church.faults->add(
+        {.ops = {StoreOp::Write}, .under = "members/laptop/", .fault = seventhslide::test::Fault::Held});
+    Computer laptop{"laptop", "Laptop"};
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
+    CHECK(church.link.busy());
+    REQUIRE(church.link.peers().size() == 1);
+    const QPointer peer = church.link.peers().front();
+    peer->close("the laptop was switched off");
+    REQUIRE(wait_until([&] { return peer.isNull(); }));
+    const int before = heard;
+    church.faults->remove(holding);
+    church.faults->let_all();
+    REQUIRE(wait_until([&] { return heard > before; }));
+    CHECK(church.list().find("laptop") != nullptr);
+    REQUIRE(wait_until([&] { return !church.link.busy(); }));
+}
+
+TEST_CASE("An entry being put as this computer pauses stays fetched by none other, and is told once put",
+          "[librarystore][link]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    int heard = 0;
+    QObject::connect(&church.link, &Link::store_changed, [&](const std::string&) { ++heard; });
+    const int holding = church.faults->add(
+        {.ops = {StoreOp::Write}, .under = "members/laptop/", .fault = seventhslide::test::Fault::Held});
+    Computer laptop{"laptop", "Laptop"};
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(wait_until([&] { return church.faults->held() > 0; }));
+    church.link.set_paused(true);
+    // Let go of by the connection, it is still in hand: no other asks for it.
+    CHECK(church.link.shared().fetches.claimed(church.uid, "member/laptop/1"));
+    const int before = heard;
+    church.faults->remove(holding);
+    church.faults->let_all();
+    REQUIRE(wait_until([&] { return heard > before; }));
+    CHECK(church.list().find("laptop") != nullptr);
+    REQUIRE(wait_until([&] { return !church.link.busy(); }));
+    CHECK_FALSE(church.link.shared().fetches.claimed(church.uid, "member/laptop/1"));
 }

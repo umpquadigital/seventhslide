@@ -137,7 +137,7 @@ public:
     /// on its way; null for none.
     [[nodiscard]] Peer* peer_with(const crypto::PublicKey& key) const;
     /// Whether any peer still has something on its way, or a library's
-    /// folder is being read.
+    /// folder is being read or written.
     [[nodiscard]] bool busy() const;
     /// Whether a computer connected has yet to say it holds what this
     /// computer made of a library (``Peer::lacks_own``).
@@ -311,9 +311,13 @@ private:
     /// goes at both ends otherwise, and ``Reach`` connects again if not.
     void keep_one(Peer* fresh);
     /// Something went into the store of ``library`` from a connection, or as
-    /// one closed: every peer hears it, and, once the folder is read again,
-    /// the node (``store_changed``) and the members asking to be introduced.
+    /// one closed, through its ``LibraryStore`` (so its view holds it): every
+    /// peer hears it, then the node (``store_changed``) and the members asking
+    /// to be introduced.
     void stored(const std::string& library);
+    /// A shared log entry of ``library`` went into its store so: every peer
+    /// hears it, then whoever shows the log (``log_stored``).
+    void logged(const std::string& library);
     /// The connection clearly better than ``asking`` to fetch ``file`` of
     /// ``library`` with, of those that would ask for it now: the best of them,
     /// or null.
