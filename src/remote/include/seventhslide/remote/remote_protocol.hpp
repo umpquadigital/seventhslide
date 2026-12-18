@@ -26,7 +26,9 @@ namespace seventhslide::remote::protocol {
 /// docs/REMOTE_PROTOCOL.md describes the current one.
 inline constexpr int k_protocol_version = 7;
 
-enum class ArgType { Int, Number, Bool, String, IntArray };
+/// ``Int`` is a whole number that fits an ``int`` (an index, a count, a
+/// duration); ``Id`` one that fits 64 bits, as a record's id does.
+enum class ArgType { Int, Id, Number, Bool, String, IdArray };
 
 struct ArgSpec {
     std::string_view key;

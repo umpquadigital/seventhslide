@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -213,6 +214,63 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         REQUIRE(ok.result.ok);
         REQUIRE(bridge.calls.size() == 1);
         REQUIRE(bridge.calls[0].name == "renameService");
+    }
+}
+
+TEST_CASE("Protocol: an integer argument is refused when it does not fit its type", "[remote]")
+{
+    // An index fits an int, an id 64 bits. A JSON number with no sign is
+    // held unsigned, so its largest values are tried as well as negatives.
+    constexpr std::uint64_t k_largest = UINT64_MAX;
+    constexpr std::int64_t k_past_32_bits = (std::int64_t{1} << 32) + 1;
+
+    struct Case {
+        const char* command;
+        nlohmann::json args;
+        bool ok;
+    };
+    std::vector<Case> cases{
+        {"jumpToLine", {{"lineIndex", 5}}, true},
+        {"jumpToLine", {{"lineIndex", INT32_MAX}}, true},
+        {"jumpToLine", {{"lineIndex", INT32_MIN}}, true},
+        {"jumpToLine", {{"lineIndex", k_past_32_bits}}, false},
+        {"jumpToLine", {{"lineIndex", std::int64_t{INT32_MIN} - 1}}, false},
+        {"jumpToLine", {{"lineIndex", k_largest}}, false},
+        {"removeServiceItem", {{"itemId", 7}}, true},
+        {"removeServiceItem", {{"itemId", std::int64_t{1} << 40}}, true},
+        {"removeServiceItem", {{"itemId", INT64_MIN}}, true},
+        {"removeServiceItem", {{"itemId", std::uint64_t{1} << 63}}, false},
+        {"removeServiceItem", {{"itemId", k_largest}}, false},
+        {"reorderServiceItems", {{"orderedItemIds", {std::int64_t{1} << 40, 2}}}, true},
+        {"reorderServiceItems", {{"orderedItemIds", {1, k_largest}}}, false},
+    };
+    // As they arrive from a phone, parsed from the text.
+    struct Sent {
+        const char* command;
+        const char* args;
+        bool ok;
+    };
+    const std::vector<Sent> sent{
+        {"jumpToLine", R"({"lineIndex": 4294967297})", false},
+        {"jumpToLine", R"({"lineIndex": 2147483648})", false},
+        {"jumpToLine", R"({"lineIndex": 2147483647})", true},
+        {"jumpToLine", R"({"lineIndex": 3})", true},
+        {"jumpToLine", R"({"lineIndex": 3.0})", false},
+        {"removeServiceItem", R"({"itemId": 9223372036854775807})", true},
+        {"removeServiceItem", R"({"itemId": 9223372036854775808})", false},
+    };
+    for (const Sent& c : sent) {
+        cases.push_back({c.command, nlohmann::json::parse(c.args), c.ok});
+    }
+    for (const Case& c : cases) {
+        INFO(c.command << " " << c.args.dump());
+        FakeBridge bridge;
+        const auto out = protocol::dispatch(bridge, c.command, c.args, bridge.view);
+        CHECK(out.result.ok == c.ok);
+        CHECK(bridge.calls.size() == (c.ok ? 1U : 0U));
+        if (!c.ok) {
+            CHECK(out.result.error.find("must be an") != std::string::npos);
+        }
     }
 }
 

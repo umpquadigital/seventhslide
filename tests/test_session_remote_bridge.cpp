@@ -50,6 +50,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <cstdint>
 #include <future>
 #include <set>
 #include <string>
@@ -1162,6 +1163,10 @@ TEST_CASE("Bridge: every command answers arguments that name nothing", "[app][re
             case protocol::ArgType::Int:
                 args[key] = 987654;
                 break;
+            case protocol::ArgType::Id:
+                // Past 32 bits: no record has this id.
+                args[key] = std::int64_t{1} << 40;
+                break;
             case protocol::ArgType::Number:
                 args[key] = 0.0;
                 break;
@@ -1171,7 +1176,7 @@ TEST_CASE("Bridge: every command answers arguments that name nothing", "[app][re
             case protocol::ArgType::String:
                 args[key] = "no-such-thing";
                 break;
-            case protocol::ArgType::IntArray:
+            case protocol::ArgType::IdArray:
                 args[key] = nlohmann::json::array();
                 break;
             }
