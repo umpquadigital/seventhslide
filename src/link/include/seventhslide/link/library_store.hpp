@@ -1,12 +1,12 @@
 #pragma once
 
-// One library's sync folder, as the node, the window, the server and the
-// link's own bookkeeping see it, off the library's own thread. A worker of its
-// own reads the folder, and publishes what it found as a view that never
-// changes once made (``StoreView``): the member list, resolved, and the
-// numbered files, snapshots and admin keys there; or why the folder could not
-// be read. Any thread reads the view, and none of them touches a file to do
-// so.
+// One library's sync folder, as everything off the library's own thread sees
+// it: the link and its connections, the node, the window and the server. A
+// worker of its own reads the folder, and publishes what it found as a view
+// that never changes once made (``StoreView``): the member list, resolved, and
+// the numbered files, snapshots and admin keys there; or why the folder could
+// not be read. Any thread reads the view, and none of them touches a file to
+// do so.
 //
 // What another computer sent is put in the folder through it (``put``), on
 // the same worker, in turn with the reads, and told once the view holds it.

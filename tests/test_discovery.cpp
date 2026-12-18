@@ -104,6 +104,8 @@ void join(Computer& joiner, Computer& church, const MemberLog::Founded& founded,
     const auto code = church.members().invite(role, k_expires, founded.admin);
     join_through(joiner, church.uid, code, church.key(), church.port());
     REQUIRE(settle({&church, &joiner}));
+    INFO("church closed: " << why(church) << "; joiner closed: " << why(joiner));
+    REQUIRE(church.list().find(joiner.me.machine) != nullptr);
     joiner.engine.join(church.uid);
     joiner.sync();
 }
@@ -403,7 +405,7 @@ TEST_CASE("A computer reaches the library's server at its address, and again aft
     const auto server_address = "127.0.0.1:" + std::to_string(server.port());
     join(server, church, founded, Role::Viewer);
     server.members().set_addresses({server_address});
-    server.link.library_changed(church.uid);
+    server.changed(church.uid);
     REQUIRE(settle({&church, &server}));
     join(laptop, church, founded);
     drop_all({&church, &laptop});
@@ -438,7 +440,7 @@ TEST_CASE("An address that answers with another key is tried again only after a 
     Computer pretend{"pretend", "Pretend server"};
     join(pretend, church, founded, Role::Viewer);
     pretend.members().set_addresses({"127.0.0.1:" + std::to_string(church.port())});
-    pretend.link.library_changed(church.uid);
+    pretend.changed(church.uid);
     REQUIRE(settle({&church, &laptop, &pretend}));
     REQUIRE(laptop.list().find("pretend") != nullptr);
     drop_all({&church, &laptop, &pretend});
@@ -503,7 +505,7 @@ TEST_CASE("A name whose IPv6 address does not answer is reached at its IPv4 one"
     QObject::connect(&silent, &QTcpServer::newConnection, [&] { held.push_back(silent.nextPendingConnection()); });
     const auto name = "church.example.org:" + std::to_string(church.port());
     church.members().set_addresses({name});
-    church.link.library_changed(church.uid);
+    church.changed();
     join(laptop, church, founded);
     drop_all({&church, &laptop});
 
@@ -531,7 +533,7 @@ TEST_CASE("A computer is reached at a name, looked up as any other", "[discovery
     const auto founded = put_online(church);
     const auto name = "localhost:" + std::to_string(church.port());
     church.members().set_addresses({name});
-    church.link.library_changed(church.uid);
+    church.changed();
     join(laptop, church, founded);
     drop_all({&church, &laptop});
 
@@ -708,7 +710,7 @@ TEST_CASE("An old computer's entry at an invited address leaves room for the one
     join_through(old, church.uid, church.members().invite(Role::Viewer, k_expires, founded.admin), church.key(), church.port());
     REQUIRE(settle({&church, &old}));
     old.members().set_addresses({far_address});
-    old.link.library_changed(church.uid);
+    old.changed(church.uid);
     REQUIRE(settle({&church, &old}));
     REQUIRE(church.list().find("old") != nullptr);
     REQUIRE(church.list().find("old")->addresses == std::vector<std::string>{far_address});
@@ -961,9 +963,9 @@ TEST_CASE("Addresses further off wait for the network at the start, and give way
     join(far, church, founded, Role::Viewer);
     // Far off, at an address that never answers; the church right here.
     far.members().set_addresses({"192.0.2.1:9"});
-    far.link.library_changed(church.uid);
+    far.changed(church.uid);
     church.members().set_addresses({"127.0.0.1:" + std::to_string(church.port())});
-    church.link.library_changed(church.uid);
+    church.changed();
     REQUIRE(settle({&church, &laptop, &far}));
     REQUIRE(laptop.list().find("far")->addresses == std::vector<std::string>{"192.0.2.1:9"});
     drop_all({&church, &laptop, &far});
@@ -1047,7 +1049,7 @@ TEST_CASE("An attempt that gives way leaves one coming from the other end to get
     join(laptop, church, founded);
     join(far, church, founded, Role::Viewer);
     far.members().set_addresses({"127.0.0.2:" + std::to_string(silent.serverPort())});
-    far.link.library_changed(church.uid);
+    far.changed(church.uid);
     REQUIRE(settle({&church, &laptop, &far}));
     drop_all({&church, &laptop, &far});
     laptop.closed.clear();
@@ -1096,7 +1098,7 @@ TEST_CASE("An address typed for a computer is tried first, kept, and checked", "
     join(laptop, church, founded);
     // The server moved, and the laptop did not hear: what it knows goes nowhere.
     server.members().set_addresses({"192.0.2.1:9"});
-    server.link.library_changed(church.uid);
+    server.changed(church.uid);
     REQUIRE(settle({&church, &server, &laptop}));
     drop_all({&church, &server, &laptop});
     const auto fingerprint = server.key().fingerprint();
@@ -1434,7 +1436,7 @@ TEST_CASE("One that comes back by another connection is introduced again", "[dis
     connect_to_church(stage, church);
     REQUIRE(wait_until([&] { return told == 1; }));
     // Nothing changed: not told again.
-    church.link.library_changed(church.uid);
+    church.changed();
     run_events_for(500);
     CHECK(told == 1);
 

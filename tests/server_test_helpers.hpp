@@ -169,7 +169,7 @@ inline void keep_at(Computer& church, ServerHost& host, const seventhslide::cryp
     INFO("church closed: " << why(church));
     REQUIRE(church.list().find(host.machine(church.uid)) != nullptr);
     church.members().set_key_holder(host.machine(church.uid), true, admin);
-    church.link.library_changed(church.uid);
+    church.changed();
 }
 
 /// ``joiner`` joins through the server on ``code``.

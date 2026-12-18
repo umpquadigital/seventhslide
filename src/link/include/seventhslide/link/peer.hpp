@@ -795,8 +795,9 @@ private:
     /// library is here and the other end may have it. False, sharing nothing,
     /// when not.
     bool admit(const std::string& uid, const nlohmann::json& offered);
-    /// The member list of ``lib`` as its store has it (``sync::member_list``):
-    /// decided by only while it can be read (``now``).
+    /// The member list of ``lib`` as its folder was last read (its
+    /// ``LibraryStore``'s view: no file is read here), decided by only while
+    /// it can be read (``now``).
     [[nodiscard]] sync::MemberList members(const SyncedLibrary& lib) const;
     /// The gate for ``lib`` by ``read``, a read of its list. Throws
     /// ``sync::NotYet`` while the list cannot be read: what came is let in or
@@ -809,6 +810,10 @@ private:
     /// ``uid``, shared over this connection, waits for its member list to be
     /// read again (``undecided_``).
     void undecide(const std::string& uid);
+    /// The list of ``uid``, which waited, was read again (``keep_alive``):
+    /// what waited on it is decided if it can be read now, and the connection
+    /// closes if nothing it shares is left.
+    void list_read_again(const std::string& uid);
     /// ``uid``, waiting for its list (``undecided_``), can be read again: an
     /// offer taken meanwhile is taken now (``take_offer``), and true. False
     /// for a library shared already: it goes on as for any change, and asks

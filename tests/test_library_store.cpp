@@ -466,3 +466,41 @@ TEST_CASE("An entry being put as this computer pauses stays fetched by none othe
     REQUIRE(wait_until([&] { return !church.link.busy(); }));
     CHECK_FALSE(church.link.shared().fetches.claimed(church.uid, "member/laptop/1"));
 }
+
+TEST_CASE("Once a library is shared, what moves between two computers touches its folder off the window's thread alone",
+          "[librarystore][link]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    Computer laptop{"laptop", "Laptop"};
+    join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin), church.key(),
+                 church.port());
+    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(laptop.list().find("laptop") != nullptr);
+    // A change file of the church's engine, written before the count.
+    church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.engine.sync().changes_sent == 1);
+    const auto changes = [](Computer& c) { return c.store.inner().sequences(Numbered::Changes, "church"); };
+    const auto laptop_had = changes(laptop);
+    const auto church_before = church.faults->calls_made().size();
+    const auto laptop_before = laptop.faults->calls_made().size();
+    // And an entry of the church's, written past the plan: what the link
+    // does with both is all the plan sees.
+    const auto entries = [](Computer& c, const std::string& machine) {
+        return c.store.inner().sequences(Numbered::Members, machine).size();
+    };
+    const auto had = entries(laptop, "church");
+    MemberLog(church.store.inner(), church.me, church.uid).rename("Church office");
+    church.changed();
+    REQUIRE(wait_until([&] { return entries(laptop, "church") > had && changes(laptop) == changes(church); }));
+    CHECK(changes(laptop).size() > laptop_had.size());
+    REQUIRE(settle({&church, &laptop}));
+    for (auto* c : {&church, &laptop}) {
+        const auto calls = c->faults->calls_made();
+        const auto from = c == &church ? church_before : laptop_before;
+        for (auto i = from; i < calls.size(); ++i) {
+            INFO(c->me.machine << ": " << seventhslide::test::op_name(calls[i].op) << " " << calls[i].path);
+            CHECK_FALSE(calls[i].window_thread);
+        }
+    }
+}

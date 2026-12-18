@@ -661,7 +661,7 @@ TEST_CASE("A server older than a computer keeps and passes on its files, and say
     body["changes"] = "in a shape only the newer SeventhSlide knows";
     church.store.write(Numbered::Changes, "church", 2,
                        seventhslide::sync::seal(body, {{seventhslide::sync::k_signed_as_computer, &church.me.key}}));
-    church.link.library_changed(church.uid);
+    church.changed();
     REQUIRE(settle_all({&church}, host));
     INFO("church refused: " << (church.refused.empty() ? "" : church.refused.front().toStdString()));
     REQUIRE(host->library(church.uid)->store().sequences(Numbered::Changes, "church")
@@ -689,7 +689,7 @@ TEST_CASE("A server older than a computer keeps and passes on its files, and say
     broken_body["changes"] = "not a list";
     church.store.write(Numbered::Changes, "church", 3,
                        seventhslide::sync::seal(broken_body, {{seventhslide::sync::k_signed_as_computer, &church.me.key}}));
-    church.link.library_changed(church.uid);
+    church.changed();
     REQUIRE(settle_all({&church, &laptop}, host));
     CHECK(host->library(church.uid)->store().sequences(Numbered::Changes, "church")
           == std::vector<std::int64_t>{1, 2});
@@ -1247,7 +1247,7 @@ TEST_CASE("Where a server reaches a computer can be typed for it, there alone", 
 
     // An invite waiting, by the start of its id: where its computer is.
     const auto code = church.members().invite(Role::Viewer, k_expires, founded.admin);
-    church.link.library_changed(uid);
+    church.changed(uid);
     REQUIRE(settle_all({&church}, host));
     const auto id = seventhslide::sync::read_invite(code).invite.id;
     const auto at = host->reach_at(uid, id.substr(0, 6), Addresses{"far.example.org"});
@@ -1594,7 +1594,7 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
         }
     }
     church.members().set_key_holder(here, true, founded.admin);
-    church.link.library_changed(church.uid);
+    church.changed();
     int invite_code = 1;
     std::string invite;
     QElapsedTimer key_came;
@@ -1805,7 +1805,7 @@ TEST_CASE("A server apart is taken as the newest snapshot its members stamped, n
     REQUIRE(seventhslide::test::wait_until([&] {
         return std::ranges::any_of(a.church.link.peers(), [&](const auto* p) { return p->told(a.uid); });
     }));
-    a.church.link.library_changed(a.uid);
+    a.church.changed(a.uid);
     REQUIRE(settle_all({&a.church}, a.host));
     const auto there = a.store().snapshots();
     CHECK(std::ranges::find(there, name) == there.end());

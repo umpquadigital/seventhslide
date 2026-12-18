@@ -131,7 +131,7 @@ void Peer::on_encrypted()
 
 sync::MemberList Peer::members(const SyncedLibrary& lib) const
 {
-    return sync::member_list(*lib.store, lib.uid);
+    return lib.files->view()->members;
 }
 
 sync::Gate Peer::gate_of(const SyncedLibrary& lib, const sync::MemberList& read)

@@ -480,14 +480,13 @@ void Link::keep_one(Peer* fresh)
 
 void Link::library_changed(const std::string& uid)
 {
+    // The engine's own change files and snapshots vouch too.
+    refresh_vouches(uid);
+    // Every peer hears at once: the view holds what changed, so one taken
+    // off the list is served nothing more from now.
     for (auto* peer : peers_) {
         peer->library_changed(uid);
     }
-    if (auto* files = this->files(uid)) {
-        files->refresh();
-    }
-    // The engine's own change files and snapshots vouch too.
-    refresh_vouches(uid);
 }
 
 void Link::wait_for_writes()
