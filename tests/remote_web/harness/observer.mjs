@@ -6,9 +6,8 @@
 const WAIT_TIMEOUT_MS = 5_000;
 
 export class Observer {
-  constructor(app, token, socket) {
+  constructor(app, socket) {
     this.app = app;
-    this.token = token;
     this.socket = socket;
     /** Every section, as the last snapshot and patches left them. */
     this.state = {};
@@ -27,9 +26,13 @@ export class Observer {
       body: JSON.stringify({ pin: app.fixture.pin }),
     });
     if (!res.ok) throw new Error(`Observer sign-in failed: ${res.status}`);
-    const { token } = await res.json();
-    const socket = new WebSocket(`ws://127.0.0.1:${app.port}/ws?token=${encodeURIComponent(token)}`);
-    const observer = new Observer(app, token, socket);
+    // The token comes only in the session cookie; the socket's upgrade
+    // carries it back, as a browser's does.
+    const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0])
+      .find((c) => c.startsWith('ss_remote='));
+    if (!cookie) throw new Error('Observer sign-in set no session cookie');
+    const socket = new WebSocket(`ws://127.0.0.1:${app.port}/ws`, { headers: { Cookie: cookie } });
+    const observer = new Observer(app, socket);
     await observer.waitFor((s) => s.session !== undefined, 'the first snapshot');
     return observer;
   }

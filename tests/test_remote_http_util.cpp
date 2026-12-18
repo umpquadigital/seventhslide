@@ -195,11 +195,9 @@ TEST_CASE("http::json_response and json_error carry body, type, and status", "[r
 
 // --- token_from ----------------------------------------------------------
 //
-// QHttpServerRequest has no public way to set headers or a query, so the three
-// token sources are exercised through a real listening server. The precedence
-// between them is the point: the WebSocket ``?token=`` fallback exists only
-// because a browser cannot set Authorization on an upgrade, and it must not
-// quietly override a header the client did send.
+// QHttpServerRequest has no public way to set headers or a query, so where a
+// token is read from is exercised through a real listening server. The
+// session cookie is the one place: a token in a header or a URL is not read.
 
 namespace {
 
@@ -246,7 +244,8 @@ nlohmann::json get_json(const QString& url,
     return nlohmann::json::parse(body.toStdString(), nullptr, false);
 }
 
-QString mint_token(const QString& base, const QString& pin)
+/// Sign in with ``pin``; the token the answer's cookie carries.
+QByteArray mint_token(const QString& base, const QString& pin)
 {
     QNetworkAccessManager nam;
     QNetworkRequest request{QUrl(base + QStringLiteral("/api/auth"))};
@@ -254,18 +253,18 @@ QString mint_token(const QString& base, const QString& pin)
     const nlohmann::json body{{"pin", pin.toStdString()}};
     QNetworkReply* reply = nam.post(request, QByteArray::fromStdString(body.dump()));
     wait_until([reply] { return reply->isFinished(); });
-    const QByteArray raw = reply->readAll();
+    const QByteArray cookie = reply->rawHeader("Set-Cookie");
     reply->deleteLater();
-    const nlohmann::json parsed = nlohmann::json::parse(raw.toStdString(), nullptr, false);
-    if (!parsed.is_object()) {
+    const QByteArray prefix = QByteArray(http::k_cookie_name) + "=";
+    if (!cookie.startsWith(prefix)) {
         return {};
     }
-    return QString::fromStdString(parsed.value("token", std::string{}));
+    return cookie.mid(prefix.size()).split(';').front();
 }
 
 } // namespace
 
-TEST_CASE("http::token_from reads header, cookie, and query alike", "[remote][http]")
+TEST_CASE("http::token_from reads the session cookie and nothing else", "[remote][http]")
 {
     seventhslide::test::ensure_qt_application();
 
@@ -277,54 +276,28 @@ TEST_CASE("http::token_from reads header, cookie, and query alike", "[remote][ht
     REQUIRE(server.start(cfg));
     const QString base = QStringLiteral("http://127.0.0.1:%1").arg(server.port());
 
-    const QString token = mint_token(base, QStringLiteral("2468"));
+    const QByteArray token = mint_token(base, QStringLiteral("2468"));
     REQUIRE_FALSE(token.isEmpty());
 
     const QString hello = base + QStringLiteral("/api/hello");
+    const QByteArray prefix = QByteArray(http::k_cookie_name) + "=";
 
     // No credential at all.
     const nlohmann::json anon = get_json(hello);
     REQUIRE(anon["needsPin"] == true);
     REQUIRE(anon["authed"] == false);
 
-    // 1. Authorization: Bearer.
-    const nlohmann::json by_header =
-        get_json(hello, {{"Authorization", "Bearer " + token.toUtf8()}});
-    REQUIRE(by_header["authed"] == true);
+    // The session cookie, alone or among others.
+    REQUIRE(get_json(hello, {{"Cookie", prefix + token}})["authed"] == true);
+    REQUIRE(get_json(hello, {{"Cookie", "theme=dark; " + prefix + token + "; tz=UTC"}})["authed"]
+            == true);
+    REQUIRE(get_json(hello, {{"Cookie", prefix + "wrong"}})["authed"] == false);
 
-    // 2. Session cookie.
-    const nlohmann::json by_cookie =
-        get_json(hello, {{"Cookie", QByteArray(http::k_cookie_name) + "=" + token.toUtf8()}});
-    REQUIRE(by_cookie["authed"] == true);
-
-    // The cookie is found among neighbours, not only when it stands alone.
-    const nlohmann::json among_cookies = get_json(
-        hello,
-        {{"Cookie", "theme=dark; " + QByteArray(http::k_cookie_name) + "=" + token.toUtf8()
-                        + "; tz=UTC"}});
-    REQUIRE(among_cookies["authed"] == true);
-
-    // 3. ?token= on the URL (the WebSocket upgrade path).
-    const nlohmann::json by_query =
-        get_json(hello + QStringLiteral("?token=") + token);
-    REQUIRE(by_query["authed"] == true);
-
-    // A wrong token in any position is refused.
-    REQUIRE(get_json(hello, {{"Authorization", "Bearer wrong"}})["authed"] == false);
-    REQUIRE(get_json(hello + QStringLiteral("?token=wrong"))["authed"] == false);
-
-    // Precedence: the header is consulted first, so a stale bearer is NOT
-    // rescued by a good query token. A silent fallback here would mean a
-    // revoked credential could be revived by appending a URL parameter.
-    const nlohmann::json header_beats_query = get_json(
-        hello + QStringLiteral("?token=") + token, {{"Authorization", "Bearer wrong"}});
-    REQUIRE(header_beats_query["authed"] == false);
-
-    // Likewise the cookie is consulted before the query.
-    const nlohmann::json cookie_beats_query = get_json(
-        hello + QStringLiteral("?token=") + token,
-        {{"Cookie", QByteArray(http::k_cookie_name) + "=wrong"}});
-    REQUIRE(cookie_beats_query["authed"] == false);
+    // The token anywhere else is not read: a header a page's script would
+    // have to hold it for, or a URL that history and logs keep.
+    REQUIRE(get_json(hello, {{"Authorization", "Bearer " + token}})["authed"] == false);
+    REQUIRE(get_json(hello + QStringLiteral("?token=") + QString::fromLatin1(token))["authed"]
+            == false);
 
     server.stop();
 }

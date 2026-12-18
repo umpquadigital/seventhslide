@@ -74,34 +74,35 @@ QString Auth::mint_token()
     QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(raw.data()),
                                           raw.size() / sizeof(quint32));
     const QString token = QString::fromLatin1(raw.toHex());
-    tokens_.insert(token, QDateTime::currentDateTimeUtc().addSecs(ttl_.count()));
+    const Clock::time_point now = now_();
+    forget_tokens(now);
+    if (tokens_.size() >= k_max_tokens) {
+        tokens_.erase(std::min_element(tokens_.begin(), tokens_.end()));
+    }
+    tokens_.insert(token, now + ttl_);
     return token;
 }
 
-std::optional<QDateTime> Auth::token_expiry(const QString& token) const
+std::optional<Auth::Clock::duration> Auth::token_remaining(const QString& token) const
 {
     const auto it = tokens_.constFind(token);
-    if (it == tokens_.cend()) {
+    const Clock::time_point now = now_();
+    if (it == tokens_.cend() || it.value() <= now) {
         return std::nullopt;
     }
-    return it.value();
+    return it.value() - now;
 }
 
 bool Auth::valid_token(const QString& token)
 {
-    const QDateTime now = QDateTime::currentDateTimeUtc();
-    for (auto it = tokens_.begin(); it != tokens_.end();) {
-        if (it.value() <= now) {
-            it = tokens_.erase(it);
-        } else {
-            ++it;
-        }
-    }
-    if (token.isEmpty()) {
-        return false;
-    }
-    const auto it = tokens_.constFind(token);
-    return it != tokens_.cend() && it.value() > now;
+    forget_tokens(now_());
+    return !token.isEmpty() && tokens_.contains(token);
+}
+
+void Auth::forget_tokens(Clock::time_point now)
+{
+    tokens_.removeIf(
+        [now](QHash<QString, Clock::time_point>::iterator it) { return it.value() <= now; });
 }
 
 bool Auth::allow_attempt(const QHostAddress& peer) const

@@ -6,7 +6,6 @@
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/util/find.hpp>
 
-#include <QDateTime>
 #include <QHostAddress>
 #include <QHttpServer>
 #include <QHttpServerRequest>
@@ -375,16 +374,16 @@ void RemoteServer::close_when_expired(QWebSocket* socket, const QString& token)
     if (auth_.open_access()) {
         return;
     }
-    // A valid token's expiry is known.
-    const auto expiry = auth_.valid_token(token) ? auth_.token_expiry(token) : std::nullopt;
-    if (!expiry) {
+    const auto left = auth_.token_remaining(token);
+    if (!left) {
         socket->close();
         return;
     }
-    const qint64 left = std::max<qint64>(0, QDateTime::currentDateTimeUtc().msecsTo(*expiry));
     // Precise, and looked at again on waking: a coarse timer may fire up to
     // 5% early, half an hour before a 12-hour token runs out.
-    QTimer::singleShot(std::chrono::milliseconds(left + 1), Qt::PreciseTimer, socket,
+    QTimer::singleShot(std::chrono::ceil<std::chrono::milliseconds>(*left)
+                           + std::chrono::milliseconds(1),
+                       Qt::PreciseTimer, socket,
                        [this, socket, token] { close_when_expired(socket, token); });
 }
 

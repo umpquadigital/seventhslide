@@ -1,9 +1,13 @@
 #pragma once
 
-// Auth - PIN gate, bearer tokens, rate limiting of wrong PINs.
+// Auth - PIN gate, session tokens, rate limiting of wrong PINs.
 //
 // An empty PIN admits every device on the LAN. A set PIN gates both the web
 // app and the WebSocket.
+//
+// A token lasts its lifetime by Auth's clock, the app's own steady clock: a
+// change to the computer's clock does not move it, and on Linux and macOS
+// time the computer sleeps does not count.
 //
 // This is plain HTTP. The PIN controls access; it does not encrypt anything.
 //
@@ -12,7 +16,6 @@
 // every wrong PIN, twice as long as after the one before, and all addresses
 // together get only so many wrong PINs a minute and an hour.
 
-#include <QDateTime>
 #include <QHash>
 #include <QString>
 
@@ -33,6 +36,8 @@ public:
 
     /// How long an issued token stays valid, unless set_token_ttl says.
     static constexpr std::chrono::seconds k_token_ttl{12 * 60 * 60};
+    /// Tokens held at once. Minting one more drops the one that ends first.
+    static constexpr int k_max_tokens = 64;
     /// Upper bound on one address's wait, so a locked-out operator recovers.
     static constexpr std::chrono::seconds k_max_lockout{15 * 60};
     /// Wrong PINs taken from all addresses together within any minute, and
@@ -42,7 +47,7 @@ public:
     /// An address's wrong PINs are forgotten once its last is this old.
     static constexpr std::chrono::hours k_forget_after{1};
 
-    /// ``now`` is the clock the rate limit reads.
+    /// ``now`` is the clock the rate limit and the tokens read.
     explicit Auth(std::function<Clock::time_point()> now = &Clock::now);
 
     /// Replace the PIN (trimmed). Any change - including clearing it -
@@ -60,9 +65,9 @@ public:
     [[nodiscard]] QString mint_token();
     /// True when the token is known and unexpired. Sweeps expired entries.
     [[nodiscard]] bool valid_token(const QString& token);
-    /// When ``token`` stops being valid; nullopt for a token never issued
-    /// (or already dropped).
-    [[nodiscard]] std::optional<QDateTime> token_expiry(const QString& token) const;
+    /// How long ``token`` stays valid; nullopt for one that is not valid
+    /// (never issued, ended, or dropped).
+    [[nodiscard]] std::optional<Clock::duration> token_remaining(const QString& token) const;
 
     /// False while ``peer`` must wait before it may enter a PIN.
     [[nodiscard]] bool allow_attempt(const QHostAddress& peer) const;
@@ -79,6 +84,8 @@ private:
         Clock::time_point locked_until;
     };
 
+    /// Drop the tokens that have ended.
+    void forget_tokens(Clock::time_point now);
     /// When every address may try again; ``now`` or earlier when it may now.
     [[nodiscard]] Clock::time_point all_wait_until(Clock::time_point now) const;
     /// Drop what is older than the rate limit looks back.
@@ -87,7 +94,7 @@ private:
     std::function<Clock::time_point()> now_;
     QString pin_;
     std::chrono::seconds ttl_ = k_token_ttl;
-    QHash<QString, QDateTime> tokens_;  ///< token -> expiry
+    QHash<QString, Clock::time_point> tokens_;  ///< token -> when it ends
     /// By http::sender_key. An entry is made only by a wrong PIN that was
     /// allowed, so with failures_ this holds at most an hour's allowance.
     QHash<QString, Attempts> attempts_;

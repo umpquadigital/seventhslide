@@ -346,7 +346,7 @@ void RemoteServer::register_api_routes()
                 return http::json_error("forbidden", Status::Forbidden);
             }
             if (auth_.open_access()) {
-                return http::json_response(nlohmann::json{{"token", ""}, {"open", true}});
+                return http::json_response(nlohmann::json{{"open", true}});
             }
             if (request.body().size() > k_max_auth_body) {
                 return http::json_error("request too large", Status::PayloadTooLarge);
@@ -366,8 +366,8 @@ void RemoteServer::register_api_routes()
             auth_.note_success(peer);
             const QString token = auth_.mint_token();
 
-            QHttpServerResponse response = http::json_response(
-                nlohmann::json{{"token", token.toStdString()}, {"open", false}});
+            // The token goes only into the cookie, where no script can read it.
+            QHttpServerResponse response = http::json_response(nlohmann::json{{"open", false}});
             QHttpHeaders headers = response.headers();
             headers.append(QHttpHeaders::WellKnownHeader::SetCookie,
                            QString::fromLatin1(http::k_cookie_name) + "=" + token

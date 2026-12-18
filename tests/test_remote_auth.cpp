@@ -5,6 +5,8 @@
 #include <QHostAddress>
 
 #include <chrono>
+#include <cstddef>
+#include <vector>
 
 using seventhslide::remote::Auth;
 using namespace std::chrono_literals;
@@ -63,6 +65,37 @@ TEST_CASE("Auth: tokens are minted and honoured", "[remote]")
     REQUIRE(auth.valid_token(token));
     REQUIRE_FALSE(auth.valid_token(QStringLiteral("not-a-token")));
     REQUIRE_FALSE(auth.valid_token(QString{}));
+}
+
+TEST_CASE("Auth: a token ends when Auth's clock has run its lifetime", "[remote]")
+{
+    // The clock the rate limit reads, not the computer's: setting the
+    // computer's clock neither ends a token early nor keeps it longer.
+    Clocked c;
+    c.auth.set_token_ttl(1h);
+    const QString token = c.auth.mint_token();
+    CHECK(c.auth.token_remaining(token) == Auth::Clock::duration(1h));
+    c.now += 1h - 1s;
+    CHECK(c.auth.valid_token(token));
+    CHECK(c.auth.token_remaining(token) == Auth::Clock::duration(1s));
+    c.now += 1s;
+    CHECK_FALSE(c.auth.valid_token(token));
+    CHECK_FALSE(c.auth.token_remaining(token).has_value());
+}
+
+TEST_CASE("Auth: past the tokens it holds, one more drops the one that ends first", "[remote]")
+{
+    Clocked c;
+    std::vector<QString> tokens;
+    for (int i = 0; i <= Auth::k_max_tokens; ++i) {
+        tokens.push_back(c.auth.mint_token());
+        c.now += 1s;
+    }
+    CHECK_FALSE(c.auth.valid_token(tokens.front()));
+    for (std::size_t i = 1; i < tokens.size(); ++i) {
+        INFO("token " << i);
+        CHECK(c.auth.valid_token(tokens[i]));
+    }
 }
 
 TEST_CASE("Auth: changing the PIN invalidates issued tokens", "[remote]")

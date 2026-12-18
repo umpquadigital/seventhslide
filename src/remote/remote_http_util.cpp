@@ -5,7 +5,6 @@
 #include <QHttpHeaders>
 #include <QHttpServerRequest>
 #include <QUrl>
-#include <QUrlQuery>
 
 #include <algorithm>
 #include <iterator>
@@ -39,27 +38,14 @@ QHttpServerResponse json_error(const std::string& message,
 
 QString token_from(const QHttpServerRequest& request)
 {
-    const QHttpHeaders headers = request.headers();
-    const QByteArray auth =
-        headers.value(QHttpHeaders::WellKnownHeader::Authorization).toByteArray();
-    if (auth.startsWith("Bearer ")) {
-        return QString::fromLatin1(auth.mid(7)).trimmed();
-    }
     const QByteArray cookies =
-        headers.value(QHttpHeaders::WellKnownHeader::Cookie).toByteArray();
+        request.headers().value(QHttpHeaders::WellKnownHeader::Cookie).toByteArray();
     const QByteArray prefix = QByteArray(k_cookie_name) + "=";
     for (const QByteArray& part : cookies.split(';')) {
         const QByteArray trimmed = part.trimmed();
         if (trimmed.startsWith(prefix)) {
             return QString::fromLatin1(trimmed.mid(prefix.size()));
         }
-    }
-    // WebSocket constructors cannot set Authorization; the client passes the
-    // token on the upgrade URL when the cookie is not yet available.
-    const QUrlQuery query(request.query());
-    const QString from_query = query.queryItemValue(QStringLiteral("token"));
-    if (!from_query.isEmpty()) {
-        return from_query;
     }
     return {};
 }

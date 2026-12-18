@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/remote/remote_http_util.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/remote/remote_server.hpp>
 
@@ -136,13 +137,19 @@ struct Fixture {
     }
 };
 
+/// The Cookie header that carries ``token``, as a browser sends it.
+QByteArray session_cookie(const QByteArray& token)
+{
+    return QByteArray(seventhslide::remote::http::k_cookie_name) + "=" + token;
+}
+
 QByteArray http_get(const QString& url, int* status = nullptr,
-                    const QByteArray& bearer = {})
+                    const QByteArray& token = {})
 {
     QNetworkAccessManager nam;
     QNetworkRequest request{QUrl(url)};
-    if (!bearer.isEmpty()) {
-        request.setRawHeader("Authorization", "Bearer " + bearer);
+    if (!token.isEmpty()) {
+        request.setRawHeader("Cookie", session_cookie(token));
     }
     QNetworkReply* reply = nam.get(request);
     wait_until([reply] { return reply->isFinished(); });
@@ -154,7 +161,8 @@ QByteArray http_get(const QString& url, int* status = nullptr,
     return body;
 }
 
-QByteArray http_post_json(const QString& url, const QByteArray& body, int* status)
+QByteArray http_post_json(const QString& url, const QByteArray& body, int* status,
+                          QByteArray* set_cookie = nullptr)
 {
     QNetworkAccessManager nam;
     QNetworkRequest request{QUrl(url)};
@@ -162,9 +170,34 @@ QByteArray http_post_json(const QString& url, const QByteArray& body, int* statu
     QNetworkReply* reply = nam.post(request, body);
     wait_until([reply] { return reply->isFinished(); });
     *status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (set_cookie != nullptr) {
+        *set_cookie = reply->rawHeader("Set-Cookie");
+    }
     const QByteArray out = reply->readAll();
     reply->deleteLater();
     return out;
+}
+
+/// Sign in at ``base`` with ``pin``; the token the answer's cookie carries.
+QByteArray sign_in(const QString& base, const QString& pin)
+{
+    int status = 0;
+    QByteArray set_cookie;
+    http_post_json(base + "/api/auth", QByteArray(R"({"pin":")") + pin.toUtf8() + R"("})",
+                   &status, &set_cookie);
+    REQUIRE(status == 200);
+    const QByteArray prefix = QByteArray(seventhslide::remote::http::k_cookie_name) + "=";
+    REQUIRE(set_cookie.startsWith(prefix));
+    return set_cookie.mid(prefix.size()).split(';').front();
+}
+
+/// Open ``client``'s socket to ``port`` as the remote's page does, signed in
+/// with ``token``.
+void open_socket(QWebSocket& client, quint16 port, const QByteArray& token)
+{
+    QNetworkRequest request{QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(port))};
+    request.setRawHeader("Cookie", session_cookie(token));
+    client.open(request);
 }
 
 } // namespace
@@ -556,29 +589,44 @@ TEST_CASE("RemoteServer: a PIN gates the API and the socket", "[remote]")
     http_get(fx.base() + "/api/library/songs", &status);
     REQUIRE(status == 401);
 
-    const QByteArray body = http_post_json(fx.base() + "/api/auth", R"({"pin":"4321"})", &status);
+    // The token comes only in the cookie, where no script on the page can
+    // read it.
+    QByteArray set_cookie;
+    const QByteArray body =
+        http_post_json(fx.base() + "/api/auth", R"({"pin":"4321"})", &status, &set_cookie);
     REQUIRE(status == 200);
-    const auto token = nlohmann::json::parse(body.toStdString())
-                           .at("token").get<std::string>();
-    REQUIRE_FALSE(token.empty());
+    CHECK(nlohmann::json::parse(body.toStdString()) == nlohmann::json{{"open", false}});
+    CHECK(set_cookie.contains("; HttpOnly"));
+    const QByteArray prefix = QByteArray(seventhslide::remote::http::k_cookie_name) + "=";
+    REQUIRE(set_cookie.startsWith(prefix));
+    const QByteArray token = set_cookie.mid(prefix.size()).split(';').front();
+    REQUIRE_FALSE(token.isEmpty());
 
     http_post_json(fx.base() + "/api/auth", R"({"pin":"0000"})", &status);
     REQUIRE(status == 401);
 
-    http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
+    http_get(fx.base() + "/api/library/songs", &status, token);
     REQUIRE(status == 200);
 
-    // Browsers cannot set Authorization on a WebSocket constructor; the token
-    // travels as a query parameter on the upgrade URL.
+    // The socket is let in by the cookie its upgrade carries, and not by the
+    // token in its address.
+    QWebSocket refused;
+    bool ended = false;
+    QObject::connect(&refused, &QWebSocket::disconnected, [&ended] { ended = true; });
+    QObject::connect(&refused, &QWebSocket::errorOccurred, [&ended] { ended = true; });
+    refused.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws?token=%2")
+                          .arg(fx.server.port())
+                          .arg(QString::fromLatin1(token))));
+    REQUIRE(wait_until([&ended] { return ended; }));
+    CHECK(fx.server.client_count() == 0);
+
     QWebSocket client;
     std::vector<nlohmann::json> received;
     QObject::connect(&client, &QWebSocket::textMessageReceived,
                      [&received](const QString& text) {
                          received.push_back(nlohmann::json::parse(text.toStdString()));
                      });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws?token=%2")
-                         .arg(fx.server.port())
-                         .arg(QString::fromStdString(token))));
+    open_socket(client, fx.server.port(), token);
     REQUIRE(wait_until([&received] { return received.size() >= 2; }));
     REQUIRE(received[0].at("type") == "hello");
     REQUIRE(received[1].at("type") == "snapshot");
@@ -656,20 +704,14 @@ TEST_CASE("RemoteServer: a socket closes when the token it opened with expires",
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("4321"), std::chrono::seconds(2)));
 
-    int status = 0;
-    const QByteArray body =
-        http_post_json(fx.base() + "/api/auth", R"({"pin":"4321"})", &status);
-    REQUIRE(status == 200);
-    const auto token = nlohmann::json::parse(body.toStdString()).at("token").get<std::string>();
+    const QByteArray token = sign_in(fx.base(), QStringLiteral("4321"));
 
     QWebSocket client;
     bool greeted = false;
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&greeted](const QString& text) {
         greeted = greeted || nlohmann::json::parse(text.toStdString()).at("type") == "snapshot";
     });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws?token=%2")
-                         .arg(fx.server.port())
-                         .arg(QString::fromStdString(token))));
+    open_socket(client, fx.server.port(), token);
     REQUIRE(wait_until([&greeted] { return greeted; }));
     CHECK(client.state() == QAbstractSocket::ConnectedState);
 
@@ -677,7 +719,8 @@ TEST_CASE("RemoteServer: a socket closes when the token it opened with expires",
                        6000));
     // And the token is refused from here on, as the client finds when it
     // tries to reconnect.
-    http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
+    int status = 0;
+    http_get(fx.base() + "/api/library/songs", &status, token);
     CHECK(status == 401);
 }
 
@@ -690,20 +733,14 @@ TEST_CASE("RemoteServer: a signed-in socket stays open past its token once the P
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("4321"), std::chrono::seconds(2)));
 
-    int status = 0;
-    const QByteArray body =
-        http_post_json(fx.base() + "/api/auth", R"({"pin":"4321"})", &status);
-    REQUIRE(status == 200);
-    const auto token = nlohmann::json::parse(body.toStdString()).at("token").get<std::string>();
+    const QByteArray token = sign_in(fx.base(), QStringLiteral("4321"));
 
     QWebSocket client;
     bool greeted = false;
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&greeted](const QString& text) {
         greeted = greeted || nlohmann::json::parse(text.toStdString()).at("type") == "snapshot";
     });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws?token=%2")
-                         .arg(fx.server.port())
-                         .arg(QString::fromStdString(token))));
+    open_socket(client, fx.server.port(), token);
     REQUIRE(wait_until([&greeted] { return greeted; }));
 
     fx.server.set_pin({});
@@ -716,20 +753,14 @@ namespace {
 
 /// A socket signed in with ``pin`` on ``fx``, greeted; its token in
 /// ``token``.
-void open_signed_in(Fixture& fx, QWebSocket& client, const QString& pin, std::string& token)
+void open_signed_in(Fixture& fx, QWebSocket& client, const QString& pin, QByteArray& token)
 {
-    int status = 0;
-    const QByteArray body = http_post_json(
-        fx.base() + "/api/auth", QByteArray(R"({"pin":")") + pin.toUtf8() + R"("})", &status);
-    REQUIRE(status == 200);
-    token = nlohmann::json::parse(body.toStdString()).at("token").get<std::string>();
+    token = sign_in(fx.base(), pin);
     bool greeted = false;
     QObject::connect(&client, &QWebSocket::textMessageReceived, [&greeted](const QString& text) {
         greeted = greeted || nlohmann::json::parse(text.toStdString()).at("type") == "snapshot";
     });
-    client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws?token=%2")
-                         .arg(fx.server.port())
-                         .arg(QString::fromStdString(token))));
+    open_socket(client, fx.server.port(), token);
     REQUIRE(wait_until([&greeted] { return greeted; }));
 }
 
@@ -742,7 +773,7 @@ TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devic
     Fixture fx;
     REQUIRE(fx.listen(QStringLiteral("4321")));
     QWebSocket client;
-    std::string token;
+    QByteArray token;
     open_signed_in(fx, client, QStringLiteral("4321"), token);
 
     // As each save of the settings does, with or without the spaces the
@@ -754,7 +785,7 @@ TEST_CASE("RemoteServer: saving settings with the same PIN keeps signed-in devic
     CHECK(client.state() == QAbstractSocket::ConnectedState);
     CHECK(fx.server.client_count() == 1);
     int status = 0;
-    http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
+    http_get(fx.base() + "/api/library/songs", &status, token);
     CHECK(status == 200);
 }
 
@@ -765,7 +796,7 @@ TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
     REQUIRE(fx.listen(QStringLiteral("4321")));
     QWebSocket first;
     QWebSocket second;
-    std::string token;
+    QByteArray token;
     open_signed_in(fx, first, QStringLiteral("4321"), token);
     open_signed_in(fx, second, QStringLiteral("4321"), token);
     REQUIRE(fx.server.client_count() == 2);
@@ -777,7 +808,7 @@ TEST_CASE("RemoteServer: a new PIN closes every signed-in socket", "[remote]")
     }));
     CHECK(wait_until([&fx] { return fx.server.client_count() == 0; }));
     int status = 0;
-    http_get(fx.base() + "/api/library/songs", &status, QByteArray::fromStdString(token));
+    http_get(fx.base() + "/api/library/songs", &status, token);
     CHECK(status == 401);
 }
 

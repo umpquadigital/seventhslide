@@ -26,8 +26,9 @@ inline constexpr char k_cookie_name[] = "ss_remote";
 [[nodiscard]] QHttpServerResponse json_error(const std::string& message,
                                              QHttpServerResponse::StatusCode status);
 
-/// Bearer token from the Authorization header, the session cookie, or a
-/// ``?token=`` query (browsers cannot set headers on a WebSocket handshake).
+/// The token in the session cookie (k_cookie_name), the one place a token
+/// travels: HttpOnly, so no script on the page can read it, and never in a
+/// URL, where history and logs would keep it.
 [[nodiscard]] QString token_from(const QHttpServerRequest& request);
 
 /// Whether the request may come from where it says: no ``Origin`` (not a
