@@ -114,8 +114,8 @@ struct Surface {
     /// Painted into instead of ``image`` while a destination still holds that
     /// one (a window's texture keeps its image until it is replaced). Without
     /// it, the next composite would copy the whole held buffer before painting
-    /// over it; with it, the two alternate. Allocated only once a destination
-    /// actually holds on.
+    /// over it; with it, the two alternate (``free_to_paint``). Allocated only
+    /// once a destination actually holds on.
     QImage spare;
     /// Transition frames painted here since the scratch was last rebuilt.
     int fade_samples = 0;
@@ -149,6 +149,20 @@ struct CutSurface {
 /// seated destination asks for is never evicted.
 constexpr std::size_t k_max_surfaces = 4;
 
+/// Make ``image`` free to paint into without copying it first: while a
+/// destination still holds it, its ``spare`` takes its place and the two
+/// alternate; with both held, a new one (null, made at the size wanted).
+void free_to_paint(QImage& image, QImage& spare)
+{
+    if (image.isNull() || image.isDetached()) {
+        return;
+    }
+    std::swap(image, spare);
+    if (!image.isNull() && !image.isDetached()) {
+        image = QImage();
+    }
+}
+
 /// Fill ``into`` with ``letterbox`` outside ``target``.
 void fill_outside(QImage& into, const PixelRect& target, QRgb letterbox)
 {
@@ -176,11 +190,12 @@ void draw_cut(QImage& into, const QImage& composite, const ViewFit& fit, QRgb le
     if (to.x != 0 || to.y != 0 || to.width != into.width() || to.height != into.height()) {
         fill_outside(into, to, letterbox);
     }
-    // ``fit_view`` keeps the source inside the composite it sizes.
+    // ``fit_view`` keeps the source inside the composite it sizes, and both
+    // are premultiplied ARGB32.
     Q_ASSERT(from.x >= 0 && from.y >= 0 && from.x + from.width <= composite.width()
              && from.y + from.height <= composite.height());
-    if (from.width == to.width && from.height == to.height
-        && composite.format() == into.format()) {
+    Q_ASSERT(composite.format() == into.format());
+    if (from.width == to.width && from.height == to.height) {
         // The same pixels: copied, never resampled.
         constexpr auto pixel = static_cast<std::ptrdiff_t>(sizeof(QRgb));
         const auto bytes = static_cast<std::size_t>(to.width) * sizeof(QRgb);
@@ -383,17 +398,9 @@ public:
             snap, QSize(part.fit.composite_width, part.fit.composite_height), part.letterbox);
         QElapsedTimer timer;
         timer.start();
-        if (!it->image.isNull() && !it->image.isDetached()) {
-            std::swap(it->image, it->spare);
-            if (!it->image.isNull() && !it->image.isDetached()) {
-                // Both held (two destinations showing this part): a buffer of
-                // its own, rather than a copy of a held one to paint over.
-                it->image = QImage();
-            }
-        }
+        free_to_paint(it->image, it->spare);
         const QSize size(part.fit.dest_width, part.fit.dest_height);
-        if (it->image.size() != size
-            || it->image.format() != QImage::Format_ARGB32_Premultiplied) {
+        if (it->image.size() != size) {
             it->image = QImage(size, QImage::Format_ARGB32_Premultiplied);
         }
         // The composite is read in place, never copied: a copy kept would
@@ -495,9 +502,7 @@ private:
             return {&*it, false, 0.0};  // another destination already composited this one
         }
         drop_stale(*it, snap);
-        if (!it->image.isNull() && !it->image.isDetached()) {
-            std::swap(it->image, it->spare);
-        }
+        free_to_paint(it->image, it->spare);
 
         const SceneResources res = resources(snap);
         ScenePresentation pres;
@@ -983,15 +988,9 @@ void ScenePresenter::set_fade_progress_for_test(double t)
 std::optional<PresenterCut> ScenePresenter::cut_for(QSize size, QRgb letterbox,
                                                     const OutputView& view) const
 {
-    if (!whole_ || !view.region.valid()) {
-        return std::nullopt;
-    }
     PresenterCut cut;
-    cut.view.region = view.region;
-    if (view.blend.valid_for(view.region)) {
-        cut.view.blend = view.blend;
-    }
-    if (cut.view.whole()) {
+    cut.view = as_drawn(view);
+    if (!whole_ || cut.view.whole()) {
         return std::nullopt;
     }
     // The canvas the worker paints this snapshot at: the top stack's frame,

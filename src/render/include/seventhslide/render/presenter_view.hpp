@@ -54,7 +54,7 @@ public:
     void set_letterbox(const QColor& color);
 
     /// Show ``view``'s part of the output (all of it by default), kept in
-    /// its shape inside the item.
+    /// its shape inside the item. Taken as it is drawn (``as_drawn``).
     void set_view(const OutputView& view);
     /// The view it shows (``set_view``).
     [[nodiscard]] const OutputView& view() const noexcept { return view_; }
