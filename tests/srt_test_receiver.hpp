@@ -1,20 +1,26 @@
 #pragma once
 
 // A test's own SRT receiver, through FFmpeg as OBS or a decoder would read a
-// stream: it connects (or waits), reads what the stream carries, and counts
-// the packets of each kind that come. And a port for a test's stream.
+// stream: it connects (or waits), reads what the stream carries, counts the
+// packets of each kind that come, and decodes the first picture. And a port
+// for a test's stream.
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/dict.h>
+#include <libavutil/pixdesc.h>
 }
+
+#include <seventhslide/audio/ffmpeg.hpp>
 
 #include <QHostAddress>
 #include <QUdpSocket>
 
 #include <chrono>
+#include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace seventhslide::test {
@@ -105,6 +111,53 @@ public:
         }
         av_packet_free(&packet);
         return out;
+    }
+
+    /// The brightness (8-bit luma) at the middle of the first picture read
+    /// from here on, decoded; none when no picture comes within ``timeout``,
+    /// it cannot be decoded, or it is not 8-bit YUV.
+    std::optional<int> first_picture_luma(std::chrono::milliseconds timeout)
+    {
+        deadline_ = std::chrono::steady_clock::now() + timeout;
+        if (video_ < 0) {
+            return std::nullopt;
+        }
+        const AVCodecParameters* params = ctx_->streams[video_]->codecpar;
+        const AVCodec* codec = avcodec_find_decoder(params->codec_id);
+        if (codec == nullptr) {
+            return std::nullopt;
+        }
+        seventhslide::audio::CodecPtr decoder(avcodec_alloc_context3(codec));
+        seventhslide::audio::PacketPtr packet(av_packet_alloc());
+        seventhslide::audio::FramePtr picture(av_frame_alloc());
+        if (!decoder || !packet || !picture
+            || avcodec_parameters_to_context(decoder.get(), params) < 0
+            || avcodec_open2(decoder.get(), codec, nullptr) < 0) {
+            return std::nullopt;
+        }
+        while (std::chrono::steady_clock::now() < deadline_ && av_read_frame(ctx_, packet.get()) >= 0) {
+            const bool sent = packet->stream_index != video_
+                              || avcodec_send_packet(decoder.get(), packet.get()) >= 0;
+            av_packet_unref(packet.get());
+            if (!sent) {
+                continue;
+            }
+            // The decoder may want several packets before its first picture.
+            if (avcodec_receive_frame(decoder.get(), picture.get()) < 0) {
+                continue;
+            }
+            const AVPixFmtDescriptor* desc =
+                av_pix_fmt_desc_get(static_cast<AVPixelFormat>(picture->format));
+            if (desc == nullptr || (desc->flags & AV_PIX_FMT_FLAG_RGB) != 0
+                || desc->comp[0].depth != 8) {
+                return std::nullopt;
+            }
+            // Luma is the first plane of every planar YUV format.
+            const int x = picture->width / 2;
+            const int y = picture->height / 2;
+            return picture->data[0][static_cast<std::ptrdiff_t>(y) * picture->linesize[0] + x];
+        }
+        return std::nullopt;
     }
 
 private:
