@@ -50,8 +50,10 @@ struct TokenHit {
 [[nodiscard]] int count_field_usage(const Document& doc, std::string_view name);
 
 /// Rewrite every ``{old}`` / ``{-old}`` to ``{new}`` / ``{-new}``, keeping the
-/// hide form per occurrence. An empty ``new_name`` removes the token text.
-/// Returns the number of occurrences changed.
+/// hide form per occurrence. An empty ``new_name`` removes the token text. A
+/// cue whose text changes carries each linked box's styling of it, as any
+/// edit of the cue does (``carry_cue_overlays``). Returns the number of
+/// occurrences changed.
 int rewrite_field_token(Document& doc, std::string_view old_name, std::string_view new_name);
 
 
