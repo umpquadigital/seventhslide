@@ -3,7 +3,9 @@
 #include "json_read.hpp"
 #include "seventhslide/crypto/encoding.hpp"
 #include "seventhslide/db/sync_tables.hpp"
+#include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/sync_store.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -185,6 +187,9 @@ ChangeFile read_change_file(const json& j)
         refuse_newer(k_read, j, k_change_format);
     }
     ChangeFile file = read_label(j);
+    if (!util::is_printable(file.computer, k_longest_computer_name)) {
+        k_read.malformed("computer is not a name a computer may go by");
+    }
     file.counter = k_read.counter(j, "counter");
     const auto& changes = k_read.member(j, "changes");
     if (!changes.is_array()) {

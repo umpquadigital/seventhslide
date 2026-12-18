@@ -90,9 +90,10 @@ inline bool about_this_computer(const db::DatabaseError& ex)
 
 /// Run ``step``, in a transaction or savepoint of its caller's that is rolled
 /// back when it throws. Nothing when it went through; why not when it threw
-/// for what it was given: a field its table has not, a write the database
-/// refuses for what it holds. What is this computer's failing and not what
-/// it was given (``about_this_computer``) is thrown on.
+/// for what it was given: a field its table has not, a value of a kind it
+/// cannot use, a write the database refuses for what it holds. What is this
+/// computer's failing and not what it was given (``about_this_computer``) is
+/// thrown on.
 template <typename Step>
 std::optional<NotApplied> not_applicable(Step&& step)
 {
@@ -106,6 +107,8 @@ std::optional<NotApplied> not_applicable(Step&& step)
         return NotApplied{{}, 0, util::message_for_people(ex), ex.what()};
     } catch (const std::invalid_argument& ex) {
         return NotApplied{{}, 0, ex.what(), ex.what()};
+    } catch (const nlohmann::json::exception& ex) {
+        return NotApplied{{}, 0, util::message_for_people(ex), ex.what()};
     } catch (const std::runtime_error& ex) {
         return NotApplied{{}, 0, util::message_for_people(ex), ex.what()};
     }

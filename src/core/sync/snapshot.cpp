@@ -6,7 +6,9 @@
 #include "seventhslide/db/sync_tables.hpp"
 #include "seventhslide/json/parse.hpp"
 #include "seventhslide/sync/change_file.hpp"
+#include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/sync_store.hpp"
+#include "seventhslide/util/text_encoding.hpp"
 
 #include <algorithm>
 #include <array>
@@ -84,7 +86,8 @@ db::HeldChange held_from_json(const JsonRead& read, const json& h)
         read.malformed("a held change's machine is not a machine id");
     }
     // The change as the engine keeps it: one it can read, of the record it
-    // is held for, with the file's counter and computer.
+    // is held for, with the file's counter and computer (a name a computer
+    // may go by, or none, as a change file has it).
     Change change;
     try {
         change = change_from_json(held.change);
@@ -97,7 +100,9 @@ db::HeldChange held_from_json(const JsonRead& read, const json& h)
     if (held.change.contains("counter")) {
         (void)read.counter(held.change, "counter");
     }
-    (void)read.optional_text(held.change, "computer");
+    if (!util::is_printable(read.optional_text(held.change, "computer"), k_longest_computer_name)) {
+        read.malformed("a held change's computer is not a name a computer may go by");
+    }
     return held;
 }
 

@@ -39,7 +39,7 @@ json shared_form(std::string_view table, const json& document)
 
 SyncEngine::SyncEngine(db::Database& db, SyncStore& store, std::filesystem::path media, Identity me)
     : db_(db), book_(db), store_(store), media_(std::move(media)), key_(std::move(me.key)),
-      machine_(std::move(me.machine)), computer_(std::move(me.computer))
+      machine_(std::move(me.machine)), computer_(fit_computer_name(me.computer))
 {
 }
 
