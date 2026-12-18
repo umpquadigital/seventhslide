@@ -9,6 +9,7 @@
 
 #include "pixel_compare.hpp"
 #include "recording_sink.hpp"
+#include "sans_family.hpp"
 #include "test_qt_app.hpp"
 #include "test_wait.hpp"
 
@@ -24,7 +25,6 @@
 
 #include <QColor>
 #include <QElapsedTimer>
-#include <QFontDatabase>
 #include <QImage>
 #include <QRect>
 #include <QRgb>
@@ -42,30 +42,13 @@ using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneTextContent;
 using seventhslide::scene::SceneTextLine;
 using seventhslide::test::RecordingSink;
+using seventhslide::test::sans_family;
 using seventhslide::test::run_events_for;
 
 namespace {
 
 constexpr int k_canvas_w = 200;
 constexpr int k_canvas_h = 100;
-
-/// A sans family this machine has. Naming one it lacks (DejaVu Sans on a Mac)
-/// makes Qt search every installed font for an alias the first time it is
-/// asked: about 850 ms on macOS, spent on the compositor thread inside the
-/// first composite, by which time a wall-clock fade is already over.
-[[nodiscard]] const std::string& sans_family()
-{
-    static const std::string family = [] {
-        const QStringList installed = QFontDatabase::families();
-        for (const char* name : {"DejaVu Sans", "Helvetica", "Arial"}) {
-            if (installed.contains(QLatin1StringView(name))) {
-                return std::string(name);
-            }
-        }
-        return QFontDatabase::systemFont(QFontDatabase::GeneralFont).family().toStdString();
-    }();
-    return family;
-}
 
 /// A frame whose only content is one big word in ``color``. Two frames that
 /// differ just in colour paint the same glyphs in the same place, so a single

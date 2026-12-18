@@ -11,6 +11,9 @@
 #include <QPainter>
 
 #include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <cstring>
 #include <optional>
 #include <memory>
 #include <map>
@@ -74,9 +77,10 @@ struct ScenePresenter::Snapshot {
     /// until the paint that uses it is done.
     std::shared_ptr<BackgroundImageCache> cache;
     const layout::QtFontFaces* faces = nullptr;
-    /// The shapes the seated destinations ask for; none while nothing is
-    /// seated.
+    /// The shapes the seated destinations ask for, and the parts; none while
+    /// nothing is seated.
     std::optional<std::vector<std::pair<QSize, QRgb>>> in_use;
+    std::optional<std::vector<PresenterCut>> cuts_in_use;
 };
 
 namespace {
@@ -124,10 +128,129 @@ struct Surface {
     std::map<std::string, std::pair<std::uint64_t, QImage>> carried;
 };
 
-/// At most this many destination shapes are kept; the least recently
-/// composited is evicted. Real outputs have one to three, and the operator's
-/// preview one more.
+/// One destination's part of the output, cut from a composite of the whole
+/// canvas.
+struct CutSurface {
+    PresenterCut cut;
+    std::uint64_t revision = 0;
+    bool valid = false;
+    /// As ``Surface::image`` and ``Surface::spare``.
+    QImage image;
+    QImage spare;
+    /// Its soft edges (``blend_factors``), and the columns inside the target
+    /// they dim; both empty without any.
+    BlendFactors factors;
+    std::vector<int> soft_columns;
+};
+
+/// While nothing is seated, at most this many destination shapes (and as
+/// many parts) are kept; the least recently composited is evicted. Real
+/// outputs have one to three, and the operator's preview one more. A shape a
+/// seated destination asks for is never evicted.
 constexpr std::size_t k_max_surfaces = 4;
+
+/// Fill ``into`` with ``letterbox`` outside ``target``.
+void fill_outside(QImage& into, const PixelRect& target, QRgb letterbox)
+{
+    const QRgb fill = qPremultiply(letterbox);
+    const int width = into.width();
+    const int left = std::clamp(target.x, 0, width);
+    const int right = std::clamp(target.x + target.width, left, width);
+    for (int y = 0; y < into.height(); ++y) {
+        auto* line = reinterpret_cast<QRgb*>(into.scanLine(y));
+        if (y < target.y || y >= target.y + target.height) {
+            std::fill(line, line + width, fill);
+        } else {
+            std::fill(line, line + left, fill);
+            std::fill(line + right, line + width, fill);
+        }
+    }
+}
+
+/// Draw ``fit.source`` of ``composite`` at ``fit.target`` of ``into``, and
+/// the letterbox around it.
+void draw_cut(QImage& into, const QImage& composite, const ViewFit& fit, QRgb letterbox)
+{
+    const PixelRect& from = fit.source;
+    const PixelRect& to = fit.target;
+    if (to.x != 0 || to.y != 0 || to.width != into.width() || to.height != into.height()) {
+        fill_outside(into, to, letterbox);
+    }
+    // ``fit_view`` keeps the source inside the composite it sizes.
+    Q_ASSERT(from.x >= 0 && from.y >= 0 && from.x + from.width <= composite.width()
+             && from.y + from.height <= composite.height());
+    if (from.width == to.width && from.height == to.height
+        && composite.format() == into.format()) {
+        // The same pixels: copied, never resampled.
+        constexpr auto pixel = static_cast<std::ptrdiff_t>(sizeof(QRgb));
+        const auto bytes = static_cast<std::size_t>(to.width) * sizeof(QRgb);
+        for (int y = 0; y < to.height; ++y) {
+            std::memcpy(into.scanLine(to.y + y) + to.x * pixel,
+                        composite.constScanLine(from.y + y) + from.x * pixel, bytes);
+        }
+        return;
+    }
+    // Scaled up from a composite the size cap kept smaller.
+    QPainter painter(&into);
+    painter.setCompositionMode(QPainter::CompositionMode_Source);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.drawImage(QRect(to.x, to.y, to.width, to.height), composite,
+                      QRect(from.x, from.y, from.width, from.height));
+}
+
+/// The columns of ``target`` that ``factors`` dims.
+[[nodiscard]] std::vector<int> soft_columns(const BlendFactors& factors, const PixelRect& target)
+{
+    std::vector<int> out;
+    if (factors.columns.empty()) {
+        return out;
+    }
+    const int end = std::min(target.x + target.width, static_cast<int>(factors.columns.size()));
+    for (int x = std::max(0, target.x); x < end; ++x) {
+        if (factors.columns[static_cast<std::size_t>(x)] < 1.0F) {
+            out.push_back(x);
+        }
+    }
+    return out;
+}
+
+/// Multiply each pixel of ``line`` at ``x`` by ``k``. Every channel alike,
+/// so a premultiplied pixel stays one.
+void dim(QRgb* line, int x, float k)
+{
+    const QRgb p = line[x];
+    const auto scaled = [k](int c) { return static_cast<int>(static_cast<float>(c) * k + 0.5F); };
+    line[x] = qRgba(scaled(qRed(p)), scaled(qGreen(p)), scaled(qBlue(p)), scaled(qAlpha(p)));
+}
+
+/// Give ``into`` its soft edges inside ``target``: a dimmed row whole, and
+/// elsewhere only the dimmed columns.
+void apply_blend(QImage& into, const BlendFactors& factors, const std::vector<int>& soft,
+                 const PixelRect& target)
+{
+    if (factors.columns.empty() || factors.rows.empty()) {
+        return;
+    }
+    const int top = std::max(0, target.y);
+    const int bottom = std::min({target.y + target.height, into.height(),
+                                 static_cast<int>(factors.rows.size())});
+    const int left = std::max(0, target.x);
+    const int right = std::min({target.x + target.width, into.width(),
+                                static_cast<int>(factors.columns.size())});
+    for (int y = top; y < bottom; ++y) {
+        auto* line = reinterpret_cast<QRgb*>(into.scanLine(y));
+        const float row = factors.rows[static_cast<std::size_t>(y)];
+        if (row < 1.0F) {
+            for (int x = left; x < right; ++x) {
+                dim(line, x, row * factors.columns[static_cast<std::size_t>(x)]);
+            }
+        } else {
+            for (const int x : soft) {
+                dim(line, x, factors.columns[static_cast<std::size_t>(x)]);
+            }
+        }
+    }
+}
 
 [[nodiscard]] bool size_in(const std::vector<std::pair<QSize, QRgb>>& shapes, QSize size)
 {
@@ -226,62 +349,74 @@ public:
     /// The picture ``snap`` shows at ``size`` over ``letterbox``. Worker only.
     QImage composite(const Snapshot& snap, QSize size, QRgb letterbox)
     {
-        if (snap.in_use) {
-            forget_unused(*snap.in_use, size, letterbox);
+        forget_unused_cuts(snap, nullptr);
+        const Painted done = paint(snap, size, letterbox);
+        if (done.painted && snap.fading) {
+            note_fade_render(*done.surface, done.ms);
         }
-        auto it = std::find_if(surfaces_.begin(), surfaces_.end(), [&](const Surface& s) {
-            return s.size == size && s.letterbox == letterbox;
-        });
-        if (it == surfaces_.end()) {
-            if (surfaces_.size() >= k_max_surfaces) {
-                // Evict the shape composited longest ago - a destination that
-                // was resized leaves its old shape behind otherwise.
-                const auto oldest = std::min_element(
-                    surfaces_.begin(), surfaces_.end(),
-                    [](const Surface& a, const Surface& b) { return a.revision < b.revision; });
-                const QSize gone = oldest->size;
-                surfaces_.erase(oldest);
-                if (!snap.in_use && gone != size
-                    && std::none_of(surfaces_.begin(), surfaces_.end(),
-                                    [gone](const Surface& s) { return s.size == gone; })) {
-                    // Nothing seated: what a size costs goes with its last shape.
-                    const std::lock_guard lock(costs_mutex_);
-                    std::erase_if(costs_, [gone](const FadeCost& c) { return c.size == gone; });
-                }
+        return done.surface->image;
+    }
+
+    /// The picture ``snap`` shows for the part ``part``. Worker only.
+    QImage cut(const Snapshot& snap, const PresenterCut& part)
+    {
+        forget_unused_cuts(snap, &part);
+        auto it = std::find_if(cuts_.begin(), cuts_.end(),
+                               [&](const CutSurface& s) { return s.cut == part; });
+        if (it == cuts_.end()) {
+            if (!snap.cuts_in_use && cuts_.size() >= k_max_surfaces) {
+                cuts_.erase(std::min_element(cuts_.begin(), cuts_.end(),
+                                             [](const CutSurface& a, const CutSurface& b) {
+                                                 return a.revision < b.revision;
+                                             }));
             }
-            surfaces_.push_back(Surface{});
-            it = std::prev(surfaces_.end());
-            it->size = size;
-            it->letterbox = letterbox;
+            cuts_.push_back(CutSurface{});
+            it = std::prev(cuts_.end());
+            it->cut = part;
+            it->factors = blend_factors(part.view, part.fit);
+            it->soft_columns = soft_columns(it->factors, part.fit.target);
         }
         if (it->valid && it->revision == snap.revision) {
-            return it->image;  // another destination already composited this one
+            return it->image;  // another destination already cut this one
         }
-        drop_stale(*it, snap);
-        if (!it->image.isNull() && !it->image.isDetached()) {
-            std::swap(it->image, it->spare);
-        }
-
-        const SceneResources res = resources(snap);
-        ScenePresentation pres;
-        for (std::size_t i = 0; i < snap.layers.size(); ++i) {
-            const LayerPresentation one = layer_of(snap.layers[i], *it);
-            if (i + 1 == snap.layers.size()) {
-                static_cast<LayerPresentation&>(pres) = one;
-            } else {
-                pres.below.push_back(one);
-            }
-        }
+        const Painted done = paint(
+            snap, QSize(part.fit.composite_width, part.fit.composite_height), part.letterbox);
         QElapsedTimer timer;
         timer.start();
-        render_scene_presentation_into(it->image, pres, size.width(), size.height(),
-                                       QColor::fromRgba(letterbox), res);
-        if (snap.fading) {
-            note_fade_render(*it, static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0);
+        if (!it->image.isNull() && !it->image.isDetached()) {
+            std::swap(it->image, it->spare);
+            if (!it->image.isNull() && !it->image.isDetached()) {
+                // Both held (two destinations showing this part): a buffer of
+                // its own, rather than a copy of a held one to paint over.
+                it->image = QImage();
+            }
+        }
+        const QSize size(part.fit.dest_width, part.fit.dest_height);
+        if (it->image.size() != size
+            || it->image.format() != QImage::Format_ARGB32_Premultiplied) {
+            it->image = QImage(size, QImage::Format_ARGB32_Premultiplied);
+        }
+        // The composite is read in place, never copied: a copy kept would
+        // make its next paint use the spare.
+        draw_cut(it->image, done.surface->image, part.fit, part.letterbox);
+        apply_blend(it->image, it->factors, it->soft_columns, part.fit.target);
+        if (done.painted && snap.fading) {
+            // Counted with the composite this cut painted. A cut from one
+            // another destination painted is not counted: a copy is small
+            // next to a composite, but a part scaled up past the size cap
+            // costs more, and that goes unmeasured.
+            note_fade_render(*done.surface,
+                             done.ms + static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0);
         }
         it->revision = snap.revision;
         it->valid = true;
         return it->image;
+    }
+
+    /// Any thread.
+    [[nodiscard]] std::uint64_t composites_painted() const noexcept
+    {
+        return composites_painted_.load(std::memory_order_relaxed);
     }
 
     /// Paint ``was`` (stack ``was.key`` as it stood) into every shape's
@@ -313,6 +448,78 @@ public:
     }
 
 private:
+    /// A shape's composite for one snapshot, and whether this call painted
+    /// it (rather than reused one already painted) and in how long.
+    struct Painted {
+        Surface* surface = nullptr;
+        bool painted = false;
+        double ms = 0.0;
+    };
+
+    /// The shape's composite of ``snap``, painted unless it already is, with
+    /// the shapes no seated destination asks for given back. The pointer
+    /// lasts until the next paint.
+    Painted paint(const Snapshot& snap, QSize size, QRgb letterbox)
+    {
+        if (snap.in_use) {
+            forget_unused(*snap.in_use, size, letterbox);
+        }
+        auto it = std::find_if(surfaces_.begin(), surfaces_.end(), [&](const Surface& s) {
+            return s.size == size && s.letterbox == letterbox;
+        });
+        if (it == surfaces_.end()) {
+            // Seated, ``forget_unused`` has already given back every shape but
+            // those in use: one asked for every tick is never evicted.
+            if (!snap.in_use && surfaces_.size() >= k_max_surfaces) {
+                // Evict the shape composited longest ago - a destination that
+                // was resized leaves its old shape behind otherwise.
+                const auto oldest = std::min_element(
+                    surfaces_.begin(), surfaces_.end(),
+                    [](const Surface& a, const Surface& b) { return a.revision < b.revision; });
+                const QSize gone = oldest->size;
+                surfaces_.erase(oldest);
+                if (gone != size
+                    && std::none_of(surfaces_.begin(), surfaces_.end(),
+                                    [gone](const Surface& s) { return s.size == gone; })) {
+                    // Nothing seated: what a size costs goes with its last shape.
+                    const std::lock_guard lock(costs_mutex_);
+                    std::erase_if(costs_, [gone](const FadeCost& c) { return c.size == gone; });
+                }
+            }
+            surfaces_.push_back(Surface{});
+            it = std::prev(surfaces_.end());
+            it->size = size;
+            it->letterbox = letterbox;
+        }
+        if (it->valid && it->revision == snap.revision) {
+            return {&*it, false, 0.0};  // another destination already composited this one
+        }
+        drop_stale(*it, snap);
+        if (!it->image.isNull() && !it->image.isDetached()) {
+            std::swap(it->image, it->spare);
+        }
+
+        const SceneResources res = resources(snap);
+        ScenePresentation pres;
+        for (std::size_t i = 0; i < snap.layers.size(); ++i) {
+            const LayerPresentation one = layer_of(snap.layers[i], *it);
+            if (i + 1 == snap.layers.size()) {
+                static_cast<LayerPresentation&>(pres) = one;
+            } else {
+                pres.below.push_back(one);
+            }
+        }
+        QElapsedTimer timer;
+        timer.start();
+        render_scene_presentation_into(it->image, pres, size.width(), size.height(),
+                                       QColor::fromRgba(letterbox), res);
+        const double ms = static_cast<double>(timer.nsecsElapsed()) / 1'000'000.0;
+        composites_painted_.fetch_add(1, std::memory_order_relaxed);
+        it->revision = snap.revision;
+        it->valid = true;
+        return {&*it, true, ms};
+    }
+
     [[nodiscard]] SceneResources resources(const Snapshot& snap)
     {
         SceneResources res;
@@ -394,6 +601,21 @@ private:
         return costs_.back();
     }
 
+    /// Give back the parts no seated destination asks for (but ``keep``),
+    /// whether or not a part is being cut now: a destination that goes back
+    /// to the whole output leaves its part behind otherwise.
+    void forget_unused_cuts(const Snapshot& snap, const PresenterCut* keep)
+    {
+        if (!snap.cuts_in_use) {
+            return;
+        }
+        const auto& in_use = *snap.cuts_in_use;
+        std::erase_if(cuts_, [&](const CutSurface& s) {
+            return !(keep != nullptr && s.cut == *keep)
+                   && std::find(in_use.begin(), in_use.end(), s.cut) == in_use.end();
+        });
+    }
+
     /// Give back the buffers of the shapes no seated destination asks for
     /// (but the one being composited), and what the sizes none asks for cost.
     void forget_unused(const std::vector<std::pair<QSize, QRgb>>& in_use, QSize size,
@@ -413,6 +635,8 @@ private:
     QThread thread_;
     QObject* context_ = nullptr;
     std::vector<Surface> surfaces_;
+    std::vector<CutSurface> cuts_;
+    std::atomic<std::uint64_t> composites_painted_{0};
     /// Shared by every destination of this output: a window and a sink of the
     /// same size reuse each other's rasters.
     ElementRasterCache rasters_;
@@ -466,6 +690,14 @@ std::shared_ptr<const ScenePresenter::Snapshot> ScenePresenter::snapshot() const
     snap->cache = cache_;
     snap->faces = font_faces_;
     snap->in_use = shapes_in_use();
+    if (snap->in_use) {
+        auto& cuts = snap->cuts_in_use.emplace();
+        for (const auto& weak : seats_) {
+            if (const auto seat = weak.lock(); seat && seat->cut_) {
+                cuts.push_back(*seat->cut_);
+            }
+        }
+    }
     return snap;
 }
 
@@ -724,6 +956,11 @@ void ScenePresenter::set_fade_cost_for_test(QSize size, double ms)
     compositor_->set_fade_cost(size, ms);
 }
 
+std::uint64_t ScenePresenter::composites_painted_for_test() const noexcept
+{
+    return compositor_->composites_painted();
+}
+
 void ScenePresenter::set_fade_progress_for_test(double t)
 {
     for (Layer& layer : layers_) {
@@ -743,26 +980,56 @@ void ScenePresenter::set_fade_progress_for_test(double t)
     bump();
 }
 
-QImage ScenePresenter::surface(QSize size, const QColor& letterbox)
+std::optional<PresenterCut> ScenePresenter::cut_for(QSize size, QRgb letterbox,
+                                                    const OutputView& view) const
 {
-    auto snap = snapshot();
+    if (!whole_ || !view.region.valid()) {
+        return std::nullopt;
+    }
+    PresenterCut cut;
+    cut.view.region = view.region;
+    if (view.blend.valid_for(view.region)) {
+        cut.view.blend = view.blend;
+    }
+    if (cut.view.whole()) {
+        return std::nullopt;
+    }
+    // The canvas the worker paints this snapshot at: the top stack's frame,
+    // which is the whole frame.
+    cut.fit = fit_view(whole_->canvas_width, whole_->canvas_height, cut.view.region, size.width(),
+                       size.height());
+    cut.letterbox = letterbox;
+    return cut;
+}
+
+QImage ScenePresenter::surface(QSize size, const QColor& letterbox, const OutputView& view)
+{
     const QRgb key = letterbox.rgba();
-    return compositor_->wait_for([compositor = compositor_.get(), snap, size, key] {
-        return compositor->composite(*snap, size, key);
-    });
+    auto cut = cut_for(size, key, view);
+    auto snap = snapshot();
+    return compositor_->wait_for(
+        [compositor = compositor_.get(), snap, size, key, cut = std::move(cut)] {
+            return cut ? compositor->cut(*snap, *cut) : compositor->composite(*snap, size, key);
+        });
 }
 
 void ScenePresenter::request(PresenterSeat& seat, QSize size, const QColor& letterbox,
-                             QObject* context, std::function<void(QImage)> done)
+                             const OutputView& view, QObject* context,
+                             std::function<void(QImage)> done)
 {
     Q_ASSERT(seat.owner_ == this);
     const QRgb key = letterbox.rgba();
-    seat.shape_ = std::pair{size, key};
+    auto cut = cut_for(size, key, view);
+    // What it costs to paint is the composite's, which for a part is the
+    // whole canvas's it is cut from.
+    seat.shape_ = std::pair{
+        cut ? QSize(cut->fit.composite_width, cut->fit.composite_height) : size, key};
+    seat.cut_ = cut;
     auto snap = snapshot();
     QPointer<QObject> guard(context);
-    compositor_->post([compositor = compositor_.get(), snap, size, key, guard,
+    compositor_->post([compositor = compositor_.get(), snap, size, key, cut = std::move(cut), guard,
                        done = std::move(done)]() mutable {
-        QImage picture = compositor->composite(*snap, size, key);
+        QImage picture = cut ? compositor->cut(*snap, *cut) : compositor->composite(*snap, size, key);
         // Back on the application's thread, which ``context`` lives on, and
         // asked there whether it has gone. Posted to ``context`` from here,
         // it could go between the asking and the posting.

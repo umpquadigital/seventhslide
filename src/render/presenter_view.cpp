@@ -180,7 +180,7 @@ bool PresenterView::look()
         return true;
     }
     in_flight_ = true;
-    presenter_->request(*seat_, size, letterbox_, this,
+    presenter_->request(*seat_, size, letterbox_, OutputView{}, this,
                         [this](QImage picture) { take_picture(std::move(picture)); });
     return true;
 }

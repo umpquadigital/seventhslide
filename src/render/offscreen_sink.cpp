@@ -276,7 +276,7 @@ void OffscreenSink::tick()
     // the same buffer. Deliberately not held in a member afterwards: a lasting
     // shallow copy would make the presenter's next paint detach, which is
     // exactly the buffer reuse we are here for.
-    presenter_->request(*seat_, size, letterbox, this,
+    presenter_->request(*seat_, size, letterbox, OutputView{}, this,
                         [this, asked = Asked{run_, revision, changed, presenter_->is_fading(),
                                              size, letterbox.rgba()}](
                             QImage image) {
