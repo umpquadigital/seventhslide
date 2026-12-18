@@ -4,7 +4,6 @@
 #include <seventhslide/render/device_catalog.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
-#include <seventhslide/render/virtual_camera.hpp>
 
 #if defined(Q_OS_MACOS)
 #include "output_window_mac.hpp"
@@ -43,12 +42,14 @@ void OutputSurfaces::show_window(const Destination& dest, const QString& output_
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
         existing->set_presenter(presenter_for(dest.output_id));
         existing->set_max_height(dest.max_height);
+        existing->set_view(dest.view);
         existing->move_to_screen(screen);
         return;
     }
     auto* win = new OutputWindow(dest.output_id, output_name, screen, dest.id);
     win->set_presenter(presenter_for(dest.output_id));
     win->set_max_height(dest.max_height);
+    win->set_view(dest.view);
     if (pointer_hidden_) {
         win->setCursor(Qt::BlankCursor);
     }
@@ -66,6 +67,7 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
     if (OutputWindow* existing = windows_.value(dest.id, nullptr)) {
         existing->set_presenter(presenter_for(dest.output_id));
         existing->set_max_height(dest.max_height);
+        existing->set_view(dest.view);
         existing->set_keep_aspect(dest.keep_aspect);
         return;
     }
@@ -74,6 +76,7 @@ void OutputSurfaces::show_desktop_window(const Destination& dest, const QString&
     connect(win, &OutputWindow::placeChanged, this, &OutputSurfaces::windowPlaceChanged);
     win->set_presenter(presenter_for(dest.output_id));
     win->set_max_height(dest.max_height);
+    win->set_view(dest.view);
     win->set_keep_aspect(dest.keep_aspect);
     if (pointer_hidden_) {
         win->setCursor(Qt::BlankCursor);
@@ -95,6 +98,7 @@ bool OutputSurfaces::start_sink(const Destination& dest, OffscreenSink* sink, QS
     sink->set_presenter(presenter_for(dest.output_id));
     // Its format before it opens, so the transport opens at its own size.
     sink->set_max_height(dest.max_height);
+    sink->set_view(dest.view);
     sink->set_video_enabled(dest.video);
     if (!sink->start(dest.target_key, size)) {
         error = sink->last_error();
@@ -113,10 +117,12 @@ void OutputSurfaces::apply_format(const Destination& dest)
 {
     if (OutputWindow* win = windows_.value(dest.id, nullptr)) {
         win->set_max_height(dest.max_height);
+        win->set_view(dest.view);
         win->set_keep_aspect(dest.keep_aspect);
     }
     if (OffscreenSink* s = sink(dest.id)) {
         s->set_max_height(dest.max_height);
+        s->set_view(dest.view);
         s->set_video_enabled(dest.video);
     }
 }
@@ -354,15 +360,6 @@ QSize OutputSurfaces::canvas_size_for(const QString& output_id) const
         return {(*it)->canvas_width, (*it)->canvas_height};
     }
     return {geom::k_reference_canvas.width, geom::k_reference_canvas.height};
-}
-
-QSize OutputSurfaces::camera_size_for(const QString& output_id) const
-{
-    const auto it = last_frames_.constFind(output_id);
-    if (it != last_frames_.cend()) {
-        return clamp_camera_size(QSize((*it)->canvas_width, (*it)->canvas_height));
-    }
-    return QSize(geom::k_reference_canvas.width, geom::k_reference_canvas.height);
 }
 
 ScenePresenter* OutputSurfaces::presenter_for(const QString& output_id)

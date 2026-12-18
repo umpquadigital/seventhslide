@@ -61,13 +61,14 @@ public:
     void show_desktop_window(const Destination& dest, const QString& output_name,
                              QRect geometry);
     /// Hand ``sink`` the output's presentation and ``dest``'s format, and
-    /// start it at ``size`` (the output's, before its limit). Takes
+    /// start it at ``size`` (the whole output's, before its view and its
+    /// limit). Takes
     /// ownership; on failure deletes it, sets ``error`` to the sink's own and
     /// returns false.
     [[nodiscard]] bool start_sink(const Destination& dest, OffscreenSink* sink, QSize size,
                                   QString& error);
     /// Give ``dest``'s open window or sink its format (``max_height``,
-    /// ``video``, ``keep_aspect``) now, without reopening it.
+    /// ``view``, ``video``, ``keep_aspect``) now, without reopening it.
     void apply_format(const Destination& dest);
     /// Close ``dest_id``'s window. False when it had none.
     bool close_window(const QString& dest_id);
@@ -119,8 +120,6 @@ public:
     /// Native canvas size of the last frame of ``output_id``; the reference
     /// canvas before the first.
     [[nodiscard]] QSize canvas_size_for(const QString& output_id) const;
-    /// ``canvas_size_for``, clamped to what a virtual camera accepts.
-    [[nodiscard]] QSize camera_size_for(const QString& output_id) const;
 
     void present(const QString& output_id, scene::SharedSceneFrame frame);
     void present_all(const std::vector<scene::SharedSceneFrame>& frames);

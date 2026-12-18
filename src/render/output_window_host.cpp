@@ -695,7 +695,9 @@ bool OutputWindowHost::start_vcam_sink(Destination& dest)
     // comes with the camera.
     sink->set_microphone_name(ndi_default_source_name(registry_.output_label(dest.output_id)));
     sink->set_audio(mixer_, dest.output_id.toStdString(), dest.audio);
-    return surfaces_.start_sink(dest, sink, surfaces_.camera_size_for(dest.output_id), last_error_);
+    // The whole canvas: the camera takes its part of it, then clamps that to
+    // what a camera accepts (VirtualCameraSink::negotiate_size).
+    return surfaces_.start_sink(dest, sink, surfaces_.canvas_size_for(dest.output_id), last_error_);
 }
 
 bool OutputWindowHost::start_ndi_sink(Destination& dest)

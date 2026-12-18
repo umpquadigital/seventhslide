@@ -94,7 +94,8 @@ bool OffscreenSink::on_resize(QSize size)
 
 QSize OffscreenSink::wanted_size() const
 {
-    return negotiate_size(destination_send_size(full_size_, max_height_));
+    const PixelRect part = region_pixels(full_size_.width(), full_size_.height(), view_.region);
+    return negotiate_size(destination_send_size(QSize(part.width, part.height), max_height_));
 }
 
 void OffscreenSink::follow_size()
@@ -123,6 +124,19 @@ void OffscreenSink::set_max_height(int max_height)
         return;
     }
     max_height_ = max_height;
+    follow_size();
+    if (live_) {
+        tick();
+    }
+}
+
+void OffscreenSink::set_view(const OutputView& view)
+{
+    if (view == view_) {
+        return;
+    }
+    view_ = view;
+    mark_dirty();
     follow_size();
     if (live_) {
         tick();
@@ -276,9 +290,9 @@ void OffscreenSink::tick()
     // the same buffer. Deliberately not held in a member afterwards: a lasting
     // shallow copy would make the presenter's next paint detach, which is
     // exactly the buffer reuse we are here for.
-    presenter_->request(*seat_, size, letterbox, OutputView{}, this,
+    presenter_->request(*seat_, size, letterbox, view_, this,
                         [this, asked = Asked{run_, revision, changed, presenter_->is_fading(),
-                                             size, letterbox.rgba()}](
+                                             size, letterbox.rgba(), view_}](
                             QImage image) {
                             take_picture(asked, std::move(image));
                         });
@@ -290,10 +304,11 @@ void OffscreenSink::take_picture(const Asked& asked, QImage image)
         return;  // asked for before a stop or a start
     }
     in_flight_ = false;
-    // A tick came meanwhile, or the size changed: ask again now. Anything
-    // else waits for the timer.
-    bool again = std::exchange(again_, false) || asked.size != size_;
-    if (!live_ || !video_ || asked.size != size_ || image.isNull()) {
+    // A tick came meanwhile, or the size or view changed: ask again now.
+    // Anything else waits for the timer.
+    const bool stale = asked.size != size_ || asked.view != view_;
+    bool again = std::exchange(again_, false) || stale;
+    if (!live_ || !video_ || stale || image.isNull()) {
         // Not delivered: the next one counts as changed.
         dirty_ = true;
         again = again && live_ && video_;

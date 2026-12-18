@@ -156,6 +156,18 @@ bool EdgeBlend::valid_for(const CanvasRegion& region) const noexcept
            && gamma >= k_min_blend_gamma && gamma <= k_max_blend_gamma;
 }
 
+PixelRect region_pixels(int canvas_w, int canvas_h, const CanvasRegion& region) noexcept
+{
+    const int cw = std::max(1, canvas_w);
+    const int ch = std::max(1, canvas_h);
+    const CanvasRegion r = region.valid() ? region : CanvasRegion{};
+    const int x0 = std::clamp(rounded(r.left * cw, 0), 0, cw - 1);
+    const int x1 = std::clamp(rounded(r.right * cw, cw), x0 + 1, cw);
+    const int y0 = std::clamp(rounded(r.top * ch, 0), 0, ch - 1);
+    const int y1 = std::clamp(rounded(r.bottom * ch, ch), y0 + 1, ch);
+    return {x0, y0, x1 - x0, y1 - y0};
+}
+
 ViewFit fit_view(int canvas_w, int canvas_h, const CanvasRegion& region, int dest_w,
                  int dest_h) noexcept
 {

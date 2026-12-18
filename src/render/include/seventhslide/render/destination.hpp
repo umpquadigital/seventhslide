@@ -117,8 +117,8 @@ struct Destination {
     /// (a virtual camera as a microphone beside it). On unless turned off.
     bool audio = true;
     /// The tallest it is drawn (where ``destination_kind_sizable``), in the
-    /// shape it would have in full; see ``destination_send_size``. 0 matches
-    /// the output.
+    /// shape it would have in full (its ``view``'s part of the output); see
+    /// ``destination_send_size``. 0 matches the output.
     int max_height = 0;
     /// ndi: send the picture. Off sends the output's sound alone, and then
     /// ``audio`` is on.
