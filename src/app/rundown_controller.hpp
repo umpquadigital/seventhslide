@@ -32,6 +32,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QtQml/qqmlregistration.h>
+#include <QJSValue>
 #include <QObject>
 #include <QString>
 #include <QVariant>
@@ -123,6 +124,11 @@ public:
     // ``at_index`` < 0 adds at the end; >= 0 inserts at that place. Each
     // returns false when no rundown is open or the item is gone.
 
+    /// Call ``add``, which calls the adds below, and keep the rows they make
+    /// as one change, in order from ``at_index`` (their own are ignored).
+    /// True when any row was added. If the rundown refuses one, each add goes
+    /// in by itself and each refusal is said.
+    Q_INVOKABLE bool addTogether(const QJSValue& add, int at_index = -1);
     Q_INVOKABLE bool addSong(qint64 song_id, int at_index = -1);
     /// A passage of the Bible browse selection, its verses copied in.
     Q_INVOKABLE bool addBible(int verse_start, int verse_end, int at_index = -1);
@@ -214,11 +220,17 @@ private:
     [[nodiscard]] bool append_item(std::string_view item_type,
                                    nlohmann::json data,
                                    int at_index);
-    /// Add a row of ``item_type`` for each of ``items``, all or none, and
-    /// read the rows again once.
+    /// Add a row of ``item_type`` for each of ``items``, all or none.
     [[nodiscard]] bool append_items(std::string_view item_type,
-                                    const std::vector<nlohmann::json>& items,
+                                    std::vector<nlohmann::json> items,
                                     int at_index);
+    /// Add ``rows``, all or none, and read the rows again once; or hold them,
+    /// while ``addTogether`` runs.
+    [[nodiscard]] bool append_rows(std::vector<RundownRow> rows, int at_index);
+    /// Keep ``rows``, all or none. False, the refusal said, when one is refused.
+    [[nodiscard]] bool keep_rows(const std::vector<RundownRow>& rows, int at_index);
+    /// Keep what ``addTogether`` held, and read the rows again once.
+    [[nodiscard]] bool keep_held(const std::vector<std::vector<RundownRow>>& held, int at_index);
     /// Keep each row's new data and patch it in the session.
     QString persist_item_data(std::vector<std::pair<std::int64_t, nlohmann::json>> changed);
     /// Keep each row's new Also-play list, all or none.
@@ -236,6 +248,8 @@ private:
     ServiceItemModel items_;
     /// Where the open rundown's rows are kept; null when none is open.
     std::unique_ptr<IRundownRows> rows_;
+    /// While ``addTogether`` runs, the rows of each add so far.
+    std::optional<std::vector<std::vector<RundownRow>>> held_;
     QString name_;
     /// The rundown open is a schedule (RundownHeader::schedule).
     bool schedule_ = false;

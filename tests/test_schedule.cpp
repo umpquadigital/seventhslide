@@ -16,6 +16,7 @@
 #include "sample_library.hpp"
 #include "test_temp_dir.hpp"
 
+#include <seventhslide/db/media_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/json/read.hpp>
@@ -26,6 +27,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QJSEngine>
 #include <QSignalSpy>
 #include <QTest>
 #include <QTimeZone>
@@ -38,6 +40,7 @@
 using namespace seventhslide::test::facade;
 using seventhslide::app::RundownController;
 using seventhslide::app::ScheduleController;
+using seventhslide::db::MediaKind;
 using seventhslide::db::SignageRepository;
 using seventhslide::model::SignageEntry;
 using seventhslide::session::Land;
@@ -153,6 +156,41 @@ TEST_CASE("Every kind of library item is added to a schedule as a copy of its ow
     // Nor do entries play together.
     CHECK_FALSE(rundown.linkItems({QVariant::fromValue(entries[0].id), QVariant::fromValue(entries[1].id)})
                     .isEmpty());
+}
+
+TEST_CASE("Of several entries added together, one refused leaves the rest in their places",
+          "[app][signage][schedule]")
+{
+    ProgramOpen t;
+    auto& rundown = t.rundown();
+    REQUIRE(rundown.addSong(static_cast<qint64>(t.lib.first_song)));
+    REQUIRE(rundown.addFreeform(t.lib.freeform));
+    auto* media = t.facade.media_repo();
+    const auto folder = media->folders(MediaKind::Video).create("Loops");
+    for (const char* name : {"countdown.mp4", "welcome loop.mp4"}) {
+        REQUIRE(media->add_folder_item(MediaKind::Video, folder, name));
+    }
+    QJSEngine engine;
+    QJSEngine::setObjectOwnership(&rundown, QJSEngine::CppOwnership);
+    engine.globalObject().setProperty(QStringLiteral("rundown"), engine.newQObject(&rundown));
+    QSignalSpy refused(&rundown, &RundownController::errorOccurred);
+    QSignalSpy changed(&rundown, &RundownController::liveChanged);
+
+    CHECK(engine
+              .evaluate(QStringLiteral("rundown.addTogether(() => {"
+                                       " rundown.addImage('ocean.png');"
+                                       " rundown.addDivider('Morning');"
+                                       " rundown.addVideoFolder(%1);"
+                                       " rundown.addAudio('Prelude in G.mp3') }, 1)")
+                            .arg(folder))
+              .toBool());
+    std::vector<std::string> kinds;
+    for (const auto& e : t.entries()) {
+        kinds.push_back(e.item_type);
+    }
+    CHECK(kinds == std::vector<std::string>{"song", "image", "video", "video", "audio", "freeform"});
+    CHECK(refused.count() == 1);
+    CHECK(changed.count() == 1);
 }
 
 TEST_CASE("A song's copy keeps its play order and its theme chips, on the program's outputs and themes",

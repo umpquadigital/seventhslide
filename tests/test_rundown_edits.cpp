@@ -6,9 +6,19 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "facade_all.hpp"
+#include "memory_rundown_rows.hpp"
 #include "test_qt_app.hpp"
 
 #include <seventhslide/model/content.hpp>
+
+#include <QJSEngine>
+#include <QSignalSpy>
+
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
@@ -241,4 +251,131 @@ TEST_CASE("Rows removed or pinned together change all of them or none", "[app][r
     CHECK(rundown.removeItems({s.beta_id, gamma_id}).isEmpty());
     CHECK(s.facade.library_show().rundown()->items()->rowCount() == 1);
     s.require_alpha_still_live(0);
+}
+
+namespace {
+
+/// Rows that count the writes that add to them. A divider titled "refused" is
+/// refused, and one titled "broken" cannot be kept.
+class CountedRows final : public seventhslide::test::MemoryRundownRows {
+public:
+    explicit CountedRows(int& adds)
+        : MemoryRundownRows({})
+        , adds_(adds)
+    {
+    }
+
+    [[nodiscard]] std::string add(const std::vector<seventhslide::app::RundownRow>& rows,
+                                  std::optional<int> at_index) override
+    {
+        ++adds_;
+        for (const auto& row : rows) {
+            const auto title = row.data.value("title", "");
+            if (title == "broken") {
+                throw std::runtime_error("disk full");
+            }
+            if (title == "refused") {
+                return "Not this one.";
+            }
+        }
+        return MemoryRundownRows::add(rows, at_index);
+    }
+
+private:
+    int& adds_;
+};
+
+/// A rundown of CountedRows, A and Z in it, and a script engine whose
+/// ``rundown`` it is.
+struct AddsTogether {
+    struct QtApp {
+        QtApp() { seventhslide::test::ensure_qt_application(); }
+    } qt_app;
+    SessionFacade facade;
+    QJSEngine engine;
+    int adds = 0;
+    seventhslide::app::RundownController& rundown = *facade.library_show().rundown();
+
+    AddsTogether()
+    {
+        rundown.open_rundown(1, std::make_unique<CountedRows>(adds));
+        REQUIRE(rundown.addDivider(QStringLiteral("A")));
+        REQUIRE(rundown.addDivider(QStringLiteral("Z")));
+        adds = 0;
+        QJSEngine::setObjectOwnership(&rundown, QJSEngine::CppOwnership);
+        engine.globalObject().setProperty(QStringLiteral("rundown"), engine.newQObject(&rundown));
+    }
+
+    /// ``call`` run as a view's script; what it returns, or throws.
+    QJSValue run(const char* call) { return engine.evaluate(QString::fromUtf8(call)); }
+
+    [[nodiscard]] std::string titles() const
+    {
+        std::string out;
+        for (const auto& item : facade.library_show().session().service_items()) {
+            out += item.data.value("title", "") + " ";
+        }
+        return out;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("Rows added together are one write and one reading of the rundown", "[app][rundown]")
+{
+    AddsTogether t;
+    QSignalSpy changed(&t.rundown, &seventhslide::app::RundownController::liveChanged);
+    QSignalSpy errors(&t.rundown, &seventhslide::app::RundownController::errorOccurred);
+
+    SECTION("at a place, in the order they were made")
+    {
+        const auto added = t.run("rundown.addTogether(() => ['B', 'C', 'D'].forEach("
+                                 "title => rundown.addDivider(title)), 1)");
+        CHECK(added.toBool());
+        CHECK(t.titles() == "A B C D Z ");
+        CHECK(t.adds == 1);
+        CHECK(changed.count() == 1);
+    }
+    SECTION("at the end")
+    {
+        CHECK(t.run("rundown.addTogether(() => { rundown.addDivider('B'); rundown.addDivider('C') })").toBool());
+        CHECK(t.titles() == "A Z B C ");
+        CHECK(t.adds == 1);
+        CHECK(changed.count() == 1);
+    }
+    SECTION("none made, nothing changes")
+    {
+        CHECK_FALSE(t.run("rundown.addTogether(() => {})").toBool());
+        CHECK_FALSE(t.run("rundown.addTogether(null)").toBool());
+        CHECK(t.adds == 0);
+        CHECK(changed.count() == 0);
+    }
+    SECTION("a script that fails keeps what it had added, and says it failed")
+    {
+        CHECK(t.run("rundown.addTogether(() => { rundown.addDivider('B'); nothing.here() }, 0)").isError());
+        CHECK(t.titles() == "B A Z ");
+        CHECK(changed.count() == 1);
+        // The next row goes straight in.
+        CHECK(t.rundown.addDivider(QStringLiteral("C")));
+        CHECK(t.titles() == "B A Z C ");
+    }
+    SECTION("rows that cannot be kept are none of them added, and that is said once")
+    {
+        CHECK_FALSE(t.run("rundown.addTogether(() => ['B', 'broken', 'C'].forEach("
+                          "title => rundown.addDivider(title)), 1)")
+                        .toBool());
+        CHECK(t.titles() == "A Z ");
+        CHECK(errors.count() == 1);
+        CHECK(changed.count() == 0);
+    }
+    SECTION("one refused is said, and the rest go in where they were to")
+    {
+        CHECK(t.run("rundown.addTogether(() => ['B', 'refused', 'C'].forEach("
+                    "title => rundown.addDivider(title)), 1)")
+                  .toBool());
+        CHECK(t.titles() == "A B C Z ");
+        REQUIRE(errors.count() == 1);
+        CHECK(errors.front().front().toString() == QStringLiteral("Not this one."));
+        CHECK(changed.count() == 1);
+    }
 }

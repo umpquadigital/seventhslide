@@ -531,67 +531,67 @@ Rectangle {
         return false
     }
 
-    /// Add each entry of ``list`` with ``add(entry, at)``, in order from ``at``
-    /// (-1: the end). One entry may add several rows (a folder, a batch), so
-    /// the next lands after however many the last one added.
-    function addEach(list, at, add) {
-        const rows = root.show.rundown.items
-        let ok = false
-        let insert = at
-        for (let i = 0; i < list.length; ++i) {
-            const before = rows ? rows.rowCount() : 0
-            if (!add(list[i], insert))
-                continue
-            ok = true
-            if (insert >= 0)
-                insert += Math.max(1, (rows ? rows.rowCount() : before) - before)
-        }
-        return ok
-    }
-
+    /// Add what ``payload`` names to the open service as one change, in order
+    /// from ``atIndex`` (-1, or none: the end). False when nothing was added.
     function applyLibAddPayload(payload, atIndex) {
         if (!root.serviceOpen || !payload)
             return false
         const at = (atIndex === undefined || atIndex === null) ? -1 : atIndex
+        return root.show.rundown.addTogether(() => root.addPayload(payload), at)
+    }
+
+    /// Add each item of ``payload``; applyLibAddPayload places them.
+    function addPayload(payload) {
         const rundown = root.show.rundown
         const files = payload.filenames || []
         const folders = payload.folderIds || []
         switch (String(payload.kind || "")) {
         case "batch":
-            return root.addEach(payload.items || [], at,
-                                (item, i) => root.applyLibAddPayload(item, i))
+            (payload.items || []).forEach(item => root.addPayload(item))
+            break
         case "songs":
-            return root.addEach(payload.songIds || [], at, (id, i) => rundown.addSong(id, i))
+            (payload.songIds || []).forEach(id => rundown.addSong(id))
+            break
         case "freeform":
-            return rundown.addFreeform(payload.freeformId, at)
+            rundown.addFreeform(payload.freeformId)
+            break
         case "freeform_folder":
-            return root.addEach(folders, at, (id, i) => rundown.addFreeformFolder(id, i))
+            folders.forEach(id => rundown.addFreeformFolder(id))
+            break
         case "bible":
-            return root.addEach((payload.ranges && payload.ranges.length)
-                                ? payload.ranges
-                                : [{ verseStart: payload.verseStart, verseEnd: payload.verseEnd }],
-                                at, (r, i) => rundown.addBible(r.verseStart, r.verseEnd, i))
+            if (payload.ranges && payload.ranges.length)
+                payload.ranges.forEach(r => rundown.addBible(r.verseStart, r.verseEnd))
+            else
+                rundown.addBible(payload.verseStart, payload.verseEnd)
+            break
         case "image":
-            return root.addEach(files, at, (f, i) => rundown.addImage(f, i))
+            files.forEach(f => rundown.addImage(f))
+            break
         case "image_folder":
-            return root.addEach(folders, at, (id, i) => rundown.addImageFolder(id, i))
+            folders.forEach(id => rundown.addImageFolder(id))
+            break
         case "video":
-            return root.addEach(files, at, (f, i) => rundown.addVideo(f, i))
+            files.forEach(f => rundown.addVideo(f))
+            break
         case "video_folder":
-            return root.addEach(folders, at, (id, i) => rundown.addVideoFolder(id, i))
+            folders.forEach(id => rundown.addVideoFolder(id))
+            break
         case "audio":
-            return root.addEach(files, at, (f, i) => rundown.addAudio(f, i))
+            files.forEach(f => rundown.addAudio(f))
+            break
         case "audio_folder":
-            return root.addEach(folders, at, (id, i) => rundown.addAudioFolder(id, i))
+            folders.forEach(id => rundown.addAudioFolder(id))
+            break
         case "web":
-            return root.addEach(payload.pageIds || [], at, (id, i) => rundown.addWebPage(id, i))
+            (payload.pageIds || []).forEach(id => rundown.addWebPage(id))
+            break
         case "web_folder":
-            return root.addEach(folders, at, (id, i) => rundown.addWebFolder(id, i))
+            folders.forEach(id => rundown.addWebFolder(id))
+            break
         case "live":
-            return root.addEach(payload.sources || [], at,
-                                (s, i) => rundown.addLiveSource(s.kind, s.name, i))
+            (payload.sources || []).forEach(s => rundown.addLiveSource(s.kind, s.name))
+            break
         }
-        return false
     }
 
     /// Returns true when the drop landed on a stack's tab or the service list
