@@ -576,7 +576,8 @@ void paint_text_content_live(QPainter& painter,
 /// One overlay box drawn directly. Callers have checked it has lines and area.
 void paint_overlay_box_live(QPainter& painter,
                             const layout::OverlayBox& box,
-                            const layout::QtFontFaces* faces)
+                            const layout::QtFontFaces* faces,
+                            EffectsCache* kept)
 {
     // A built frame carries the layout; a clock or a hand-built box is
     // laid out here, the same way.
@@ -650,7 +651,7 @@ void paint_overlay_box_live(QPainter& painter,
     // Narrows the clip: a Wipe's, say, holds for the words too (its raster
     // is copied under the same call: see ElementPlacement::replace_clip).
     painter.setClipRect(outer.adjusted(-reach, -reach, reach, reach), Qt::IntersectClip);
-    paint_with_text_shadow(painter, box.effects.text_shadow, rect, words);
+    paint_with_text_shadow(painter, box.effects.text_shadow, rect, words, kept);
     painter.restore();
 }
 
@@ -694,8 +695,9 @@ void paint_overlay_box(QPainter& painter, const layout::OverlayBox& box, const P
     ElementPlacement placement;
     placement.bounds = bounds;
     placement.replace_clip = [bounds](QPainter& p) { p.setClipRect(bounds, Qt::IntersectClip); };
+    EffectsCache* const kept = ctx.fading_effects(painter);
     draw_element(painter, ctx.rasters, box, ElementInputs{ctx.faces}, placement,
-                 [&](QPainter& p) { paint_overlay_box_live(p, box, ctx.faces); });
+                 [&](QPainter& p) { paint_overlay_box_live(p, box, ctx.faces, kept); });
 }
 
 namespace {

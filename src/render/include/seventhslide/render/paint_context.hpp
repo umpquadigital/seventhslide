@@ -8,6 +8,7 @@
 #include "seventhslide/render/source_frames.hpp"
 
 #include <QDateTime>
+#include <QPainter>
 
 namespace seventhslide::layout {
 class QtFontFaces;
@@ -36,6 +37,12 @@ struct PaintContext {
     /// The effects of elements drawn live on every frame, reused while their
     /// shape is the same. Null makes them each time.
     EffectsCache* effects = nullptr;
+    /// ``effects`` while ``painter`` fades a still element, which is then drawn
+    /// live on every frame. At full strength its raster holds its effects.
+    [[nodiscard]] EffectsCache* fading_effects(const QPainter& painter) const
+    {
+        return painter.opacity() < 1.0 ? effects : nullptr;
+    }
     /// Pictures drawn elsewhere, by source: video items, web pages, live
     /// sources and video objects (``scene::video_object_key``).
     const SourceFrames* source_frames = nullptr;
