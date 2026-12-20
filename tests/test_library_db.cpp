@@ -131,7 +131,7 @@ TEST_CASE("MediaRepository folders and service image refs", "[db][library][media
 
     const auto sid = services.create_service("S");
     REQUIRE(services.add_item(sid, "image", {{"filename", "pic.png"}}) > 0);
-    REQUIRE(media.referenced_images({"pic.png"}).contains("pic.png"));
+    REQUIRE(media.referenced_files(MediaKind::Image, {"pic.png"}).contains("pic.png"));
 
     const auto files = media.delete_folder_tree(MediaKind::Image, root);
     REQUIRE(files.size() == 1);

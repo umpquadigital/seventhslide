@@ -12,7 +12,7 @@
 // the library is shared with.
 //
 // Code that treats the kinds differently asks a question of this header
-// (``hidden_when_in_use``) rather than testing for one kind, so a new kind is
+// (``max_import_bytes``) rather than testing for one kind, so a new kind is
 // a new row here.
 
 #include <array>
@@ -45,14 +45,6 @@ static_assert(
         return true;
     }(),
     "k_media_kinds must list every MediaKind in enum order");
-
-/// What deleting a file still in use does: an image a service or a Freeform
-/// still shows is hidden from the library and kept (true); a video or audio
-/// file a service item plays refuses the delete (false).
-[[nodiscard]] constexpr bool hidden_when_in_use(MediaKind kind) noexcept
-{
-    return kind == MediaKind::Image;
-}
 
 /// ``kind``'s tables: its registry and its pair of folder tables.
 struct MediaTables {

@@ -520,34 +520,6 @@
 <context>
     <name>seventhslide::app::MediaController</name>
     <message numerus="yes">
-        <source>%n video(s) in this folder are used by service items; remove them from those services first.</source>
-        <translation>
-            <numerusform>%n video in this folder is used by service items; remove it from those services first.</numerusform>
-            <numerusform>%n videos in this folder are used by service items; remove them from those services first.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n audio file(s) in this folder are used by service items; remove them from those services first.</source>
-        <translation>
-            <numerusform>%n audio file in this folder is used by service items; remove it from those services first.</numerusform>
-            <numerusform>%n audio files in this folder are used by service items; remove them from those services first.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>This video is used by %n service item(s); remove it from those services first.</source>
-        <translation>
-            <numerusform>This video is used by %n service item; remove it from that service first.</numerusform>
-            <numerusform>This video is used by %n service items; remove it from those services first.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>This audio file is used by %n service item(s); remove it from those services first.</source>
-        <translation>
-            <numerusform>This audio file is used by %n service item; remove it from that service first.</numerusform>
-            <numerusform>This audio file is used by %n service items; remove it from those services first.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>%n of them are still on their way to this computer. Deleting deletes them on every computer that shares the library, those that have them too.</source>
         <translation>
             <numerusform>One of them is still on its way to this computer. Deleting deletes it on every computer that shares the library, those that have it too.</numerusform>

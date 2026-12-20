@@ -951,12 +951,14 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
                 .value(QStringLiteral("ok"))
                 .toBool());
 
-    // The library it comes into has the red picture already.
+    // The library it comes into has the red picture already, deleted from
+    // it while something still showed it.
     SessionFacade to;
     REQUIRE(to.open_memory_database());
     to.set_media_root(to_root.path);
     write_file(to_root.path / "images" / "own-red.png", red);
     to.media_repo()->upsert_file(MediaKind::Image, "own-red.png", "Red");
+    to.media_repo()->set_file_visible(MediaKind::Image, "own-red.png", false);
     auto& import = *to.freeformImport();
     REQUIRE_FALSE(wait_for_read(import, import.readFile(url_of(file))).contains(QStringLiteral("error")));
     const auto result = wait_for_import(import, import.importRead({{QStringLiteral("items"), QVariantList{}},
@@ -976,8 +978,9 @@ TEST_CASE("A package's files come in once a folder, in their rows' order", "[fre
     CHECK(in_folder[1].filename == "own-red.png");
     CHECK(in_folder[2].filename == green_name);
     CHECK(rows[2].data["images"] == nlohmann::json{in_folder[0].filename, "own-red.png", green_name});
-    // Green and blue new, red the library's.
+    // Green and blue new, red the library's, and in its library again.
     CHECK(to.media_repo()->list_files(MediaKind::Image, false).size() == 3);
+    CHECK(to.media_repo()->get_file(MediaKind::Image, "own-red.png")->library_visible);
 }
 
 TEST_CASE("A font is kept by what its file is, whatever the file says of it", "[freeform-files][app][font]")

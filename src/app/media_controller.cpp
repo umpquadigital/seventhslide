@@ -208,10 +208,28 @@ MediaController::~MediaController()
     probe_pool_.waitForDone();
 }
 
-void MediaController::remove_library_files(db::MediaKind kind,
-                                           const std::vector<std::string>& filenames)
+void MediaController::prune_hidden_files()
 {
-    delete_unlisted_files(kind, unlist_library_files(kind, filenames));
+    if (!media_repo_ || library_.media_root().empty() || library_.read_only()
+        || library_.beside_another()) {
+        return;
+    }
+    try {
+        for (const auto kind : db::k_media_kinds) {
+            std::vector<std::string> names;
+            for (const auto& file : media_repo_->list_files(kind, false)) {
+                if (!file.library_visible) {
+                    names.push_back(file.filename);
+                }
+            }
+            const auto used = media_repo_->referenced_files(kind, names);
+            std::erase_if(names, [&](const std::string& name) { return used.contains(name); });
+            delete_unlisted_files(kind, media_repo_->unlist_files(kind, names, {}));
+        }
+    } catch (const std::exception& ex) {
+        // Housekeeping: the library opens all the same, and the next opening tries again.
+        qWarning("SeventhSlide: could not remove the library's unused hidden files: %s", ex.what());
+    }
 }
 
 std::vector<std::string> MediaController::unlist_library_files(
@@ -230,15 +248,9 @@ std::vector<std::string> MediaController::unlist_library_files(
     if (names.empty()) {
         return {};
     }
-    // One pass over the stored services and Freeforms for the whole selection.
-    // Only images are kept for what still shows them; a kind that refuses
-    // instead was checked by the caller.
-    const auto shown = db::hidden_when_in_use(kind) ? media_repo_->referenced_images(names)
-                                                    : std::unordered_set<std::string>{};
-
-    // One still shown by a service or a Freeform is hidden from the library,
-    // its file (and the operator's display name) kept.
-    return media_repo_->unlist_files(kind, names, shown);
+    // One still shown or played by a service, a program or a Freeform is
+    // hidden from the library, its file (and the operator's display name) kept.
+    return media_repo_->unlist_files(kind, names, media_repo_->referenced_files(kind, names));
 }
 
 void MediaController::delete_unlisted_files(db::MediaKind kind,
@@ -278,19 +290,15 @@ QString MediaController::delete_media(db::MediaKind kind, const std::vector<std:
     }
     std::vector<std::string> files;
     files.reserve(filenames.size());
-    // Each file's refusal in turn, as deleting them one by one would meet them.
     for (const auto& raw : filenames) {
         auto fn = util::leaf_filename(raw);
         if (fn.empty()) {
             return refusal::media_file_gone();
         }
-        if (auto why = in_service_refusal(kind, {fn}, false); !why.isEmpty()) {
-            return why;
-        }
         files.push_back(std::move(fn));
     }
-    // The folders and the files' rows go together or not at all: a refusal,
-    // or a write that fails part-way, leaves every one as it was.
+    // The folders and the files' rows go together or not at all: a write
+    // that fails part-way leaves every one as it was.
     std::vector<std::string> removed;
     {
         db::Transaction tx(*library_.database());
@@ -305,9 +313,6 @@ QString MediaController::delete_media(db::MediaKind kind, const std::vector<std:
             std::vector<std::string> in_trees;
             for (const auto folder_id : folder_ids) {
                 const auto in_tree = media_repo_->delete_folder_tree(kind, folder_id);
-                if (auto why = in_service_refusal(kind, in_tree, true); !why.isEmpty()) {
-                    return why;
-                }
                 in_trees.insert(in_trees.end(), in_tree.begin(), in_tree.end());
             }
             // Same rules as deleting the files one by one. A file still filed
@@ -325,44 +330,6 @@ QString MediaController::delete_media(db::MediaKind kind, const std::vector<std:
     // Off the disk only once the rows are committed.
     delete_unlisted_files(kind, removed);
     refresh_listing(kind, Reread::Files);
-    return {};
-}
-
-QString MediaController::in_service_refusal(db::MediaKind kind,
-                                            const std::vector<std::string>& filenames,
-                                            bool in_folder)
-{
-    // An image in use is hidden instead (remove_library_files).
-    if (db::hidden_when_in_use(kind) || filenames.empty()) {
-        return {};
-    }
-    // Only videos and audio files get this far: one that is not a video is
-    // an audio file.
-    const bool video = kind == db::MediaKind::Video;
-    if (in_folder) {
-        const auto in_use =
-            static_cast<int>(media_repo_->referenced_playback_files(kind, filenames).size());
-        if (in_use == 0) {
-            return {};
-        }
-        return video ? tr("%n video(s) in this folder are used by service items; remove them "
-                          "from those services first.",
-                          nullptr, in_use)
-                     : tr("%n audio file(s) in this folder are used by service items; remove "
-                          "them from those services first.",
-                          nullptr, in_use);
-    }
-    for (const auto& fn : filenames) {
-        const int refs = media_repo_->count_playback_refs(kind, fn);
-        if (refs > 0) {
-            return video ? tr("This video is used by %n service item(s); remove it from those "
-                              "services first.",
-                              nullptr, refs)
-                         : tr("This audio file is used by %n service item(s); remove it from "
-                              "those services first.",
-                              nullptr, refs);
-        }
-    }
     return {};
 }
 

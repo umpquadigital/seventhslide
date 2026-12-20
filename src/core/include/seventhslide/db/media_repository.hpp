@@ -69,22 +69,12 @@ public:
     /// Every audio file that sets fades of its own, by filename.
     [[nodiscard]] std::map<std::string, nlohmann::json, std::less<>> audio_fades_by_file();
 
-    /// The members of ``filenames`` that something shows: an image or image
-    /// folder service item, or a Freeform service or library item (image
-    /// objects and slide backgrounds). Reads each row once for the whole set.
-    [[nodiscard]] std::unordered_set<std::string> referenced_images(
-        const std::vector<std::string>& filenames);
-    // --- service items that play a video or audio file by name ---
-    // ``kind`` is Video or Audio; its service items have the matching
-    // item_type and keep the file in ``data.filename``. Such files appear
-    // nowhere else (Freeform documents hold images only).
-
-    /// How many service items play ``filename``.
-    [[nodiscard]] int count_playback_refs(MediaKind kind, std::string_view filename);
-    /// The members of ``filenames`` some service item plays. One pass over the
-    /// service items however many filenames are asked about: deleting a folder
-    /// asks about every file in it.
-    [[nodiscard]] std::unordered_set<std::string> referenced_playback_files(
+    /// The members of ``filenames``, files of ``kind``, that something shows
+    /// or plays: a service's row or a signage program's entry (an image
+    /// folder's each picture), or a Freeform document, the library's or a
+    /// copy of it (its objects and backgrounds). Reads each row once for the
+    /// whole set.
+    [[nodiscard]] std::unordered_set<std::string> referenced_files(
         MediaKind kind, const std::vector<std::string>& filenames);
 
     /// Point everything that uses ``old_name`` at ``new_name`` instead:

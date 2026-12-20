@@ -68,12 +68,12 @@ void touch(const std::filesystem::path& p)
 
 [[nodiscard]] bool referenced(MediaRepository& media, const std::string& filename)
 {
-    return media.referenced_images({filename}).contains(filename);
+    return media.referenced_files(MediaKind::Image, {filename}).contains(filename);
 }
 
 }  // namespace
 
-TEST_CASE("referenced_images sees every place an image is shown", "[db][media][refs]")
+TEST_CASE("referenced_files sees every place an image is shown", "[db][media][refs]")
 {
     Database db = memory_library();
     MediaRepository media(db);
@@ -150,7 +150,7 @@ TEST_CASE("referenced_images sees every place an image is shown", "[db][media][r
     }
 }
 
-TEST_CASE("retarget_file repoints every place referenced_images looks", "[db][media][refs]")
+TEST_CASE("retarget_file repoints every place referenced_files looks", "[db][media][refs]")
 {
     Database db = memory_library();
     MediaRepository media(db);
@@ -217,7 +217,7 @@ TEST_CASE("retarget_file repoints the service items that play a video or audio f
     // The title it was made with stays; so does another kind's item.
     CHECK(services.get_item(video)->data["title"] == "A");
     CHECK(services.get_item(audio)->data["filename"] == "a.mp4");
-    CHECK(media.count_playback_refs(MediaKind::Video, "n.webm") == 1);
+    CHECK(media.referenced_files(MediaKind::Video, {"n.webm"}).contains("n.webm"));
     CHECK(media.list_folder_items(MediaKind::Video, f)[0].filename == "n.webm");
 }
 
@@ -323,24 +323,12 @@ TEST_CASE("Playback references answer per kind for a whole folder in one pass",
     add("audio", "spare.mp4");
 
     const std::vector<std::string> asked{"used.mp4", "spare.mp4", "missing.mp4"};
-    const auto referenced = media.referenced_playback_files(MediaKind::Video, asked);
-    REQUIRE(referenced == std::unordered_set<std::string>{"used.mp4"});
+    REQUIRE(media.referenced_files(MediaKind::Video, asked)
+            == std::unordered_set<std::string>{"used.mp4"});
+    REQUIRE(media.referenced_files(MediaKind::Video, {}).empty());
 
-    // Same answer as asking one filename at a time, which is what the folder
-    // delete guard used to do.
-    for (const auto& name : asked) {
-        REQUIRE((media.count_playback_refs(MediaKind::Video, name) > 0)
-                == (referenced.count(name) == 1));
-    }
-    REQUIRE(media.count_playback_refs(MediaKind::Video, "used.mp4") == 2);
-    REQUIRE(media.referenced_playback_files(MediaKind::Video, {}).empty());
-
-    REQUIRE(media.referenced_playback_files(MediaKind::Audio, {"hymn.mp3", "used.mp4", "spare.mp4"})
+    REQUIRE(media.referenced_files(MediaKind::Audio, {"hymn.mp3", "used.mp4", "spare.mp4"})
             == std::unordered_set<std::string>{"hymn.mp3", "spare.mp4"});
-    REQUIRE(media.count_playback_refs(MediaKind::Audio, "hymn.mp3") == 1);
-
-    // Images are not played by filename alone.
-    REQUIRE_THROWS(media.count_playback_refs(MediaKind::Image, "a.png"));
 }
 
 TEST_CASE("Deleting images keeps files that a service or Freeform still shows", "[app][media][refs]")
@@ -428,7 +416,8 @@ TEST_CASE("Deleting images keeps files that a service or Freeform still shows", 
     }
 }
 
-TEST_CASE("Deleting a video folder refuses while a service uses one of its videos", "[app][media][refs]")
+TEST_CASE("Deleting a video folder hides a video a service plays until nothing does",
+          "[app][media][refs]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -449,26 +438,34 @@ TEST_CASE("Deleting a video folder refuses while a service uses one of its video
     REQUIRE(sid > 0);
     REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("used.mp4")));
 
-    const auto refused = facade.media()->library(MediaKindQml::Video)->deleteFolder(folder);
-    REQUIRE_FALSE(refused.isEmpty());
-    // Refusal changes nothing.
-    REQUIRE(media->folders(MediaKind::Video).list().size() == 2);
+    // The folders go; the video the service plays stays on disk, hidden.
+    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteFolder(folder).isEmpty());
+    REQUIRE(media->folders(MediaKind::Video).list().empty());
     REQUIRE(std::filesystem::exists(root / "videos" / "used.mp4"));
-    REQUIRE(std::filesystem::exists(root / "videos" / "spare.mp4"));
+    REQUIRE_FALSE(media->get_file(MediaKind::Video, "used.mp4")->library_visible);
+    REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "spare.mp4"));
 
-    // Once the rundown no longer uses it, the folder and its files go.
+    // While the service plays it, a library opening keeps it.
+    facade.media()->prune_hidden_files();
+    REQUIRE(std::filesystem::exists(root / "videos" / "used.mp4"));
+
+    // Once the rundown no longer plays it, the next opening removes it.
     const auto item_id = facade.library_show().rundown()->items()
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
     REQUIRE(facade.library_show().rundown()->remove_item(item_id));
-    REQUIRE(facade.media()->library(MediaKindQml::Video)->deleteFolder(folder).isEmpty());
-    REQUIRE(media->folders(MediaKind::Video).list().empty());
+    // Not from a library this computer only views.
+    facade.set_read_only(true);
+    facade.media()->prune_hidden_files();
+    REQUIRE(std::filesystem::exists(root / "videos" / "used.mp4"));
+    facade.set_read_only(false);
+    facade.media()->prune_hidden_files();
     REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "used.mp4"));
-    REQUIRE_FALSE(std::filesystem::exists(root / "videos" / "spare.mp4"));
+    REQUIRE_FALSE(media->get_file(MediaKind::Video, "used.mp4"));
 }
 
-TEST_CASE("Deleting a file a signage program plays hides it, or is refused, as for a service",
+TEST_CASE("Deleting a file a signage program shows or plays hides it, as for a service",
           "[app][media][refs][signage]")
 {
     seventhslide::test::ensure_qt_application();
@@ -503,7 +500,7 @@ TEST_CASE("Deleting a file a signage program plays hides it, or is refused, as f
 
     CHECK(referenced(*media, "lobby.png"));
     CHECK(referenced(*media, "in-slides.png"));
-    CHECK(media->count_playback_refs(MediaKind::Video, "loop.mp4") == 1);
+    CHECK(media->referenced_files(MediaKind::Video, {"loop.mp4"}).contains("loop.mp4"));
 
     // A picture it shows is hidden, not deleted.
     for (const char* fn : {"lobby.png", "in-slides.png"}) {
@@ -514,9 +511,11 @@ TEST_CASE("Deleting a file a signage program plays hides it, or is refused, as f
         REQUIRE(kept);
         CHECK_FALSE(kept->library_visible);
     }
-    // A video it plays cannot go.
-    CHECK_FALSE(facade.media()->library(MediaKindQml::Video)->deleteFolder(clips).isEmpty());
+    // So is a video it plays.
+    CHECK(facade.media()->library(MediaKindQml::Video)->deleteFolder(clips).isEmpty());
     CHECK(std::filesystem::exists(root / "videos" / "loop.mp4"));
+    REQUIRE(media->get_file(MediaKind::Video, "loop.mp4"));
+    CHECK_FALSE(media->get_file(MediaKind::Video, "loop.mp4")->library_visible);
 
     // A file replaced is replaced in the program too.
     CHECK(media->retarget_file(MediaKind::Image, "lobby.png", "lobby2.png") >= 1);
@@ -546,8 +545,7 @@ TEST_CASE("A Freeform's video objects use their videos and their posters", "[db]
     const auto in_service = services.add_item(sid, "freeform", {{"document", doc.to_json()}});
 
     // In use: the library's item and the service's copy of it.
-    CHECK(media.count_playback_refs(MediaKind::Video, "a.mp4") == 2);
-    CHECK(media.referenced_playback_files(MediaKind::Video, {"a.mp4", "b.mp4"})
+    CHECK(media.referenced_files(MediaKind::Video, {"a.mp4", "b.mp4"})
           == std::unordered_set<std::string>{"a.mp4"});
     CHECK(referenced(media, "still.png"));
 
@@ -556,7 +554,7 @@ TEST_CASE("A Freeform's video objects use their videos and their posters", "[db]
     CHECK(freeforms.get_item(id)->document["decks"][0]["slides"][0]["objects"][0]["filename"] == "b.mp4");
     CHECK(services.get_item(in_service)->data["document"]["decks"][0]["slides"][0]["objects"][0]["filename"]
           == "b.mp4");
-    CHECK(media.count_playback_refs(MediaKind::Video, "a.mp4") == 0);
+    CHECK(media.referenced_files(MediaKind::Video, {"a.mp4"}).empty());
 }
 
 TEST_CASE("A slide's video background is a reference to its file", "[freeform][media][refs]")
@@ -585,7 +583,7 @@ TEST_CASE("A slide's video background is a reference to its file", "[freeform][m
 }
 
 
-TEST_CASE("referenced_images answers many names in one pass, with the statements of one",
+TEST_CASE("referenced_files answers many names in one pass, with the statements of one",
           "[db][media][refs]")
 {
     Database db = memory_library();
@@ -610,10 +608,10 @@ TEST_CASE("referenced_images answers many names in one pass, with the statements
     }
 
     const auto before_one = db.statements_prepared();
-    CHECK(media.referenced_images({"sp3.png"}) == std::unordered_set<std::string>{"sp3.png"});
+    CHECK(media.referenced_files(MediaKind::Image, {"sp3.png"}) == std::unordered_set<std::string>{"sp3.png"});
     const auto for_one = db.statements_prepared() - before_one;
     const auto before_many = db.statements_prepared();
-    const auto found = media.referenced_images(asked);
+    const auto found = media.referenced_files(MediaKind::Image, asked);
     CHECK(db.statements_prepared() - before_many == for_one);
     CHECK(found.size() == 15);
     CHECK(found.contains("p4.png"));

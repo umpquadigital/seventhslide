@@ -88,6 +88,11 @@ public:
     void attach(db::Database& db);
     void detach();
     [[nodiscard]] bool attached() const noexcept { return media_repo_ != nullptr; }
+    /// Remove the files deleted from the library while something still used
+    /// them (``delete_media``) that nothing uses any more. For a library just
+    /// opened, when nothing is live; nothing is removed from one this computer
+    /// only views, or beside another running copy.
+    void prune_hidden_files();
 
     /// ``kind``'s library tab: its folders, browser and folder calls, the
     /// same as every library's (FolderLibrary). Null for a kind outside the
@@ -303,39 +308,28 @@ private:
     /// the kind's registry (for images, the image list as well).
     enum class Reread { FoldersOnly, Files };
 
-    /// Take ``filenames`` out of ``kind``'s library: out of their folders,
-    /// out of the registry, off the disk. An image something still shows is
-    /// hidden and kept instead. Callers have refused first where the kind
-    /// refuses (``in_service_refusal``).
-    void remove_library_files(db::MediaKind kind, const std::vector<std::string>& filenames);
-    /// ``remove_library_files``' rows, in a transaction of their own, or in
-    /// the caller's when there is one: the names whose files are to go off
-    /// the disk once that commits (``delete_unlisted_files``).
+    /// Take ``filenames`` out of ``kind``'s library: out of their folders and
+    /// out of the registry, in a transaction of their own, or in the caller's
+    /// when there is one. One something still shows or plays is hidden and
+    /// kept instead. Returns the names whose files are to go off the disk once
+    /// that commits (``delete_unlisted_files``).
     [[nodiscard]] std::vector<std::string> unlist_library_files(
         db::MediaKind kind, const std::vector<std::string>& filenames);
     /// The files ``unlist_library_files`` took out of the library, and their
     /// thumbnails, off the disk.
     void delete_unlisted_files(db::MediaKind kind, const std::vector<std::string>& removed);
     /// Delete a library file. Empty return = ok.
-    /// An image still shown by a service or a Freeform is hidden (kept on
-    /// disk); an orphan is removed from disk. A video or audio file is removed
-    /// from disk, and refused while a service item plays it
-    /// (``db::hidden_when_in_use``).
+    /// One still shown or played by a service, a signage program or a Freeform
+    /// is hidden (kept on disk, until a library opening finds nothing uses it:
+    /// ``prune_hidden_files``); any other is removed from disk.
     QString delete_media_file(db::MediaKind kind, const QString& filename);
     /// Files ``filenames`` (each as ``delete_media_file`` deletes it) and
     /// folders ``folder_ids``, each with its subfolders and their files, at
     /// once. A folder's file follows the ``delete_media_file`` rules, except
-    /// that one still filed in a folder outside the deleted trees stays. For
-    /// video and audio, one file in use refuses the whole delete (the files'
-    /// refusal first, then each folder's), and nothing changes.
+    /// that one still filed in a folder outside the deleted trees stays.
     QString delete_media(db::MediaKind kind, const std::vector<std::string>& filenames,
                          const std::vector<std::int64_t>& folder_ids);
 
-    /// Why ``filenames`` cannot be deleted while services play them, or empty.
-    /// ``in_folder`` words it for a folder delete.
-    [[nodiscard]] QString in_service_refusal(db::MediaKind kind,
-                                             const std::vector<std::string>& filenames,
-                                             bool in_folder);
     void rebuild_media_browsers();
 
     /// Where the file ``ref`` names is: a library file of ``kind`` by its

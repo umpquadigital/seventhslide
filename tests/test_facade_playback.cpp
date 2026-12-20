@@ -2022,11 +2022,10 @@ TEST_CASE("Audio service items keep playing their files through renames", "[app]
     REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("bed.wav")));
     REQUIRE(facade.library_show().session().service_items().back().title() == "Gathering.wav");
 
-    // A file or folder in use cannot be deleted, and nothing goes.
-    const auto refused = media.library(MediaKindQml::Audio)->delete_file(QStringLiteral("bed.wav"));
-    REQUIRE(refused.contains(QStringLiteral("audio file")));
+    // A file or folder in use is hidden when deleted, its files kept.
+    REQUIRE(media.library(MediaKindQml::Audio)->delete_file(QStringLiteral("bed.wav")).isEmpty());
     REQUIRE(std::filesystem::exists(facade.media_root() / "audio" / "bed.wav"));
-    REQUIRE_FALSE(media.library(MediaKindQml::Audio)->deleteFolder(folder).isEmpty());
+    REQUIRE(media.library(MediaKindQml::Audio)->deleteFolder(folder).isEmpty());
     REQUIRE(std::filesystem::exists(facade.media_root() / "audio" / "prelude.wav"));
 
     // Selecting the item plays it on the audio stack.

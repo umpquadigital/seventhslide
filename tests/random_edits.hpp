@@ -64,8 +64,7 @@ inline void delete_media_folder(db::Database& db, const std::filesystem::path& m
         db::Transaction tx(db);
         const auto filenames = files.delete_folder_tree(kind, id);
         const auto still_linked = files.list_linked_filenames(kind);
-        const auto shown = db::hidden_when_in_use(kind) ? files.referenced_images(filenames)
-                                                        : std::unordered_set<std::string>{};
+        const auto shown = files.referenced_files(kind, filenames);
         for (const auto& name : filenames) {
             if (still_linked.contains(name)) {
                 continue;

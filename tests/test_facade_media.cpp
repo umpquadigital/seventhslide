@@ -422,7 +422,7 @@ TEST_CASE("SessionFacade audio library: browse rename move reorder delete", "[ap
     REQUIRE(media.mediaFilePatterns(static_cast<MediaKindQml::Kind>(7)).isEmpty());
 }
 
-TEST_CASE("A video or an audio file a service plays is not deleted, and the refusal names its kind",
+TEST_CASE("A video or an audio file a service plays is hidden when deleted, alone or in a folder",
           "[app][media-browser]")
 {
     seventhslide::test::ensure_qt_application();
@@ -430,34 +430,40 @@ TEST_CASE("A video or an audio file a service plays is not deleted, and the refu
     REQUIRE(facade.open_memory_database());
     REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
     using seventhslide::db::MediaKind;
-    facade.media_repo()->upsert_file(MediaKind::Video, "clip.mp4", "Clip");
-    facade.media_repo()->upsert_file(MediaKind::Audio, "hymn.mp3", "Hymn");
+    auto* repo = facade.media_repo();
+    for (const char* name : {"clip.mp4", "used.mp4", "spare.mp4"}) {
+        repo->upsert_file(MediaKind::Video, name, name);
+    }
+    repo->upsert_file(MediaKind::Audio, "hymn.mp3", "Hymn");
+    const auto folder = repo->folders(MediaKind::Video).create("Clips");
+    (void)repo->add_folder_item(MediaKind::Video, folder, "used.mp4");
+    (void)repo->add_folder_item(MediaKind::Video, folder, "spare.mp4");
     facade.refresh_library();
-    REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("clip.mp4")));
+    for (const auto* name : {"clip.mp4", "used.mp4"}) {
+        REQUIRE(facade.library_show().rundown()->addVideo(QString::fromLatin1(name)));
+    }
     REQUIRE(facade.library_show().rundown()->addAudio(QStringLiteral("hymn.mp3")));
+    const auto hidden = [repo](MediaKind kind, const char* name) {
+        const auto file = repo->get_file(kind, name);
+        return file && !file->library_visible;
+    };
 
     auto* videos = facade.media()->library(MediaKindQml::Video);
-    auto* sounds = facade.media()->library(MediaKindQml::Audio);
-    CHECK(videos->delete_file(QStringLiteral("clip.mp4"))
-          == QStringLiteral("This video is used by 1 service item; remove it from that "
-                            "service first."));
-    CHECK(sounds->delete_file(QStringLiteral("hymn.mp3"))
-          == QStringLiteral("This audio file is used by 1 service item; remove it from that "
-                            "service first."));
+    CHECK(videos->delete_file(QStringLiteral("clip.mp4")).isEmpty());
+    CHECK(hidden(MediaKind::Video, "clip.mp4"));
+    CHECK(facade.media()->library(MediaKindQml::Audio)->delete_file(QStringLiteral("hymn.mp3")).isEmpty());
+    CHECK(hidden(MediaKind::Audio, "hymn.mp3"));
 
-    const auto clips = videos->createFolder(QStringLiteral("Clips"));
-    REQUIRE(clips >= 0);
-    REQUIRE(videos->moveItems({QStringLiteral("clip.mp4")}, clips).isEmpty());
-    CHECK(videos->deleteFolder(clips)
-          == QStringLiteral("1 video in this folder is used by service items; remove it "
-                            "from those services first."));
-    CHECK(facade.media_repo()->get_file(MediaKind::Video, "clip.mp4").has_value());
+    // A folder's: the one played is hidden, the one beside it goes.
+    CHECK(videos->deleteFolder(folder).isEmpty());
+    CHECK(repo->folders(MediaKind::Video).list().empty());
+    CHECK(hidden(MediaKind::Video, "used.mp4"));
+    CHECK_FALSE(repo->get_file(MediaKind::Video, "spare.mp4").has_value());
+    CHECK(facade.media()->browser(MediaKind::Video)->rowCount() == 0);
 }
 
-// Files and folders deleted together go all at once, or none of them: one
-// a service plays refuses the lot, with that file's refusal.
-TEST_CASE("Videos and folders deleted together go all at once or not at all",
-          "[app][media-browser]")
+// Files and folders deleted together go in one step.
+TEST_CASE("Videos and folders deleted together go at once", "[app][media-browser]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
@@ -476,33 +482,19 @@ TEST_CASE("Videos and folders deleted together go all at once or not at all",
     REQUIRE(facade.library_show().rundown()->addVideo(QStringLiteral("used.mp4")));
     auto* videos = facade.media()->library(MediaKindQml::Video);
     const auto folders = QVariantList{QVariant::fromValue<qint64>(folder)};
-    const auto kept = [repo] {
-        return repo->get_file(MediaKind::Video, "a.mp4").has_value()
-               && repo->get_file(MediaKind::Video, "c.mp4").has_value()
-               && repo->folders(MediaKind::Video).children(std::nullopt).size() == 1;
-    };
 
-    CHECK(videos->deleteItems({QStringLiteral("a.mp4"), QStringLiteral("used.mp4")}, folders)
-          == QStringLiteral("This video is used by 1 service item; remove it from that "
-                            "service first."));
-    CHECK(kept());
-
-    // The folder holding it refuses the same way, the file beside it kept.
-    (void)repo->add_folder_item(MediaKind::Video, folder, "used.mp4");
-    CHECK(videos->deleteItems({QStringLiteral("a.mp4")}, folders)
-          == QStringLiteral("1 video in this folder is used by service items; remove it "
-                            "from those services first."));
-    CHECK(kept());
-    repo->unlink_filename_from_folders(MediaKind::Video, "used.mp4");
-
-    // Without it, the files, the folder and what is in it go in one step.
-    CHECK(videos->deleteItems({QStringLiteral("a.mp4"), QStringLiteral("b.mp4")}, folders)
+    // The files, the folder and what is in it go in one step; the one the
+    // service plays is hidden.
+    CHECK(videos->deleteItems({QStringLiteral("a.mp4"), QStringLiteral("b.mp4"),
+                               QStringLiteral("used.mp4")},
+                              folders)
               .isEmpty());
     CHECK_FALSE(repo->get_file(MediaKind::Video, "a.mp4").has_value());
     CHECK_FALSE(repo->get_file(MediaKind::Video, "b.mp4").has_value());
     CHECK_FALSE(repo->get_file(MediaKind::Video, "c.mp4").has_value());
     CHECK(repo->folders(MediaKind::Video).children(std::nullopt).empty());
-    CHECK(repo->get_file(MediaKind::Video, "used.mp4").has_value());
+    REQUIRE(repo->get_file(MediaKind::Video, "used.mp4").has_value());
+    CHECK_FALSE(repo->get_file(MediaKind::Video, "used.mp4")->library_visible);
 }
 
 TEST_CASE("A media folder whose files cannot be taken out is not deleted either",

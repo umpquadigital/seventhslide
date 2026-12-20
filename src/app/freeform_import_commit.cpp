@@ -403,6 +403,8 @@ private:
                 continue;
             }
             if (!got.reuse.empty() && media_.get_file(need.kind, got.reuse)) {
+                // Back in the library, if it was deleted from it while in use.
+                media_.set_file_visible(need.kind, got.reuse, true);
                 name_of_.emplace(need.entry, got.reuse);
                 continue;
             }
