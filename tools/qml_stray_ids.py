@@ -7,36 +7,23 @@ QML resolves it when the binding happens to run, and raises a ReferenceError
 into the log. A guarded one (`typeof canvasStage !== "undefined"`) does not
 even do that - it silently stops doing its job.
 
-qmllint reports most of these, but as `[unqualified]`, the same category as the
-harmless habit of writing `foo` for `root.foo`. This keeps only the subset that
-is guaranteed to throw: a name that is declared as an `id:` somewhere in the
-project but not in the file that uses it.
-
-qmllint does not look inside a function nested in another (a callback passed
-to `map` or `forEach`, an arrow function in a function body), and does not
-count `typeof name` as a use. So each file's code is also scanned for the
-other files' ids itself: `name.member` or `typeof name`, where the file does
-not declare `name` in any way (an id, a property, a function, a variable, a
-parameter).
+qmllint (the QML lint step) reports most of these as unqualified, but it does
+not look inside a function nested in another (a callback passed to `map` or
+`forEach`, an arrow function in a function body), and does not count
+`typeof name` as a use. So each file's code is scanned for the other files'
+ids: `name.member` or `typeof name`, where the file does not declare `name` in
+any way (an id, a property, a function, a variable, a parameter).
 
     python3 tools/qml_stray_ids.py $(find src/ui -name '*.qml')
-
-Needs qmllint on PATH or at QMLLINT; the import path is QMLLINT_I, build/qml by default.
 """
 import collections
-import os
 import pathlib
 import re
-import subprocess
 import sys
 
 from _check import blank, line_of
 
 ID_RE = re.compile(r"^\s*id:\s*(\w+)\s*$", re.M)
-# Either severity: src/ui/.qmllint.ini sets how loud the category is, and
-# while it is "info" qmllint prints these as Info lines.
-WARN_RE = re.compile(r"^(?:Warning|Info): (.+?):(\d+):(\d+): Unqualified access", re.M)
-
 
 # What a view gives each delegate; a model object or id elsewhere may share
 # the name.
@@ -75,12 +62,12 @@ def declared_in(code: str) -> set[str]:
 
 
 def text_uses(code: str, name: str):
-    """(line, column) of each ``name.member`` or ``typeof name`` in ``code``."""
+    """The line of each ``name.member`` or ``typeof name`` in ``code``."""
     pattern = re.compile(
         r"(?<![\w.$])" + re.escape(name) + r"\b(?=\s*\.)"
         r"|(?<=typeof )" + re.escape(name) + r"\b")
     for m in pattern.finditer(code):
-        yield line_of(code, m.start()), m.start() - code.rfind("\n", 0, m.start())
+        yield line_of(code, m.start())
 
 
 def main() -> int:
@@ -88,8 +75,6 @@ def main() -> int:
     if not files:
         print(__doc__)
         return 2
-    qmllint = os.environ.get("QMLLINT", "qmllint")
-    inc = os.environ.get("QMLLINT_I", "build/qml")
 
     text = {f: f.read_text(encoding="utf-8") for f in files}
     # Comments and the insides of strings blanked, every line and column kept.
@@ -104,30 +89,10 @@ def main() -> int:
     findings = 0
     for f in files:
         lines = text[f].split("\n")
-        found: dict[tuple[int, str], int] = {}
-
-        proc = subprocess.run([qmllint, "-I", inc, str(f)],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace")
-        for path, line_s, col_s in WARN_RE.findall(proc.stdout + proc.stderr):
-            line, col = int(line_s), int(col_s)
-            if line > len(lines):
-                continue
-            m = re.match(r"\w+", lines[line - 1][col - 1:])
-            if m:
-                found.setdefault((line, m.group(0)), col)
-
-        own = declared_in(code[f])
-        for name in owners:
-            if name in own:
-                continue
-            for line, col in text_uses(code[f], name):
-                found.setdefault((line, name), col)
-
-        for (line, name) in sorted(found):
-            # Only ids, and only ids this file does not declare. A delegate's
-            # own context names are not ids, whatever some file calls its id.
-            if name not in owners or name in ids[f] or name in DELEGATE_NAMES:
-                continue
+        own = declared_in(code[f]) | DELEGATE_NAMES
+        found = {(line, name) for name in owners if name not in own
+                 for line in text_uses(code[f], name)}
+        for line, name in sorted(found):
             where = ", ".join(sorted(p.name for p in owners[name]))
             print(f"{f}:{line}: `{name}` is an id in {where}, not here")
             print(f"    {lines[line - 1].strip()}")

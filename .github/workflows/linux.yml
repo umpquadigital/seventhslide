@@ -217,13 +217,13 @@ jobs:
         run: python3 tools/remote_tokens.py
 
       # A name a panel uses on its state (``dialog.X``) resolves only at run
-      # time, and ids do not cross files; lint reports neither, so these check
-      # them.
+      # time, which lint does not check; and lint does not report another
+      # file's id used inside a function nested in another. These check them.
       - name: QML panel references
         run: |
           python3 tools/panel_refs.py
           python3 tools/qml_defaults.py
-          QMLLINT="$QT_ROOT_DIR/bin/qmllint" QMLLINT_I=build/qml python3 tools/qml_stray_ids.py $(find src/ui src/signage -name '*.qml')
+          python3 tools/qml_stray_ids.py $(find src/ui src/signage -name '*.qml')
 
   # The core, media, remote and sync tests, and the window with sync on,
   # under AddressSanitizer and UBSan, which find a read past an end, a use
