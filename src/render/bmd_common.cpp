@@ -11,6 +11,7 @@
 #include <seventhslide/audio/audio_format.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -86,13 +87,14 @@ double BmdDisplayModeInfo::fps() const noexcept
     return double(time_scale) / double(frame_duration);
 }
 
-int BmdDisplayModeInfo::tick_interval_ms() const noexcept
+std::chrono::nanoseconds BmdDisplayModeInfo::tick_interval() const noexcept
 {
+    using namespace std::chrono_literals;
     const double f = fps();
     if (f <= 0.0) {
-        return 33;  // The base class default; better than dividing by zero.
+        return 33ms;  // The base class default; better than dividing by zero.
     }
-    return std::clamp(int(1000.0 / f), 4, 1000);
+    return std::chrono::nanoseconds(std::llround(std::clamp(1e9 / f, 4e6, 1e9)));
 }
 
 QImage bmd_uyvy_to_image(const std::uint8_t* data, int width, int height, int row_bytes)

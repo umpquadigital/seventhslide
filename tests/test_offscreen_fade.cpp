@@ -30,6 +30,7 @@
 #include <QRgb>
 #include <QSize>
 
+#include <chrono>
 #include <memory>
 
 using seventhslide::model::RichLine;
@@ -285,6 +286,55 @@ TEST_CASE("a settled offscreen sink keeps streaming without re-rendering", "[ren
         [&] { return sink.deliveries() >= settled_deliveries + 3; },
         seventhslide::test::scaled(5000)));
     REQUIRE(sink.changed_deliveries() == settled_changed);
+}
+
+TEST_CASE("an offscreen sink keeps its rate whatever each tick is late by", "[render][offscreen]")
+{
+    using namespace std::chrono_literals;
+    using seventhslide::render::next_tick_due;
+    const std::chrono::steady_clock::time_point start{1h};
+    const std::chrono::nanoseconds period = 16683333ns;  // 59.94 a second
+
+    // A timer takes whole milliseconds, and the window's thread is busy now
+    // and then: each tick comes up to 9 ms late.
+    auto due = start;
+    constexpr int k_ticks = 60000;
+    for (int i = 0; i < k_ticks; ++i) {
+        due = next_tick_due(due, period, due + std::chrono::microseconds(i % 10 * 1000));
+    }
+    CHECK(due == start + k_ticks * period);
+}
+
+TEST_CASE("offscreen sinks of one rate tick together, whenever each started", "[render][offscreen]")
+{
+    using namespace std::chrono_literals;
+    using seventhslide::render::next_beat;
+    using seventhslide::render::next_tick_due;
+    using time_point = std::chrono::steady_clock::time_point;
+    const auto on_beat = [](time_point at, std::chrono::nanoseconds every) {
+        return at.time_since_epoch() % every == 0ns;
+    };
+    for (const std::chrono::nanoseconds every : {std::chrono::nanoseconds(33ms), 16683333ns}) {
+        INFO(every.count());
+        const time_point tick = next_beat(time_point{1h}, every);
+        CHECK(on_beat(tick, every));
+        CHECK(tick > time_point{1h});
+        CHECK(tick <= time_point{1h} + every);
+        // Started anywhere between two ticks, each sink's next is the same.
+        CHECK(next_beat(tick - every + 1ns, every) == tick);
+        CHECK(next_beat(tick - 1ns, every) == tick);
+        // On a tick, the next is a whole period on.
+        CHECK(next_beat(tick, every) == tick + every);
+
+        // On time, it keeps to the beat.
+        CHECK(next_tick_due(tick, every, tick + 3ms) == tick + every);
+        // Held up past several ticks, it goes on at the beat's next one.
+        const time_point late = tick + 10 * every + 3ms;
+        const time_point after = next_tick_due(tick, every, late);
+        CHECK(on_beat(after, every));
+        CHECK(after > late);
+        CHECK(after <= late + every);
+    }
 }
 
 TEST_CASE("re-presenting an identical frame is not a new picture", "[render][offscreen][fade]")

@@ -13,6 +13,7 @@
 
 #include <QString>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -109,7 +110,7 @@ protected:
     bool on_resize(QSize size) override;
     [[nodiscard]] QSize negotiate_size(QSize want) const override;
     [[nodiscard]] QColor letterbox_color() const override;
-    [[nodiscard]] int tick_interval_ms() const override;
+    [[nodiscard]] std::chrono::nanoseconds tick_interval() const override;
 
 private:
     struct Impl;

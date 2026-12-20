@@ -385,13 +385,13 @@ QSize BmdSink::negotiate_size(QSize want) const
     return OffscreenSink::negotiate_size(want);
 }
 
-int BmdSink::tick_interval_ms() const
+std::chrono::nanoseconds BmdSink::tick_interval() const
 {
     const BmdDisplayModeInfo mode = resolve_mode();
     if (mode.time_scale > 0 && mode.frame_duration > 0) {
-        return mode.tick_interval_ms();
+        return mode.tick_interval();
     }
-    return OffscreenSink::tick_interval_ms();
+    return OffscreenSink::tick_interval();
 }
 
 bool BmdSink::on_resize(QSize size)
@@ -704,7 +704,7 @@ void BmdSink::worker_loop(BmdDisplayModeInfo mode)
 
     // A picture late from the GUI must not leave the sound short: without
     // one, the writer still wakes once a frame to top the sound up.
-    const auto frame_period = std::chrono::milliseconds(std::max(1, mode.tick_interval_ms()));
+    const auto frame_period = mode.tick_interval();
     const std::uint32_t audio_target = bmd_audio_target_frames(mode);
     std::vector<float> audio_floats;
     std::vector<std::int32_t> audio_ints;

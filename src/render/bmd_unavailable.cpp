@@ -14,6 +14,7 @@
 
 #include <QColor>
 
+#include <chrono>
 #include <utility>
 
 namespace seventhslide::render {
@@ -217,9 +218,9 @@ QColor BmdSink::letterbox_color() const
     return d_->alpha ? QColor(Qt::transparent) : QColor(Qt::black);
 }
 
-int BmdSink::tick_interval_ms() const
+std::chrono::nanoseconds BmdSink::tick_interval() const
 {
-    return OffscreenSink::tick_interval_ms();
+    return OffscreenSink::tick_interval();
 }
 
 BmdDisplayModeInfo BmdSink::active_mode() const

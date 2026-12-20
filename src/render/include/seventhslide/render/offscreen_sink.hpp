@@ -18,6 +18,7 @@
 #include <QSize>
 #include <QString>
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -34,6 +35,20 @@ namespace seventhslide::render {
 /// Round down to an even dimension, floored at 2. Most video transports
 /// (YUYV 4:2:2, NDI UYVY) cannot carry odd widths.
 [[nodiscard]] int even_dim(int n);
+
+/// The first tick after ``now`` (since the clock's start) of a beat every
+/// ``period`` from that start: destinations of one period tick together, so
+/// they can share a composite.
+[[nodiscard]] std::chrono::steady_clock::time_point next_beat(
+    std::chrono::steady_clock::time_point now, std::chrono::nanoseconds period) noexcept;
+
+/// When a destination that ticks every ``period`` ticks next, its tick due at
+/// ``due`` having come at ``now``: a period after it was due, so what each is
+/// late by never adds up. A whole period behind or more, it goes on at the
+/// beat's next tick (``next_beat``) rather than make up for what it missed.
+[[nodiscard]] std::chrono::steady_clock::time_point next_tick_due(
+    std::chrono::steady_clock::time_point due, std::chrono::nanoseconds period,
+    std::chrono::steady_clock::time_point now) noexcept;
 
 /**
  * SceneFrame -> offscreen transport.
@@ -214,8 +229,12 @@ protected:
     /// carry alpha may return a transparent color.
     [[nodiscard]] virtual QColor letterbox_color() const { return QColor(Qt::black); }
 
-    /// Keepalive cadence.
-    [[nodiscard]] virtual int tick_interval_ms() const { return k_keepalive_ms; }
+    /// Keepalive cadence, kept without drift (``next_tick_due``). Read when
+    /// the transport opens.
+    [[nodiscard]] virtual std::chrono::nanoseconds tick_interval() const
+    {
+        return std::chrono::milliseconds(k_keepalive_ms);
+    }
 
     void set_last_error(QString text) { last_error_ = std::move(text); }
     void set_output_size(QSize size) { size_ = size; }
@@ -257,8 +276,15 @@ private:
     void follow_size();
     /// The keepalive timer runs while live and sending pictures.
     void sync_timer();
+    /// Set the timer, which takes whole milliseconds, for ``due_``.
+    void arm_timer();
 
     QTimer* timer_ = nullptr;
+    /// The keepalive's period (``tick_interval``), and when its next tick is
+    /// due: set when the keepalive starts, then moved on by its own ticks
+    /// alone, not by those a change asks for.
+    std::chrono::nanoseconds period_ = std::chrono::milliseconds(k_keepalive_ms);
+    std::chrono::steady_clock::time_point due_;
     bool live_ = false;
     bool dirty_ = true;
     QString target_;
