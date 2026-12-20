@@ -192,9 +192,9 @@ struct PeerShared {
     /// Something of ``library`` that was not asked for may be now (``not_kept``
     /// let go of): every connection asks for what is missing.
     std::function<void(const std::string& library)> fetch_again;
-    /// The time, by which ``unanswered_ms`` and ``not_kept`` are counted: the
-    /// steady clock unless given (tests move one on by hand). Read on the
-    /// main thread only.
+    /// The time, by which ``unanswered_ms``, ``hold_for_media_ms`` and
+    /// ``not_kept`` are counted: the steady clock unless given (tests move one
+    /// on by hand). Read on the main thread only.
     std::function<std::chrono::steady_clock::time_point()> clock;
     [[nodiscard]] std::chrono::steady_clock::time_point now() const
     {

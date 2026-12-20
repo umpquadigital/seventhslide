@@ -108,19 +108,7 @@ Peer::Peer(QSslSocket* socket, const sync::Identity& me, const std::vector<Synce
     connect(&keep_alive_, &QTimer::timeout, this, [this] { contained([this] { keep_alive(); }); });
     keep_alive_.start();
     held_long_enough_.setSingleShot(true);
-    connect(&held_long_enough_, &QTimer::timeout, this, [this] {
-        contained([this] {
-            std::vector<std::string> held;
-            for (const auto& [uid, st] : state_) {
-                if (!st.pending.empty()) {
-                    held.push_back(uid);
-                }
-            }
-            for (const auto& uid : held) {
-                settle_pending(uid);
-            }
-        });
-    });
+    connect(&held_long_enough_, &QTimer::timeout, this, [this] { contained([this] { settle_held(); }); });
     // Small messages go at once, not held back for a fuller packet.
     const auto low_delay = [this] { socket_->setSocketOption(QAbstractSocket::LowDelayOption, 1); };
     if (socket_->state() == QAbstractSocket::ConnectedState) {
@@ -183,6 +171,7 @@ void Peer::keep_alive()
     }
     let_go_of_unanswered();
     let_go_of_quiet_editions();
+    settle_held();
     // A list that could not be read is read again, on its library's worker:
     // the library's own thread reads it through another store, and may find
     // it can be read before the view says so.

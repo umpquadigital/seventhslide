@@ -339,7 +339,7 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
         how = Got::Held;
         settle_waiting(file.library);
     } else if (taken.kept()) {
-        Pending pending{file.machine, file.number, file.text, {}};
+        Pending pending{file.machine, file.number, file.text, {}, shared_.now()};
         // What does not fit the size limit is not waited for: the file is
         // kept without it, and fetched later only if it fits.
         auto room = lib->media_room ? lib->media_room() : std::int64_t{-1};
@@ -487,7 +487,7 @@ void Peer::settle_pending(const std::string& uid)
         return;
     }
     auto& st = state_[uid];
-    const auto now = std::chrono::steady_clock::now();
+    const auto now = shared_.now();
     const auto longest = std::chrono::milliseconds(shared_.hold_for_media_ms);
     for (auto it = st.pending.begin(); it != st.pending.end();) {
         if (!it->needs.empty() && now - it->held_since < longest) {
@@ -512,6 +512,19 @@ void Peer::owe(const std::string& uid, const Pending& file)
     }
 }
 
+void Peer::settle_held()
+{
+    std::vector<std::string> held;
+    for (const auto& [uid, st] : state_) {
+        if (!st.pending.empty()) {
+            held.push_back(uid);
+        }
+    }
+    for (const auto& uid : held) {
+        settle_pending(uid);
+    }
+}
+
 void Peer::hold_until_next()
 {
     std::optional<std::chrono::steady_clock::time_point> first;
@@ -527,7 +540,7 @@ void Peer::hold_until_next()
         return;
     }
     const auto due = *first + std::chrono::milliseconds(shared_.hold_for_media_ms);
-    const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(due - std::chrono::steady_clock::now());
+    const auto wait = std::chrono::ceil<std::chrono::milliseconds>(due - shared_.now());
     held_long_enough_.start(static_cast<int>(std::max<std::int64_t>(0, wait.count())));
 }
 

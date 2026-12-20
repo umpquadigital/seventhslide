@@ -961,11 +961,17 @@ private:
     /// The other end sent ``what`` of ``path`` of library ``uid``, too large
     /// to take: logged, once.
     void too_large(const std::string& uid, const std::string& path, const QString& what);
-    /// Every now and then: ask a quiet connection, close a silent one.
+    /// Every now and then: ask a quiet connection, close a silent one, and
+    /// store what has waited long enough for its media (``settle_held``).
     void keep_alive();
     /// Store what of ``uid`` waits for nothing more: its media is here, or it
     /// has waited ``PeerShared::hold_for_media_ms``.
     void settle_pending(const std::string& uid);
+    /// Store what is held for its media and waits for nothing more
+    /// (``settle_pending``), of every library: when the first of it has
+    /// waited long enough (``hold_until_next``), and at each keep-alive tick,
+    /// so a clock moved by hand (``PeerShared::clock``) is seen within one.
+    void settle_held();
     /// Look again at what is held once the first of it has waited long enough.
     void hold_until_next();
     /// ``file`` is stored without what it still needs: that is owed

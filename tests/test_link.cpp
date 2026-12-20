@@ -3481,9 +3481,13 @@ TEST_CASE("A computer whose invite is withdrawn is served nothing more once the 
 
 TEST_CASE("A change file waits a while at most for its media, then is stored without it", "[link]")
 {
+    FakeClock clock;
     Computer church{"church", "Church PC"};
     Computer laptop{"laptop", "Laptop"};
-    laptop.link.set_hold_for_media(400);
+    clock.use_for(laptop.link);
+    const int hold = 60000;
+    laptop.link.set_hold_for_media(hold);
+    laptop.link.set_keep_alive(300, 120000);
     const auto video = big_video(2 * k_media_piece_bytes);
     const auto founded = put_online_with(church, video);
     // Its files are not sent for now (the church's thread for reading them
@@ -3491,16 +3495,17 @@ TEST_CASE("A change file waits a while at most for its media, then is stored wit
     auto held = std::make_unique<HeldThread>(church.link.shared().checks);
 
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    QElapsedTimer since;
-    since.start();
     join_through(laptop, church.uid, code, church.key(), church.port());
     const auto stored = [&] { return !laptop.store.sequences(Numbered::Changes, "church").empty(); };
     REQUIRE(wait_until([&] { return laptop.link.media_coming(church.uid).contains("videos/cd34.mp4"); }));
     CHECK_FALSE(stored());
 
     // Held for it, but not for long: stored without it, the edit taken in.
+    clock.advance(hold - 1);
+    REQUIRE(clock.looked());
+    CHECK_FALSE(stored());
+    clock.advance(1);
     REQUIRE(wait_until(stored));
-    CHECK(since.elapsed() >= 400);
     CHECK_FALSE(laptop.has_file("videos/cd34.mp4"));
     laptop.engine.join(church.uid);
     CHECK(laptop.sync().files_applied == 1);

@@ -208,8 +208,9 @@ struct Peer::Pending {
     std::int64_t number = 0;
     std::shared_ptr<const std::string> text;
     std::set<std::string> needs;
-    /// When it was let in: stored without its media a while after.
-    std::chrono::steady_clock::time_point held_since = std::chrono::steady_clock::now();
+    /// When it was let in, by the link's clock (``PeerShared::now``): stored
+    /// without its media a while after.
+    std::chrono::steady_clock::time_point held_since;
 };
 
 /// A snapshot's index let in, waiting for the parts it names that are not in
