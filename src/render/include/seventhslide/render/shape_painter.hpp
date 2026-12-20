@@ -21,6 +21,8 @@
 
 namespace seventhslide::render {
 
+class EffectsCache;
+
 /// Convert a core outline (design px, box-local) to a Qt path.
 [[nodiscard]] QPainterPath to_painter_path(const geom::ShapePath& path);
 
@@ -57,10 +59,10 @@ void paint_fill_and_line(QPainter& painter, const QPainterPath& path, const canv
 /// The frame behind a box's words: ``rect`` filled and outlined from
 /// ``fill`` and ``line`` (``picture`` is a picture fill's, decoded), with
 /// ``effects`` round it. What a text box's object, a theme's body box and
-/// the stage's frame item all paint.
+/// the stage's frame item all paint. ``kept`` as for ``paint_with_effects``.
 void paint_rect_frame(QPainter& painter, const QRectF& rect, const canvas::Fill& fill,
                       const canvas::Line& line, const canvas::Effects& effects,
-                      const QImage* picture = nullptr);
+                      const QImage* picture = nullptr, EffectsCache* kept = nullptr);
 
 /// How far a line reaches past the outline it is centred on: twice its
 /// width, for a mitre (the miter limit is four half-widths).

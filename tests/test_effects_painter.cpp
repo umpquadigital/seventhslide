@@ -5,12 +5,15 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "test_qt_app.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/canvas/parts.hpp>
 #include <seventhslide/layout/overlays.hpp>
 #include <seventhslide/model/rich_text.hpp>
+#include <seventhslide/render/background_painter.hpp>
 #include <seventhslide/render/canvas_fit.hpp>
 #include <seventhslide/render/effects_painter.hpp>
+#include <seventhslide/render/element_raster_cache.hpp>
 #include <seventhslide/render/picture_painter.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/text_painter.hpp>
@@ -21,6 +24,7 @@
 #include <QPainter>
 
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
@@ -546,4 +550,108 @@ TEST_CASE("A soft edge under half a pixel leaves a see-through body as it is",
     p.end();
     CHECK(grey(target, 20, 20) >= 127);
     CHECK(grey(target, 20, 20) <= 129);
+}
+
+namespace {
+
+/// A slide of objects that fade one by one, each with effects: a turned star,
+/// a photo, and words with a shadow of their own over a framed box. ``tag``
+/// puts them elsewhere, so each changes.
+sc::SceneFrame fading_slide(int tag)
+{
+    sc::SceneFrame frame;
+    frame.mode = sc::SceneMode::Freeform;
+    frame.background.type = seventhslide::layout::BackgroundType::Color;
+    frame.background.color = "#305070";
+    const auto add = [&](const char* id, seventhslide::canvas::ObjectType type) -> sc::SceneObject& {
+        sc::SceneObject obj;
+        obj.id = id;
+        obj.z = static_cast<int>(frame.objects.size());
+        obj.transition.type = seventhslide::model::TransitionType::Fade;
+        obj.object.emplace();
+        obj.object->type = type;
+        obj.object->w = 420;
+        obj.object->h = 300;
+        obj.object->y = 300.25 + 20 * tag;
+        obj.object->effects = every_effect();
+        frame.objects.push_back(obj);
+        return frame.objects.back();
+    };
+    auto& star = *add("star", seventhslide::canvas::ObjectType::Shape).object;
+    star.x = 100;
+    star.shape_kind = seventhslide::geom::ShapeKind::Star;
+    star.rotation = 17;
+    star.fill.color = "#80c81e3c";
+    star.line.color = "#ffffff";
+    star.line.width = 9;
+    auto& photo = *add("photo", seventhslide::canvas::ObjectType::Image).object;
+    photo.x = 700;
+    photo.filename = "photo.png";
+    auto& words = add("words", seventhslide::canvas::ObjectType::Text);
+    words.object->x = 1300;
+    words.object->fill.color = "#60000000";
+    words.text.emplace();
+    words.text->x = 1300;
+    words.text->y = words.object->y;
+    words.text->w = 420;
+    words.text->h = 300;
+    words.text->font_family = "Liberation Sans";
+    words.text->font_size = 72;
+    words.text->effects.text_shadow.on = true;
+    words.text->lines.push_back(seventhslide::model::parse_inline_markup("A mighty fortress"));
+    return frame;
+}
+
+}  // namespace
+
+TEST_CASE("An object's effects are made once for its fade, pixel for pixel as each frame's would be",
+          "[render][effects][transition]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir root;
+    std::filesystem::create_directories(root.path / "images");
+    REQUIRE(video_picture(3).save(
+        QString::fromStdString((root.path / "images" / "photo.png").string())));
+    seventhslide::render::BackgroundImageCache images;
+    images.set_static_root(root.path);
+    const auto from = fading_slide(0);
+    const auto to = fading_slide(1);
+    for (const QSize size : {QSize(960, 540), QSize(683, 384)}) {
+        INFO(size.width() << "x" << size.height());
+        EffectsCache kept;
+        seventhslide::render::ElementRasterCache rasters;
+        seventhslide::render::ElementRasterCache plain_rasters;
+        const auto paint = [&](const ScenePresentation& pres, bool keep) {
+            SceneResources res;
+            res.cache = &images;
+            res.rasters = keep ? &rasters : &plain_rasters;
+            res.effects = keep ? &kept : nullptr;
+            return seventhslide::render::render_scene_presentation_image(
+                pres, size.width(), size.height(), QColor(Qt::black), res);
+        };
+        std::uint64_t made = 0;
+        for (const double progress : {0.1, 0.35, 0.5, 0.8, 0.95}) {
+            INFO("progress " << progress);
+            ScenePresentation pres;
+            pres.current = &to;
+            pres.outgoing = &from;
+            pres.content_type = seventhslide::model::TransitionType::Fade;
+            pres.content_progress = progress;
+            const auto hits = kept.hits();
+            REQUIRE(paint(pres, true) == paint(pres, false));
+            // The star, the photo, the box and its words, on each side: made
+            // for the first frame, found for the rest.
+            if (made == 0) {
+                made = kept.misses();
+                CHECK(made > 0);
+            } else {
+                CHECK(kept.misses() == made);
+                CHECK(kept.hits() - hits == 8);
+            }
+        }
+        // Settled, each is a raster with its effects in it.
+        REQUIRE(paint(ScenePresentation::still(to), true) == paint(ScenePresentation::still(to), false));
+        CHECK(kept.misses() == made);
+        CHECK(kept.size() == 0);
+    }
 }

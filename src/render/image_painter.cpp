@@ -143,6 +143,7 @@ void paint_shape_object(QPainter& painter,
     ElementPlacement placement;
     placement.bounds =
         object_bounds(sh, QRectF(-reach, -reach, sh.w + 2 * reach, sh.h + 2 * reach));
+    EffectsCache* const kept = ctx.fading_effects(painter);
     draw_element(painter, ctx.rasters, sh, ElementInputs{nullptr, picture.cacheKey(), {}},
                  placement, [&](QPainter& p) {
         p.save();
@@ -152,7 +153,7 @@ void paint_shape_object(QPainter& painter,
         paint_with_effects(p, sh.effects, body, [&](QPainter& q) {
             paint_shape_outline(q, sh.shape_kind, sh.w, sh.h, sh.shape_adjust, sh.fill, sh.line,
                                 1.0, &picture);
-        });
+        }, kept);
         p.restore();
     });
 }
@@ -173,11 +174,13 @@ void paint_box_frame(QPainter& painter, const canvas::Object& box, const PaintCo
     frame.flip_v = false;
     ElementPlacement placement;
     placement.bounds = object_bounds(frame, QRectF(-reach, -reach, box.w + 2 * reach, box.h + 2 * reach));
+    EffectsCache* const kept = ctx.fading_effects(painter);
     draw_element(painter, ctx.rasters, box, ElementInputs{nullptr, picture.cacheKey(), {}},
                  placement, [&](QPainter& p) {
         p.save();
         apply_object_transform(p, frame);
-        paint_rect_frame(p, QRectF(0, 0, box.w, box.h), box.fill, box.line, box.effects, &picture);
+        paint_rect_frame(p, QRectF(0, 0, box.w, box.h), box.fill, box.line, box.effects, &picture,
+                         kept);
         p.restore();
     });
 }
@@ -198,6 +201,7 @@ void paint_image_object(QPainter& painter,
     const double reach = canvas::effects_reach(img.effects);
     ElementPlacement placement;
     placement.bounds = object_bounds(img, local.adjusted(-reach, -reach, reach, reach));
+    EffectsCache* const kept = ctx.fading_effects(painter);
     draw_element(painter, ctx.rasters, img, ElementInputs{nullptr, pix.cacheKey(), {}}, placement,
                  [&](QPainter& p) {
                      p.save();
@@ -208,7 +212,7 @@ void paint_image_object(QPainter& painter,
                      paint_with_effects(p, img.effects, local, [&](QPainter& q) {
                          paint_picture(q, pix, local, img.object_fit, img.picture.crop,
                                        img.picture);
-                     });
+                     }, kept);
                      p.restore();
                  });
 }

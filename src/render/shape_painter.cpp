@@ -154,7 +154,7 @@ double shape_reach(geom::ShapeKind kind, const geom::ShapeAdjust& adjust,
 
 void paint_rect_frame(QPainter& painter, const QRectF& rect, const canvas::Fill& fill,
                       const canvas::Line& line, const canvas::Effects& effects,
-                      const QImage* picture)
+                      const QImage* picture, EffectsCache* kept)
 {
     if (!canvas::fill_paints(fill) && !canvas::line_paints(line)) {
         return;
@@ -165,7 +165,8 @@ void paint_rect_frame(QPainter& painter, const QRectF& rect, const canvas::Fill&
                            QPainterPath path;
                            path.addRect(rect);
                            paint_fill_and_line(p, path, fill, line, 1.0, picture);
-                       });
+                       },
+                       kept);
 }
 
 namespace {
