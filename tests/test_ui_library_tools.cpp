@@ -1091,36 +1091,21 @@ TEST_CASE("Library toolbar on audio", "[ui][library-tools][audio]")
     CHECK(facade.library_show().program()->mediaTransport());
     CHECK_FALSE(facade.library_show().program()->videoMode());
 
-    // A file a service plays cannot be deleted; one that none plays can.
-    QVariant refusal;
-    REQUIRE(QMetaObject::invokeMethod(browser, "deleteSelected", Q_RETURN_ARG(QVariant, refusal)));
-    CHECK_FALSE(refusal.toString().isEmpty());
-    CHECK(std::filesystem::exists(audio / "hymn.mp3"));
-    // Picked after one that could go, neither goes, and the refusal is the same.
+    // A file a service plays is hidden when deleted, kept on disk; one that
+    // none plays goes, both in one step.
     click(w, centre_of(row_of(list, 2)));
     click(w, centre_of(row_of(list, 0)), Qt::ControlModifier);
     REQUIRE(browser->property("selectedFilenames").toStringList()
             == (QStringList{QStringLiteral("prelude.wav"), QStringLiteral("hymn.mp3")}));
-    QVariant both;
-    REQUIRE(QMetaObject::invokeMethod(browser, "deleteSelected", Q_RETURN_ARG(QVariant, both)));
-    CHECK(both.toString() == refusal.toString());
-    CHECK(std::filesystem::exists(audio / "hymn.mp3"));
-    CHECK(std::filesystem::exists(audio / "prelude.wav"));
-
-    click(w, centre_of(row_of(list, 2)));
-    CHECK(browser->property("selectedFilenames").toStringList()
-          == QStringList{QStringLiteral("prelude.wav")});
     delete_confirmed(panel);
     REQUIRE(wait_until(
         [&] {
             return !std::filesystem::exists(audio / "prelude.wav")
-                   && facade.media()->browser(seventhslide::db::MediaKind::Audio)->rowCount() == 2
+                   && facade.media()->browser(seventhslide::db::MediaKind::Audio)->rowCount() == 1
                    && browser->property("selectedFilenames").toStringList().isEmpty();
         },
         5000));
-    CHECK_FALSE(std::filesystem::exists(audio / "prelude.wav"));
-    CHECK(facade.media()->browser(seventhslide::db::MediaKind::Audio)->rowCount() == 2);
-    CHECK(browser->property("selectedFilenames").toStringList().isEmpty());
+    CHECK(std::filesystem::exists(audio / "hymn.mp3"));
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

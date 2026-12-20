@@ -687,6 +687,7 @@ bool SessionFacade::finish_open_database(db::Database db, const std::string& lib
     // Files brought into a Freeform item and never saved in it, or left by
     // items and service rows since deleted.
     freeform_library_->prune_own_media();
+    media_->prune_hidden_files();
 
     // Outputs first: the profile service keys its first snapshot by output id.
     auto& show = *library_console_;

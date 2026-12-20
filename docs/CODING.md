@@ -305,8 +305,13 @@ through `MediaImporter::place_file` and announces it through
 `announce_placed`: the size note, the thumbnails and the listing.
 
 The differences between media kinds are defined in `db/media_kind.hpp`. Code
-asks it (for example, `hidden_when_in_use(kind)`) rather than testing for a
+asks it (for example, `max_import_bytes(kind)`) rather than testing for a
 particular kind.
+
+A library file that a service, a signage program or a Freeform document still
+names is not removed when it is deleted: it is hidden from the library and kept
+for what uses it. Opening the library removes the hidden files that nothing
+names any more (`MediaController::prune_hidden_files`).
 
 A Freeform document's pictures and videos are its own, not the library's
 (`freeform/own_media.hpp`). Each Freeform item has a folder,

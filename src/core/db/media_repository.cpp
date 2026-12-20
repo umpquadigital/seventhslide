@@ -286,42 +286,9 @@ std::vector<std::string> MediaRepository::unlist_files(
     return removed;
 }
 
-std::unordered_set<std::string> MediaRepository::referenced_images(
-    const std::vector<std::string>& filenames)
-{
-    std::unordered_set<std::string> referenced;
-    if (filenames.empty()) {
-        return referenced;
-    }
-    // Each row is read and walked once, whatever the number of names asked
-    // about: every image it shows is looked up among them.
-    const std::unordered_set<std::string_view> wanted(filenames.begin(), filenames.end());
-    const auto note = [&](const nlohmann::json& path) {
-        const auto name = model::media_basename(path.get_ref<const std::string&>());
-        if (wanted.contains(name)) {
-            referenced.emplace(name);
-        }
-    };
-    // Service rows and program entries keep their filenames in the data JSON.
-    for (const auto table : k_item_data_tables) {
-        auto items = exec(db_,
-                          in_items(table, "SELECT item_type, data FROM %1 "
-                                          "WHERE item_type IN ('image', 'image_folder')"),
-                          {}, "count image refs in items");
-        while (items.next()) {
-            const auto type = items.value(0).toString();
-            const auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
-            visit_item_images(type, data, note);
-        }
-    }
-    for_each_freeform_document(db_,
-                               [&](const nlohmann::json& doc) { visit_document_images(doc, note); });
-    return referenced;
-}
-
 namespace {
 
-/// The item_type of the service items that play ``kind``'s files.
+/// The item_type of the items that play ``kind``'s files.
 [[nodiscard]] QString playback_item_type(MediaKind kind)
 {
     switch (kind) {
@@ -335,11 +302,31 @@ namespace {
     throw std::invalid_argument("images are not played by filename alone");
 }
 
-/// Calls ``visit(name)`` with the filename each service row or program
-/// entry playing a ``kind`` file holds. Rows whose data carries no string
-/// ``filename`` are skipped.
+/// Calls ``visit(name)`` for every image something shows, as it names it (a
+/// name, or a path or URL ending in it).
 template <typename Visit>
-void visit_playback_ref_rows(Database& db, MediaKind kind, Visit&& visit)
+void visit_image_refs(Database& db, Visit&& visit)
+{
+    const auto note = [&](const nlohmann::json& path) { visit(path.get_ref<const std::string&>()); };
+    // Service rows and program entries keep their filenames in the data JSON.
+    for (const auto table : k_item_data_tables) {
+        auto items = exec(db,
+                          in_items(table, "SELECT item_type, data FROM %1 "
+                                          "WHERE item_type IN ('image', 'image_folder')"),
+                          {}, "read image refs");
+        while (items.next()) {
+            const auto type = items.value(0).toString();
+            const auto data = parse_json_text(items.value(1).toString(), nlohmann::json::object());
+            visit_item_images(type, data, note);
+        }
+    }
+    for_each_freeform_document(db, [&](const nlohmann::json& doc) { visit_document_images(doc, note); });
+}
+
+/// Calls ``visit(name)`` for every ``kind`` (Video or Audio) file something
+/// plays. Rows whose data carries no string ``filename`` are skipped.
+template <typename Visit>
+void visit_playback_refs(Database& db, MediaKind kind, Visit&& visit)
 {
     for (const auto table : k_item_data_tables) {
         auto q = exec(db, in_items(table, "SELECT data FROM %1 WHERE item_type = ?"),
@@ -358,39 +345,32 @@ void visit_playback_ref_rows(Database& db, MediaKind kind, Visit&& visit)
     // A Freeform slide's video objects play their files too: in the
     // library's items and the services' and programs' copies of them.
     for_each_freeform_document(db, [&](const nlohmann::json& doc) {
-        visit_document_files(doc, canvas::MediaRefKind::Video, [&](const nlohmann::json& path) {
-            visit(std::string(model::media_basename(path.get_ref<const std::string&>())));
-        });
+        visit_document_files(doc, canvas::MediaRefKind::Video,
+                             [&](const nlohmann::json& path) { visit(path.get_ref<const std::string&>()); });
     });
 }
 
 }  // namespace
 
-int MediaRepository::count_playback_refs(MediaKind kind, std::string_view filename)
-{
-    const std::string needle(filename);
-    int count = 0;
-    visit_playback_ref_rows(db_, kind, [&](const std::string& name) {
-        if (name == needle) {
-            ++count;
-        }
-    });
-    return count;
-}
-
-std::unordered_set<std::string> MediaRepository::referenced_playback_files(
+std::unordered_set<std::string> MediaRepository::referenced_files(
     MediaKind kind, const std::vector<std::string>& filenames)
 {
     std::unordered_set<std::string> referenced;
     if (filenames.empty()) {
         return referenced;
     }
-    const std::unordered_set<std::string> wanted(filenames.begin(), filenames.end());
-    visit_playback_ref_rows(db_, kind, [&](const std::string& name) {
-        if (wanted.count(name) != 0) {
-            referenced.insert(name);
+    const std::unordered_set<std::string_view> wanted(filenames.begin(), filenames.end());
+    const auto note = [&](const std::string& path) {
+        const auto name = model::media_basename(path);
+        if (wanted.contains(name)) {
+            referenced.emplace(name);
         }
-    });
+    };
+    if (kind == MediaKind::Image) {
+        visit_image_refs(db_, note);
+    } else {
+        visit_playback_refs(db_, kind, note);
+    }
     return referenced;
 }
 

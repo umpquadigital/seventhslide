@@ -217,8 +217,8 @@ TEST_CASE("With Replace original the new file takes the source's place everywher
     REQUIRE(items.size() == 1);
     CHECK(items[0].filename == made);
     // The service plays it, in the database and in the open rundown.
-    CHECK(repo.count_playback_refs(MediaKind::Video, made) == 1);
-    CHECK(repo.count_playback_refs(MediaKind::Video, lib.clip) == 0);
+    CHECK(repo.referenced_files(MediaKind::Video, {made, lib.clip})
+          == std::unordered_set<std::string>{made});
     const auto& rundown = lib.facade.library_show().session().service_items();
     REQUIRE(rundown.size() == 1);
     CHECK(rundown[0].data["filename"] == made);
