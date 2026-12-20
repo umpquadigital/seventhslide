@@ -6,7 +6,9 @@
 #include "doc_internal.hpp"
 
 #include <algorithm>
+#include <numeric>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::freeform {
 namespace {
@@ -33,31 +35,6 @@ void shift_map_delete_slide(Deck& deck, int index)
             v = last;
         }
     }
-}
-
-struct CueGroup {
-    int slide_index = 0;
-    std::vector<int> cue_indices;
-};
-
-[[nodiscard]] std::vector<CueGroup> cue_groups(const Deck& deck, int cue_count)
-{
-    std::vector<CueGroup> groups;
-    groups.reserve(static_cast<std::size_t>(std::max(0, deck.slide_count())));
-    for (int s = 0; s < deck.slide_count(); ++s) {
-        CueGroup g;
-        g.slide_index = s;
-        for (int c = 0; c < cue_count; ++c) {
-            if (c < static_cast<int>(deck.line_to_slide.size())
-                && deck.line_to_slide[static_cast<std::size_t>(c)] == s) {
-                g.cue_indices.push_back(c);
-            }
-        }
-        if (!g.cue_indices.empty()) {
-            groups.push_back(std::move(g));
-        }
-    }
-    return groups;
 }
 
 void permute_cues(Document& doc, const std::vector<int>& new_order)
@@ -113,25 +90,27 @@ void permute_cues(Document& doc, const std::vector<int>& new_order)
     tidy_section_starts(doc.cues);
 }
 
-void compact_deck_slides(Deck& deck)
+/// Order ``deck``'s slides that have lines by their first line, in the places
+/// those slides hold; a slide with no lines keeps its place.
+void order_slides_by_lines(Deck& deck)
 {
     const int n = deck.slide_count();
     if (n <= 0) {
         return;
     }
-    std::vector<int> order;
-    order.reserve(static_cast<std::size_t>(n));
+    std::vector<int> with_lines;
     std::vector<char> seen(static_cast<std::size_t>(n), 0);
     for (int v : deck.line_to_slide) {
         if (v >= 0 && v < n && !seen[static_cast<std::size_t>(v)]) {
             seen[static_cast<std::size_t>(v)] = 1;
-            order.push_back(v);
+            with_lines.push_back(v);
         }
     }
+    std::vector<int> order;
+    order.reserve(static_cast<std::size_t>(n));
+    auto next = with_lines.begin();
     for (int s = 0; s < n; ++s) {
-        if (!seen[static_cast<std::size_t>(s)]) {
-            order.push_back(s);
-        }
+        order.push_back(seen[static_cast<std::size_t>(s)] ? *next++ : s);
     }
     std::vector<int> old_to_new(static_cast<std::size_t>(n), 0);
     for (int i = 0; i < n; ++i) {
@@ -150,48 +129,47 @@ void compact_deck_slides(Deck& deck)
     }
 }
 
-[[nodiscard]] EditResult reorder_line_control_groups(Document& doc, Deck& deck, int from, int to)
+void move_slide(Deck& deck, int from, int to)
 {
-    const int cues = static_cast<int>(doc.cues.size());
-    pad_map(deck, cues);
-    auto groups = cue_groups(deck, cues);
-    int from_g = -1;
-    for (int i = 0; i < static_cast<int>(groups.size()); ++i) {
-        if (groups[static_cast<std::size_t>(i)].slide_index == from) {
-            from_g = i;
-            break;
-        }
-    }
-    if (from_g < 0) {
+    Slide moved = std::move(deck.slides[static_cast<std::size_t>(from)]);
+    deck.slides.erase(deck.slides.begin() + from);
+    deck.slides.insert(deck.slides.begin() + to, std::move(moved));
+}
+
+/// Move ``deck``'s slide, its lines with it. The other decks' slides follow
+/// the lines.
+[[nodiscard]] EditResult reorder_with_lines(Document& doc, Deck& deck, int from, int to)
+{
+    pad_map(deck, static_cast<int>(doc.cues.size()));
+    auto& map = deck.line_to_slide;
+    if (std::ranges::find(map, from) == map.end()) {
         return EditResult::fail("slide has no lines");
     }
-    int to_g = static_cast<int>(groups.size()) - 1;
-    for (int i = 0; i < static_cast<int>(groups.size()); ++i) {
-        if (groups[static_cast<std::size_t>(i)].slide_index == to) {
-            to_g = i;
-            break;
+    // Where slide ``s`` goes: those between make room.
+    const auto moved = [from, to](int s) {
+        if (s == from) {
+            return to;
+        }
+        if (s > from && s <= to) {
+            return s - 1;
+        }
+        return s < from && s >= to ? s + 1 : s;
+    };
+    std::vector<int> order(map.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::ranges::stable_sort(
+        order, {}, [&](int cue) { return moved(map[static_cast<std::size_t>(cue)]); });
+    // Moved only past slides with no lines: the lines keep their order.
+    if (!std::ranges::is_sorted(order)) {
+        permute_cues(doc, order);
+        for (auto& d : doc.decks) {
+            if (&d != &deck) {
+                order_slides_by_lines(d);
+            }
         }
     }
-    if (from_g == to_g) {
-        return EditResult::success();
-    }
-    CueGroup moved = std::move(groups[static_cast<std::size_t>(from_g)]);
-    groups.erase(groups.begin() + from_g);
-    const int insert_at = std::clamp(to_g, 0, static_cast<int>(groups.size()));
-    groups.insert(groups.begin() + insert_at, std::move(moved));
-
-    std::vector<int> new_order;
-    new_order.reserve(static_cast<std::size_t>(cues));
-    for (const auto& g : groups) {
-        new_order.insert(new_order.end(), g.cue_indices.begin(), g.cue_indices.end());
-    }
-    if (static_cast<int>(new_order.size()) != cues) {
-        return EditResult::fail("would orphan line rows");
-    }
-    permute_cues(doc, new_order);
-    for (auto& d : doc.decks) {
-        compact_deck_slides(d);
-    }
+    move_slide(deck, from, to);
+    std::ranges::transform(map, map.begin(), moved);
     return EditResult::success();
 }
 
@@ -291,7 +269,7 @@ EditResult reorder_slides(Document& doc, int from, int to, std::string_view outp
         if (from == to) {
             return EditResult::success();
         }
-        return reorder_line_control_groups(doc, *deck, from, to);
+        return reorder_with_lines(doc, *deck, from, to);
     }
     return apply_to_decks(doc, output_id, [&](Deck& deck) -> EditResult {
         const int n = deck.slide_count();
@@ -301,9 +279,7 @@ EditResult reorder_slides(Document& doc, int from, int to, std::string_view outp
         if (from == to) {
             return EditResult::success();
         }
-        Slide moved = std::move(deck.slides[static_cast<std::size_t>(from)]);
-        deck.slides.erase(deck.slides.begin() + from);
-        deck.slides.insert(deck.slides.begin() + to, std::move(moved));
+        move_slide(deck, from, to);
         deck.line_to_slide = identity_map(n);
         return EditResult::success();
     });

@@ -81,8 +81,8 @@ void normalize(Document& doc);
 [[nodiscard]] EditResult delete_slide(Document& doc, int index,
                                       std::string_view output_id = {});
 /// Simple: all decks, identity maps. Line control: move this deck's slide
-/// together with its line rows; cue order stays contiguous and every slide
-/// keeps at least one line.
+/// together with its lines (refused for one with none); every other deck's
+/// slides with lines follow them, and those with none keep their place.
 [[nodiscard]] EditResult reorder_slides(Document& doc, int from, int to,
                                         std::string_view output_id = {});
 
