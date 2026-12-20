@@ -509,6 +509,35 @@ TEST_CASE("format_editor_object keeps uniform flags off the markup", "[model][ri
     REQUIRE(mixed.text.find("<size=80>") != std::string::npos);
 }
 
+TEST_CASE("format_editor_object keeps the style of a box with no words", "[model][rich_text][canvas]")
+{
+    const auto empty = format_editor_object(parse_editor_lines("", true, false, true));
+    CHECK(empty.text.empty());
+    CHECK(empty.bold);
+    CHECK_FALSE(empty.italic);
+    CHECK(empty.underline);
+    CHECK_FALSE(empty.mixed);
+
+    // A paragraph's format is written as markup; an empty line's bold is not,
+    // so the box's flag keeps it.
+    TextStyle centred;
+    centred.bold = true;
+    centred.line.align = "center";
+    const auto paragraph = format_editor_object({{TextSpan{"", centred}}});
+    CHECK(paragraph.mixed);
+    CHECK(paragraph.bold);
+    const auto back = parse_editor_lines(paragraph.text, paragraph.bold, false, false);
+    CHECK(back[0][0].style.bold);
+    CHECK(back[0][0].style.line.align == "center");
+
+    // Where there are words, theirs is the style, not a blank line's above.
+    TextStyle bold;
+    bold.bold = true;
+    const auto words = format_editor_object({{TextSpan{"", bold}}, {TextSpan{"Hi", {}}}});
+    CHECK_FALSE(words.bold);
+    CHECK_FALSE(words.mixed);
+}
+
 TEST_CASE("style_at_offset reads the run under the caret", "[model][rich_text][canvas]")
 {
     TextStyle red;

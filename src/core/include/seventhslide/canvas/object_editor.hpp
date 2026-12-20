@@ -485,8 +485,8 @@ public:
     }
 
     /// Bold, italic or underline (``attrs``) on every word of the selected
-    /// text object, its markup and box flags rewritten to say so. Anything
-    /// else selected is left as it is.
+    /// text object, or on the box itself where it has none, its markup and box
+    /// flags rewritten to say so. Anything else selected is left as it is.
     [[nodiscard]] EditResult apply_text_attrs(const model::SpanAttrs& attrs)
     {
         return mutate_selected([&](Item& item) {

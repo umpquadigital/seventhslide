@@ -257,7 +257,8 @@ inline void append_styled(RichLine& line, std::string_view text, const TextStyle
                                                        bool box_italic, bool box_underline);
 
 /// Persist an editor document: mixed inline style -> markup and cleared flags;
-/// uniform B/I/U -> plain text plus those flags.
+/// uniform B/I/U -> plain text plus those flags. With no words (a theme's lyrics
+/// box, which a song fills in), the flags are the first run's either way.
 struct EditorObjectText {
     std::string text;
     bool bold = false;
