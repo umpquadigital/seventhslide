@@ -52,6 +52,7 @@ SidebarSlidePane {
                     selected: !!buildRow.picked && buildRow.picked.objectId === buildRow.modelData.objectId
                               && buildRow.picked.order === buildRow.modelData.order
                     interactive: true
+                    accessibleName: String(buildRow.modelData.name) + ", " + String(buildRow.modelData.summary)
                     lifted: buildPane.drag.active && buildPane.drag.from === buildRow.index
                     dropAbove: buildPane.drag.active && buildPane.drag.insertBefore === buildRow.index
                     dropBelow: buildPane.drag.active && buildRow.index === buildPane.list.length - 1

@@ -19,6 +19,8 @@ Rectangle {
     property Item control: parent
     /// The outline's ink; a filled control gives one that stands out on it.
     property color ink: Style.focusEdge
+    /// Only Space presses; Return goes on to the window (a list's row).
+    property bool spaceOnly: false
     readonly property bool shown: !!ring.control && ring.control.activeFocus && !Modals.keysLive
     signal pressed()
 
@@ -26,7 +28,8 @@ Rectangle {
     property bool _held: false
 
     function _presses(key) {
-        return key === Qt.Key_Space || key === Qt.Key_Return || key === Qt.Key_Enter
+        return key === Qt.Key_Space
+               || (!ring.spaceOnly && (key === Qt.Key_Return || key === Qt.Key_Enter))
     }
 
     anchors.fill: parent

@@ -100,15 +100,10 @@ ScrollPage {
                 }
             }
 
-            ListView {
+            WellList {
                 id: prioList
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                topMargin: 6
-                bottomMargin: 6
-                leftMargin: 6
-                rightMargin: 6
-                spacing: 3
+                Layout.rightMargin: 0
+                rightMargin: Style.wellPad
                 interactive: false
                 model: panel.dialog.priority
 

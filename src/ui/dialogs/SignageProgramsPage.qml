@@ -320,6 +320,7 @@ ColumnLayout {
                     TableGroove {}
                     TableCheckCell {
                         objectName: "programInUse"
+                        accessibleName: qsTr("In use")
                         Layout.preferredWidth: page.inUseW
                         checked: page.inUseIds.has(row.modelData.id)
                     }

@@ -197,6 +197,24 @@ Item {
                         readonly property string filename: String(faceRow.modelData.filename)
                         readonly property bool selected:
                             panel.dialog.faceSelection.contains(faceRow.filename)
+                        readonly property alias rowKeys: faceKeys
+                        readonly property alias tabPasses: faceKeys.passed
+
+                        /// A press of it, with Ctrl or Shift among the faces picked.
+                        function press(modifiers) {
+                            panel.dialog.faceSelection.press(faceRow.filename, modifiers)
+                        }
+                        RowKeys {
+                            id: faceKeys
+                            well: faceList
+                            label: String(faceRow.modelData.style)
+                            selected: faceRow.selected
+                            onPressed: {
+                                faceRow.press(Qt.NoModifier)
+                                panel.dialog.faceSelection.release()
+                            }
+                        }
+
                         width: ListView.view.width - faceList.leftMargin - faceList.rightMargin
                         implicitHeight: 66
                         radius: Style.radiusSmall
@@ -239,7 +257,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onPressed: function (mouse) {
-                                panel.dialog.faceSelection.press(faceRow.filename, mouse.modifiers)
+                                faceRow.press(mouse.modifiers)
                             }
                             onReleased: panel.dialog.faceSelection.release()
                             onCanceled: panel.dialog.faceSelection.keepOnRelease()
@@ -281,7 +299,7 @@ Item {
                         }
 
                         // What uses it, a row each, under a heading set as the
-                        // families' are. A double click opens it.
+                        // families' are. A double click, or Return, opens it.
                         Column {
                             objectName: "fontUses"
                             width: parent.width
@@ -318,6 +336,8 @@ Item {
                                            ? String(useRow.modelData.name) : qsTr("Untitled")
                                     subtitle: String(useRow.modelData.within)
                                     onDoubleClicked: panel.dialog.openUse(useRow.modelData)
+                                    Keys.onReturnPressed: panel.dialog.openUse(useRow.modelData)
+                                    Keys.onEnterPressed: panel.dialog.openUse(useRow.modelData)
                                 }
                             }
                         }

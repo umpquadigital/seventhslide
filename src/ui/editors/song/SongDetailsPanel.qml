@@ -312,9 +312,34 @@ ScrollPage {
                             spacing: 0
                             TableGroove {}
                             Item {
+                                id: roleBox
+
+                                function clicked() {
+                                    panel.dialog.toggleAuthorRole(author.index,
+                                                                  roleCell.modelData.key)
+                                }
+
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.name: qsTr("%1, %2").arg(author.name)
+                                                               .arg(roleCell.modelData.label)
+                                Accessible.checkable: true
+                                Accessible.checked: roleMark.checked
+                                Accessible.focusable: true
+                                Accessible.onPressAction: roleBox.clicked()
+                                Accessible.onToggleAction: roleBox.clicked()
+                                activeFocusOnTab: Modals.tabReaches(roleBox)
+                                Keys.forwardTo: [roleRing]
+
+                                FocusRing {
+                                    id: roleRing
+                                    anchors.margins: 3
+                                    onPressed: roleBox.clicked()
+                                }
+
                                 Layout.preferredWidth: panel.roleW
                                 Layout.fillHeight: true
                                 CheckMark {
+                                    id: roleMark
                                     anchors.centerIn: parent
                                     checked: panel.dialog.hasRole(author.credits,
                                                                   roleCell.modelData.key)
@@ -326,8 +351,7 @@ ScrollPage {
                                     // Takes the focus from a name open for
                                     // editing, which keeps its edit.
                                     onPressed: roleArea.forceActiveFocus()
-                                    onClicked: panel.dialog.toggleAuthorRole(author.index,
-                                                                             roleCell.modelData.key)
+                                    onClicked: roleBox.clicked()
                                 }
                             }
                         }

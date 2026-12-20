@@ -13,8 +13,9 @@ Item {
     property string current: ""
     readonly property bool menuOpen: grid.visible
     readonly property bool hovered: area.containsMouse && cell.enabled
-    /// Its tip under the pointer, and its name to a screen reader.
+    /// Its tip under the pointer.
     property string hint: qsTr("Icon")
+    property string accessibleName: cell.hint
     signal picked(string id)
 
     function clicked() {
@@ -26,7 +27,7 @@ Item {
     opacity: enabled ? 1 : 0.4
 
     Accessible.role: Accessible.Button
-    Accessible.name: cell.hint
+    Accessible.name: cell.accessibleName
     Accessible.onPressAction: {
         if (cell.enabled)
             cell.clicked()

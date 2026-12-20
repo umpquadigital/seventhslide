@@ -15,6 +15,7 @@
 #include <QAccessible>
 #include <QCoreApplication>
 #include <QKeyEvent>
+#include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSet>
@@ -24,6 +25,7 @@
 
 #include <seventhslide/session/session.hpp>
 
+#include <algorithm>
 #include <string>
 
 namespace {
@@ -806,6 +808,314 @@ TEST_CASE("Tab reaches each switch of Settings, and each has a name", "[ui][keyb
         switches.remove(window->activeFocusItem());
     }
     CHECK(switches.isEmpty());
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("Tab comes to a list once, and the keys move between its rows and their switches", "[ui][keyboard][rows]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 400; height: 400
+    property var on: []
+    property int picked: 1
+    property int returns: 0
+    property alias list: list
+    Column {
+        width: 400
+        Keys.onReturnPressed: ++win.returns
+        Ui.AppButton { objectName: "before"; label: "Before" }
+        Ui.WellList {
+            id: list
+            width: 300; height: 110
+            // A new list each time, so every row is made again.
+            model: Array.from({ length: 40 }, (_, i) => ({ name: "Name " + i, on: win.on.includes(i) }))
+            delegate: Ui.TableRow {
+                id: row
+                required property int index
+                required property var modelData
+                objectName: "row" + row.index
+                selected: win.picked === row.index
+                onClicked: win.picked = row.index
+                Ui.TableTextCell { width: 40; centered: true; text: "#" + row.index }
+                Ui.TableTextCell { width: 100; text: row.modelData.name }
+                Ui.ToggleSwitch {
+                    objectName: "switch" + row.index
+                    checked: row.modelData.on
+                    onToggled: win.on = row.modelData.on ? win.on.filter(i => i !== row.index)
+                                                         : win.on.concat([row.index])
+                }
+            }
+        }
+        Ui.AppButton { objectName: "after"; label: "After" }
+    }
+}
+)QML");
+    auto* list = window->property("list").value<QQuickItem*>();
+    REQUIRE(list != nullptr);
+    const auto at = [&](Qt::Key key) {
+        QTest::keyClick(window, key);
+        return focused(window);
+    };
+    const auto on = [&] { return window->property("on").toList(); };
+
+    CHECK(at(Qt::Key_Tab) == "before");
+    CHECK(at(Qt::Key_Tab) == "row1");
+    auto* row = window->activeFocusItem();
+    CHECK(ringed(row));
+    CHECK(said(row)->role() == QAccessible::ListItem);
+    CHECK(name_of(row) == "Name 1");
+    CHECK(said(row)->state().selected);
+    CHECK(at(Qt::Key_Tab) == "switch1");
+    CHECK(name_of(window->activeFocusItem()) == "Name 1");
+
+    // The switch remakes the rows, and the keys are on it again each time.
+    for (const int count : {1, 0, 1}) {
+        QTest::keyClick(window, Qt::Key_Space);
+        REQUIRE(on().size() == count);
+        REQUIRE(QTest::qWaitFor([&] { return focused(window) == "switch1"; }, 5000));
+        CHECK(ringed(window->activeFocusItem()));
+    }
+    CHECK(at(Qt::Key_Down) == "switch2");
+    CHECK(at(Qt::Key_Tab) == "after");
+    CHECK(at(Qt::Key_Backtab) == "row1");
+    CHECK(at(Qt::Key_Backtab) == "before");
+    CHECK(at(Qt::Key_Tab) == "row1");
+
+    // Space is the click; Return goes on to the window.
+    CHECK(at(Qt::Key_Up) == "row0");
+    CHECK(at(Qt::Key_Up) == "row0");
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(window->property("picked").toInt() == 0);
+    CHECK(focused(window) == "row0");
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(window->property("returns").toInt() == 1);
+
+    // The ends, each in sight, and Tab out from a row far down.
+    CHECK(at(Qt::Key_End) == "row39");
+    row = window->activeFocusItem();
+    const auto y = row->mapToItem(list, QPointF(0, 0)).y();
+    CHECK(y >= 0);
+    CHECK(y + row->height() <= list->height());
+    CHECK(at(Qt::Key_Down) == "row39");
+    CHECK(at(Qt::Key_Tab) == "switch39");
+    QTest::keyClick(window, Qt::Key_Space);
+    REQUIRE(on().size() == 2);
+    REQUIRE(QTest::qWaitFor([&] { return focused(window) == "switch39"; }, 5000));
+    CHECK(at(Qt::Key_Tab) == "after");
+    // The row picked is out of sight: the one the keys were on.
+    CHECK(at(Qt::Key_Backtab) == "row39");
+    CHECK(at(Qt::Key_Home) == "row0");
+
+    // Taken away by the wheel, the row does not pull the list back to it; the
+    // arrows go on from it.
+    const auto scroll_away = [&] {
+        const QPointer<QQuickItem> gone = window->activeFocusItem();
+        REQUIRE(list->setProperty("contentY", 900));
+        REQUIRE(QTest::qWaitFor([&] { return gone.isNull(); }, 5000));
+        laid_out(window);
+        QCoreApplication::processEvents();
+        CHECK(list->property("contentY").toReal() == 900);
+    };
+    CHECK(at(Qt::Key_Down) == "row1");
+    scroll_away();
+    CHECK(at(Qt::Key_Down) == "row2");
+    // The first, which the view keeps made.
+    CHECK(at(Qt::Key_Home) == "row0");
+    REQUIRE(list->setProperty("contentY", 900));
+    laid_out(window);
+    CHECK(at(Qt::Key_Down) == "row1");
+    scroll_away();
+
+    // A row clicked shows no outline; a key goes on from it.
+    click(window, list->mapToScene(QPointF(40, 55)).toPoint());
+    const int clicked = window->property("picked").toInt();
+    REQUIRE(clicked > 5);
+    CHECK(focused(window) == "row" + std::to_string(clicked));
+    CHECK_FALSE(window->activeFocusItem()->activeFocusOnTab());
+    CHECK(at(Qt::Key_Up) == "row" + std::to_string(clicked - 1));
+    CHECK(ringed(window->activeFocusItem()));
+
+    // Nor does any other show one when the rows are made again after a click.
+    click(window, list->mapToScene(QPointF(40, 55)).toPoint());
+    REQUIRE(visible_qml_items_of(window->contentItem(), "FocusRing").empty());
+    REQUIRE(window->setProperty("on", QVariantList{3}));
+    laid_out(window);
+    QCoreApplication::processEvents();
+    CHECK(visible_qml_items_of(window->contentItem(), "FocusRing").empty());
+}
+
+TEST_CASE("Rows to tick, a window's pages, a sorted column and a tag say what they are", "[ui][keyboard][rows]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+import QtQuick
+import QtQuick.Layouts
+import SeventhSlide as Ui
+Window {
+    id: win
+    width: 700; height: 600
+    property string page: "one"
+    property alias shell: shell
+    property alias ticks: ticks
+    Ui.WindowShell {
+        id: shell
+        anchors.fill: parent
+        title: "Window"
+        closeOnly: true
+        pages: [{ heading: "Group" }, { id: "one", label: "One", icon: "list" },
+                { id: "two", label: "Two", icon: "tv" }]
+        page: win.page
+        onPageActivated: id => win.page = id
+        ColumnLayout {
+            anchors.fill: parent
+            Ui.TickList {
+                id: ticks
+                rows: [{ index: 0 }, { index: 1 }, { index: 2 }]
+                allLabel: "All"
+                titleOf: r => "Song " + r.index
+                tickableOf: r => r.index !== 1
+            }
+            Ui.GroupDisclosureRow {
+                objectName: "more"
+                label: "Advanced"
+                onClicked: open = !open
+            }
+            Ui.TableColumnHead {
+                objectName: "head"
+                property int clicks: 0
+                label: "Date"
+                sortable: true
+                sorted: true
+                onClicked: ++clicks
+            }
+            Ui.TagChip { objectName: "chip"; text: "easter"; removable: true }
+            Ui.PanelTabStrip {
+                objectName: "strip"
+                titles: ["Songs", "Bibles"]
+                currentIndex: 1
+                Layout.preferredWidth: 300
+            }
+        }
+    }
+}
+)QML");
+    const auto focus = [&] { return window->activeFocusItem(); };
+    const auto chosen = [&] {
+        return window->property("ticks").value<QQuickItem*>()->property("chosen").toList().size();
+    };
+
+    // The pages, past their heading.
+    QTest::keyClick(window, Qt::Key_Tab);
+    CHECK(said(focus())->role() == QAccessible::PageTab);
+    CHECK(name_of(focus()) == "One");
+    CHECK(said(focus())->state().selected);
+    QTest::keyClick(window, Qt::Key_Tab);
+    CHECK(name_of(focus()) == "Two");
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(window->property("page").toString() == QStringLiteral("two"));
+    CHECK(said(focus())->state().selected);
+
+    QTest::keyClick(window, Qt::Key_Tab);
+    CHECK(name_of(focus()) == "All");
+    CHECK(said(focus())->role() == QAccessible::CheckBox);
+    CHECK(said(focus())->state().checked);
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(chosen() == 0);
+    CHECK_FALSE(said(focus())->state().checked);
+    QTest::keyClick(window, Qt::Key_Tab);
+    CHECK(name_of(focus()) == "Song 0");
+    CHECK(said(focus())->role() == QAccessible::CheckBox);
+    CHECK_FALSE(said(focus())->state().checked);
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(chosen() == 1);
+    CHECK(said(focus())->state().checked);
+    // One that cannot be ticked stays so.
+    QTest::keyClick(window, Qt::Key_Down);
+    CHECK(name_of(focus()) == "Song 1");
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(chosen() == 1);
+    CHECK_FALSE(said(focus())->state().checkable);
+
+    QTest::keyClick(window, Qt::Key_Tab);
+    CHECK(focused(window) == "more");
+    CHECK(said(focus())->role() == QAccessible::Button);
+    CHECK(name_of(focus()) == "Advanced");
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(focus()->property("open").toBool());
+    QTest::keyClick(window, Qt::Key_Tab);
+    CHECK(focused(window) == "head");
+    CHECK(said(focus())->role() == QAccessible::ColumnHeader);
+    QTest::keyClick(window, Qt::Key_Space);
+    CHECK(focus()->property("clicks").toInt() == 1);
+
+    const auto called = [&](const char* under, const char* name) {
+        for (QQuickItem* at : visible_items_of(item(window, under), "QQuickItem")) {
+            if (auto* told = QAccessible::queryAccessibleInterface(at);
+                told != nullptr && told->text(QAccessible::Name) == QString::fromLatin1(name)
+                && told->role() != QAccessible::StaticText) {
+                return told;
+            }
+        }
+        return static_cast<QAccessibleInterface*>(nullptr);
+    };
+    auto* remove = called("chip", "Remove easter");
+    REQUIRE(remove != nullptr);
+    CHECK(remove->role() == QAccessible::Button);
+    const QSignalSpy removed(item(window, "chip"), SIGNAL(removeClicked()));
+    remove->actionInterface()->doAction(QAccessibleActionInterface::pressAction());
+    CHECK(removed.count() == 1);
+    auto* tab = called("strip", "Bibles");
+    REQUIRE(tab != nullptr);
+    CHECK(tab->role() == QAccessible::PageTab);
+    CHECK(tab->state().selected);
+}
+
+TEST_CASE("Tab goes round each page of Settings, and all it reaches has a name", "[ui][keyboard][settings]")
+{
+    seventhslide::test::ensure_qt_application();
+    SessionFacade facade;
+    REQUIRE(facade.open_memory_database());
+    OperatorUi ui(facade);
+    QQuickWindow* window = ui.window();
+    REQUIRE(window != nullptr);
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window));
+    auto* settings = qobject_cast<QQuickItem*>(ui.find_component("AppSettingsDialog"));
+    REQUIRE(settings != nullptr);
+
+    for (const char* page : {"general", "library", "sync", "signage", "outputs", "stacks", "remote",
+                             "bibles", "fonts", "tools"}) {
+        INFO("page " << page);
+        REQUIRE(QMetaObject::invokeMethod(settings, "openPage",
+                                          Q_ARG(QVariant, QVariant(QString::fromLatin1(page)))));
+        laid_out(window);
+        QSet<QQuickItem*> reached;
+        bool round = false;
+        for (int i = 0; i < 150 && !round; ++i) {
+            QTest::keyClick(window, Qt::Key_Tab);
+            QQuickItem* at = window->activeFocusItem();
+            REQUIRE(at != nullptr);
+            INFO("at " << at->metaObject()->className() << " " << focused(window));
+            REQUIRE(settings->isAncestorOf(at));
+            round = reached.contains(at);
+            reached.insert(at);
+            if (!at->inherits("QQuickTextInput") && !at->inherits("QQuickTextEdit")) {
+                CHECK(ringed(at));
+                CHECK_FALSE(name_of(at).empty());
+            }
+        }
+        CHECK(round);
+        for (QQuickItem* list : visible_qml_items_of(settings, "WellList")) {
+            if (list->property("count").toInt() > 0) {
+                CHECK(std::ranges::any_of(reached, [&](QQuickItem* at) { return list->isAncestorOf(at); }));
+            }
+        }
+    }
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

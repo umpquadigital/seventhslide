@@ -193,6 +193,13 @@ Row {
             Rectangle {
                 width: parent.width
                 height: Math.floor(parent.height / 2)
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("More")
+                Accessible.focusable: false
+                Accessible.onPressAction: {
+                    if (field.enabled)
+                        field.commitValue(Number(field.value) + field.step)
+                }
                 color: plus.containsMouse ? Style.stepperBgHover : "transparent"
                 Rectangle { width: 1; height: parent.height; color: Style.controlEdge }
                 BadgeText {
@@ -214,6 +221,13 @@ Row {
             Rectangle {
                 width: parent.width
                 height: Math.ceil(parent.height / 2)
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Less")
+                Accessible.focusable: false
+                Accessible.onPressAction: {
+                    if (field.enabled)
+                        field.commitValue(Number(field.value) - field.step)
+                }
                 color: minus.containsMouse ? Style.stepperBgHover : "transparent"
                 Rectangle { width: 1; height: parent.height; color: Style.controlEdge }
                 Rectangle { width: parent.width; height: 1; color: Style.controlEdge }

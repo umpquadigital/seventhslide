@@ -9,7 +9,8 @@ import SeventhSlide
 // ``selected``, where its text cells brighten. A ``live`` row is the service
 // list's blue, as the item on screen is there (Services, the open service).
 // A press anywhere on it takes the focus, so a cell open for editing
-// elsewhere keeps its edit; ``doubleClicked`` says where, in the row.
+// elsewhere keeps its edit; ``doubleClicked`` says where, in the row. From the
+// keyboard, Space is its click.
 Rectangle {
     id: row
     default property alias cells: cellRow.data
@@ -18,6 +19,34 @@ Rectangle {
     readonly property bool hovered: area.containsMouse
     signal clicked()
     signal doubleClicked(real x)
+
+    /// What it and its controls are called, to a screen reader: unless given,
+    /// its first words past its place in the list.
+    property string accessibleName: row._firstWords(cellRow)
+    readonly property string rowLabel: row.accessibleName
+
+    function _firstWords(item) {
+        for (const child of item.children) {
+            if (child.centered === true)
+                continue
+            const words = child as Text
+            const found = words ? words.text : row._firstWords(child)
+            if (found.length)
+                return found
+        }
+        return ""
+    }
+
+    readonly property alias rowKeys: keys
+    readonly property alias tabPasses: keys.passed
+
+    RowKeys {
+        id: keys
+        well: row.ListView.view as WellList
+        label: row.accessibleName
+        selected: row.selected
+        onPressed: row.clicked()
+    }
 
     width: row.ListView.view
            ? row.ListView.view.width - row.ListView.view.leftMargin - row.ListView.view.rightMargin

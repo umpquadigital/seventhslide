@@ -179,6 +179,7 @@ Item {
                             IconPickerCell {
                                 anchors.fill: parent
                                 anchors.margins: 5
+                                accessibleName: qsTr("%1, icon").arg(stack.rowLabel)
                                 icons: panel.show ? panel.show.stacks.iconIds() : []
                                 current: stack.modelData.icon
                                 onPicked: function (id) {
@@ -204,6 +205,7 @@ Item {
                             Layout.fillHeight: true
                             ChecklistField {
                                 id: receivesField
+                                accessibleName: qsTr("%1, default reception").arg(stack.rowLabel)
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.leftMargin: 6
@@ -228,6 +230,7 @@ Item {
                             Layout.fillHeight: true
                             ToggleSwitch {
                                 objectName: "stackPreview"
+                                accessibleName: qsTr("%1, preview").arg(stack.rowLabel)
                                 anchors.left: parent.left
                                 anchors.leftMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
@@ -245,6 +248,7 @@ Item {
                             Layout.fillHeight: true
                             ToggleSwitch {
                                 objectName: "stackLoop"
+                                accessibleName: qsTr("%1, loop").arg(stack.rowLabel)
                                 anchors.left: parent.left
                                 anchors.leftMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter

@@ -75,6 +75,30 @@ ColumnLayout {
     spacing: 8
 
     Item {
+        id: allRow
+
+        function clicked() {
+            list.setAll(list.chosen.length !== list.tickable.length)
+        }
+
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: list.allLabel
+        Accessible.description: list.countText
+        Accessible.checkable: true
+        Accessible.checked: allMark.checked
+        Accessible.checkStateMixed: allMark.partial && !allMark.checked
+        Accessible.focusable: allRow.activeFocusOnTab
+        Accessible.onPressAction: allRow.clicked()
+        Accessible.onToggleAction: allRow.clicked()
+        activeFocusOnTab: Modals.tabReaches(allRow)
+        Keys.forwardTo: [allRing]
+
+        FocusRing {
+            id: allRing
+            anchors.margins: -2
+            onPressed: allRow.clicked()
+        }
+
         visible: list.tickable.length >= list.allFrom
         Layout.fillWidth: true
         Layout.preferredHeight: 20
@@ -84,6 +108,7 @@ ColumnLayout {
             spacing: 8
 
             CheckMark {
+                id: allMark
                 checked: list.chosen.length === list.tickable.length
                 partial: list.chosen.length > 0
             }
@@ -104,7 +129,7 @@ ColumnLayout {
             objectName: list.allName
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: list.setAll(list.chosen.length !== list.tickable.length)
+            onClicked: allRow.clicked()
         }
     }
 
@@ -132,8 +157,8 @@ ColumnLayout {
                     id: tickRow
                     required property var modelData
                     readonly property bool tickable: list.ask(list.tickableOf, tickRow.modelData)
-                    readonly property bool ticked: tickRow.tickable
-                                                   && !list.unticked[list.ask(list.keyOf, tickRow.modelData)]
+                    ticks: tickRow.tickable
+                    ticked: tickRow.tickable && !list.unticked[list.ask(list.keyOf, tickRow.modelData)]
                     readonly property string picture: list.ask(list.pictureOf, tickRow.modelData)
 
                     title: list.ask(list.titleOf, tickRow.modelData)

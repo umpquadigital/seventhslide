@@ -10,6 +10,10 @@ GroupRow {
     property string label: ""
     property bool open: false
     interactive: true
+    accessibleName: row.label
+    Accessible.role: Accessible.Button
+    Accessible.selectable: false
+    Accessible.description: row.open ? qsTr("Open") : qsTr("Closed")
 
     Text {
         Layout.fillWidth: true

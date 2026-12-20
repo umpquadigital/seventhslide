@@ -7,6 +7,12 @@ import SeventhSlide
 Item {
     id: cell
     property bool checked: false
+    /// What a check in it says, to a screen reader: its column's name.
+    property string accessibleName: ""
+
+    Accessible.role: Accessible.StaticText
+    Accessible.name: cell.accessibleName
+    Accessible.ignored: !cell.checked
 
     Layout.fillHeight: true
 

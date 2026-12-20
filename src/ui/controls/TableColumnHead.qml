@@ -15,6 +15,23 @@ Item {
     property bool ascending: true
     signal clicked()
 
+    Accessible.role: Accessible.ColumnHeader
+    Accessible.name: head.label
+    Accessible.description: !head.sorted ? "" : head.ascending ? qsTr("Sorted, ascending")
+                                                               : qsTr("Sorted, descending")
+    Accessible.focusable: head.activeFocusOnTab
+    Accessible.onPressAction: {
+        if (head.sortable)
+            head.clicked()
+    }
+    activeFocusOnTab: head.sortable && Modals.tabReaches(head)
+    Keys.forwardTo: [ring]
+
+    FocusRing {
+        id: ring
+        onPressed: head.clicked()
+    }
+
     readonly property color ink: headArea.containsMouse && head.sortable ? Style.textBright
                                                                          : Style.textSoft
 

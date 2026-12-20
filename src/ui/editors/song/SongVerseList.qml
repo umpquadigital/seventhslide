@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import SeventhSlide
 
 // The song editor's verses, in lyric order, as the left pane of the lyrics
@@ -32,26 +31,22 @@ WellPane {
 
     // Inset in the well as the Library's lists are, its scrollbar in the
     // inset beside the rows.
-    ListView {
+    WellList {
         id: verseList
-        Layout.fillWidth: true
-        Layout.fillHeight: true
         Layout.margins: 6
-        rightMargin: Style.scrollGutter(verseList)
-        spacing: 3
-        clip: true
+        Layout.rightMargin: 6
+        topMargin: 0
+        bottomMargin: 0
+        leftMargin: 0
         model: listPane.dialog.verses
-        boundsBehavior: Flickable.StopAtBounds
         interactive: !listPane.dialog.verseDragActive && !listPane.dialog.chipDragActive
         // The current row is only the one a drag holds: a view keeps its
         // current item made, so a drag that scrolls it far out of view
         // still has its mouse.
-        keyNavigationEnabled: false
         highlightFollowsCurrentItem: false
         currentIndex: -1
         // A model given once the view is made makes its first row current.
         onModelChanged: currentIndex = -1
-        ScrollBar.vertical: AppScrollBar {}
 
         delegate: PickRow {
             id: verseRow
@@ -85,7 +80,9 @@ WellPane {
                        && listPane.dialog.verseDropInsert === verseList.count
 
             onClicked: {
-                listPane.panel.clearFieldFocus()
+                // From the keyboard, the row keeps the keys.
+                if (!verseRow.rowKeys.activeFocus)
+                    listPane.panel.clearFieldFocus()
                 listPane.dialog.selectVerse(verseRow.index)
             }
             onDragStarted: function (x, y) {

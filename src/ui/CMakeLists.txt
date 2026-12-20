@@ -221,6 +221,7 @@ qt_add_qml_module(seventhslide_ui
         controls/EmptyListNote.qml
         controls/HandleTile.qml
         controls/RoundedImage.qml
+        controls/RowKeys.qml
         controls/IconPickerButton.qml
         controls/IconPickerCell.qml
         controls/IconGridMenu.qml

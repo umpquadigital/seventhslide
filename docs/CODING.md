@@ -155,6 +155,12 @@ The UI is one QML module, `SeventhSlide`, with folders by area: `controls/`,
 - Tab reaches the controls of the modal on top, never the operator window,
   whose plain keys work the live output (`Modals.tabReaches`). A click gives
   no control the focus; a `FocusRing` presses it from the keyboard.
+- A `WellList` is one Tab stop; Up, Down, Home and End move between its
+  rows, each through the `RowKeys` inside it. It makes no row ahead of sight
+  (`cacheBuffer: 0`), so it is never made inside an asynchronous `Loader` or
+  another view's delegate.
+- A shared control that takes a click sets its `Accessible.role`
+  (`tools/control_roles.py`).
 - An editor's state lives in a `*State.qml` view model. Panels take it as
   `required property SomethingState dialog` (`tools/panel_refs.py`).
 - Read model roles through the model's role enum, never `Qt.UserRole + n`.

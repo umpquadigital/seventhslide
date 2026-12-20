@@ -11,6 +11,8 @@ import SeventhSlide
 // Tabs that do not fit are on further pages, however narrow the panel gets: a
 // ``›`` after a page's last tab slides the strip on, and a ``‹`` at its start
 // slides back. The page follows the tab open.
+//
+// It is the operator window's, which is worked live, so Tab does not reach it.
 Rectangle {
     id: strip
     /// One tab per title, in order.
@@ -120,6 +122,7 @@ Rectangle {
         width: strip.arrowW
         height: strip.height
         glyph: "chevronLeft"
+        hint: qsTr("Previous tabs")
         onClicked: strip.page = strip.page - 1
     }
     ArrowCell {
@@ -129,6 +132,7 @@ Rectangle {
         width: strip.arrowW
         height: strip.height
         glyph: "chevronRight"
+        hint: qsTr("More tabs")
         onClicked: strip.page = strip.page + 1
     }
 
@@ -137,6 +141,16 @@ Rectangle {
         property string title
         property bool active: false
         signal clicked()
+
+        Accessible.role: Accessible.PageTab
+        Accessible.name: tabBtn.title
+        Accessible.focusable: false
+        Accessible.selectable: true
+        Accessible.selected: tabBtn.active
+        Accessible.onPressAction: {
+            if (tabBtn.enabled)
+                tabBtn.clicked()
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -175,7 +189,13 @@ Rectangle {
     component ArrowCell: Rectangle {
         id: arrow
         property string glyph
+        property string hint
         signal clicked()
+
+        Accessible.role: Accessible.Button
+        Accessible.name: arrow.hint
+        Accessible.focusable: false
+        Accessible.onPressAction: arrow.clicked()
 
         color: strip.color
 

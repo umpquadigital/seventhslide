@@ -152,17 +152,14 @@ Item {
 
                 // Inset in the well as the Library's lists are, the scrollbar
                 // in the inset beside the rows.
-                ListView {
+                WellList {
                     id: destList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
                     Layout.margins: 6
-                    rightMargin: Style.scrollGutter(destList)
-                    spacing: 3
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
+                    Layout.rightMargin: 6
+                    topMargin: 0
+                    bottomMargin: 0
+                    leftMargin: 0
                     model: panel.dialog.destinations
-                    ScrollBar.vertical: AppScrollBar {}
 
                     delegate: PickRow {
                         id: destRow

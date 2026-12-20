@@ -102,13 +102,15 @@ jobs:
       # Enter in a card's field accepts the card; a file chooser's media
       # formats, and every content rule, are C++'s; a footer is FooterButtons;
       # a window is a ModalWindow; a QML file stays short enough to read. And
-      # what it owes the operator: an icon-only button says what it does.
+      # what it owes the operator: an icon-only button says what it does, and a
+      # control that takes a click says what it is.
       - name: Views
         run: |
           python3 tools/text_fields.py
           python3 tools/card_enter.py
           python3 tools/file_filters.py
           python3 tools/button_hints.py
+          python3 tools/control_roles.py
           python3 tools/footer_buttons.py
           python3 tools/modal_windows.py
           python3 tools/ui_wording.py

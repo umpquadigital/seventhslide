@@ -5,9 +5,10 @@ import SeventhSlide
 // One row of a GroupList: whatever is declared inside, laid out left to right
 // (a tile, a title, a control...), 40 high or taller, with a hairline above
 // unless it is the first row. ``interactive`` rows light up under the pointer
-// and emit ``clicked``; ``selected`` marks the row that is open or chosen.
-// In a reorderable list, ``dropAbove`` / ``dropBelow`` draw the line where a
-// dragged row would land, and ``lifted`` fades the row being dragged.
+// and emit ``clicked``, for Space and Return too; ``selected`` marks the row
+// that is open or chosen. In a reorderable list, ``dropAbove`` / ``dropBelow``
+// draw the line where a dragged row would land, and ``lifted`` fades the row
+// being dragged.
 Rectangle {
     id: row
     default property alias content: layout.data
@@ -20,6 +21,26 @@ Rectangle {
     readonly property bool hovered: area.containsMouse
     signal clicked()
     signal doubleClicked()
+
+    /// What an interactive row is called, to a screen reader.
+    property string accessibleName: ""
+    Accessible.ignored: !row.interactive
+    Accessible.role: Accessible.ListItem
+    Accessible.name: row.accessibleName
+    Accessible.selectable: true
+    Accessible.selected: row.selected
+    Accessible.focusable: row.activeFocusOnTab
+    Accessible.onPressAction: {
+        if (row.enabled && row.interactive)
+            row.clicked()
+    }
+    activeFocusOnTab: row.interactive && Modals.tabReaches(row)
+    Keys.forwardTo: [ring]
+
+    FocusRing {
+        id: ring
+        onPressed: row.clicked()
+    }
 
     width: parent ? parent.width : implicitWidth
     implicitWidth: layout.implicitWidth + 22

@@ -76,6 +76,26 @@ Rectangle {
         readonly property bool heading: modelData.heading !== undefined
         readonly property bool on: !heading && modelData.id === railItem.current
         readonly property bool counted: !heading && modelData.count !== undefined
+
+        function activate() {
+            if (!railItem.heading && !railItem.on)
+                railItem.activated(railItem.modelData.id)
+        }
+
+        Accessible.role: railItem.heading ? Accessible.StaticText : Accessible.PageTab
+        Accessible.name: railItem.heading ? railItem.modelData.heading : railItem.modelData.label
+        Accessible.selectable: !railItem.heading
+        Accessible.selected: railItem.on
+        Accessible.focusable: railItem.activeFocusOnTab
+        Accessible.onPressAction: railItem.activate()
+        activeFocusOnTab: !railItem.heading && Modals.tabReaches(railItem)
+        Keys.forwardTo: [ring]
+
+        FocusRing {
+            id: ring
+            onPressed: railItem.activate()
+        }
+
         width: parent ? parent.width : 0
         height: heading ? 30 : 32
         radius: Style.radiusSmall
@@ -138,7 +158,7 @@ Rectangle {
             enabled: !railItem.heading
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: if (!railItem.on) railItem.activated(railItem.modelData.id)
+            onClicked: railItem.activate()
         }
     }
 

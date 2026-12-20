@@ -12,7 +12,7 @@ import SeventhSlide
 // more than one line (``subtitleLines``: a verse's words) grows the row. An
 // ``iconSource`` leads the row, after any ``leading`` item (a check box);
 // ``trailing`` controls (a switch, a badge) sit at its right edge over its
-// click, so they take their own presses.
+// click, so they take their own presses. From the keyboard, Space is its click.
 //
 // A ``draggable`` row reports a drag past a few pixels (``dragStarted``,
 // ``dragMoved``, ``dropped``, in its own coordinates) instead of a click; the
@@ -50,6 +50,27 @@ Rectangle {
     signal dragMoved(real x, real y)
     signal dropped(real x, real y)
     signal dragCanceled()
+
+    /// What it and its controls are called, to a screen reader.
+    property string accessibleName: row.code.length ? row.code + " " + row.title : row.title
+    readonly property string rowLabel: row.accessibleName
+    /// The row is a box to tick (TickList), and whether it is ticked.
+    property bool ticks: false
+    property bool ticked: row.checked
+
+    readonly property alias rowKeys: keys
+    readonly property alias tabPasses: keys.passed
+
+    RowKeys {
+        id: keys
+        well: row.ListView.view as WellList
+        label: row.accessibleName
+        detail: row.subtitle
+        selected: row.selected
+        ticks: row.ticks
+        ticked: row.ticked
+        onPressed: row.clicked()
+    }
 
     // A ListView's row spans the view inside its margins; any other, its parent.
     width: row.ListView.view

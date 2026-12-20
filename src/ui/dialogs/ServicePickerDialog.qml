@@ -278,9 +278,6 @@ ModalWindow {
                         id: serviceList
                         // Inset and apart, as Settings' tables' rows are.
                         model: services.browser
-                        ListInsertGuard {
-                            view: serviceList
-                        }
 
                         // One row per service, keyed by the model: a change to
                         // a service updates its row in place.

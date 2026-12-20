@@ -33,6 +33,10 @@ Rectangle {
         height: 10
         source: Icons.url("close", removeArea.containsMouse ? Style.textStrong : Style.textCaption, 2.5)
         sourceSize: Qt.size(10, 10)
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Remove %1").arg(chip.text)
+        Accessible.focusable: false
+        Accessible.onPressAction: chip.removeClicked()
         MouseArea {
             id: removeArea
             anchors.fill: parent

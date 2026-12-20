@@ -166,7 +166,7 @@ ALLOWED = {
                                        "draw"),
     "test_ui_gallery_size.cpp": (110, 0, "settles after clicks and drags, the click and drag "
                                          "helpers' (ui_test_helpers.hpp)"),
-    "test_ui_keyboard.cpp": (100, 0, "the click helper's settles"),
+    "test_ui_keyboard.cpp": (120, 0, "the click helper's settles"),
     "test_ui_library_tools.cpp": (1020, 0, "settles after clicks, keys and drags, its own and the "
                                           "click and drag helpers' (ui_test_helpers.hpp), and a "
                                           "window let draw"),
