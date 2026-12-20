@@ -14,6 +14,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 using seventhslide::freeform::Cue;
@@ -662,6 +663,163 @@ TEST_CASE("A verse gap moves with its deck's canvas", "[freeform][canvas]")
     deck.cue_flow = {{.id = "c2", .gap_above = 30}};
     seventhslide::freeform::fit_deck_to_canvas(deck, {3840, 2160});
     CHECK(deck.cue_flow.front().gap_above == 60);
+}
+
+TEST_CASE("Cues that run on are one line in the box, its editor and its unlinked text",
+          "[freeform][follow]")
+{
+    using seventhslide::freeform::CueFlow;
+    namespace model = seventhslide::model;
+    const CueFlow line{};
+    const CueFlow after_space{.runs_on = true};
+    const CueFlow in_word{.runs_on = true, .in_word = true};
+    const Cue verse_number{.chapter = 3, .verse = 16, .show_ref = true};
+    struct Joined {
+        Cue cue;
+        CueFlow flow;
+    };
+    using Overlays = std::map<std::string, std::string>;
+    struct Row {
+        std::string name;
+        std::vector<Joined> own;
+        std::vector<Joined> follow;
+        /// Plain text, the lines joined with line breaks.
+        std::string shown;
+        std::string edited;
+        std::string edited_follow;
+        std::string unlinked;
+        bool show_chords = false;
+        bool hide_verse_refs = false;
+        bool bold = false;
+        Overlays overlays;
+        /// The overlays once what the editor shows is saved as it is.
+        Overlays saved;
+    };
+    const auto words = [](std::string text) { return Cue{.text = std::move(text)}; };
+    const std::vector<Row> rows{
+        {.name = "a space between, none inside a word",
+         .own = {{words("aa"), line}, {words("bb"), after_space}, {words("cc"), in_word}, {words("dd"), line}},
+         .shown = "aa bbcc\ndd",
+         .edited = "aa bbcc\ndd",
+         .unlinked = "aa bbcc\ndd"},
+        {.name = "a space before a cue with no words comes before the next",
+         .own = {{words("Amaz"), line}, {words(""), after_space}, {words("ing"), in_word}},
+         .shown = "Amaz ing",
+         .edited = "Amaz ing",
+         .unlinked = "Amaz ing"},
+        {.name = "no space owed by a cue with no words",
+         .own = {{words("Amaz"), line}, {words(""), in_word}, {words("ing"), in_word}},
+         .shown = "Amazing",
+         .edited = "Amazing",
+         .unlinked = "Amazing"},
+        {.name = "no words to come after",
+         .own = {{words(""), line}, {words("bb"), after_space}},
+         .shown = "bb",
+         .edited = "bb",
+         .unlinked = "bb"},
+        {.name = "the first cue marked as running on",
+         .own = {{words("aa"), after_space}, {words("bb"), after_space}},
+         .shown = "aa bb",
+         .edited = "aa bb",
+         .unlinked = "aa bb"},
+        {.name = "follow cues start a line of their own",
+         .own = {{words("aa"), line}, {words("bb"), after_space}},
+         .follow = {{words("cc"), in_word}, {words("dd"), after_space}, {words("ee"), in_word}},
+         .shown = "aa bb\ncc ddee",
+         .edited = "aa bb",
+         .edited_follow = "\ncc ddee",
+         .unlinked = "aa bb"},
+        {.name = "a follow line whose first cue has no words",
+         .own = {{words("aa"), line}},
+         .follow = {{words(""), after_space}, {words("bb"), after_space}},
+         .shown = "aa\nbb",
+         .edited = "aa",
+         .edited_follow = "\nbb",
+         .unlinked = "aa"},
+        {.name = "a verse number alone",
+         .own = {{words("aa"), line}, {verse_number, after_space}, {words("bb"), in_word}},
+         .shown = "aa 3:16bb",
+         .edited = "aa 3:16bb",
+         .unlinked = "aa 3:16bb"},
+        {.name = "a verse number alone, hidden",
+         .own = {{words("aa"), line}, {verse_number, after_space}, {words("bb"), in_word}},
+         .shown = "aa bb",
+         .edited = "aa bb",
+         .unlinked = "aa bb",
+         .hide_verse_refs = true},
+        {.name = "one cue styled in a bold box",
+         .own = {{words("aa"), line}, {words("bb"), after_space}},
+         .shown = "aa bb",
+         .edited = "aa bb",
+         .unlinked = "aa bb",
+         .bold = true,
+         .overlays = {{"c1", "<i>aa</i>"}},
+         .saved = {{"c1", "<i>aa</i>"}}},
+        // Unlinked text has no line for chords with no words: what runs on from
+        // them is on the line before.
+        {.name = "a line that starts with chords alone, hidden",
+         .own = {{words("Amaz"), line}, {words("[G]"), line}, {words("ing"), in_word}},
+         .shown = "Amaz\ning",
+         .edited = "Amaz\ning",
+         .unlinked = "Amazing"},
+        {.name = "a line that starts with chords alone, shown",
+         .own = {{words("Amaz"), line}, {words("[G]"), line}, {words("ing"), in_word}},
+         .shown = "Amaz\n[G]ing",
+         .edited = "Amaz\ning",
+         .unlinked = "Amazing",
+         .show_chords = true},
+        {.name = "a space owed before a line that starts with chords alone",
+         .own = {{words("Amaz"), line}, {words(""), after_space}, {words("[G]"), line}, {words("ing"), in_word}},
+         .shown = "Amaz\ning",
+         .edited = "Amaz\ning",
+         .unlinked = "Amaz ing"},
+        // The editor's text has none of a cue with no words, its break neither.
+        {.name = "a line break styled into a cue with no words",
+         .own = {{words("aa"), line}, {words(""), after_space}, {words("bb"), after_space}},
+         .shown = "aa\nbb",
+         .edited = "aa bb",
+         .unlinked = "aa \n bb",
+         .overlays = {{"c2", "\n"}}},
+    };
+    const auto plain = [](const std::string& markup) {
+        return model::plain_text_lines(model::parse_markup_lines(markup));
+    };
+    ApproxTextMeasurer measurer;
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto doc = chord_doc();
+        doc.cues.clear();
+        auto& deck = doc.decks.front();
+        deck.line_to_slide.clear();
+        for (const auto* cues : {&row.own, &row.follow}) {
+            for (const auto& [cue, flow] : *cues) {
+                auto& added = doc.cues.emplace_back(cue);
+                added.id = "c" + std::to_string(doc.cues.size());
+                deck.line_to_slide.push_back(cues == &row.own ? 0 : 1);
+                deck.cue_flow.push_back(flow);
+                deck.cue_flow.back().id = added.id;
+            }
+        }
+        deck.hide_verse_refs = row.hide_verse_refs;
+        auto& box = deck.slides[0].objects[0];
+        box.show_chords = row.show_chords;
+        box.bold = row.bold;
+        box.cue_overlays = row.overlays;
+
+        const auto compiled = seventhslide::freeform::compile_text_object(doc, deck, 0, box, {}, measurer);
+        CHECK(model::plain_text_lines(compiled.lines) == row.shown);
+
+        const auto edit = seventhslide::freeform::linked_edit(doc, deck, 0, box, measurer);
+        CHECK(plain(edit.markup) == row.edited + row.edited_follow);
+        std::string own;
+        REQUIRE(seventhslide::freeform::owned_linked_markup(doc, deck, 0, edit.upcoming, edit.markup, own));
+        CHECK(plain(own) == row.edited);
+        Overlays saved;
+        REQUIRE(seventhslide::freeform::split_linked_overlays(doc, deck, 0, box, own, saved));
+        CHECK(saved == row.saved);
+
+        CHECK(plain(seventhslide::freeform::linked_snapshot_markup(doc, deck, 0, box)) == row.unlinked);
+    }
 }
 
 TEST_CASE("Unlinking a box keeps its cues' lines as it showed them", "[freeform][edit]")
