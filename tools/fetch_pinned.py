@@ -29,14 +29,9 @@ GIT_TAG = re.compile(r"\bGIT_TAG\s+\"?([^\s\")]+)")
 SET = re.compile(r"\bset\s*\(\s*(\w+)\s+\"?([^\s\")]+)", re.I)
 COMMIT = re.compile(r"[0-9a-f]{40}")
 
-# Each file, the dependency it may fetch otherwise, and why.
-ALLOWED = {
-    "src/server/CMakeLists.txt": {
-        # Still fetched by its tag: pin it as the others are, then remove
-        # this.
-        "ftxui": "the server's settings screens",
-    },
-}
+# Each file, the dependencies it may fetch otherwise, and why each may. None
+# today.
+ALLOWED: dict[str, dict[str, str]] = {}
 
 
 def cmake_files():
