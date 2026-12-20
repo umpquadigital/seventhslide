@@ -73,6 +73,8 @@ qt_add_qml_module(seventhslide_ui
         operator/StackTargetButton.qml
         operator/ControllerMenuOptionRow.qml
         operator/ControllerOptionsMenu.qml
+        operator/ControllerGallery.qml
+        operator/ControllerGallerySize.qml
         operator/ControllerSeekBar.qml
         operator/ControllerStackStrip.qml
         operator/ControllerTakeColumn.qml

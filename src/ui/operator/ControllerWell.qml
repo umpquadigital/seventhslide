@@ -30,6 +30,9 @@ ColumnLayout {
     /// another): it marks what comes next, the next line's row green and the
     /// next slide's or image's thumb edged green. The other well does not.
     property bool keyed: false
+    /// It shows its gallery: a Freeform's slides, or a folder's images.
+    readonly property bool showsGallery: wellFace.slideGallery && !wellFace.singleImagePreview
+    readonly property alias gallery: galleryView
     /// It has a show and a side to show; a Preview the stack does not have
     /// is no side, and the well shows nothing.
     readonly property bool ready: !!(well.show && well.view)
@@ -250,6 +253,7 @@ ColumnLayout {
     }
 
     Rectangle {
+        id: wellFace
         Layout.fillWidth: true
         Layout.fillHeight: true
         objectName: "wellFace"
@@ -350,233 +354,15 @@ ColumnLayout {
             }
         }
 
-        // Slide and image thumbnails: ~220px cells in the primary output's
-        // shape, index strip, accent border on the live one. A lone image
-        // uses MediaPreviewFrame instead.
-        GridView {
+        // Slide and image thumbnails. A lone image uses MediaPreviewFrame
+        // instead.
+        ControllerGallery {
             id: galleryView
             objectName: "wellGallery"
-            // Cells carry half the gap on each side, so the view sits half a gap
-            // outside the well padding and the thumbs still line up with it.
-            readonly property int gap: 6
-            // Same upper-third anchor as the line list.
-            readonly property real followAnchor: 0.37
-            // Width the thumbs span, without the two outer half-gaps.
-            readonly property int layoutW: width - gap
-            readonly property int columnCount: {
-                const minCell = Math.min(220, Math.max(1, layoutW))
-                return Math.max(1, Math.floor((layoutW + gap) / (minCell + gap)))
-            }
-            // The slides' shape: the primary output's, no taller than 9:16.
-            readonly property real slideAspect:
-                well.ready ? Math.max(9 / 16, well.show.outputPreviews.slideAspect) : 16 / 9
-            // From the gutter-free width, so the scrollbar appearing cannot
-            // shrink rows and toggle overflow.
-            readonly property int thumbH:
-                Math.max(1, Math.round((layoutW - gap * (columnCount - 1)) / columnCount
-                                       / galleryView.slideAspect))
-            // The scrollbar gutter narrows the thumbs inside their cells rather
-            // than the cells: cellWidth feeding contentHeight would loop.
-            readonly property real thumbW:
-                Math.max(1, (width - Style.scrollGutter(galleryView) - gap * columnCount) / columnCount)
-
+            well: well
             anchors.fill: parent
             anchors.margins: 6 - gap / 2
-            visible: (parent.imageGallery && !parent.singleImagePreview) || parent.freeformGallery
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            // Floored to 1/16 px so GridView always lays out columnCount columns.
-            cellWidth: Math.max(1, Math.floor(width / columnCount * 16) / 16)
-            cellHeight: thumbH + gap
-            model: visible && well.ready ? well.view.lines : null
-            ScrollBar.vertical: AppScrollBar {}
-
-            NumberAnimation {
-                id: galleryFollowAnim
-                target: galleryView
-                property: "contentY"
-                duration: 220
-                easing.type: Easing.OutCubic
-            }
-
-            /// The furthest it scrolls, from its rows rather than
-            /// contentHeight, which a reset leaves stale until the view lays
-            /// out again.
-            function maxContentY() {
-                return Math.max(0, Math.ceil(count / columnCount) * cellHeight - height)
-            }
-
-            /// Where it stands, or where the follow under way will stop.
-            function restingContentY() {
-                return galleryFollowAnim.running ? galleryFollowAnim.to : contentY
-            }
-
-            /// Put it at ``y`` at once.
-            function placeAt(y) {
-                galleryFollowAnim.stop()
-                contentY = Math.max(0, Math.min(y, maxContentY()))
-            }
-
-            function followActiveThumb(animated) {
-                if (!well.autoScroll || !visible || !well.ready)
-                    return
-                const idx = well.view.lineCursor
-                if (idx < 0 || height <= 0 || count <= 0)
-                    return
-                const top = Math.floor(idx / columnCount) * cellHeight + gap / 2
-                const ideal = top - (height - thumbH) * followAnchor
-                const target = Math.max(0, Math.min(ideal, maxContentY()))
-                galleryFollowAnim.stop()
-                if (!animated || Math.abs(contentY - target) < 0.5) {
-                    contentY = target
-                    return
-                }
-                galleryFollowAnim.from = contentY
-                galleryFollowAnim.to = target
-                galleryFollowAnim.start()
-            }
-
-            onMovementStarted: galleryFollowAnim.stop()
-            // Its thumbs listed anew, in place at once: a reset says
-            // countChanged, a model newly given (the view shown) says
-            // modelChanged. Both place, so the order between them is moot.
-            onModelChanged: if (visible && count > 0)
-                                well.placeList()
-            onCountChanged: if (visible && count > 0)
-                                well.placeList()
-            onWidthChanged: if (visible)
-                                Qt.callLater(galleryView.followActiveThumb, false)
-
-            delegate: Item {
-                id: cell
-                required property int index
-                required property int lineIndex
-                required property string text
-                required property string label
-                required property bool isCurrent
-                required property bool isNext
-                /// The slide's build steps, and which is live.
-                required property int steps
-                required property int currentStep
-
-                width: galleryView.cellWidth
-                height: galleryView.cellHeight
-
-                Rectangle {
-                    objectName: "wellThumb"
-                    // Pull each column left by what the gutter took from the cells before it.
-                    x: galleryView.gap / 2 + (cell.index % galleryView.columnCount)
-                       * (galleryView.thumbW + galleryView.gap - galleryView.cellWidth)
-                    y: galleryView.gap / 2
-                    width: galleryView.thumbW
-                    height: galleryView.thumbH
-                    radius: Style.radiusSmall
-                    color: Style.subheaderBg
-                    border.width: 2
-                    border.color: {
-                        if (cell.isCurrent)
-                            return Style.accent
-                        if (cell.isNext && well.keyed)
-                            return Style.thumbNext
-                        return thumbHover.containsMouse ? Style.edgeStrong : "transparent"
-                    }
-                    clip: true
-
-                    Image {
-                        anchors.fill: parent
-                        source: {
-                            if (!well.ready)
-                                return ""
-                            const files = well.session.media.filesRevision
-                            if (well.view.imageMode)
-                                return well.session.media.mediaThumbUrl(MediaKind.Image, cell.text, files)
-                            return well.show.outputPreviews.slideThumbUrl(
-                                well.view, cell.lineIndex, files)
-                        }
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        sourceSize: {
-                            const reqW = Math.max(1, Math.round(width * 2))
-                            const reqH = Math.max(1, Math.round(height * 2))
-                            const scale = Math.min(1, 512 / Math.max(reqW, reqH))
-                            return Qt.size(Math.max(1, Math.round(reqW * scale)),
-                                           Math.max(1, Math.round(reqH * scale)))
-                        }
-                    }
-
-                    // Index strip (web `.img-thumb-num`). Over the
-                    // thumb's click area, so its step marks take theirs.
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 18
-                        z: 3
-                        color: Style.thumbLabelBg
-
-                        BadgeText {
-                            anchors.centerIn: parent
-                            text: cell.label.length ? cell.label : String(cell.lineIndex + 1)
-                            color: Style.textBright
-                            font.pixelSize: Style.fontSmall
-                            font.weight: Font.Medium
-                        }
-                        // The slide's steps: one mark each, those played
-                        // filled on the live slide; a mark goes to its step.
-                        Row {
-                            objectName: "slideSteps"
-                            visible: cell.steps > 1
-                            anchors.right: parent.right
-                            anchors.rightMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 3
-                            z: 3
-                            Repeater {
-                                model: cell.steps > 1 ? cell.steps : 0
-                                delegate: Rectangle {
-                                    id: mark
-                                    required property int index
-                                    width: 7
-                                    height: 7
-                                    radius: 3.5
-                                    color: cell.isCurrent && mark.index <= cell.currentStep
-                                           ? Style.textBright : "transparent"
-                                    border.color: Style.textBright
-                                    border.width: 1
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        anchors.margins: -3
-                                        cursorShape: Qt.PointingHandCursor
-                                        onPressed: well.interacted()
-                                        onClicked: well.view.jumpToStep(cell.lineIndex, mark.index)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Soft accent rim on the live thumb.
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: parent.radius
-                        color: "transparent"
-                        border.width: 2
-                        border.color: Style.liveThumbEdge
-                        visible: cell.isCurrent
-                        z: 4
-                    }
-
-                    MouseArea {
-                        id: thumbHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: well.interacted()
-                        onClicked: well.jumpToLineFromList(cell.lineIndex)
-                    }
-                }
-            }
+            visible: well.showsGallery
         }
 
         ListView {
@@ -786,8 +572,7 @@ ColumnLayout {
         // An empty gallery says what it lacks.
         Text {
             anchors.centerIn: parent
-            visible: well.ready && parent.slideGallery && !parent.singleImagePreview
-                     && well.view.totalLines <= 0
+            visible: well.showsGallery && well.ready && well.view.totalLines <= 0
             text: well.ready && well.view.imageMode ? qsTr("No images")
                                                               : qsTr("No slides")
             color: Style.textMuted

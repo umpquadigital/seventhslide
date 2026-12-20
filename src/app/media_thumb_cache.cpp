@@ -104,7 +104,24 @@ int media_thumb_tier_for_request(int requested_w, int requested_h)
     return k_media_thumb_tier_lg;
 }
 
-QSize clamp_thumb_request(const QSize& requested)
+int image_thumb_tier_for_request(int requested_w, int requested_h)
+{
+    const int edge = std::max(requested_w, requested_h);
+    if (edge <= k_media_thumb_tier_lg) {
+        return media_thumb_tier_for_request(requested_w, requested_h);
+    }
+    for (const int tier : k_image_large_tiers) {
+        if (edge <= tier) {
+            return tier;
+        }
+    }
+    return k_image_large_tiers.back();
+}
+
+namespace {
+
+/// ``requested`` with its missing sides filled in, no longer than ``max_edge``.
+QSize clamp_request_to(const QSize& requested, int max_edge)
 {
     int w = requested.width();
     int h = requested.height();
@@ -117,13 +134,24 @@ QSize clamp_thumb_request(const QSize& requested)
     if (h <= 0) {
         h = w * 9 / 16;
     }
-    constexpr int k_max = 512;
-    if (w > k_max || h > k_max) {
-        const qreal s = qMin(qreal(k_max) / w, qreal(k_max) / h);
+    if (w > max_edge || h > max_edge) {
+        const qreal s = qMin(qreal(max_edge) / w, qreal(max_edge) / h);
         w = qMax(1, int(w * s));
         h = qMax(1, int(h * s));
     }
     return QSize(w, h);
+}
+
+}  // namespace
+
+QSize clamp_thumb_request(const QSize& requested)
+{
+    return clamp_request_to(requested, k_media_thumb_tier_lg);
+}
+
+QSize clamp_image_thumb_request(const QSize& requested)
+{
+    return clamp_request_to(requested, k_image_large_tiers.back());
 }
 
 bool write_thumb_jpeg(const QImage& image,
@@ -269,13 +297,19 @@ void remove_media_thumbs(const std::filesystem::path& media_dir,
     if (media_dir.empty()) {
         return;
     }
-    for (const int tier : k_media_thumb_tiers) {
+    const auto remove_tier = [&](int tier) {
         const auto path = media_thumb_path(media_dir, image_filename, tier);
         if (path.empty()) {
-            continue;
+            return;
         }
         std::error_code ec;
         std::filesystem::remove(path, ec);
+    };
+    for (const int tier : k_media_thumb_tiers) {
+        remove_tier(tier);
+    }
+    for (const int tier : k_image_large_tiers) {
+        remove_tier(tier);
     }
 }
 

@@ -18,6 +18,7 @@
 #include "freeform_thumb_provider.hpp"
 #include "function_image_provider.hpp"
 #include "media_thumb_cache.hpp"
+#include "media_thumb_provider.hpp"
 #include "requested_size.hpp"
 #include "theme_thumb_cache.hpp"
 #include "video_frame.hpp"
@@ -267,6 +268,49 @@ TEST_CASE("remove_media_thumbs clears every tier and tolerates absence", "[app][
     // Deleting an image whose thumbs were never generated is not an error.
     REQUIRE_NOTHROW(remove_media_thumbs(root, "never-existed.png"));
     REQUIRE_NOTHROW(remove_media_thumbs({}, "gone.png"));
+}
+
+TEST_CASE("A library image has larger tiers, made only when asked for", "[app][thumbs]")
+{
+    seventhslide::test::ensure_qt_application();
+    CHECK(image_thumb_tier_for_request(160, 90) == k_media_thumb_tier_sm);
+    CHECK(image_thumb_tier_for_request(512, 288) == k_media_thumb_tier_lg);
+    CHECK(image_thumb_tier_for_request(513, 288) == 1024);
+    CHECK(image_thumb_tier_for_request(576, 1025) == 1920);
+    CHECK(image_thumb_tier_for_request(8000, 4500) == 1920);
+    CHECK(clamp_thumb_request(QSize(1600, 900)).width() == k_media_thumb_tier_lg);
+    CHECK(clamp_image_thumb_request(QSize(1600, 900)) == QSize(1600, 900));
+
+    const TempDir tmp;
+    const fs::path root = tmp.path / "media";
+    const fs::path source = write_source_image(root / "images", "wide.png", 2400, 1350);
+    REQUIRE(ensure_media_thumbs_all_tiers(root, source, "wide.png"));
+    for (const int tier : k_image_large_tiers) {
+        CHECK_FALSE(fs::exists(media_thumb_path(root, "wide.png", tier)));
+    }
+
+    MediaThumbProvider provider(
+        [&](const QString&, const QString& name) {
+            return root / "images" / name.toStdString();
+        },
+        [&] { return root; });
+    const auto drawn = [&](const QString& id, const QSize& asked) {
+        QSize size;
+        return provider.requestImage(id, &size, asked).size();
+    };
+    CHECK(drawn(QStringLiteral("images/wide.png"), QSize(1000, 1000)).width() == 1000);
+    CHECK(fs::exists(media_thumb_path(root, "wide.png", 1024)));
+    CHECK_FALSE(fs::exists(media_thumb_path(root, "wide.png", 1920)));
+    // No larger than the largest tier, whatever is asked.
+    const int widest = drawn(QStringLiteral("images/wide.png"), QSize(8192, 8192)).width();
+    CHECK(widest > 1024);
+    CHECK(widest <= 1920);
+    CHECK(fs::exists(media_thumb_path(root, "wide.png", 1920)));
+
+    remove_media_thumbs(root, "wide.png");
+    for (const int tier : k_image_large_tiers) {
+        CHECK_FALSE(fs::exists(media_thumb_path(root, "wide.png", tier)));
+    }
 }
 
 // --- video thumbs --------------------------------------------------------

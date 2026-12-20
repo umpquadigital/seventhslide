@@ -1081,7 +1081,7 @@ TEST_CASE("A stack with Preview on shows Preview and Program side by side, and T
             if (!item->isVisible()) {
                 continue;
             }
-            if (item->objectName() == QStringLiteral("wellThumb")) {
+            if (item->objectName() == QStringLiteral("thumbEdge")) {
                 auto* border = item->property("border").value<QObject*>();
                 REQUIRE(border != nullptr);
                 count += border->property("color").value<QColor>() == next_edge;

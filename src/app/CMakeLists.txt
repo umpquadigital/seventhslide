@@ -24,6 +24,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     bible_library_controller.cpp
     bible_reference.cpp
     library_tab_layout.cpp
+    controller_layout.cpp
     library_resources.cpp
     library_setup.cpp
     signage_setup.cpp

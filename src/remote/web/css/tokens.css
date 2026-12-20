@@ -54,7 +54,7 @@
   --line-rule-live: rgba(255, 255, 255, 0.18);
   --line-rule-next: rgba(14, 138, 14, 0.45);
   --line-rule-idle: #2a2a2a;
-  --live-thumb-edge: rgba(0, 71, 145, 0.55);
+  --live-thumb-edge: rgba(63, 155, 255, 0.75);
   --edge-strong: #555555;
 
   /* Ink */
