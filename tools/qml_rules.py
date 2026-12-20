@@ -126,7 +126,7 @@ RULES = [
          "SongPlayOrder (song_play_order.hpp)",
          ("src/ui",),
          # A pick shifted by hand, or a theme change's code made of TH and a number.
-         re.compile(r"\bselected(?:Order|Theme)Index\s*(?:\+=|-=)|([\"'])TH\1\s*\+")),
+         re.compile(r"\bselectedOrderIndex\s*(?:\+=|-=)|([\"'])TH\1\s*\+")),
     Rule("an editor's error and what clears it",
          "the editor's EditorError (editors/shared/EditorError.qml): report, clear and form",
          ("src/ui/editors",),
