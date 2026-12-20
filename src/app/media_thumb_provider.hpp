@@ -35,8 +35,8 @@ private:
     /// The thumb ``request`` names (``images/<name>``, ``videos/<name>``), at
     /// the size asked for (clamped); null when there is none.
     [[nodiscard]] QImage draw(const ImageRequest& request);
-    [[nodiscard]] QImage load_scaled(const std::filesystem::path& path,
-                                     const QSize& requested) const;
+    /// ``path`` decoded to fit in ``box``, never enlarged.
+    [[nodiscard]] QImage load_scaled(const std::filesystem::path& path, const QSize& box) const;
 
     ResolveFn resolve_;
     MediaDirFn media_dir_;

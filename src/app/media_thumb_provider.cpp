@@ -10,6 +10,7 @@
 #include <QImageReader>
 #include <QUrl>
 
+#include <algorithm>
 #include <filesystem>
 
 namespace seventhslide::app {
@@ -41,8 +42,7 @@ MediaThumbProvider::MediaThumbProvider(ResolveFn resolve,
 {
 }
 
-QImage MediaThumbProvider::load_scaled(const std::filesystem::path& path,
-                                       const QSize& requested) const
+QImage MediaThumbProvider::load_scaled(const std::filesystem::path& path, const QSize& box) const
 {
     if (path.empty()) {
         return {};
@@ -52,7 +52,6 @@ QImage MediaThumbProvider::load_scaled(const std::filesystem::path& path,
     if (!reader.canRead()) {
         return {};
     }
-    const QSize box = clamp_thumb_request(requested);
     QSize orig = reader.size();
     if (!orig.isValid()) {
         // Some formats omit size until read - fall back to a bounded decode.
@@ -85,7 +84,14 @@ QImage MediaThumbProvider::draw(const ImageRequest& request)
     // The thumbnails on the disk go by the file's own name.
     const std::string fn = own ? own->name : filename.toStdString();
 
-    const QSize box = clamp_thumb_request(request.requested);
+    const QLatin1String images_subdir(model::k_images_subdir.data(),
+                                      static_cast<qsizetype>(model::k_images_subdir.size()));
+    const bool is_image = subdir.compare(images_subdir, Qt::CaseInsensitive) == 0;
+    const QSize box = is_image ? clamp_image_thumb_request(request.requested)
+                               : clamp_thumb_request(request.requested);
+    // A large one is read from its disk thumb each time: the cache counts
+    // pictures, and as many of these would fill the memory.
+    const bool keep = std::max(box.width(), box.height()) <= k_media_thumb_tier_lg;
     // The query is a cache-busting token (library revision), so it belongs in the
     // key - stripping it here would serve another library's thumb.
     const QString token = q >= 0 ? request.id.mid(q) : QString();
@@ -122,29 +128,31 @@ QImage MediaThumbProvider::draw(const ImageRequest& request)
     }
 
     // Prefer persistent disk thumbs (import-time / prior lazy write).
-    const QLatin1String images_subdir(model::k_images_subdir.data(),
-                                      static_cast<qsizetype>(model::k_images_subdir.size()));
-    if (subdir.compare(images_subdir, Qt::CaseInsensitive) == 0 && media_dir_) {
+    if (is_image && media_dir_) {
         const auto media_dir = media_dir_();
         if (!media_dir.empty()) {
-            const int tier = media_thumb_tier_for_request(box.width(), box.height());
+            const int tier = image_thumb_tier_for_request(box.width(), box.height());
             if (ensure_media_thumb(media_dir, source, fn, tier)) {
                 const auto thumb = media_thumb_path(media_dir, fn, tier);
                 QImage img = load_scaled(thumb, box);
                 if (!img.isNull()) {
-                    cache_.put(cache_key, img);
+                    if (keep) {
+                        cache_.put(cache_key, img);
+                    }
                     return img;
                 }
             }
         }
     }
 
-    // Fallback: bounded decode of the original (still capped by clamp_thumb_request).
+    // Fallback: bounded decode of the original (still capped, as ``box`` is).
     QImage img = load_scaled(source, box);
     if (img.isNull()) {
         return {};
     }
-    cache_.put(cache_key, img);
+    if (keep) {
+        cache_.put(cache_key, img);
+    }
     return img;
 }
 

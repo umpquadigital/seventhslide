@@ -26,17 +26,26 @@ namespace seventhslide::app {
 inline constexpr int k_media_thumb_tier_sm = 160;
 inline constexpr int k_media_thumb_tier_md = 320;
 inline constexpr int k_media_thumb_tier_lg = 512;
-/// Every tier, smallest first.
+/// The tiers every image and video has, made at import, smallest first.
 inline constexpr std::array<int, 3> k_media_thumb_tiers{
     k_media_thumb_tier_sm, k_media_thumb_tier_md, k_media_thumb_tier_lg};
+/// The larger tiers only a library image has, smallest first: the
+/// Controller's gallery asks for them when it shows a few large ones, as does
+/// the web remote for an image on its own. Each is made the first time it is
+/// asked for, never at import.
+inline constexpr std::array<int, 2> k_image_large_tiers{1024, 1920};
 
 /// Pick the smallest tier whose max edge covers the requested paint size.
 [[nodiscard]] int media_thumb_tier_for_request(int requested_w, int requested_h);
+/// The same for a library image, whose larger tiers count too.
+[[nodiscard]] int image_thumb_tier_for_request(int requested_w, int requested_h);
 
 /// Size for an image-provider request: 160x90 when unspecified, a missing side
 /// derived at 16:9, and capped at 512 so a bad QML binding cannot ask for a
 /// full-resolution decode.
 [[nodiscard]] QSize clamp_thumb_request(const QSize& requested);
+/// The same for a library image, capped at its largest tier.
+[[nodiscard]] QSize clamp_image_thumb_request(const QSize& requested);
 
 /// Write ``image`` as a JPEG thumb at ``dest``, scaled down (aspect kept) when
 /// its longest edge exceeds ``max_edge``. Creates the parent directory.
@@ -70,6 +79,7 @@ bool ensure_media_thumbs_all_tiers(const std::filesystem::path& media_dir,
                                    std::string_view image_filename,
                                    QString* error_out = nullptr);
 
+/// Delete every tier of one library image, the larger ones too.
 void remove_media_thumbs(const std::filesystem::path& media_dir,
                          std::string_view image_filename);
 

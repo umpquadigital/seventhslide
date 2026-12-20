@@ -450,8 +450,10 @@ QtObject {
     readonly property color menuRule: Qt.rgba(1, 1, 1, 0.08)
     /// Accent tint: a drop target.
     readonly property color dropTint: Qt.rgba(0, 71 / 255, 145 / 255, 0.12)
-    /// Outline of the slide on the output, in the controller's gallery.
-    readonly property color liveThumbEdge: Qt.rgba(0, 71 / 255, 145 / 255, 0.55)
+    /// The edge of the slide on the output, in the controller's gallery: a
+    /// brighter blue than the accent, which is lost on a dim screen, and
+    /// the picture shows through it.
+    readonly property color liveThumbEdge: Qt.rgba(63 / 255, 155 / 255, 1, 0.75)
     /// Label strip over a gallery thumbnail.
     readonly property color thumbLabelBg: Qt.rgba(0, 0, 0, 0.6)
 
@@ -477,8 +479,9 @@ QtObject {
     /// The rule after the live line's label, and after the next line's.
     readonly property color lineRuleLive: Qt.rgba(1, 1, 1, 0.18)
     readonly property color lineRuleNext: Qt.rgba(14 / 255, 138 / 255, 14 / 255, 0.45)
-    /// The edge of the next slide's or image's thumb: that rule's green, whole.
-    readonly property color thumbNext: "#0e8a0e"
+    /// The edge of the next slide's or image's thumb, as see-through as the
+    /// live one's.
+    readonly property color thumbNext: Qt.rgba(18 / 255, 160 / 255, 18 / 255, 0.75)
     /// The rule after an idle line's label.
     readonly property color lineRuleIdle: "#2a2a2a"
     /// A selected cue row.

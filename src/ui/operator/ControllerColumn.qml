@@ -29,6 +29,9 @@ Rectangle {
                                         : 0
     readonly property int wellMinWidth: 300
     readonly property int takeWidth: 120
+    /// Under this width the gallery's size control is only its - and +, so
+    /// the stack tabs keep their room.
+    readonly property int gallerySliderWidth: 520
 
     /// While on, the wells scroll to what is live whenever it moves: next and
     /// previous, auto-advance, or a line picked on the web remote.
@@ -218,6 +221,18 @@ Rectangle {
             ControllerStackStrip {
                 id: stackStrip
                 column: root
+            }
+
+            // The size of a gallery's slides or images: one for both wells.
+            ControllerGallerySize {
+                objectName: "gallerySize"
+                visible: programWell.showsGallery
+                         || (root.previewOn && previewWell.showsGallery)
+                session: root.session
+                gallery: programWell.showsGallery ? programWell.gallery : previewWell.gallery
+                compact: root.width < root.gallerySliderWidth
+                Layout.alignment: Qt.AlignVCenter
+                onInteracted: root.interacted()
             }
 
             // Auto-advance; in a signage program, Run schedule in its place:

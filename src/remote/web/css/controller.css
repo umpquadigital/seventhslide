@@ -328,7 +328,7 @@
   object-fit: contain;
   background: var(--preview-well);
 }
-.img-thumb-ctrl.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--live-thumb-edge); }
+.img-thumb-ctrl.active { border-color: var(--live-thumb-edge); box-shadow: 0 0 0 1px var(--live-thumb-edge); }
 .img-thumb-num {
   position: absolute;
   left: 0; right: 0; bottom: 0;

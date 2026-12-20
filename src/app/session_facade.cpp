@@ -22,6 +22,7 @@
 #include "lan_addresses.hpp"
 #include "library_registry_controller.hpp"
 #include "library_tab_layout.hpp"
+#include "controller_layout.hpp"
 #include "media_controller.hpp"
 #include "mixer_controller.hpp"
 #include "tools_controller.hpp"
@@ -121,6 +122,7 @@ SessionFacade::SessionFacade(QObject* parent)
     , library_(std::make_unique<LibraryController>(this))
     , bibles_(std::make_unique<BibleLibraryController>(this))
     , library_tab_layout_(std::make_unique<LibraryTabLayout>(this))
+    , controller_layout_(std::make_unique<ControllerLayout>(this))
     , media_(std::make_unique<MediaController>(open_library_, this))
     , freeform_library_(std::make_unique<FreeformLibraryController>(
           open_library_, library_engine_->session(), previews_,

@@ -496,6 +496,7 @@ seventhslide_add_tests(ui QML
         test_ui_destinations.cpp
         test_ui_dock.cpp
         test_ui_far_drags.cpp
+        test_ui_gallery_size.cpp
         test_ui_library_tools.cpp
         test_ui_list_inserts.cpp
         test_ui_loads.cpp

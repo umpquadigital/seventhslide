@@ -1245,6 +1245,11 @@ Build new pages from the shared controls in `src/ui/controls` (`ScrollPage`,
 - The Library panel's tabs (the one showing, their order, those hidden, how
   many the strip shows) are `LibraryTabLayout` (`session.libraryTabLayout`),
   stored per computer in QSettings, apart from the library's data.
+- A Controller well shows slides and images in a `ControllerGallery`. How many
+  stand side by side is `ControllerLayout` (`session.controllerLayout`), also
+  stored per computer in QSettings, and `ControllerGallerySize` in the header
+  sets it for both wells. An image shown larger than the usual thumbnail has a
+  tier of its own (`k_image_large_tiers`), made the first time it is asked for.
 - Windows that the bar or several panels open (Settings, Collaboration, the
   Output window) belong to `Main.qml`. A panel asks for one with a signal.
 - Something dragged across panels draws its ghost on the window, not in the

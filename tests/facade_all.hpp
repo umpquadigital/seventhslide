@@ -5,6 +5,7 @@
 // of them.
 
 #include "bible_library_controller.hpp"
+#include "controller_layout.hpp"
 #include "destinations_controller.hpp"
 #include "freeform_library_controller.hpp"
 #include "web_library_controller.hpp"

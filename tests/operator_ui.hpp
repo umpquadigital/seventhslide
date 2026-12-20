@@ -46,6 +46,8 @@ public:
         facade.library_show().mixer()->setShownTab(QStringLiteral("stacks"));
         // And the Library on Songs, unless the test says otherwise.
         facade.libraryTabLayout()->setShownTab(library_tab);
+        // And the Controller's gallery at its usual size.
+        facade.controllerLayout()->setGalleryColumns(0);
         app::add_image_providers(scene_.engine(), facade);
         QObject::connect(&scene_.engine(), &QQmlEngine::warnings,
                          [this](const QList<QQmlError>& errors) {
