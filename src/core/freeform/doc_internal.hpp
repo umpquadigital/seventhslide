@@ -1,6 +1,6 @@
 #pragma once
 
-// Helpers the doc_*.cpp files share. Not part of the public API.
+// Helpers the doc_*.cpp files and compile.cpp share. Not part of the public API.
 // Seam: plain C++20 (no Qt).
 
 #include "seventhslide/freeform/document.hpp"
@@ -23,5 +23,10 @@ void make_non_decreasing(std::vector<int>& map, int slide_count);
 /// Size ``deck``'s cue-to-slide map to ``cue_count`` entries (new cues land
 /// on the last slide) and make it valid.
 void pad_map(Deck& deck, int cue_count);
+
+/// Whether ``cue`` goes on with the line before it on ``deck``. ``owed`` becomes
+/// true when a space then comes before its words: a cue with none leaves it
+/// owed to the next.
+[[nodiscard]] bool continues_line(const Deck& deck, const Cue& cue, bool& owed);
 
 } // namespace seventhslide::freeform

@@ -1,5 +1,6 @@
 #include "seventhslide/freeform/compile.hpp"
 
+#include "doc_internal.hpp"
 #include "seventhslide/freeform/doc_edit.hpp"
 #include "seventhslide/freeform/paint.hpp"
 #include "seventhslide/freeform/tokens.hpp"
@@ -217,13 +218,11 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
         bool spaced = false;  // a space before a cue this box has no line for is still owed
         while (end < last) {
             const auto& next = doc.cues[static_cast<std::size_t>(end + 1)];
-            const auto* flow = deck.flow_of(next);
-            if (flow == nullptr || !flow->runs_on) {
+            if (!continues_line(deck, next, spaced)) {
                 break;
             }
             ++end;
             auto more = linked_cue_lines(deck, obj, next, upcoming, obj.show_chords, values);
-            spaced = spaced || !flow->in_word;
             // No line, or nothing on it: a verse number this deck hides, alone.
             if (more.empty() || (more.size() == 1 && model::plain_text(more.front()).empty())) {
                 continue;
@@ -429,12 +428,8 @@ LinkedEdit linked_edit(const Document& doc, const Deck& deck, int slide_index,
         out.lengths.push_back(plain.size() - breaks);
         out.chords.push_back(cue_display_chords(deck, cue));
 
-        const auto* flow = deck.flow_of(cue);
-        const bool runs_on =
-            flow != nullptr && flow->runs_on && c != out.first_cue && c != last_own + 1;
         bool space = false;
-        if (runs_on) {
-            spaced = spaced || !flow->in_word;
+        if (c != out.first_cue && c != last_own + 1 && continues_line(deck, cue, spaced)) {
             if (plain.empty()) {
                 out.spaces_before.push_back(0);
                 continue;
