@@ -16,6 +16,12 @@ import QtQml
 QtObject {
     readonly property bool open: shown.length > 0
 
+    /// The window under the modals is worked live: the operator's, which says
+    /// so as it is made.
+    property bool overLive: false
+    /// The keys drive the live output: no control takes one.
+    readonly property bool keysLive: overLive && !open
+
     /// The visible scrims, the first shown first. Only ModalScrim changes it,
     /// through ``add`` and ``remove``.
     property var shown: []
@@ -26,6 +32,25 @@ QtObject {
                 return scrim
         }
         return null
+    }
+
+    /// The modal on top, which its scrim is in; null for none.
+    readonly property QtObject top: open ? shown[shown.length - 1].parent : null
+
+    /// Whether Tab reaches ``item``: one in the modal on top or, with none
+    /// open, in a window not worked live. (A menu is over the modal, not in
+    /// it, and moves the keys among its rows itself.) One that has the keys
+    /// stays a stop until they leave it: Qt will not take it out before.
+    function tabReaches(item) {
+        if (item.activeFocus)
+            return true
+        if (!top)
+            return !overLive
+        for (let at = item; at; at = at.parent) {
+            if (at === top)
+                return true
+        }
+        return false
     }
 
     function add(scrim) {

@@ -1,5 +1,6 @@
 import QtQuick
 import SeventhSlide
+import "../js/InSight.js" as InSight
 
 // A number with a + and - at its right (``stepper``), and a quiet label
 // before it: the slide editor's ribbon and sidebar, and a form's (an audio
@@ -114,7 +115,7 @@ Row {
             color: Style.text
             font.pixelSize: field.compact ? Style.fontBody : Style.ribbonFont
             selectByMouse: true
-            activeFocusOnTab: field.tabFocus
+            activeFocusOnTab: field.tabFocus && (!Modals.open || Modals.tabReaches(input))
             enabled: field.enabled
             Binding on text {
                 when: !input.activeFocus
@@ -128,6 +129,11 @@ Row {
                     field.cleared()
                 else
                     field.commitValue(field.parseValue(text), true)
+            }
+            // Brought into view for Tab; a click is already over it.
+            onActiveFocusChanged: {
+                if (activeFocus && !hover.containsMouse)
+                    InSight.bring(field)
             }
             onEditingFinished: {
                 // Leaving a field untouched writes nothing: what it shows

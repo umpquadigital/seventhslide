@@ -31,6 +31,15 @@ Item {
         if (cell.enabled)
             cell.clicked()
     }
+    Accessible.focusable: cell.activeFocusOnTab
+
+    activeFocusOnTab: Modals.tabReaches(cell)
+    Keys.forwardTo: [ring]
+
+    FocusRing {
+        id: ring
+        onPressed: cell.clicked()
+    }
 
     Rectangle {
         anchors.fill: parent

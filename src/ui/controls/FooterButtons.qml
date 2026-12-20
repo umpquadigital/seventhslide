@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Window
 import SeventhSlide
 
-// The buttons at the foot of a window or a dialog, right to left: the accept
-// (Save, Delete, ...), Cancel, and an optional second way to accept. One look
+// The buttons at the foot of a window or a dialog: an optional second way to
+// accept, Cancel, and the accept (Save, Delete, ...) at the right. One look
 // for every footer: plain Cancel, the accept in the primary blue or, for one
 // that destroys (``danger``), in red, each at least Style.footerButtonW wide.
 // ``closeOnly`` leaves a lone Close, which emits ``canceled``.
@@ -52,7 +52,6 @@ Row {
     signal otherChosen()
 
     spacing: 8
-    layoutDirection: Qt.RightToLeft
 
     Shortcut {
         id: saveKey
@@ -64,6 +63,18 @@ Row {
     }
 
     AppButton {
+        visible: !footer.closeOnly && footer.otherLabel.length > 0
+        label: footer.otherLabel
+        minWidth: Style.footerButtonW
+        onClicked: footer.otherChosen()
+    }
+    AppButton {
+        objectName: footer.cancelName
+        label: footer.closeOnly ? qsTr("Close") : footer.cancelLabel
+        minWidth: Style.footerButtonW
+        onClicked: footer.canceled()
+    }
+    AppButton {
         id: acceptButton
         objectName: footer.acceptName
         visible: !footer.closeOnly
@@ -74,17 +85,5 @@ Row {
         enabled: footer.acceptEnabled
         minWidth: Style.footerButtonW
         onClicked: footer.accepted()
-    }
-    AppButton {
-        objectName: footer.cancelName
-        label: footer.closeOnly ? qsTr("Close") : footer.cancelLabel
-        minWidth: Style.footerButtonW
-        onClicked: footer.canceled()
-    }
-    AppButton {
-        visible: !footer.closeOnly && footer.otherLabel.length > 0
-        label: footer.otherLabel
-        minWidth: Style.footerButtonW
-        onClicked: footer.otherChosen()
     }
 }

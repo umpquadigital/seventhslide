@@ -893,6 +893,42 @@ TEST_CASE("A signage machine's screens: how it is added, with its name and where
     CHECK(shown.warnings.isEmpty());
 }
 
+TEST_CASE("A signage machine's status screen is worked from the keyboard", "[signage][machine][ui][keyboard]")
+{
+    seventhslide::test::ensure_qt_application();
+    OnNetwork net;
+    MachineController controller(*net.machine);
+    MachineWindow shown(controller);
+    auto* status = shown.window->property("statusScreenWindow").value<QQuickWindow*>();
+    REQUIRE(status != nullptr);
+    REQUIRE(QMetaObject::invokeMethod(shown.window, "openStatus"));
+    status->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(status));
+    const auto tab_to = [&](const char* name) {
+        for (int i = 0; i < 12; ++i) {
+            QTest::keyClick(status, Qt::Key_Tab);
+            if (status->activeFocusItem() != nullptr
+                && status->activeFocusItem()->objectName() == QLatin1String(name)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // The PIN is typed, and its button pressed.
+    for (const char digit : {'1', '2', '3', '4'}) {
+        QTest::keyClick(status, digit);
+    }
+    REQUIRE(tab_to("pinButton"));
+    QTest::keyClick(status, Qt::Key_Space);
+    CHECK(controller.unlocked());
+    REQUIRE(tab_to("closeStatusButton"));
+    QTest::keyClick(status, Qt::Key_Return);
+    CHECK_FALSE(status->isVisible());
+    INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
+    CHECK(shown.warnings.isEmpty());
+}
+
 TEST_CASE("A signage machine joins no computer that has not typed its code, and its screen names one by its key "
           "until it has",
           "[signage][machine][ui]")

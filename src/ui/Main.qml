@@ -54,6 +54,8 @@ Window {
     // only runs for intentional next/prev - not for clicking a line.
     readonly property bool operatorKeysEnabled: !!root.session && !Modals.open
 
+    Component.onCompleted: Modals.overLive = true
+
     Shortcut {
         sequences: ["Right", "Down", "PgDown"]
         enabled: root.operatorKeysEnabled

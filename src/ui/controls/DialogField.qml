@@ -1,5 +1,6 @@
 import QtQuick
 import SeventhSlide
+import "../js/InSight.js" as InSight
 
 // Single-line text field in a dialog. Callers bind ``text`` to their value and
 // write it back from ``edited``, which fires on every keystroke.
@@ -83,8 +84,8 @@ Rectangle {
         maximumLength: field.maximumLength
         selectByMouse: true
         clip: true
-        // Tab moves on to the next field (a table's next cell, say).
-        activeFocusOnTab: true
+        // Tab moves on to the next control, in the modal on top.
+        activeFocusOnTab: !Modals.open || Modals.tabReaches(input)
         Component.onCompleted: text = field.text
         onTextChanged: {
             if (text === field.text)
@@ -101,6 +102,9 @@ Rectangle {
         onActiveFocusChanged: {
             if (!activeFocus && text !== field.text)
                 text = field.text
+            // Brought into view for Tab; a click is already over it.
+            if (activeFocus && !fieldHover.containsMouse)
+                InSight.bring(field)
         }
         Keys.onPressed: function (event) {
             if (field.nextKeys.length && event.text.length === 1

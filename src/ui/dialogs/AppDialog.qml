@@ -121,6 +121,10 @@ Item {
                     Qt.callLater(root._ensureFocus)
                     return
                 }
+                // Let go of what it holds: a button left with the focus would
+                // have it again, ready to press, as the card next opens.
+                for (let n = 0; root._ownsFocus() && n < 16; ++n)
+                    root.Window.activeFocusItem.focus = false
                 const back = root._restoreFocus
                 root._restoreFocus = null
                 if (back)

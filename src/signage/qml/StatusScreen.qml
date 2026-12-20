@@ -44,30 +44,6 @@ Rectangle {
         pinField.focusInput()
     }
 
-    /// A button the keyboard reaches (Tab, then Space or Enter): the machine
-    /// may have no mouse.
-    component StatusButton: AppButton {
-        id: button
-        activeFocusOnTab: true
-        Keys.onSpacePressed: button.press()
-        Keys.onReturnPressed: button.press()
-        Keys.onEnterPressed: button.press()
-
-        function press() {
-            if (button.enabled)
-                button.clicked()
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -2
-            visible: button.activeFocus
-            color: "transparent"
-            radius: Style.radiusSmall + 2
-            border.color: Style.focusEdge
-        }
-    }
-
     /// Do what was asked again.
     function confirm() {
         const asked = screen.confirming
@@ -156,7 +132,7 @@ Rectangle {
                 onEdited: function (v) { screen.pin = v }
                 onSubmitted: pinButton.clicked()
             }
-            StatusButton {
+            AppButton {
                 id: pinButton
                 objectName: "pinButton"
                 primary: true
@@ -207,7 +183,7 @@ Rectangle {
                         elide: Text.ElideRight
                     }
                 }
-                StatusButton {
+                AppButton {
                     objectName: "leaveButton"
                     anchors.verticalCenter: parent.verticalCenter
                     label: qsTr("Leave…")
@@ -237,7 +213,7 @@ Rectangle {
                     placeholder: qsTr("Name")
                     onEdited: function (v) { screen.draftName = v }
                 }
-                StatusButton {
+                AppButton {
                     label: qsTr("Rename")
                     enabled: screen.draftName.trim().length > 0 && screen.draftName !== screen.machine.name
                     onClicked: screen.said(screen.machine.rename(screen.draftName))
@@ -245,7 +221,7 @@ Rectangle {
             }
             Row {
                 spacing: 8
-                StatusButton {
+                AppButton {
                     label: qsTr("New PIN")
                     enabled: screen.pin.length > 0
                     onClicked: {
@@ -260,7 +236,7 @@ Rectangle {
                     placeholder: qsTr("New PIN")
                     onEdited: function (v) { screen.pin = v }
                 }
-                StatusButton {
+                AppButton {
                     label: qsTr("Restart…")
                     onClicked: screen.confirming = { kind: "restart" }
                 }
@@ -281,13 +257,13 @@ Rectangle {
                     font.pixelSize: Style.fontUi
                     wrapMode: Text.Wrap
                 }
-                StatusButton {
+                AppButton {
                     objectName: "confirmButton"
                     danger: true
                     label: screen.confirming && screen.confirming.kind === "leave" ? qsTr("Leave") : qsTr("Restart")
                     onClicked: screen.confirm()
                 }
-                StatusButton {
+                AppButton {
                     label: qsTr("Cancel")
                     onClicked: screen.confirming = null
                 }
@@ -302,7 +278,7 @@ Rectangle {
             font.pixelSize: Style.fontBody
             wrapMode: Text.Wrap
         }
-        StatusButton {
+        AppButton {
             objectName: "closeStatusButton"
             label: qsTr("Close")
             onClicked: screen.closeAsked()

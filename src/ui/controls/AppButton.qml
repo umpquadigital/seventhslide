@@ -7,6 +7,9 @@ import SeventhSlide
 // chrome unless toggledKind is blank / freeze, or "on": the
 // redesign's one tint for anything switched on (B / I / U, a filter, Edit
 // Mode).
+//
+// Tab reaches it (Modals.tabReaches), and Space, Return or Enter presses it;
+// Down opens a split one's menu. A click does not give it the focus.
 Rectangle {
     id: root
 
@@ -35,7 +38,8 @@ Rectangle {
     // Split variant: divider + caret zone on the trailing edge that opens a menu.
     property bool splitMenu: false
     /// Pressing it takes the keyboard, out of any field being edited, so the
-    /// field keeps what it holds before the button acts on it.
+    /// field keeps what it holds before the button acts on it. The keys go to
+    /// its face inside, not to the button as Tab's do (FocusRing).
     property bool takesFocus: false
     property bool menuOpen: false
 
@@ -227,6 +231,15 @@ Rectangle {
         if (root.enabled)
             root.clicked()
     }
+    Accessible.focusable: root.activeFocusOnTab
+
+    activeFocusOnTab: Modals.tabReaches(root)
+    Keys.forwardTo: [ring]
+    Keys.onDownPressed: function (event) {
+        event.accepted = ring.shown && root.splitMenu
+        if (event.accepted)
+            root.menuClicked()
+    }
 
     radius: Style.btnRadius
     border.width: 1
@@ -248,6 +261,12 @@ Rectangle {
         visible: root._face.sheen > 0
         color: Style.sheen
         opacity: root._face.sheen
+    }
+
+    FocusRing {
+        id: ring
+        ink: root._emphasis ? Style.textOnAccent : Style.focusEdge
+        onPressed: root.clicked()
     }
 
     HintTip {
@@ -300,7 +319,7 @@ Rectangle {
             cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             onPressed: {
                 if (root.takesFocus)
-                    root.forceActiveFocus()
+                    pressArea.forceActiveFocus()
                 root.pressed()
             }
             onClicked: root.clicked()

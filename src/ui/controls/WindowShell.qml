@@ -50,10 +50,14 @@ Rectangle {
     signal canceled()
 
     /// Save: leave the field being typed in, so it commits what it holds (a
-    /// field commits as its focus leaves), then ``accepted``.
+    /// field commits as its focus leaves), then ``accepted``. Refused, a
+    /// button the keyboard pressed has the keys again.
     function accept() {
+        const button = shell.Window.activeFocusItem as AppButton
         shell.forceActiveFocus()
         shell.accepted()
+        if (button && button.enabled && shell.Window.activeFocusItem === shell)
+            button.forceActiveFocus(Qt.TabFocusReason)
     }
 
     /// The page area without its padding (a well that runs to the edges).

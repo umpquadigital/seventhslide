@@ -152,6 +152,9 @@ The UI is one QML module, `SeventhSlide`, with folders by area: `controls/`,
   keep views on them: windows are a `ModalWindow` with a `WindowShell`, footers
   are `FooterButtons`, text fields are `DialogField`, and an icon-only
   `AppButton` has a `hint`.
+- Tab reaches the controls of the modal on top, never the operator window,
+  whose plain keys work the live output (`Modals.tabReaches`). A click gives
+  no control the focus; a `FocusRing` presses it from the keyboard.
 - An editor's state lives in a `*State.qml` view model. Panels take it as
   `required property SomethingState dialog` (`tools/panel_refs.py`).
 - Read model roles through the model's role enum, never `Qt.UserRole + n`.
