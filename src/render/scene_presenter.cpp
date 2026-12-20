@@ -1,6 +1,7 @@
 #include <seventhslide/render/scene_presenter.hpp>
 
 #include <seventhslide/model/transition.hpp>
+#include <seventhslide/render/effects_painter.hpp>
 #include <seventhslide/render/live_painter.hpp>
 #include <seventhslide/render/text_painter.hpp>
 
@@ -477,6 +478,7 @@ private:
         res.source_frames = snap.source_frames.empty() ? nullptr : &snap.source_frames;
         res.faces = snap.faces;
         res.rasters = &rasters_;
+        res.effects = &effects_;
         return res;
     }
 
@@ -560,6 +562,8 @@ private:
     /// Shared by every destination of this output: a window and a sink of the
     /// same size reuse each other's rasters.
     ElementRasterCache rasters_;
+    /// Shared the same way.
+    EffectsCache effects_;
 };
 
 ScenePresenter::ScenePresenter()

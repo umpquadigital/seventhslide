@@ -143,14 +143,61 @@ void blit(QPainter& painter, const Layer& layer, const QImage& image, QPointF of
     return {std::cos(radians) * shadow.distance * scale, std::sin(radians) * shadow.distance * scale};
 }
 
+/// The narrowest blur that changes a pixel.
+constexpr double k_min_blur = 0.5;
+
+/// Keep as much of ``body`` as ``mask`` (``EffectsPictures::soft_edge_mask``)
+/// says.
+void fade_edge(QImage& body, const QImage& mask)
+{
+    // The blurred coverage is half at the edge and whole a blur's width in:
+    // that ramp, stretched, is how much of the body stays.
+    for (int y = 0; y < body.height(); ++y) {
+        const uchar* m = mask.constScanLine(y);
+        auto* px = reinterpret_cast<QRgb*>(body.scanLine(y));
+        for (int x = 0; x < body.width(); ++x) {
+            const double keep = std::clamp((m[x] / 255.0 - 0.5) * 2.0, 0.0, 1.0);
+            if (keep >= 1.0) {
+                continue;
+            }
+            const QRgb p = px[x];
+            px[x] = qRgba(static_cast<int>(qRed(p) * keep + 0.5),
+                          static_cast<int>(qGreen(p) * keep + 0.5),
+                          static_cast<int>(qBlue(p) * keep + 0.5),
+                          static_cast<int>(qAlpha(p) * keep + 0.5));
+        }
+    }
+}
+
+[[nodiscard]] EffectsPictures make_effects(const QImage& coverage, const EffectsLook& look)
+{
+    EffectsPictures out;
+    if (look.shadow.isValid()) {
+        out.shadow = tinted_coverage(blurred_coverage(coverage, look.shadow_blur), look.shadow);
+    }
+    if (look.glow.isValid()) {
+        // The halo reaches ``size`` out: a blur that wide, lifted so the
+        // near part is the glow's full colour.
+        out.glow = tinted_coverage(blurred_coverage(coverage, look.glow_size), look.glow, 2.5);
+    }
+    if (look.soft_edge >= k_min_blur) {
+        out.soft_edge_mask = blurred_coverage(coverage, look.soft_edge);
+    }
+    return out;
+}
+
 void paint_with(QPainter& painter, const canvas::Shadow& shadow, const canvas::Glow& glow,
                 double soft_edge, const QRectF& bounds,
-                const std::function<void(QPainter&)>& body)
+                const std::function<void(QPainter&)>& body, EffectsCache* kept)
 {
-    const bool has_shadow = shadow.on && css_color(shadow.color).isValid();
-    const bool has_glow = glow.on && css_color(glow.color).isValid();
-    const bool has_soft = soft_edge > 0.0;
-    if (!has_shadow && !has_glow && !has_soft) {
+    EffectsLook look;
+    if (shadow.on) {
+        look.shadow = css_color(shadow.color);
+    }
+    if (glow.on) {
+        look.glow = css_color(glow.color);
+    }
+    if (!look.shadow.isValid() && !look.glow.isValid() && soft_edge <= 0.0) {
         body(painter);
         return;
     }
@@ -163,20 +210,28 @@ void paint_with(QPainter& painter, const canvas::Shadow& shadow, const canvas::G
         body(painter);
         return;
     }
-    const QImage coverage = (has_shadow || has_glow) ? coverage_of(layer->image) : QImage();
-    if (has_shadow) {
-        const QImage soft = blurred_coverage(coverage, shadow.blur * layer->scale);
-        blit(painter, *layer, tinted_coverage(soft, css_color(shadow.color)),
-             shadow_offset(shadow, layer->scale));
+    if (look.shadow.isValid()) {
+        look.shadow_blur = shadow.blur * layer->scale;
     }
-    if (has_glow) {
-        // The halo reaches ``size`` out: a blur that wide, lifted so the
-        // near part is the glow's full colour.
-        const QImage halo = blurred_coverage(coverage, glow.size * layer->scale);
-        blit(painter, *layer, tinted_coverage(halo, css_color(glow.color), 2.5));
+    if (look.glow.isValid()) {
+        look.glow_size = glow.size * layer->scale;
     }
-    if (has_soft) {
-        apply_soft_edge(layer->image, soft_edge * layer->scale);
+    look.soft_edge = soft_edge * layer->scale;
+    if (!look.shadow.isValid() && !look.glow.isValid() && look.soft_edge < k_min_blur) {
+        blit(painter, *layer, layer->image);
+        return;
+    }
+    const QImage coverage = coverage_of(layer->image);
+    const EffectsPictures effects =
+        kept != nullptr ? kept->effects_of(coverage, look) : make_effects(coverage, look);
+    if (!effects.shadow.isNull()) {
+        blit(painter, *layer, effects.shadow, shadow_offset(shadow, layer->scale));
+    }
+    if (!effects.glow.isNull()) {
+        blit(painter, *layer, effects.glow);
+    }
+    if (!effects.soft_edge_mask.isNull()) {
+        fade_edge(layer->image, effects.soft_edge_mask);
     }
     blit(painter, *layer, layer->image);
 }
@@ -202,7 +257,7 @@ QImage coverage_of(const QImage& image)
 
 QImage blurred_coverage(const QImage& coverage, double radius)
 {
-    if (coverage.isNull() || radius < 0.5) {
+    if (coverage.isNull() || radius < k_min_blur) {
         return coverage;
     }
     QImage src = coverage.format() == QImage::Format_Grayscale8
@@ -252,41 +307,67 @@ QImage tinted_coverage(const QImage& coverage, const QColor& color, double gain)
     return out;
 }
 
-void apply_soft_edge(QImage& body, double radius)
+EffectsCache::EffectsCache(std::size_t budget_bytes)
+    : budget_bytes_(budget_bytes)
 {
-    if (body.isNull() || radius < 0.5) {
-        return;
-    }
-    // The blurred coverage is half at the edge and whole a blur's width in:
-    // that ramp, stretched, is how much of the body stays.
-    const QImage mask = blurred_coverage(coverage_of(body), radius);
-    for (int y = 0; y < body.height(); ++y) {
-        const uchar* m = mask.constScanLine(y);
-        auto* px = reinterpret_cast<QRgb*>(body.scanLine(y));
-        for (int x = 0; x < body.width(); ++x) {
-            const double keep = std::clamp((m[x] / 255.0 - 0.5) * 2.0, 0.0, 1.0);
-            if (keep >= 1.0) {
-                continue;
-            }
-            const QRgb p = px[x];
-            px[x] = qRgba(static_cast<int>(qRed(p) * keep + 0.5),
-                          static_cast<int>(qGreen(p) * keep + 0.5),
-                          static_cast<int>(qBlue(p) * keep + 0.5),
-                          static_cast<int>(qAlpha(p) * keep + 0.5));
+}
+
+void EffectsCache::begin_pass()
+{
+    ++pass_;
+    drew_live_ = false;
+    std::erase_if(entries_, [this](const Entry& entry) {
+        if (entry.last_pass + k_keep_passes >= pass_) {
+            return false;
         }
+        bytes_ -= entry.bytes;
+        return true;
+    });
+}
+
+void EffectsCache::end_pass()
+{
+    if (!drew_live_) {
+        entries_.clear();
+        bytes_ = 0;
     }
 }
 
-void paint_with_effects(QPainter& painter, const canvas::Effects& effects, const QRectF& bounds,
-                        const std::function<void(QPainter&)>& body)
+EffectsPictures EffectsCache::effects_of(const QImage& coverage, const EffectsLook& look)
 {
-    paint_with(painter, effects.shadow, effects.glow, effects.soft_edge, bounds, body);
+    drew_live_ = true;
+    for (auto& entry : entries_) {
+        // QImage's == leaves out the device pixel ratio, which the effects'
+        // pictures carry too.
+        if (entry.look == look && entry.coverage.devicePixelRatio() == coverage.devicePixelRatio()
+            && entry.coverage == coverage) {
+            entry.last_pass = pass_;
+            ++hits_;
+            return entry.pictures;
+        }
+    }
+    ++misses_;
+    EffectsPictures made = make_effects(coverage, look);
+    const auto bytes =
+        static_cast<std::size_t>(coverage.sizeInBytes() + made.shadow.sizeInBytes()
+                                 + made.glow.sizeInBytes() + made.soft_edge_mask.sizeInBytes());
+    if (bytes <= budget_bytes_ - bytes_) {
+        entries_.push_back(Entry{coverage, look, made, bytes, pass_});
+        bytes_ += bytes;
+    }
+    return made;
+}
+
+void paint_with_effects(QPainter& painter, const canvas::Effects& effects, const QRectF& bounds,
+                        const std::function<void(QPainter&)>& body, EffectsCache* kept)
+{
+    paint_with(painter, effects.shadow, effects.glow, effects.soft_edge, bounds, body, kept);
 }
 
 void paint_with_text_shadow(QPainter& painter, const canvas::Shadow& shadow, const QRectF& bounds,
                             const std::function<void(QPainter&)>& body)
 {
-    paint_with(painter, shadow, canvas::Glow{}, 0.0, bounds, body);
+    paint_with(painter, shadow, canvas::Glow{}, 0.0, bounds, body, nullptr);
 }
 
 }  // namespace seventhslide::render
