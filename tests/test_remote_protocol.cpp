@@ -90,7 +90,6 @@ TEST_CASE("Protocol: the whitelist admits the remote's scope", "[remote]")
     REQUIRE_FALSE(table_has("toggleFreeze"));
     REQUIRE(table_has("setFocusedStackId"));
     REQUIRE(table_has("selectServiceItem"));
-    REQUIRE(table_has("reorderServiceItems"));
     REQUIRE(table_has("playSong"));
     REQUIRE(table_has("playBibleRef"));
     REQUIRE(table_has("playAudio"));
@@ -101,12 +100,14 @@ TEST_CASE("Protocol: the whitelist admits the remote's scope", "[remote]")
     REQUIRE(table_has("resolveBibleRef"));
     REQUIRE(table_has("suggestBibleBooks"));
     REQUIRE(table_has("setAutoAdvance"));
-    REQUIRE(table_has("setServiceItemStack"));
-    REQUIRE(table_has("setServiceItemAlsoPlay"));
-    REQUIRE(table_has("linkServiceItems"));
-    REQUIRE(table_has("unlinkServiceItem"));
-    REQUIRE(table_has("renameService"));
-    REQUIRE(table_has("deleteService"));
+    // Live control a control surface puts on a button, though the bundled
+    // client sends none of it.
+    for (const char* control : {"nextSlideOnStack", "jumpToLineOnStack", "nextServiceSlide",
+                                "toggleOutputBlank", "toggleOutputFreeze", "armSendTo",
+                                "playImageFolder", "openService", "closeService"}) {
+        INFO("must be whitelisted: " << control);
+        REQUIRE(table_has(control));
+    }
 }
 
 TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
@@ -129,6 +130,14 @@ TEST_CASE("Protocol: editing and configuration are unreachable", "[remote]")
              // The Browser and Live tabs are played, not edited; an address
              // is typed on the console.
              "savePage", "saveStream", "deleteStream", "addSourceToService", "webGoTo",
+             // A service is played from the remote; it is made, changed and
+             // put in order on the console.
+             "addSongToService", "addFreeformToService", "addBibleRefToService",
+             "addImageToService", "addVideoToService", "addImageFolderToService",
+             "addVideoFolderToService", "addFreeformFolderToService", "addDividerToService",
+             "removeServiceItem", "moveServiceItemTo", "reorderServiceItems",
+             "setServiceItemStack", "setServiceItemAlsoPlay", "linkServiceItems",
+             "unlinkServiceItem", "renameService", "deleteService",
          }) {
         INFO("must not be whitelisted: " << forbidden);
         REQUIRE_FALSE(table_has(forbidden));
@@ -174,11 +183,11 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
 
     SECTION("optional argument may be omitted")
     {
-        const auto out = protocol::dispatch(bridge, "addSongToService",
-                                            {{"songId", 12}}, bridge.view);
+        const auto out = protocol::dispatch(bridge, "playImageFolder",
+                                            {{"folderId", 12}}, bridge.view);
         REQUIRE(out.result.ok);
         REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "addSongToService");
+        REQUIRE(bridge.calls[0].name == "playImageFolder");
     }
 
     SECTION("resolveBibleRef accepts an optional bibleId so the remote "
@@ -202,19 +211,6 @@ TEST_CASE("Protocol: arguments are validated before the bridge", "[remote]")
         REQUIRE(bridge.calls[0].name == "suggestBibleBooks");
         REQUIRE(out.dirty.empty());
     }
-
-    SECTION("renameService requires both serviceId and name")
-    {
-        const auto missing = protocol::dispatch(bridge, "renameService",
-                                                {{"serviceId", 1}}, bridge.view);
-        REQUIRE_FALSE(missing.result.ok);
-        REQUIRE(bridge.calls.empty());
-        const auto ok = protocol::dispatch(
-            bridge, "renameService", {{"serviceId", 1}, {"name", "Sunday"}}, bridge.view);
-        REQUIRE(ok.result.ok);
-        REQUIRE(bridge.calls.size() == 1);
-        REQUIRE(bridge.calls[0].name == "renameService");
-    }
 }
 
 TEST_CASE("Protocol: an integer argument is refused when it does not fit its type", "[remote]")
@@ -236,13 +232,11 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         {"jumpToLine", {{"lineIndex", k_past_32_bits}}, false},
         {"jumpToLine", {{"lineIndex", std::int64_t{INT32_MIN} - 1}}, false},
         {"jumpToLine", {{"lineIndex", k_largest}}, false},
-        {"removeServiceItem", {{"itemId", 7}}, true},
-        {"removeServiceItem", {{"itemId", std::int64_t{1} << 40}}, true},
-        {"removeServiceItem", {{"itemId", INT64_MIN}}, true},
-        {"removeServiceItem", {{"itemId", std::uint64_t{1} << 63}}, false},
-        {"removeServiceItem", {{"itemId", k_largest}}, false},
-        {"reorderServiceItems", {{"orderedItemIds", {std::int64_t{1} << 40, 2}}}, true},
-        {"reorderServiceItems", {{"orderedItemIds", {1, k_largest}}}, false},
+        {"playSong", {{"songId", 7}}, true},
+        {"playSong", {{"songId", std::int64_t{1} << 40}}, true},
+        {"playSong", {{"songId", INT64_MIN}}, true},
+        {"playSong", {{"songId", std::uint64_t{1} << 63}}, false},
+        {"playSong", {{"songId", k_largest}}, false},
     };
     // As they arrive from a phone, parsed from the text.
     struct Sent {
@@ -256,8 +250,8 @@ TEST_CASE("Protocol: an integer argument is refused when it does not fit its typ
         {"jumpToLine", R"({"lineIndex": 2147483647})", true},
         {"jumpToLine", R"({"lineIndex": 3})", true},
         {"jumpToLine", R"({"lineIndex": 3.0})", false},
-        {"removeServiceItem", R"({"itemId": 9223372036854775807})", true},
-        {"removeServiceItem", R"({"itemId": 9223372036854775808})", false},
+        {"playSong", R"({"songId": 9223372036854775807})", true},
+        {"playSong", R"({"songId": 9223372036854775808})", false},
     };
     for (const Sent& c : sent) {
         cases.push_back({c.command, nlohmann::json::parse(c.args), c.ok});
@@ -299,21 +293,6 @@ TEST_CASE("Protocol: a refused command marks nothing dirty", "[remote]")
     REQUIRE(bridge.calls.size() == 1);
     // Nothing changed, so nothing should be broadcast.
     REQUIRE(out.dirty.empty());
-}
-
-TEST_CASE("Protocol: integer arrays are type-checked element by element", "[remote]")
-{
-    FakeBridge bridge;
-
-    const auto bad = protocol::dispatch(bridge, "reorderServiceItems",
-                                        {{"orderedItemIds", {1, "two", 3}}}, bridge.view);
-    REQUIRE_FALSE(bad.result.ok);
-    REQUIRE(bridge.calls.empty());
-
-    const auto good = protocol::dispatch(bridge, "reorderServiceItems",
-                                         {{"orderedItemIds", {3, 1, 2}}}, bridge.view);
-    REQUIRE(good.result.ok);
-    REQUIRE(bridge.calls.size() == 1);
 }
 
 TEST_CASE("Protocol: frames carry the shapes the client expects", "[remote]")
@@ -411,9 +390,10 @@ TEST_CASE("Protocol: client frames decode tolerantly", "[remote]")
             R"({"type":"cmd","id":"c1","name":"nextSlide","args":{"a":)" + deep + "}}");
         REQUIRE_FALSE(d.message);
         REQUIRE(d.error == "malformed message");
-        // A message as deep as any command's arguments go is read.
+        // A message nested a few levels is read: what its arguments may be
+        // is for validate_args to say.
         const auto ok = protocol::decode_client_message(
-            R"({"type":"cmd","name":"reorderServiceItems","args":{"orderedItemIds":[[1]]}})");
+            R"({"type":"cmd","name":"nextSlide","args":{"a":[[1]]}})");
         REQUIRE(ok.message);
     }
     SECTION("non-object args are kept for validate_args to refuse")

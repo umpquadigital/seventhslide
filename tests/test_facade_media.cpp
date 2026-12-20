@@ -233,7 +233,7 @@ TEST_CASE("SessionFacade media folder browser navigate + CRUD", "[app][media-bro
     REQUIRE(facade.media()->folder_id(seventhslide::db::MediaKind::Image) == -1);
 }
 
-TEST_CASE("SessionFacade video folder browser + addVideoFolderToService", "[app][media-browser]")
+TEST_CASE("SessionFacade video folder browser + addVideoFolder", "[app][media-browser]")
 {
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;

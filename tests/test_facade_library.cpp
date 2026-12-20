@@ -142,7 +142,7 @@ TEST_CASE("SessionFacade service create / add song / reorder", "[app]")
                              ->data(facade.library_show().rundown()->items()->index(0),
                                     seventhslide::app::ServiceItemModel::ItemIdRole)
                              .toLongLong();
-    REQUIRE(facade.library_show().rundown()->remove_item(item_id));
+    REQUIRE(facade.library_show().rundown()->removeItems({item_id}).isEmpty());
     REQUIRE(facade.library_show().rundown()->items()->rowCount() == 1);
     REQUIRE(facade.library_show().rundown()->items()
                 ->data(facade.library_show().rundown()->items()->index(0),
@@ -1739,9 +1739,8 @@ TEST_CASE("SessionFacade titles media by the library's titles, not the file name
 
 TEST_CASE("SessionFacade rejects an also-play list without touching the rundown", "[app][services][alsoplay]")
 {
-    // Validation used to run by mutating the live rundown item and undoing it
-    // afterwards, so a rejected companion (or a failed write) could leave the
-    // wrong companions on the row.
+    // A set is checked before anything is written: one refused leaves the
+    // rows, and the live rundown, as they were.
     seventhslide::test::ensure_qt_application();
     SessionFacade facade;
     REQUIRE(facade.open_memory_database());
@@ -1766,7 +1765,7 @@ TEST_CASE("SessionFacade rejects an also-play list without touching the rundown"
         model->data(model->index(1), seventhslide::app::ServiceItemModel::ItemIdRole).toLongLong();
 
     // Two songs resolve to the same stack, so this pairing is not allowed.
-    const auto err = facade.library_show().rundown()->set_item_also_play(first_id, QVariantList{second_id});
+    const auto err = facade.library_show().rundown()->linkItems(QVariantList{first_id, second_id});
     REQUIRE_FALSE(err.isEmpty());
 
     const auto& items = facade.library_show().session().service_items();
@@ -1803,7 +1802,9 @@ TEST_CASE("SessionFacade links rows into one set and unlinks any one of them", "
     for (int row = 0; row < 3; ++row) {
         ids.push_back(model->data(model->index(row), seventhslide::app::ServiceItemModel::ItemIdRole)
                           .toLongLong());
-        REQUIRE(facade.library_show().rundown()->set_item_stack(ids.back(), stack_ids[static_cast<std::size_t>(row)])
+        REQUIRE(facade.library_show()
+                    .rundown()
+                    ->setItemsStack({ids.back()}, stack_ids[static_cast<std::size_t>(row)])
                     .isEmpty());
     }
     const auto& session = facade.library_show().session();

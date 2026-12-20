@@ -4,7 +4,7 @@
 //
 // The library's third stack, "Stage", has a Preview; nothing goes to it
 // unless a test sends it there (the observer arms it, as the console's Send
-// to would).
+// to would), or plays the one row of the "Stage cues" service.
 
 import { expect, test } from '../harness/test.mjs';
 
@@ -124,13 +124,10 @@ test('Transition\'s menu takes by a Cut or a Fade of this computer\'s length; Cl
 });
 
 test('a service row sent to a stack with a Preview is not marked until it is live', async ({ app, remote, observer }) => {
-  await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
-  // The rundown's songs play on Main by default: pin one to Stage.
+  // Its one row, Amazing Grace, plays on Stage.
+  await remote.openServiceFrom(observer, app.fixture.stageServiceId, 'Stage cues');
   const graceRow = (s) => s.service.items.find((i) => i.title === 'Amazing Grace');
   await observer.waitFor(graceRow, 'the rundown, as the observer has it');
-  await observer.run('setServiceItemStack', {
-    itemId: graceRow(observer.state).itemId, stackId: app.fixture.previewStack.id,
-  });
   await remote.serviceRow('Amazing Grace').dblclick();
   await expect(remote.previewCurrentWords).toHaveText(GRACE_FIRST);
   // Cued: the Preview shows it; the rundown leaves it as it was.

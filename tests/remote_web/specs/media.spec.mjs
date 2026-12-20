@@ -40,11 +40,10 @@ test.describe('pictures', () => {
 
   test('a folder in the service plays as a gallery', async ({ app, remote, observer }) => {
     await remote.openServiceFrom(observer, app.fixture.serviceId, 'Sunday Service');
-    await observer.run('addImageFolderToService', { folderId: app.fixture.imageFolderId });
-    await expect.poll(() => remote.serviceTitles().then((t) => t.at(-1))).toBe('7. Backgrounds');
-    await expect(remote.serviceRows.last().locator('.row-sub')).toHaveText('2');
+    const folder = remote.serviceRow('Backgrounds');
+    await expect(folder.locator('.row-sub')).toHaveText('2');
 
-    await remote.serviceRows.last().dblclick();
+    await folder.dblclick();
     await expect(remote.thumbs).toHaveCount(2);
     await expect(remote.thumbs.first()).toHaveClass(/\bactive\b/);
     await expectLoaded(remote.thumbs.first().locator('img'));

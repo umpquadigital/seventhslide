@@ -126,8 +126,7 @@ public:
     Q_INVOKABLE bool addSong(qint64 song_id, int at_index = -1);
     /// A passage of the Bible browse selection, its verses copied in.
     Q_INVOKABLE bool addBible(int verse_start, int verse_end, int at_index = -1);
-    /// The same from explicit coordinates, apart from the browse selection
-    /// (the web remote's).
+    /// The same from explicit coordinates, apart from the browse selection.
     bool add_bible_ref(qint64 bible_id,
                        const QString& book_name,
                        int chapter,
@@ -165,9 +164,6 @@ public:
     /// Set divider ``item_id``'s title and its section, as ``divider`` gives
     /// them; what ``section`` leaves out is kept. Empty return = ok.
     Q_INVOKABLE QString setDivider(qint64 item_id, const QString& title, const QVariantMap& section);
-    /// Take row ``item_id`` out: the web remote's. A view takes rows out
-    /// with removeItems.
-    bool remove_item(qint64 item_id);
     /// Take these rows out, all or none. Empty return = ok.
     Q_INVOKABLE QString removeItems(const QVariantList& item_ids);
     /// Move the row at ``from_index`` to ``to_index`` (absolute, for drag-drop).
@@ -188,15 +184,9 @@ public:
                                        const QString& verse_order,
                                        const QVariant& theme_map = QVariant(),
                                        const QVariant& play = QVariant());
-    /// Pin row ``item_id`` to stack ``stack_id`` (empty: its type's). Empty
-    /// return = ok. The web remote's; a view pins rows with setItemsStack.
-    QString set_item_stack(qint64 item_id, const QString& stack_id);
     /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
     /// none. Empty return = ok.
     Q_INVOKABLE QString setItemsStack(const QVariantList& item_ids, const QString& stack_id);
-    /// Replace row ``item_id``'s Also-play list. An empty list clears it. The
-    /// web remote's; the console links rows with linkItems.
-    QString set_item_also_play(qint64 item_id, const QVariantList& companion_ids);
     /// Make these rows play together. A row that is already linked brings its
     /// whole set along, so the result is one set. Empty return = ok.
     Q_INVOKABLE QString linkItems(const QVariantList& item_ids);
