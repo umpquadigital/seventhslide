@@ -130,15 +130,15 @@ void AudioMeterItem::paint(QPainter* painter)
     }
     constexpr double gap = 1.0;
     const double bar = std::max(1.0, (w - gap) / 2.0);
-    const double mid = media::meter_position(k_mid_db);
-    const double high = media::meter_position(k_high_db);
+    const double mid = media::fader_position(k_mid_db);
+    const double high = media::fader_position(k_high_db);
     const auto zone_color = [&](double at) {
         if (dimmed_) {
             return muted_color_;
         }
         return at >= high ? high_color_ : (at >= mid ? mid_color_ : low_color_);
     };
-    // A band of the bar from ``from`` to ``to`` (0 at the floor, 1 at full
+    // A band of the bar from ``from`` to ``to`` (0 at the foot, 1 at full
     // scale), in pixels from the top.
     const auto band = [&](double x, double from, double to) {
         const double top = std::round(h * (1.0 - to));
@@ -149,7 +149,7 @@ void AudioMeterItem::paint(QPainter* painter)
     for (int c = 0; c < audio::k_channels; ++c) {
         const double x = c * (bar + gap);
         painter->fillRect(QRectF(x, 0.0, bar, h), track_color_);
-        const double level = media::meter_position(reading_.level_db[c]);
+        const double level = media::fader_position(reading_.level_db[c]);
         if (level > 0.0) {
             const double zones[][2] = {{0.0, mid}, {mid, high}, {high, 1.0}};
             for (const auto& zone : zones) {
@@ -159,7 +159,7 @@ void AudioMeterItem::paint(QPainter* painter)
                 }
             }
         }
-        const double hold = media::meter_position(reading_.peak_hold_db[c]);
+        const double hold = media::fader_position(reading_.peak_hold_db[c]);
         if (hold > 0.0) {
             const double y = std::min(h - 1.0, std::round(h * (1.0 - hold)));
             painter->fillRect(QRectF(x, y, bar, 1.0), zone_color(hold));

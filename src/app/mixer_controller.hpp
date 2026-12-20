@@ -93,11 +93,12 @@ public:
     Q_INVOKABLE [[nodiscard]] QString setGainDb(const QString& kind, const QString& id, double db);
     Q_INVOKABLE [[nodiscard]] QString setMuted(const QString& kind, const QString& id, bool muted);
     Q_INVOKABLE [[nodiscard]] QString setListen(const QString& kind, const QString& id, bool listen);
-    /// The fader's taper, for the view: the level at a position (0 to 1). A
-    /// strip's own position is its row's (``FaderPositionRole``).
+    /// The fader's taper, for the view: the level at a position (0 to 1).
     Q_INVOKABLE [[nodiscard]] double faderDb(double position) const;
-    /// How far up a meter ``db`` reaches, 0 to 1 (for its scale's marks).
-    Q_INVOKABLE [[nodiscard]] double meterPosition(double db) const;
+    /// Where ``db`` sits on the fader and on the meter, 0 to 1, for the marks
+    /// of the scale they share. A strip's own level has its position in its
+    /// row (``FaderPositionRole``).
+    Q_INVOKABLE [[nodiscard]] double faderPosition(double db) const;
 
     /// A strip's meter now; silence for one not in the mixer.
     [[nodiscard]] audio::MeterReading meter(audio::StripKind kind, std::string_view id) const;

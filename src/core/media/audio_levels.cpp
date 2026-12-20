@@ -69,25 +69,17 @@ double fader_position(double db) noexcept
     return std::clamp(p, 0.0, 1.0);
 }
 
-double meter_position(double db) noexcept
-{
-    if (std::isnan(db) || db <= k_meter_floor_db) {
-        return 0.0;
-    }
-    return std::min(1.0, (db - k_meter_floor_db) / -k_meter_floor_db);
-}
-
 std::string format_gain_db(double db)
 {
     db = normalize_gain_db(db);
     if (std::isinf(db)) {
-        return "-inf dB";
+        return "−∞ dB";
     }
-    // A level that rounds to zero reads 0.0, never -0.0.
-    const double tenths = std::round(db * 10.0) / 10.0;
+    // A level that rounds to zero reads 0.0, with no minus.
+    const double tenths = std::round(-db * 10.0) / 10.0;
     char buf[24];
-    std::snprintf(buf, sizeof(buf), "%.1f dB", tenths == 0.0 ? 0.0 : tenths);
-    return std::string(buf);
+    std::snprintf(buf, sizeof(buf), "%.1f dB", std::abs(tenths));
+    return tenths > 0.0 ? "−" + std::string(buf) : std::string(buf);
 }
 
 } // namespace seventhslide::media

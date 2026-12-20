@@ -318,6 +318,11 @@ double MixerController::faderDb(double position) const
     return media::fader_db(position);
 }
 
+double MixerController::faderPosition(double db) const
+{
+    return media::fader_position(db);
+}
+
 void MixerController::setShownTab(const QString& tab)
 {
     const auto next = normalized_tab(tab);
@@ -327,11 +332,6 @@ void MixerController::setShownTab(const QString& tab)
     shown_tab_ = next;
     QSettings().setValue(k_tab_setting, shown_tab_);
     emit shownTabChanged();
-}
-
-double MixerController::meterPosition(double db) const
-{
-    return media::meter_position(db);
 }
 
 audio::MeterReading MixerController::meter(audio::StripKind kind, std::string_view id) const

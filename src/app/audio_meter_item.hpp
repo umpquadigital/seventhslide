@@ -1,8 +1,10 @@
 #pragma once
 
-// An Audio Mixer strip's level meter: a bar per channel, rising from the
-// meter's floor (-60 dB) to full scale, green, then yellow from -20 dB and red
-// from -9 dB, as OBS draws them, with each channel's held peak as a line.
+// An Audio Mixer strip's level meter: a bar per channel, rising from silence to
+// full scale, green, then yellow from -20 dB and red from -9 dB, as OBS
+// colours them, with each channel's held peak as a line. It is drawn on the
+// fader's taper (media::fader_position), so a level in the meter and the
+// fader set to that level stand at the same height, beside the same mark.
 
 #include <seventhslide/audio/mixer.hpp>
 

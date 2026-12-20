@@ -70,24 +70,13 @@ TEST_CASE("The fader's taper is OBS's", "[media][audio]")
     }
 }
 
-TEST_CASE("The meter's scale runs from -60 dBFS to 0", "[media][audio]")
-{
-    REQUIRE(media::meter_position(-k_inf) == 0.0);
-    REQUIRE(media::meter_position(-80.0) == 0.0);
-    REQUIRE(media::meter_position(-60.0) == 0.0);
-    REQUIRE(media::meter_position(-30.0) == Approx(0.5));
-    REQUIRE(media::meter_position(0.0) == 1.0);
-    REQUIRE(media::meter_position(4.0) == 1.0);
-    REQUIRE(media::meter_position(std::nan("")) == 0.0);
-}
-
 TEST_CASE("A strip's readout", "[media][audio]")
 {
     REQUIRE(media::format_gain_db(0.0) == "0.0 dB");
     REQUIRE(media::format_gain_db(-0.04) == "0.0 dB");
-    REQUIRE(media::format_gain_db(-12.46) == "-12.5 dB");
-    REQUIRE(media::format_gain_db(-6.0) == "-6.0 dB");
-    REQUIRE(media::format_gain_db(-k_inf) == "-inf dB");
-    REQUIRE(media::format_gain_db(-120.0) == "-inf dB");
+    REQUIRE(media::format_gain_db(-12.46) == "−12.5 dB");
+    REQUIRE(media::format_gain_db(-6.0) == "−6.0 dB");
+    REQUIRE(media::format_gain_db(-k_inf) == "−∞ dB");
+    REQUIRE(media::format_gain_db(-120.0) == "−∞ dB");
     REQUIRE(media::format_gain_db(5.0) == "0.0 dB");
 }

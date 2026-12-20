@@ -33,7 +33,7 @@ public:
         IconRole,
         /// At most 0; -Infinity at the fader's bottom.
         GainDbRole,
-        /// "0.0 dB", "-inf dB".
+        /// "0.0 dB", "−∞ dB".
         GainTextRole,
         /// Where the fader sits for the level, 0 to 1 (OBS's taper).
         FaderPositionRole,
