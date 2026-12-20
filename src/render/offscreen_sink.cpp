@@ -7,6 +7,7 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace seventhslide::render {
@@ -45,14 +46,35 @@ int even_dim(int n)
     return n & ~1;
 }
 
+std::chrono::steady_clock::time_point next_beat(std::chrono::steady_clock::time_point now,
+                                                std::chrono::nanoseconds period) noexcept
+{
+    Q_ASSERT(period.count() > 0);
+    return now - now.time_since_epoch() % period + period;
+}
+
+std::chrono::steady_clock::time_point next_tick_due(std::chrono::steady_clock::time_point due,
+                                                    std::chrono::nanoseconds period,
+                                                    std::chrono::steady_clock::time_point now) noexcept
+{
+    const auto next = due + period;
+    return next > now ? next : next_beat(now, period);
+}
+
 OffscreenSink::OffscreenSink(QObject* parent)
     : QObject(parent)
     , own_presenter_(std::make_unique<ScenePresenter>())
     , presenter_(own_presenter_.get())
 {
     timer_ = new QTimer(this);
-    timer_->setInterval(tick_interval_ms());
-    connect(timer_, &QTimer::timeout, this, [this]() { tick(); });
+    timer_->setTimerType(Qt::PreciseTimer);
+    timer_->setSingleShot(true);
+    connect(timer_, &QTimer::timeout, this, [this]() {
+        // Armed before the tick, so a stop the tick leads to is kept.
+        due_ = next_tick_due(due_, period_, std::chrono::steady_clock::now());
+        arm_timer();
+        tick();
+    });
 }
 
 OffscreenSink::~OffscreenSink()
@@ -122,10 +144,18 @@ void OffscreenSink::follow_size()
 void OffscreenSink::sync_timer()
 {
     if (live_ && video_) {
-        timer_->start();
+        due_ = next_beat(std::chrono::steady_clock::now(), period_);
+        arm_timer();
     } else {
         timer_->stop();
     }
+}
+
+void OffscreenSink::arm_timer()
+{
+    const auto left = due_ - std::chrono::steady_clock::now();
+    timer_->start(std::max(std::chrono::milliseconds(0),
+                           std::chrono::ceil<std::chrono::milliseconds>(left)));
 }
 
 void OffscreenSink::set_max_height(int max_height)
@@ -195,7 +225,7 @@ bool OffscreenSink::start(const QString& target, QSize size)
     ++run_;
     in_flight_ = false;
     again_ = false;
-    timer_->setInterval(tick_interval_ms());
+    period_ = tick_interval();
     if (video_) {
         seat_ = presenter_->seat();
     }

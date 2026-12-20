@@ -7,6 +7,8 @@
 #include <QSet>
 #include <QString>
 
+#include <chrono>
+
 using seventhslide::render::BmdDisplayModeInfo;
 using seventhslide::render::BmdDriverState;
 using seventhslide::render::bmd_api_version_text;
@@ -22,6 +24,7 @@ using seventhslide::render::bmd_runtime_state;
 using seventhslide::render::bmd_unavailable_message;
 using seventhslide::render::bmd_runtime_version;
 using seventhslide::render::bmd_sdk_version;
+using namespace std::chrono_literals;
 
 // Unlike NDI, Blackmagic has THREE states, and all three have to behave:
 //   (a) no driver - CI, and most build machines
@@ -160,29 +163,34 @@ TEST_CASE("A Desktop Video older than 16.0 is refused, and says which it is", "[
 
 // Pure arithmetic, so this is the one piece of mode handling that can be
 // pinned down on a machine with no hardware at all.
-TEST_CASE("display mode frame rate drives the keepalive cadence", "[render][bmd]")
+TEST_CASE("a Blackmagic output is fed at its mode's own frame rate", "[render][bmd]")
 {
     BmdDisplayModeInfo p30;
     p30.frame_duration = 1001;
     p30.time_scale = 30000;
     REQUIRE(p30.fps() > 29.9);
     REQUIRE(p30.fps() < 30.0);
-    REQUIRE(p30.tick_interval_ms() == 33);
+    REQUIRE(p30.tick_interval() == 33366667ns);
 
     BmdDisplayModeInfo p25;
     p25.frame_duration = 1;
     p25.time_scale = 25;
     REQUIRE(p25.fps() == 25.0);
     // The OffscreenSink base assumes ~30 fps; a 25 fps mode must not inherit it.
-    REQUIRE(p25.tick_interval_ms() == 40);
+    REQUIRE(p25.tick_interval() == 40ms);
 
     BmdDisplayModeInfo p60;
     p60.frame_duration = 1000;
     p60.time_scale = 60000;
-    REQUIRE(p60.tick_interval_ms() == 16);
+    REQUIRE(p60.tick_interval() == 16666667ns);
+
+    BmdDisplayModeInfo p5994;
+    p5994.frame_duration = 1001;
+    p5994.time_scale = 60000;
+    REQUIRE(p5994.tick_interval() == 16683333ns);
 
     // A driver that reports nothing usable must not divide by zero.
     BmdDisplayModeInfo unknown;
     REQUIRE(unknown.fps() == 0.0);
-    REQUIRE(unknown.tick_interval_ms() == 33);
+    REQUIRE(unknown.tick_interval() == 33ms);
 }

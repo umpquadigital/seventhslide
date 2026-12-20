@@ -50,7 +50,7 @@ public:
 
     /// Wait for something handed over, or for ``stop``, at most ``timeout``
     /// (none: for as long as it takes), and take it.
-    [[nodiscard]] Next wait(std::optional<std::chrono::milliseconds> timeout = std::nullopt)
+    [[nodiscard]] Next wait(std::optional<std::chrono::nanoseconds> timeout = std::nullopt)
     {
         std::unique_lock lock(mu_);
         const auto ready = [this] { return stop_ || handed_; };

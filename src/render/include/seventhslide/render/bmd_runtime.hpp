@@ -14,6 +14,7 @@
 
 #include <QString>
 
+#include <chrono>
 #include <vector>
 
 namespace seventhslide::render {
@@ -47,9 +48,10 @@ struct BmdDisplayModeInfo {
 
     /// Frames per second, 0 when the driver reported no usable rate.
     [[nodiscard]] double fps() const noexcept;
-    /// Keepalive cadence for this mode, clamped to something sane. The
-    /// OffscreenSink base assumes ~30 fps; interlaced 50 Hz modes do not.
-    [[nodiscard]] int tick_interval_ms() const noexcept;
+    /// How long one frame lasts, to the nanosecond and clamped to something
+    /// sane: the cadence an output in this mode is fed at. 33 ms when the
+    /// driver reported no usable rate.
+    [[nodiscard]] std::chrono::nanoseconds tick_interval() const noexcept;
 };
 
 /// The DeckLink SDK release whose headers this build was made with ("16.6"),
