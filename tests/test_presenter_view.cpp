@@ -13,6 +13,7 @@
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/source_frames.hpp>
@@ -23,6 +24,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QQuickWindow>
+#include <QRect>
 #include <QTimer>
 
 #include <memory>
@@ -146,7 +148,7 @@ TEST_CASE("An output view with nothing moving stops waking, and wakes for a chan
     REQUIRE(wait_until([&] { return !timer->isActive(); }));
     {
         const seventhslide::test::WakeCount wakes({out.view});
-        seventhslide::test::run_events_for(150);  // over four of the old ticks
+        seventhslide::test::run_events_for(150);  // over four steps
         CHECK(wakes.wakes == 0);
     }
 
@@ -309,6 +311,23 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         REQUIRE(out.shows_it());
         CHECK(Shown::shown(out.window).size() == QSize(200, 150));
     }
+}
+
+TEST_CASE("An output's window steps a transition for each frame of a 60 Hz screen",
+          "[render][window][view][fade]")
+{
+    seventhslide::test::ensure_qt_application();
+    STATIC_CHECK(seventhslide::render::k_fade_step_ms * 60 <= 1000);
+    const seventhslide::render::OutputWindow window(
+        QStringLiteral("out-main"), QStringLiteral("Main"), QRect(0, 0, k_view_w, k_view_h),
+        QStringLiteral("window"));
+    const auto* view = window.contentItem()->findChild<PresenterView*>();
+    REQUIRE(view != nullptr);
+    const auto* timer = view->findChild<QTimer*>();
+    REQUIRE(timer != nullptr);
+    CHECK(timer->interval() == seventhslide::render::k_fade_step_ms);
+    // A coarse one drifts off the grid.
+    CHECK(timer->timerType() == Qt::PreciseTimer);
 }
 
 TEST_CASE("An output view plays a slide's builds", "[render][window][view][builds]")

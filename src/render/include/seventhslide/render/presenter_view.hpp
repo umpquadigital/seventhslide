@@ -11,11 +11,12 @@
 // other destinations about what the output shows or whether a transition
 // runs.
 //
-// It looks at the presenter on the destinations' cadence (``k_fade_step_ms``)
-// only while something moves there: a transition or a build running on its
-// clock, or a new picture, which another may follow (a video's). Otherwise it
-// sleeps, and the presenter (``ScenePresenter::watch``) wakes it when what it
-// shows changes: a new frame, a clock's next second, a source's picture.
+// It looks at the presenter at its step (``set_step_ms``), so it shows at
+// most one picture a step, and only while something moves there: a
+// transition or a build running on its clock, or a new picture, which another
+// may follow (a video's). Otherwise it sleeps, and the presenter
+// (``ScenePresenter::watch``) wakes it when what it shows changes: a new
+// frame, a clock's next second, a source's picture.
 //
 // Seam: Qt Quick. GUI thread, but for updatePaintNode, on the render thread while the GUI thread
 // waits. The presenter's worker composites: this asks for a picture and shows it when it comes,
@@ -67,6 +68,14 @@ public:
     /// own size), in the item's shape, and stretch that over the item: see
     /// ``destination_send_size``.
     void set_max_height(int max_height);
+
+    /// Look at the presenter every ``ms``, on a precise timer, while something
+    /// moves there: ``k_fade_step_ms`` for an output's own window. Unless told,
+    /// ``k_preview_step_ms`` on a coarse one.
+    void set_step_ms(int ms);
+    /// A picture in the operator's window, about 30 times a second: each draws
+    /// that whole window again.
+    static constexpr int k_preview_step_ms = 33;
 
     /// Size in device pixels the view composites at.
     [[nodiscard]] QSize pixel_size() const;

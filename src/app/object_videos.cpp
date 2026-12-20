@@ -22,10 +22,11 @@ constexpr qint64 k_object_picture_wait_ms = 3000;
 }  // namespace
 
 ObjectVideos::ObjectVideos(const session::Session& session, const IShowResources& resources,
-                           audio::Mixer& mixer)
+                           audio::Mixer& mixer, std::function<void()> on_frame)
     : session_(session)
     , resources_(resources)
     , mixer_(mixer)
+    , on_frame_(std::move(on_frame))
 {
 }
 
@@ -84,7 +85,7 @@ bool ObjectVideos::sync(qint64 now_ms)
                 continue;
             }
             Player player;
-            static_cast<AvPlayer&>(player) = AvPlayer::make_video();
+            static_cast<AvPlayer&>(player) = AvPlayer::make_video(on_frame_);
             player.path = path.string();
             player.loop = video.loop;
             player.run = video.run;
@@ -124,7 +125,16 @@ PlayerTick ObjectVideos::tick(qint64 now_ms)
 {
     PlayerTick done;
     done.active = active(now_ms);
-    done.moved = publish(now_ms);
+    for (auto& [key, player] : players_) {
+        if (player.playing) {
+            player.av->keep_in_step();
+        }
+    }
+    done.moved = take_pictures();
+    if (held_.expire(now_ms, frames_)) {
+        give_windows();
+        done.moved = true;
+    }
     return done;
 }
 
@@ -142,13 +152,10 @@ bool ObjectVideos::active(qint64 now_ms) const
     });
 }
 
-bool ObjectVideos::publish(qint64 now_ms)
+bool ObjectVideos::take_pictures()
 {
     bool moved = false;
     for (auto& [key, player] : players_) {
-        if (player.playing) {
-            player.av->keep_in_step();
-        }
         QImage frame = player.picture->current_frame();
         if (frame.isNull()) {
             continue;
@@ -160,11 +167,17 @@ bool ObjectVideos::publish(qint64 now_ms)
             moved = true;
         }
     }
-    moved = held_.expire(now_ms, frames_) || moved;
-    if (moved && windows_ != nullptr) {
-        windows_->set_source_frames("video", frames_);
+    if (moved) {
+        give_windows();
     }
     return moved;
+}
+
+void ObjectVideos::give_windows() const
+{
+    if (windows_ != nullptr) {
+        windows_->set_source_frames("video", frames_);
+    }
 }
 
 }  // namespace seventhslide::app

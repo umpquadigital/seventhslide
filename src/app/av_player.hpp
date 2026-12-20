@@ -10,6 +10,7 @@
 #include <seventhslide/audio/audio_file_player.hpp>
 #include <seventhslide/render/mpv_media_player.hpp>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -27,8 +28,9 @@ struct AvPlayer {
     /// The stack whose strip ``sound`` is on; empty while off the mixer.
     std::string strip;
 
-    /// A video's: its picture and its sound, joined.
-    [[nodiscard]] static AvPlayer make_video();
+    /// A video's: its picture and its sound, joined. ``on_frame`` is the
+    /// picture's (MpvMediaPlayer).
+    [[nodiscard]] static AvPlayer make_video(std::function<void()> on_frame);
     /// A sound alone.
     [[nodiscard]] static AvPlayer make_sound();
 

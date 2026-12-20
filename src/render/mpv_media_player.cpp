@@ -135,8 +135,11 @@ struct Request {
 /// only wakes it, and the window's thread takes the newest frame finished.
 class FrameRenderer {
 public:
-    explicit FrameRenderer(mpv_render_context* render)
+    /// ``on_frame`` is called on this thread each time there is a new frame to
+    /// take; it must not wait long, nor ask anything of this.
+    FrameRenderer(mpv_render_context* render, std::function<void()> on_frame)
         : render_(render)
+        , on_frame_(std::move(on_frame))
         , thread_([this] { run(); })
     {
     }
@@ -219,12 +222,18 @@ private:
             }
 
             lock.lock();
-            if (!img.isNull() && generation == generation_) {
+            const bool taken = !img.isNull() && generation == generation_;
+            if (taken) {
                 // The frame it replaces is drawn into next, once no one
                 // holds it.
                 spare_ = std::exchange(frame_, std::move(img));
             } else if (!img.isNull()) {
                 spare_ = std::move(img);
+            }
+            if (taken && on_frame_) {
+                lock.unlock();
+                on_frame_();
+                lock.lock();
             }
         }
         lock.unlock();
@@ -268,6 +277,7 @@ private:
     }
 
     mpv_render_context* const render_;
+    const std::function<void()> on_frame_;
     mutable std::mutex mu_;
     std::condition_variable wake_;
     bool stop_ = false;
@@ -328,10 +338,10 @@ struct Core {
 std::atomic<bool> g_fail_cores{false};
 
 /// A new core, set up as every player's is; null, said in the log, if mpv
-/// cannot start. Run on the core maker's thread: it takes 50-60 ms on CI's
-/// Windows runner, and the first in a program up to a third of a second on
-/// macOS.
-[[nodiscard]] std::unique_ptr<Core> make_core()
+/// cannot start. ``on_frame`` is its renderer's. Run on the core maker's
+/// thread: it takes 50-60 ms on CI's Windows runner, and the first in a
+/// program up to a third of a second on macOS.
+[[nodiscard]] std::unique_ptr<Core> make_core(std::function<void()> on_frame = {})
 {
     if (g_fail_cores) {
         qWarning("SeventhSlide: mpv was not started (a test asked)");
@@ -375,7 +385,7 @@ std::atomic<bool> g_fail_cores{false};
         qWarning("SeventhSlide: mpv could not render: %s", mpv_error_string(error));
         return nullptr;
     }
-    core->frames = std::make_unique<FrameRenderer>(core->render);
+    core->frames = std::make_unique<FrameRenderer>(core->render, std::move(on_frame));
     return core;
 }
 
@@ -425,16 +435,21 @@ struct Making {
 } // namespace
 
 struct MpvMediaPlayer::Impl {
-    /// What mpv's wakeup callback and the core maker reach: they may only
-    /// post a call to the window's thread (client.h forbids anything more
-    /// in the callback, which can run on any thread, even inside one of our
-    /// own calls). Cleared before the player goes.
+    /// What mpv's wakeup callback, the core maker and the renderer's
+    /// ``on_frame`` reach: they may only post a call to the window's thread
+    /// (client.h forbids anything more in the callback, which can run on any
+    /// thread, even inside one of our own calls). Cleared before the player
+    /// goes.
     struct Wakeup : std::enable_shared_from_this<Wakeup> {
         std::mutex mu;
         Impl* impl = nullptr;
         std::atomic<bool> posted{false};
+        /// A call to ``on_frame`` is on its way. Under ``mu``.
+        bool frame_posted = false;
     };
 
+    /// What the app is told of new frames by (the player's constructor).
+    const std::function<void()> on_frame;
     /// The player's core, once it has taken it up; until then what it is
     /// asked waits in ``requests``.
     std::unique_ptr<Core> core;
@@ -486,7 +501,11 @@ struct MpvMediaPlayer::Impl {
     /// mpv has answered the last load: a playback restart now is the file's.
     bool load_answered = false;
 
-    Impl() { wakeup->impl = this; }
+    explicit Impl(std::function<void()> told_of_frames)
+        : on_frame(std::move(told_of_frames))
+    {
+        wakeup->impl = this;
+    }
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
 
@@ -716,7 +735,7 @@ struct MpvMediaPlayer::Impl {
                     return;
                 }
             }
-            auto made = make_core();
+            auto made = make_core([wakeup] { on_new_frame(wakeup); });
             {
                 const std::lock_guard lock(making->mu);
                 if (!making->abandoned) {
@@ -869,6 +888,37 @@ struct MpvMediaPlayer::Impl {
             Qt::QueuedConnection);
     }
 
+    /// From the renderer's thread: call ``on_frame`` on the window's thread
+    /// soon, once for all the frames that come before then, and only while
+    /// there is a player.
+    static void on_new_frame(const std::shared_ptr<Wakeup>& w)
+    {
+        const std::lock_guard hold(w->mu);
+        auto* app = QCoreApplication::instance();
+        if (app == nullptr || w->impl == nullptr || !w->impl->on_frame
+            || std::exchange(w->frame_posted, true)) {
+            return;
+        }
+        QMetaObject::invokeMethod(
+            app,
+            [w] {
+                // Called with nothing held, as a copy: it asks the player for
+                // the frame, and may let the player go.
+                std::function<void()> tell;
+                {
+                    const std::lock_guard lock(w->mu);
+                    w->frame_posted = false;
+                    if (w->impl != nullptr) {
+                        tell = w->impl->on_frame;
+                    }
+                }
+                if (tell) {
+                    tell();
+                }
+            },
+            Qt::QueuedConnection);
+    }
+
     ~Impl()
     {
         if (core) {
@@ -925,8 +975,8 @@ struct MpvMediaPlayer::Impl {
     }
 };
 
-MpvMediaPlayer::MpvMediaPlayer()
-    : impl_(std::make_unique<Impl>())
+MpvMediaPlayer::MpvMediaPlayer(std::function<void()> on_frame)
+    : impl_(std::make_unique<Impl>(std::move(on_frame)))
 {
 }
 

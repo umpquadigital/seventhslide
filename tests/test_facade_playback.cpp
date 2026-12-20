@@ -19,6 +19,7 @@
 #include <QElapsedTimer>
 #include <QQuickWindow>
 #include <QTest>
+#include <QTimer>
 
 #include <algorithm>
 #include <atomic>
@@ -468,6 +469,10 @@ TEST_CASE("An output card's preview draws what the output's destinations are sho
         const auto* view = card.findChild<seventhslide::render::PresenterView*>();
         REQUIRE(view != nullptr);
         REQUIRE(view->presenter() == main_presenter);
+        const auto* timer = view->findChild<QTimer*>();
+        REQUIRE(timer != nullptr);
+        CHECK(timer->interval() == seventhslide::render::PresenterView::k_preview_step_ms);
+        CHECK(timer->timerType() == Qt::CoarseTimer);
 
         card.setOutputId(stage_id);
         REQUIRE(view->presenter() == stage_presenter);
@@ -1281,6 +1286,61 @@ TEST_CASE("SessionFacade playVideo loads mpv frames", "[app][mpv]")
         return px.blue() > 150 && px.red() < 100;
     };
     CHECK(QTest::qWaitFor(centre_is_clip, 2000));
+}
+
+TEST_CASE("The outputs are given each frame of a video as it comes, and the previews on the tick",
+          "[app][mpv][present]")
+{
+    seventhslide::test::ensure_qt_application();
+    const seventhslide::test::TempDir tmp;
+    const auto fixture =
+        std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / "video" / "solid_3366cc_64x36_20s.mp4";
+    for (const char* folder : {"videos", "theme_backgrounds"}) {
+        std::filesystem::create_directories(tmp.path / folder);
+        std::filesystem::copy_file(fixture, tmp.path / folder / "clip.mp4");
+    }
+    SessionFacade facade;
+    facade.set_media_root(tmp.path);
+    const bool background = GENERATE(false, true);
+    INFO((background ? "a theme's background video" : "a video"));
+    auto main = make_main();
+    if (background) {
+        seventhslide::test::set_look(main,
+                                     {{"background_type", "video"},
+                                      {"background_video", "/static/theme_backgrounds/clip.mp4"}});
+    }
+    facade.set_outputs({main});
+    seventhslide::render::OutputWindowHost host;
+    host.set_static_root(tmp.path);
+    facade.set_output_host(&host);
+    const QString main_id = QStringLiteral("out-main");
+    auto* presenter = host.hold_presenter(main_id);
+    auto* playback = facade.library_show().playback();
+    if (background) {
+        facade.library_show().live()->play_song(demo_song());
+    } else {
+        REQUIRE(facade.library_show().live()->playVideo(QStringLiteral("clip.mp4"), /*loop=*/true));
+    }
+    REQUIRE(QTest::qWaitFor([&] {
+        return background ? !playback->background_frame().isNull()
+                          : !playback->content_frames().empty()
+                                && !playback->content_frames().begin()->second.image.isNull();
+    }, 10000));
+
+    // No tick from here on: the frames still reach the output.
+    auto* tick = playback->findChild<QTimer*>(QString(), Qt::FindDirectChildrenOnly);
+    REQUIRE(tick != nullptr);
+    tick->setInterval(std::chrono::hours(1));
+    int previews_told = 0;
+    QObject::connect(playback, &seventhslide::app::PlaybackController::previewChanged,
+                     [&] { ++previews_told; });
+    const auto revision = presenter->revision();
+    CHECK(QTest::qWaitFor([&] { return presenter->revision() >= revision + 5; }, 10000));
+    CHECK(previews_told == 0);
+
+    tick->setInterval(1);
+    CHECK(QTest::qWaitFor([&] { return previews_told > 0; }, 10000));
+    host.release_presenter(main_id);
 }
 
 // A playing clip moves its clock every tick (about 30 a second). Only the
@@ -2355,8 +2415,11 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
     doc->decks[0].slides[0].objects.push_back(video);
     REQUIRE(facade.freeformLibrary()->commit_freeform_document(id, *doc).isEmpty());
 
-    REQUIRE(facade.library_show().live()->playFreeform(id));
     auto* playback = facade.library_show().playback();
+    int previews_told = 0;
+    QObject::connect(playback, &seventhslide::app::PlaybackController::previewChanged,
+                     [&] { ++previews_told; });
+    REQUIRE(facade.library_show().live()->playFreeform(id));
     REQUIRE(playback->object_player_count() == 1);
     // Saved, the item plays its own copy of the library's clip.
     const auto saved = facade.freeformLibrary()->load_freeform_document(id);
@@ -2368,6 +2431,9 @@ TEST_CASE("A video object plays in its box, on show or on a click", "[app][mpv][
     if (on_click) {
         // Held on its first picture until the click.
         CHECK_FALSE(playback->object_playing(key));
+        // That picture is all there is for the ticks, and the previews hear
+        // of it.
+        CHECK(QTest::qWaitFor([&] { return previews_told > 0; }, 10000));
         REQUIRE(facade.library_show().program()->nextSlide());
         CHECK(facade.library_show().program()->currentStep() == 1);
     }

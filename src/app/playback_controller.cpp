@@ -66,11 +66,11 @@ PlaybackController::PlaybackController(session::Session& session,
     , session_(session)
     , resources_(resources)
     , mixer_(mixer)
-    , objects_(session, resources, mixer)
-    , background_(resources)
+    , objects_(session, resources, mixer, [this] { take_pictures(); })
+    , background_(resources, [this] { take_pictures(); })
 {
     tick_ = new QTimer(this);
-    tick_->setInterval(33); // ~30 fps frame pulls for preview + audience
+    tick_->setInterval(33); // ~30 a second: clocks, lip sync and the previews
     connect(tick_, &QTimer::timeout, this, &PlaybackController::on_tick);
     leaving_clock_.start();
     session_.set_players(
@@ -95,9 +95,7 @@ void PlaybackController::set_output_host(render::OutputWindowHost* host)
     windows_ = host;
     objects_.set_output_host(host);
     background_.set_output_host(host);
-    if (windows_ != nullptr) {
-        windows_->set_source_frames("content", content_frames_);
-    }
+    give_windows_content();
 }
 
 QImage PlaybackController::video_picture(std::string_view source) const
@@ -219,7 +217,8 @@ media::IMediaPlayer* PlaybackController::player_for(std::uint64_t media_instance
     if (it == decks_.end()) {
         MediaDeck deck;
         deck.video = kind == model::ContentKind::Video;
-        static_cast<AvPlayer&>(deck) = deck.video ? AvPlayer::make_video() : AvPlayer::make_sound();
+        static_cast<AvPlayer&>(deck) =
+            deck.video ? AvPlayer::make_video([this] { take_pictures(); }) : AvPlayer::make_sound();
         if (!deck.video) {
             deck.transport = std::make_unique<AudioTransport>(
                 *deck.sound, [this, media_instance](bool play) { transport(media_instance, play); });
@@ -801,16 +800,35 @@ void PlaybackController::sync_video(MediaDeck& deck, const session::StackRuntime
         deck.av->pause();
     }
     // Playing, or still waiting on the picture it holds (loads are
-    // asynchronous): the tick pulls its pictures, and stops itself once
-    // every video is settled.
+    // asynchronous): the tick asks for its first, and stops itself once every
+    // video is settled.
     start_tick();
 }
 
-bool PlaybackController::publish_content_frames()
+void PlaybackController::take_pictures()
 {
-    // Reads every stack's clock back, audio included.
-    session_.sync_playback();
-    bool moved = false;
+    const bool background = background_.take_picture();
+    const bool objects = objects_.take_pictures();
+    const auto content = take_content_pictures();
+    if (content.shown) {
+        give_windows_content();
+    }
+    if (background || objects || content.shown || content.cued) {
+        pictures_moved_ = true;
+        start_tick();
+    }
+}
+
+void PlaybackController::give_windows_content() const
+{
+    if (windows_ != nullptr) {
+        windows_->set_source_frames("content", content_frames_);
+    }
+}
+
+PlaybackController::PicturesMoved PlaybackController::take_content_pictures()
+{
+    PicturesMoved moved;
     for (const auto& [instance, deck] : decks_) {
         if (!deck.video || deck.state == MediaDeck::State::Made) {
             continue;
@@ -826,7 +844,7 @@ bool PlaybackController::publish_content_frames()
         QImage picture = deck.picture->current_frame();
         if (!picture.isNull() && picture.cacheKey() != shown.image.cacheKey()) {
             shown.image = std::move(picture);
-            moved = true;
+            (cued ? moved.cued : moved.shown) = true;
         }
         // The clock as of that picture: what a countdown with it counts down.
         const auto& player = deck.player();
@@ -837,14 +855,21 @@ bool PlaybackController::publish_content_frames()
                                               std::isfinite(duration) ? duration : 0.0};
         }
     }
+    return moved;
+}
+
+bool PlaybackController::publish_content_frames()
+{
+    // Reads every stack's clock back, audio included.
+    session_.sync_playback();
+    const auto taken = take_content_pictures();
+    bool moved = taken.shown || taken.cued;
     // A video let go keeps its last picture until its change is over.
     moved = held_content_.expire(leaving_clock_.elapsed(), content_frames_) || moved;
     // Published every tick, moved or not: a presenter ignores a repeat itself,
     // and one that starts later is given the last published pictures
     // (OutputSurfaces).
-    if (windows_ != nullptr) {
-        windows_->set_source_frames("content", content_frames_);
-    }
+    give_windows_content();
     return moved;
 }
 
@@ -904,9 +929,11 @@ void PlaybackController::on_tick()
     const auto objects = objects_.tick(leaving_clock_.elapsed());
     tick_leaving();
     const bool leaving = any_leaving();
-    const bool active =
-        videos || audio || opening || background.active || objects.active || leaving;
-    bool frame_changed = background.moved || objects.moved;
+    // One taken since the last tick counts: the previews have yet to hear.
+    bool frame_changed =
+        std::exchange(pictures_moved_, false) || background.moved || objects.moved;
+    const bool active = videos || audio || opening || background.active || objects.active
+                        || leaving || frame_changed;
     for (auto& [instance, deck] : decks_) {
         if (deck.video && shown(deck)) {
             deck.av->keep_in_step();

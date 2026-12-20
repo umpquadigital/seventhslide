@@ -320,10 +320,24 @@ private:
     /// A stack's audio file is still opening: its length may arrive on any
     /// tick, so the clock ticks until it does, playing or not.
     [[nodiscard]] bool any_audio_opening() const;
+    /// A player has a new frame (MpvMediaPlayer's ``on_frame``): hand the
+    /// outputs each video's newest picture. The previews hear of it on the
+    /// next tick.
+    void take_pictures();
+    /// Which of the pictures moved: those the outputs show, the cued ones the
+    /// previews alone show.
+    struct PicturesMoved {
+        bool shown = false;
+        bool cued = false;
+    };
     /// Read every video deck's picture and clock into ``content_frames_``
-    /// (or ``cued_frames_`` while it is Cued), let go of gone videos'
-    /// pictures whose moment has passed, and hand the outputs theirs. True
-    /// when a picture moved.
+    /// (or ``cued_frames_`` while it is Cued).
+    PicturesMoved take_content_pictures();
+    /// Hand the outputs ``content_frames_``.
+    void give_windows_content() const;
+    /// The session's clocks read back, ``take_content_pictures``, and gone
+    /// videos' pictures whose moment has passed let go: the outputs handed
+    /// what is left. True when a picture moved.
     bool publish_content_frames();
     /// Tell (``programMediaEnded``) of each Live video or sound that has
     /// reached its end since it was last told of.
@@ -346,8 +360,11 @@ private:
     /// The pictures of videos let go, kept (by ``leaving_clock_``) for the
     /// outgoing side of their change.
     HeldPictures held_content_;
-    /// Pulls video frames and moves the clocks while anything plays.
+    /// Moves the clocks, keeps pictures in step with their sound and tells
+    /// the previews while anything plays.
     QTimer* tick_ = nullptr;
+    /// A picture moved since the last tick (``take_pictures``).
+    bool pictures_moved_ = false;
     /// The focused stack's media as the media state announces it: its
     /// Program's and its Preview's.
     struct ClockState {

@@ -7,8 +7,8 @@
 // provider. A picture of an object no slide shows any more stays for its
 // slide's change.
 //
-// A PlaybackController owns one, syncs it with its decks and ticks it on its
-// clock (``now_ms``).
+// A PlaybackController owns one, syncs it with its decks, ticks it on its
+// clock (``now_ms``) and takes each picture as it comes.
 
 #include "av_player.hpp"
 #include "held_pictures.hpp"
@@ -39,8 +39,9 @@ namespace seventhslide::app {
 class ObjectVideos {
 public:
     /// Sounds go on ``mixer`` as their stacks' sources; it must outlive this.
+    /// ``on_frame`` is each player's (MpvMediaPlayer).
     ObjectVideos(const session::Session& session, const IShowResources& resources,
-                 audio::Mixer& mixer);
+                 audio::Mixer& mixer, std::function<void()> on_frame);
     /// Every sound off the mixer first: its clock may be reading them.
     ~ObjectVideos();
     ObjectVideos(const ObjectVideos&) = delete;
@@ -57,10 +58,13 @@ public:
     /// True when it has something for the ticks to do.
     [[nodiscard]] bool sync(qint64 now_ms);
     /// Whether the ticks go on (an object playing or waiting on a picture, or
-    /// a picture held), as it was before this one; then each picture read,
-    /// the held ones whose change is over let go, and the windows handed them
-    /// when one moved.
+    /// a picture held), as it was before this one; then each kept in step with
+    /// its sound, ``take_pictures``, and the held pictures whose change is
+    /// over let go.
     [[nodiscard]] PlayerTick tick(qint64 now_ms);
+    /// Take each player's latest picture, and hand the windows them when one
+    /// moved; true when one did.
+    bool take_pictures();
 
     /// The latest pictures, by ``scene::video_object_key``.
     [[nodiscard]] const render::SourceFrames& frames() const noexcept { return frames_; }
@@ -86,14 +90,14 @@ private:
         qint64 picture_due_ms = 0;
     };
     void release(Player& player);
-    /// Read the pictures; true when one moved.
-    bool publish(qint64 now_ms);
+    void give_windows() const;
     /// An object is playing, or waiting on a picture, or a picture is held.
     [[nodiscard]] bool active(qint64 now_ms) const;
 
     const session::Session& session_;
     const IShowResources& resources_;
     audio::Mixer& mixer_;
+    const std::function<void()> on_frame_;
     render::OutputWindowHost* windows_ = nullptr;
     /// By ``scene::video_object_key``.
     std::map<std::string, Player, std::less<>> players_;

@@ -3,12 +3,14 @@
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/model/content.hpp>
 
+#include <utility>
+
 namespace seventhslide::app {
 
-AvPlayer AvPlayer::make_video()
+AvPlayer AvPlayer::make_video(std::function<void()> on_frame)
 {
     AvPlayer player;
-    player.picture = std::make_unique<render::MpvMediaPlayer>();
+    player.picture = std::make_unique<render::MpvMediaPlayer>(std::move(on_frame));
     player.sound = std::make_unique<audio::AudioFilePlayer>();
     player.av = std::make_unique<VideoWithSound>(*player.picture, *player.sound);
     return player;

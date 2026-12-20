@@ -56,14 +56,13 @@ class QObject;
 namespace seventhslide::render {
 
 /**
- * Fade progress advances on this grid (~30 fps).
+ * Fade progress advances on this grid: about 60 steps a second, a step for
+ * every frame of a 60 Hz output.
  *
- * The same as a destination's default tick interval, not finer, so two
- * destinations whose timers are out of phase still visit the same steps and
- * can share one composited surface. A tick landing early can repeat a step,
- * which is invisible over a 500 ms transition.
+ * Destinations of one size that ask within one step, with no new picture
+ * between, share its surface.
  */
-inline constexpr int k_fade_step_ms = 33;
+inline constexpr int k_fade_step_ms = 16;
 
 class ScenePresenter;
 
