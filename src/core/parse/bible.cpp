@@ -4,6 +4,7 @@
 #include "xml_text_internal.hpp"
 
 #include <seventhslide/parse/xml_safe.hpp>
+#include <seventhslide/util/read_file.hpp>
 #include <seventhslide/util/strings.hpp>
 #include <seventhslide/util/text_encoding.hpp>
 
@@ -577,13 +578,11 @@ ParsedBible parse_bible_file(const std::filesystem::path& path)
         !size_error && size > k_max_bible_file_bytes) {
         throw BibleXmlError("Failed to read the file: it is larger than any Bible");
     }
-    std::string bytes;
-    try {
-        bytes = read_file_bytes(path);
-    } catch (const std::runtime_error& e) {
-        throw BibleXmlError(e.what(), "SeventhSlide could not open that file.");
+    const auto bytes = util::read_file(path, k_max_bible_file_bytes);
+    if (!bytes) {
+        throw BibleXmlError("cannot open file", "SeventhSlide could not open that file.");
     }
-    return parse_bible_bytes(bytes);
+    return parse_bible_bytes(*bytes);
 }
 
 ParsedBible parse_bible_bytes(std::string_view data)

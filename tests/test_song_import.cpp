@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "fixture_files.hpp"
+#include "sparse_file_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/model/author.hpp>
@@ -16,11 +17,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-#if defined(_WIN32)
-#include <windows.h>
-#include <winioctl.h>
-#endif
 
 using seventhslide::model::Author;
 using seventhslide::model::AuthorRole;
@@ -846,34 +842,7 @@ TEST_CASE("A file far too big for a song is not read whole", "[parse][song_impor
     {
         std::ofstream(path) << "Words";
     }
-    constexpr std::uint64_t k_size = std::uint64_t{1} << 36;  // 64 GiB, never stored
-#if defined(_WIN32)
-    // 64 GiB of zeros would be written out on Windows: NTFS stores a file's
-    // length unless it is sparse, and the C runtime's resize (under
-    // std::filesystem::resize_file) writes the zeros itself. Marked sparse
-    // and lengthened by its end, the file stores nothing. (Linux and macOS
-    // file systems leave the hole unwritten as it is.)
-    {
-        const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
-                                        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        REQUIRE(file != INVALID_HANDLE_VALUE);
-        DWORD unused = 0;
-        const bool sparse =
-            DeviceIoControl(file, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &unused, nullptr) != 0;
-        LARGE_INTEGER end{};
-        end.QuadPart = static_cast<LONGLONG>(k_size);
-        const bool sized =
-            sparse && SetFilePointerEx(file, end, nullptr, FILE_BEGIN) != 0 && SetEndOfFile(file) != 0;
-        CloseHandle(file);
-        if (!sparse) {
-            SKIP("this file system has no sparse files, and the test would write 64 GiB");
-        }
-        REQUIRE(sized);
-    }
-#else
-    std::filesystem::resize_file(path, k_size);
-#endif
-    REQUIRE(std::filesystem::file_size(path) == k_size);
+    seventhslide::test::lengthen_unstored(path, std::uint64_t{1} << 36);  // 64 GiB
     const auto file = read_song_file(path);
     CHECK(file.songs.empty());
     CHECK(file.error == "Format not recognized");

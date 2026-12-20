@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "file_test_helpers.hpp"
+#include "sparse_file_helpers.hpp"
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/util/atomic_file.hpp>
@@ -8,6 +9,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -122,6 +124,18 @@ TEST_CASE("read_file reads a file, and nothing of a folder or of what is not the
     REQUIRE(::mkfifo(pipe.c_str(), 0600) == 0);
     CHECK_FALSE(seventhslide::util::read_file(pipe).has_value());
 #endif
+}
+
+TEST_CASE("read_file reads no file larger than the most it is told", "[util][atomic_file]")
+{
+    TempDir dir;
+    const auto file = dir.path / "entry.json";
+    std::ofstream(file, std::ios::binary) << "{  }";
+    CHECK(seventhslide::util::read_file(file, 4) == std::optional<std::string>("{  }"));
+    CHECK_FALSE(seventhslide::util::read_file(file, 3).has_value());
+    // Nor is room made for one of 64 GiB.
+    seventhslide::test::lengthen_unstored(file, std::uint64_t{1} << 36);
+    CHECK_FALSE(seventhslide::util::read_file(file, 1024).has_value());
 }
 
 TEST_CASE("write_file_atomically leaves another writer's temp file alone", "[util][atomic_file]")

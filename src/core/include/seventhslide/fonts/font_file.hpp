@@ -44,7 +44,7 @@ struct FontFileFace {
     bool variable = false;
 };
 
-/// What ``read_font_file`` found: the faces, or why there are none.
+/// What ``read_font_file`` or ``check_font_file`` found: the faces, or why there are none.
 struct FontFileRead {
     std::vector<FontFileFace> faces;
     /// In words for people; empty when the file is usable.
@@ -55,5 +55,10 @@ struct FontFileRead {
 /// no two in the same family and bold and italic. A collection with one bad
 /// face is refused whole. Throws only when memory runs out.
 [[nodiscard]] FontFileRead read_font_file(std::string_view bytes);
+
+/// ``read_font_file`` with the faces' ``bytes`` left empty, for whether a file
+/// is usable. A small collection's faces can come to
+/// ``k_max_collection_face_bytes`` when copied out.
+[[nodiscard]] FontFileRead check_font_file(std::string_view bytes);
 
 }  // namespace seventhslide::fonts

@@ -4,7 +4,6 @@
 // Seam: plain C++20 (no Qt).
 
 #include <exception>
-#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -70,9 +69,5 @@ auto with_xml_errors(Fn&& parse) -> decltype(parse())
         throw Error(std::string("Failed to parse XML: ") + e.what());
     }
 }
-
-/// Read entire file as bytes. Throws ``std::runtime_error`` if the file cannot
-/// be opened.
-[[nodiscard]] std::string read_file_bytes(const std::filesystem::path& path);
 
 }  // namespace seventhslide::parse

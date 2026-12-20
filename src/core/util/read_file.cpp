@@ -18,7 +18,7 @@ namespace seventhslide::util {
 
 #if defined(_WIN32)
 
-std::optional<std::string> read_file(const std::filesystem::path& path)
+std::optional<std::string> read_file(const std::filesystem::path& path, std::uintmax_t max_bytes)
 {
     // Not tried again for what is not a file: a folder refuses to open as
     // one, as a file held a moment does, and would hold up every read of it
@@ -43,7 +43,8 @@ std::optional<std::string> read_file(const std::filesystem::path& path)
     std::optional<std::string> out;
     // Only a file on a disk: a pipe or a device opens too.
     LARGE_INTEGER size{};
-    if (GetFileType(file) == FILE_TYPE_DISK && GetFileSizeEx(file, &size) != 0 && size.QuadPart >= 0) {
+    if (GetFileType(file) == FILE_TYPE_DISK && GetFileSizeEx(file, &size) != 0 && size.QuadPart >= 0
+        && static_cast<std::uintmax_t>(size.QuadPart) <= max_bytes) {
         std::string bytes(static_cast<std::size_t>(size.QuadPart), '\0');
         char* at = bytes.data();
         auto left = bytes.size();
@@ -65,7 +66,7 @@ std::optional<std::string> read_file(const std::filesystem::path& path)
 
 #else
 
-std::optional<std::string> read_file(const std::filesystem::path& path)
+std::optional<std::string> read_file(const std::filesystem::path& path, std::uintmax_t max_bytes)
 {
     // Not held up by what is not a file: a pipe opens at once, and is let be.
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
@@ -76,7 +77,8 @@ std::optional<std::string> read_file(const std::filesystem::path& path)
     // Only a file: a folder or a pipe opens too, and says no size worth
     // reading.
     struct stat st {};
-    if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size >= 0) {
+    if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size >= 0
+        && static_cast<std::uintmax_t>(st.st_size) <= max_bytes) {
         std::string bytes(static_cast<std::size_t>(st.st_size), '\0');
         std::size_t got = 0;
         bool ok = true;

@@ -80,7 +80,7 @@ FontStore::Checked FontStore::check_and_write(const std::filesystem::path& path,
         return refused;
     }
     try {
-        const auto bytes = util::read_file(path);
+        const auto bytes = util::read_file(path, fonts::k_max_font_file_bytes);
         if (!bytes) {
             refused.error = QObject::tr("This font file could not be read.").toStdString();
             return refused;
@@ -113,7 +113,7 @@ FontStore::Checked FontStore::write_faces(std::vector<fonts::FontFileFace> faces
         const auto file = folder / filename;
         // One already there is kept only if it is these bytes: a file lost or
         // damaged is put right by adding the font again.
-        const auto held = util::read_file(file);
+        const auto held = util::read_file(file, face.bytes.size());
         if (!held || *held != face.bytes) {
             if (!util::write_file_atomically(file, face.bytes)) {
                 discard(checked);
