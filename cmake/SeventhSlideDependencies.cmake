@@ -1,9 +1,6 @@
-# Shared dependency helpers: FTXUI's version pin and system package lookups.
-# Included once from the top-level CMakeLists.txt. Catch2, nlohmann/json and
-# pugixml are pinned where they are fetched (tests/, src/core/).
-
-# Preferred FTXUI version for FetchContent (server/: its settings screens).
-set(SEVENTHSLIDE_FTXUI_VERSION "v7.0.3" CACHE STRING "FTXUI git tag")
+# Shared dependency helpers: the system package lookups. Included once from
+# the top-level CMakeLists.txt. Catch2, nlohmann/json, pugixml and FTXUI are
+# pinned where they are fetched (tests/, src/core/, src/server/).
 
 # OpenSSL's libcrypto signs and checks what synced libraries trade and locks
 # the admin key (src/core/crypto). Qt's TLS loads the same library at run

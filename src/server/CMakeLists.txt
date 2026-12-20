@@ -13,9 +13,8 @@ include(FetchContent)
 
 FetchContent_Declare(
     ftxui
-    GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI.git
-    GIT_TAG        ${SEVENTHSLIDE_FTXUI_VERSION}
-    GIT_SHALLOW    TRUE
+    URL      https://github.com/ArthurSonzogni/FTXUI/releases/download/v7.0.3/source.tar.gz
+    URL_HASH SHA256=be506d647bf6eed2e7927f99ea080bcccff0938d9a35617756161d5b76df8b8a
 )
 set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 set(FTXUI_QUIET ON CACHE BOOL "" FORCE)
