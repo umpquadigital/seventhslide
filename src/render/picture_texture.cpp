@@ -56,7 +56,7 @@ bool PictureTexture::hasAlphaChannel() const
 
 bool PictureTexture::hasMipmaps() const
 {
-    return false;
+    return texture_ != nullptr && texture_->flags().testFlag(QRhiTexture::MipMapped);
 }
 
 void PictureTexture::commitTextureOperations(QRhi* rhi, QRhiResourceUpdateBatch* updates)
@@ -65,7 +65,9 @@ void PictureTexture::commitTextureOperations(QRhi* rhi, QRhiResourceUpdateBatch*
         return;  // nothing new: the texture keeps the last picture
     }
     // Qt's image texture's steps (QSGPlainTexture::commitTextureOperations,
-    // Qt 6.8), for a texture with no mipmaps that clamps at its edges.
+    // Qt 6.8), for a texture that clamps at its edges. Where a size that is
+    // not a power of two can have no mipmaps, the material has turned their
+    // filtering off before this.
     QImage upload;
     bool bgra = false;
     bool convert = false;
@@ -101,14 +103,19 @@ void PictureTexture::commitTextureOperations(QRhi* rhi, QRhiResourceUpdateBatch*
     size_ = upload.size();
 
     const QRhiTexture::Format format = bgra ? QRhiTexture::BGRA8 : QRhiTexture::RGBA8;
-    if (texture_ != nullptr && (texture_->pixelSize() != size_ || texture_->format() != format)) {
+    const bool mipmaps = mipmapFiltering() != QSGTexture::None;
+    const QRhiTexture::Flags flags =
+        mipmaps ? QRhiTexture::MipMapped | QRhiTexture::UsedWithGenerateMips : QRhiTexture::Flags();
+    if (texture_ != nullptr
+        && (texture_->pixelSize() != size_ || texture_->format() != format
+            || texture_->flags() != flags)) {
         delete texture_;
         texture_ = nullptr;
     }
     if (texture_ == nullptr) {
-        texture_ = rhi->newTexture(format, size_);
+        texture_ = rhi->newTexture(format, size_, 1, flags);
         if (!texture_->create()) {
-            qWarning("Failed to build an output window's texture (size %dx%d)", size_.width(),
+            qWarning("Failed to build a picture's texture (size %dx%d)", size_.width(),
                      size_.height());
             delete texture_;
             texture_ = nullptr;
@@ -119,6 +126,9 @@ void PictureTexture::commitTextureOperations(QRhi* rhi, QRhiResourceUpdateBatch*
         upload = upload.copy();
     }
     updates->uploadTexture(texture_, upload);
+    if (mipmaps) {
+        updates->generateMips(texture_);
+    }
 }
 
 }  // namespace seventhslide::render
