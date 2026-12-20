@@ -1,5 +1,9 @@
 #include "frame_picture.hpp"
 
+#if SEVENTHSLIDE_RENDER_RHI
+#include <seventhslide/render/picture_texture.hpp>
+#endif
+
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSGImageNode>
@@ -7,6 +11,30 @@
 #include <utility>
 
 namespace seventhslide::app {
+
+namespace {
+
+/// Show ``picture`` by ``node``: on a graphics API, in the texture it shows
+/// now while it fits; on the software renderer, which draws only its own
+/// textures, in a new one.
+void show(QSGImageNode& node, const QImage& picture, const QQuickWindow& window)
+{
+#if SEVENTHSLIDE_RENDER_RHI
+    if (window.rhi() != nullptr) {
+        if (auto* kept = dynamic_cast<render::PictureTexture*>(node.texture());
+            kept != nullptr && kept->fits(picture)) {
+            kept->set_picture(picture);
+            node.markDirty(QSGNode::DirtyMaterial);  // the same texture, with new pixels
+            return;
+        }
+        node.setTexture(new render::PictureTexture(picture));
+        return;
+    }
+#endif
+    node.setTexture(window.createTextureFromImage(picture, QQuickWindow::TextureHasMipmaps));
+}
+
+}  // namespace
 
 bool FramePicture::take(QImage frame)
 {
@@ -37,7 +65,7 @@ QSGNode* FramePicture::paint(QQuickItem& item, QSGNode* old)
         upload_ = true;
     }
     if (upload_) {
-        node->setTexture(window->createTextureFromImage(frame_, QQuickWindow::TextureHasMipmaps));
+        show(*node, frame_, *window);
         upload_ = false;
     }
     node->setRect(item.boundingRect());

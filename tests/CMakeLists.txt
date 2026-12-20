@@ -347,6 +347,7 @@ seventhslide_add_tests(app APP
         test_foldered_rows.cpp
         test_font_controller.cpp
         test_font_store.cpp
+        test_frame_picture.cpp
         test_freeform_edit_refresh.cpp
         test_freeform_editor_models.cpp
         test_gui_thread.cpp

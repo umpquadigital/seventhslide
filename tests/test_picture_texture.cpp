@@ -1,9 +1,9 @@
-// The output window's picture texture (PictureTexture), through Qt's Null
-// graphics backend: the texture is kept while pictures fit it, made in the
-// format Qt's own image texture picks, and each picture is let go once it is
-// uploaded. The Null backend keeps no pixels, so what a window shows through
-// it is test_presenter_view.cpp's, which compares it with the presenter's own
-// picture when run on a graphics API
+// The output windows' and previews' picture texture (PictureTexture), through
+// Qt's Null graphics backend: the texture is kept while pictures fit it, made
+// in the format Qt's own image texture picks, and each picture is let go once
+// it is uploaded. The Null backend keeps no pixels, so what a window shows
+// through it is test_presenter_view.cpp's, which compares it with the
+// presenter's own picture when run on a graphics API
 // (SEVENTHSLIDE_TEST_WEBENGINE=1 QT_QPA_PLATFORM=xcb xvfb-run -a ...).
 
 #include <catch2/catch_test_macros.hpp>
@@ -85,6 +85,30 @@ TEST_CASE("A window's picture texture is kept while pictures fit it",
         // A frame with nothing new keeps the texture as it is.
         commit(*rhi, texture);
         CHECK(texture.rhiTexture() == kept);
+    }
+
+    SECTION("mipmaps come and go with the filtering, at the next picture")
+    {
+        CHECK_FALSE(kept->flags().testFlag(QRhiTexture::MipMapped));
+        texture.setMipmapFiltering(QSGTexture::Linear);
+        commit(*rhi, texture);  // nothing new to fill one with
+        CHECK(texture.rhiTexture() == kept);
+        CHECK_FALSE(texture.hasMipmaps());
+
+        texture.set_picture(picture(size, 200));
+        commit(*rhi, texture);
+        QRhiTexture* smooth = texture.rhiTexture();
+        REQUIRE(smooth != nullptr);
+        CHECK(texture.hasMipmaps());
+        CHECK(smooth->flags().testFlag(QRhiTexture::UsedWithGenerateMips));
+        texture.set_picture(picture(size, 90));
+        commit(*rhi, texture);
+        CHECK(texture.rhiTexture() == smooth);
+
+        texture.setMipmapFiltering(QSGTexture::None);
+        texture.set_picture(picture(size, 40));
+        commit(*rhi, texture);
+        CHECK_FALSE(texture.hasMipmaps());
     }
 
     SECTION("a picture of another size or format does not fit")

@@ -217,10 +217,10 @@ Hidden tests only run when named: `bin/<program> "[.tag]"`. The `[.bench]` and
 | `[.lan]`         | `seventhslide_tests_sync`                                         | Sync with a server on another computer      |
 | `[.signageshots]` | `seventhslide_tests_ui`                                          | Screenshots of a signage machine's screens  |
 | `[.syncshots]`   | `seventhslide_tests_syncapp`                                      | Screenshots of the sync pages               |
-| `[webengine]`    | `seventhslide_tests_app`                                          | The Qt WebEngine renderer                   |
+| `[webengine]`    | `seventhslide_tests_app`                                          | Qt WebEngine, and previews on a display     |
 
-The `[webengine]` tests need Qt WebEngine and OpenGL, which the offscreen
-platform lacks. Run them on a virtual display:
+The `[webengine]` tests need OpenGL, which the offscreen platform lacks, and
+all but the previews' test need Qt WebEngine. Run them on a virtual display:
 
 ```bash
 SEVENTHSLIDE_TEST_WEBENGINE=1 QT_QPA_PLATFORM=xcb QTWEBENGINE_DISABLE_SANDBOX=1 \

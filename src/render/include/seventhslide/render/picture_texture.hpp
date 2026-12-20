@@ -1,10 +1,10 @@
 #pragma once
 
-// The texture an output window's view (PresenterView) shows its pictures by,
-// on a graphics API: one texture kept while the pictures keep its size and
-// format, each new picture uploaded into it, rather than a new texture for
-// every picture. The software renderer draws only textures of its own, so
-// there the view makes one per picture.
+// The texture an output window's view (PresenterView) and the operator's
+// previews (app::FramePicture) show their pictures by, on a graphics API: one
+// texture kept while the pictures keep its size and format, each new picture
+// uploaded into it, rather than a new texture for every picture. The software
+// renderer draws only textures of its own, so there they make one per picture.
 //
 // It makes and fills its texture as Qt's own image texture does
 // (QQuickWindow::createTextureFromImage, whose class is not public): the
@@ -14,7 +14,7 @@
 // Built where Qt's GuiPrivate is (QRhi): SEVENTHSLIDE_RENDER_RHI.
 //
 // Seam: Qt Quick's scene graph. Render thread only: made and handed pictures
-// in the view's updatePaintNode, uploaded when the renderer commits it.
+// in their item's updatePaintNode, uploaded when the renderer commits it.
 
 #include <QImage>
 #include <QSGTexture>
@@ -46,7 +46,8 @@ public:
     [[nodiscard]] QRhiTexture* rhiTexture() const override;
     [[nodiscard]] QSize textureSize() const override;
     [[nodiscard]] bool hasAlphaChannel() const override;
-    /// None: the view asks for none.
+    /// Made with each picture while mipmap filtering is on; a change of the
+    /// filtering takes effect with the next picture.
     [[nodiscard]] bool hasMipmaps() const override;
     void commitTextureOperations(QRhi* rhi, QRhiResourceUpdateBatch* updates) override;
 

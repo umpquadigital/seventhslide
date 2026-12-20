@@ -27,6 +27,7 @@
 #include <chrono>
 #include <cstdio>
 #include <memory>
+#include <utility>
 #include <vector>
 
 // QRhi is in Qt's GuiPrivate, which the texture bench needs.
@@ -214,7 +215,12 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
             continue;
         }
         std::printf("  %s (%s)\n", rhi->backendName(), rhi->driverInfo().deviceName.constData());
-        for (const QSize size : {QSize(1920, 1080), QSize(320, 180)}) {
+        // Without mipmaps, as a window shows a picture at its own size, and
+        // with them, as a preview shows one several times its item's.
+        for (const auto& [size, mipmaps] : {std::pair{QSize(1920, 1080), false},
+                                            {QSize(320, 180), false},
+                                            {QSize(1920, 1080), true},
+                                            {QSize(320, 180), true}}) {
             std::vector<QImage> pictures;
             for (int i = 0; i < 8; ++i) {
                 QImage picture(size, QImage::Format_ARGB32_Premultiplied);
@@ -224,13 +230,19 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
             // As QSGPlainTexture picks: BGRA where it can, as it is.
             const bool bgra = rhi->isTextureFormatSupported(QRhiTexture::BGRA8);
             const QRhiTexture::Format format = bgra ? QRhiTexture::BGRA8 : QRhiTexture::RGBA8;
-            const auto upload = [&](QRhiTexture* texture, const QImage& picture) {
+            const QRhiTexture::Flags flags =
+                mipmaps ? QRhiTexture::MipMapped | QRhiTexture::UsedWithGenerateMips
+                        : QRhiTexture::Flags();
+            const auto upload = [&, mip = mipmaps](QRhiTexture* texture, const QImage& picture) {
                 QRhiCommandBuffer* cb = nullptr;
                 REQUIRE(rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess);
                 QRhiResourceUpdateBatch* batch = rhi->nextResourceUpdateBatch();
                 batch->uploadTexture(texture, bgra ? picture
                                                    : picture.convertToFormat(
                                                          QImage::Format_RGBA8888_Premultiplied));
+                if (mip) {
+                    batch->generateMips(texture);
+                }
                 cb->resourceUpdate(batch);
                 rhi->endOffscreenFrame();
                 rhi->finish();
@@ -239,7 +251,7 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
             std::size_t next = 0;
             // Kept first, then a new one each time: neither is helped by
             // coming second.
-            QRhiTexture* shown = rhi->newTexture(format, size);
+            QRhiTexture* shown = rhi->newTexture(format, size, 1, flags);
             REQUIRE(shown->create());
             const auto kept = std::chrono::steady_clock::now();
             for (int i = 0; i < k_pictures; ++i) {
@@ -251,7 +263,7 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
                                    / k_pictures;
             const auto each = std::chrono::steady_clock::now();
             for (int i = 0; i < k_pictures; ++i) {
-                QRhiTexture* texture = rhi->newTexture(format, size);
+                QRhiTexture* texture = rhi->newTexture(format, size, 1, flags);
                 REQUIRE(texture->create());
                 upload(texture, pictures[++next % pictures.size()]);
                 shown->deleteLater();
@@ -262,8 +274,8 @@ TEST_CASE("bench: presenter view texture per picture", "[.bench]")
                                        .count()
                                    / k_pictures;
             shown->deleteLater();
-            std::printf("    %4dx%-4d a new texture each picture %8.3f ms, one kept %8.3f ms\n",
-                        size.width(), size.height(), each_ms, kept_ms);
+            std::printf("    %4dx%-4d%s a new texture each picture %8.3f ms, one kept %8.3f ms\n",
+                        size.width(), size.height(), mipmaps ? ", mipmaps," : "", each_ms, kept_ms);
         }
     }
 }

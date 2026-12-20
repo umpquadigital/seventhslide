@@ -1,7 +1,8 @@
 #pragma once
 
 // A picture that changes many times a second, drawn stretched to its item:
-// each new picture goes to the GPU once. LiveFrameItem's and LiveThumbItem's.
+// each new picture goes to the GPU once, into the same texture while it keeps
+// its size. LiveFrameItem's and LiveThumbItem's.
 //
 // Seam: Qt Quick. Render thread for ``paint``; the GUI thread otherwise.
 
