@@ -87,8 +87,7 @@ AppMenu {
             onToggled: function (on) { ctrlMenu.column.patchFocusedAdvance({ loop: on }) }
         }
         ControllerMenuOptionRow {
-            label: qsTr("Continue through the service")
-            hint: qsTr("Skips items that belong to other stacks.")
+            label: qsTr("Continue to next item")
             checked: ctrlMenu.column.autoAdvanceThrough
             onToggled: function (on) { ctrlMenu.column.patchFocusedAdvance({ through: on }) }
         }
