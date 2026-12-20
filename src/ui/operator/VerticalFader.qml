@@ -14,15 +14,26 @@ Item {
     property real position: 0
     /// One wheel notch.
     property real step: 0.02
+    /// What it lets through is held back (Mute): the groove is lit grey.
+    property bool dimmed: false
     signal moved(real position)
     signal reset()
 
-    readonly property int handleHeight: 10
-    /// The handle's travel: its centre stays half a handle inside the ends.
+    /// Odd, so that the line across its middle is a whole row of pixels.
+    readonly property int handleHeight: 11
+    /// Where the travel starts, down from the top: the handle's line at
+    /// position 1. A scale beside the fader starts here too.
+    readonly property int inset: (fader.handleHeight - 1) / 2
+    /// How far the handle's line moves from one end to the other.
     readonly property real travel: Math.max(1, fader.height - fader.handleHeight)
-    readonly property real handleY: (1 - Math.max(0, Math.min(1, fader.position))) * fader.travel
+    readonly property real handleY: fader.travelY(fader.position)
 
     implicitWidth: 18
+
+    /// How far below the top of the travel ``position`` is, on a whole pixel.
+    function travelY(position) {
+        return Math.round((1 - Math.max(0, Math.min(1, position))) * fader.travel)
+    }
 
     function ask(next) {
         fader.moved(Math.max(0, Math.min(1, next)))
@@ -37,7 +48,7 @@ Item {
     Rectangle {
         id: groove
         anchors.horizontalCenter: parent.horizontalCenter
-        y: fader.handleHeight / 2
+        y: fader.inset
         width: 4
         height: fader.travel
         radius: 2
@@ -49,7 +60,7 @@ Item {
         width: groove.width
         height: Math.max(0, groove.height - fader.handleY)
         radius: 2
-        color: Style.faderFill
+        color: fader.dimmed ? Style.meterMuted : Style.faderFill
     }
 
     Rectangle {

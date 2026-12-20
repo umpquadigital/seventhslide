@@ -25,6 +25,8 @@
 
 #include <cmath>
 #include <filesystem>
+#include <limits>
+#include <utility>
 
 using seventhslide::app::AudioMeterItem;
 using seventhslide::app::DockLayout;
@@ -170,6 +172,46 @@ TEST_CASE("The Audio Mixer sits under Outputs, a strip per stack", "[ui][audio]"
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(fader));
     QTest::qWait(10);
     CHECK(mixer.library_mix().stack("main").gain_db == 0.0);
+    INFO(ui.warnings());
+    CHECK(ui.warnings().empty());
+}
+
+TEST_CASE("A mixer strip's fader and meter stand by the scale's own marks", "[ui][audio]")
+{
+    seventhslide::test::ensure_qt_application();
+    forget_tab();
+    const seventhslide::test::TempDir dir;
+    SessionFacade facade;
+    REQUIRE(facade.open_database(dir.path / "library.db"));
+    OperatorUi ui(facade);
+    MixerController& mixer = *facade.library_show().mixer();
+    QQuickItem* main = strip_of(ui, mixer.stacks(), 0);
+    QQuickItem* fader = drawn(main, "VerticalFader");
+    REQUIRE(fader != nullptr);
+    const auto meters = visible_items_of(main, "seventhslide::app::AudioMeterItem");
+    REQUIRE(meters.size() == 1);
+    QQuickItem* meter = meters.front();
+
+    // Levels under 0 dB are negative, and the foot is silence.
+    for (const auto& [db, label] : {std::pair{0.0, "0"},
+                                    std::pair{-20.0, "−20"},
+                                    std::pair{-std::numeric_limits<double>::infinity(), "−∞"}}) {
+        INFO("mark " << label);
+        REQUIRE(mixer.setGainDb(QStringLiteral("stack"), QStringLiteral("main"), db).isEmpty());
+        QQuickItem* mark = seventhslide::test::visible_text_under(main, QString::fromUtf8(label));
+        REQUIRE(mark != nullptr);
+        const double mark_y = mark->mapToScene(QPointF(0, mark->height() / 2)).y();
+        // The line across the handle's middle.
+        const double handle_y = fader->mapToScene(QPointF(0, fader->property("handleY").toReal()
+                                                                 + fader->property("handleHeight").toReal() / 2))
+                                    .y();
+        CHECK(std::abs(mark_y - handle_y) <= 1.0);
+        // Where the meter draws that level.
+        const double meter_y =
+            meter->mapToScene(QPointF(0, (1.0 - seventhslide::media::fader_position(db)) * meter->height())).y();
+        CHECK(std::abs(mark_y - meter_y) <= 1.5);
+    }
+    CHECK(seventhslide::test::visible_text_under(main, QStringLiteral("20")) == nullptr);
     INFO(ui.warnings());
     CHECK(ui.warnings().empty());
 }

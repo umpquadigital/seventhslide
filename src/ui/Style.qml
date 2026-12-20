@@ -499,12 +499,13 @@ QtObject {
 
     /// Output cards: a darker well and a clearer edge than the rail panel.
     /// Their blank / freeze toggles light up in btnBlankOnBot and
-    /// btnFreezeOnBot.
+    /// btnFreezeOnBot. The Audio Mixer's strips have the same name band.
     readonly property color cardBg: "#0a0a0a"
     readonly property color cardEdge: "#2a2a2a"
     readonly property color cardTopbar: "#181818"
     readonly property color cardHairline: "#2a2a2a"
-    /// Output name on its card; a dragged card's label.
+    /// Output name on its card, and a mixer strip's on its band; a dragged
+    /// card's label.
     readonly property color cardLabel: "#b9b9b9"
     readonly property color previewWell: "#000000"
     /// An output that is open.
@@ -513,8 +514,8 @@ QtObject {
     readonly property color frozenOutline: "#3aa0d0"
 
     /// The Audio Mixer's meters: lit as OBS lights them (green, then yellow
-    /// from -20 dB and red from -9 dB), a muted strip's bars, the unlit track
-    /// and the peak line's scale marks.
+    /// from -20 dB and red from -9 dB), a muted strip's bars and fader, the
+    /// unlit track, and the numbers of the scale beside them.
     readonly property color meterGreen: "#3da35a"
     readonly property color meterYellow: "#c9a63a"
     readonly property color meterRed: "#c8473a"
