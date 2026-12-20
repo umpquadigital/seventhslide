@@ -906,6 +906,17 @@ TEST_CASE("The ribbon and sidebar edit a theme element", "[ui][slide-editor]")
     CHECK_THAT(el("opacity").toDouble(), WithinAbs(0.5, 1e-9));
     CHECK(w.shown("ribbonFontSize").toInt() == 60);
 
+    // The ribbon styles the box, though it has no words until a song fills it.
+    for (const char* flag : {"bold", "italic", "underline"}) {
+        w.strip("ribbonTypeStrip", flag);
+    }
+    CHECK(el("bold").toBool());
+    CHECK(el("italic").toBool());
+    CHECK(el("underline").toBool());
+    w.strip("ribbonTypeStrip", "bold");  // a toggle
+    CHECK_FALSE(el("bold").toBool());
+    CHECK(el("italic").toBool());
+
     // The element's own fields, by the names the sections write them with.
     w.pick("sideRule", QStringLiteral("first"));
     w.toggle("sideShowChords");

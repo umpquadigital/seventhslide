@@ -443,10 +443,7 @@ std::vector<RichLine> parse_editor_lines(std::string_view markup, bool box_bold,
 EditorObjectText format_editor_object(const std::vector<RichLine>& lines)
 {
     EditorObjectText out;
-    bool first = true;
-    bool uniform_bold = false;
-    bool uniform_italic = false;
-    bool uniform_underline = false;
+    const TextStyle* words = nullptr;  // the first run with words
     bool mixed = false;
     for (const auto& line : lines) {
         for (const auto& sp : line) {
@@ -461,26 +458,27 @@ EditorObjectText format_editor_object(const std::vector<RichLine>& lines)
                 || sp.style.margin_for_space) {
                 mixed = true;
             }
-            if (first) {
-                uniform_bold = sp.style.bold;
-                uniform_italic = sp.style.italic;
-                uniform_underline = sp.style.underline;
-                first = false;
-            } else if (sp.style.bold != uniform_bold || sp.style.italic != uniform_italic
-                       || sp.style.underline != uniform_underline) {
+            if (words == nullptr) {
+                words = &sp.style;
+            } else if (sp.style.bold != words->bold || sp.style.italic != words->italic
+                       || sp.style.underline != words->underline) {
                 mixed = true;
             }
         }
     }
-    if (mixed) {
-        out.text = format_markup_lines(lines);
-        out.mixed = true;
-        return out;
+    out.mixed = mixed;
+    out.text = mixed ? format_markup_lines(lines) : plain_text_lines(lines);
+    // Markup styles the words it has; a box with none keeps its first run's
+    // style in its flags.
+    const TextStyle* box = mixed ? nullptr : words;
+    if (words == nullptr && !lines.empty() && !lines.front().empty()) {
+        box = &lines.front().front().style;
     }
-    out.text = plain_text_lines(lines);
-    out.bold = !first && uniform_bold;
-    out.italic = !first && uniform_italic;
-    out.underline = !first && uniform_underline;
+    if (box != nullptr) {
+        out.bold = box->bold;
+        out.italic = box->italic;
+        out.underline = box->underline;
+    }
     return out;
 }
 

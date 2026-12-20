@@ -195,6 +195,34 @@ TEST_CASE("A theme's whole-box style and transition go to the selected element",
     CHECK(ed.selected_item()->object.transition == fade);
 }
 
+TEST_CASE("A theme's lyrics and passage boxes take a whole-box style, with no words of their own",
+          "[theme][editor]")
+{
+    Editor ed;
+    ed.load(default_elements());
+    seventhslide::model::SpanAttrs bold;
+    bold.bold = true;
+    seventhslide::model::SpanAttrs italic;
+    italic.italic = true;
+
+    ed.select("te_lyrics");
+    REQUIRE(ed.apply_text_attrs(bold));
+    REQUIRE(ed.apply_text_attrs(italic));
+    CHECK(ed.selected_item()->object.bold);
+    CHECK(ed.selected_item()->object.italic);
+    CHECK_FALSE(ed.selected_item()->object.underline);
+    CHECK(ed.selected_item()->object.text.empty());
+    bold.bold = false;
+    REQUIRE(ed.apply_text_attrs(bold));
+    CHECK_FALSE(ed.selected_item()->object.bold);
+    CHECK(ed.selected_item()->object.italic);
+
+    ed.set_context(ElementContext::Bible);
+    ed.select("te_bible_text");
+    REQUIRE(ed.apply_text_attrs(italic));
+    CHECK(ed.selected_item()->object.italic);
+}
+
 TEST_CASE("theme editor gesture coalesces geometry into one undo", "[theme][editor]")
 {
     Editor ed;
